@@ -25,7 +25,6 @@ import { bookEncounterChanges, bookedThrough, pcHitPoints, sameHitPoints } from 
 import { closedFights, withoutFights } from '../../lib/encounters/markers';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
-import { fetchPlayRequests } from '../../lib/play/requests';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { showToast } from '../../lib/ui/toast';
 
@@ -106,7 +105,8 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
     const closed = closedFights(latest.current, openFights(fights.loaded));
     if (closed.length === 0) return;
     let active = true;
-    fetchPlayRequests(characterId)
+    import('../../lib/play/requests')
+      .then(({ fetchPlayRequests }) => fetchPlayRequests(characterId))
       .then((requests) => {
         if (!active || requests.some((item) => item.kind === 'change')) return;
         const next = withoutFights(latest.current, closed);

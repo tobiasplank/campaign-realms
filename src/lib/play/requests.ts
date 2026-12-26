@@ -14,7 +14,7 @@ import { decryptJson, encryptJson } from '../crypto/aes';
 import { fetchWire } from '../api/client';
 import { arr, int, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
 import { utf8ToBytes } from '../crypto/encoding';
-import { parseHandedOver, type HandedOver } from '../encounters/handedEffects';
+import type { HandedOver } from '../encounters/handedEffects';
 import { ABILITIES, type Ability } from '../srd/vocabulary';
 import { ROLL_KINDS, type RollKind } from './rollLog';
 import { parsePlayState, type CharacterPlayState } from './state';
@@ -163,7 +163,7 @@ export function parseRollAsk(value: unknown): RollAsk | null {
   return null;
 }
 
-function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | null {
+async function parseBody(kind: PlayRequestKind, value: unknown): Promise<PlayRequestBody | null> {
   if (!isObject(value)) return null;
   const v = value;
   if (!hasOnly(v, kind === 'roll' ? ['kind', 'roll', 'at'] : ['kind', 'patch', 'merge', 'at', 'fight', 'result'])) return null;
@@ -175,7 +175,8 @@ function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | nul
   // Values are checked when the patch is applied (`parsePlayState`); here only the shape
   if (!isMap(v.patch) || (v.merge !== undefined && (!isMap(v.merge) || !Object.entries(v.merge).every(([key, entries]) => isMapKey(key) && isMap(entries))))) return null;
   if (v.fight !== undefined && !isUuid(v.fight)) return null;
-  const result = v.result === undefined ? undefined : parseHandedOver(v.result);
+  // Rare, so its parser loads only for one
+  const result = v.result === undefined ? undefined : (await import('../encounters/handedEffects')).parseHandedOver(v.result);
   if (result === null || (result && v.fight === undefined)) return null;
   return { kind, patch: v.patch, ...(v.merge !== undefined ? { merge: v.merge } : {}), at: v.at, ...(v.fight !== undefined ? { fight: v.fight } : {}), ...(result ? { result } : {}) };
 }
@@ -190,18 +191,19 @@ export async function sealPlayRequest(
   return encryptJson(key, body, aad(characterId, keyVersion, body.kind, id));
 }
 
-/** Opens a stored request; null when it can't be opened, is malformed or too old */
+/** Opens a stored request; null when it can't be opened, is malformed or too old. Throws only when a part of the page doesn't load: the request then waits */
 export async function openPlayRequest(key: Uint8Array, characterId: string, keyVersion: number, stored: StoredPlayRequest, now = Date.now()): Promise<PlayRequestBody | null> {
   if (stored.keyVersion !== keyVersion) return null;
+  let value: unknown;
   try {
-    const value = await decryptJson(key, { iv: stored.iv, ciphertext: stored.ciphertext }, aad(characterId, keyVersion, stored.kind, stored.id));
-    const body = parseBody(stored.kind, value);
-    const maxAge = body?.kind === 'change' && body.fight ? FIGHT_RESULT_MAX_AGE_MS : PLAY_REQUEST_MAX_AGE_MS;
-    if (!body || now - body.at > maxAge || body.at - now > 5 * 60 * 1000) return null;
-    return body;
+    value = await decryptJson(key, { iv: stored.iv, ciphertext: stored.ciphertext }, aad(characterId, keyVersion, stored.kind, stored.id));
   } catch {
     return null;
   }
+  const body = await parseBody(stored.kind, value);
+  const maxAge = body?.kind === 'change' && body.fight ? FIGHT_RESULT_MAX_AGE_MS : PLAY_REQUEST_MAX_AGE_MS;
+  if (!body || now - body.at > maxAge || body.at - now > 5 * 60 * 1000) return null;
+  return body;
 }
 
 // ---------------------------------------------------------------------------

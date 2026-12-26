@@ -6,7 +6,6 @@
  * it is stored; nothing is applied twice.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { takeOver } from '../../lib/encounters/handedOver';
 import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type PlayRequestBody, type RollAsk } from '../../lib/play/requests';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -73,6 +72,7 @@ export function useOwnerPlayRequests({
       // All are opened first: from the state now to the changed one nothing may come between
       const opened: { id: string; body: PlayRequestBody | null }[] = [];
       for (const item of stored) opened.push({ id: item.id, body: await openPlayRequest(stateKey.key, link.characterId, stateKey.keyVersion, item) });
+      const booking = opened.some(({ body }) => body?.kind === 'change' && body.result) ? await import('../../lib/encounters/handedOver') : null;
       let next = latest.current;
       let changed = 0;
       const done: string[] = [];
@@ -81,7 +81,7 @@ export function useOwnerPlayRequests({
       for (const { id, body } of opened) {
         seen.current.add(id);
         if (body?.kind === 'change') {
-          const applied = body.result && body.fight ? takeOver(next, limits, body.fight, body.result) : applyPlayPatch(next, body.patch, body.merge);
+          const applied = body.result && body.fight && booking ? booking.takeOver(next, limits, body.fight, body.result) : applyPlayPatch(next, body.patch, body.merge);
           // A change that changes nothing isn't stored (no save back to the DM roles)
           if (applied && JSON.stringify(applied) !== JSON.stringify(next)) {
             next = applied;
