@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "Load the script of the appearance settings once the page is done, so every page starts with less"
+}

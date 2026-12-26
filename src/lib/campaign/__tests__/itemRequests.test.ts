@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultCurrencyBook, type Purse } from '../currency';
-import { parseInventoryChange, textMark, toStoredChange, type InventoryChange, type ItemChange } from '../inventory';
+import { countingId, parseInventoryChange, textMark, toStoredChange, type InventoryChange, type ItemChange } from '../inventory';
 import { countingChanges, holdingsOf, type ChangeDraft, type OpenedEntry } from '../inventoryStore';
 import { answerDraft, answerIdOf, answerNotices, ANSWER_NOTICE_MS, askDraft, freeCoins, openItemRequests, paidCopper, paymentOf } from '../itemRequests';
 import { undoIdOf, type TextItem } from '../textReplace';
@@ -102,6 +102,13 @@ describe('answers to requests', () => {
     expect(held([ask('applied'), entry(answerDraft(request, give(ROPE), {}, ''), 'owner')]).items).toEqual([]);
   });
 
+  it('are answered although the player took the id of the answer before', () => {
+    const request = openItemRequests([ask()])[0];
+    const answer = answerDraft(request, { ref: ROPE, quantity: 2 }, {}, '');
+    const squat = entry({ id: answer.id, characterId: BRAM, coins: {}, items: [{ name: 'Pebble', quantity: 1 }], reason: '', kind: 'text' }, 'owner');
+    expect(held([squat, ask('applied'), entry(answer, 'dm')]).items).toEqual([{ name: 'Pebble', quantity: 1 }, { ref: ROPE, quantity: 2 }]);
+  });
+
   it('have an id of their own per request, another one than an undo', () => {
     expect(answerIdOf(id(10))).toBe(answerIdOf(id(10)));
     expect(new Set([id(10), answerIdOf(id(10)), undoIdOf(id(10))]).size).toBe(3);
@@ -112,7 +119,7 @@ describe('answers to requests', () => {
     expect(held([writes(rope), coins({ 'srd:gp': 1 }), entry(draft, 'dm')])).toMatchObject({ items: [{ ref: ROPE, quantity: 2 }], coins: {} });
     const poor = [writes(rope), entry(draft, 'dm')];
     expect(held(poor).items).toEqual([rope]);
-    expect([...holderState({ ...state, entries: poor }, BRAM).skipped]).toEqual([draft.id]);
+    expect([...holderState({ ...state, entries: poor }, BRAM).skipped]).toEqual([countingId(draft)]);
     expect(held([coins({ 'srd:gp': 1 }), entry(draft, 'dm')])).toMatchObject({ items: [], coins: { 'srd:gp': 1 } });
     expect(countingChanges(poor, BRAM, book, null).find((change) => change.kind === 'answer')).toMatchObject({ strict: true });
   });
@@ -165,7 +172,7 @@ describe('answers to requests', () => {
     expect(outcome(answered(null))).toEqual(['declined']);
     const entries = answered(give(ROPE));
     expect(answerNotices(entries, MIRA, new Set(), NOW)).toEqual([]);
-    expect(answerNotices(entries, BRAM, new Set([answerIdOf(id(10))]), NOW)).toEqual([]);
+    expect(answerNotices(entries, BRAM, new Set([`answer:${answerIdOf(id(10))}`]), NOW)).toEqual([]);
     expect(answerNotices(entries, BRAM, new Set(), NOW + ANSWER_NOTICE_MS)).toEqual([]);
   });
 });

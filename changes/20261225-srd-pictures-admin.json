@@ -1,0 +1,4 @@
+{
+  "parts": { "srd-content": "patch" },
+  "summary": "Show platform admins the painted picture of an SRD entry beside their own"
+}

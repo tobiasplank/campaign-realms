@@ -334,6 +334,7 @@ export const PARTS = {
     paths: [
       'src/components/admin/AdminSrdContent.tsx',
       'src/data/srd/',
+      'src/data/srd-pictures/',
       'src/data/trinkets.json',
       'src/lib/srd/',
       'src/pages/api/admin/srd.ts',

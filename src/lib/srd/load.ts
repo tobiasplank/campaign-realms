@@ -15,6 +15,7 @@ import { isObject } from '../validate';
 import { logApiError } from '../api/errors';
 import { allPages } from '../api/paging';
 import type { SrdIndexEntry, SrdLibraryKind } from '../campaignContent/resolve';
+import { defaultImage } from './defaultPictures';
 import { applySrdOverride, mergeLocalizedText, overrideChangesEntry, overriddenFacts, overrideKey, parseSrdOverride, type SrdImage, type SrdOverride } from './overrides';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
@@ -104,7 +105,8 @@ export async function loadWizardContent(supabase: ServerClient, locale: string |
         const category = isObject(row) && typeof row.category === 'string' && row.category ? row.category : null;
         const entry = applySrdOverride(parsed, overrides.get(overrideKey(kind, parsed.slug)));
         if (kind === 'spell' && entry.description.en) extras?.onText?.(parsed.slug, entry.description.en);
-        if (entry.image) extras?.onImage?.(kind, parsed.slug, entry.image);
+        const image = entry.image ?? defaultImage(kind, parsed.slug);
+        if (image) extras?.onImage?.(kind, parsed.slug, image);
         const source: ContentSource = {
           kind,
           slug: parsed.slug,

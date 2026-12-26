@@ -6,7 +6,7 @@
  * answer's id follows from the request's, so nothing is given twice.
  */
 import { addPurses, currencyOf, defaultCurrencyBook, purseValue, STANDARD_CURRENCY, takeFromPurse, type CurrencyBook, type Purse } from './currency';
-import { copperToCoins, itemKey, textMark, type HeldItem, type InventoryChange, type ItemChange } from './inventory';
+import { copperToCoins, countingId, itemKey, textMark, type HeldItem, type InventoryChange, type ItemChange } from './inventory';
 import type { ChangeDraft, OpenedEntry } from './inventoryStore';
 import type { TextItem } from './textReplace';
 
@@ -105,13 +105,13 @@ function outcomeOf(asked: ItemChange, given: ItemChange | undefined): AnswerNoti
   return 'name' in asked || contentOf(asked) === contentOf(given) ? 'given' : 'other';
 }
 
-/** Recent answers to requests of a character, latest first; `skipped`: answers that did not count */
+/** Recent answers to requests of a character, latest first; `skipped`: counting ids of answers that did not count */
 export function answerNotices(entries: readonly OpenedEntry[], characterId: string, skipped: ReadonlySet<string>, now: number): AnswerNotice[] {
   const asks = new Map<string, InventoryChange>(entries.flatMap(({ entry, change }) => (change.kind === 'ask' && entry.characterId === characterId ? [[change.id, change] as const] : [])));
   return entries
     .flatMap(({ entry, change }) => {
       const ask = change.kind === 'answer' && change.request ? asks.get(change.request) : undefined;
-      if (!ask || entry.authorRole !== 'dm' || entry.characterId !== characterId || skipped.has(change.id) || now - Date.parse(entry.createdAt) > ANSWER_NOTICE_MS) return [];
+      if (!ask || entry.authorRole !== 'dm' || entry.characterId !== characterId || skipped.has(countingId(change)) || now - Date.parse(entry.createdAt) > ANSWER_NOTICE_MS) return [];
       const given = change.items.find((item) => item.quantity > 0);
       return [{ id: change.id, outcome: outcomeOf(ask.items[0], given), asked: ask.items[0], given: given ?? null, coins: change.coins, sentence: change.reason, at: entry.createdAt }];
     })
