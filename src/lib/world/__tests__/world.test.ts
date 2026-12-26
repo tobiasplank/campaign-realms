@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildWorldGraph, descendantIds, matchesKind, namesNode, planWikiImport, parseWorldRef, searchWorld, typesOf, worldPath, worldRef, worldTree, type WorldNode } from '..';
+import { buildWorldGraph, descendantIds, matchesKind, planWikiImport, parseWorldRef, searchWorld, typesOf, worldPath, worldRef, worldTree, type WorldNode } from '..';
 import { parseWorldNode, type WorldType } from '../node';
 import { parseJournalEntry } from '../../journal/entry';
 
@@ -62,15 +62,6 @@ describe('world kinds', () => {
 });
 
 describe('world graph', () => {
-  it('names a node only to those who can open it, and nothing while it loads', () => {
-    expect(namesNode(graph, id(4), false)).toBe(true);
-    expect(namesNode(graph, id(99), false)).toBe(false);
-    // DM roles see that a place is gone
-    expect(namesNode(graph, id(99), true)).toBe(true);
-    expect(namesNode(null, id(4), true)).toBe(false);
-    expect(namesNode(graph, null, true)).toBe(false);
-  });
-
   it('builds the path from the top down', () => {
     expect(worldPath(graph, id(4)).map((item) => item.payload.title)).toEqual(['Aldor', 'Westmark', 'Thornwick', 'The Gilded Goose']);
     expect(worldPath(graph, id(6)).map((item) => item.payload.title)).toEqual(['City Watch', 'Night Patrol']);

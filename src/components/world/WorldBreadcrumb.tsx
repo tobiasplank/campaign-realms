@@ -6,9 +6,9 @@ import type { TranslationDictionary } from '../../i18n/en';
 import { worldPath, type WorldGraph } from '../../lib/world';
 
 /** "Continent > Kingdom > City", or "unknown" for nodes the reader can't open */
-export default function WorldBreadcrumb({ graph, id, labels, className }: { graph: WorldGraph | null; id: string; labels: TranslationDictionary['world']; className?: string }) {
+export default function WorldBreadcrumb({ graph, id, labels, className, unknown = labels.unknown }: { graph: WorldGraph | null; id: string; labels: TranslationDictionary['world']; className?: string; unknown?: string }) {
   const path = graph ? worldPath(graph, id) : [];
-  if (path.length === 0) return <span className={className}>{labels.unknown}</span>;
+  if (path.length === 0) return <span className={className}>{unknown}</span>;
   return (
     <span className={className}>
       {path.map((item, index) => (
