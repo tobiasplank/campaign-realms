@@ -17,12 +17,10 @@ import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters
 import { COMBATANTS_MAX, initChunks, joinChunks, PLACE_MAX, statsChunks, type CombatantImage } from '../../lib/encounters/events';
 import { loadCombatantImages, loadCreatureTypes, loadNpcPortraits } from '../../lib/encounters/images';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { buildLaunch, rewardPlan } from '../../lib/encounters/launch';
 import { loadNpcCombatStats } from '../../lib/encounters/npcCombat';
 import { isFightStale } from '../../lib/encounters/liveFight';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
-import { launchFactions, withoutSides } from '../../lib/encounters/factionLaunch';
 import { placeSurroundings } from '../../lib/encounters/placeSurroundings';
 import { campOf, participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
@@ -55,6 +53,10 @@ interface StartContext {
   /** The fight has begun: the start form closes */
   onStarted: () => void;
 }
+
+/** Only a start needs these, so the page opens without them */
+const launching = () => import('../../lib/encounters/launch');
+const sorting = () => import('../../lib/encounters/factionLaunch');
 
 export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants: { options, names, levelsOf }, setBusy, onStarted }: StartContext) {
   const { identity, dictionary } = props;
@@ -135,7 +137,9 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     if (!keys) return;
     setBusy(true);
     try {
-      const [npcStats, images, complete, difficulty] = await Promise.all([
+      const [{ buildLaunch, rewardPlan }, { launchFactions, withoutSides }, npcStats, images, complete, difficulty] = await Promise.all([
+        launching(),
+        sorting(),
         npcStatsFor(payload.participants),
         imagesFor(payload.participants),
         completeSheets(),
@@ -208,7 +212,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     const present = new Set(state.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])));
     const participant: PreparedParticipant = { key: participantKey(), source: option.source, ref: option.ref, count: 1, side: option.source === 'pc' || option.source === 'party' ? 'players' : 'enemies', ...(label ? { label } : {}) };
     try {
-      const [npcStats, images, complete] = await Promise.all([npcStatsFor([participant]), imagesFor([participant]), completeSheets()]);
+      const [{ buildLaunch }, npcStats, images, complete] = await Promise.all([launching(), npcStatsFor([participant]), imagesFor([participant]), completeSheets()]);
       const launch = await buildLaunch([participant], launchContext('none', npcStats, images, complete), present);
       if (launch.combatants.length === 0) {
         showToast(t.alreadyIn);
