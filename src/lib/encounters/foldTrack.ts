@@ -221,6 +221,6 @@ export function endTrack(fold: Fold, event: ChaseOffEvent, seq: number): void {
     if (item) item.away = true;
   }
   const fights = track.runners.flatMap(({ pid }) => (chosen.get(pid) === 'open' ? [pid] : []));
-  state.chaseMarks.push({ seq, kind: 'end', rounds: Math.max(1, state.round - track.since + 1), runners, ...(fights.length > 0 ? { fights } : {}) });
+  state.chaseMarks.push({ seq, kind: 'end', rounds: Math.max(1, state.round - track.since + 1), round: Math.max(1, state.round), runners, ...(fights.length > 0 ? { fights } : {}) });
   state.track = null;
 }

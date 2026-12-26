@@ -77,7 +77,7 @@ function markLines(texts: ChaseLogTexts, mark: ChaseMark): string[] {
       const quarry = mark.runners.filter((runner) => runner.side === 'quarry');
       const having = (fate: 'escaped' | 'caught' | null) => quarry.filter((runner) => (runner.fate === 'escaped' || runner.fate === 'caught' ? runner.fate : null) === fate).map((runner) => runner.pid);
       return [
-        formatMessage(new Intl.PluralRules(lang).select(mark.rounds) === 'one' ? t.end.one : t.end.other, { count: mark.rounds }),
+        mark.round !== undefined ? formatMessage(t.endRound, { round: mark.round }) : formatMessage(new Intl.PluralRules(lang).select(mark.rounds) === 'one' ? t.end.one : t.end.other, { count: mark.rounds }),
         ...(['escaped', 'caught', null] as const).flatMap((fate) => {
           const pids = having(fate);
           return pids.length > 0 ? [say(t.endFates[fate ?? 'open'], { names: pids })] : [];

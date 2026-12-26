@@ -160,7 +160,7 @@ describe('the end of a pursuit', () => {
     const texts = { t: en.chase.log, abilities: en.rules.abilities, skills: en.rules.skills, lang: 'en' as const, say: sayTo(null, (pid) => pid, 'en') };
     const lines = over('escaped').chaseMarks.map((chaseMark) => chaseLogLines({ chase: chaseMark }, texts));
     expect(lines[0][1]).toContain('mira');
-    expect(lines.at(-1)?.[0]).toBe(translate('en', 'chase.log.end.one', { count: 1 }));
+    expect(lines.at(-1)?.[0]).toBe(translate('en', 'chase.log.endRound', { round: 1 }));
     expect(lines.at(-1)?.[1]).toContain('mira');
   });
 

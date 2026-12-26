@@ -40,7 +40,7 @@ export function buildReport(state: EncounterState): EncounterReport {
   // Hidden opponents are no fighters of a report, so they are left out here too
   const listed = new Set(fighters.map((fighter) => fighter.pid));
   const runners = [...chaseEnds(state).values()].filter((end) => listed.has(end.pid)).map((end) => (end.by ? { ...end, by: end.by.filter((pid) => listed.has(pid)) } : end));
-  const chaseRounds = state.chaseMarks.findLast((mark) => mark.kind === 'end')?.rounds;
+  const ended = state.chaseMarks.findLast((mark) => mark.kind === 'end');
   return {
     v: 1,
     title: clip(state.title, TITLE_MAX),
@@ -48,7 +48,7 @@ export function buildReport(state: EncounterState): EncounterReport {
     rounds: state.round,
     xp: state.xp,
     ...(state.pursuit?.quarry === 'opponents' && state.pursuit.outcome === 'escaped' ? { escaped: true as const } : {}),
-    ...(chaseRounds !== undefined && runners.length > 0 ? { chase: { rounds: chaseRounds, runners } } : {}),
+    ...(ended && runners.length > 0 ? { chase: { rounds: ended.rounds, ...(ended.round !== undefined ? { round: ended.round } : {}), runners } } : {}),
     fighters,
     lines,
     ...(state.acts.length > 0 ? { acts: state.acts.slice(-REPORT_LINES_MAX).map((record) => ({ ...record })) } : {}),
