@@ -351,6 +351,7 @@ export const PARTS = {
       'src/components/settings/OwnFingerprint.tsx',
       'src/components/settings/RecoverySeedRenewal.tsx',
       'src/lib/campaign/keyGrantsServer.ts',
+      'src/lib/campaign/keyRotation.ts',
       'src/lib/campaign/keys.ts',
       'src/lib/campaign/lookAgain.ts',
       'src/lib/campaign/missingKeys.ts',
