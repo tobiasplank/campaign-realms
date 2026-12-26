@@ -10,7 +10,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { loadStatBlock } from '../../lib/companions/creatures';
-import { appendEvents, EventCheckError, launchEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, EventCheckError, IncompleteStartError, launchEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { concealOpponents } from '../../lib/encounters/conceal';
 import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
 import { COMBATANTS_MAX, initChunks, joinChunks, PLACE_MAX, statsChunks, type CombatantImage } from '../../lib/encounters/events';
@@ -118,6 +118,10 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   const eventProblemText = (err: EventCheckError) =>
     err.problem === 'too-many' ? formatMessage(t.eventProblems.tooMany, { max: COMBATANTS_MAX }) : err.problem === 'too-large' ? t.eventProblems.tooLarge : t.eventProblems.invalid;
 
+  /** Why the start failed: our own check, or what the server said (full storage, another fight runs) */
+  const startProblemText = (err: unknown): string =>
+    err instanceof EventCheckError ? eventProblemText(err) : err instanceof IncompleteStartError ? formatMessage(t.startIncomplete, { reason: encounterErrorText(err.reason, t.startInterrupted) }) : encounterErrorText(err, t.startFailed);
+
   /** The difficulty band of an encounter for the lobby header (G7); null when it can't be told */
   const difficultyFor = async (payload: EncounterPayload): Promise<Difficulty | null> => {
     const levels = levelsOf(payload.participants);
@@ -182,7 +186,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
       console.error('[encounters] Starting failed:', err);
-      showToast(err instanceof EventCheckError ? eventProblemText(err) : t.startFailed, 'danger');
+      showToast(startProblemText(err), 'danger');
       running.reload();
     } finally {
       setBusy(false);

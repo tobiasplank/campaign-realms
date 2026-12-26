@@ -30,6 +30,7 @@
  *       { action: 'pause', encounterId }           DM roles: pause it
  *       { action: 'resume', encounterId }          DM roles: go on with a paused one
  *       { action: 'end', encounterId }             DM roles: end a running or paused one
+ *       { action: 'discard', encounterId }         DM roles: removes the encounter they just started, when its first events failed
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
  *       { action: 'confirm', encounterId, characterId, seq }  the owner: the stored play state contains the ended fight
  *       { action: 'handover', encounterId, characterId, requestId, keyVersion, iv, ciphertext }
@@ -43,6 +44,7 @@ import { base64ByteLength, base64ToBytea } from '../../../../lib/characters/wire
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
+import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { parseEncounterSettings } from '../../../../lib/encounters/settings';
 import { allPages } from '../../../../lib/api/paging';
 import { isInt, isObject, isUuid, objectWith } from '../../../../lib/validate';
@@ -72,6 +74,9 @@ const UNCONFIRMED_MAX = 100;
 const SEQ_MAX = 1_000_000;
 /** Size limit of a sealed play request (character_play_requests) */
 const REQUEST_BYTES_MAX = 16_384;
+
+/** How long a start may take until its encounter can't be discarded any more */
+const DISCARD_MINUTES = 10;
 
 /** How long the end screen of the last encounter stays available */
 const ENDED_SHOWN_HOURS = 12;
@@ -239,7 +244,7 @@ export const GET: APIRoute = async (context) => {
 export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
-  const { supabase, locale, campaignId } = request;
+  const { supabase, locale, campaignId, userId } = request;
   const body = objectWith(await readJsonOrNull(context.request, SEALED_BODY_BYTES), ['action', 'encounterId', 'scope', 'keyVersion', 'iv', 'ciphertext', 'characterIds', 'characterId', 'seq', 'requestId']);
   if (!body) return contentError('invalidRequest', 400, locale);
 
@@ -259,6 +264,27 @@ export const POST: APIRoute = async (context) => {
   if (body.action === 'end' || body.action === 'pause' || body.action === 'resume') {
     const { error } = await supabase.rpc(`${body.action}_encounter` as const, { p_encounter_id: encounterId });
     if (error) return contentWriteError(error, locale);
+    return json({ success: true });
+  }
+
+  // Not ended and deleted: ending would make the clean-up remove an older fight in favour of this one
+  if (body.action === 'discard') {
+    const { data: member } = await supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle();
+    if (!isCampaignDm(toCampaignRole(member?.role))) return contentError('forbidden', 403, locale);
+    // Users have no right to delete running encounters; the checks here decide
+    const admin = createSupabaseServiceClient();
+    if (!admin) return contentError('saveFailed', 500, locale);
+    const { data: removed, error } = await admin
+      .from('campaign_encounters')
+      .delete()
+      .eq('id', encounterId)
+      .eq('campaign_id', campaignId)
+      .eq('status', 'running')
+      .eq('started_by', userId)
+      .gte('started_at', new Date(Date.now() - DISCARD_MINUTES * 60_000).toISOString())
+      .select('id');
+    if (error) return contentWriteError(error, locale);
+    if (removed.length === 0) return contentError('encounterNotRunning', 409, locale);
     return json({ success: true });
   }
 

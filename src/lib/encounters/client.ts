@@ -361,11 +361,31 @@ async function startEncounter(campaignId: string, characterIds: readonly string[
   return (await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'start', characterIds }) }, looseObject({ id: str }))).id;
 }
 
-/** Starts an encounter with its first events; checks them first, so a refused launch leaves no encounter behind */
+/** The first events failed and the encounter could not be removed again: it runs incomplete */
+export class IncompleteStartError extends Error {
+  constructor(readonly reason: unknown) {
+    super('incomplete start');
+    this.name = 'IncompleteStartError';
+  }
+}
+
+/**
+ * Starts an encounter with its first events. They are checked first, and when
+ * the server refuses one (full storage) the encounter is removed again, so a
+ * failed launch leaves no encounter behind; the reason is thrown on.
+ */
 export async function launchEncounter(campaignId: string, keys: CampaignKeys, events: readonly OutgoingEvent[]): Promise<void> {
   checkEvents(events);
   const encounterId = await startEncounter(campaignId, joiningCharacters(events));
-  await sendEvents(campaignId, encounterId, keys, events);
+  try {
+    await sendEvents(campaignId, encounterId, keys, events);
+  } catch (err) {
+    await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'discard', encounterId }) }, done).catch((failed: unknown) => {
+      console.error('[encounters] Removing the incomplete encounter failed:', failed);
+      throw new IncompleteStartError(err);
+    });
+    throw err;
+  }
 }
 
 export async function endEncounter(campaignId: string, encounterId: string): Promise<void> {

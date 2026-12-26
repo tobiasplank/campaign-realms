@@ -353,6 +353,8 @@ export const texts: typeof english = {
     startNow: "Encounter starten",
     started: "Encounter gestartet.",
     startFailed: "Das Encounter konnte nicht gestartet werden. Bitte versuch es noch einmal.",
+    startIncomplete: "{reason} Das Encounter läuft unvollständig: Beende es bitte, bevor du es neu startest.",
+    startInterrupted: "Nicht alles konnte gesendet werden.",
     eventProblems: {
       tooLarge: "Das Encounter enthält mehr, als auf einmal gesendet werden kann. Kürze die Lobbytexte oder Folien oder teile die Gegner und ihre Beute auf.",
       tooMany: "Ein Encounter fasst höchstens {max} Kampfteilnehmende.",
