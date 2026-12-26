@@ -199,7 +199,23 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
       }
     };
 
-    toggleBtn.addEventListener('click', () => setCollapsed(ribbon.dataset.collapsed !== 'true'));
+    // A part of the page needs the room for a while (map editor on tablets); afterwards
+    // it is as before, unless the member has changed it meanwhile
+    let before: boolean | null = null;
+    window.addEventListener('realm:ribbon-small', (event) => {
+      const small = event instanceof CustomEvent && event.detail?.small === true;
+      if (small && before === null) {
+        before = ribbon.dataset.collapsed === 'true';
+        setCollapsed(true, false);
+      } else if (!small && before !== null) {
+        setCollapsed(before, false);
+        before = null;
+      }
+    });
+    toggleBtn.addEventListener('click', () => {
+      before = null;
+      setCollapsed(ribbon.dataset.collapsed !== 'true');
+    });
     try {
       if (localStorage.getItem(STORAGE_KEY) === 'true') setCollapsed(true, false);
     } catch {

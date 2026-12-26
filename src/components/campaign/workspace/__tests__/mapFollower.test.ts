@@ -4,7 +4,8 @@ import type { CampaignKeys } from '../../../../lib/campaign/keys';
 import type { Identity } from '../../../../lib/crypto/identity';
 import type { MapProblem } from '../../../../lib/maps/marksStore';
 
-const work = vi.hoisted(() => ({ answers: [] as (unknown[] | Error)[], runs: 0, toasts: [] as string[], actions: [] as (() => void)[], dismissed: [] as string[], removed: [] as string[] }));
+const work = vi.hoisted(() => ({ answers: [] as (unknown[] | Error)[], runs: 0, toasts: [] as string[], actions: [] as (() => void)[], dismissed: [] as string[], removed: [] as string[], tidied: 0 }));
+vi.mock('../../../../lib/maps/drawing/leftovers', () => ({ tidyDrawnMaps: () => Promise.resolve(void (work.tidied += 1)) }));
 vi.mock('../../../../lib/maps/marksStore', () => ({
   reconcileMapMarks: () => {
     work.runs += 1;
@@ -37,7 +38,7 @@ beforeEach(() => {
   vi.stubGlobal('window', { sessionStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value), removeItem: (key: string) => stored.delete(key) } });
   vi.useFakeTimers();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  Object.assign(work, { answers: [], runs: 0, toasts: [], actions: [], dismissed: [], removed: [] });
+  Object.assign(work, { answers: [], runs: 0, toasts: [], actions: [], dismissed: [], removed: [], tidied: 0 });
   return () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -88,6 +89,18 @@ describe('mapFollower', () => {
     await vi.advanceTimersByTimeAsync(20_000);
     await vi.advanceTimersByTimeAsync(3_600_000);
     expect(work.runs).toBe(3);
+  });
+
+  it('looks for files that stayed behind once in ten minutes, after everything else went well', async () => {
+    work.answers = [[problem({ retry: true })]];
+    const follower = await run();
+    expect(work.tidied).toBe(0);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await run(follower);
+    expect(work.tidied).toBe(1);
+    await vi.advanceTimersByTimeAsync(600_001);
+    await run(follower);
+    expect(work.tidied).toBe(2);
   });
 
   it('tries again when loading failed, and never after the vault was locked', async () => {

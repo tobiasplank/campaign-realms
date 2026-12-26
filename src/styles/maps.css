@@ -28,3 +28,19 @@
   object-fit: cover;
   background: var(--realm-bg-sunken);
 }
+
+.realm-map-draft {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 0.875rem 0.5rem 0.875rem 1rem;
+  border-radius: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-map-draft:focus-visible {
+  outline: 3px solid var(--realm-border-accent-strong);
+}

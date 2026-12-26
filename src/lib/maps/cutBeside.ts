@@ -28,11 +28,19 @@ function fileOf(value: unknown): CutFile | null {
   return lengths.length === raw.lengths.length && lengths.reduce((sum, length) => sum + length, 0) === bytes.length ? { bytes, lengths } : null;
 }
 
-export async function openCutterBeside(picture: Blob, mapKey: Uint8Array): Promise<Cutter | null> {
-  const beside = workerCalls(() => new Worker(new URL('./cut.worker.ts', import.meta.url), { type: 'module' }));
+export const openCutterBeside = (picture: Blob, mapKey: Uint8Array): Promise<Cutter | null> =>
+  cutterBeside(
+    () => new Worker(new URL('./cut.worker.ts', import.meta.url), { type: 'module' }),
+    { open: picture, key: mapKey },
+    () => openCutter(picture, mapKey),
+  );
+
+/** `start` as for `workerCalls`; `request` opens the worker's cutter, `open` one on the page */
+export async function cutterBeside(start: () => Worker, request: unknown, openHere: () => Promise<Cutter | null>): Promise<Cutter | null> {
+  const beside = workerCalls(start);
   let here: Promise<Cutter | null> | null = null;
   let closed = false;
-  const onPage = () => (here ??= openCutter(picture, mapKey));
+  const onPage = () => (here ??= openHere());
   /** What the worker answers, or undefined when the page has to do it */
   const ask = async (body: unknown): Promise<unknown> => {
     if (here || !beside.usable()) return undefined;
@@ -50,7 +58,7 @@ export async function openCutterBeside(picture: Blob, mapKey: Uint8Array): Promi
     here?.then((cutter) => cutter?.close()).catch(() => undefined);
   };
   open.add(close);
-  const answer = await ask({ open: picture, key: mapKey });
+  const answer = await ask(request);
   const size = answer === undefined ? ((await onPage())?.size ?? null) : sizeOf(answer);
   if (!size || closed) {
     close();

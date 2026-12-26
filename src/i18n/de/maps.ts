@@ -32,6 +32,7 @@ export const texts: typeof english = {
       menu: "Aktionen für diese Karte",
       placeAdd: "Ort auf die Karte setzen",
       edit: "Titel, Ordner und Ort",
+      draw: "Zeichnung ändern",
       seenBy: "Wer diese Karte sieht",
       party: "Alle sehen sie",
       selected: "Einige sehen sie",
@@ -105,6 +106,9 @@ export const texts: typeof english = {
       saved: "Karte gespeichert.",
       remove: "Karte löschen",
       removeConfirm: "Wirklich löschen?",
+      removeDrawing: "Beim Löschen auch die Zeichnung löschen",
+      removeDrawingHint: "Sonst bleibt sie als Entwurf für DM-Rollen in der Kartenliste.",
+      drawingLeft: "Die Karte ist gelöscht, die Zeichnung aber nicht. Du findest sie bei den Entwürfen.",
       removed: "„{title}“ ist gelöscht.",
       problems: {
         type: "Diese Datei ist kein Bild in PNG, JPEG oder WebP.",

@@ -1,0 +1,58 @@
+/** Drawings without a finished map in the overview of DM roles (plan 20261224_plan_map_drawing.md, section 5). */
+import ActionMenu from '../../base/ActionMenu';
+import { useConfirmation } from '../../base/ConfirmBar';
+import Icon from '../../base/Icon';
+import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/mapDrawing';
+import { deleteDrawing, type DraftDrawing } from '../../../lib/maps/drawing/drawings';
+import { formatMessage } from '../../../lib/ui/format';
+import { showToast } from '../../../lib/ui/toast';
+import '../../../styles/maps.css';
+
+interface DraftListProps {
+  lang: Locale;
+  campaignId: string;
+  drafts: readonly DraftDrawing[];
+  onOpen: (id: string) => void;
+  onDeleted: () => void;
+}
+
+export default function DraftList({ lang, campaignId, drafts, onOpen, onDeleted }: DraftListProps) {
+  const { drafts: t, setUp } = getTranslations(lang).mapDrawing;
+  const { ask, bar } = useConfirmation(setUp.cancel);
+  const remove = async (id: string, title: string) => {
+    try {
+      await deleteDrawing(campaignId, id);
+      showToast(formatMessage(t.removed, { title }), 'success');
+    } catch (err) {
+      console.error('[maps] Deleting a drawing failed:', err instanceof Error ? err.name : 'unknown');
+      showToast(t.removeFailed, 'danger');
+    }
+    onDeleted();
+  };
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="font-serif text-lg font-bold text-heading">{t.title}</h2>
+        <p className="text-sm text-fg-muted">{t.text}</p>
+      </div>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
+        {drafts.map(({ id, title }) => {
+          const name = title ?? t.unread;
+          return (
+            <li key={id} className="space-y-2">
+              <div className="flex items-center gap-1 rounded-xl border border-line bg-surface pr-2">
+                <button type="button" className="realm-map-draft" data-draft={id} disabled={title === null} aria-label={formatMessage(t.open, { title: name })} onClick={() => onOpen(id)}>
+                  <Icon name="pencil" className="shrink-0 text-accent" />
+                  <span className="min-w-0 truncate font-serif text-base font-bold text-heading">{name}</span>
+                </button>
+                <ActionMenu label={formatMessage(t.menu, { title: name })} items={[{ id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', onSelect: () => ask({ key: id, text: formatMessage(t.removeText, { title: name }), label: t.removeConfirm, run: () => remove(id, name) }) }]} />
+              </div>
+              {bar(id)}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

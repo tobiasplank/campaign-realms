@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DrawingDamagedError, DrawingRequestError, type LoadedPiece, type PieceStore } from '../client';
 import { partsOf, removePart, setPart, setSecret } from '../merge';
 import { unpackPiece } from '../pieces';
-import { openDrawing, SAVE_AFTER_MS, SAVE_AT_LATEST_MS, type DrawingSaver } from '../saving';
+import { openDrawing, SAVE_AFTER_MS, SAVE_AT_LATEST_MS, saveMark, type DrawingSaver } from '../saving';
 import { setSettings, type DrawingSettings } from '../settings';
 import { barrel, idOf, room } from './examples';
 
@@ -165,6 +165,30 @@ describe('saving a drawing', () => {
     vi.advanceTimersByTime(120_000);
     expect(await saver.flush()).toBe(false);
     expect(saves()).toBe(4);
+  });
+
+  it('says "saved" only when nothing is open', async () => {
+    const { store, failWith } = server();
+    const saver = await openDrawing(store);
+    const mark = (begun = false) => saveMark(saver.state(), begun);
+    expect([mark(), mark(true)]).toEqual(['saved', 'unsaved']);
+    add(saver, A, 1);
+    expect(mark()).toBe('unsaved');
+    for (const error of [new TypeError('network'), new DrawingRequestError(401, ''), new DrawingRequestError(413, ''), new DrawingRequestError(500, '')]) {
+      failWith(error);
+      await saver.flush();
+      expect(mark()).toBe('unsaved');
+    }
+    await saver.flush();
+    expect(mark()).toBe('saved');
+    // Another DM's change tells that this one may not save any more; nothing is open here
+    store.load = () => Promise.reject(new DrawingRequestError(403, 'forbidden'));
+    await saver.refresh();
+    expect(saver.state().unsaved).toBe(false);
+    expect([mark(), mark(true)]).toEqual(['stopped', 'stopped']);
+    add(saver, A, 2);
+    expect(mark()).toBe('stopped');
+    expect(await saver.flush()).toBe(false);
   });
 
   it('tells what others changed', async () => {

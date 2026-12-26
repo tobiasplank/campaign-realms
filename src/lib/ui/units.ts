@@ -4,7 +4,7 @@
  * the SRD's feet, pounds, pints and gallons. Displays convert them to the
  * unit system in force: the campaign's choice (`data-units` on <html>, set
  * by the campaign layouts from `campaigns.module_settings.units`), otherwise
- * the language's (German metric as the German SRD 5.2.1: 5 ft = 1.5 m,
+ * the language's (German metric as the German SRD 5.2.1: 5 ft = 1.5 m, 1 mile = 1.6 km,
  * 1 lb = 0.5 kg, 1 pint = 0.5 l, 1 gallon = 4 l; English imperial). The unit
  * words live in the dictionaries (`units.<system>.<unit>`); only the factors
  * are here. Islands that don't get the language as a prop read it from
@@ -14,7 +14,7 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import { formatMessage } from './format';
 
-export type Unit = 'foot' | 'pound' | 'pint' | 'gallon';
+export type Unit = 'foot' | 'mile' | 'pound' | 'pint' | 'gallon';
 
 export const UNIT_SYSTEMS = ['metric', 'imperial'] as const;
 export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
@@ -22,8 +22,8 @@ export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
 export const parseUnitSystem = (raw: unknown): UnitSystem | undefined => UNIT_SYSTEMS.find((system) => system === raw);
 
 const FACTORS: Record<UnitSystem, Record<Unit, number>> = {
-  metric: { foot: 0.3, pound: 0.5, pint: 0.5, gallon: 4 },
-  imperial: { foot: 1, pound: 1, pint: 1, gallon: 1 },
+  metric: { foot: 0.3, mile: 1.6, pound: 0.5, pint: 0.5, gallon: 4 },
+  imperial: { foot: 1, mile: 1, pound: 1, pint: 1, gallon: 1 },
 };
 
 const pageLocale = (locale?: string): string => locale || (typeof document === 'undefined' ? 'en' : document.documentElement.lang || 'en');
