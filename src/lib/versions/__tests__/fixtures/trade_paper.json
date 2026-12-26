@@ -1,0 +1,14 @@
+[
+  {
+    "name": "version 1: open, nothing on its outside",
+    "value": {"v": 1, "kind": "note", "cover": ""}
+  },
+  {
+    "name": "version 1: sealed letter",
+    "value": {"v": 1, "kind": "letter", "cover": "For the miller of Green Hollow", "seal": "red", "sealed": true}
+  },
+  {
+    "name": "version 1: letter with a broken seal",
+    "value": {"v": 1, "kind": "letter", "cover": "For the miller of Green Hollow", "seal": "blue"}
+  }
+]
