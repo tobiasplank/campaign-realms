@@ -62,7 +62,14 @@ const keep = <T,>(value: T) => value;
 const isRefusal = (err: unknown): err is CharacterApiError => err instanceof CharacterApiError && err.status >= 400 && err.status < 500;
 
 /** Messages between pages of one browser; a page reads them only through `parseMessage` */
-type ChannelMessage<T> = { type: 'state'; value: T } | { type: 'saved'; handle: SectionHandle; value?: T } | { type: 'hello' } | { type: 'conflict' };
+type ChannelMessage<T> =
+  | { type: 'state'; value: T; repeated?: boolean }
+  /** `open`: a change after it still waits to be stored */
+  | { type: 'saved'; handle: SectionHandle; value?: T; open?: boolean }
+  /** A save starts; its answer may never come */
+  | { type: 'saving'; value: T }
+  | { type: 'hello' }
+  | { type: 'conflict' };
 
 function parseHandle(value: unknown): SectionHandle | null {
   if (!isObject(value) || !(value.key instanceof Uint8Array) || !isInt(value.keyVersion, 1, 1_000_000) || !isInt(value.revision, 0, Number.MAX_SAFE_INTEGER)) return null;
@@ -75,11 +82,12 @@ function parseMessage<T>(value: unknown, parse: (value: unknown) => T | null): C
   if (value.type === 'saved') {
     const handle = parseHandle(value.handle);
     const stored = parse(value.value);
-    return handle ? { type: 'saved', handle, ...(stored === null ? {} : { value: stored }) } : null;
+    return handle ? { type: 'saved', handle, ...(stored === null ? {} : { value: stored }), open: value.open === true } : null;
   }
-  if (value.type === 'state') {
+  if (value.type === 'state' || value.type === 'saving') {
     const state = parse(value.value);
-    return state === null ? null : { type: 'state', value: state };
+    if (state === null) return null;
+    return value.type === 'saving' ? { type: 'saving', value: state } : { type: 'state', value: state, repeated: value.repeated === true };
   }
   return null;
 }
@@ -158,6 +166,8 @@ export function usePlayState<T = CharacterPlayState>({
   const conflict = useRef(false);
   /** Leaves the browser's other pages of the section */
   const leave = useRef<(() => void) | null>(null);
+  /** The view is gone, but its save is still under way: the others wait for it */
+  const leaving = useRef<(() => void) | null>(null);
   const pending = useRef<T | null>(null);
   const running = useRef(false);
   const timer = useRef<number | null>(null);
@@ -202,13 +212,14 @@ export function usePlayState<T = CharacterPlayState>({
     repeats.current = false;
     latest.current = value;
     setState(value);
+    // The other pages measure from here, too: one of them may have to store what is left
+    bus.current?.postMessage({ type: 'saved', handle: caught.handle, value: theirs, open: !stored } satisfies ChannelMessage<T>);
     bus.current?.postMessage({ type: 'state', value } satisfies ChannelMessage<T>);
     pending.current = stored ? null : value;
     if (stored) {
       dirty.current = false;
       setSettled(true);
       setFailed(false);
-      bus.current?.postMessage({ type: 'saved', handle: caught.handle, value: theirs } satisfies ChannelMessage<T>);
     }
     return true;
   }, [stop, takeHandle]);
@@ -228,6 +239,7 @@ export function usePlayState<T = CharacterPlayState>({
       const wait = lastSave.current + 1100 - Date.now();
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       const show = window.setTimeout(() => setSaving(true), SHOW_SAVING_AFTER_MS);
+      bus.current?.postMessage({ type: 'saving', value } satisfies ChannelMessage<T>);
       try {
         takeHandle(await writer.current(value, handle.current));
         base.current = value;
@@ -239,7 +251,7 @@ export function usePlayState<T = CharacterPlayState>({
           dirty.current = false;
           setSettled(true);
         }
-        bus.current?.postMessage({ type: 'saved', handle: handle.current, value } satisfies ChannelMessage<T>);
+        bus.current?.postMessage({ type: 'saved', handle: handle.current, value, open: pending.current !== null } satisfies ChannelMessage<T>);
         setFailed(false);
       } catch (err) {
         console.error('[play] Saving the play state failed:', err);
@@ -262,6 +274,8 @@ export function usePlayState<T = CharacterPlayState>({
       }
     }
     running.current = false;
+    leaving.current?.();
+    leaving.current = null;
   }, [takeHandle, catchUp]);
 
   /** Stores the value soon when this page leads; otherwise the leader does */
@@ -289,7 +303,7 @@ export function usePlayState<T = CharacterPlayState>({
       setState(value);
       if (repeated) repeats.current = true;
       if (!enabled) return;
-      bus.current?.postMessage({ type: 'state', value } satisfies ChannelMessage<T>);
+      bus.current?.postMessage({ type: 'state', value, repeated } satisfies ChannelMessage<T>);
       schedule(value);
     },
     [enabled, normalized, schedule],
@@ -312,8 +326,11 @@ export function usePlayState<T = CharacterPlayState>({
       if (message.type === 'hello') {
         // The leader tells a new page where things stand
         if (leading.current) {
-          channelBus.postMessage({ type: 'state', value: latest.current } satisfies ChannelMessage<T>);
-          channelBus.postMessage({ type: 'saved', handle: handle.current, value: base.current } satisfies ChannelMessage<T>);
+          const now = { type: 'state', value: latest.current, repeated: repeats.current } satisfies ChannelMessage<T>;
+          if (!dirty.current) channelBus.postMessage(now);
+          channelBus.postMessage({ type: 'saved', handle: handle.current, value: base.current, open: dirty.current } satisfies ChannelMessage<T>);
+          for (const value of unsure.current) channelBus.postMessage({ type: 'saving', value } satisfies ChannelMessage<T>);
+          if (dirty.current) channelBus.postMessage(now);
         }
         return;
       }
@@ -325,11 +342,19 @@ export function usePlayState<T = CharacterPlayState>({
         if (message.handle.revision > handle.current.revision) takeHandle(message.handle);
         if (!leading.current) {
           base.current = message.value ?? latest.current;
+          unsure.current = [];
+          if (message.open) return;
+          repeats.current = false;
           dirty.current = false;
           setSettled(true);
         }
         return;
       }
+      if (message.type === 'saving') {
+        if (!leading.current) unsure.current.push(message.value);
+        return;
+      }
+      if (message.repeated) repeats.current = true;
       const value = normalizedRef.current(message.value);
       latest.current = value;
       setState(value);
@@ -353,11 +378,14 @@ export function usePlayState<T = CharacterPlayState>({
       abort.abort();
       release?.();
       channelBus.close();
-      bus.current = null;
-      leave.current = null;
+      if (bus.current === channelBus) bus.current = null;
+      if (leave.current === close) leave.current = null;
     };
     leave.current = close;
-    return close;
+    return () => {
+      if (running.current && !conflict.current) leaving.current = close;
+      else close();
+    };
   }, [shared, channel, takeHandle, stop]);
 
   // Warn before leaving with an unsaved change
