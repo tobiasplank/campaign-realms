@@ -609,7 +609,7 @@ export const texts: typeof english = {
       applyEffect: "Anwenden",
       undo: "Rückgängig",
       logCount: "Aktionsprotokoll ({count})",
-      card: { title: { other: "{actor} setzt {action} gegen {target} ein", actor: "Du setzt {action} gegen {target} ein", target: "{actor} setzt {action} gegen dich ein", actorTarget: "Du setzt {action} auf dich selbst ein" }, critical: "Kritischer Treffer", dropped: "(verworfen)", damage: "{amount} Schaden" },
+      card: { title: { other: "{actor} setzt {action} gegen {target} ein", actor: "Du setzt {action} gegen {target} ein", target: "{actor} setzt {action} gegen dich ein", actorTarget: "Du setzt {action} auf dich selbst ein" }, strike: { other: "{actor} greift {target} an: {action}", actor: "Du greifst {target} an: {action}", target: "{actor} greift dich an: {action}", actorTarget: "Du greifst dich selbst an: {action}" }, critical: "Kritischer Treffer", dropped: "(verworfen)", damage: "{amount} Schaden" },
       reroll: {
         title: "W20 wiederholen",
         own: { other: "{name}: {action} gegen {target}, W20 {die}", name: "Du: {action} gegen {target}, W20 {die}" },

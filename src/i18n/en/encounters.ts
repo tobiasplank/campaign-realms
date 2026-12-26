@@ -607,7 +607,7 @@ export const texts = {
       applyEffect: "Apply",
       undo: "Undo",
       logCount: "Action log ({count})",
-      card: { title: { other: "{actor} uses {action} on {target}", actor: "You use {action} on {target}", target: "{actor} uses {action} on you", actorTarget: "You use {action} on yourself" }, critical: "Critical hit", dropped: "(dropped)", damage: "{amount} damage" },
+      card: { title: { other: "{actor} uses {action} on {target}", actor: "You use {action} on {target}", target: "{actor} uses {action} on you", actorTarget: "You use {action} on yourself" }, strike: { other: "{actor} attacks {target}: {action}", actor: "You attack {target}: {action}", target: "{actor} attacks you: {action}", actorTarget: "You attack yourself: {action}" }, critical: "Critical hit", dropped: "(dropped)", damage: "{amount} damage" },
       reroll: {
         title: "Re-roll a d20",
         own: { other: "{name}: {action} against {target}, d20 {die}", name: "You: {action} against {target}, d20 {die}" },

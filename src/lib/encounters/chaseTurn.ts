@@ -189,7 +189,10 @@ const targetsOf = (state: EncounterState, turn: Pick<ChaseTurn, 'item' | 'track'
     })
     .sort((a, b) => a.reached.feet - b.reached.feet);
 
-/** Attack rolls taken as the action, thrown weapons apart */
+/** 0 gets there, 1 only with Disadvantage, 2 not at all */
+const hindrance = ({ targets, usable }: ChaseAttack): number => (!usable ? 2 : targets.some(({ reached }) => reached.missing === 0 && !reached.far && !reached.close) ? 0 : 1);
+
+/** Attack rolls taken as the action, thrown weapons apart; what gets there stands first, without Disadvantage before the rest */
 export function chaseAttacks(state: EncounterState, turn: Pick<ChaseTurn, 'item' | 'track' | 'role'>, options: readonly AttackOption[], thrownName: (weapon: string) => string): ChaseAttack[] {
   return options
     .filter((option) => option.cost === undefined && !option.save && !option.effect)
@@ -197,7 +200,8 @@ export function chaseAttacks(state: EncounterState, turn: Pick<ChaseTurn, 'item'
     .map(({ option, base }) => {
       const targets = targetsOf(state, turn, option);
       return { option, base, targets, usable: targets.some(({ reached }) => reached.missing === 0) };
-    });
+    })
+    .sort((a, b) => hindrance(a) - hindrance(b));
 }
 
 /** Attacks, grabs and shoves of the running turn that count against the attacks of one action */
