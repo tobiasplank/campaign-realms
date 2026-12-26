@@ -132,6 +132,7 @@ export const texts = {
     },
     cash: "Cash",
     cashUnlimited: "Unlimited cash",
+    cashEmpty: "Empty",
     journal: "Trade journal",
     journalEmpty: "No trades yet.",
     journalBought: "Bought: {items}",

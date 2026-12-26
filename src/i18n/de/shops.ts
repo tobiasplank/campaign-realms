@@ -134,6 +134,7 @@ export const texts: typeof english = {
     },
     cash: "Kasse",
     cashUnlimited: "Unbegrenzte Kasse",
+    cashEmpty: "Leer",
     journal: "Handelsprotokoll",
     journalEmpty: "Noch keine Geschäfte.",
     journalBought: "Gekauft: {items}",

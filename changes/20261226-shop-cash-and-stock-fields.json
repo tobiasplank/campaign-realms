@@ -1,0 +1,4 @@
+{
+  "parts": { "shops": "patch" },
+  "summary": "Call an empty shop till empty instead of free, and keep the fields of a stock line apart"
+}
