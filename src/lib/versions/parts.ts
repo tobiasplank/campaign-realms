@@ -197,6 +197,8 @@ export const PARTS = {
       'src/components/world/',
       'src/lib/calendar/',
       'src/lib/world/',
+      'src/styles/world.css',
+      'src/styles/world.late.css',
       `${CAMPAIGN}/world.astro`,
     ],
   },
