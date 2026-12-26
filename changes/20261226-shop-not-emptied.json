@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Say what to do when a plundered shop could not be emptied, so its goods are not handed out twice"
+}
