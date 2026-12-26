@@ -5,6 +5,7 @@
  */
 import { base64ByteLength } from '../../characters/wire';
 import { isInt, isUuid, objectWith } from '../../validate';
+import { isMapPath } from '../map';
 import { PIECES_MAX } from './pieces';
 
 export interface SealedPiece {
@@ -48,11 +49,24 @@ export function parseKnown(value: string | null): number[] | null {
   return known.length <= PIECES_MAX ? known : null;
 }
 
-export type DrawingAction = { action: 'link'; drawingId: string; mapId: string } | { action: 'copy'; drawingId: string };
+/** Files of one picture; the largest map has about 30 */
+const FILES_MAX = 100;
+const parsePaths = (value: unknown): string[] | null => (Array.isArray(value) && value.length <= FILES_MAX && value.every(isMapPath) && new Set(value).size === value.length ? value : null);
+
+export type DrawingAction =
+  | { action: 'link'; drawingId: string; mapId: string }
+  | { action: 'copy'; drawingId: string }
+  /** The map stands at `revision` with the files `keep`; those in `replaced` go */
+  | { action: 'tidy'; drawingId: string; mapId: string; revision: number; keep: string[]; replaced: string[] };
 
 export function parseDrawingAction(value: unknown): DrawingAction | null {
-  const raw = objectWith(value, ['action', 'drawingId', 'mapId']);
+  const raw = objectWith(value, ['action', 'drawingId', 'mapId', 'revision', 'keep', 'replaced']);
   if (!raw || !isUuid(raw.drawingId)) return null;
+  if (raw.action === 'tidy') {
+    const [keep, replaced] = [parsePaths(raw.keep), parsePaths(raw.replaced)];
+    return isUuid(raw.mapId) && isInt(raw.revision, 1, REVISION_MAX) && keep && keep.length > 0 && replaced ? { action: 'tidy', drawingId: raw.drawingId, mapId: raw.mapId, revision: raw.revision, keep, replaced } : null;
+  }
+  if (raw.revision !== undefined || raw.keep !== undefined || raw.replaced !== undefined) return null;
   if (raw.action === 'link') return isUuid(raw.mapId) ? { action: 'link', drawingId: raw.drawingId, mapId: raw.mapId } : null;
   return raw.action === 'copy' && raw.mapId === undefined ? { action: 'copy', drawingId: raw.drawingId } : null;
 }

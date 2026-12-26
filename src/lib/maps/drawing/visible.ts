@@ -2,12 +2,15 @@
  * What the finished picture of a drawing may show (plan
  * 20261224_plan_map_drawing.md, section 4). Players receive that picture, so
  * this is the only way from a drawing to it: nothing secret passes, and
- * nothing that stands in secret rooms. Where that can be read two ways, the
- * editor names the parts before "Done": `reachingIntoSecret`,
- * `doorsIntoSecret` and `hiddenWithSecret`.
+ * nothing that stands in secret rooms. Places, objects and texts are left out
+ * even when they only reach into one, until a DM shows them on purpose
+ * (`heldBack`). Where a part can be read two ways, the editor names it before
+ * "Done": `reachingIntoSecret`, `doorsIntoSecret` and `hiddenWithSecret`.
  */
 import { awayFrom, depthOf, outlinePoints, wallSpot, type CellPoint, type Outline } from './outline';
 import { inDrawingOrder, type DrawingPart, type PlacePart, type RoomOpening, type RoomPart } from './parts';
+import { placesOf } from './places';
+import { cornersOf, isThing, type Thing } from './shapes';
 
 /** Everything that is painted; places are marks of the map and go through `saveMarks` */
 export type PicturePart = Exclude<DrawingPart, PlacePart>;
@@ -148,54 +151,108 @@ function outlineLiesIn(outline: Outline, secret: Rooms): boolean {
  * one: a path through two of them side by side does. Its way between the
  * points counts, the inside of an outline too, so a hall between two secret
  * rooms, a castle with secret towers and a yard inside secret wings are not
- * hidden with them. Objects and labels count by their middle.
+ * hidden with them.
  */
-function liesIn(part: PicturePart, secret: Rooms, open: Rooms): boolean {
+function liesIn(part: Exclude<PicturePart, Thing>, secret: Rooms, open: Rooms): boolean {
   const covered = (point: CellPoint) => secret.depth(point) !== null;
   if ('outline' in part) return outlineLiesIn(part.outline, secret);
-  const way = 'points' in part ? [...along(part.points)] : [part];
+  const way = [...along(part.points)];
   if (!way.every(covered)) return false;
   // What only hangs on the wall belongs to an open room on its other side
   if (way.every((point) => secret.depth(point) === 0 && open.depth(point) !== null)) return false;
-  return !('points' in part) || sides(part.points, part.width / 2 - SPILL).every(covered);
+  return sides(part.points, part.width / 2 - SPILL).every(covered);
 }
 
-/** The parts of the players' picture, from the bottom to the top. A part that reaches out of secret rooms is shown as a whole. */
+/** What hangs on a spot only: shown or left out as a whole, and a DM can decide it */
+export type Held = Thing | PlacePart;
+const isHeld = (part: DrawingPart): part is Held => part.kind === 'place' || isThing(part);
+/** The corners of a thing, back to the first one; those of a text are as wide as its letters */
+const closedCorners = (part: Thing): CellPoint[] => {
+  const corners = cornersOf(part);
+  return [...corners, corners[0]];
+};
+
+/** Tells the ids of the secret rooms a place, object or text stands in or reaches into. On a wall it belongs to an open room on the other side. */
+function roomsAround(parts: readonly DrawingPart[]): (part: Held) => string[] {
+  const rooms = parts.filter(isRoom).filter((room) => room.secret).map((room) => ({ id: room.id, ...roomsOf([room]) }));
+  if (rooms.length === 0) return () => [];
+  const open = openRoomsOf(parts);
+  return (part) => {
+    const edge = part.kind === 'place' ? [] : [...along(closedCorners(part))];
+    return rooms
+      .filter(({ depth, deep }) => {
+        const here = depth(part);
+        return (here !== null && (here > 0 || open.depth(part) === null)) || edge.some(deep);
+      })
+      .map(({ id }) => id);
+  };
+}
+const isShownIn = ({ shownIn }: Held, rooms: readonly string[]): boolean => rooms.every((id) => shownIn?.includes(id));
+
+export interface HeldPart {
+  part: Held;
+  /** Secret rooms it stands in or reaches into: `shownIn` once a DM shows it */
+  rooms: string[];
+  /** A DM shows it all the same */
+  shown: boolean;
+}
+
+/**
+ * Places, objects and texts that players' maps lack because of a secret room,
+ * or show only because a DM said so. What is well inside with nothing past a
+ * wall is no question: only the places there are named, because their names
+ * would tell players of the room.
+ */
+export function heldBack(parts: readonly DrawingPart[]): HeldPart[] {
+  const around = roomsAround(parts);
+  const secret = secretRoomsOf(parts);
+  return [...placesOf(parts), ...parts.filter(isThing).filter((part) => !part.secret)].flatMap((part) => {
+    const rooms = around(part);
+    if (rooms.length === 0) return [];
+    const shown = isShownIn(part, rooms);
+    const inside = part.kind !== 'place' && closedCorners(part).every((corner) => (secret.depth(corner) ?? 0) > 0);
+    return inside && !shown ? [] : [{ part, rooms, shown }];
+  });
+}
+
+/** Places of the world that don't go onto the finished map, neither for players nor in the part of DM roles: were they shown in the world later, they would come out by themselves */
+export const placesHeldBack = (parts: readonly DrawingPart[]): Set<string> => new Set(heldBack(parts).flatMap(({ part, shown }) => (part.kind === 'place' && !shown ? [part.nodeId] : [])));
+
+/** The parts of the players' picture, from the bottom to the top. Ground, paths and rooms that reach out of secret rooms are shown as a whole. */
 export function pictureParts(parts: readonly DrawingPart[]): PicturePart[] {
   const [secret, open] = [secretRoomsOf(parts), openRoomsOf(parts)];
+  const around = roomsAround(parts);
   const shown = parts.flatMap((part): PicturePart[] => {
-    if (part.kind === 'place' || part.secret || liesIn(part, secret, open)) return [];
+    if (part.kind === 'place' || part.secret) return [];
+    if (isThing(part)) {
+      if (!isShownIn(part, around(part))) return [];
+      const { shownIn: _shownIn, ...rest } = part;
+      return [rest];
+    }
+    if (liesIn(part, secret, open)) return [];
     return [part.kind === 'room' ? { ...part, openings: part.openings.filter((opening) => !opening.secret) } : part];
   });
   return inDrawingOrder(shown);
 }
 
-function cornersOf(part: Extract<PicturePart, { kind: 'object' }>): CellPoint[] {
-  const turn = (part.turn * Math.PI) / 180;
-  const corner = (across: number, down: number): CellPoint => {
-    const [x, y] = [(across * part.width) / 2, (down * part.height) / 2];
-    return { x: part.x + x * Math.cos(turn) - y * Math.sin(turn), y: part.y + x * Math.sin(turn) + y * Math.cos(turn) };
-  };
-  return [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), corner(-1, -1)];
-}
-
 /** What of a part players could notice inside a secret room: its edge, its way and what was rubbed out of it */
-function waysOf(part: PicturePart): CellPoint[][] {
-  if (part.kind === 'object') return [cornersOf(part)];
+function waysOf(part: Exclude<PicturePart, Thing>): CellPoint[][] {
   const cuts = 'cuts' in part ? (part.cuts ?? []).map((cut) => cut.points) : [];
-  return ['outline' in part ? closed(part.outline) : 'points' in part ? part.points : [part], ...cuts];
+  return ['outline' in part ? closed(part.outline) : part.points, ...cuts];
 }
 
 /**
  * Parts players see although they reach into a secret room, so they could
  * tell that something is there. Also things on a wall between a secret and
  * an open room: only a person knows which side they were meant for. And an
- * open floor that is a secret room drawn a little larger.
+ * open floor that is a secret room drawn a little larger. What `heldBack`
+ * names is not named twice.
  */
 export function reachingIntoSecret(parts: readonly DrawingPart[]): PicturePart[] {
   const secret = secretRoomsOf(parts);
+  const around = roomsAround(parts);
   const frames = (part: PicturePart) => 'outline' in part && [...along(closed(part.outline))].every((point) => secret.near(point, FRAME * Math.SQRT2 + 0.001)) && secret.heldBy(part.outline);
-  return pictureParts(parts).filter((part) => (part.kind === 'object' && secret.depth(part) !== null) || frames(part) || waysOf(part).some((way) => [...along(way)].some(secret.deep)));
+  return pictureParts(parts).filter((part) => (isThing(part) ? secret.depth(part) !== null && around(part).length === 0 : frames(part) || waysOf(part).some((way) => [...along(way)].some(secret.deep))));
 }
 
 /** Doors and windows players see in a wall that a secret room stands behind */
@@ -209,14 +266,14 @@ export function doorsIntoSecret(parts: readonly DrawingPart[]): { room: RoomPart
 /**
  * Parts nobody marked as secret that players don't see because they lie in
  * secret rooms, and that touch or pass a wall: they may have been meant for
- * the other side.
+ * the other side. Things and places: `heldBack`.
  */
 export function hiddenWithSecret(parts: readonly DrawingPart[]): PicturePart[] {
   const [secret, open] = [secretRoomsOf(parts), openRoomsOf(parts)];
   const within = (point: CellPoint) => (secret.depth(point) ?? 0) > 0;
   return parts.flatMap((part): PicturePart[] => {
-    if (part.kind === 'place' || part.secret || !liesIn(part, secret, open)) return [];
-    const edge = part.kind === 'object' ? cornersOf(part) : 'outline' in part ? [...along(closed(part.outline))] : 'points' in part ? [...along(part.points), ...sides(part.points, part.width / 2)] : [part];
+    if (isHeld(part) || part.secret || !liesIn(part, secret, open)) return [];
+    const edge = 'outline' in part ? [...along(closed(part.outline))] : [...along(part.points), ...sides(part.points, part.width / 2)];
     return edge.every(within) ? [] : [part];
   });
 }

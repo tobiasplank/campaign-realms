@@ -233,6 +233,14 @@ const artSection = ART_ORIGINS.filter((origin) => origin.ids.some((id) => painte
   )
   .join('\n');
 
+/** Textures of drawn maps from elsewhere (scripts/maps/materials.mjs) */
+const materials = JSON.parse(readFileSync(resolve(root, 'scripts/maps/materials.json'), 'utf8')).filter((/** @type {{ drawn?: string }} */ entry) => !entry.drawn);
+/** @param {{ id: string; name: string; page: string; authors: string[]; licence: string }} material */
+const materialLine = ({ id, name, page, authors, licence }) => '- ' + code(id) + ': [' + name + '](' + page + ') by ' + authors.join(', ') + ', ' + licence;
+/** Models our pictures of objects were rendered from (scripts/maps/objects.mjs) */
+const objects = JSON.parse(readFileSync(resolve(root, 'scripts/maps/objects.json'), 'utf8')).filter((/** @type {{ drawn?: string }} */ entry) => !entry.drawn);
+/** @param {{ id: string; models: { name: string; page: string; authors: string[] }[]; licence: string }} object */
+const objectLines = ({ id, models, licence }) => models.map((model) => materialLine({ id, licence, ...model }));
 /** Default pictures of SRD entries by model and day (scripts/art/deliver.ts) */
 const srdPictures = JSON.parse(readFileSync(resolve(root, 'src/data/srd-pictures/pictures.json'), 'utf8'));
 /** @type {Map<string, Record<string, number>>} */
@@ -279,6 +287,16 @@ const licenses = [
   '## Rules Content',
   '',
   rulesSection,
+  '## Map materials',
+  '',
+  'The textures of drawn maps in public/maps/materials come from Poly Haven under CC0 1.0, which asks for no attribution. We changed their size, brightness, saturation and hue.',
+  '',
+  ...materials.map(materialLine),
+  '',
+  'The objects of drawn maps in public/maps/objects are our own renderings, from above, of models from Poly Haven under CC0 1.0. We changed their brightness and color.',
+  '',
+  ...objects.flatMap(objectLines),
+  '',
   ...(artSection ? ['## Artwork', '', 'The default pictures in public/art are AI-generated for CampaignRealms; the prompts follow our brief (no official D&D content, no imitation of named artists).', '', artSection, srdPictureSection] : []),
 ].join('\n');
 writeFileSync(resolve(root, 'THIRD_PARTY_LICENSES.md'), licenses);

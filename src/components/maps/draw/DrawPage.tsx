@@ -1,0 +1,387 @@
+/**
+ * The editor of drawn maps over the whole page (plan
+ * 20261224_plan_map_drawing.md, step 6): tools at the left, what they can be
+ * set to at the right. Loaded only when someone opens it. Phones show the
+ * drawing only.
+ */
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import Alert from '../../base/Alert';
+import Button from '../../base/Button';
+import Dialog from '../../base/Dialog';
+import Icon, { type IconName } from '../../base/Icon';
+import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/mapDrawing';
+import { FIRST_OPTIONS, TOOLS, type Hand, type ToolName, type ToolOptions } from '../../../lib/maps/drawing/hand';
+import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
+import type { CellPoint } from '../../../lib/maps/drawing/outline';
+import { DRAWING_LIMITS, type DrawingPart } from '../../../lib/maps/drawing/parts';
+import { followMap, seenAfter } from '../../../lib/maps/drawing/places';
+import { boundsOf, fullTurn, isThing, moved, type Picked } from '../../../lib/maps/drawing/shapes';
+import { saveMark, type SaveState } from '../../../lib/maps/drawing/saving';
+import { showToast } from '../../../lib/ui/toast';
+import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
+import type { WorldGraph } from '../../../lib/world';
+import styles from '../../../styles/map-drawing.late.css?url';
+import { later } from '../../base/Later';
+import type { MapAccess } from '../OpenMapPage';
+import type { MapItem } from '../MapsApp';
+import { useWide } from '../useWide';
+import DrawCanvas, { CELL, endTyping } from './DrawCanvas';
+import DrawPanel from './DrawPanel';
+import { useDrawing, useSaver } from './useDrawing';
+
+/** By address, so that the overview starts without them (src/lib/ui/lateStyles.ts) */
+export { styles };
+
+const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', water: 'waves', path: 'route', room: 'room', wall: 'wall', door: 'door', object: 'armchair', label: 'type', place: 'map-pin', erase: 'eraser' };
+/** As in map-drawing.late.css */
+const TABLET = '(max-width: 80rem)';
+const FinishDialog = later(() => import('./FinishDialog'));
+const DrawingDialog = later(() => import('./DrawingDialog'));
+
+interface DrawPageProps {
+  lang: Locale;
+  access: MapAccess;
+  drawing: OpenableDrawing;
+  graph: WorldGraph | null;
+  reloadGraph: () => Promise<void>;
+  /** Set while something is not stored: asks before leaving, for the browser's way back */
+  guard: RefObject<(() => void) | null>;
+  /** The finished map it made */
+  map: MapItem | null;
+  onClose: () => void;
+  onFinished: (mapId: string) => Promise<void>;
+}
+
+export default function DrawPage(props: DrawPageProps) {
+  const { lang, access, drawing, onClose } = props;
+  const t = getTranslations(lang).mapDrawing.page;
+  const open = useSaver(access.campaignId, drawing);
+  const waiting = useDelayedFlag(open === null);
+  if (open !== null && open !== 'failed') return <Editor {...props} open={open} />;
+  return (
+    <div className="realm-map-page">
+      <div className="realm-map realm-draw">
+        <div className="realm-map__head realm-map-panel">
+          <Button variant="ghost" size="sm" aria-label={t.back} title={t.back} onClick={onClose}>
+            <Icon name="arrow-left" />
+          </Button>
+          {waiting && (
+            <p className="flex items-center gap-2 px-1.5 text-sm text-fg-secondary" role="status">
+              <Icon name="loader" className="animate-spin text-accent" />
+              {t.loading}
+            </p>
+          )}
+        </div>
+        {open === 'failed' && (
+          <div className="realm-map__notes">
+            <Alert tone="danger">{t.loadFailed}</Alert>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Cells between a thing and its copy */
+const COPY_BESIDE = 0.5;
+/** Degrees the key R turns by */
+const KEY_TURN = 45;
+
+/** From here on a cell is larger than a room, so the ground comes first */
+const ROOMS_UP_TO_FEET = 10;
+
+/** Whether all is stored, in one word; a problem has its own note */
+function SavedMark({ lang, saved, begun }: { lang: Locale; saved: SaveState; begun: boolean }) {
+  const t = getTranslations(lang).mapDrawing.page;
+  const saving = useDelayedFlag(saved.saving);
+  const mark = saving ? 'saving' : saveMark(saved, begun);
+  return (
+    <p className="hidden items-center gap-1.5 truncate px-1.5 text-sm text-fg-muted md:flex">
+      {mark === 'saved' && <Icon name="check" />}
+      {t[mark]}
+    </p>
+  );
+}
+
+function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadGraph, guard, onClose, open: opened }: DrawPageProps & { open: Parameters<typeof useDrawing>[1] }) {
+  const t = getTranslations(lang).mapDrawing;
+  const wide = useWide();
+  const root = useRef<HTMLDivElement>(null);
+  const hand = useRef<Hand | null>(null);
+  const look = useRef<((point: CellPoint) => void) | null>(null);
+  const drawing = useDrawing(access.campaignId, opened);
+  const { saved, settings } = drawing;
+  const title = map?.title ?? settings.title;
+  const [tool, setTool] = useState<ToolName>(() => (settings.cell && (settings.cell.unit === 'mi' || settings.cell.value > ROOMS_UP_TO_FEET) ? 'ground' : 'room'));
+  const [dialog, setDialog] = useState<'settings' | 'finish' | 'leave' | null>(null);
+  const [chosen, setOptions] = useState(FIRST_OPTIONS);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [open, setOpen] = useState(true);
+  const [halfDrawn, setHalfDrawn] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const begun = halfDrawn || typing;
+  // Without a grid there is nothing to align to
+  const options = useMemo(() => ({ ...chosen, snap: chosen.snap && settings.grid !== null }), [chosen, settings.grid]);
+  const size = useMemo(() => ({ width: settings.width * CELL, height: settings.height * CELL }), [settings.width, settings.height]);
+  const stopped = saved.problem === 'stopped';
+  // On a tablet the names of the areas would take half of the map
+  useEffect(() => {
+    if (!window.matchMedia(TABLET).matches) return;
+    const ribbon = (small: boolean) => window.dispatchEvent(new CustomEvent('realm:ribbon-small', { detail: { small } }));
+    ribbon(true);
+    return () => void ribbon(false);
+  }, []);
+  useEffect(() => root.current?.querySelector<HTMLElement>('[data-draw-back]')?.focus({ preventScroll: true }), []);
+
+  // Places a DM has put, moved or taken off on the finished map
+  const { follow, current, currentSettings } = drawing;
+  const onMap = map && map.open.secret !== 'locked' ? map.marks : null;
+  useEffect(() => {
+    const { finished } = currentSettings();
+    if (!onMap || !finished || stopped) return;
+    const seen = finished.places ?? [];
+    const followed = followMap(current(), seen, onMap, finished.pixels);
+    const places = seenAfter(current(), seen, onMap, finished.pixels);
+    if (followed.changed.length > 0 || followed.removed.length > 0) follow(followed, { finished: { ...finished, places } });
+  }, [onMap, stopped, follow, current, currentSettings]);
+
+  const leaving = useRef(false);
+  const leave = async () => {
+    if (leaving.current) return;
+    leaving.current = true;
+    endTyping();
+    hand.current?.leave();
+    const stored = await drawing.flush();
+    leaving.current = false;
+    if (stored) onClose();
+    else setDialog('leave');
+  };
+  const askFirst = useRef(leave);
+  askFirst.current = leave;
+  const unsaved = saved.unsaved || begun;
+  useEffect(() => {
+    if (!unsaved) return;
+    guard.current = () => void askFirst.current();
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      guard.current = null;
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, [unsaved, guard]);
+
+  const change = (changed: readonly DrawingPart[], removed: readonly string[] = []) => {
+    if (!drawing.change(changed, removed)) showToast(t.page.full, 'danger');
+  };
+  const remove = () => {
+    const part = picked && drawing.current().find(({ id }) => id === picked.id);
+    if (!part || part.locked) return;
+    if (picked.opening && part.kind === 'room') change([{ ...part, openings: part.openings.filter(({ id }) => id !== picked.opening) }]);
+    else change([], [part.id]);
+    setPicked(null);
+  };
+  const pickedThing = () => {
+    const part = picked && drawing.current().find(({ id }) => id === picked.id);
+    return part && isThing(part) ? part : null;
+  };
+  const copy = () => {
+    const part = pickedThing();
+    if (!part) return;
+    const { locked: _locked, shownIn: _shownIn, ...open } = part;
+    const beside = { ...moved(open, COPY_BESIDE, COPY_BESIDE), id: crypto.randomUUID(), order: Math.min(DRAWING_LIMITS.order, part.order + 1) };
+    change([beside]);
+    setPicked({ id: beside.id });
+  };
+  const turn = (by: number) => {
+    const part = pickedThing();
+    if (tool === 'object' || tool === 'label') setOptions((before) => ({ ...before, [tool]: { ...before[tool], turn: fullTurn(before[tool].turn + by) } }));
+    else if (part && !part.locked) change([{ ...part, turn: fullTurn(part.turn + by) }]);
+  };
+  const choose = (next: ToolName) => {
+    // The tool still is the old one here
+    if (next !== tool) hand.current?.leave();
+    setTool(next);
+    setPicked(null);
+    setOpen(true);
+  };
+
+  const changeOptions = (next: ToolOptions) => {
+    if (next.room.shape !== chosen.room.shape) hand.current?.leave();
+    setOptions(next);
+  };
+
+  const onKey = useRef((_event: KeyboardEvent) => {});
+  onKey.current = (event) => {
+    // The page has the focus once a button that held it is disabled, as "Redo" after the last step
+    const here = event.target === document.body || (event.target instanceof Node && root.current?.contains(event.target));
+    if (event.defaultPrevented || !here || dialog || stopped) return;
+    const typing = event.target instanceof HTMLInputElement;
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && !typing && (key === 'z' || key === 'y')) {
+      event.preventDefault();
+      hand.current?.cancel();
+      if (key === 'y' || event.shiftKey) drawing.redo?.();
+      else drawing.undo?.();
+    } else if ((event.ctrlKey || event.metaKey) && !typing && key === 'd' && pickedThing()) {
+      event.preventDefault();
+      copy();
+    } else if (key === 'r' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      turn(event.shiftKey ? -KEY_TURN : KEY_TURN);
+    } else if (event.key === 'Escape') {
+      if (!hand.current?.cancel()) setPicked(null);
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && !typing && picked) {
+      event.preventDefault();
+      remove();
+    }
+  };
+  useEffect(() => {
+    const listen = (event: KeyboardEvent) => onKey.current(event);
+    document.addEventListener('keydown', listen);
+    return () => document.removeEventListener('keydown', listen);
+  }, []);
+
+  return (
+    <div ref={root} className="realm-map-page">
+      <div className="realm-map realm-draw">
+        <div className="realm-map__head realm-map-panel">
+          <Button variant="ghost" size="sm" data-draw-back="" aria-label={t.page.back} title={t.page.back} onClick={() => void leave()}>
+            <Icon name="arrow-left" />
+          </Button>
+          <h2 className="truncate px-1.5 font-serif text-base font-bold text-heading">{title}</h2>
+          <SavedMark lang={lang} saved={saved} begun={begun} />
+          {wide && (
+            <>
+              <Button variant="ghost" size="sm" aria-label={t.page.undo} title={t.page.undo} disabled={!drawing.undo || stopped} onClick={() => drawing.undo?.()}>
+                <Icon name="undo" />
+              </Button>
+              <Button variant="ghost" size="sm" aria-label={t.page.redo} title={t.page.redo} disabled={!drawing.redo || stopped} onClick={() => drawing.redo?.()}>
+                <Icon name="redo" />
+              </Button>
+              <Button variant="ghost" size="sm" aria-label={t.page.settings} title={t.page.settings} disabled={stopped} onClick={() => setDialog('settings')}>
+                <Icon name="settings" />
+              </Button>
+              <Button variant="primary" size="sm" className="ml-1" disabled={stopped} onClick={() => {
+                  hand.current?.leave();
+                  setDialog('finish');
+                }}
+              >
+                {t.finish.button}
+              </Button>
+            </>
+          )}
+        </div>
+        {wide ? (
+          <div className="realm-draw__tools realm-map-panel" role="toolbar" aria-label={t.page.tools} aria-orientation="vertical">
+            {TOOLS.map((name) => (
+              <button key={name} type="button" className="realm-draw-tool" aria-pressed={tool === name} onClick={() => choose(name)}>
+                <Icon name={ICONS[name]} />
+                {t.tools[name]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="realm-draw__small realm-map-panel">{t.page.small}</p>
+        )}
+        <DrawCanvas
+          lang={lang}
+          title={title}
+          size={size}
+          settings={settings}
+          parts={drawing.parts}
+          current={drawing.current}
+          tool={wide && !stopped ? tool : null}
+          options={options}
+          picked={picked}
+          onPicked={setPicked}
+          onDone={(changed, removed) => {
+            change(changed, removed);
+            // Every place stands on the map once, so the next one is chosen anew
+            if (tool === 'place') setOptions((before) => ({ ...before, place: { nodeId: null } }));
+          }}
+          graph={graph}
+          onFull={() => showToast(t.page.rubbedFull, 'info')}
+          onBegun={setHalfDrawn}
+          hand={hand}
+          look={look}
+        />
+        {wide && (
+          <section className="realm-draw__panel realm-map-panel" aria-label={t.titles[tool]}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-serif text-base font-bold text-heading">{t.titles[tool]}</h3>
+              <Button variant="ghost" size="sm" aria-expanded={open} aria-label={open ? t.page.closePanel : t.page.openPanel} title={open ? t.page.closePanel : t.page.openPanel} onClick={() => setOpen(!open)}>
+                <Icon name={open ? 'chevron-up' : 'chevron-down'} />
+              </Button>
+            </div>
+            {open && (
+              <div className="realm-draw__fields">
+                <DrawPanel lang={lang} tool={tool} options={options} onOptions={changeOptions} settings={settings} drawing={drawing} picked={picked} world={{ access, graph, reloadGraph }} onRemove={remove} onCopy={copy} onChange={(part) => change([part])} onTyping={setTyping} onHide={(of, on) => picked && !drawing.hide(picked.id, of, on) && showToast(t.page.full, 'danger')} />
+              </div>
+            )}
+          </section>
+        )}
+        {(saved.problem || saved.room === 'tight') && (
+          <div className="realm-map__notes">
+            <Alert tone={saved.problem && saved.problem !== 'waiting' ? 'danger' : 'warning'}>{t.saving[saved.problem ?? 'tight']}</Alert>
+          </div>
+        )}
+        {dialog === 'settings' && (
+          <DrawingDialog
+            lang={lang}
+            access={access}
+            graph={graph}
+            reloadGraph={reloadGraph}
+            current={settings}
+            finished={map !== null}
+            onClose={() => setDialog(null)}
+            onDone={(next) => {
+              drawing.setUp(next);
+              setDialog(null);
+            }}
+          />
+        )}
+        {dialog === 'finish' && (
+          <FinishDialog
+            lang={lang}
+            access={access}
+            source={source}
+            drawing={drawing}
+            graph={graph}
+            settings={settings}
+            marks={onMap}
+            title={title}
+            onClose={() => setDialog(null)}
+            onShow={(part) => {
+              const { left, right, top, bottom } = boundsOf(part);
+              choose('select');
+              setPicked({ id: part.id });
+              setDialog(null);
+              look.current?.({ x: (left + right) / 2, y: (top + bottom) / 2 });
+            }}
+            onFinished={onFinished}
+          />
+        )}
+        {dialog === 'leave' && (
+          <Dialog
+            open
+            title={t.saving.leaveTitle}
+            closeLabel={t.saving.stay}
+            onClose={() => setDialog(null)}
+            footer={
+              <>
+                <Button variant="danger" className="mr-auto" onClick={onClose}>
+                  {t.saving.leave}
+                </Button>
+                <Button variant="primary" onClick={() => setDialog(null)}>
+                  {t.saving.stay}
+                </Button>
+              </>
+            }
+          >
+            <p className="text-sm text-fg">{t.saving.leaveText}</p>
+          </Dialog>
+        )}
+      </div>
+    </div>
+  );
+}

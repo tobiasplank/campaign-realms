@@ -38,5 +38,10 @@ describe('sealed pieces', () => {
     expect(parseDrawingAction(link)).toEqual(link);
     expect(parseDrawingAction({ action: 'copy', drawingId: idOf(1) })).toEqual({ action: 'copy', drawingId: idOf(1) });
     for (const wrong of [{ ...link, mapId: 'x' }, { ...link, action: 'copy' }, { ...link, action: 'drop' }, { ...link, more: 1 }, { action: 'copy' }, null]) expect(parseDrawingAction(wrong)).toBeNull();
+    const file = (number: number) => `${idOf(8)}/${idOf(number)}.bin`;
+    const tidy = { action: 'tidy', drawingId: idOf(1), mapId: idOf(2), revision: 3, keep: [file(1)], replaced: [file(2)] };
+    expect(parseDrawingAction(tidy)).toEqual(tidy);
+    expect(parseDrawingAction({ ...tidy, replaced: [] })).not.toBeNull();
+    for (const change of [{ keep: [] }, { keep: undefined }, { replaced: ['x.bin'] }, { replaced: [file(2), file(2)] }, { replaced: Array.from({ length: 101 }, (_, index) => file(index)) }, { revision: 0 }, { mapId: 'x' }, { action: 'link' }, { action: 'copy' }]) expect(parseDrawingAction({ ...tidy, ...change }), JSON.stringify(change).slice(0, 80)).toBeNull();
   });
 });

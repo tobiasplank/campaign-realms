@@ -81,7 +81,7 @@ Icons used: `github`, `google`
 - Author: Lucide Contributors (https://github.com/lucide-icons/lucide)
 - License: ISC (https://github.com/lucide-icons/lucide/blob/main/LICENSE)
 
-Icons used: `archive`, `armchair`, `arrow-down`, `arrow-left`, `arrow-left-right`, `arrow-right`, `arrow-up`, `at-sign`, `backpack`, `ban`, `bed`, `bell`, `bell-off`, `bold`, `book-open`, `bot`, `bow-arrow`, `brain`, `bug`, `calculator`, `calendar-days`, `castle`, `check`, `check-check`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle`, `circle-alert`, `circle-arrow-up`, `circle-check`, `circle-dot`, `circle-help`, `circle-pause`, `circle-play`, `clock`, `coins`, `copy`, `crop`, `crosshair`, `crown`, `database`, `diamond`, `dices`, `download`, `droplet`, `ellipsis-vertical`, `eye`, `eye-off`, `files`, `fingerprint`, `flag`, `flame`, `flask-conical`, `folder`, `footprints`, `gem`, `gift`, `globe`, `grip-horizontal`, `hand`, `hand-coins`, `handshake`, `hard-drive`, `hard-hat`, `heading`, `heart`, `heart-handshake`, `heart-pulse`, `hexagon`, `history`, `hourglass`, `house`, `image`, `image-off`, `info`, `italic`, `key-round`, `landmark`, `languages`, `layers`, `layout-dashboard`, `layout-grid`, `link`, `link-2-off`, `list`, `list-checks`, `list-ordered`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `mail-check`, `map`, `map-pin`, `maximize-2`, `menu`, `message-square`, `minus`, `moon-star`, `music`, `network`, `notebook-pen`, `octagon`, `package`, `palette`, `paw-print`, `pencil`, `plus`, `rotate-ccw`, `save`, `scroll-text`, `search`, `send`, `settings`, `shield`, `shield-alert`, `shield-check`, `shirt`, `shopping-cart`, `skull`, `sparkle`, `sparkles`, `star`, `store`, `strikethrough`, `sun`, `sword`, `swords`, `table-2`, `tags`, `text-quote`, `trash-2`, `trees`, `triangle-alert`, `type`, `underline`, `undo-2`, `upload`, `user`, `user-check`, `user-minus`, `user-plus`, `users`, `utensils`, `vote`, `wand-sparkles`, `watch`, `weight`, `wind`, `wrench`, `x`, `zap`
+Icons used: `archive`, `armchair`, `arrow-down`, `arrow-left`, `arrow-left-right`, `arrow-right`, `arrow-up`, `at-sign`, `backpack`, `ban`, `bed`, `bell`, `bell-off`, `bold`, `book-open`, `bot`, `bow-arrow`, `brain`, `brick-wall`, `bring-to-front`, `brush`, `bug`, `calculator`, `calendar-days`, `castle`, `check`, `check-check`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle`, `circle-alert`, `circle-arrow-up`, `circle-check`, `circle-dot`, `circle-help`, `circle-pause`, `circle-play`, `clock`, `coins`, `copy`, `crop`, `crosshair`, `crown`, `database`, `diamond`, `dices`, `door-open`, `download`, `droplet`, `ellipsis-vertical`, `eraser`, `eye`, `eye-off`, `files`, `fingerprint`, `flag`, `flame`, `flask-conical`, `flip-horizontal-2`, `folder`, `footprints`, `gem`, `gift`, `globe`, `grip-horizontal`, `hand`, `hand-coins`, `handshake`, `hard-drive`, `hard-hat`, `heading`, `heart`, `heart-handshake`, `heart-pulse`, `hexagon`, `history`, `hourglass`, `house`, `image`, `image-off`, `info`, `italic`, `key-round`, `landmark`, `languages`, `layers`, `layout-dashboard`, `layout-grid`, `link`, `link-2-off`, `list`, `list-checks`, `list-ordered`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `mail-check`, `map`, `map-pin`, `maximize-2`, `menu`, `message-square`, `minus`, `moon-star`, `mouse-pointer-2`, `music`, `network`, `notebook-pen`, `octagon`, `package`, `palette`, `panels-top-left`, `paw-print`, `pencil`, `plus`, `redo-2`, `rotate-ccw`, `route`, `save`, `scroll-text`, `search`, `send`, `send-to-back`, `settings`, `shield`, `shield-alert`, `shield-check`, `shirt`, `shopping-cart`, `skull`, `sparkle`, `sparkles`, `star`, `store`, `strikethrough`, `sun`, `sword`, `swords`, `table-2`, `tags`, `text-quote`, `trash-2`, `trees`, `triangle-alert`, `type`, `underline`, `undo-2`, `upload`, `user`, `user-check`, `user-minus`, `user-plus`, `users`, `utensils`, `vote`, `wand-sparkles`, `watch`, `waves`, `weight`, `wind`, `wrench`, `x`, `zap`
 
 ## Rules Content
 
@@ -122,6 +122,59 @@ Attribution:
 
 Changes: the English texts are laid out like the SRD 5.2.1 entries (run-in labels, capitalized detail
 lines); the German texts are our own translation of the English SRD 5.1, not taken from a German edition.
+
+## Map materials
+
+The textures of drawn maps in public/maps/materials come from Poly Haven under CC0 1.0, which asks for no attribution. We changed their size, brightness, saturation and hue.
+
+- `meadow@1`: [Leafy Grass](https://polyhaven.com/a/leafy_grass) by Charlotte Baglioni, CC0-1.0
+- `dry-grass@1`: [Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02) by Amal Kumar, CC0-1.0
+- `forest-floor@1`: [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) by Rob Tuytel, CC0-1.0
+- `earth@1`: [Brown Mud Leaves 01](https://polyhaven.com/a/brown_mud_leaves_01) by Rob Tuytel, CC0-1.0
+- `cobbles@1`: [Cobblestone Floor 04](https://polyhaven.com/a/cobblestone_floor_04) by Rob Tuytel, CC0-1.0
+- `sand@1`: [Coast Sand 01](https://polyhaven.com/a/coast_sand_01) by Rob Tuytel, CC0-1.0
+- `rock@1`: [Aerial Rocks 02](https://polyhaven.com/a/aerial_rocks_02) by Rob Tuytel, CC0-1.0
+- `field@1`: [Farm Soil](https://polyhaven.com/a/farm_soil) by Amal Kumar, CC0-1.0
+- `snow@1`: [Snow 02](https://polyhaven.com/a/snow_02) by Rob Tuytel, CC0-1.0
+- `planks@1`: [Wood Planks](https://polyhaven.com/a/wood_planks) by Amal Kumar, CC0-1.0
+- `flagstones@1`: [Stone Tiles 02](https://polyhaven.com/a/stone_tiles_02) by Charlotte Baglioni, CC0-1.0
+- `paving@1`: [Cobblestone Floor 08](https://polyhaven.com/a/cobblestone_floor_08) by Rob Tuytel, CC0-1.0
+- `stone@1`: [Stone Wall](https://polyhaven.com/a/stone_wall) by Dario Barresi (Processing), Charlotte Baglioni (Photography), CC0-1.0
+- `timber@1`: [Medieval Wood](https://polyhaven.com/a/medieval_wood) by Rob Tuytel, CC0-1.0
+- `cave@1`: [Rock Face](https://polyhaven.com/a/rock_face) by Greg Zaal (Photography), Dario Barresi (Processing), CC0-1.0
+
+The objects of drawn maps in public/maps/objects are our own renderings, from above, of models from Poly Haven under CC0 1.0. We changed their brightness and color.
+
+- `bench-table@1`: [Wooden Picnic Table](https://polyhaven.com/a/wooden_picnic_table) by Ulan Cabanilla, CC0-1.0
+- `round-table@1`: [Round Wooden Table 01](https://polyhaven.com/a/round_wooden_table_01) by Ulan Cabanilla, CC0-1.0
+- `table@1`: [Wooden Table 01](https://polyhaven.com/a/WoodenTable_01) by Ethan Place, CC0-1.0
+- `stool@1`: [Wooden Stool 01](https://polyhaven.com/a/wooden_stool_01) by Kuutti Siitonen, CC0-1.0
+- `chair@1`: [Wooden Chair 01](https://polyhaven.com/a/WoodenChair_01) by Jake Mobley, CC0-1.0
+- `bench@1`: [Painted Wooden Bench](https://polyhaven.com/a/painted_wooden_bench) by Kirill Sannikov, CC0-1.0
+- `bed@1`: [Gothic Bed 01](https://polyhaven.com/a/GothicBed_01) by Kirill Sannikov, CC0-1.0
+- `shelf@1`: [Wooden Bookshelf Worn](https://polyhaven.com/a/wooden_bookshelf_worn) by Ulan Cabanilla, CC0-1.0
+- `chest@1`: [Treasure Chest](https://polyhaven.com/a/treasure_chest) by Rico Cilliers, CC0-1.0
+- `barrel@1`: [Wine Barrel 01](https://polyhaven.com/a/wine_barrel_01) by James Ray Cock, CC0-1.0
+- `crate@1`: [Wooden Crate 01](https://polyhaven.com/a/wooden_crate_01) by James Ray Cock, CC0-1.0
+- `open-crate@1`: [Wooden Crate 02](https://polyhaven.com/a/wooden_crate_02) by James Ray Cock, Jurita Burger, CC0-1.0
+- `bucket@1`: [Wooden Bucket 01](https://polyhaven.com/a/wooden_bucket_01) by James Ray Cock, CC0-1.0
+- `spinning-wheel@1`: [Spinning Wheel 01](https://polyhaven.com/a/spinning_wheel_01) by Sofia Pahaoja, CC0-1.0
+- `oak@1`: [Island Tree 01](https://polyhaven.com/a/island_tree_01) by Rob Tuytel, Rico Cilliers, CC0-1.0
+- `oak@1`: [Searsia Lucida](https://polyhaven.com/a/searsia_lucida) by James Ray Cock, Jenelle van Heerden, CC0-1.0
+- `beech@1`: [Island Tree 01](https://polyhaven.com/a/island_tree_01) by Rob Tuytel, Rico Cilliers, CC0-1.0
+- `beech@1`: [Searsia Lucida](https://polyhaven.com/a/searsia_lucida) by James Ray Cock, Jenelle van Heerden, CC0-1.0
+- `autumn-tree@1`: [Island Tree 01](https://polyhaven.com/a/island_tree_01) by Rob Tuytel, Rico Cilliers, CC0-1.0
+- `autumn-tree@1`: [Searsia Lucida](https://polyhaven.com/a/searsia_lucida) by James Ray Cock, Jenelle van Heerden, CC0-1.0
+- `bush@1`: [Searsia Lucida](https://polyhaven.com/a/searsia_lucida) by James Ray Cock, Jenelle van Heerden, CC0-1.0
+- `small-bush@1`: [Searsia Lucida](https://polyhaven.com/a/searsia_lucida) by James Ray Cock, Jenelle van Heerden, CC0-1.0
+- `fern@1`: [Fern 02](https://polyhaven.com/a/fern_02) by Rob Tuytel, Rico Cilliers, CC0-1.0
+- `stump@1`: [Tree Stump 01](https://polyhaven.com/a/tree_stump_01) by Rob Tuytel, CC0-1.0
+- `log@1`: [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk) by Rob Tuytel, CC0-1.0
+- `round-rock@1`: [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) by Kless Gyzen, CC0-1.0
+- `flat-rock@1`: [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02) by Kless Gyzen, CC0-1.0
+- `boulder@1`: [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) by Kless Gyzen, CC0-1.0
+- `fire-pit@1`: [Stone Fire Pit](https://polyhaven.com/a/stone_fire_pit) by Sebastian Platen, CC0-1.0
+- `ship@1`: [Dutch Ship Medium](https://polyhaven.com/a/dutch_ship_medium) by James Ray Cock, Rico Cilliers, Nicolò Zubbini, CC0-1.0
 
 ## Artwork
 

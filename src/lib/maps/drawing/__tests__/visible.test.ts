@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { wallSpot, type Outline } from '../outline';
 import type { DrawingPart, LinePart, StrokePart } from '../parts';
-import { doorsIntoSecret, hiddenWithSecret, pictureParts, reachingIntoSecret } from '../visible';
+import { doorsIntoSecret, heldBack, hiddenWithSecret, pictureParts, reachingIntoSecret } from '../visible';
 import { barrel, EVERY_KIND, idOf, room } from './examples';
 
 const shown = (parts: DrawingPart[]) => pictureParts(parts).map((part) => part.id);
@@ -71,7 +71,7 @@ describe('what players see of a drawing', () => {
 
   it('names what players see although it reaches into a secret room', () => {
     const reaching = (...parts: DrawingPart[]) => reachingIntoSecret([...pair, ...parts]).map((part) => part.id);
-    expect(reaching(path(3, [1, 2], [12, 2]), barrel(4, { x: 8.2, y: 2, width: 3 }))).toEqual([idOf(3), idOf(4)]);
+    expect(reaching(path(3, [1, 2], [12, 2]))).toEqual([idOf(3)]);
     // Also when only the way between two points crosses it
     expect(reaching(path(3, [-5, 2], [20, 2]))).toEqual([idOf(3)]);
     // A meadow around the rooms says nothing, a hole rubbed into it does
@@ -106,9 +106,11 @@ describe('what players see of a drawing', () => {
   });
 
   it('shows what hangs on the wall of an open room, also when a secret one lies behind it', () => {
-    const torch = barrel(3, { x: 4, y: 2 });
+    const torch = barrel(3, { x: 4, y: 2, width: 0.4 });
     expect(shown([pair[0], torch])).toEqual([]);
     expect(shown([pair[0], hall(2, 4, 0, 4, 4), torch])).toEqual([idOf(2), idOf(3)]);
+    // One that reaches further in waits for a DM
+    expect(shown([pair[0], hall(2, 4, 0, 4, 4), { ...torch, width: 1 }])).toEqual([idOf(2)]);
   });
 
   const dab = (id: number, x: number, width: number): StrokePart => ({ id: idOf(id), kind: 'stroke', order: 0, material: 'grass@1', points: [{ x, y: 2 }], width, opacity: 100, soft: 0 });
@@ -120,7 +122,8 @@ describe('what players see of a drawing', () => {
 
   it('names what is hidden with a secret room although it touches its wall', () => {
     const parts = [pair[0], dab(3, 2, 4.8), dab(4, 2, 2), barrel(5, { x: 4, y: 2 }), barrel(6, { x: 2, y: 2 }), hall(7, 0, 0, 2, 2), hall(8, 1, 1, 2, 2), hall(9, 4, 0, 4, 4)];
-    expect(hiddenWithSecret(parts.filter((part) => part.id !== idOf(9))).map((part) => part.id)).toEqual([3, 5, 7].map(idOf));
+    expect(hiddenWithSecret(parts.filter((part) => part.id !== idOf(9))).map((part) => part.id)).toEqual([3, 7].map(idOf));
+    expect(heldBack(parts).map(({ part }) => part.id)).toEqual([idOf(5)]);
     expect(hiddenWithSecret(parts).map((part) => part.id)).toEqual([3, 7].map(idOf));
   });
 
@@ -189,5 +192,37 @@ describe('what players see of a drawing', () => {
     const open = hall(3, 4, 0, 4, 4, { openings: [door(21, 3), door(22, 1), door(23, 3, { at: 0.2, secret: true })] });
     expect(doorsIntoSecret([pair[0], open]).map(({ room, opening }) => [room.id, opening.id])).toEqual([[idOf(3), idOf(21)]]);
     expect(doorsIntoSecret([open])).toEqual([]);
+  });
+});
+
+describe('places, objects and texts at a hidden room', () => {
+  // From 10,5 to 14,8
+  const secret = room(1, { secret: true });
+  const label = (number: number, x: number, y: number, text = 'Secret passage'): DrawingPart => ({ id: idOf(number), kind: 'label', order: 0, text, x, y, size: 1, turn: 0 });
+  const named = (parts: DrawingPart[]) => heldBack(parts).map(({ part, shown: on }) => [part.id, on]);
+
+  it('are missing when they only reach in, and are named', () => {
+    const parts = [secret, barrel(2, { x: 14.4, y: 6, width: 2, height: 1 }), label(3, 16, 6), label(4, 25, 6), barrel(5, { x: 14.3, y: 7 })];
+    expect(shown(parts)).toEqual([idOf(5), idOf(4)]);
+    expect(named(parts)).toEqual([[idOf(2), false], [idOf(3), false]]);
+  });
+
+  it('are not named when they stand well inside, but their places are', () => {
+    const inside: DrawingPart[] = [secret, barrel(2, { x: 12, y: 6 }), { id: idOf(3), kind: 'place', order: 0, nodeId: 'vault', x: 12, y: 6 }];
+    expect(named(inside)).toEqual([[idOf(3), false]]);
+    expect(shown(inside)).toEqual([]);
+  });
+
+  it('show when a DM says so, without the painter learning why', () => {
+    const parts = [secret, barrel(2, { x: 12, y: 6, shownIn: [idOf(1)] })];
+    expect(named(parts)).toEqual([[idOf(2), true]]);
+    expect(pictureParts(parts)).toEqual([barrel(2, { x: 12, y: 6 })]);
+    // One more hidden room around it asks anew
+    expect(shown([...parts, room(6, { secret: true })])).toEqual([]);
+  });
+
+  it('stay hidden when they are marked so themselves', () => {
+    const parts = [secret, barrel(2, { x: 12, y: 6, secret: true, shownIn: [idOf(1)] })];
+    expect([shown(parts), named(parts)]).toEqual([[], []]);
   });
 });

@@ -10,9 +10,16 @@ describe('settings of a drawing', () => {
     expect(first).toEqual({ ...CELLAR, step: 1, writer: A });
     expect(setSettings(first, { ...CELLAR, title: ' New cellar ' }, B)).toEqual({ ...CELLAR, title: 'New cellar', step: 2, writer: B });
     expect(parseSettings({ ...first, cell: null, grid: null })).toEqual({ ...first, cell: null, grid: null });
+    const placeId = '00000000-0000-4000-8000-00000000000a';
+    expect(parseSettings({ ...first, placeId: placeId.toUpperCase() })).toEqual({ ...first, placeId });
+    const finished = { pixels: 128, digest: `${'A'.repeat(43)}=` };
+    expect(parseSettings({ ...first, finished })).toEqual({ ...first, finished });
+    const places = [{ nodeId: '00000000-0000-4000-8000-000000000001', x: 2.5, y: 0 }];
+    expect(parseSettings({ ...first, finished: { ...finished, places } })).toEqual({ ...first, finished: { ...finished, places } });
+    for (const wrong of [null, [{ ...places[0], x: -1 }], [{ ...places[0], name: 'Lindau' }], [{ ...places[0], nodeId: 'mill' }]]) expect(parseSettings({ ...first, finished: { ...finished, places: wrong } })).toBeNull();
   });
 
-  it.each([{ title: '' }, { title: 'x'.repeat(121) }, { x: 0.5 }, { width: 0 }, { width: 2001 }, { ground: 'meadow' }, { cell: { value: 0, unit: 'ft' } }, { cell: { value: 5, unit: 'm' } }, { cell: undefined }, { grid: { shape: 'square' } }, { step: 0 }, { writer: 'me' }, { folder: '' }])('refuse %j', (change) => {
+  it.each([{ title: '' }, { title: 'x'.repeat(121) }, { x: 0.5 }, { width: 0 }, { width: 2001 }, { ground: 'meadow' }, { cell: { value: 0, unit: 'ft' } }, { cell: { value: 5, unit: 'm' } }, { cell: undefined }, { grid: { shape: 'square' } }, { step: 0 }, { writer: 'me' }, { folder: '' }, { placeId: 'x' }, { placeId: null }, { finished: null }, { finished: { pixels: 0, digest: `${'A'.repeat(43)}=` } }, { finished: { pixels: 128, digest: 'A' } }, { finished: { pixels: 128 } }])('refuse %j', (change) => {
     expect(parseSettings({ ...setSettings(null, CELLAR, A), ...change })).toBeNull();
   });
 

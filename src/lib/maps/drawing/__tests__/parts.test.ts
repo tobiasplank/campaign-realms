@@ -12,7 +12,7 @@ describe('parts of a drawing', () => {
   it.each(EVERY_KIND)('refuses a $kind with an unknown or a missing field', (part) => {
     expect(parsePart({ ...part, note: 'x' })).toBeNull();
     for (const key of Object.keys(part)) {
-      if (['secret', 'group', 'locked', 'ai', 'mirrored', 'cuts'].includes(key)) continue;
+      if (['secret', 'group', 'locked', 'ai', 'mirrored', 'cuts', 'shownIn'].includes(key)) continue;
       expect(parsePart(Object.fromEntries(Object.entries(part).filter(([name]) => name !== key))), key).toBeNull();
     }
   });
@@ -47,6 +47,13 @@ describe('parts of a drawing', () => {
     expect(parsePart(barrel(1, { x: 1.23456, y: -0.0001, turn: 359.9999 }))).toEqual(barrel(1, { x: 1.235, y: 0, turn: 0 }));
     const tiny = parsePart(barrel(1, { y: -0.0001 }));
     expect(tiny?.kind === 'object' && Object.is(tiny.y, 0)).toBe(true);
+  });
+
+  it('reads the hidden rooms a thing is shown in, each once', () => {
+    const place = { kind: 'place', id: idOf(1), order: 0, nodeId: idOf(2), x: 1, y: 1 };
+    expect(parsePart({ ...place, shownIn: [idOf(3)] })).toEqual({ ...place, shownIn: [idOf(3)] });
+    for (const shownIn of [[], [idOf(3), idOf(3)], ['room'], idOf(3), true, Array.from({ length: 21 }, (_, index) => idOf(index + 10))]) expect(parsePart({ ...place, shownIn })).toBeNull();
+    expect(parsePart({ ...room(1), shownIn: [idOf(3)] })).toBeNull();
   });
 
   it('writes ids in one way', () => {
