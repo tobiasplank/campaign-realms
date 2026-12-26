@@ -82,7 +82,10 @@ vi.mock('../../../lib/encounters/client', async (original) => ({
 }));
 vi.mock('../../../lib/play/requests', async (original) => ({
   ...(await original<object>()),
-  fetchPlayRequests: async () => [...server.requests],
+  fetchPlayRequests: async () => {
+    server.log.push('asked');
+    return [...server.requests];
+  },
   openPlayRequest: async (_key: unknown, _character: unknown, _version: unknown, stored: StoredPlayRequest) => server.bodies.get(stored.id) ?? null,
   deletePlayRequests: async (_character: string, ids: string[]) => {
     server.requests = server.requests.filter((item) => !ids.includes(item.id));
@@ -125,20 +128,22 @@ const Page = () => {
   useEncounterLink({ link, state: page.state, update, limits, enabled: true, settled: page.settled, bookedText: '' });
   useOwnerPlayRequests({ link, stateKey, state: page.state, limits, update, enabled: page.asksRequests, settled: page.settled, changedText: '' });
 };
-/** Renders until nothing changes any more */
-async function settle(): Promise<void> {
-  react.dirty = true;
-  for (let quiet = 0; quiet < 5; ) {
-    if (react.dirty) {
-      react.render(Page);
-      quiet = 0;
-    } else quiet += 1;
-    await new Promise((resolve) => setTimeout(resolve, 2));
+/** Lets everything run that waits for nothing but its turn */
+async function turns(): Promise<void> {
+  for (let turn = 0; turn < 5; turn++) {
+    if (react.dirty) react.render(Page);
+    await new Promise((resolve) => setTimeout(resolve, 0));
   }
 }
-const store = async () => {
+/** Renders until this has happened: parts loaded on demand take as long as they take */
+async function until(happened: () => boolean): Promise<void> {
+  react.dirty = true;
+  do await turns();
+  while (!happened());
+  await turns();
+}
+const store = () => {
   page.settled = true;
-  await settle();
 };
 /** A DM role hands the fight over from the sheet it reads */
 const handOver = (sheet: CharacterPlayState) => {
@@ -163,42 +168,44 @@ describe('a fight handed over while the device takes it over', () => {
   it('counts the damage once and keeps the marker until the request is gone', async () => {
     // The device's page asks for requests later than for the fight, as on a slow connection
     page.asksRequests = false;
-    await settle();
-    expect(seen()).toEqual({ hp: 26, marked: true });
+    await until(() => seen().hp === 26);
     handOver(emptyPlayState());
-    await store();
+    server.log = [];
+    store();
+    // Before any marker goes, the device asks whether something waits
+    await until(() => server.log.includes('asked'));
     expect(server.requests).toHaveLength(1);
     expect(seen()).toEqual({ hp: 26, marked: true });
 
     page.asksRequests = true;
-    await settle();
+    // Taken over: the marker lies behind the last event of the fight
+    await until(() => markerOf(page.state, FIGHT)?.seq === 4);
     expect(seen()).toEqual({ hp: 26, marked: true });
     expect(server.log).not.toContain('request removed');
-    await store();
-    expect(server.log).toContain('request removed');
+    store();
+    await until(() => server.log.includes('request removed'));
     // With the next load of the fights nothing waits any more
     server.fight = loaded(false);
-    await settle();
-    expect(seen()).toEqual({ hp: 26, marked: false });
+    await until(() => !seen().marked);
+    expect(seen().hp).toBe(26);
   });
 
   it('takes the request over again when the page closed before the sheet was stored', async () => {
     handOver(emptyPlayState());
-    await settle();
-    expect(seen().hp).toBe(26);
+    await until(() => seen().hp === 26);
     expect(server.requests).toHaveLength(1);
     react.reset();
     Object.assign(page, { state: applyDamage(emptyPlayState(), limits, 2), settled: true });
-    await settle();
+    await until(() => seen().hp === 24);
+    store();
+    await until(() => server.requests.length === 0);
     expect(seen().hp).toBe(24);
-    await store();
-    expect(server.requests).toHaveLength(0);
   });
 
   it('confirms a fight it booked itself only once the sheet is stored', async () => {
-    await settle();
-    expect(server.log).toEqual([]);
-    await store();
-    expect(server.log).toEqual(['confirmed']);
+    await until(() => seen().hp === 26);
+    expect(server.log).not.toContain('confirmed');
+    store();
+    await until(() => server.log.includes('confirmed'));
   });
 });
