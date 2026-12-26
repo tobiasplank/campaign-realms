@@ -3645,6 +3645,23 @@ export type Database = {
           text_bytes: number
         }[]
       }
+      campaign_trade_papers: {
+        Args: { p_campaign_id: string; p_character_id: string }
+        Returns: {
+          distribution_id: string
+          dm_key_version: number
+          document_id: string
+          gone: boolean
+          id: string
+          label: string
+          label_author: string
+          label_iv: string
+          label_signature: string
+          side: string
+          trade_id: string
+          wrapped_key: string
+        }[]
+      }
       can_delete_media: {
         Args: { p_bucket_id: string; p_object_path: string; p_user_id: string }
         Returns: boolean
@@ -3667,7 +3684,11 @@ export type Database = {
         Returns: undefined
       }
       check_inventory_transfer: {
-        Args: { p_confirmed: boolean; p_distribution_id: string }
+        Args: {
+          p_confirmed: boolean
+          p_distribution_id: string
+          p_papers?: Json
+        }
         Returns: boolean
       }
       check_registration_invite: { Args: { p_code: string }; Returns: boolean }
@@ -3941,6 +3962,7 @@ export type Database = {
           p_campaign_id: string
           p_entries: Json
           p_from: string
+          p_papers?: Json
           p_to: string
         }
         Returns: string
@@ -4095,7 +4117,12 @@ export type Database = {
       }
       resume_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       revise_character_trade: {
-        Args: { p_distribution_id: string; p_entries: Json; p_trade_id: string }
+        Args: {
+          p_distribution_id: string
+          p_entries: Json
+          p_papers?: Json
+          p_trade_id: string
+        }
         Returns: string
       }
       rewrap_inventory_for_dm: {

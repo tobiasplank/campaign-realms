@@ -10,8 +10,12 @@ import type { CampaignKeys } from './keys';
 import { fetchInventory, sealTradePair, type OpenedEntry } from './inventoryStore';
 import type { TransferLine } from './inventory';
 import type { StoredTrade, TradeSide } from './tradeWire';
+import { layPapers, type PaperDraft } from './tradePapers';
+import { tradePapersFields, type TradePapersAnswer } from './tradePaperWire';
 import { fetchWire } from '../api/client';
 import { arr, bool, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
+import { ServerMessageError } from '../ui/serverMessage';
+import { isObject } from '../validate';
 
 export class TradeError extends Error {
   constructor(
@@ -25,7 +29,10 @@ export class TradeError extends Error {
 const url = (campaignId: string) => `/api/campaigns/${campaignId}/trades`;
 
 const request = <T>(campaignId: string, init: RequestInit, parser: Parser<T>, query = ''): Promise<T> =>
-  fetchWire(`${url(campaignId)}${query}`, init, parser, (status, message) => new TradeError(status, message ?? `Request failed (${status})`));
+  fetchWire(`${url(campaignId)}${query}`, init, parser, (status, message, body) =>
+    // Only what became of a paper is worded for this place
+    message && isObject(body) && typeof body.code === 'string' ? new ServerMessageError(message) : new TradeError(status, message ?? `Request failed (${status})`),
+  );
 
 const tradeWire: Parser<StoredTrade> = obj({
   id: str,
@@ -40,8 +47,9 @@ const tradeWire: Parser<StoredTrade> = obj({
   updatedAt: str,
 });
 
-export const fetchTrades = (campaignId: string, characterId: string): Promise<StoredTrade[]> =>
-  request(campaignId, {}, looseObject({ trades: arr(tradeWire) }), `?character=${characterId}`).then((body) => body.trades);
+/** Open negotiations of a character and the papers on its tables, also of trades that wait for their check */
+export const fetchTrades = (campaignId: string, characterId: string): Promise<{ trades: StoredTrade[]; laid: TradePapersAnswer }> =>
+  request(campaignId, {}, looseObject({ trades: arr(tradeWire), ...tradePapersFields }), `?character=${characterId}`).then(({ trades, papers, paperAuthors }) => ({ trades, laid: { papers, authors: paperAuthors } }));
 
 /** What each side puts on the table (positive counts) */
 export interface TradeTable {
@@ -59,23 +67,29 @@ export function tableOf(trade: StoredTrade, entries: readonly OpenedEntry[]): Tr
   return { from: offers[trade.fromId] ?? EMPTY_LINE, to: offers[trade.toId] ?? EMPTY_LINE };
 }
 
-async function sealTable(campaignId: string, keys: CampaignKeys, identity: Identity, fromId: string, toId: string, table: TradeTable) {
+/** `papers`: all of the caller's side; without them those on the table stay */
+async function sealTable(campaignId: string, keys: CampaignKeys, identity: Identity, fromId: string, toId: string, table: TradeTable, papers?: readonly PaperDraft[]) {
   const recipients = await fetchInventory(campaignId, [fromId, toId]);
-  return sealTradePair(campaignId, keys, identity, recipients, fromId, toId, table.from, table.to, '', true);
+  const sides = { from: recipients.owners[fromId]?.publicKeys ?? null, to: recipients.owners[toId]?.publicKeys ?? null };
+  const [entries, laid] = await Promise.all([
+    sealTradePair(campaignId, keys, identity, recipients, fromId, toId, table.from, table.to, '', true),
+    papers && layPapers(campaignId, keys, identity, papers, sides),
+  ]);
+  return { entries, ...(laid ? { papers: laid } : {}) };
 }
 
-export async function openTrade(campaignId: string, keys: CampaignKeys, identity: Identity, fromId: string, toId: string, offer: TransferLine): Promise<string> {
-  const entries = await sealTable(campaignId, keys, identity, fromId, toId, { from: offer, to: EMPTY_LINE });
-  const body = await request(campaignId, { method: 'POST', body: JSON.stringify({ open: { fromId, toId, entries } }) }, looseObject({ tradeId: str }));
+export async function openTrade(campaignId: string, keys: CampaignKeys, identity: Identity, fromId: string, toId: string, offer: TransferLine, papers: readonly PaperDraft[] = []): Promise<string> {
+  const sealed = await sealTable(campaignId, keys, identity, fromId, toId, { from: offer, to: EMPTY_LINE }, papers.length > 0 ? papers : undefined);
+  const body = await request(campaignId, { method: 'POST', body: JSON.stringify({ open: { fromId, toId, ...sealed } }) }, looseObject({ tradeId: str }));
   return body.tradeId;
 }
 
 /** Puts a new state on the table: the caller's side changed */
-export async function reviseTrade(campaignId: string, keys: CampaignKeys, identity: Identity, trade: StoredTrade, table: TradeTable): Promise<string> {
-  const entries = await sealTable(campaignId, keys, identity, trade.fromId, trade.toId, table);
+export async function reviseTrade(campaignId: string, keys: CampaignKeys, identity: Identity, trade: StoredTrade, table: TradeTable, papers?: readonly PaperDraft[]): Promise<string> {
+  const sealed = await sealTable(campaignId, keys, identity, trade.fromId, trade.toId, table, papers);
   const body = await request(
     campaignId,
-    { method: 'POST', body: JSON.stringify({ revise: { tradeId: trade.id, distributionId: trade.distributionId, entries } }) },
+    { method: 'POST', body: JSON.stringify({ revise: { tradeId: trade.id, distributionId: trade.distributionId, ...sealed } }) },
     looseObject({ distributionId: str }),
   );
   return body.distributionId;

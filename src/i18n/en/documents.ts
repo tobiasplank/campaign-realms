@@ -1,6 +1,32 @@
 /** English texts of documents (the typed source, see ../en.ts). */
 export const texts = {
   documents: {
+    trade: {
+      errors: {
+        onTable: "This paper is already part of another trade.",
+        moved: "One of the papers is no longer yours alone. Reload the page and choose again.",
+        changed: "The papers in this trade have changed. Reload the page and check it again.",
+        sideGone: "One of the two characters no longer exists. Decline the transfer.",
+      },
+      heading: "Documents",
+      one: "A paper",
+      outside: "Written outside: “{text}”",
+      outsideEmpty: "Nothing is written outside",
+      unreadable: "What is written outside can't be read right now",
+      gone: "This paper no longer exists",
+      sealedKind: "{kind}, sealed",
+      ownTitle: "Your title: {title}",
+      changed: "This paper has changed. Take it back and add it again.",
+      add: "Add",
+      addNamed: "Add {name}",
+      remove: "Take back",
+      removeNamed: "Take back {name}",
+      hint: "{name} sees the same paper from outside as you do, but not your title. {name} can read it after the trade, and you no longer can.",
+      limit: "No more than {count} papers fit on one side of the table.",
+      loadFailed: "Your documents couldn't be loaded. Papers that already lie on the table stay there.",
+      npcHint: "You can trade documents only with player characters. Give them to an NPC directly with “Give to a character”.",
+      confirmHint: "Confirm only what you see: once both sides confirmed, coins, items and papers change hands. You read what is in a paper only afterwards.",
+    },
     pageTitle: "Documents",
     title: "Documents",
     intro: "Letters, deeds, pictures and other papers. Whoever holds a paper can read it.",

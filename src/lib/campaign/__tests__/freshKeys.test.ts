@@ -43,6 +43,7 @@ const EVERY_LOAD = [
 const ONE_STEP = [
   'campaign/conditions/ConditionEditor.tsx',
   'campaign/currency/CurrencyEditor.tsx',
+  'campaign/distribution/DistributionHistory.tsx',
   'campaign/distribution/DistributionWizard.tsx',
   'campaign/players/CharacterTakeover.tsx',
   'campaign/players/NpcSheetWizard.tsx',
@@ -62,6 +63,7 @@ const ONE_STEP = [
   'character/HandoverDialog.tsx',
   'character/RekeyNotice.tsx',
   'character/conform/RulesConform.tsx',
+  'character/trades/TradePapers.tsx',
   'character/wizard/CharacterWizard.tsx',
   'content/wizard/ContentWizard.tsx',
   'encounters/useEncounterLink.ts',

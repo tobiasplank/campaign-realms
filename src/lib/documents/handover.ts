@@ -67,5 +67,44 @@ export function toPassArgs(campaignId: string, body: PassBody) {
   };
 }
 
+/** One paper of a trade and the step that hands it over, as a DM page sends it with its check */
+export interface PaperStep {
+  paperId: string;
+  step: PassBody;
+}
+
+export function parsePaperSteps(value: unknown): PaperStep[] | null {
+  // Five papers on each side at most, as in the database
+  if (!Array.isArray(value) || value.length === 0 || value.length > 10) return null;
+  const steps = value.map((entry): PaperStep | null => {
+    const item = objectWith(entry, ['paperId', 'step']);
+    const step = parsePassBody(item?.step);
+    return item && step && isUuid(item.paperId) ? { paperId: item.paperId, step } : null;
+  });
+  return steps.every((step) => step !== null) ? steps : null;
+}
+
+/** `p_papers` of public.check_inventory_transfer */
+export const toPaperSteps = (steps: readonly PaperStep[]) =>
+  steps.map(({ paperId, step }) => {
+    const { place, grants, receivers, documentId, documentKeyVersion, textId, textKeyVersion } = step;
+    const named = (contentId: string, list: readonly ContentGrantInput[]) => list.map((grant) => ({ contentId, ...grant }));
+    return {
+      paperId,
+      step: {
+        documentId,
+        documentKeyVersion,
+        textId,
+        textKeyVersion,
+        placeId: place.id,
+        iv: place.envelope.iv,
+        ciphertext: place.envelope.ct,
+        signature: place.envelope.sig,
+        receivers,
+        grants: [...named(documentId, grants.document), ...named(textId, grants.text), ...named(place.id, grants.place)],
+      },
+    };
+  });
+
 /** Ids of the passages whose keys the caller gives up */
 export const parsePassageIds = (value: unknown): string[] | null => idList(value, PASSAGES_MAX);

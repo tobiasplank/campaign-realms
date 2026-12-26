@@ -15,21 +15,28 @@
  * the entries are wrapped for the new key. The same holds while the
  * campaign's currencies, conditions or rules content can't be read.
  *
+ * Papers on the table of a trade are handed over in the same step
+ * (`confirmTransfer`, plan 20261221_plan_next_stage/07).
+ *
  * Gifts of homebrew grants (phase M6) wait the same way: they are confirmed
  * only when the character's approved build owes exactly that gift for that
  * level and no earlier booking of it counts.
  */
 import type { Identity } from '../crypto/identity';
+import { campaignChanged } from '../api/shared';
 import { fetchCampaignRecords } from '../characters/client';
 import { loadWizardSources } from '../srd/wizardSources';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
 import { fetchMemberKeys } from './memberKeys';
 import { isCampaignDm } from '../rbac';
-import { holdingsCover, sameLine, type Holdings } from './inventory';
+import { holdingsCover, isEmptyLine, sameLine, type Holdings } from './inventory';
+import { openTradePapers } from './tradePapers';
+import { fetchTrades } from './trades';
+import type { PaperStep } from '../documents/handover';
 import type { OwedGift } from '../rules/srd521/gifts';
 import type { CurrencyBook } from './currency';
 import { decidesAlone, loadDecisionRules } from './decisionRules';
-import { checkTransfer, entryHolder, entryValid, fetchInventory, fetchWaitingTransfers, holdingsOf, incompleteHolders, openInventory, outlookOf, type OpenedEntry, type UnreadEntry, type UnreadOutlook } from './inventoryStore';
+import { checkTransfer, InventoryError, entryHolder, entryValid, fetchInventory, fetchWaitingTransfers, holdingsOf, incompleteHolders, openInventory, outlookOf, type OpenedEntry, type UnreadEntry, type UnreadOutlook } from './inventoryStore';
 import { loadCharacterBases, type CharacterBase } from './startingEquipment';
 import type { CampaignKeys } from './keys';
 
@@ -155,9 +162,41 @@ export function judgeTransfer(transfer: WaitingTransfer, context: VerdictContext
   return unchecked ? 'unchecked' : 'confirm';
 }
 
+/** What came of a DM role's yes: 'missing' when a paper is no longer what both sides saw, 'waiting' when this page can't tell yet, 'gone' when someone else decided */
+export type ConfirmOutcome = 'confirmed' | 'missing' | 'waiting' | 'gone';
+
+/** Books a transfer; for a negotiated trade together with the papers on its table */
+export async function confirmTransfer(campaignId: string, transfer: WaitingTransfer, keys: CampaignKeys, identity: Identity): Promise<ConfirmOutcome> {
+  const offers = transfer.entries.map(({ change }) => change.offers).find(Boolean);
+  const characters = transfer.entries.flatMap(({ entry }) => entry.characterId ?? []);
+  const book = async (steps?: PaperStep[]): Promise<ConfirmOutcome> => ((await checkTransfer(campaignId, transfer.distributionId, true, steps)) ? 'confirmed' : 'gone');
+  if (!offers) return book();
+  const attempt = async (): Promise<ConfirmOutcome> => {
+    const { laid } = await fetchTrades(campaignId, characters[0]);
+    const stored = laid.papers.filter((paper) => paper.distributionId === transfer.distributionId);
+    if (stored.length === 0) return transfer.entries.every(({ change }) => isEmptyLine(change)) ? 'missing' : book();
+    const [papers, { tradeSteps }] = await Promise.all([openTradePapers(campaignId, { ...laid, papers: stored }, identity, keys, () => null), import('../documents/tradeSteps')]);
+    const result = await tradeSteps(campaignId, papers, characters, keys, identity);
+    return result.state === 'ready' ? book(result.steps) : result.state;
+  };
+  for (let last = false; ; last = true) {
+    try {
+      const outcome = await attempt();
+      if (last || outcome !== 'missing') return outcome;
+      // Declining can't be taken back, so never on documents this page loaded earlier
+      campaignChanged(campaignId);
+    } catch (err) {
+      // A new key of the document, or a step at the same moment: once more with what is there now
+      if (last || !(err instanceof InventoryError) || err.status !== 409) throw err;
+    }
+  }
+}
+
 export interface CheckResult {
   confirmed: number;
   declined: number;
+  /** How many of the declined ones failed because of a paper on the table */
+  papers: number;
   /** Transfers left for a DM role's word */
   unchecked: number;
 }
@@ -169,7 +208,7 @@ export interface CheckResult {
  * twice.
  */
 export async function processTransferChecks(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<CheckResult> {
-  const result: CheckResult = { confirmed: 0, declined: 0, unchecked: 0 };
+  const result: CheckResult = { confirmed: 0, declined: 0, papers: 0, unchecked: 0 };
   if (!decidesAlone(keys)) return result;
   const waitingResponse = await fetchWaitingTransfers(campaignId);
   if (waitingResponse.entries.length === 0) return result;
@@ -215,6 +254,16 @@ export async function processTransferChecks(campaignId: string, keys: CampaignKe
   const entries = () => [...all.values()];
   const incomplete = incompleteHolders(ledger.unread);
 
+  const decline = async ({ distributionId }: WaitingTransfer) => ((await checkTransfer(campaignId, distributionId, false)) ? ('declined' as const) : ('gone' as const));
+  const decide = async (transfer: WaitingTransfer, verdict: Exclude<TransferVerdict, 'unchecked'>) => {
+    if (verdict === 'decline') return decline(transfer);
+    const outcome = await confirmTransfer(campaignId, transfer, keys, identity);
+    if (outcome !== 'missing') return outcome;
+    const declined = await decline(transfer);
+    if (declined === 'declined') result.papers++;
+    return declined;
+  };
+
   for (const transfer of transfers) {
     const context: VerdictContext = {
       all: entries(),
@@ -236,14 +285,15 @@ export async function processTransferChecks(campaignId: string, keys: CampaignKe
       result.unchecked++;
       continue;
     }
-    const decided = await checkTransfer(campaignId, transfer.distributionId, verdict === 'confirm').catch((err: unknown) => {
+    const outcome = await decide(transfer, verdict).catch((err: unknown) => {
       console.error('[inventory] Checking a transfer failed:', err);
-      return false;
+      return 'gone' as const;
     });
-    if (!decided) continue;
-    result[verdict === 'confirm' ? 'confirmed' : 'declined']++;
+    if (outcome === 'waiting') result.unchecked++;
+    if (outcome === 'waiting' || outcome === 'gone') continue;
+    result[outcome]++;
     for (const opened of transfer.entries) {
-      all.set(opened.entry.id, { ...opened, entry: { ...opened.entry, checkState: verdict === 'confirm' ? 'confirmed' : 'declined', status: verdict === 'confirm' ? 'applied' : 'declined' } });
+      all.set(opened.entry.id, { ...opened, entry: { ...opened.entry, checkState: outcome, status: outcome === 'confirmed' ? 'applied' : 'declined' } });
     }
   }
   return result;

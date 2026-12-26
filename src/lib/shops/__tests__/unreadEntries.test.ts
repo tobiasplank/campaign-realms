@@ -153,7 +153,7 @@ const checkRun = (keys = NOW) => processTransferChecks(CAMPAIGN, keys, ME);
 const stock = () => (world.rows.get(SHOP)!.payload as ShopPayload).stock[0].quantity;
 const secret = () => world.rows.get(SECRET)!.payload as ShopSecretPayload;
 const NONE = { booked: 0, declined: 0 };
-const LEFT = { confirmed: 0, declined: 0, unchecked: 1 };
+const LEFT = { confirmed: 0, declined: 0, papers: 0, unchecked: 1 };
 
 beforeEach(() => {
   Object.assign(world, { entries: [], given: [], missing: {}, closedRows: new Set(), authors: { [AUTHOR]: serializeSigningPublicKeys(signer) } });
@@ -269,7 +269,7 @@ describe('transfers', () => {
     const opened = await openInventory(CAMPAIGN, { entries: world.entries as StoredInventoryEntry[], authors: world.authors, owners: {}, members: {} } as InventoryResponse, { kind: 'dm', keys: NOW });
     expect(unreadTransfers(opened.entries, opened.unread)).toMatchObject([{ distributionId: DIST, authorId: AUTHOR, holders: [ALICE, BRAM], outlook: 'waiting' }]);
     await wrapAgain();
-    expect(await checkRun()).toEqual({ confirmed: 1, declined: 0, unchecked: 0 });
+    expect(await checkRun()).toEqual({ confirmed: 1, declined: 0, papers: 0, unchecked: 0 });
     expect(entry.checkState).toBe('confirmed');
   });
 
@@ -281,14 +281,14 @@ describe('transfers', () => {
     await gift();
     expect(await checkRun()).toEqual(LEFT);
     await wrapAgain();
-    expect(await checkRun()).toEqual({ confirmed, declined, unchecked: 0 });
+    expect(await checkRun()).toEqual({ confirmed, declined, papers: 0, unchecked: 0 });
   });
 
   it('declines a transfer with a damaged side', async () => {
     damage((await gift(true))[1]);
     // The damage shows only with the right key
     await wrapAgain();
-    expect(await checkRun()).toEqual({ confirmed: 0, declined: 1, unchecked: 0 });
+    expect(await checkRun()).toEqual({ confirmed: 0, declined: 1, papers: 0, unchecked: 0 });
   });
 });
 
@@ -334,7 +334,7 @@ describe('rules content that can’t be read', () => {
     expect(await shopRun()).toEqual({ booked: 1, declined: 0 });
     world.entries = [];
     await gift();
-    expect(await checkRun()).toEqual({ confirmed: 1, declined: 0, unchecked: 0 });
+    expect(await checkRun()).toEqual({ confirmed: 1, declined: 0, papers: 0, unchecked: 0 });
   });
 
   it('an item the SRD doesn’t have is declined, not awaited', async () => {
@@ -373,7 +373,7 @@ describe('rules content that can’t be read', () => {
     world.missing = missing as typeof world.missing;
     expect(await checkRun()).toEqual(LEFT);
     world.missing = {};
-    expect(await checkRun()).toEqual({ confirmed: 1, declined: 0, unchecked: 0 });
+    expect(await checkRun()).toEqual({ confirmed: 1, declined: 0, papers: 0, unchecked: 0 });
   });
 });
 
@@ -387,7 +387,7 @@ describe('two DM browsers, one with the earlier key', () => {
     expect(entry.checkState).toBe('waiting');
     await wrapAgain();
     expect(await checkRun(EARLIER)).toEqual(LEFT);
-    expect(await checkRun()).toEqual({ confirmed: 1, declined: 0, unchecked: 0 });
+    expect(await checkRun()).toEqual({ confirmed: 1, declined: 0, papers: 0, unchecked: 0 });
   });
 
   it('leaves orders alone in the same way', async () => {

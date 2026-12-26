@@ -12,6 +12,7 @@ import { PaddingError } from '../crypto/padding';
 import type { HybridPublicKeys } from '../crypto/types';
 import { base64ByteLength } from '../characters/wire';
 import type { CampaignKeys } from './keys';
+import type { PaperStep } from '../documents/handover';
 import {
   INVENTORY_VERSION,
   applyInventoryChanges,
@@ -105,7 +106,7 @@ export const isAlreadyDecided = (err: unknown): boolean => err instanceof Invent
 const url = (campaignId: string) => `/api/campaigns/${campaignId}/inventory`;
 
 const request = <T>(target: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
-  fetchWire(target, init, parser, (status, message, body) => new InventoryError(status, message ?? String(status), isObject(body) && body.code === STORAGE_CHANGED ? STORAGE_CHANGED : null));
+  fetchWire(target, init, parser, (status, message, body) => new InventoryError(status, message ?? String(status), isObject(body) && typeof body.code === 'string' ? body.code : null));
 
 const done = looseObject({});
 
@@ -635,8 +636,8 @@ export async function recordOwnConditionChange(
 }
 
 /** DM roles confirm or decline a waiting transfer (audit WP-05c); false when another browser decided it first */
-export async function checkTransfer(campaignId: string, distributionId: string, confirmed: boolean): Promise<boolean> {
-  const body: InventoryWrite = { checkTransfer: { distributionId, confirmed } };
+export async function checkTransfer(campaignId: string, distributionId: string, confirmed: boolean, papers?: PaperStep[]): Promise<boolean> {
+  const body: InventoryWrite = { checkTransfer: { distributionId, confirmed, ...(papers ? { papers } : {}) } };
   const result = await request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, looseObject({}, { decided: bool }));
   return result.decided === true;
 }

@@ -470,9 +470,10 @@ export async function reconcileDocuments(campaignId: string, keys: CampaignKeys,
 }
 
 /**
- * Characters, parties and keys for giving and passing on. The server shows
- * players only their parties: their own characters outside of any belong in
- * the list too, or a paper could not say which of them carries it.
+ * Characters, parties and keys for giving and passing on. Characters the page
+ * knows as the member's own belong in the list even when the server doesn't
+ * name them (one created since), or a paper could not say which of them
+ * carries it.
  */
 export async function fetchDocumentRecipients(campaignId: string, identity: Identity, ownCharacterIds: readonly string[] = []): Promise<WikiRecipients> {
   const people = await fetchWikiRecipients(campaignId, identity);
