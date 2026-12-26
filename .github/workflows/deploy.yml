@@ -111,21 +111,12 @@ jobs:
       # SUPABASE_SERVICE_ROLE_KEY (values from the infra secrets REALMS_DB_*),
       # plus the operator contact for imprint and privacy policy: LEGAL_NAME,
       # LEGAL_ADDRESS (lines separated by "|"), LEGAL_EMAIL, LEGAL_PHONE
-      # MAP_DRAWING_CAMPAIGNS (public ids of the campaigns that may draw maps,
-      # src/lib/maps/drawing/open.ts) is a secret of its own, so it can be set
-      # without the others. No variable: the logs would show its value.
       - name: Push server environment
         env:
           REALMS_ENV: ${{ secrets.REALMS_ENV }}
-          MAP_DRAWING_CAMPAIGNS: ${{ secrets.MAP_DRAWING_CAMPAIGNS }}
         run: |
           umask 077
           printf '%s\n' "$REALMS_ENV" > /tmp/realms.env
-          # Ids and commas only, so it can never become a setting of another name
-          campaigns="$(printf '%s' "$MAP_DRAWING_CAMPAIGNS" | tr -s '[:space:];' ',' | tr -cd '0-9A-Za-z,')"
-          if [ -n "$campaigns" ]; then
-            printf 'MAP_DRAWING_CAMPAIGNS=%s\n' "$campaigns" >> /tmp/realms.env
-          fi
           incus file push /tmp/realms.env production:realms/var/www/realms/shared/.env --mode=0640
           rm -f /tmp/realms.env
           # Readable by the service user only (group "realms"), not by Caddy

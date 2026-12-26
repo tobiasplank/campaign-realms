@@ -22,7 +22,7 @@ export const texts = {
     saving: {
       waiting: "Die Zeichnung lässt sich gerade nicht speichern. Es wird von selbst weiter versucht, lass diese Seite so lange offen.",
       quota: "In dieser Kampagne ist kein Platz mehr für Karten. Lösche Karten oder Zeichnungen, die ihr nicht mehr braucht, dann geht es weiter.",
-      stopped: "Diese Zeichnung lässt sich nicht mehr speichern. Jemand hat sie gelöscht, die Kampagne ist archiviert, das Zeichnen ist hier nicht mehr freigeschaltet oder du bist kein DM mehr.",
+      stopped: "Diese Zeichnung lässt sich nicht mehr speichern. Jemand hat sie gelöscht, die Kampagne ist archiviert oder du bist kein DM mehr.",
       full: "Die Zeichnung ist voll. Lösche Teile, dann wird sie wieder gespeichert.",
       tight: "Die Zeichnung ist fast voll. Bald nimmt sie keine neuen Teile mehr an.",
       leaveTitle: "Noch nicht alles gespeichert",

@@ -1,5 +1,0 @@
-{
-  "parts": { "maps": "none", "content": "none" },
-  "summary": "Open the map editor only in the campaigns that a setting on the server names",
-  "reason": "The setting is empty at first, so nobody can draw yet"
-}

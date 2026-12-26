@@ -27,7 +27,6 @@ import { MAP_BUCKET } from '../../../../lib/assets';
 import { byteaToBase64 } from '../../../../lib/characters/wire';
 import { json, readJsonBody, readJsonObject, SMALL_BODY_BYTES } from '../../../../lib/http';
 import { parseDrawingAction, parseKnown, parseSealedPieces, PIECES_BODY_BYTES } from '../../../../lib/maps/drawing/wire';
-import { refuseClosedDrawing } from '../../../../lib/maps/drawing/open';
 import { refuseOthers } from '../../../../lib/maps/server';
 import { isUuid } from '../../../../lib/validate';
 
@@ -72,7 +71,7 @@ export const GET: APIRoute = async (context) => {
   const known = parseKnown(context.url.searchParams.get('known'));
   const only = context.url.searchParams.get('piece');
   if ((drawingId !== null && !isUuid(drawingId)) || !known || (only !== null && only !== '0')) return contentError('invalidRequest', 400, locale);
-  const refusal = (await refuseOthers(request)) ?? (await refuseClosedDrawing(request));
+  const refusal = await refuseOthers(request);
   if (refusal) return refusal;
 
   if (context.url.searchParams.get('files') === '1') return drawnFiles(request);
@@ -99,7 +98,7 @@ export const PUT: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, locale } = request;
   // Before the large body is read
-  const refusal = (await refuseOthers(request)) ?? (await refuseClosedDrawing(request));
+  const refusal = await refuseOthers(request);
   if (refusal) return refusal;
   const body = await readJsonObject(context.request, ['drawingId', 'pieces'], PIECES_BODY_BYTES);
   if (!body.ok) return contentError(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
@@ -118,7 +117,7 @@ export const POST: APIRoute = async (context) => {
   const body = await readJsonBody(context.request, 2 * SMALL_BODY_BYTES);
   const action = body.ok ? parseDrawingAction(body.value) : null;
   if (!action) return contentError('invalidRequest', 400, locale);
-  const missing = (await refuseOthers(request)) ?? (await refuseClosedDrawing(request)) ?? (await notHere(request, action.drawingId, action.action === 'tidy' ? action.mapId : null));
+  const missing = (await refuseOthers(request)) ?? (await notHere(request, action.drawingId, action.action === 'tidy' ? action.mapId : null));
   if (missing) return missing;
   // Two drawings that name the same map answer 23505, which is a conflict like any other
   const { error } =
