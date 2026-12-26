@@ -122,3 +122,9 @@ export function returnOf(documentId: string, characterId: string, { documents, r
 /** Bytes a paper takes in a request, about: its texts and three keys for everyone who gets it */
 export const paperBytes = ({ document, receivers }: PaperTarget): number => document.record.envelope.ct.length + document.inside.row.record.envelope.ct.length + 60_000 + receivers.length * 3 * 1700;
 
+
+/** Titles of the documents DM roles can read, for the shelf, orders and the journal of a shop */
+export async function loadPaperTitles(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, string>> {
+  const documents = await loadDocuments(campaignId, keys, identity);
+  return new Map(documents.flatMap((document) => (isOpen(document) ? [[document.id, document.inside.row.payload.title] as const] : [])));
+}

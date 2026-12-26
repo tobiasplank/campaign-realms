@@ -1,7 +1,8 @@
 /**
  * One paper on the table of a trade (plan 20261221_plan_next_stage/07,
  * phase 3): the same small paper with its kind, its seal and what stands
- * outside for everyone. The side that holds it also reads its title.
+ * outside for everyone. The side that holds it also reads its title. The
+ * shelf of a shop shows its papers the same way.
  */
 import type { ReactNode } from 'react';
 import Icon from '../../base/Icon';
@@ -10,6 +11,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/documents';
 import type { PaperLook } from '../../../lib/campaign/paperLook';
 import { formatMessage } from '../../../lib/ui/format';
+import { paperName } from './paperName';
 
 const OutsidePaper = later(() => import('../../documents/OutsidePaper'));
 
@@ -30,8 +32,7 @@ interface PaperLineProps {
 
 export default function PaperLine({ look, title, gone = false, changed = false, given, dictionary, children }: PaperLineProps) {
   const t = dictionary.documents.trade;
-  const kind = look && dictionary.documents.kinds[look.kind];
-  const name = !kind ? t.one : look.sealed ? formatMessage(t.sealedKind, { kind }) : kind;
+  const name = paperName(look, dictionary);
   const outside = gone ? t.gone : !look ? t.unreadable : look.cover.trim() ? formatMessage(t.outside, { text: look.cover }) : t.outsideEmpty;
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-sunken px-2.5 py-2 text-xs">
