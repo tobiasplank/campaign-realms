@@ -23,7 +23,7 @@ vi.mock('../../realtime/client', () => ({
 }));
 
 import { EncounterError } from '../client';
-import { fightSnapshot, isFightStale, NO_FIGHT, reloadFight, watchFight } from '../liveFight';
+import { fightSnapshot, isFightStale, NO_FIGHT, reloadedFight, reloadFight, watchFight } from '../liveFight';
 
 const identity = { userId: 'me' } as Identity;
 const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -55,6 +55,43 @@ describe('the live fight of a page', () => {
     expect(mocks.load).toHaveBeenCalledTimes(1);
     expect([a.listener.mock.calls.length, b.listener.mock.calls.length]).toEqual([1, 1]);
     expect(fightSnapshot('c', 'me')).toEqual({ loaded: { run: 1 }, failed: false, denied: false });
+  });
+
+  it('waits for a load that began after the change, not for the one that runs', async () => {
+    watch();
+    await settle();
+    const answers: (() => void)[] = [];
+    mocks.load.mockImplementation(() => new Promise((resolve) => answers.push(() => resolve({ run: 'new' }))));
+    reloadFight('c', 'me');
+    let done = false;
+    void reloadedFight('c', 'me').then(() => (done = true));
+    answers[0]();
+    await settle();
+    expect(done).toBe(false);
+    answers[1]();
+    await settle();
+    expect(done).toBe(true);
+  });
+
+  it('stops waiting when the load fails, and the fight counts as old then', async () => {
+    watch();
+    await settle();
+    mocks.load.mockRejectedValueOnce(new Error('offline'));
+    await reloadedFight('c', 'me');
+    expect(isFightStale('c', 'me')).toBe(true);
+  });
+
+  it('waits for nothing when nobody watches the fight, or the last one leaves meanwhile', async () => {
+    await reloadedFight('c', 'me');
+    const { stop } = watch();
+    await settle();
+    let answer = () => {};
+    mocks.load.mockImplementation(() => new Promise((resolve) => (answer = () => resolve({}))));
+    reloadFight('c', 'me');
+    const waiting = reloadedFight('c', 'me');
+    stop();
+    answer();
+    await waiting;
   });
 
   it('asks once more after an answer from before the stream', async () => {

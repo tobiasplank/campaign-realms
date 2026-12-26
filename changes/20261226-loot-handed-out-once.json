@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "minor", "inventory": "minor", "realtime": "patch", "accounts": "patch" },
+  "summary": "Show every DM when the loot of a fight was handed out, and stop a second device from handing it out again unnoticed"
+}

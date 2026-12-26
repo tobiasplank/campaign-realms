@@ -31,10 +31,10 @@ import { showLastingToast, showToast } from '../../lib/ui/toast';
 import { reloadPage } from '../../lib/ui/unsavedText';
 import { deleteWikiImage } from '../../lib/wiki/images';
 import { fightParam, parseFightParam } from '../../lib/world/secret';
+import type { LootFight } from '../../lib/items/lootPrefill';
 import { usePartyData } from '../campaign/workspace/usePartyData';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
-import { addEndMark } from './endMarks';
 import { EncounterList, EncounterRun, EncounterSummary } from './laterViews';
 import LoadFailed from './LoadFailed';
 import NoFight from './NoFight';
@@ -244,9 +244,9 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const { handOver, dialogs: handOverDialog } = useFightManager({ dictionary, lang: props.lang, campaignId: props.campaignId, keys, identity, sources: props.sources, portraits, isDm: true, onChanged: past.reload });
   const [distributing, setDistributing] = useState(false);
   /** On the way to the distribution; the end screen offers it again when it could not be prepared */
-  const openLoot = async (state: EncounterState, result?: EncounterResult): Promise<boolean> => {
+  const openLoot = async (state: EncounterState, fight: LootFight, result?: EncounterResult): Promise<boolean> => {
     try {
-      await prepareLoot(state, result);
+      await prepareLoot(state, fight, result);
       return true;
     } catch (err) {
       console.error('[encounters] Opening the distribution failed:', err);
@@ -255,9 +255,10 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
       return false;
     }
   };
-  const distribute = async (state: EncounterState) => {
+  const handedOut = running.loaded?.loot ?? null;
+  const distribute = async (state: EncounterState, encounterId: string) => {
     setDistributing(true);
-    if (await openLoot(state, state.result ?? undefined)) endMarks.add('distributed');
+    await openLoot(state, { id: encounterId, known: handedOut?.distributionId ?? null }, state.result ?? undefined);
     setDistributing(false);
   };
 
@@ -275,7 +276,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     if (!prepared || !sources || !keys || !running.loaded) return <Icon name="loader" className="animate-spin text-accent" />;
 
     const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
-    const summary = shown && (
+    const summary = shown && finished && (
       <EncounterSummary
         dictionary={dictionary}
         lang={props.lang}
@@ -283,8 +284,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         endedAt={shown.endedAt}
         portraits={portraits}
         onClose={() => endMarks.add('closed')}
-        onDistribute={() => void distribute(shown.state)}
-        distributed={endMarks.distributed}
+        onDistribute={() => void distribute(shown.state, finished.id)}
+        distributedAt={handedOut?.at ?? null}
         {...(waiting ? { onHandOver: () => handOver(waiting, shown.state.title) } : {})}
         busy={distributing}
         note={shown.note}
@@ -353,11 +354,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           title={notes?.get(live.encounter.id)?.note.title}
           stale={running.failed}
           onChanged={running.reload}
-          onLoot={async (state, result) => {
-            const opened = await openLoot(withTitle(state, notes?.get(live.encounter.id)?.note), result);
-            if (opened) addEndMark(live.encounter.id, 'distributed');
-            return opened;
-          }}
+          // It ended just now: nobody has handed anything out yet
+          onLoot={(state, result) => openLoot(withTitle(state, notes?.get(live.encounter.id)?.note), { id: live.encounter.id, known: null }, result)}
           countXp={countXp}
           addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} locked={running.failed || adding} onAdd={(option) => void addToRunning(option)} />}
         />

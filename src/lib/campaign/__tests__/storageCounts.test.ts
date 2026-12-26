@@ -11,7 +11,9 @@ import { deriveDmKeypair } from '../../crypto/campaignKeys';
 import { generateHybridKeypair, serializePublicKeys } from '../../crypto/hybridKem';
 import { generateSigningKeypair, HYBRID_SIGNATURE_BYTES, serializeSigningPrivateKeys } from '../../crypto/signing';
 import { GET, POST } from '../../../pages/api/campaigns/[id]/inventory';
-import { InventoryError, approvePartyRequest, isStorageChanged, recordInventoryChanges, recordPartyTransfer, sendOnTop, storageCovers, type ChangeDraft, type OpenedEntry } from '../inventoryStore';
+import { isLootDistributed, recordFightLoot } from '../distributionLoot';
+import { InventoryError, approvePartyRequest, checkTransfer, isStorageChanged, recordInventoryChanges, recordPartyTransfer, sendOnTop, storageCovers, type ChangeDraft, type OpenedEntry } from '../inventoryStore';
+import { TRADE_REFUSALS } from '../inventoryWire';
 import { defaultCurrencyBook } from '../currency';
 
 const database = vi.hoisted(() => ({ calls: [] as string[], rpc: vi.fn(), table: vi.fn() }));
@@ -81,6 +83,37 @@ describe('sending on top of a storage', () => {
     const send = vi.fn(async () => Promise.reject(changed()));
     expect(isStorageChanged(await sendOnTop(1, send, async () => 2).catch((err: unknown) => err))).toBe(true);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the loot of a fight', () => {
+  const [FIGHT, FIRST, SECOND] = [30, 31, 32].map(id);
+  const context = (body: unknown) => ({ params: { id: CAMPAIGN }, request: new Request('http://localhost/', { method: 'POST', body: JSON.stringify(body) }) }) as unknown as APIContext;
+  const loot = { encounterId: FIGHT, known: null, distributionId: FIRST, entries: [] };
+
+  it('goes out with the distribution known, also for Experience Points alone', async () => {
+    expect((await POST(context({ loot }))).status).toBe(200);
+    expect((await POST(context({ loot: { ...loot, known: FIRST, distributionId: SECOND } }))).status).toBe(200);
+    const base = { p_campaign_id: CAMPAIGN, p_encounter_id: FIGHT, p_entries: [] };
+    expect(database.rpc.mock.calls).toEqual([
+      ['distribute_encounter_loot', { ...base, p_distribution_id: FIRST }],
+      ['distribute_encounter_loot', { ...base, p_distribution_id: SECOND, p_known: FIRST }],
+    ]);
+  });
+
+  it('is refused in any other shape', async () => {
+    for (const wrong of [{ ...loot, encounterId: 'x' }, { ...loot, known: undefined }, { ...loot, distributionId: null }, { ...loot, entries: [{}] }, { ...loot, seen: {} }, null]) expect((await POST(context({ loot: wrong }))).status).toBe(400);
+    expect((await POST(context({ loot, entries: [] }))).status).toBe(400);
+    expect(database.rpc).not.toHaveBeenCalled();
+  });
+
+  it('tells the page when another device was first', async () => {
+    database.rpc.mockResolvedValue({ data: null, error: { code: '40001', message: 'x', details: 'loot_distributed' } });
+    const answer = await POST(context({ loot }));
+    expect([answer.status, ((await answer.clone().json()) as { code: string }).code]).toEqual([409, 'loot_distributed']);
+    vi.stubGlobal('fetch', vi.fn(async () => answer));
+    const err: unknown = await recordFightLoot(CAMPAIGN, { dmKeypair: {} } as never, { userId: ME } as never, { owners: {}, members: {} }, { id: FIGHT, known: null }, [], FIRST).catch((reason: unknown) => reason);
+    expect([isLootDistributed(err), isStorageChanged(err)]).toEqual([true, false]);
   });
 });
 
@@ -177,6 +210,13 @@ describe('the route', () => {
     expect((await post({ decide: { distributionId: REQUEST, decision: 'applied' } })).status).toBe(200);
     expect((await post({ distributionId: null, entries: [chest] })).status).toBe(200);
     expect(database.rpc.mock.lastCall?.[1]).not.toHaveProperty('p_seen');
+  });
+
+  it.each(TRADE_REFUSALS)('tells the page why a trade was refused: %s', async (details) => {
+    database.rpc.mockResolvedValueOnce({ data: null, error: { code: '40001', message: 'x', details } });
+    const answer = await POST(context({ body: { checkTransfer: { distributionId: REQUEST, confirmed: true } } }));
+    vi.stubGlobal('fetch', vi.fn(async () => answer));
+    await expect(checkTransfer(CAMPAIGN, REQUEST, true)).rejects.toMatchObject({ status: 409, code: details });
   });
 
   it('refuses numbers in any other shape', async () => {

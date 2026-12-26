@@ -36,6 +36,12 @@ export interface PausedEncounter {
   pausedAt: string;
 }
 
+/** The latest distribution of the loot of an ended encounter; only DM roles learn of it */
+export interface LootHandedOut {
+  distributionId: string;
+  at: string;
+}
+
 /** An ended encounter one of the reader's own characters hasn't taken over yet (plan 20261221_plan_next_stage/02, phase 3) */
 export interface UnbookedEncounter {
   id: string;
@@ -87,6 +93,8 @@ export interface LoadedEncounter {
   encounter: RunningEncounter | null;
   /** Without a running encounter: the one that ended last; `events` are its events */
   ended: EndedEncounter | null;
+  /** DM roles: the latest distribution of its loot; null while nothing was handed out */
+  loot: LootHandedOut | null;
   /** Every paused encounter of the campaign, the latest first */
   paused: PausedEncounter[];
   /** Ended encounters the reader's own characters haven't taken over, the one that ended first at the front */
@@ -153,7 +161,7 @@ const parseLoaded = looseObject({
   events: arr(parseEnvelope),
   dmIds: arr(str),
   owners: record(str),
-}, { after: int });
+}, { after: int, loot: nullable(obj({ distributionId: str, at: str })) });
 
 /** The running fight's id, readable without the vault */
 export async function fetchRunningId(campaignId: string): Promise<string | null> {
@@ -325,7 +333,7 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
   }
   const shown = encounterId ?? body.encounter?.id ?? body.ended?.id ?? null;
   const { authority, authorityText } = authorityOf(body, known);
-  const around = { encounter: body.encounter, ended: body.encounter ? null : body.ended, paused: body.paused, unbooked: body.unbooked, authority };
+  const around = { encounter: body.encounter, ended: body.encounter ? null : body.ended, loot: body.loot ?? null, paused: body.paused, unbooked: body.unbooked, authority };
   if (!shown) return { ...around, events: [], unreadable: 0, locked: 0, lockedPublic: 0 };
 
   const base = known ?? { events: [], lastSeq: 0, locked: [], damaged: 0 };

@@ -6,7 +6,8 @@
  *      their parties), the authors' signing keys, the owners' keys and the
  *      members of each party, read in pages (`loadLedger`); a part that
  *      fails fails the whole load. ?all=1 (DM roles): every entry of the campaign.
- * POST DM roles record changes that count at once; owners exchange their
+ * POST DM roles record changes that count at once, the loot of a fight only
+ *      once (`loot`); owners exchange their
  *      coins; members deposit and ask for withdrawals; leaders hand out from
  *      the storage; DM roles and leaders decide withdrawals; members offer
  *      gifts and trades to other characters, which the receiving side
@@ -28,8 +29,10 @@ import { translate } from '../../../../i18n';
 import { json, readJsonBody } from '../../../../lib/http';
 import { characterRequest, errorResponse, UUID } from '../../../../lib/characters/server';
 import {
+  LOOT_DISTRIBUTED,
   MAX_FLAGGED_WRAPS,
   STORAGE_CHANGED,
+  type TradeRefusal,
   type CharacterEntryWrite,
   type InventoryEntryWrite,
   type InventoryOwner,
@@ -45,7 +48,7 @@ import type { HybridPublicKeys, SigningPublicKeys } from '../../../../lib/crypto
 import type { Json } from '../../../../types/database.types';
 import { errorCode } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
-import { hasOnly, isObject } from '../../../../lib/validate';
+import { hasOnly, isObject, objectWith } from '../../../../lib/validate';
 import { parsePaperSteps, toPaperSteps } from '../../../../lib/documents/handover';
 
 const MAX_HOLDERS = 200;
@@ -260,7 +263,7 @@ const REFUSED: Record<string, [key: string, status: number]> = {
 };
 
 /** Checking a trade with papers (plan 07, phase 3) */
-const TRADE_REFUSED: Record<string, string> = { trade_papers: 'changed', handover_conflict: 'changed', transfer_side_gone: 'sideGone' };
+const TRADE_REFUSED: Record<TradeRefusal, 'changed' | 'sideGone'> & Record<string, string | undefined> = { trade_papers: 'changed', handover_conflict: 'changed', transfer_side_gone: 'sideGone' };
 
 function rpcError(error: { code?: string; message: string; details?: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
   const limit = limitErrorResponse(error, locale);
@@ -270,6 +273,7 @@ function rpcError(error: { code?: string; message: string; details?: string }, l
   const trade = TRADE_REFUSED[error.details ?? ''];
   if (trade) return json({ success: false, error: translate(locale, `documents.trade.errors.${trade}`), code: error.details }, 409);
   if (error.details === STORAGE_CHANGED) return json({ success: false, error: translate(locale, 'characters.errors.storageChanged'), code: STORAGE_CHANGED }, 409);
+  if (error.details === LOOT_DISTRIBUTED) return json({ success: false, error: translate(locale, 'characters.errors.revisionConflict'), code: LOOT_DISTRIBUTED }, 409);
   if (error.code === '42501') return errorResponse('forbidden', 403, locale);
   if (error.code === '40001' || error.code === '23505') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23503') return errorResponse('notFound', 404, locale);
@@ -289,6 +293,32 @@ export const POST: APIRoute = async (context) => {
   if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
   const input = body.value;
   if (!isObject(input) || Object.keys(input).length === 0) return errorResponse('invalidRequest', 400, locale);
+
+  // The loot of an ended fight counts once, whichever device is first
+  if ('loot' in input) {
+    const loot = objectWith(input.loot, ['encounterId', 'known', 'distributionId', 'entries']);
+    if (
+      Object.keys(input).length !== 1 ||
+      !loot ||
+      !isUuid(loot.encounterId) ||
+      !(loot.known === null || isUuid(loot.known)) ||
+      !isUuid(loot.distributionId) ||
+      !Array.isArray(loot.entries) ||
+      loot.entries.length > MAX_HOLDERS ||
+      !loot.entries.every(isEntryWrite)
+    ) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { error } = await supabase.rpc('distribute_encounter_loot', {
+      p_campaign_id: campaignId,
+      p_encounter_id: loot.encounterId,
+      p_distribution_id: loot.distributionId,
+      p_entries: loot.entries.map(toJson),
+      ...(loot.known ? { p_known: loot.known } : {}),
+    });
+    if (error) return rpcError(error, locale, 'Handing out the loot of a fight');
+    return json({ success: true });
+  }
 
   if ('exchange' in input) {
     if (Object.keys(input).length !== 1 || !isCharacterEntry(input.exchange)) return errorResponse('invalidRequest', 400, locale);

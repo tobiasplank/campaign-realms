@@ -46,8 +46,8 @@ create or replace function public.distribute_encounter_loot(
   p_campaign_id uuid,
   p_encounter_id uuid,
   p_distribution_id uuid,
-  p_known uuid,
-  p_entries jsonb
+  p_known uuid default null,
+  p_entries jsonb default '[]'
 )
 returns boolean
 language plpgsql

@@ -13,7 +13,7 @@ import { EncounterError, loadRunningEncounter, type LoadedEncounter } from './cl
 import { runningFightPath } from '../campaign/paths';
 import { isObject } from '../validate';
 
-const TABLES: readonly RealtimeTable[] = ['campaign_encounters', 'campaign_encounter_events', 'campaign_encounter_bookings', 'campaign_keys', 'campaign_members'];
+const TABLES: readonly RealtimeTable[] = ['campaign_encounters', 'campaign_encounter_events', 'campaign_encounter_bookings', 'campaign_encounter_loot', 'campaign_keys', 'campaign_members'];
 /** Several events of one action arrive together */
 const COLLECT_MS = 250;
 
@@ -38,8 +38,8 @@ const NO_ACCESS: FightSnapshot = { loaded: null, failed: true, denied: true };
 interface LiveFight {
   snapshot: FightSnapshot;
   listeners: Set<() => void>;
-  /** Asks again now, or after the load that runs */
-  load: () => void;
+  /** Asks again now, or after the load that runs; `done` is called once a load that began afterwards has ended */
+  load: (done?: () => void) => void;
   stop: () => void;
 }
 
@@ -59,6 +59,8 @@ function start(campaignId: string, identity: Identity): LiveFight {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let retry: ReturnType<typeof setTimeout> | null = null;
   let failures = 0;
+  /** Who waits for the next load that begins */
+  let waiting: (() => void)[] = [];
   /** Counts the answers "no member any more" from the stream, so a load that was under way does not bring the fight back */
   let revoked = 0;
   const tell = () => {
@@ -82,6 +84,8 @@ function start(campaignId: string, identity: Identity): LiveFight {
     running = true;
     do {
       again = false;
+      const answered = waiting;
+      waiting = [];
       const before = revoked;
       try {
         const loaded = await loadRunningEncounter(campaignId, identity);
@@ -98,15 +102,19 @@ function start(campaignId: string, identity: Identity): LiveFight {
         }
       }
       tell();
+      for (const done of answered) done();
       if (!loadedOnce) {
         loadedOnce = true;
         catchUp();
       }
     } while (again && fight.listeners.size > 0);
     running = false;
-    if (failures > 0 && fight.listeners.size > 0) retry = setTimeout(load, RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]);
+    // Nobody watches any more, so no load follows
+    for (const done of waiting.splice(0)) done();
+    if (failures > 0 && fight.listeners.size > 0) retry = setTimeout(() => load(), RETRY_MS[Math.min(failures, RETRY_MS.length) - 1]);
   };
-  const load = () => {
+  const load = (done?: () => void) => {
+    if (done) waiting.push(done);
     if (running) again = true;
     else void run();
   };
@@ -161,6 +169,14 @@ export const fightSnapshot = (campaignId: string, userId: string): FightSnapshot
 
 /** Asks at once, after an own change */
 export const reloadFight = (campaignId: string, userId: string): void => live.get(keyOf(campaignId, userId))?.load();
+
+/** The same, and waits until the fight holds the change; also ends when the load fails (`isFightStale` says so then) */
+export const reloadedFight = (campaignId: string, userId: string): Promise<void> =>
+  new Promise((resolve) => {
+    const fight = live.get(keyOf(campaignId, userId));
+    if (fight) fight.load(resolve);
+    else resolve();
+  });
 
 /** The newest state could not be loaded: what a member does now would rest on an old one */
 export const isFightStale = (campaignId: string, userId: string): boolean => fightSnapshot(campaignId, userId).failed;

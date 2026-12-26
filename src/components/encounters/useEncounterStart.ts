@@ -11,7 +11,6 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { findMonster, StatBlocksError } from '../../lib/companions/creatures';
-import { awaitsAdded, type Added } from '../../lib/encounters/added';
 import { appendEvents, encounterErrorText, EventCheckError, IncompleteStartError, launchEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { concealOpponents } from '../../lib/encounters/conceal';
 import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
@@ -19,7 +18,7 @@ import { COMBATANTS_MAX, initChunks, joinChunks, PLACE_MAX, statsChunks, type Co
 import { loadCombatantImages, loadCreatureTypes, loadNpcPortraits } from '../../lib/encounters/images';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { loadNpcCombatStats } from '../../lib/encounters/npcCombat';
-import { isFightStale } from '../../lib/encounters/liveFight';
+import { isFightStale, reloadedFight } from '../../lib/encounters/liveFight';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
 import { placeSurroundings } from '../../lib/encounters/placeSurroundings';
@@ -67,8 +66,6 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   /** Someone is being added; the ref also stops a second click before the next render */
   const sending = useRef(false);
   const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState<Added | null>(null);
-  const awaited = awaitsAdded(running.loaded, added);
 
   /** NPC values are read fresh from their sheets on every start, so wounds carry over */
   const npcStatsFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatStats>> => {
@@ -217,7 +214,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   /** Adds participants to the running encounter (monsters roll at once) */
   const addToRunning = async (option: SourceOption, label?: string, fromLink = false) => {
     const encounter = running.loaded?.encounter;
-    if (!keys || !encounter || !running.loaded || sending.current || awaited) return;
+    if (!keys || !encounter || !running.loaded || sending.current) return;
     if (isFightStale(props.campaignId, props.userId)) {
       showToast(t.staleLocked, 'warning');
       return;
@@ -243,20 +240,19 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       const faction = state.factions.find((item) => !item.hidden && item.side === participant.side);
       if (faction) events.push({ scope: 'all', event: { t: 'belong', faction: faction.id, pids: launch.combatants.map((item) => item.pid) } });
       for (const rolls of initChunks(launch.initiatives)) events.push({ scope: 'all', event: { t: 'inits', rolls } });
-      setAdded({ encounterId: encounter.id, seq: await appendEvents(props.campaignId, encounter.id, keys, events, state.combatants.length) });
+      await appendEvents(props.campaignId, encounter.id, keys, events, state.combatants.length);
       showToast(formatMessage(t.joined, { name: label || option.name }));
-      running.reload();
       if (props.view === 'list' && fromLink) window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
       console.error('[encounters] Adding failed:', err);
       showProblem(err, () => (err instanceof EventCheckError ? eventProblemText(err) : err instanceof StatBlocksError ? dictionary.srdEntry.errors.statBlocksFailed : t.run.sendFailed));
-      // Some of the events may have arrived
-      running.reload();
     } finally {
+      // The next one is checked against a fight that holds this one, also when only some of its events arrived
+      await reloadedFight(props.campaignId, props.userId);
       sending.current = false;
       setAdding(false);
     }
   };
 
-  return { start, addToRunning, adding: adding || awaited, imagesFor, creatures };
+  return { start, addToRunning, adding, imagesFor, creatures };
 }

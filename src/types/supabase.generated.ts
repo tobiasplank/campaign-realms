@@ -3779,8 +3779,8 @@ export type Database = {
           p_campaign_id: string
           p_distribution_id: string
           p_encounter_id: string
-          p_entries: Json
-          p_known: string
+          p_entries?: Json
+          p_known?: string
         }
         Returns: boolean
       }

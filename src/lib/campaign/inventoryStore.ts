@@ -34,7 +34,7 @@ import {
 import type { CurrencyBook } from './currency';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { activeStages, defaultStage, type ConditionSettings } from '../items/conditions';
-import { inventoryResponseWire, MAX_FLAGGED_WRAPS, missingChestWrapsWire, missingWrapsWire, staleEntriesWire, STORAGE_CHANGED } from './inventoryWire';
+import { inventoryResponseWire, LOOT_DISTRIBUTED, MAX_FLAGGED_WRAPS, missingChestWrapsWire, missingWrapsWire, staleEntriesWire, STORAGE_CHANGED, TRADE_REFUSALS } from './inventoryWire';
 import type { OpenProblem, OpenResult, OpenTask } from './inventoryOpen';
 import { openTasks } from './inventoryWorkers';
 import { fetchWire } from '../api/client';
@@ -105,10 +105,16 @@ export const isAlreadyDecided = (err: unknown): boolean => err instanceof Invent
 
 const url = (campaignId: string) => `/api/campaigns/${campaignId}/inventory`;
 
+/** Refusals the pages tell apart */
+const CODES = [STORAGE_CHANGED, LOOT_DISTRIBUTED, ...TRADE_REFUSALS] as const;
+
 const request = <T>(target: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
-  fetchWire(target, init, parser, (status, message, body) => new InventoryError(status, message ?? String(status), isObject(body) && typeof body.code === 'string' ? body.code : null));
+  fetchWire(target, init, parser, (status, message, body) => new InventoryError(status, message ?? String(status), isObject(body) ? (CODES.find((code) => code === body.code) ?? null) : null));
 
 const done = looseObject({});
+
+/** For what only one page sends (`distributionLoot.ts`) */
+export const postInventory = (campaignId: string, body: InventoryWrite): Promise<unknown> => request(url(campaignId), { method: 'POST', body: JSON.stringify(body) }, done);
 
 /** Refusals carry a localized reason (`REFUSED` in the route), which the member reads */
 function withReason(err: unknown): never {
@@ -447,7 +453,7 @@ export function holdingsOf(
 }
 
 export type ChangeDraft = Omit<InventoryChange, 'v'>;
-type Recipients = Pick<InventoryResponse, 'owners' | 'members' | 'storageChanges'>;
+export type Recipients = Pick<InventoryResponse, 'owners' | 'members' | 'storageChanges'>;
 
 /** Public DM key to wrap for: the keypair (DM roles) or the key state (members) */
 function dmWrapTarget(keys: CampaignKeys): { version: number; publicKeys: HybridPublicKeys } {
@@ -459,7 +465,7 @@ function dmWrapTarget(keys: CampaignKeys): { version: number; publicKeys: Hybrid
 }
 
 /** Seals a draft for its holder: the DM key plus the owner, or every member of the party */
-async function sealDraft(campaignId: string, keys: CampaignKeys, identity: Identity, recipients: Recipients, draft: ChangeDraft): Promise<InventoryEntryWrite> {
+export async function sealDraft(campaignId: string, keys: CampaignKeys, identity: Identity, recipients: Recipients, draft: ChangeDraft): Promise<InventoryEntryWrite> {
   const change = toStoredChange({ v: INVENTORY_VERSION, ...draft } as InventoryChange);
   if (!parseInventoryChange(change)) throw new InventoryError(400, 'invalid-change');
   const dm = dmWrapTarget(keys);

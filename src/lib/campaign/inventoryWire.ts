@@ -93,6 +93,8 @@ export type ConditionChangeMode = 'wear' | 'repair' | 'request';
 export type InventoryWrite =
   /** DM roles: changes that count at once; `seen` holds the numbers (`storageChanges`) of the storages they take from */
   | { distributionId: string | null; entries: InventoryEntryWrite[]; seen?: Record<string, number> }
+  /** DM roles hand out the loot of an ended fight; `known` is the latest distribution they saw. Without entries for Experience Points alone */
+  | { loot: { encounterId: string; known: string | null; distributionId: string; entries: InventoryEntryWrite[] } }
   /** The owner exchanges coins of their own character */
   | { exchange: CharacterEntryWrite }
   /** The owner uses up consumables of their own character */
@@ -134,6 +136,13 @@ export type InventoryWrite =
 
 /** `code` of the answer 409 when a storage is no longer at the number a request names */
 export const STORAGE_CHANGED = 'storage_changed';
+
+/** `code` of the answer 409 when the loot of a fight was handed out meanwhile */
+export const LOOT_DISTRIBUTED = 'loot_distributed';
+
+/** `code` of the answer 409 when a trade with papers can't be booked as the page saw it (plan 07, phase 3) */
+export const TRADE_REFUSALS = ['trade_papers', 'handover_conflict', 'transfer_side_gone'] as const;
+export type TradeRefusal = (typeof TRADE_REFUSALS)[number];
 
 /** Entries a DM browser reports as broken per request */
 export const MAX_FLAGGED_WRAPS = 200;

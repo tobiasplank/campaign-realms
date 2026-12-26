@@ -29,6 +29,14 @@ export interface LootPrefill {
   result?: 'victory' | 'defeat';
   /** What the confirmed distribution books afterwards (audit WP-14): quest parts paid, or the shop emptied */
   booking?: LootBooking;
+  /** The ended fight this is the loot of */
+  fight?: LootFight;
+}
+
+/** Whose loot is handed out, and the latest distribution the DM knew of when they began (null: none yet) */
+export interface LootFight {
+  id: string;
+  known: string | null;
 }
 
 /** Booked only when the distribution is confirmed, so a cancelled wizard changes nothing */

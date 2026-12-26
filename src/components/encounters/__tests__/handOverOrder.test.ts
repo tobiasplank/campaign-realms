@@ -106,6 +106,7 @@ const events = fightEvents.map((event, index): EncounterEvent => ({ seq: index +
 const loaded = (unbooked: boolean): LoadedEncounter => ({
   encounter: null,
   ended: null,
+  loot: null,
   paused: [],
   unbooked: unbooked ? [{ id: FIGHT, characterId: BRAM, startedAt: '2026-12-22T10:00:00Z', endedAt: '2026-12-22T11:00:00Z', lastSeq: 3 }] : [],
   events,
