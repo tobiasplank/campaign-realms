@@ -1,0 +1,4 @@
+{
+  "parts": { "encryption": "patch" },
+  "summary": "Store a new vault password or recovery seed only when the account can be told about it"
+}

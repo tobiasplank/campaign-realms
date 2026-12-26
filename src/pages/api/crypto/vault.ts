@@ -88,7 +88,12 @@ export const POST: APIRoute = async (context) => {
 
   // Without public keys an upload replaces a vault on the member's wish: a new
   // vault password or recovery seed. With them it sets the identity up.
-  const { data: earlier } = upload.publicKeys ? { data: null } : await supabase.from('user_key_vaults').select('vault_type').eq('user_id', user.id);
+  const { data: earlier, error: earlierError } = upload.publicKeys ? { data: null, error: null } : await supabase.from('user_key_vaults').select('vault_type').eq('user_id', user.id);
+  // Nothing is stored yet: a vault is only replaced when its owner can be told
+  if (earlierError) {
+    console.error('[vault] Reading the stored vaults failed:', earlierError.code);
+    return vaultError('saveFailed', 500, locale);
+  }
 
   for (const vault of upload.vaults) {
     const { error } = await supabase.from('user_key_vaults').upsert(
