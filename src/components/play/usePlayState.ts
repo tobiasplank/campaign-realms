@@ -209,7 +209,8 @@ export function usePlayState<T = CharacterPlayState>({
     takeHandle(caught.handle);
     base.current = theirs;
     unsure.current = [];
-    repeats.current = false;
+    // Until it is stored, another device may still store the same change of a DM role
+    if (stored) repeats.current = false;
     latest.current = value;
     setState(value);
     // The other pages measure from here, too: one of them may have to store what is left
@@ -339,7 +340,8 @@ export function usePlayState<T = CharacterPlayState>({
         return;
       }
       if (message.type === 'saved') {
-        if (message.handle.revision > handle.current.revision) takeHandle(message.handle);
+        // State and revision go together: with a newer revision of its own, this page would store an older state over it
+        if (!leading.current || message.handle.revision > handle.current.revision) takeHandle(message.handle);
         if (!leading.current) {
           base.current = message.value ?? latest.current;
           unsure.current = [];

@@ -209,6 +209,17 @@ describe('a sheet another device stored first', () => {
     expect([stored.value.damage, stored.value.inspiration, conflicts]).toEqual([2, false, 1]);
   });
 
+  it('does not count a DM role twice when the other device stores it while this one merges', async () => {
+    elsewhere({ inspiration: true });
+    dmChanges('a', { damage: 5 });
+    // Refused and merged, but not stored yet: the other device applied the request as well
+    await wait(2000);
+    expect([view.play.state.damage, view.play.state.inspiration, stored.value.damage]).toEqual([5, true, 0]);
+    elsewhere({ damage: 5 });
+    await wait(6000);
+    expect([stored.value.damage, view.play.state.damage, conflicts]).toEqual([5, 5, 0]);
+  });
+
   it('stops and says so when both changed the same field differently', async () => {
     elsewhere({ exhaustion: 2 });
     change({ exhaustion: 1 });

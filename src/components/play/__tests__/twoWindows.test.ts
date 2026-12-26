@@ -74,13 +74,15 @@ const stores = [store(0), store(1)];
 const views: PlayStateStore[] = [];
 const gone = new Set<number>();
 let opened: CharacterPlayState;
+/** The revision the page loads with */
+let revision = 3;
 const draw = (index: number) => {
   react.now.page = react.pages[index] as Page;
   react.now.page.render(() => {
     views[index] = usePlayState({
       keyVersion: 1,
       initial: opened,
-      handle: { key, keyVersion: 1, revision: 3 },
+      handle: { key, keyVersion: 1, revision },
       limits,
       enabled: true,
       store: stores[index],
@@ -122,6 +124,7 @@ beforeEach(async () => {
   gone.clear();
   FakeChannel.open.clear();
   opened = { ...emptyPlayState(), damage: 10 };
+  revision = 3;
   stored = { value: opened, revision: 3 };
   draw(0);
   await wait(100);
@@ -165,6 +168,22 @@ describe('the second window of a sheet', () => {
     answerLost = false;
     await wait(4000);
     expect([views[1].state.damage, stored.value.damage, views[1].settled]).toEqual([15, 15, true]);
+  });
+
+  it('never stores over another device when it was opened later than the first one', async () => {
+    leave(1);
+    elsewhere({ damage: 25 });
+    // The second window loads the new state, the first one still holds the old
+    opened = stored.value;
+    revision = stored.revision;
+    gone.delete(1);
+    draw(1);
+    await wait(300);
+    close(0);
+    await wait(300);
+    views[1].update({ ...views[1].state, inspiration: true });
+    await wait(6000);
+    expect([stored.value.damage, stored.value.inspiration, views[1].state.damage]).toEqual([25, true, 25]);
   });
 
   it('shows what the first one holds, stored or not', async () => {
