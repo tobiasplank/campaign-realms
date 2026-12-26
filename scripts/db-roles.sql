@@ -2,8 +2,8 @@
 -- phase 2): who may do what, the silver crown and every deadline of a
 -- take-over; and an own character of a DM that becomes an NPC
 -- (04_audit_speed_and_structure.md, FB-18); and text items of players
--- (06_text_items.md); documents with their seals; and passing them on; and the
--- ids of fights; and requests decided within their campaign; and the number of a
+-- (06_text_items.md); documents with their seals; and passing them on, also
+-- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
@@ -1028,8 +1028,144 @@ begin
   -- The document takes its records along; the account that is gone leaves no name
   delete from public.campaign_content where id = v_doc;
   perform pg_temp.expect('no step outlives its document', (select count(*)::text from public.campaign_document_steps where document_id = v_doc), '0');
-  delete from public.campaigns where id = v_camp;
   raise notice 'Passing documents on holds.';
+
+  -- Papers on the table of a trade (20261225120000)
+  declare
+    v_a uuid; v_b uuid; v_trade uuid; v_dist uuid; v_ids uuid[]; v_sql text; v_paper uuid := gen_random_uuid(); v_entries jsonb; v_lab jsonb; v_step jsonb; v_pl uuid;
+  begin
+    insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_player, 'player'), (v_camp, v_other, 'player') on conflict do nothing;
+    insert into public.characters (owner_id, campaign_id) values (v_player, v_camp) returning id into v_a;
+    insert into public.characters (owner_id, campaign_id) values (v_other, v_camp) returning id into v_b;
+    create function pg_temp.pair(a uuid, b uuid) returns jsonb language sql as $f$
+      select jsonb_agg(jsonb_build_object('characterId', c, 'ownerWrappedKey', encode(decode(repeat('00',1181),'hex'),'base64'), 'dmKeyVersion', 1, 'dmWrappedKey', encode(decode(repeat('00',1181),'hex'),'base64'), 'iv', encode(decode(repeat('00',12),'hex'),'base64'), 'ciphertext', encode(decode(repeat('00',1024),'hex'),'base64'), 'signature', encode(decode(repeat('00',3500),'hex'),'base64'))) from unnest(array[a,b]) c $f$;
+    create function pg_temp.lab(p uuid, d uuid, t uuid) returns jsonb language sql as $f$
+      select jsonb_build_array(jsonb_build_object('id', p, 'documentId', d, 'textId', t, 'iv', encode(decode(repeat('00',12),'hex'),'base64'), 'ciphertext', encode(decode(repeat('00',1024),'hex'),'base64'), 'signature', 'AAAA', 'fromWrappedKey', 'AAAA', 'toWrappedKey', 'AAAA', 'dmWrappedKey', 'AAAA', 'dmKeyVersion', 1)) $f$;
+    create function pg_temp.steps(p_camp uuid, p uuid, d uuid, t uuid, r uuid[]) returns jsonb language plpgsql as $f$
+    declare pl uuid := gen_random_uuid(); k integer; begin
+      select key_version into k from public.campaign_content where id = d;
+      return jsonb_build_array(jsonb_build_object('paperId', p, 'step', jsonb_build_object('documentId', d, 'documentKeyVersion', k, 'textId', t, 'textKeyVersion', k, 'placeId', pl, 'iv', encode(decode(repeat('00',12),'hex'),'base64'), 'ciphertext', encode(decode(repeat('00',1024),'hex'),'base64'), 'signature', 'AAAA', 'receivers', to_jsonb(r), 'grants',
+        jsonb_build_array(jsonb_build_object('contentId', pl, 'recipientKind', 'campaign_gm', 'recipientId', p_camp, 'campaignKeyVersion', 1, 'wrappedKey', 'AAAA'))
+        || coalesce((select jsonb_agg(jsonb_build_object('contentId', c, 'recipientKind', 'user', 'recipientId', u, 'wrappedKey', 'AAAA')) from unnest(r) u cross join unnest(array[d, t, pl]) c), '[]')))); end $f$;
+    v_entries := pg_temp.pair(v_a, v_b);
+    v_doc := gen_random_uuid(); v_text := gen_random_uuid();
+    update private.document_step_counts set since = now() - interval '61 seconds' where campaign_id = v_camp;
+    perform pg_temp.expect('an inside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_text, 'document_text', 'selected', 1, 1, null, array[v_player])), 'ok');
+    perform pg_temp.expect('an outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_doc, 'document', 'selected', 1, 1, null, array[v_player], v_text)), 'ok');
+
+    perform pg_temp.expect('a paper somebody else holds', pg_temp.try_as('player2', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_b, v_a, v_entries, pg_temp.lab(v_paper, v_doc, v_text))), '40001 handover_conflict');
+    perform pg_temp.expect('the call of the release before', pg_temp.try_as('player', format('select public.open_character_trade(p_campaign_id => %L, p_from => %L, p_to => %L, p_entries => %L)', v_camp, v_a, v_b, v_entries)), 'ok');
+    perform pg_temp.expect('open with a paper', pg_temp.try_as('player', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(v_paper, v_doc, v_text))), 'ok');
+    select t.id, t.distribution_id into v_trade, v_dist from public.campaign_trades t join private.trade_papers p on p.trade_id = t.id;
+    perform pg_temp.expect('nobody new reads it', pg_temp.holders(v_doc), 'player');
+    perform pg_temp.expect('a second table', pg_temp.try_as('player', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(gen_random_uuid(), v_doc, v_text))), '23505 paper_on_table');
+    v_sql := 'select 1 from public.campaign_trade_papers(%L, %L) where document_id is %s null';
+    perform pg_temp.expect('the giver sees which', pg_temp.try_as('player', format(v_sql, v_camp, v_a, 'not')), 'ok');
+    perform pg_temp.expect('the other side sees a paper', pg_temp.try_as('player2', format(v_sql, v_camp, v_b, '')), 'ok');
+    perform pg_temp.expect('but not which', pg_temp.try_as('player2', format(v_sql, v_camp, v_b, 'not')), 'nothing');
+    perform pg_temp.expect('a guest sees nothing', pg_temp.try_as('guest', format('select 1 from public.campaign_trade_papers(%L, %L)', v_camp, v_a)), 'nothing');
+    perform pg_temp.expect('the table itself is closed', left(pg_temp.try_as('player2', 'select 1 from private.trade_papers'), 5), '42501');
+    perform pg_temp.expect('passing it on meanwhile', pg_temp.try_as('player', pg_temp.pass(v_camp, v_doc, v_text, 1, array[v_other])), '23505 paper_on_table');
+
+    -- The other side changes its offer: the paper stays, nobody has confirmed
+    perform pg_temp.expect('player2 revises', pg_temp.try_as('player2', format('select public.revise_character_trade(%L,%L,%L)', v_trade, v_dist, v_entries)), 'ok');
+    select distribution_id into v_dist from public.campaign_trades where id = v_trade;
+    perform pg_temp.expect('the paper stays', (select count(*)::text from private.trade_papers), '1');
+    perform pg_temp.expect('player confirms', pg_temp.try_as('player', format('select public.confirm_character_trade(%L,%L,true)', v_trade, v_dist)), 'ok');
+    perform pg_temp.expect('player2 confirms', pg_temp.try_as('player2', format('select public.confirm_character_trade(%L,%L,true)', v_trade, v_dist)), 'ok');
+    perform pg_temp.expect('it waits', (select string_agg(distinct check_state, ',') from public.campaign_inventory_entries where distribution_id = v_dist), 'waiting');
+    perform pg_temp.expect('still with the giver', pg_temp.holders(v_doc), 'player');
+    perform pg_temp.expect('a player checks', pg_temp.try_as('player2', format('select public.check_inventory_transfer(%L,true,%L)', v_dist, pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_other]))), '42501');
+    perform pg_temp.expect('a DM page without the paper', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true)', v_dist)), '40001 trade_papers');
+    perform pg_temp.expect('to somebody else', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true,%L)', v_dist, pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_owner]))), '40001 trade_papers');
+    perform pg_temp.expect('nothing was booked', (select string_agg(distinct check_state, ',') from public.campaign_inventory_entries where distribution_id = v_dist), 'waiting');
+    delete from realtime.messages;
+    perform pg_temp.expect('the DM page hands it over', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true,%L)', v_dist, pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_other]))), 'ok');
+    perform pg_temp.expect('player2 reads both rows', pg_temp.try_as('player2', format('select 1 from public.campaign_content having count(*) filter (where id in (%L, %L)) = 2', v_doc, v_text)), 'ok');
+    perform pg_temp.expect('player no longer', pg_temp.try_as('player', format('select 1 from public.campaign_content where id in (%L, %L)', v_doc, v_text)), 'nothing');
+    perform pg_temp.expect('player2 has it', pg_temp.holders(v_doc) || pg_temp.holders(v_text), 'player2player2');
+    perform pg_temp.expect('given by', (select u.name from public.campaign_document_steps s join t_users u on u.id = s.step_by where s.document_id = v_doc), 'player');
+    perform pg_temp.expect('confirmed', (select string_agg(distinct check_state, ',') from public.campaign_inventory_entries where distribution_id = v_dist), 'confirmed');
+    perform pg_temp.expect('the table is empty', (select count(*)::text from private.trade_papers), '0');
+    perform pg_temp.expect('no word of documents to all', (select count(*)::text from realtime.messages where topic = 'campaign:' || v_camp and payload ->> 'table' in ('campaign_content', 'campaign_document_steps', 'trade_papers')), '0');
+
+    -- Back again, and the document vanishes before the check: the trade never goes on without it
+    v_paper := gen_random_uuid();
+    perform pg_temp.expect('player2 offers it', pg_temp.try_as('player2', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_b, v_a, v_entries, pg_temp.lab(v_paper, v_doc, v_text))), 'ok');
+    select t.id, t.distribution_id into v_trade, v_dist from public.campaign_trades t join private.trade_papers p on p.trade_id = t.id;
+    perform pg_temp.try_as('player', format('select public.confirm_character_trade(%L,%L,true)', v_trade, v_dist)), pg_temp.try_as('player2', format('select public.confirm_character_trade(%L,%L,true)', v_trade, v_dist));
+    v_step := pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_player]);
+    delete from public.campaign_content where id = v_doc;
+    perform pg_temp.expect('gone', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true,%L)', v_dist, v_step)), '40001 trade_papers');
+    perform pg_temp.expect('the DM page declines', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,false)', v_dist)), 'ok');
+    perform pg_temp.expect('the goods go back', (select string_agg(distinct status, ',') from public.campaign_inventory_entries where distribution_id = v_dist), 'declined');
+    -- A paper the player wrote: its words stay while it lies on a table
+    declare v_own uuid := gen_random_uuid(); v_own_text uuid := gen_random_uuid(); v_save text; v_save_text text; begin
+      perform pg_temp.expect('own inside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_own_text, 'document_text', 'selected', 1, 1, null, array[v_player])), 'ok');
+      perform pg_temp.expect('own outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_own, 'document', 'selected', 1, 1, null, array[v_player], v_own_text)), 'ok');
+      perform pg_temp.later(v_camp);
+      v_save_text := replace(pg_temp.save_paper(v_camp, v_own_text, 'document_text', 'selected', 1, 2, array[v_player], null), 'repeat(''00'', 1024)', 'repeat(''11'', 1024)');
+      v_save := replace(pg_temp.save_paper(v_camp, v_own, 'document', 'selected', 1, 2, array[v_player], null, v_own_text), 'repeat(''00'', 1024)', 'repeat(''11'', 1024)');
+      perform pg_temp.expect('on the table', pg_temp.try_as('player', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(gen_random_uuid(), v_own, v_own_text))), 'ok');
+      perform pg_temp.expect('changing the inside', pg_temp.try_as('player', v_save_text), '23505 paper_on_table');
+      perform pg_temp.expect('changing the outside', pg_temp.try_as('player', v_save), '23505 paper_on_table');
+      select t.id, t.distribution_id into v_trade, v_dist from public.campaign_trades t join private.trade_papers p on p.trade_id = t.id;
+      perform pg_temp.expect('taken back', pg_temp.try_as('player', format('select public.revise_character_trade(%L,%L,%L,''[]'')', v_trade, v_dist, v_entries)), 'ok');
+      perform pg_temp.expect('changing the inside again', pg_temp.try_as('player', v_save_text), 'ok');
+      perform pg_temp.expect('changing the outside again', pg_temp.try_as('player', v_save), 'ok');
+      select distribution_id into v_dist from public.campaign_trades where id = v_trade;
+      perform pg_temp.expect('back on the table', pg_temp.try_as('player', format('select public.revise_character_trade(%L,%L,%L,%L)', v_trade, v_dist, v_entries, pg_temp.lab(gen_random_uuid(), v_own, v_own_text))), 'ok');
+      perform pg_temp.later(v_camp);
+      perform pg_temp.expect('a DM role may', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_own_text, 'document_text', 'selected', 1, 3, array[v_player], null)), 'ok');
+    end;
+    -- A trade that ends because a character leaves gives its papers back
+    v_paper := gen_random_uuid();
+    v_doc := gen_random_uuid(); v_text := gen_random_uuid();
+    perform pg_temp.expect('another inside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_text, 'document_text', 'selected', 1, 1, null, array[v_player])), 'ok');
+    perform pg_temp.expect('another outside', pg_temp.try_as('player', pg_temp.save_paper(v_camp, v_doc, 'document', 'selected', 1, 1, null, array[v_player], v_text)), 'ok');
+    perform pg_temp.expect('it lies on a table', pg_temp.try_as('player', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(v_paper, v_doc, v_text))), 'ok');
+    select t.id, t.distribution_id into v_trade, v_dist from public.campaign_trades t join private.trade_papers p on p.trade_id = t.id where p.id = v_paper;
+    perform pg_temp.expect('ended', pg_temp.try_as('player2', format('select public.cancel_character_trade(%L)', v_trade)), 'ok');
+    perform pg_temp.expect('off the table', (select count(*)::text from private.trade_papers where id = v_paper), '0');
+    v_paper := gen_random_uuid();
+    perform pg_temp.expect('on a table again', pg_temp.try_as('player', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(v_paper, v_doc, v_text))), 'ok');
+    update public.characters set campaign_id = null where id = v_b;
+    perform pg_temp.expect('off the table when the other side leaves', (select count(*)::text from private.trade_papers where id = v_paper), '0');
+    -- Between both words and the check: goods and paper stay where they are
+    update public.characters set campaign_id = v_camp where id = v_b;
+    v_paper := gen_random_uuid();
+    perform pg_temp.expect('a third time', pg_temp.try_as('player', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(v_paper, v_doc, v_text))), 'ok');
+    select t.id, t.distribution_id into v_trade, v_dist from public.campaign_trades t join private.trade_papers p on p.trade_id = t.id where p.id = v_paper;
+    perform pg_temp.expect('one word', pg_temp.try_as('player', format('select public.confirm_character_trade(%L,%L,true)', v_trade, v_dist)), 'ok');
+    perform pg_temp.expect('the other', pg_temp.try_as('player2', format('select public.confirm_character_trade(%L,%L,true)', v_trade, v_dist)), 'ok');
+    update public.characters set campaign_id = null where id = v_b;
+    perform pg_temp.expect('nothing for whoever left', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true,%L)', v_dist, pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_other]))), '40001 trade_papers');
+    perform pg_temp.expect('it goes back', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,false)', v_dist)), 'ok');
+    perform pg_temp.expect('still with its giver', pg_temp.holders(v_doc), 'player');
+    -- The trade itself is gone, with its papers: a page that names them books nothing
+    update public.characters set campaign_id = v_camp where id = v_b;
+    v_paper := gen_random_uuid();
+    perform pg_temp.expect('a fourth time', pg_temp.try_as('player', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(v_paper, v_doc, v_text))), 'ok');
+    select t.id, t.distribution_id into v_trade, v_dist from public.campaign_trades t join private.trade_papers p on p.trade_id = t.id where p.id = v_paper;
+    perform pg_temp.expect('one word again', pg_temp.try_as('player', format('select public.confirm_character_trade(%L,%L,true)', v_trade, v_dist)), 'ok');
+    perform pg_temp.expect('and the other', pg_temp.try_as('player2', format('select public.confirm_character_trade(%L,%L,true)', v_trade, v_dist)), 'ok');
+    v_step := pg_temp.steps(v_camp, v_paper, v_doc, v_text, array[v_other]);
+    delete from public.campaign_trades where id = v_trade;
+    perform pg_temp.expect('no goods without the paper', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,true,%L)', v_dist, v_step)), '40001 trade_papers');
+    perform pg_temp.expect('they go back too', pg_temp.try_as('dm', format('select public.check_inventory_transfer(%L,false)', v_dist)), 'ok');
+    -- What nobody else could read afterwards, and what an NPC would carry, is not laid down
+    v_doc := gen_random_uuid(); v_text := gen_random_uuid();
+    perform pg_temp.expect('a DM inside', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_text, 'document_text', 'gm', 1, 1, null, array[]::uuid[])), 'ok');
+    perform pg_temp.expect('a DM outside', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_doc, 'document', 'gm', 1, 1, null, array[]::uuid[], v_text)), 'ok');
+    insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('dm'), v_camp) returning id into v_a;
+    v_entries := pg_temp.pair(v_a, v_b);
+    perform pg_temp.expect('a paper only DM roles read', pg_temp.try_as('dm', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(gen_random_uuid(), v_doc, v_text))), '40001 handover_conflict');
+    update public.characters set kind = 'npc' where id = v_a;
+    perform pg_temp.expect('a paper of an NPC', pg_temp.try_as('dm', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, pg_temp.lab(gen_random_uuid(), v_doc, v_text))), '22023 papers');
+    perform pg_temp.expect('six papers', pg_temp.try_as('dm', format('select public.open_character_trade(%L,%L,%L,%L,%L)', v_camp, v_a, v_b, v_entries, (select jsonb_agg('{}'::jsonb) from generate_series(1, 6)))), '22023');
+    raise notice 'Papers move with a trade or not at all.';
+  end;
+  delete from public.campaigns where id = v_camp;
 end
 $test$;
 

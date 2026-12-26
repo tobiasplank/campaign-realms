@@ -50,22 +50,31 @@ set search_path = ''
 as $$
 begin
   perform 1 from public.campaign_content c
-    where c.campaign_id = p_campaign_id and c.id = any (p_ids)
+    where c.campaign_id = p_campaign_id and c.id = any (p_ids) and c.kind in ('document', 'document_text')
     order by c.id
       for update;
 end;
 $$;
 
+-- The rows named by papers a page lays down, at most five papers
 create function private.paper_ids(p_papers jsonb)
 returns uuid[]
-language sql
+language plpgsql
 immutable
 set search_path = ''
 as $$
-  select coalesce(array_agg(i.id), '{}')
-    from jsonb_array_elements(case when jsonb_typeof(p_papers) = 'array' then p_papers else '[]' end) p
-    cross join lateral (values ((p ->> 'documentId')::uuid), ((p ->> 'textId')::uuid)) i (id)
-   where i.id is not null;
+begin
+  if p_papers is null then
+    return '{}';
+  end if;
+  if jsonb_typeof(p_papers) is distinct from 'array' or jsonb_array_length(p_papers) > 5 then
+    raise exception 'Malformed papers' using errcode = '22023';
+  end if;
+  return array(
+    select i.id from jsonb_array_elements(p_papers) p
+      cross join lateral (values ((p ->> 'documentId')::uuid), ((p ->> 'textId')::uuid)) i (id)
+     where i.id is not null);
+end;
 $$;
 
 -- All papers of the caller's side; replaces what that side had on the table
@@ -77,27 +86,32 @@ set search_path = ''
 as $$
 declare
   v_user uuid := (select auth.uid());
-  v_dm boolean := private.has_campaign_role(p_trade.campaign_id, array['owner', 'co_owner', 'dm']);
   v_paper jsonb;
   v_document uuid;
   v_text uuid;
   v_holders uuid[];
 begin
-  if jsonb_typeof(p_papers) is distinct from 'array' or jsonb_array_length(p_papers) > 5 then
-    raise exception 'Malformed papers' using errcode = '22023';
-  end if;
+  -- The callers held these rows, paper_ids() checked the shape
   if jsonb_array_length(p_papers) > 0 and not private.documents_enabled(p_trade.campaign_id) then
     raise exception 'The documents are switched off' using errcode = '42501';
+  end if;
+  -- What a person of the DM roles carries has no key of its own: they give and take papers by hand
+  if jsonb_array_length(p_papers) > 0 and (
+    select count(*) from public.characters c where c.id in (p_trade.from_character_id, p_trade.to_character_id) and c.kind = 'pc'
+  ) <> 2 then
+    raise exception 'Papers are traded between player characters' using errcode = '22023', detail = 'papers';
   end if;
   delete from private.trade_papers p where p.trade_id = p_trade.id and p.side = p_side;
   for v_paper in select * from jsonb_array_elements(p_papers) loop
     v_document := (v_paper ->> 'documentId')::uuid;
     v_text := (v_paper ->> 'textId')::uuid;
     v_holders := private.content_holders(v_document);
-    -- A player lays down what they alone hold, a DM role what nobody holds. One answer for every other case.
-    if not exists (select 1 from public.campaign_content c where c.id = v_document and c.campaign_id = p_trade.campaign_id and c.kind = 'document')
-       or not exists (select 1 from public.campaign_content c where c.id = v_text and c.campaign_id = p_trade.campaign_id and c.kind = 'document_text')
-       or not (v_holders = array[v_user] or (v_dm and v_holders = '{}'))
+    -- Whoever lays it down plays the character and holds it, alone: the same rule as when it is
+    -- handed over. 'selected', because nobody else could read the row afterwards. One answer for all else.
+    if not exists (select 1 from public.campaign_content c where c.id = v_document and c.campaign_id = p_trade.campaign_id and c.kind = 'document' and c.visibility = 'selected')
+       or not exists (select 1 from public.campaign_content c where c.id = v_text and c.campaign_id = p_trade.campaign_id and c.kind = 'document_text' and c.visibility = 'selected')
+       or v_user is distinct from private.character_reader(case p_side when 'from' then p_trade.from_character_id else p_trade.to_character_id end)
+       or v_holders <> array[v_user]
        or private.content_holders(v_text) <> v_holders
        or not private.pair_document(v_document, v_text) then
       raise exception 'handover_conflict' using errcode = '40001', detail = 'handover_conflict';
@@ -120,13 +134,13 @@ $$;
 
 -- What lies on the tables of a character. The other side never gets an id of the document.
 create function public.campaign_trade_papers(p_campaign_id uuid, p_character_id uuid)
-returns table (id uuid, trade_id uuid, side text, document_id uuid, gone boolean, label_iv bytea, label bytea, label_signature bytea, label_author uuid, wrapped_key bytea, dm_key_version integer)
+returns table (id uuid, trade_id uuid, distribution_id uuid, side text, document_id uuid, gone boolean, label_iv bytea, label bytea, label_signature bytea, label_author uuid, wrapped_key bytea, dm_key_version integer)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select p.id, p.trade_id, p.side,
+  select p.id, p.trade_id, t.distribution_id, p.side,
          case when mine.dm or mine.side = p.side then p.document_id end,
          p.document_id is null,
          p.label_iv, p.label, p.label_signature, p.label_author,
@@ -150,7 +164,7 @@ $$;
 
 /*
  * The body of pass_campaign_document from its locks on, for a named giver.
- * p_by: whoever gives it, null when a DM role hands out what nobody holds.
+ * p_by: whoever gives it.
  * The caller has checked the caller's right. Fails as a whole, so whoever
  * moves goods beside it moves nothing either.
  */
@@ -196,7 +210,7 @@ begin
      or v_document.key_version is distinct from p_document_key_version
      or v_text.key_version is distinct from p_text_key_version
      or v_holders <> private.content_holders(p_text_id)
-     or not (case when p_by is null then v_holders = '{}' else p_by = any (v_holders) end) then
+     or p_by is null or p_by <> all (v_holders) then
     raise exception 'handover_conflict' using errcode = '40001', detail = 'handover_conflict';
   end if;
   if not private.pair_document(p_document_id, p_text_id) then
@@ -255,7 +269,7 @@ begin
   insert into private.received_documents (content_id) values (p_document_id), (p_text_id) on conflict do nothing;
   select s.place_id into v_old_place from public.campaign_document_steps s where s.document_id = p_document_id;
   insert into public.campaign_document_steps as s (document_id, campaign_id, step_by, place_id)
-  values (p_document_id, p_campaign_id, coalesce(p_by, (select auth.uid())), p_place_id)
+  values (p_document_id, p_campaign_id, p_by, p_place_id)
   on conflict (document_id) do update set step_by = excluded.step_by, stepped_at = now(), place_id = excluded.place_id;
   if v_old_place is not null then
     delete from public.campaign_content c where c.id = v_old_place and c.campaign_id = p_campaign_id and c.kind = 'document_place';
@@ -335,6 +349,31 @@ create trigger keep_paper_on_table
   when (new.kind in ('document', 'document_text') and new.ciphertext is distinct from old.ciphertext)
   execute function private.keep_paper_on_table();
 
+-- The policy that keeps a writer from deleting what was handed on reads the state
+-- from before a wait. This looks again once the row is held, so that a paper
+-- given away at the same moment stays whole. Like the policy, it says nothing.
+create function private.keep_received_document()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is not null
+     and exists (select 1 from private.received_documents r where r.content_id = old.id)
+     and exists (select 1 from public.campaigns c where c.id = old.campaign_id)
+     and not private.has_campaign_role(old.campaign_id, array['owner', 'co_owner', 'dm']) then
+    return null;
+  end if;
+  return old;
+end;
+$$;
+create trigger keep_received_document
+  before delete on public.campaign_content
+  for each row
+  when (old.kind in ('document', 'document_text'))
+  execute function private.keep_received_document();
+
 -- ============================================================
 -- 3. The trade
 -- ============================================================
@@ -352,6 +391,7 @@ declare
   v_trade public.campaign_trades;
   v_distribution uuid;
 begin
+  perform 1 from public.campaigns c where c.id = p_campaign_id for key share;
   perform private.hold_characters(array[p_from, p_to]);
   if not private.is_campaign_member(p_campaign_id) then
     raise exception 'Members only' using errcode = '42501';
@@ -399,6 +439,7 @@ declare
   v_side text;
   v_distribution uuid;
 begin
+  perform 1 from public.campaigns c where c.id = (select t.campaign_id from public.campaign_trades t where t.id = p_trade_id) for key share;
   perform private.hold_characters(array(select unnest(array[t.from_character_id, t.to_character_id]) from public.campaign_trades t where t.id = p_trade_id));
   select * into v_trade from public.campaign_trades t where t.id = p_trade_id for update;
   if v_trade.id is null or v_trade.status <> 'open' then
@@ -539,6 +580,11 @@ begin
 
   -- A trade of another campaign with the same id is none of this one's
   select t.* into v_trade from public.campaign_trades t where t.distribution_id = p_distribution_id and t.campaign_id = v_campaign;
+  -- Every paper the page names still lies there, and none else: a trade that
+  -- vanished with one of its characters never books its goods without them
+  if p_confirmed and coalesce(jsonb_array_length(p_papers), 0) <> (select count(*) from private.trade_papers p where p.trade_id = v_trade.id) then
+    raise exception 'handover_conflict' using errcode = '40001', detail = 'trade_papers';
+  end if;
   if v_trade.id is not null then
     if p_confirmed then
       for v_paper in select * from private.trade_papers p where p.trade_id = v_trade.id order by p.document_id loop
@@ -556,12 +602,11 @@ begin
            or not private.user_has_campaign_role(v_campaign, v_receiver, v_dms || array['player']) then
           raise exception 'handover_conflict' using errcode = '40001', detail = 'trade_papers';
         end if;
-        -- What DM roles play holds no key of its own: it comes from nobody and goes back to the DM roles
-        if private.user_has_campaign_role(v_campaign, v_giver, v_dms) and not (v_giver = any (private.content_holders(v_paper.document_id))) then
-          v_giver := null;
-        end if;
         if array(select r::uuid from jsonb_array_elements_text(v_step -> 'receivers') r)
-           <> (case when private.user_has_campaign_role(v_campaign, v_receiver, v_dms) then '{}'::uuid[] else array[v_receiver] end) then
+           <> array[v_receiver] then
+          raise exception 'handover_conflict' using errcode = '40001', detail = 'trade_papers';
+        end if;
+        if (select count(*) from public.campaign_content c where c.id in (v_paper.document_id, v_paper.text_id) and c.visibility = 'selected') <> 2 then
           raise exception 'handover_conflict' using errcode = '40001', detail = 'trade_papers';
         end if;
         perform private.move_document_step(v_campaign, v_giver, v_step);
@@ -594,6 +639,7 @@ $$;
 revoke all on function private.hold_documents(uuid, uuid[]) from public, anon, authenticated;
 revoke all on function private.paper_ids(jsonb) from public, anon, authenticated;
 revoke all on function private.keep_paper_on_table() from public, anon, authenticated;
+revoke all on function private.keep_received_document() from public, anon, authenticated;
 revoke all on function private.clear_trade_papers() from public, anon, authenticated;
 revoke all on function private.lay_trade_papers(public.campaign_trades, text, jsonb) from public, anon, authenticated;
 revoke all on function private.move_document(uuid, uuid, uuid, integer, uuid, integer, uuid, bytea, bytea, bytea, uuid[], jsonb) from public, anon, authenticated;
