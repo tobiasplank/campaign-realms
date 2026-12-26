@@ -16,6 +16,7 @@ import { rollD20 } from '../../lib/play/dice';
 import type { Ability } from '../../lib/srd/schema';
 import { showToast } from '../../lib/ui/toast';
 import { combatantOf, MOD_KEY, type FightState } from './useFight';
+import type { usePursuitEnd } from './usePursuitEnd';
 
 export function fightActions(fight: FightState) {
   const { dictionary, t, campaignId, isDm, keys, loaded, full, state, mods, mine, missing, ownInFight, sheetMod, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
@@ -200,4 +201,4 @@ export function fightActions(fight: FightState) {
 }
 
 /** The running fight with everything members do in it, as the parts of its page take it */
-export type Fight = FightState & ReturnType<typeof fightActions>;
+export type Fight = FightState & ReturnType<typeof fightActions> & { endPursuit: ReturnType<typeof usePursuitEnd> };

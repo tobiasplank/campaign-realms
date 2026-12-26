@@ -41,10 +41,10 @@ export default function InitiativeTrack({ dictionary, lang, state, next, portrai
   }, [state.turn]);
   return (
     <ol ref={track} className="realm-initiative-track" aria-label={t.track.label}>
-      {state.combatants.map((item) => {
+      {state.combatants.filter((item) => !item.away).map((item) => {
         const active = item.pid === state.turn;
         const conditions = item.conditions.length > 0 ? formatMessage(t.track.conditions, { list: list.format(item.conditions.map((condition) => names[condition])) }) : null;
-        const notes = [active ? t.actingNow : next === item.pid ? t.upNext : null, item.health === 'defeated' ? t.health.defeated : null, item.away ? t.away : null, conditions, item.concentrating ? t.track.concentrating : null, item.dodging ? t.track.dodging : null].filter((note): note is string => note !== null);
+        const notes = [active ? t.actingNow : next === item.pid ? t.upNext : null, item.health === 'defeated' ? t.health.defeated : null, conditions, item.concentrating ? t.track.concentrating : null, item.dodging ? t.track.dodging : null].filter((note): note is string => note !== null);
         return (
           <li key={item.pid} className="realm-initiative-track__entry" aria-current={active ? 'true' : undefined} data-next={!active && next === item.pid ? 'true' : undefined}>
             <button type="button" className="realm-initiative-track__button" title={[item.name, ...notes].join(' · ')} onClick={() => onSelect(item)}>

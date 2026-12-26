@@ -19,8 +19,11 @@ const store = async () => {
   stores += 1;
 };
 
-/** A relay with one editor: `sharing` answers hello with its document, `silent` only shows its cursor */
-function relay(editor: Editor, options: { down?: boolean } = {}) {
+/**
+ * A relay with one editor: `sharing` answers hello with its document, `silent` only shows its cursor.
+ * `duringHello` runs while the assistant's first hello is under way: it listens by then and has not decided yet.
+ */
+function relay(editor: Editor, options: { down?: boolean; duringHello?: () => Promise<void> } = {}) {
   const sent: LivePacket[] = [];
   let hellos = 0;
   const editorDoc = new Y.Doc();
@@ -43,6 +46,7 @@ function relay(editor: Editor, options: { down?: boolean } = {}) {
     const packet = parseLivePacket(JSON.parse(String(init.body)));
     if (!packet) throw new Error('bad packet');
     sent.push(packet);
+    if (packet.type === 'hello' && sent.length === 1) await options.duringHello?.();
     const key = await deriveLiveKey(DM.key, CAMPAIGN, ENTRY);
     if (packet.type === 'hello' && editor !== 'none') {
       const bytes = await openLive(key, packet);
@@ -127,10 +131,12 @@ describe('live writes into planning entries (D7)', () => {
   });
 
   it('answers a browser that said hello while the assistant waited, and merges with its own seed', async () => {
-    const relayed = relay('none');
-    const early = joiner(relayed);
+    let early: Awaited<ReturnType<typeof joiner>> | null = null;
+    // Tied to the assistant's own hello, not to who is faster: what comes before it listens is lost, as on the real relay
+    const relayed: ReturnType<typeof relay> = relay('none', { duringHello: async () => void (early = await joiner(relayed)) });
     expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, stored: initial, blocks, store, timing: FAST })).toBe('alone');
-    const browser = await early;
+    expect(relayed.sent.map((packet) => packet.type)).toEqual(['hello', 'sync', 'bye']);
+    const browser = early!;
     // The browser gave up waiting and seeded the stored revision before the answer came
     seedDoc(browser.doc, initial);
     await browser.take();
