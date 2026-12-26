@@ -35,7 +35,8 @@ import { rerollChoices, spendReroll } from '../../lib/play/rerolls';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import ConditionsBar from './ConditionsBar';
-import { usePlayState, type PlayStateStore, type PlayStateWriter } from './usePlayState';
+import { showSheetConflict } from './ownPlayState';
+import { usePlayState, type PlayStateRebase, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import type { EncounterLinkTarget } from '../encounters/useEncounterLink';
 import { SheetFightContext, type SheetFight } from './SheetFight';
 import { encodeSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../../lib/encounters/sheetAct';
@@ -81,6 +82,7 @@ export function PlaySession({
   keyVersion,
   writable,
   store,
+  rebase,
   userId,
   opened,
   sheet,
@@ -118,6 +120,8 @@ export function PlaySession({
   /** False while the sections can't be written (rekey pending) */
   writable: boolean;
   store: PlayStateWriter;
+  /** The owner: how changes go on top of what another device stored */
+  rebase?: PlayStateRebase<CharacterPlayState>;
   /** Who rolls (roll log) */
   userId: string;
   opened: PlayOpened;
@@ -137,6 +141,8 @@ export function PlaySession({
     // A damaged section can't be replaced (its key grant stays); a pending rekey changes the key version
     enabled: !opened.stateDamaged && writable,
     store,
+    onConflict: () => showSheetConflict(dictionary),
+    ...(rebase ? { rebase } : {}),
     ...(channel ? { channel, parse: parsePlayState } : {}),
   });
   const { state, update, leader } = play;
@@ -207,10 +213,9 @@ export function PlaySession({
         : ownRoller,
     [ownRoller, askRoll],
   );
-  const stateKey = useMemo(() => (opened.state ? { key: opened.state.handle.key, keyVersion: opened.state.handle.keyVersion } : null), [opened.state]);
   const requests = useOwnerPlayRequests({
     link: requestLink,
-    stateKey,
+    stateKey: play.sectionKey,
     state,
     limits,
     update,

@@ -929,6 +929,7 @@ export const texts = {
       hitDiceLeft: "{left} of {count} left",
       saving: "Saving...",
       saveFailed: "The play state could not be saved. It will be retried with your next change.",
+      changedElsewhere: "This sheet was changed on another device. What you changed here last is not saved.",
       stateDamaged: "The stored play state could not be read and starts fresh.",
       rollMode: "Next d20 roll",
       normal: "Normal",

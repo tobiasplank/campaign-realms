@@ -15,6 +15,7 @@ import Toggle from '../../base/Toggle';
 import StatBlock from '../../content/StatBlock';
 import ConditionsBar from '../../play/ConditionsBar';
 import { AmountField, HitPointPill, RollModeSwitch, TempHitPointPill, Uses } from '../../play/PlayPanel';
+import { showSheetConflict } from '../../play/ownPlayState';
 import { usePlayState, type PlayStateWriter } from '../../play/usePlayState';
 import { useRoller } from '../../play/useRoller';
 import RollButton from '../../character/sheet/RollButton';
@@ -83,7 +84,7 @@ export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDama
   const s = dictionary.npcs.statBlock;
   const data = sheet.statBlock;
   const enabled = writable && !stateDamaged;
-  const play = usePlayState<PlayState>({ keyVersion, initial: opened?.value ?? emptyStatBlockPlay(), handle: opened?.handle ?? null, enabled, store });
+  const play = usePlayState<PlayState>({ keyVersion, initial: opened?.value ?? emptyStatBlockPlay(), handle: opened?.handle ?? null, enabled, store, onConflict: () => showSheetConflict(dictionary) });
   const state = play.state;
   const update = play.update;
   const [amount, setAmount] = useState('');

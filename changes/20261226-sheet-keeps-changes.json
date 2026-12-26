@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Keep what a Dungeon Master changed on a sheet until the sheet is stored, so a failed save never loses it"
+}

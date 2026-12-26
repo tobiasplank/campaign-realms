@@ -931,6 +931,7 @@ export const texts: typeof english = {
       hitDiceLeft: "{left} von {count} übrig",
       saving: "Speichert...",
       saveFailed: "Der Spielstand konnte nicht gespeichert werden. Bei der nächsten Änderung wird es erneut versucht.",
+      changedElsewhere: "Dieser Bogen wurde auf einem anderen Gerät geändert. Was du hier zuletzt geändert hast, ist nicht gespeichert.",
       stateDamaged: "Der gespeicherte Spielstand war nicht lesbar und beginnt neu.",
       rollMode: "Nächster W20-Wurf",
       normal: "Normal",

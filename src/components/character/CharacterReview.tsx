@@ -25,7 +25,8 @@ import XpBar from '../play/XpBar';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
 import type { PlayStateWriter } from '../play/usePlayState';
 import { useAdvancement } from '../play/useAdvancement';
-import { playPatch, sendPlayRequest, type RollAsk } from '../../lib/play/requests';
+import { sendPlayRequest, type RollAsk } from '../../lib/play/requests';
+import { sendChange } from '../../lib/play/sendChange';
 import type { CharacterPlayState } from '../../lib/play/state';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import { ApprovalLine, NoApprovalNeeded } from './CampaignSharing';
@@ -304,13 +305,8 @@ function Review({
   }, [stateOpened]);
   const dmStore = useCallback<PlayStateWriter>(
     async (value, handle) => {
-      const before = baseline.current;
-      baseline.current = value;
-      if (!before || !stateKey) return handle;
-      const { patch, merge } = playPatch(before, value);
-      if (Object.keys(patch).length === 0 && Object.keys(merge).length === 0) return handle;
-      await sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, { kind: 'change', patch, ...(Object.keys(merge).length > 0 ? { merge } : {}), at: Date.now() });
-      setWaiting(true);
+      if (!stateKey) return handle;
+      if (await sendChange(baseline, value, (body) => sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, body))) setWaiting(true);
       return handle;
     },
     [stateKey, record.id],

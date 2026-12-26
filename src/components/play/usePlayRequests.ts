@@ -2,8 +2,8 @@
  * Play requests in the owner's browser (src/lib/play/requests.ts): changes
  * DM roles made on the sheet are applied to the play state, asked rolls wait
  * as a queue for the roll dialog. Applied and unreadable requests are
- * deleted, a fight a DM role handed over only once the play state that holds
- * it is stored; nothing is applied twice.
+ * deleted, a change only once the play state that holds it is stored: until
+ * then nothing else has it. Nothing is applied twice.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type PlayRequestBody, type RollAsk } from '../../lib/play/requests';
@@ -23,6 +23,10 @@ export interface AskedRoll {
   roll: RollAsk;
 }
 
+/** Removing what is stored is tried again after this, then after twice as long, up to the second */
+const REMOVE_AGAIN_MS = 2_000;
+const REMOVE_AGAIN_MAX_MS = 120_000;
+
 export function useOwnerPlayRequests({
   link,
   stateKey,
@@ -38,7 +42,7 @@ export function useOwnerPlayRequests({
   stateKey: { key: Uint8Array; keyVersion: number } | null;
   state: CharacterPlayState;
   limits: PlayLimits;
-  update: (next: CharacterPlayState) => void;
+  update: (next: CharacterPlayState, repeated?: boolean) => void;
   enabled: boolean;
   /** Every change of the play state is stored (`usePlayState`) */
   settled: boolean;
@@ -48,13 +52,13 @@ export function useOwnerPlayRequests({
   const active = enabled && link !== null && stateKey !== null;
   const [run, setRun] = useState(0);
   const [asks, setAsks] = useState<AskedRoll[]>([]);
-  /** Taken over, but not yet stored */
+  /** Changes taken over, but not yet stored */
   const [taken, setTaken] = useState<string[]>([]);
   const seen = useRef(new Set<string>());
   const latest = useRef(state);
   latest.current = state;
   const reload = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(link?.campaignId ?? null, REQUEST_TABLES, reload, { enabled: active, throttleMs: 300 });
+  useRealtime(link?.campaignId ?? null, REQUEST_TABLES, reload, { enabled: active, throttleMs: 300, catchUp: true });
 
   // One pass at a time; a signal during a pass runs another one afterwards
   const running = useRef(false);
@@ -76,7 +80,7 @@ export function useOwnerPlayRequests({
       let next = latest.current;
       let changed = 0;
       const done: string[] = [];
-      const handed: string[] = [];
+      const changes: string[] = [];
       const rolls: AskedRoll[] = [];
       for (const { id, body } of opened) {
         seen.current.add(id);
@@ -87,7 +91,7 @@ export function useOwnerPlayRequests({
             next = applied;
             changed += 1;
           }
-          (body.result ? handed : done).push(id);
+          changes.push(id);
         } else if (body?.kind === 'roll') {
           // Rolls stay stored until the player rolled or declined (reloading keeps them)
           rolls.push({ id, roll: body.roll });
@@ -96,10 +100,11 @@ export function useOwnerPlayRequests({
         }
       }
       if (changed > 0) {
-        update(next);
+        // Another device of the player may have applied them too
+        update(next, true);
         showToast(changedText, 'info');
       }
-      if (handed.length > 0) setTaken((current) => [...current, ...handed]);
+      if (changes.length > 0) setTaken((current) => [...current, ...changes]);
       if (rolls.length > 0) setAsks((current) => [...current, ...rolls]);
       await deletePlayRequests(link.characterId, done);
     } catch (err) {
@@ -117,11 +122,16 @@ export function useOwnerPlayRequests({
     void pass.current();
   }, [active, run]);
 
-  // What a fight changed exists nowhere else once the fight was deleted, so it goes last
   useEffect(() => {
     if (!settled || taken.length === 0 || !link) return;
     setTaken([]);
-    deletePlayRequests(link.characterId, taken).catch((err) => console.error('[play] Removing a handed over fight failed:', err));
+    // One that stays would set its old values again when the sheet is opened next
+    const remove = (wait: number) =>
+      deletePlayRequests(link.characterId, taken).catch((err) => {
+        console.error('[play] Removing changes that are stored failed:', err);
+        if (wait <= REMOVE_AGAIN_MAX_MS) window.setTimeout(() => void remove(wait * 2), wait);
+      });
+    void remove(REMOVE_AGAIN_MS);
   }, [settled, taken, link]);
 
   const dismiss = useCallback(

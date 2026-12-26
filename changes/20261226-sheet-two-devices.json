@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch", "players": "patch" },
+  "summary": "Bring changes of a sheet on two devices together, and say so when only loading the page again helps"
+}

@@ -1,0 +1,163 @@
+/**
+ * Two devices changed the same play state: brings the changes made here onto
+ * the state the other device stored. Different fields go together, what is
+ * spent (hit points, slots, uses, Hit Dice) adds up. Where both changed the
+ * same field and nobody can tell what was meant, the member decides (null).
+ * Loaded only when the server refused a save
+ * (src/components/play/usePlayState.ts).
+ */
+import type { SectionHandle } from '../characters/client';
+import { applyPlayPatch, playPatch, type PlayMerge, type PlayPatch } from './requests';
+import { parsePlayState, type CharacterPlayState } from './state';
+
+const text = (value: unknown) => JSON.stringify(value);
+const sameValue = (a: unknown, b: unknown) => text(a) === text(b);
+
+/** Whether two states say the same, also when one was stored and read again */
+export const samePlayState = (a: CharacterPlayState, b: CharacterPlayState): boolean => sameValue(parsePlayState(JSON.parse(text(a))), parsePlayState(JSON.parse(text(b))));
+
+/** Hit points and what a fight has booked into them only make sense together */
+const HIT_POINTS = ['damage', 'tempHp', 'tempMax', 'deathSaves', 'encounter', 'fights'] as const satisfies readonly (keyof CharacterPlayState)[];
+/** Exhaustion counts the levels a pursuit cost among its own */
+const EXHAUSTION = ['exhaustion', 'chased'] as const satisfies readonly (keyof CharacterPlayState)[];
+
+type Key = keyof CharacterPlayState;
+const changedKeys = (keys: readonly Key[], from: CharacterPlayState, to: CharacterPlayState) => keys.filter((key) => !sameValue(from[key], to[key]));
+
+function takeKeys(onto: CharacterPlayState, keys: readonly Key[], from: CharacterPlayState): CharacterPlayState {
+  const next: Record<string, unknown> = { ...onto };
+  for (const key of keys) {
+    if (from[key] === undefined) delete next[key];
+    else next[key] = from[key];
+  }
+  return next as unknown as CharacterPlayState;
+}
+
+/** Amounts spent: every change is one of its own, also when both sides end at the same number */
+const SPENT_BY_ENTRY = ['spentHitDice', 'spentUses'] as const satisfies readonly Key[];
+/** Amounts that don't add up: when both sides end at the same number, it may still have happened twice */
+const AMOUNTS: ReadonlySet<string> = new Set(['companions', 'summons', 'doses', 'liquids', 'stowedFuel', 'sustenance', 'wear'] satisfies Key[]);
+
+/** Both sides' changes of an amount; null when the same change may stand in both */
+function added(base: number, mine: number, theirs: number, repeated: boolean): number | null {
+  if (mine === base) return theirs;
+  if (theirs === base) return mine;
+  if (repeated) return mine === theirs ? theirs : null;
+  return Math.max(0, theirs + mine - base);
+}
+
+/** Both devices booked the same events of a fight: what these changed is the same change */
+const bookedAlike = (base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState) =>
+  changedKeys(['encounter', 'fights'], base, mine).length > 0 && changedKeys(['encounter', 'fights'], mine, theirs).length === 0;
+
+/** `theirs` with our hit points; null when nobody can tell how they go together. `once`: the same change may stand in both */
+function withHitPoints(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, once: boolean): CharacterPlayState | null {
+  const ours = changedKeys(HIT_POINTS, base, mine);
+  const other = changedKeys(HIT_POINTS, base, theirs);
+  if (ours.length === 0) return theirs;
+  if (other.length === 0) return takeKeys(theirs, HIT_POINTS, mine);
+  if (once) return changedKeys(HIT_POINTS, mine, theirs).length === 0 ? theirs : null;
+  // Healing ends dying, so its order with a Death Saving Throw counts
+  if (ours.includes('deathSaves') || other.includes('deathSaves')) return null;
+  const onlyDamage = (keys: readonly Key[]) => keys.length === 1 && keys[0] === 'damage';
+  const damage = Math.max(0, theirs.damage + mine.damage - base.damage);
+  // What a fight booked on one side stays as it was booked; the other side only healed or took damage by hand
+  if (onlyDamage(ours)) return { ...theirs, damage };
+  return onlyDamage(other) ? { ...takeKeys(theirs, HIT_POINTS, mine), damage } : null;
+}
+
+/** `onto` with the slots, Hit Dice and uses both sides spent or got back */
+function withSpent(onto: CharacterPlayState, base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, repeated: boolean): CharacterPlayState | null {
+  const slots = theirs.spentSlots.map((spent, index) => added(base.spentSlots[index], mine.spentSlots[index], spent, repeated));
+  const pact = added(base.spentPact, mine.spentPact, theirs.spentPact, repeated);
+  if (pact === null || !slots.every((spent) => spent !== null)) return null;
+  const next = { ...onto, spentSlots: slots, spentPact: pact };
+  for (const key of SPENT_BY_ENTRY) {
+    const entries: Record<string, number> = {};
+    for (const entry of new Set([...Object.keys(theirs[key]), ...Object.keys(mine[key])])) {
+      const spent = added(base[key][entry] ?? 0, mine[key][entry] ?? 0, theirs[key][entry] ?? 0, repeated);
+      if (spent === null) return null;
+      if (spent > 0) entries[entry] = spent;
+    }
+    next[key] = entries;
+  }
+  return next;
+}
+
+/**
+ * What `mine` changed since `base`, on top of `theirs`; null when nobody can
+ * tell how both go together. `repeated`: some of it came from a DM role,
+ * whose request the other device may have applied too, so nothing is added up
+ * and the same value on both sides is the same change.
+ */
+export function rebasePlayState(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, repeated = false): CharacterPlayState | null {
+  const once = repeated || bookedAlike(base, mine, theirs);
+  const hurt = withHitPoints(base, mine, theirs, once);
+  let onto = hurt && withSpent(hurt, base, mine, theirs, repeated);
+  if (!onto) return null;
+  if (changedKeys(EXHAUSTION, base, mine).length > 0) {
+    if (changedKeys(EXHAUSTION, base, theirs).length === 0) onto = takeKeys(onto, EXHAUSTION, mine);
+    else if (!once || changedKeys(EXHAUSTION, mine, theirs).length > 0) return null;
+  }
+  const ours = playPatch(base, mine);
+  const other = playPatch(base, theirs);
+  const done: ReadonlySet<string> = new Set([...HIT_POINTS, ...EXHAUSTION, ...SPENT_BY_ENTRY, 'spentSlots', 'spentPact'] satisfies Key[]);
+  /** Both sides changed it: only the same value goes on, and only where that can't mean twice */
+  const agree = (key: string, a: unknown, b: unknown) => sameValue(a, b) && (once || !AMOUNTS.has(key));
+  const patch: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(ours.patch)) {
+    if (done.has(key)) continue;
+    if ((key in other.patch || key in other.merge) && !agree(key, mine[key as Key], theirs[key as Key])) return null;
+    patch[key] = value;
+  }
+  const merge: Record<string, Record<string, unknown>> = {};
+  const theirEntries: Record<string, Record<string, unknown> | undefined> = other.merge;
+  for (const [key, entries] of Object.entries(ours.merge)) {
+    if (done.has(key) || !entries) continue;
+    if (key in other.patch) return null;
+    const changed = theirEntries[key] ?? {};
+    if (Object.entries(entries).some(([entry, value]) => entry in changed && !agree(key, changed[entry], value))) return null;
+    merge[key] = entries;
+  }
+  return applyPlayPatch(onto, patch as PlayPatch, merge satisfies PlayMerge);
+}
+
+/** What a page changed since the server last confirmed a save */
+export interface LocalChanges<T = CharacterPlayState> {
+  /** What the server held then */
+  base: T;
+  /** Saves since then without an answer: one of them may have arrived */
+  unsure: readonly T[];
+  repeated: () => boolean;
+  handle: SectionHandle;
+  /** Read when it is needed: more may change while the newest state loads */
+  mine: () => T;
+  normalize: (value: T) => T;
+}
+
+export interface CaughtUp<T = CharacterPlayState> {
+  value: T;
+  /** The newest state on the server */
+  theirs: T;
+  handle: SectionHandle;
+  /** Nothing is left to store */
+  stored: boolean;
+}
+
+/**
+ * The changes of a page on top of what another device stored; 'current' when
+ * nobody stored meanwhile (the save was refused for another reason), null when
+ * it can't be told or the section has another key.
+ */
+export function catchUp(local: LocalChanges, newest: { value: CharacterPlayState; handle: SectionHandle }): CaughtUp | 'current' | null {
+  if (newest.handle.keyVersion !== local.handle.keyVersion) return null;
+  if (newest.handle.revision <= local.handle.revision) return 'current';
+  const theirs = local.normalize(newest.value);
+  // One of the page's own saves may have arrived although its answer didn't: then changes are measured from there
+  const own = local.unsure.find((value) => samePlayState(value, theirs));
+  if (own === undefined && local.unsure.length > 0 && newest.handle.revision !== local.handle.revision + 1) return null;
+  const merged = rebasePlayState(own ?? local.base, local.mine(), theirs, local.repeated());
+  if (!merged) return null;
+  const value = local.normalize(merged);
+  return { value, theirs, handle: newest.handle, stored: samePlayState(value, theirs) };
+}
