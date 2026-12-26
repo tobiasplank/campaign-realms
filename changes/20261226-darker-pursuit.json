@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Show the landscape behind a pursuit darker, so names and figures stand out"
+}

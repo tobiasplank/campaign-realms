@@ -87,13 +87,19 @@
 }
 
 .realm-chase-track__art {
+  opacity: 0.25;
+}
+
+/* On parchment less of a picture makes it lighter, so it is darkened itself */
+:root[data-mode='light'] .realm-chase-track__art {
   opacity: 0.7;
+  filter: brightness(0.58);
 }
 
 /* Painted darker than the others, so the dark surface may take less of them */
 :root:not([data-mode='light']) .realm-chase-track__art[data-surroundings='market'],
 :root:not([data-mode='light']) .realm-chase-track__art[data-surroundings='caves'] {
-  opacity: 0.88;
+  opacity: 0.33;
 }
 
 .realm-chase-track__foot {
