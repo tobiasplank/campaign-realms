@@ -130,7 +130,7 @@ describe('a copy that does not open', () => {
     const methods: string[] = [];
     vi.stubGlobal('fetch', async (_input: unknown, init?: RequestInit) => {
       methods.push(init?.method ?? 'GET');
-      return Response.json({ success: true, state });
+      return Response.json({ success: true, state, heldByOthers: [] });
     });
     const other = generateHybridKeypair();
     const wrong = [
@@ -191,6 +191,14 @@ describe('keys the member lacks', () => {
     const keys = await ensureCampaignKeys(CAMPAIGN, wrong);
     expect(posts).toEqual([{ action: 'set-aside', keyKind: 'campaign' }]);
     expect([keys.waiting, keys.broken, keys.lost]).toEqual([['campaign', 'dm'], ['dm'], []]);
+  });
+
+  it('are only waited for when the own copy does not open and the server does not say who else holds them', async () => {
+    const other = generateHybridKeypair();
+    const wrong = { ...identity, publicKeys: serializePublicKeys(other), privateKeys: serializePrivateKeys(other) } as unknown as Identity;
+    const posts = serve({ state: { ...(await keyState()), rotation: { campaign: false, dm: false } } });
+    const keys = await ensureCampaignKeys(CAMPAIGN, wrong);
+    expect([keys.waiting, keys.broken, keys.held, keys.lost, posts]).toEqual([['campaign', 'dm'], [], [], [], []]);
   });
 
   it('are told as held by others when the server sets no further copy aside', async () => {

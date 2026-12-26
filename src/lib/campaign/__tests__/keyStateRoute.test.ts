@@ -44,4 +44,12 @@ describe('the key state of a member', () => {
     expect([status, body.success, 'state' in body]).toEqual([500, false, false]);
     expect(log.mock.calls.flat()).toContain('57014');
   });
+
+  it('comes without the other holders when only they can’t be read', async () => {
+    expect((await read()).body.heldByOthers).toEqual([]);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { status, body } = await read('campaign_keys_held_by_others');
+    expect([status, body.state.own.campaign, 'heldByOthers' in body]).toEqual([200, 'AQI=', false]);
+    expect(log.mock.calls.flat()).toContain('57014');
+  });
 });
