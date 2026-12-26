@@ -37,7 +37,8 @@ export const boardDraftOf = (board: OpenBoard, shops: readonly OpenShop[] | null
   shopsKnown: shops !== null,
 });
 
-/** Where a board hangs: the place, and before it the shop, for readers who can open it */
-export function boardPlaceLabel(graph: WorldGraph | null, board: OpenBoard, shops: readonly OpenShop[]): string | null {
-  return [(shopOfBoard(board.id, shops) ?? shops.find((shop) => shop.id === board.payload.shopId))?.payload.name, placePath(graph, boardPlaceOf(board, shops))].filter(Boolean).join(' · ') || null;
+/** Where a board hangs: the place, and before it the shop; a place the reader can't open is `unknown` */
+export function boardPlaceLabel(graph: WorldGraph | null, board: OpenBoard, shops: readonly OpenShop[], unknown: string): string | null {
+  const worldId = boardPlaceOf(board, shops);
+  return [(shopOfBoard(board.id, shops) ?? shops.find((shop) => shop.id === board.payload.shopId))?.payload.name, placePath(graph, worldId) ?? (graph && worldId ? unknown : null)].filter(Boolean).join(' · ') || null;
 }

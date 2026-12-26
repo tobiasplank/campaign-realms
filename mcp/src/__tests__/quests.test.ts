@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseQuestUpdate, questText, updatedQuest } from '../tools/quests';
 import type { OpenQuest } from '../../../src/lib/quests';
 import type { WorldNode } from '../../../src/lib/world';
+import { HIDDEN_LINK } from '../../../src/lib/world/links';
 
 const [MILL, WITCH, PARTY] = ['01a240e4-26d7-79b3-b850-bfdd13a7bc1d', '01a240ba-49b1-7b35-aa51-8d1cce39a2ff', '01a240ba-49b1-7b35-aa51-8d1cce39a2fe'];
 const node = (id: string, title: string, visibility: string) => ({ id, visibility, payload: { title } }) as unknown as WorldNode;
@@ -45,5 +46,11 @@ describe('quest_update', () => {
 
   it('shows who is involved', () => {
     expect(questText(quest())).toContain(`Involved: Lanterns [party:${PARTY}], Mill [world:${MILL}]`);
+  });
+
+  it('names an unknown origin in words, not as a mention', () => {
+    const text = questText(quest({ origin: { worldId: HIDDEN_LINK, text: '' } }));
+    expect(text).toContain('Origin: a place, organization or person the reader does not know');
+    expect(text).not.toContain(HIDDEN_LINK);
   });
 });

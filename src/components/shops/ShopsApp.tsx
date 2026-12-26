@@ -393,7 +393,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         ) : (
           <ul className="space-y-2">
             {visible.map((shop) => {
-              const location = shop.payload.worldId ? graph?.byId.get(shop.payload.worldId)?.payload.title : null;
+              const location = graph && shop.payload.worldId ? (graph.byId.get(shop.payload.worldId)?.payload.title ?? dictionary.world.unknown) : null;
               return (
                 <li key={shop.id}>
                   <button

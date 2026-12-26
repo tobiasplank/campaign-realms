@@ -61,6 +61,7 @@ vi.mock('../../wiki/store', async (original) => ({ ...(await original<typeof imp
 
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
+import { HIDDEN_LINK } from '../../world/links';
 import { reconcileShopLinks } from '../../shops';
 import { emptyShop, emptyShopSecret } from '../../shops/shop';
 import type { WikiRecipients } from '../../wiki/store';
@@ -96,6 +97,7 @@ describe('saving a board at a hidden place', () => {
     expect(placeRows()[0].visibility).toBe('gm');
     expect(playersReceive()).not.toContain(LAIR);
     expect((await load()).payload.worldId).toBe(LAIR);
+    expect(row(BOARD).payload.worldId).toBe(HIDDEN_LINK);
   });
 
   it('empties the row when the board moves to an open place or has none any more', async () => {
@@ -104,6 +106,7 @@ describe('saving a board at a hidden place', () => {
       await save(LAIR, null);
       await save(next, await load());
       expect((await load()).payload.worldId).toBe(next);
+      expect(row(BOARD).payload.worldId).toBe(next);
       expect(placeRows()).toHaveLength(1);
       expect(placeRows()[0].payload).not.toHaveProperty('worldId');
     }
@@ -142,6 +145,14 @@ describe('bringing boards in line', () => {
     expect(row(BOARD).payload.worldId).toBe(TOWN);
   });
 
+  it('says that there is a hidden place on boards an earlier release left without one', async () => {
+    hung(null);
+    put(SECRET, 'quest_secret', 'gm', { v: 1, boardId: BOARD, worldId: LAIR });
+    expect((await reconcile()).stored).toBe(1);
+    expect([row(BOARD).payload.worldId, (await load()).payload.worldId]).toEqual([HIDDEN_LINK, LAIR]);
+    expect((await reconcile()).stored).toBe(0);
+  });
+
   it('never tells the hidden place of the shop it hangs in', async () => {
     put(SHOP, 'shop', 'party', { ...emptyShop('Forge'), worldId: LAIR });
     put(SECRET, 'shop_secret', 'gm', { ...emptyShopSecret(SHOP), boards: [BOARD] });
@@ -156,6 +167,14 @@ describe('bringing boards in line', () => {
     expect(row(BOARD).payload.shopId).toBe(SHOP);
     expect((await load()).payload.worldId).toBe(LAIR);
     server.writes.length = 0;
+    await reconcilePlaces('c', keys, me);
+    expect(server.writes).toEqual([]);
+  });
+
+  it('takes no board or shop from its readers while the row of its place can not be read', async () => {
+    const audience = `c:${SHOP}`;
+    put(BOARD, 'quest_board', 'selected', { v: 1, name: 'Old oak', worldId: HIDDEN_LINK, show: 'place', audience });
+    put(SHOP, 'shop', 'selected', { ...emptyShop('Forge'), worldId: HIDDEN_LINK, show: 'place', audience });
     await reconcilePlaces('c', keys, me);
     expect(server.writes).toEqual([]);
   });

@@ -4,6 +4,7 @@
  * must not name the id of a place kept for DM roles, because their browsers
  * decrypt the whole payload. The id then stands in a row of kind
  * 'quest_secret' (visibility 'gm') with this shape, for boards in a shop too.
+ * In the board `HIDDEN_LINK` says that there is one ("unknown place").
  * `loadPlaces` puts both together for DM roles, `saveBoard` takes them apart.
  *
  * The shape differs from the hidden part of a quest (quest.ts), as with
@@ -12,7 +13,7 @@
  */
 import { keyedRowId } from '../crypto/rowId';
 import { UUID, isObject } from '../validate';
-import { splitByReaders, type Split, type VisibilityOf } from '../world/links';
+import { marked, splitByReaders, type Split, type VisibilityOf } from '../world/links';
 import { parseQuestSecret, type QuestSecretPayload } from './quest';
 
 export interface BoardPlacePayload {
@@ -44,4 +45,4 @@ interface BoardLink {
 }
 
 /** Where the place of a board belongs; hidden is hidden whoever reads the board now */
-export const splitBoardPlace = (worldId: string | null, stored: BoardLink | null, visibilityOf: VisibilityOf): Split<BoardLink> => splitByReaders(['worldId'], { worldId }, stored, visibilityOf);
+export const splitBoardPlace = (worldId: string | null, stored: BoardLink | null, visibilityOf: VisibilityOf): Split<BoardLink> => marked(['worldId'], splitByReaders(['worldId'], { worldId }, stored, visibilityOf));

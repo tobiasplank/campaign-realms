@@ -18,6 +18,7 @@ import { emptyReward, isReleased, parseQuest, QUEST_LIMITS, type QuestInvolved, 
 import { fetchQuestRecipients, loadQuests, questShare, saveQuest, type OpenQuest } from '../../../src/lib/quests';
 import { loadWorldNodes, type WorldNode } from '../../../src/lib/world';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
+import { HIDDEN_LINK } from '../../../src/lib/world/links';
 import { framed } from '../limits';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
 
@@ -34,7 +35,8 @@ export function questText(quest: OpenQuest): string {
   const lines = [`# ${payload.title} [${payload.status}]`];
   if (payload.endNote) lines.push('', `How it ended: ${payload.endNote}`);
   if (payload.summary) lines.push('', payload.summary);
-  if (payload.origin.worldId || payload.origin.text) lines.push('', `Origin: ${payload.origin.worldId ? `@[world:${payload.origin.worldId}]` : payload.origin.text}`);
+  const origin = payload.origin.worldId === HIDDEN_LINK ? 'a place, organization or person the reader does not know' : payload.origin.worldId ? `@[world:${payload.origin.worldId}]` : payload.origin.text;
+  if (origin) lines.push('', `Origin: ${origin}`);
   const involved = (role: QuestInvolved['role']) => payload.involved.filter((entry) => entry.role === role).map((entry) => `${entry.name}${entry.ref ? ` [${entry.ref}]` : ''}`).join(', ');
   if (involved('support')) lines.push('', `Involved: ${involved('support')}`);
   if (involved('rival')) lines.push('', `Rivals: ${involved('rival')}`);

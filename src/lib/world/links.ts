@@ -79,8 +79,19 @@ export type SplitLinks = Split<NodeLinks>;
 /** Hears before anything is stored whose links players still receive although they are hidden by now */
 export type OnHiding = (names: string[]) => void;
 
+/**
+ * Stands where a hidden place or person was (shops, notice boards, origins of
+ * quests), the same for all of them: readers see that there is one ("unknown
+ * place"), never which. No entry has this id, so releases that don't know it
+ * show the same.
+ */
+export const HIDDEN_LINK = '00000000-0000-0000-0000-000000000000';
+
+/** The link itself, null where only `HIDDEN_LINK` stands */
+export const knownLink = (id: string | null | undefined): string | null => (id && id !== HIDDEN_LINK ? id : null);
+
 /** Whether the row players read names a link that belongs into the row for DM roles */
-export const stillNamed = <F extends string>(fields: readonly F[], hidden: Record<F, string | null>, stored: Record<F, string | null> | null | undefined): boolean => fields.some((field) => hidden[field] && stored?.[field]);
+export const stillNamed = <F extends string>(fields: readonly F[], hidden: Record<F, string | null>, stored: Record<F, string | null> | null | undefined): boolean => fields.some((field) => hidden[field] && knownLink(stored?.[field]));
 
 /**
  * Where links belong, for everything players read that names entries of the
@@ -95,10 +106,17 @@ export function splitByReaders<F extends string>(fields: readonly F[], links: Re
   for (const field of fields) {
     const id = links[field];
     const target = id === null ? undefined : visibilityOf(id);
-    const secret = target === undefined ? stored?.[field] !== id : target === 'gm';
+    const secret = id === HIDDEN_LINK ? false : target === undefined ? stored?.[field] !== id : target === 'gm';
     (secret ? open : hidden)[field] = null;
   }
   return { open, hidden };
+}
+
+/** Says in the row players read that a hidden link stands there */
+export function marked<F extends string>(fields: readonly F[], { open, hidden }: Split<Record<F, string | null>>): Split<Record<F, string | null>> {
+  const named = { ...open };
+  for (const field of fields) if (hidden[field]) named[field] = HIDDEN_LINK;
+  return { open: named, hidden };
 }
 
 /**

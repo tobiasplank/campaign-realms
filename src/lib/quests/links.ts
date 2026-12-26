@@ -5,8 +5,10 @@
  * place, organization or person kept for DM roles, because their browsers
  * decrypt the whole payload. Such links stand in the quest's secret row
  * (`QuestSecretPayload.links`), those involved with their name and role, since
- * a name alone tells of them too. `loadQuestBook` puts both together for DM
- * roles, `saveQuest` takes them apart.
+ * a name alone tells of them too. For a hidden origin `HIDDEN_LINK` stands in
+ * the quest, so its readers see that it comes from an unknown place.
+ * `loadQuestBook` puts both together for DM roles, `saveQuest` takes them
+ * apart.
  *
  * Hidden is hidden whoever reads the quest, drafts included, so releasing one
  * needs no second look. The quest itself always wins: a link named there
@@ -14,7 +16,7 @@
  */
 import { keyedRowId } from '../crypto/rowId';
 import { parseWorldRef } from '../world';
-import { splitByReaders, type VisibilityOf } from '../world/links';
+import { HIDDEN_LINK, knownLink, splitByReaders, type VisibilityOf } from '../world/links';
 import { parseQuestSecret, type HiddenQuestLinks, type QuestInvolved, type QuestPayload, type QuestSecretPayload } from './quest';
 
 export type LinkedQuest = Pick<QuestPayload, 'origin' | 'involved'>;
@@ -48,7 +50,7 @@ export function splitQuestLinks(quest: LinkedQuest, stored: LinkedQuest | null, 
   const secret = (entry: QuestInvolved) => Boolean(hidden[keyOf(entry)]);
   const involved = quest.involved.flatMap((entry, at) => (secret(entry) ? [{ at, ...entry }] : []));
   return {
-    open: { origin: { ...quest.origin, worldId: hidden.origin ? null : quest.origin.worldId }, involved: quest.involved.filter((entry) => !secret(entry)) },
+    open: { origin: { ...quest.origin, worldId: hidden.origin ? HIDDEN_LINK : quest.origin.worldId }, involved: quest.involved.filter((entry) => !secret(entry)) },
     hidden: hidden.origin || involved.length > 0 ? { ...(hidden.origin ? { originId: hidden.origin } : {}), ...(involved.length > 0 ? { involved } : {}) } : undefined,
   };
 }
@@ -59,7 +61,7 @@ export function mergeQuestLinks<Q extends LinkedQuest>(quest: Q, hidden: HiddenQ
   const named = new Set(quest.involved.map(keyOf));
   const involved = [...quest.involved];
   for (const { at, ...entry } of [...(hidden.involved ?? [])].sort((a, b) => a.at - b.at)) if (!named.has(keyOf(entry))) involved.splice(at, 0, entry);
-  return { ...quest, origin: { ...quest.origin, worldId: quest.origin.worldId ?? hidden.originId ?? null }, involved };
+  return { ...quest, origin: { ...quest.origin, worldId: knownLink(quest.origin.worldId) ?? hidden.originId ?? quest.origin.worldId }, involved };
 }
 
 /** Both together, while the quest still names the one or not yet the other */
