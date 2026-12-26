@@ -11,7 +11,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import '../../i18n/parts/encounters';
 import type { ActionCost } from '../../lib/encounters/events';
-import { chaseAttacks, chaseGrabs, chaseTurn, firstAim, reachOn, runEvent, saveAfter, sprintsOf, strikesTaken, wayOf } from '../../lib/encounters/chaseTurn';
+import { chaseAttacks, chaseGrabs, chaseTurn, choiceOf, firstAim, reachOn, runEvent, saveAfter, sprintsOf, strikesTaken, wayOf } from '../../lib/encounters/chaseTurn';
 import { chaseLogLines } from '../../lib/encounters/chaseLog';
 import type { Hurdle, Way } from '../../lib/encounters/complicationEvents';
 import { helperOf, helpTargets, hurdlesOf, ideaWayOf, type OpenHurdle } from '../../lib/encounters/complications';
@@ -319,7 +319,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
         {head}
         {results}
         <PursuitAttack
-          key={state.attacks.length + state.grabs.length}
+          key={choiceOf(state, turn)}
           dictionary={dictionary}
           lang={lang}
           state={state}

@@ -203,6 +203,9 @@ const targetsOf = (state: EncounterState, turn: Pick<ChaseTurn, 'item' | 'track'
     })
     .sort((a, b) => a.reached.feet - b.reached.feet);
 
+/** What a choice in the attack view belongs to: this turn of this combatant, whatever others do meanwhile */
+export const choiceOf = (state: Pick<EncounterState, 'turnSeq'>, turn: Pick<ChaseTurn, 'item'>): string => `${turn.item.pid}:${state.turnSeq}`;
+
 export const inReach = ({ reached, waits }: ChaseTarget): boolean => reached.missing === 0 && !waits;
 
 /** Grapple and Shove from here; what the fold would drop can't be chosen */

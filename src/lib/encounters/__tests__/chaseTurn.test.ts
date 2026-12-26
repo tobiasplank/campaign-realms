@@ -3,7 +3,7 @@ import { translate } from '../../../i18n';
 import { en } from '../../../i18n/en';
 import { sayTo } from '../../ui/address';
 import { chaseLogLines } from '../chaseLog';
-import { aimOf, chaseAttacks, chaseGrabs, chaseTurn, chosenOf, firstAim, reachOn, runEvent, saveAfter, strikesTaken, wayOf } from '../chaseTurn';
+import { aimOf, chaseAttacks, chaseGrabs, chaseTurn, choiceOf, chosenOf, firstAim, reachOn, runEvent, saveAfter, strikesTaken, wayOf } from '../chaseTurn';
 import type { AttackOption, DmEvent, EncounterEvent, PublicEvent } from '../events';
 import { betterAbility, grabEvent, grabMods, grabSave, tearEvent } from '../grabbing';
 import type { ChaseValues } from '../pursuit';
@@ -138,6 +138,19 @@ describe('what was chosen while others move', () => {
     const after = at(5).attacks;
     expect(after.findIndex((entry) => entry.key === thrown?.key)).not.toBe(before.findIndex((entry) => entry.key === thrown?.key));
     expect(chosenOf(after, thrown?.key ?? null)?.option.name).toBe('Spear, thrown');
+  });
+
+  it('outlasts attacks and grabs of others, and ends with the turn', () => {
+    const keyAfter = (...more: PublicEvent[]) => {
+      const { now, own } = at(5, ...more);
+      return choiceOf(now, own);
+    };
+    const before = keyAfter();
+    const grab: PublicEvent = { t: 'grab', pid: 'mira', target: 'g2', dc: 12, way: 'hold', cost: 'reaction' };
+    expect(at(5, grab).now.grabs).toHaveLength(1);
+    expect(keyAfter(grab)).toBe(before);
+    expect(keyAfter(grab, { t: 'cond', pid: 'g2', condition: 'prone', on: true })).toBe(before);
+    expect(keyAfter(turn('g1', 2))).not.toBe(before);
   });
 
   it('keeps attacks of the same name apart', () => {
