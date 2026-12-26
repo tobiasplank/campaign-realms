@@ -23,8 +23,9 @@ import { openGrantedSection } from '../../lib/characters/sharing';
 import type { Identity } from '../../lib/crypto/identity';
 import { deleteEncounter, encounterErrorText, handOverResult, loadBookings, loadEndedEncounter, readsWhole, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
 import { loadCharacterSheets } from '../../lib/encounters/initiative';
+import { EMPTY_FORM, handedOver, readAgain, stillSeen, type HandOverForm } from '../../lib/encounters/handOverForm';
 import { FightTooLongError } from '../../lib/encounters/handedPacking';
-import { changedFields, fightResult, resultRequest, sameResult, type FightResult, type ResultField, type ResultValues } from '../../lib/encounters/result';
+import { changedFields, fightResult, resultRequest, type FightResult, type ResultField, type ResultValues } from '../../lib/encounters/result';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS } from '../../lib/play/conditions';
 import { envelopeFor } from '../../lib/play/requests';
@@ -91,11 +92,9 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
   const { dictionary, lang, campaignId, portraits, fight, title, handover, onClose, onDeleted } = props;
   const t = dictionary.encounters.manage;
   const [bookings, setBookings] = useState<FightBookings | null>(null);
-  const [people, setPeople] = useState<ReadonlyMap<string, Person> | null>(null);
+  const [form, setForm] = useState<HandOverForm<Person>>(EMPTY_FORM);
+  const { people, changed, renewed } = form;
   const [failed, setFailed] = useState(false);
-  const [changed, setChanged] = useState<ReadonlyMap<string, ResultValues>>(new Map());
-  /** Sheets that changed between reading and handing over: shown anew and asked again */
-  const [renewed, setRenewed] = useState<ReadonlySet<string>>(new Set());
   /** Changed too often in this fight for one request; their own device still takes it over */
   const [tooLong, setTooLong] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
@@ -124,7 +123,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
     if (!wanted) return;
     let active = true;
     loadPeople(props, wanted.split(' '))
-      .then((result) => active && setPeople(result))
+      .then((result) => active && setForm((before) => readAgain(before, result)))
       .catch((err: unknown) => {
         console.error('[encounters] Reading the values after the fight failed:', err);
         if (active) setFailed(true);
@@ -155,19 +154,14 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
       setBusy(false);
       return;
     }
-    const other = ids.filter((id) => {
-      const [before, now] = [people?.get(id)?.values, fresh.get(id)?.values];
-      return !before || !now || !sameResult(before.result, now.result);
-    });
-    setPeople(fresh);
-    setRenewed(new Set(other));
-    if (other.length > 0) setChanged((before) => new Map([...before].filter(([id]) => !other.includes(id))));
+    setForm((before) => readAgain(before, fresh));
     for (const id of ids) {
       const values = fresh.get(id)?.values;
-      if (!values || other.includes(id)) continue;
+      if (!values || !stillSeen(form, fresh, id)) continue;
       try {
         const body = resultRequest(values.result, fight.id, bookings.lastSeq, changed.get(id) ?? values.result.after, Date.now());
         await handOverResult(campaignId, fight.id, id, await envelopeFor(values.key.key, id, values.key.keyVersion, body));
+        setForm((before) => handedOver(before, id));
       } catch (err) {
         if (err instanceof FightTooLongError) {
           setTooLong((before) => new Set(before).add(id));
@@ -294,7 +288,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
                     editing={editing === id}
                     busy={busy}
                     onEdit={() => setEditing(editing === id ? null : id)}
-                    onChange={(values) => setChanged((before) => new Map(before).set(id, values))}
+                    onChange={(values) => setForm((before) => ({ ...before, changed: new Map(before.changed).set(id, values) }))}
                     onTake={() => void take([id])}
                   />
                 ))}
