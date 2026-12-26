@@ -563,8 +563,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const unread = [...recipients, ...givers.filter((giver) => !recipients.some((recipient) => recipient.key === giver.key))].filter((holder) => context.unread.has(holder.key));
   const uncertain = givers.filter((giver) => context.unread.has(giver.key));
   const locked = needsConsent(context.unread, uncertain.map((giver) => giver.key), accepted);
-  // Only DM roles go on without what doesn't open; a leader waits, or leaves it to them
-  const lockedText = leaderPartyId ? t.unread.lockedLeader : t.unread.locked;
+  // Only DM roles go on without what doesn't open; a leader waits, or leaves it to them where it never opens
+  const leftToDm = !isDm && uncertain.some((giver) => context.unread.get(giver.key)?.state === 'damaged');
+  const lockedText = leftToDm ? t.unread.damagedLeader : leaderPartyId ? t.unread.lockedLeader : t.unread.locked;
   const accept = (on: boolean) => {
     setNotice(null);
     setAccepted(on ? unreadIds(context.unread, uncertain.map((giver) => giver.key)) : []);
@@ -1279,7 +1280,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       isDirty={data !== INITIAL}
       notice={notice}
       contentTopSays={uncertain.length > 0 ? lockedText : null}
-      contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={unread} states={context.unread} lockedText={uncertain.length > 0 ? lockedText : null} accepted={!locked} onAccept={isDm ? accept : null} />}
+      stopped={!isDm && locked}
+      contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={leftToDm ? [] : unread} states={context.unread} lockedText={uncertain.length > 0 ? lockedText : null} accepted={!locked} onAccept={isDm ? accept : null} />}
     />
   );
 }
@@ -1287,6 +1289,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
 interface UnreadNoticeProps {
   t: TranslationDictionary['distribution'];
   lang: string;
+  /** Named one by one; none where `lockedText` says it all */
   holders: readonly Recipient[];
   states: UnreadHolders;
   /** What stops the member while something comes from one of them; null when nothing does */

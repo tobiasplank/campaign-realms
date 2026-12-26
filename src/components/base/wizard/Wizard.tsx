@@ -69,6 +69,8 @@ interface WizardProps<TData> {
   contentTop?: ReactNode;
   /** What a step answers when `contentTop` itself says why: brought into view there (`data-open-choice`), not said a second time */
   contentTopSays?: string | null;
+  /** Nothing the person does here lets them go on (`contentTop` says why): no next step, no submitting */
+  stopped?: boolean;
   /** Submitting found an invalid step: the caller may point at the open field (the wizard already opened the step) */
   onIncomplete?: () => void;
 }
@@ -96,6 +98,7 @@ export default function Wizard<TData>({
   search,
   contentTop,
   contentTopSays,
+  stopped = false,
   onIncomplete,
 }: WizardProps<TData>) {
   const wizard = useWizard(steps, data);
@@ -267,13 +270,13 @@ export default function Wizard<TData>({
         {!step.hideFooterActions && !isFooterStep && (
           <div className="ml-auto flex flex-wrap justify-end gap-2">
             {!wizard.isLast && (
-              <Button variant={saveAnytime ? 'secondary' : 'primary'} onClick={wizard.next} disabled={isSubmitting}>
+              <Button variant={saveAnytime ? 'secondary' : 'primary'} onClick={wizard.next} disabled={isSubmitting || stopped}>
                 <span>{labels.next}</span>
                 <Icon name="arrow-right" />
               </Button>
             )}
             {(wizard.isLast || saveAnytime) && (
-              <Button variant="primary" busy={isSubmitting} onClick={handleSubmit}>
+              <Button variant="primary" busy={isSubmitting} disabled={stopped} onClick={handleSubmit}>
                 {isSubmitting ? submittingLabel : submitLabel}
               </Button>
             )}

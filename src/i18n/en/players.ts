@@ -362,6 +362,7 @@ export const texts = {
       giving: "You can still give something. The review then leaves out what was there before and after.",
       locked: "Taking something has to wait until everything can be read, or until you choose \"Go on anyway\".",
       lockedLeader: "You can hand out once everything can be read. A DM can do it now.",
+      damagedLeader: "Some entries of this chest can't be opened here. Only a DM can hand out from it.",
       anyway: "Go on anyway",
       changed: "The storage has just changed. Look at the holdings once more, then save again.",
       held: "In the chest, as far as it can be read",

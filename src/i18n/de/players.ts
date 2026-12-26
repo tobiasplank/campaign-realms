@@ -364,6 +364,7 @@ export const texts: typeof english = {
       giving: "Etwas geben kannst du trotzdem. Der Bestand vorher und nachher fehlt dann in der Übersicht.",
       locked: "Etwas abnehmen geht erst, wenn alles lesbar ist, oder wenn du „Trotzdem weitermachen“ wählst.",
       lockedLeader: "Verteilen kannst du erst, wenn alles lesbar ist. Ein DM kann es schon jetzt.",
+      damagedLeader: "Einige Einträge dieser Truhe lassen sich hier nicht öffnen. Verteilen kann deshalb nur ein DM.",
       anyway: "Trotzdem weitermachen",
       changed: "Die Truhe hat sich gerade geändert. Sieh dir den Bestand noch einmal an und speichere dann erneut.",
       held: "In der Truhe, soweit lesbar",
