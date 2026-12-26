@@ -49,7 +49,7 @@ export class IdentityError extends Error {
 }
 
 function currentIdentity(userId: string): Identity | null {
-  if (!cryptoMemoryStore.isUnlocked()) return null;
+  if (!cryptoMemoryStore.isUnlocked() || cryptoMemoryStore.getUserId() !== userId) return null;
   const publicKeys = cryptoMemoryStore.getPublicKeys();
   const privateKeys = cryptoMemoryStore.getPrivateKeys();
   if (!publicKeys?.ed25519PublicKey || !publicKeys.mldsaPublicKey || !privateKeys.ed25519PrivateKey || !privateKeys.mldsaSecretKey) {

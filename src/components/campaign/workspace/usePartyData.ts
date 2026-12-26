@@ -4,7 +4,7 @@
  * them load no forms).
  */
 import { useCallback, useEffect, useState } from 'react';
-import { cachedCampaignKeys, ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { fetchMemberships, loadParties, type OpenParty, type PartyMembership } from '../../../lib/campaign/parties';
 import type { Identity } from '../../../lib/crypto/identity';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -36,7 +36,7 @@ export function usePartyData(campaignId: string, identity: Identity, locale: str
     let active = true;
     void (async () => {
       try {
-        const keys = cachedCampaignKeys(campaignId) ?? (await ensureCampaignKeys(campaignId, identity));
+        const keys = await ensureCampaignKeys(campaignId, identity);
         const [loaded, rows] = await Promise.all([loadParties(campaignId, keys, identity, nameOf), fetchMemberships(campaignId)]);
         if (!active) return;
         setParties(loaded);

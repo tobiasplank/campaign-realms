@@ -99,6 +99,12 @@ export function setCampaignLive(campaignId: string, open: boolean): void {
   drop((load) => load.campaignId === campaignId);
 }
 
+/** Nothing loaded for the campaign so far is used again */
+export function campaignChanged(campaignId: string): void {
+  dropEarly();
+  drop((load) => load.campaignId === campaignId);
+}
+
 /** A change signal arrived; runs before the islands hear of it, so their reload asks the server */
 export function sharedChanged(signal: ChangeSignal): void {
   dropEarly();

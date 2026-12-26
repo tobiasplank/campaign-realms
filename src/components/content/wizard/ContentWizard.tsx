@@ -57,7 +57,8 @@ import {
 } from './OptionFields';
 import TemplatePicker, { fetchSrdTemplate, type SrdTemplate } from './TemplatePicker';
 import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
-import GrantEditor, { type GiftChoices } from './GrantEditor';
+import type { GiftChoices } from './GrantEditor';
+import GrantEditor from './LateGrantEditor';
 import { blankDraft, draftData, isStashedDraftData, textOf, withData, type ContentDraft } from './draft';
 import { clearEditTarget, getEditTarget, setEditTarget, stashDraft, takeStashedDraft, type StashedDraft } from './handoff';
 import { statBlockChoices } from './statBlockRefs';

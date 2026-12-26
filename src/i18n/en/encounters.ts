@@ -679,6 +679,7 @@ export const texts = {
       rollDeathSave: "Roll death save",
     },
     run: {
+      pursuitOver: "The pursuit was already ended. What was sent first counts.",
       untitled: "Encounter",
       round: "Round {round}",
       notStarted: "Waiting for the first turn",
