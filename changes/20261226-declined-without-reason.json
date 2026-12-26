@@ -1,0 +1,4 @@
+{
+  "parts": { "logs": "patch", "inventory": "patch" },
+  "summary": "Name no wrong reason when a transfer is declined, in the campaign log and in the notice for Dungeon Masters"
+}

@@ -308,10 +308,10 @@ export const texts: typeof english = {
         actorCharacter: "Du hast eine Übergabe deines Charakters bestätigt.",
       },
       "inventory.transfer_declined": {
-        other: "{actor} hat eine Übergabe oder Gabe von {character} abgelehnt: Der Charakter besitzt nicht, was er abgibt, oder ihm steht die Gabe nicht zu.",
-        actor: "Du hast eine Übergabe oder Gabe von {character} abgelehnt: Der Charakter besitzt nicht, was er abgibt, oder ihm steht die Gabe nicht zu.",
-        character: "{actor} hat eine Übergabe oder Gabe deines Charakters abgelehnt: Der Charakter besitzt nicht, was er abgibt, oder ihm steht die Gabe nicht zu.",
-        actorCharacter: "Du hast eine Übergabe oder Gabe deines Charakters abgelehnt: Der Charakter besitzt nicht, was er abgibt, oder ihm steht die Gabe nicht zu.",
+        other: "{actor} hat bei {character} eine Übergabe oder Gabe abgelehnt. Es wurde nichts übergeben.",
+        actor: "Du hast bei {character} eine Übergabe oder Gabe abgelehnt. Es wurde nichts übergeben.",
+        character: "{actor} hat bei deinem Charakter eine Übergabe oder Gabe abgelehnt. Es wurde nichts übergeben.",
+        actorCharacter: "Du hast bei deinem Charakter eine Übergabe oder Gabe abgelehnt. Es wurde nichts übergeben.",
       },
       "inventory.gift_booked": {
         other: "{actor} hat für {character} eine Gabe eines Talents, Hintergrunds oder einer Spezies gebucht.",

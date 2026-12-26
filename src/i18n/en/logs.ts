@@ -306,10 +306,10 @@ export const texts = {
         actorCharacter: "You confirmed a transfer from your character.",
       },
       "inventory.transfer_declined": {
-        other: "{actor} declined a transfer or gift of {character}: the character doesn't hold what it gives, or isn't owed the gift.",
-        actor: "You declined a transfer or gift of {character}: the character doesn't hold what it gives, or isn't owed the gift.",
-        character: "{actor} declined a transfer or gift of your character: the character doesn't hold what it gives, or isn't owed the gift.",
-        actorCharacter: "You declined a transfer or gift of your character: the character doesn't hold what it gives, or isn't owed the gift.",
+        other: "{actor} declined a transfer or gift involving {character}. Nothing changed hands.",
+        actor: "You declined a transfer or gift involving {character}. Nothing changed hands.",
+        character: "{actor} declined a transfer or gift involving your character. Nothing changed hands.",
+        actorCharacter: "You declined a transfer or gift involving your character. Nothing changed hands.",
       },
       "inventory.gift_booked": {
         other: "{actor} booked a gift of a feat, background or species for {character}.",
