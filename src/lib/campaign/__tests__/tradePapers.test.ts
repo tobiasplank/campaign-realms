@@ -21,11 +21,11 @@ import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
 import type { Identity } from '../../crypto/identity';
 import { peekShared, setCampaignLive, share } from '../../api/shared';
-import { DOCUMENT_LIMITS } from '../../documents/document';
+import { DOCUMENT_KINDS, DOCUMENT_LIMITS, SEAL_COLORS } from '../../documents/document';
 import { parseInventoryChange } from '../inventory';
 import type { OpenedEntry } from '../inventoryStore';
 import type { CampaignKeys } from '../keys';
-import { COVER_MAX, layPapers, openTradePapers, parseLabel } from '../tradePapers';
+import { COVER_MAX, layPapers, openTradePapers, PAPER_KINDS, PAPER_SEALS, parseLabel, type PaperLook } from '../tradePapers';
 import { LABEL_BYTES, parseLaidPapers, type LaidPaperWrite, type StoredTradePaper } from '../tradePaperWire';
 import { confirmTransfer, type WaitingTransfer } from '../transferChecks';
 import { base64ByteLength } from '../../characters/wire';
@@ -41,24 +41,25 @@ const person = () => {
 const [mira, tam, dm] = [person(), person(), person()];
 const dmKeys = (version = 3) => ({ keys: { dm: { version } }, dmKeypair: { privateKeys: dm.identity.privateKeys }, state: { versions: { dm: version }, dmPublicKeys: dm.publicKeys } }) as unknown as CampaignKeys;
 
+const LOOK: PaperLook = { kind: 'letter', cover: 'To Master Reeve', seal: 'blue', sealed: true };
 let laid: LaidPaperWrite[];
 const stored = (wrappedKey: string, change: Partial<StoredTradePaper> = {}): StoredTradePaper => {
   const { id: paper, iv, ciphertext, signature } = laid[0];
   return { id: paper, tradeId: TRADE, distributionId: TABLE, side: 'from', giverId: MIRA, documentId: null, gone: false, sealed: { iv, ciphertext, signature }, authorId: 'mira', wrappedKey, dmKeyVersion: null, ...change };
 };
 const open = (paper: StoredTradePaper, reader: typeof mira, keys: CampaignKeys | null, side: 'from' | 'to' | null, author = mira) =>
-  openTradePapers(CAMPAIGN, { papers: [paper], authors: { mira: author.signingPublic } }, reader.identity, keys, () => side).then(([opened]) => opened.cover);
+  openTradePapers(CAMPAIGN, { papers: [paper], authors: { mira: author.signingPublic } }, reader.identity, keys, () => side).then(([opened]) => opened.look);
 
 beforeAll(async () => {
-  laid = await layPapers(CAMPAIGN, dmKeys(), mira.identity, [{ documentId: DOC, textId: TEXT, cover: 'To Master Reeve' }], { from: mira.publicKeys, to: tam.publicKeys });
+  laid = await layPapers(CAMPAIGN, dmKeys(), mira.identity, [{ documentId: DOC, textId: TEXT, look: LOOK }], { from: mira.publicKeys, to: tam.publicKeys });
 });
 
 describe('labels of papers', () => {
   it('open for both sides and the DM roles, each with their own copy only', async () => {
     const [paper] = laid;
-    expect(await open(stored(paper.fromWrappedKey), mira, null, 'from')).toBe('To Master Reeve');
-    expect(await open(stored(paper.toWrappedKey), tam, null, 'to')).toBe('To Master Reeve');
-    expect(await open(stored(paper.dmWrappedKey, { dmKeyVersion: 3 }), dm, dmKeys(), null)).toBe('To Master Reeve');
+    expect(await open(stored(paper.fromWrappedKey), mira, null, 'from')).toEqual(LOOK);
+    expect(await open(stored(paper.toWrappedKey), tam, null, 'to')).toEqual(LOOK);
+    expect(await open(stored(paper.dmWrappedKey, { dmKeyVersion: 3 }), dm, dmKeys(), null)).toEqual(LOOK);
     expect(await open(stored(paper.toWrappedKey), tam, null, 'from')).toBeNull();
     expect(await open(stored(paper.fromWrappedKey), tam, null, 'to')).toBeNull();
     // After a change of the DM key, and with somebody else's signature
@@ -67,17 +68,19 @@ describe('labels of papers', () => {
   });
 
   it('are always the same size and pass the check of the route', async () => {
-    const long = await layPapers(CAMPAIGN, dmKeys(), mira.identity, [{ documentId: DOC, textId: TEXT, cover: '\u{1F0A1}'.repeat(COVER_MAX / 2) }], { from: mira.publicKeys, to: tam.publicKeys });
+    const long = await layPapers(CAMPAIGN, dmKeys(), mira.identity, [{ documentId: DOC, textId: TEXT, look: { kind: 'charter', cover: '\u0001'.repeat(COVER_MAX), seal: 'green', sealed: true } }], { from: mira.publicKeys, to: tam.publicKeys });
     for (const papers of [laid, long]) {
       expect(base64ByteLength(papers[0].ciphertext, 4096)).toBe(LABEL_BYTES);
       expect(parseLaidPapers(papers)).toEqual(papers);
     }
-    expect(COVER_MAX).toBe(DOCUMENT_LIMITS.cover);
+    expect([COVER_MAX, PAPER_KINDS, PAPER_SEALS]).toEqual([DOCUMENT_LIMITS.cover, DOCUMENT_KINDS, SEAL_COLORS]);
   });
 
   it('refuses odd labels and papers', () => {
-    expect(parseLabel({ v: 1, cover: '' })).toBe('');
-    for (const bad of [null, { v: 2, cover: '' }, { v: 1 }, { v: 1, cover: 'x', title: 'y' }, { v: 1, cover: 'x'.repeat(COVER_MAX + 1) }]) expect(parseLabel(bad)).toBeNull();
+    expect(parseLabel({ v: 1, kind: 'note', cover: '' })).toEqual({ kind: 'note', cover: '' });
+    expect(parseLabel({ v: 1, ...LOOK })).toEqual(LOOK);
+    for (const bad of [{ v: 2 }, { title: 'y' }, { kind: 'scroll' }, { kind: undefined }, { cover: undefined }, { cover: 'x'.repeat(COVER_MAX + 1) }, { seal: 'gold' }, { sealed: false }]) expect(parseLabel({ v: 1, ...LOOK, ...bad }), JSON.stringify(bad)).toBeNull();
+    expect(parseLabel(null)).toBeNull();
     const [paper] = laid;
     for (const bad of [{ extra: 1 }, { documentId: 'x' }, { textId: DOC }, { iv: 'AAAA' }, { ciphertext: 'AAAA' }, { signature: '' }, { dmWrappedKey: 'AAAA' }, { dmKeyVersion: 0 }]) expect(parseLaidPapers([{ ...paper, ...bad }]), JSON.stringify(bad)).toBeNull();
     expect(parseLaidPapers([])).toEqual([]);
@@ -86,7 +89,7 @@ describe('labels of papers', () => {
   });
 
   it('cannot be laid for somebody without keys', async () => {
-    await expect(layPapers(CAMPAIGN, dmKeys(), mira.identity, [{ documentId: DOC, textId: TEXT, cover: '' }], { from: mira.publicKeys, to: null })).rejects.toThrow('keys-missing');
+    await expect(layPapers(CAMPAIGN, dmKeys(), mira.identity, [{ documentId: DOC, textId: TEXT, look: LOOK }], { from: mira.publicKeys, to: null })).rejects.toThrow('keys-missing');
   });
 });
 

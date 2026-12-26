@@ -2,19 +2,20 @@
  * Handing over the papers of a trade (plan 20261221_plan_next_stage/07,
  * phase 3). The page of a Dungeon Master that checks the goods of a trade
  * also compares each paper on the table with the document itself: its giver
- * must still hold it, alone, and the other side must have seen what really
- * stands on the outside. Then it wraps the keys for the receiver; the server
+ * must still hold it, alone, and the other side must have seen how it really
+ * looks from outside. Then it wraps the keys for the receiver; the server
  * moves papers and goods in one transaction, or nothing. Loaded only for a
  * trade with papers.
  */
 import type { CampaignKeys } from '../campaign/keys';
-import type { TablePaper } from '../campaign/tradePapers';
+import { sameLook, type TablePaper } from '../campaign/tradePapers';
 import type { Identity } from '../crypto/identity';
 import { fetchWikiRecipients } from '../wiki/store';
 import type { PaperStep } from './handover';
 import { loadDocuments, type OpenDocument } from './index';
 import { buildPass, receiversOf } from './pass';
 import { ownerOf } from './place';
+import { lookOf } from './view';
 
 /** 'missing': this trade can't happen as both sides saw it; 'waiting': this page can't tell yet */
 export type PaperVerdict = 'ready' | 'missing' | 'waiting';
@@ -25,11 +26,11 @@ const holders = ({ visibility, grants }: Pick<OpenDocument['record'], 'visibilit
 const heldAlone = (record: OpenDocument['record'], userId: string): boolean => holders(record).length === 1 && holders(record)[0] === userId;
 
 /** Whether a paper on the table is still what the other side agreed to */
-export function judgePaper(paper: Pick<TablePaper, 'documentId' | 'cover' | 'gone'>, document: OpenDocument | null, giverId: string | undefined): PaperVerdict {
+export function judgePaper(paper: Pick<TablePaper, 'documentId' | 'look' | 'gone'>, document: OpenDocument | null, giverId: string | undefined): PaperVerdict {
   // A label nobody can open any more, after a change of the DM key, can't be compared either
-  if (paper.gone || !paper.documentId || paper.cover === null) return 'missing';
+  if (paper.gone || !paper.documentId || paper.look === null) return 'missing';
   if (!document || !giverId || document.inside.state !== 'open') return 'waiting';
-  if (document.payload.cover !== paper.cover) return 'missing';
+  if (!sameLook(lookOf(document), paper.look)) return 'missing';
   return heldAlone(document.record, giverId) && heldAlone(document.inside.row.record, giverId) ? 'ready' : 'missing';
 }
 

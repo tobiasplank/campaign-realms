@@ -2,11 +2,16 @@
  * What lists of documents show (plan 20261221_plan_next_stage/07, phase 2):
  * search, a short text for small papers and who holds a document. Pure.
  */
+import type { PaperLook } from '../campaign/tradePapers';
 import { splitMentions } from '../mentions';
 import { passagesOf } from '../textFragments';
 import type { WikiRecipients } from '../wiki/store';
 import type { OpenDocument } from './index';
 import { claimedHolder, inChest } from './place';
+import { isWhole } from './seals';
+
+/** How a document looks from outside, for whoever may not read it yet */
+export const lookOf = ({ payload: { kind, cover, seal: wax }, seal }: Pick<OpenDocument, 'payload' | 'seal'>): PaperLook => ({ kind, cover, ...(wax ? { seal: wax } : {}), ...(isWhole(seal) ? { sealed: true } : {}) });
 
 /** A page as plain words: names for mentions, hidden passages only where the reader has them */
 export function plainPage(text: string, passages: ReadonlyMap<string, string>, nameOf: (ref: string) => string): string {

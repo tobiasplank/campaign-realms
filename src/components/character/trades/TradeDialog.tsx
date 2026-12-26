@@ -512,7 +512,7 @@ function PaperLines({ papers, dictionary }: { papers: Negotiation['myPapers']; d
   return (
     <ul className="space-y-1.5">
       {papers.map((paper) => (
-        <PaperLine key={paper.id} cover={paper.cover} gone={paper.gone} dictionary={dictionary} />
+        <PaperLine key={paper.id} look={paper.look} gone={paper.gone} dictionary={dictionary} />
       ))}
     </ul>
   );

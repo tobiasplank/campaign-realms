@@ -198,7 +198,7 @@ export default function DistributionHistory({ campaignId, identity, ledger: load
                           {given.length > 0 && (
                             <ul className="space-y-1">
                               {given.map((paper) => (
-                                <PaperLine key={paper.id} cover={paper.cover} gone={paper.gone} dictionary={dictionary} />
+                                <PaperLine key={paper.id} look={paper.look} gone={paper.gone} dictionary={dictionary} />
                               ))}
                             </ul>
                           )}

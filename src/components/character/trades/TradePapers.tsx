@@ -12,11 +12,10 @@ import type { SheetPapers } from '../../documents/SheetPapers';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/documents';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
-import type { PaperDraft, TablePaper } from '../../../lib/campaign/tradePapers';
+import { sameLook, type PaperDraft, type PaperLook, type TablePaper } from '../../../lib/campaign/tradePapers';
 import { PAPERS_MAX } from '../../../lib/campaign/tradePaperWire';
 import { loadDocuments, type OpenDocument } from '../../../lib/documents';
-import { tradable } from '../../../lib/documents/view';
-import { isWhole } from '../../../lib/documents/seals';
+import { lookOf, tradable } from '../../../lib/documents/view';
 import { formatMessage } from '../../../lib/ui/format';
 import { fetchWikiRecipients } from '../../../lib/wiki/store';
 import PaperLine from './PaperLine';
@@ -59,17 +58,20 @@ export default function TradePapers({ place, laid, onChange, partner, dictionary
   const shown = chosen ?? laid.flatMap((paper) => paper.documentId ?? []);
   const titleOf = (document: OpenDocument | undefined) => (document?.inside.state === 'open' ? document.inside.row.payload.title : undefined);
   // An unbroken seal hides the title from its holder, too: what stands outside tells the papers apart
-  const nameOf = (document: OpenDocument | undefined, cover: string | null) => titleOf(document) || cover?.trim() || t.one;
+  const nameOf = (document: OpenDocument | undefined, look: PaperLook | null) => titleOf(document) || look?.cover.trim() || (look ? dictionary.documents.kinds[look.kind] : t.one);
+  const draftOf = (document: OpenDocument): PaperDraft => ({ documentId: document.id, textId: document.payload.textId, look: lookOf(document) });
   const lines = (chosen ? [] : laid).map((paper) => {
     const document = byId.get(paper.documentId ?? '');
-    return { key: paper.id, id: paper.documentId, cover: document?.payload.cover ?? paper.cover, gone: paper.gone, document };
+    // As the other side sees it, also after the holder broke its seal
+    const changed = Boolean(document && paper.look && !sameLook(paper.look, lookOf(document)));
+    return { key: paper.id, id: paper.documentId, look: paper.look, gone: paper.gone, changed, document };
   });
-  const table = chosen ? chosen.flatMap((id) => (byId.has(id) ? [{ key: id, id, cover: byId.get(id)!.payload.cover, gone: false, document: byId.get(id) }] : [])) : lines;
+  const table = chosen ? chosen.flatMap((id) => (byId.has(id) ? [{ key: id, id, look: lookOf(byId.get(id)!), gone: false, changed: false, document: byId.get(id) }] : [])) : lines;
 
   const choose = (ids: string[]) => {
     const known = ids.filter((id) => byId.has(id));
     setChosen(known);
-    onChange?.(known.map((id) => ({ documentId: id, textId: byId.get(id)!.payload.textId, cover: byId.get(id)!.payload.cover })));
+    onChange?.(known.map((id) => draftOf(byId.get(id)!)));
   };
   const rest = (own ?? []).filter((document) => !shown.includes(document.id));
 
@@ -80,10 +82,10 @@ export default function TradePapers({ place, laid, onChange, partner, dictionary
       {onChange && <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.heading}</p>}
       {table.length > 0 && (
         <ul className="space-y-1.5">
-          {table.map(({ key, id, cover, gone, document }) => (
-            <PaperLine key={key} cover={cover} gone={gone} title={titleOf(document)} sealed={isWhole(document?.seal)} dictionary={dictionary}>
+          {table.map(({ key, id, look, gone, changed, document }) => (
+            <PaperLine key={key} look={look} gone={gone} changed={changed} title={titleOf(document)} dictionary={dictionary}>
               {onChange && own && (
-                <Button size="sm" variant="ghost" icon="close" onClick={() => choose(shown.filter((entry) => entry !== id))} aria-label={formatMessage(t.removeNamed, { name: nameOf(document, cover) })}>
+                <Button size="sm" variant="ghost" icon="close" onClick={() => choose(shown.filter((entry) => entry !== id))} aria-label={formatMessage(t.removeNamed, { name: nameOf(document, look) })}>
                   {t.remove}
                 </Button>
               )}
@@ -94,8 +96,8 @@ export default function TradePapers({ place, laid, onChange, partner, dictionary
       {onChange && rest.length > 0 && (
         <ul className="space-y-1.5">
           {rest.map((document) => (
-            <PaperLine key={document.id} cover={document.payload.cover} title={titleOf(document)} sealed={isWhole(document.seal)} dictionary={dictionary}>
-              <Button size="sm" variant="ghost" icon="plus" disabled={shown.length >= PAPERS_MAX} onClick={() => choose([...shown, document.id])} aria-label={formatMessage(t.addNamed, { name: nameOf(document, document.payload.cover) })}>
+            <PaperLine key={document.id} look={lookOf(document)} title={titleOf(document)} dictionary={dictionary}>
+              <Button size="sm" variant="ghost" icon="plus" disabled={shown.length >= PAPERS_MAX} onClick={() => choose([...shown, document.id])} aria-label={formatMessage(t.addNamed, { name: nameOf(document, lookOf(document)) })}>
                 {t.add}
               </Button>
             </PaperLine>
