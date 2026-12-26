@@ -28,7 +28,11 @@ import { parseLocaleSetting } from '../../i18n/negotiate';
 
 const SYNC_DELAY_MS = 300;
 
-export function setupAppearanceSettings() {
+/** A choice or switch the member changed before this script was there */
+export type EarlyChange = ChoiceChangeDetail | { toggle: string; checked: boolean };
+
+/** Sets up the controls, then applies what was changed before, in the order it happened */
+export function setupAppearanceSettings(early: readonly EarlyChange[] = []) {
   const tab = document.querySelector<HTMLElement>('[data-appearance-settings-tab]');
   if (!tab) return;
   const root = document.documentElement;
@@ -171,5 +175,19 @@ export function setupAppearanceSettings() {
   if (motionToggle) {
     motionToggle.checked = state.reducedMotion;
     motionToggle.addEventListener('change', () => apply('reducedMotion', motionToggle.checked));
+  }
+
+  for (const change of early) {
+    if ('toggle' in change) {
+      const input = document.getElementById(change.toggle);
+      if (!(input instanceof HTMLInputElement)) continue;
+      input.checked = change.checked;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    } else {
+      const group = tab.querySelector<HTMLElement>(`[data-choice-group="${change.group}"]`);
+      if (!group) continue;
+      setChoice(group, change.value);
+      group.dispatchEvent(new CustomEvent<ChoiceChangeDetail>('choice-change', { bubbles: true, detail: change }));
+    }
   }
 }

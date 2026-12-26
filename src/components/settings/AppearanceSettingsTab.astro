@@ -71,7 +71,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
   data-appearance-settings-tab
   data-theme-labels={JSON.stringify(themeLabels)}
   data-theme-changed-template={tr('themeChanged')}
-  data-messages={messagesAttribute({ syncFailed: tr('syncErrorNotice'), languageFailed: tr('languageFailed') })}
+  data-messages={messagesAttribute({ syncFailed: tr('syncErrorNotice'), languageFailed: tr('languageFailed'), loadFailed: tr('loadFailed') })}
 >
   <!-- Section Header -->
   <div class="space-y-1">
@@ -350,20 +350,50 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
 </div>
 
 <script>
+  import type { ChoiceChangeDetail } from '../../lib/ui/choice-group';
+  import { parseMessages } from '../../lib/ui/pageMessages';
+  import { showToast } from '../../lib/ui/toast';
   import { whenIdle } from '../../lib/ui/whenIdle';
+  import type { EarlyChange } from './appearanceTab';
 
+  const tab = document.querySelector<HTMLElement>('[data-appearance-settings-tab]');
+  // What the member changes before the script behind the settings is there; it applies them in this order
+  const early: EarlyChange[] = [];
   let started = false;
+  let failed = false;
+
+  // A browser may remember a failed import until the page loads again, so only a reload helps
+  const tellFailure = () => showToast(parseMessages(tab?.dataset.messages)?.loadFailed ?? '', 'danger');
+
+  const onChoice = (event: Event) => {
+    if (failed) tellFailure();
+    else early.push((event as CustomEvent<ChoiceChangeDetail>).detail);
+  };
+  const onToggle = ({ target }: Event) => {
+    if (!(target instanceof HTMLInputElement) || target.type !== 'checkbox') return;
+    if (failed) tellFailure();
+    else early.push({ toggle: target.id, checked: target.checked });
+  };
+
   const start = () => {
+    if (failed) tellFailure();
     if (started) return;
     started = true;
     import('./appearanceTab')
-      .then(({ setupAppearanceSettings }) => setupAppearanceSettings())
+      .then(({ setupAppearanceSettings }) => {
+        tab?.removeEventListener('choice-change', onChoice);
+        tab?.removeEventListener('change', onToggle);
+        setupAppearanceSettings(early);
+      })
       .catch((err: unknown) => {
-        // The next opening of the settings tries again
-        started = false;
+        failed = true;
         console.error('[Appearance Settings] Loading failed:', err);
+        if (tab?.closest('dialog')?.open) tellFailure();
       });
   };
+
+  tab?.addEventListener('choice-change', onChoice);
+  tab?.addEventListener('change', onToggle);
   whenIdle(start);
   window.addEventListener('open-settings-modal', start);
 </script>

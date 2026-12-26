@@ -257,6 +257,7 @@ export const texts = {
       picturesAlways: "Always",
       picturesNever: "Never",
       syncSuccessNotice: "Appearance updated successfully.",
+      loadFailed: "The settings could not be loaded. Reload the page to change them.",
       syncErrorNotice: "Failed to update appearance.",
       savingNotice: "Applying appearance...",
       themeChanged: "Theme changed: {theme}",

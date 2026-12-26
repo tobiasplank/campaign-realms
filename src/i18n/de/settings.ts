@@ -259,6 +259,7 @@ export const texts: typeof english = {
       picturesAlways: "Immer",
       picturesNever: "Nie",
       syncSuccessNotice: "Erscheinungsbild erfolgreich aktualisiert.",
+      loadFailed: "Die Einstellungen konnten nicht geladen werden. Lade die Seite neu, um sie zu ändern.",
       syncErrorNotice: "Fehler beim Synchronisieren des Erscheinungsbilds.",
       savingNotice: "Wende Erscheinungsbild an...",
       themeChanged: "Theme gewechselt: {theme}",
