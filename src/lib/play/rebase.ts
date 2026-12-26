@@ -5,6 +5,7 @@
  * what was meant and the member decides (null). Loaded only when the server
  * refused a save (src/components/play/usePlayState.ts).
  */
+import type { SectionHandle } from '../characters/client';
 import { applyPlayPatch, playPatch, type PlayMerge, type PlayPatch } from './requests';
 import { parsePlayState, type CharacterPlayState } from './state';
 
@@ -90,4 +91,44 @@ export function rebasePlayState(base: CharacterPlayState, mine: CharacterPlaySta
     if (Object.entries(entries ?? {}).some(([entry, value]) => entry in changed && !sameValue(changed[entry], value))) return null;
   }
   return applyPlayPatch(onto, patch as PlayPatch, ours.merge satisfies PlayMerge);
+}
+
+/** What a page changed since the server last confirmed a save */
+export interface LocalChanges<T = CharacterPlayState> {
+  /** What the server held then */
+  base: T;
+  /** Saves since then without an answer: one of them may have arrived */
+  unsure: readonly T[];
+  repeated: () => boolean;
+  handle: SectionHandle;
+  /** Read when it is needed: more may change while the newest state loads */
+  mine: () => T;
+  normalize: (value: T) => T;
+}
+
+export interface CaughtUp<T = CharacterPlayState> {
+  value: T;
+  /** The newest state on the server */
+  theirs: T;
+  handle: SectionHandle;
+  /** Nothing is left to store */
+  stored: boolean;
+}
+
+/**
+ * The changes of a page on top of what another device stored; 'current' when
+ * nobody stored meanwhile (the save was refused for another reason), null when
+ * it can't be told or the section has another key.
+ */
+export function catchUp(local: LocalChanges, newest: { value: CharacterPlayState; handle: SectionHandle }): CaughtUp | 'current' | null {
+  if (newest.handle.keyVersion !== local.handle.keyVersion) return null;
+  if (newest.handle.revision <= local.handle.revision) return 'current';
+  const theirs = local.normalize(newest.value);
+  // One of the page's own saves may have arrived although its answer didn't: then changes are measured from there
+  const own = local.unsure.find((value) => samePlayState(value, theirs));
+  if (own === undefined && local.unsure.length > 0 && newest.handle.revision !== local.handle.revision + 1) return null;
+  const merged = rebasePlayState(own ?? local.base, local.mine(), theirs, local.repeated());
+  if (!merged) return null;
+  const value = local.normalize(merged);
+  return { value, theirs, handle: newest.handle, stored: samePlayState(value, theirs) };
 }

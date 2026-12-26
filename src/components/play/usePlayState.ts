@@ -18,6 +18,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CharacterApiError, newSectionHandle, type SectionHandle } from '../../lib/characters/client';
+import type { CaughtUp, LocalChanges } from '../../lib/play/rebase';
 import { normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { isInt, isObject } from '../../lib/validate';
 
@@ -52,13 +53,8 @@ export type SectionKey = Pick<SectionHandle, 'key' | 'keyVersion'>;
 /** Seals and stores one revision of the play state; returns the new handle */
 export type PlayStateWriter<T = CharacterPlayState> = (value: T, handle: SectionHandle) => Promise<SectionHandle>;
 
-/** How changes made here go on top of what another device stored */
-export interface PlayStateRebase<T> {
-  /** The section as the server holds it now; null when it can't be read */
-  newest: () => Promise<{ value: T; handle: SectionHandle } | null>;
-  /** The code for it, loaded only then */
-  load: () => Promise<{ same: (a: T, b: T) => boolean; rebase: (base: T, mine: T, theirs: T, repeated: boolean) => T | null }>;
-}
+/** Puts what was changed here on top of what another device stored (`catchUp`, src/lib/play/rebase.ts); null when only loading the page helps */
+export type PlayStateRebase<T> = (local: LocalChanges<T>) => Promise<CaughtUp<T> | 'current' | null>;
 
 const keep = <T,>(value: T) => value;
 
@@ -193,40 +189,27 @@ export function usePlayState<T = CharacterPlayState>({
       stop(true);
       return false;
     }
-    const newest = await rebaseRef.current.newest();
-    if (newest && newest.handle.keyVersion === handle.current.keyVersion && newest.handle.revision <= handle.current.revision) return false;
-    // A release since the page opened may have taken the file away: then only loading the page helps
-    const code = await rebaseRef.current.load().catch(() => null);
-    if (!newest || !code) {
+    const caught = await rebaseRef.current({ base: base.current, unsure: unsure.current, repeated: () => repeats.current, handle: handle.current, mine: () => latest.current, normalize: normalizedRef.current });
+    if (caught === 'current') return false;
+    if (!caught) {
       stop(true);
       return false;
     }
-    const { same, rebase: onto } = code;
-    const theirs = normalizedRef.current(newest.value);
-    // One of our own saves may have arrived although its answer didn't: then changes are measured from there
-    const own = unsure.current.find((value) => same(value, theirs));
-    const known = own !== undefined || unsure.current.length === 0 || newest.handle.revision === handle.current.revision + 1;
-    const mine = latest.current;
-    const merged = !known || newest.handle.keyVersion !== handle.current.keyVersion ? null : onto(own ?? base.current, mine, theirs, repeats.current);
-    if (merged === null) {
-      stop(true);
-      return false;
-    }
-    takeHandle(newest.handle);
+    const { value, theirs, stored } = caught;
+    takeHandle(caught.handle);
     base.current = theirs;
     unsure.current = [];
     repeats.current = false;
-    const value = normalizedRef.current(merged);
     latest.current = value;
     setState(value);
     bus.current?.postMessage({ type: 'state', value } satisfies ChannelMessage<T>);
-    if (same(value, theirs)) {
-      pending.current = null;
+    pending.current = stored ? null : value;
+    if (stored) {
       dirty.current = false;
       setSettled(true);
       setFailed(false);
-      bus.current?.postMessage({ type: 'saved', handle: newest.handle, value: theirs } satisfies ChannelMessage<T>);
-    } else pending.current = value;
+      bus.current?.postMessage({ type: 'saved', handle: caught.handle, value: theirs } satisfies ChannelMessage<T>);
+    }
     return true;
   }, [stop, takeHandle]);
 

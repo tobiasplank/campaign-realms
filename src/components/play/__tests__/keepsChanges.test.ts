@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
 import type { PlayRequestBody, StoredPlayRequest } from '../../../lib/play/requests';
 import { emptyPlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
-import { rebasePlayState, samePlayState } from '../../../lib/play/rebase';
+import { catchUp } from '../../../lib/play/rebase';
 import { useOwnerPlayRequests } from '../usePlayRequests';
 import { usePlayState, type PlayStateRebase, type PlayStateStore } from '../usePlayState';
 
@@ -52,10 +52,7 @@ const store = async (value: CharacterPlayState, handle: SectionHandle): Promise<
   }
   return { ...handle, revision: stored.revision };
 };
-const rebase: PlayStateRebase<CharacterPlayState> = {
-  newest: async () => ({ value: stored.value, handle: { key, keyVersion: stored.keyVersion ?? 1, revision: stored.revision } }),
-  load: async () => ({ same: samePlayState, rebase: rebasePlayState }),
-};
+const rebase: PlayStateRebase<CharacterPlayState> = async (local) => catchUp(local, { value: stored.value, handle: { key, keyVersion: stored.keyVersion ?? 1, revision: stored.revision } });
 /** Another device of the player stores */
 const elsewhere = (patch: Partial<CharacterPlayState>) => {
   stored = { ...stored, value: { ...stored.value, ...patch }, revision: stored.revision + 1 };
