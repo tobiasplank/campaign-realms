@@ -1,0 +1,5 @@
+{
+  "parts": { "maps": "none", "content": "none" },
+  "summary": "Make the pictures of a map with fog in the browser and store what each group sees, stroke by stroke",
+  "reason": "No page uses the fog yet"
+}

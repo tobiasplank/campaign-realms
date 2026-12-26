@@ -1,0 +1,4 @@
+[
+  {"name": "a corner that players see and one on its way", "value": {"v": 1, "picture": "00000000-0000-4000-8000-000000000008/00000000-0000-4000-8000-000000000009.bin", "width": 64, "height": 16, "wanted": "/w8=", "stored": "Dw8=", "files": [{"path": "00000000-0000-4000-8000-000000000008/00000000-0000-4000-8000-000000000001.bin", "key": 0, "tiles": [[0, 3, 4, 900]]}]}},
+  {"name": "all stored", "value": {"v": 1, "picture": "00000000-0000-4000-8000-000000000008/00000000-0000-4000-8000-000000000009.bin", "width": 64, "height": 16, "wanted": "AAA=", "stored": null, "files": []}}
+]

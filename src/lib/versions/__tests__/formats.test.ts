@@ -23,6 +23,7 @@ import { parseEventBody } from '../../encounters/events';
 import { parseRepairAnswerBody, parseRepairOfferBody } from '../../items/repairOffers';
 import { parseCockpitNotes, parseJournalPrivate } from '../../journal/entry';
 import { parsePiece } from '../../maps/drawing/pieces';
+import { fogJson, parseFog } from '../../maps/fog/state';
 import { parseMapView, viewJson } from '../../maps/fog/view';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../../npcs/statBlock';
 import { openPlayRequest, sealPlayRequest, type PlayRequestBody } from '../../play/requests';
@@ -90,6 +91,11 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
   // The vault row stores the envelope as text
   map_piece: parsePiece,
   // The parser unpacks the mask, `viewJson` packs it again
+  map_fog: (value) => {
+    const fog = parseFog(value);
+    // Its mask is stored as text
+    return fog && fogJson(fog);
+  },
   map_view_state: (value) => {
     const view = parseMapView(value);
     return view && viewJson(view);

@@ -72,14 +72,17 @@ function backTo(cells: ReadonlyMap<string, { at: Uint32Array; value: 0 | 1 }[]>)
 export function openKeeper<F extends KeptFog>(first: readonly F[], parts: KeeperParts<F>): FogKeeper<F> {
   let stored = new Map(first.map((fog) => [fog.group, fog]));
   let waiting: Stroke[] = [];
-  let past: Stroke[] = [];
+  /** `back` takes `of` back */
+  let past: { back: Stroke; of: Stroke }[] = [];
   let state: KeeperState = 'idle';
   let problem: unknown = null;
   let closed = false;
   /** Groups whose steps this browser carries on until they are done */
   const mine = new Set<string>();
 
-  const tell = () => !closed && parts.onChange();
+  const tell = () => {
+    if (!closed) parts.onChange();
+  };
   const storedMask = (group: string): FogMask => stored.get(group)?.wanted ?? parts.covered();
   const apply = (group: string, strokes: readonly Stroke[]): FogMask => strokes.reduce((mask, stroke) => (stroke.groups.includes(group) ? stroke.change(mask, group) : mask), storedMask(group));
   const load = async () => void (stored = new Map((await parts.load()).map((fog) => [fog.group, fog])));
@@ -152,18 +155,19 @@ export function openKeeper<F extends KeptFog>(first: readonly F[], parts: Keeper
         if (opened.length + shut.length > 0) cells.set(group, [{ at: Uint32Array.from(opened), value: 0 }, { at: Uint32Array.from(shut), value: 1 }]);
       }
       if (cells.size === 0) return;
-      past = [...past, { groups: [...cells.keys()], change: backTo(cells) }].slice(-UNDO_MAX);
-      add({ groups: [...cells.keys()], change });
+      const of = { groups: [...cells.keys()], change };
+      past = [...past, { back: { groups: of.groups, change: backTo(cells) }, of }].slice(-UNDO_MAX);
+      add(of);
     },
     canUndo: () => past.length > 0,
     undo: () => {
       const last = past.pop();
-      if (last) add(last);
+      if (last) add(last.back);
     },
     retry: () => void run(),
     discard: () => {
       // Their way back would change what was never stored
-      past = past.slice(0, Math.max(0, past.length - waiting.length));
+      past = past.filter(({ of }) => !waiting.includes(of));
       waiting = [];
       state = 'idle';
       problem = null;
