@@ -11,7 +11,7 @@ import { useOwnerPlayRequests } from '../usePlayRequests';
 import { usePlayState, type PlayStateRebase, type PlayStateStore } from '../usePlayState';
 
 const page = await vi.hoisted(async () => (await import('./fakeReact')).fakePage());
-const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, opening: null as Promise<void> | null }));
+const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, opening: null as Promise<void> | null, /** How often removing a request fails */ keeps: 0 }));
 
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...page.hooks }));
 vi.mock('../../../lib/ui/toast', () => ({ showToast: () => undefined }));
@@ -23,7 +23,10 @@ vi.mock('../../../lib/play/requests', async (original) => ({
     await server.opening;
     return server.bodies.get(stored.id) ?? null;
   },
-  deletePlayRequests: async (_character: string, ids: string[]) => void (server.requests = server.requests.filter((item) => !ids.includes(item.id))),
+  deletePlayRequests: async (_character: string, ids: string[]) => {
+    if (ids.length > 0 && server.keeps-- > 0) throw new Error('down');
+    server.requests = server.requests.filter((item) => !ids.includes(item.id));
+  },
 }));
 
 const limits: PlayLimits = { maxHp: 30, conModifier: 2, slots: [4, 2, 0, 0, 0, 0, 0, 0, 0], pact: null, hitDice: [], uses: [], freeCasts: [] };
@@ -93,6 +96,7 @@ beforeEach(() => {
   server.requests = [];
   server.bodies.clear();
   server.opening = null;
+  server.keeps = 0;
   failing = [];
   answerLost = false;
   conflicts = 0;
@@ -122,6 +126,15 @@ describe('what a DM role changed on an open sheet', () => {
     open();
     await wait(3000);
     expect([stored.value.damage, server.requests.length]).toEqual([5, 0]);
+  });
+
+  it('tries again to remove a request that is stored', async () => {
+    server.keeps = 2;
+    dmChanges('a', { damage: 5 });
+    await wait(3000);
+    expect([stored.value.damage, server.requests.length]).toEqual([5, 1]);
+    await wait(6000);
+    expect(server.requests).toEqual([]);
   });
 
   it('leaves alone what the player changes while it is being opened', async () => {

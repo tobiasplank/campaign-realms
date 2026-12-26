@@ -23,6 +23,10 @@ export interface AskedRoll {
   roll: RollAsk;
 }
 
+/** Removing what is stored is tried again after this, then after twice as long, up to the second */
+const REMOVE_AGAIN_MS = 2_000;
+const REMOVE_AGAIN_MAX_MS = 120_000;
+
 export function useOwnerPlayRequests({
   link,
   stateKey,
@@ -118,7 +122,13 @@ export function useOwnerPlayRequests({
   useEffect(() => {
     if (!settled || taken.length === 0 || !link) return;
     setTaken([]);
-    deletePlayRequests(link.characterId, taken).catch((err) => console.error('[play] Removing changes that are stored failed:', err));
+    // One that stays would set its old values again when the sheet is opened next
+    const remove = (wait: number) =>
+      deletePlayRequests(link.characterId, taken).catch((err) => {
+        console.error('[play] Removing changes that are stored failed:', err);
+        if (wait <= REMOVE_AGAIN_MAX_MS) window.setTimeout(() => void remove(wait * 2), wait);
+      });
+    void remove(REMOVE_AGAIN_MS);
   }, [settled, taken, link]);
 
   const dismiss = useCallback(
