@@ -78,7 +78,8 @@
   .realm-fog__panel {
     top: auto;
     right: 0.75rem;
-    bottom: calc(0.75rem + var(--realm-bottom-inset));
+    /* The map ends above the island already */
+    bottom: 0.75rem;
     left: 0.75rem;
     gap: 0.5rem;
     width: auto;

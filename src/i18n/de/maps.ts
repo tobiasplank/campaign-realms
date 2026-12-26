@@ -38,7 +38,7 @@ export const texts: typeof english = {
       selected: "Einige sehen sie",
       gm: "Nur DM-Rollen sehen sie",
       fog: "Mit Nebel",
-      fogTools: "Aufdecken und verdecken",
+      fogTools: "Aufdecken und zudecken",
       fogOn: "Nebel auf die Karte legen",
       openFailed: "Diese Karte konnte nicht geöffnet werden.",
       changeFailed: "Die Änderung konnte nicht gespeichert werden. Versuch es noch einmal.",

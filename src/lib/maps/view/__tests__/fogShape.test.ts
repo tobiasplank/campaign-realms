@@ -19,6 +19,12 @@ describe('fogShape', () => {
     expect(shape.hole.subarray(0, shape.columns).every((value) => value === 0)).toBe(true);
   });
 
+  it('shows hardly anything at the last cell, where its corners would be seen', () => {
+    const area = cells(60, 8, 52);
+    const shape = fogShape(area, edge());
+    for (let along = 8; along < 52; along += 1) expect(at(shape, along, 8)).toBeLessThan(50);
+  });
+
   it.each(['clouds', 'parchment'] as const)('keeps the middle of a narrow way clear (%s)', (look) => {
     const way: FogCells = { columns: 40, rows: 40, open: Uint8Array.from({ length: 1600 }, (_, index) => (index % 40 >= 18 && index % 40 < 22 ? 1 : 0)) };
     const shape = fogShape(way, edge({ look }));

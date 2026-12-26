@@ -291,8 +291,8 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
               />
             </div>
             <section className="realm-fog__panel realm-map-panel" aria-label={t.page.panel} data-map-panel="">
-              <div className="flex items-end gap-2">
-                {choice.length > 0 && (
+              {choice.length > 0 && (
+                <div className="flex items-end gap-2">
                   <SelectField
                     className="min-w-0 flex-1"
                     label={t.tools.for}
@@ -300,11 +300,11 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
                     onChange={setPicked}
                     options={[...(choice.length > 1 ? [{ value: ALL, label: choice.every(({ key }) => key.startsWith('p:')) ? t.tools.everyone : t.tools.everybody }] : []), ...choice.map(({ key, name }) => ({ value: key, label: name }))]}
                   />
-                )}
-                <Button variant="ghost" size="sm" aria-expanded={tools} aria-label={tools ? t.page.closePanel : t.page.openPanel} title={tools ? t.page.closePanel : t.page.openPanel} onClick={() => setTools(!tools)}>
-                  <Icon name={tools ? 'chevron-up' : 'chevron-down'} />
-                </Button>
-              </div>
+                  <Button variant="ghost" size="sm" aria-expanded={tools} aria-label={tools ? t.page.closePanel : t.page.openPanel} title={tools ? t.page.closePanel : t.page.openPanel} onClick={() => setTools(!tools)}>
+                    <Icon name={tools ? 'chevron-up' : 'chevron-down'} />
+                  </Button>
+                </div>
+              )}
               {choice.length === 0 && <Alert tone="info">{t.page.nobody}</Alert>}
               {tools && choice.length > 0 && (
                 <>

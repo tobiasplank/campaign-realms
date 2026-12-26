@@ -126,7 +126,9 @@ export function fogShape({ columns: across, rows: down, open }: FogCells, { look
         return;
       }
       const [column, row] = spot(index);
-      hole[index] = 255 * step(0.3, soft, value + (wave(column, row, 9) + wave(column, row, 4) * 0.6) * soft * 0.7);
+      const drift = step(0.3, soft, value + (wave(column, row, 9) + wave(column, row, 4) * 0.6) * soft * 0.7);
+      // Also where the clouds drift outwards nothing shows at the last cell, or its corners would
+      hole[index] = 255 * Math.min(drift, step(0, Math.max(2, soft * 0.8), value));
     });
     return { columns, rows, hole, rim: null, shadow: null };
   }
