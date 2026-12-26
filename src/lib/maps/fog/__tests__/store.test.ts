@@ -1,0 +1,315 @@
+/** Storing fogs in the browser: the server, the uploads and the worker are replaced here */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CampaignKeys } from '../../../campaign/keys';
+import type { Identity } from '../../../crypto/identity';
+import type { MapPayload } from '../../map';
+import type { MakeInput } from '../make';
+import type { SealedFog } from '../wire';
+
+const id = (value: number) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
+const path = (value: number) => `${id(90)}/${id(value)}.bin`;
+const key = (value: number) => Buffer.alloc(32, value).toString('base64');
+
+interface Head {
+  visibility: string;
+  payload: { v: 1; keys: string[] };
+  holders: string[];
+}
+const server = vi.hoisted(() => ({
+  files: new Map<string, Uint8Array>(),
+  heads: new Map<string, Head>(),
+  fogs: new Map<string, { group: string; revision: number; iv: string; ciphertext: string }>(),
+  views: new Map<string, { iv: string; ciphertext: string; files: string[] }>(),
+  takenBack: [] as string[],
+  saved: [] as { payload: unknown; visibility: string }[],
+  lifted: [] as unknown[],
+  loads: [] as string[],
+  members: [] as string[],
+  next: 1000,
+  refuse: null as Error | null,
+}));
+
+vi.mock('../../../api/request', () => ({
+  apiFetch: async (address: string) => {
+    const name = address.split('/campaign-maps/')[1];
+    server.loads.push(name);
+    const bytes = server.files.get(name);
+    return new Response(bytes ? new Uint8Array(bytes) : null, { status: bytes ? 200 : 404 });
+  },
+}));
+vi.mock('../../client', () => ({ deleteMapFiles: async (_: string, paths: string[]) => void server.takenBack.push(...paths) }));
+vi.mock('../../upload', () => ({
+  sendPatiently: async (_: unknown, bytes: Uint8Array) => {
+    const name = path((server.next += 1));
+    server.files.set(name, bytes);
+    return name;
+  },
+}));
+vi.mock('../makeBeside', async () => {
+  const [{ makeFiles }, { codec }] = [await import('../make'), await import('./pixels')];
+  return { makeFilesBeside: (input: MakeInput) => makeFiles(input, codec) };
+});
+vi.mock('../client', async (original) => {
+  const actual = await original<typeof import('../client')>();
+  return {
+    ...actual,
+    fetchFogs: async () => [...server.fogs].map(([view, fog]) => ({ view, ...fog })),
+    fetchFogGroups: async () => [...server.fogs].map(([view, { group }]) => ({ view, map: 'm', group })),
+    fetchViewList: async () => [...server.views.keys()].map((view) => ({ id: view, revision: 1 })),
+    sendFogs: async (_: string, __: string, groups: readonly SealedFog[]) => {
+      if (server.refuse) throw server.refuse;
+      if (groups.some(({ view, revision }) => (server.fogs.get(view)?.revision ?? 0) + 1 !== revision)) throw new actual.FogRequestError(409, '');
+      for (const { view, group, revision, iv, ciphertext, seen } of groups) {
+        server.fogs.set(view, { group: group ?? server.fogs.get(view)?.group ?? '', revision, iv, ciphertext });
+        if (seen && 'iv' in seen) server.views.set(view, seen);
+        else if (seen) server.views.delete(view);
+      }
+    },
+    sendLift: async (_: string, lift: unknown) => void server.lifted.push(lift),
+  };
+});
+vi.mock('../../../wiki/store', async (original) => ({
+  ...(await original<object>()),
+  fetchWikiRecipients: async () => ({}),
+  audiencePlan: (_: string, __: unknown, record: { holders: string[]; visibility: string } | null) => ({
+    visibility: server.members.length > 0 ? 'selected' : 'gm',
+    recipients: server.members.map((userId) => ({ userId })),
+    stale: record?.visibility === 'gm' ? server.members.length > 0 : [...(record?.holders ?? [])].sort().join() !== [...server.members].sort().join(),
+  }),
+}));
+vi.mock('../../../campaignContent/client', async (original) => {
+  const handleOf = (view: string, { visibility, holders }: Head) => ({ id: view, visibility, holders });
+  const save = async (_: unknown, input: { kind: string; visibility: string; payload: Head['payload']; previous?: { id: string }; recipients?: { userId: string }[] }) => {
+    server.saved.push({ payload: input.payload, visibility: input.visibility });
+    if (input.kind !== 'map_view') return {};
+    const view = input.previous?.id ?? id((server.next += 1));
+    const head = { visibility: input.visibility, payload: input.payload, holders: (input.recipients ?? []).map(({ userId }) => userId) };
+    server.heads.set(view, head);
+    return handleOf(view, head);
+  };
+  return {
+    ...(await original<object>()),
+    fetchCampaignContent: async () => [...server.heads].map(([view, head]) => ({ id: view, ...head })),
+    openCampaignContent: async (_: unknown, record: Head & { id: string }) => ({ ok: true, value: { payload: record.payload }, handle: handleOf(record.id, record) }),
+    saveCampaignContent: save,
+    sealCampaignContent: async (_: unknown, input: unknown) => ({ body: input, handle: {} }),
+    deleteCampaignContent: async (_: string, view: string) => void server.heads.delete(view),
+  };
+});
+
+const { FogRequestError } = await import('../client');
+const { changeFog, isFogConflict, isFogged, liftFog, loadGroupFogs, reconcileViewAudiences, storeFogs, switchFogOn } = await import('../store');
+const { coveredMask, withShape } = await import('../mask');
+const { openView } = await import('../seal');
+const { lockTile, openTile, tileKey } = await import('../../tileKeys');
+const { packPlan, tileName } = await import('../../tiles');
+const { pixelAt, pixelsOf, plain, tileOf } = await import('./pixels');
+
+const access = { campaignId: id(80), keys: {} as CampaignKeys, identity: {} as Identity };
+const size = { width: 1536, height: 1024 };
+const shift = { x: 5, y: 9 };
+const box = (x: number, y: number, right: number, bottom: number) => ({ kind: 'box', from: { x, y }, to: { x: right, y: bottom } }) as const;
+const places = [{ id: id(1), nodeId: id(11), x: 100, y: 100 }, { id: id(2), nodeId: id(12), x: 1400, y: 900 }];
+
+/** The locked tiles of the map, file by file */
+const picture = await Promise.all(packPlan(size).map((tiles) => Promise.all(tiles.map(async (tile) => lockTile(await tileKey(new Uint8Array(32).fill(1), tile), tile, plain(tileOf(10 * (1 + tile.x + 3 * tile.y))))))));
+
+async function foggedMap(more: Partial<MapPayload> = {}) {
+  const files = picture.map((locked, index) => {
+    server.files.set(path(100 + index), new Uint8Array(Buffer.concat(locked)));
+    return { path: path(100 + index), lengths: locked.map(({ length }) => length) };
+  });
+  const payload = { v: 1, title: 'Smugglers’ cellar', folder: '', placeId: null, picture: { ...size, key: key(1), files }, grid: null, cell: null, north: 0, links: [], places, fog: { key: key(5), shift, look: 'clouds' }, ...more };
+  const open = { id: id(70), map: { payload, handle: { id: id(70), visibility: 'gm' }, rekeyRequired: false } } as unknown as Parameters<typeof liftFog>[1];
+  if (!isFogged(open)) throw new Error('no fog');
+  return open;
+}
+type Map = Awaited<ReturnType<typeof foggedMap>>;
+
+/** Everything a player of the group can make of what the server gives them */
+async function asPlayer(view: string) {
+  const [state, head] = [server.views.get(view), server.heads.get(view)];
+  const payload = state && head && (await openView(head.payload.keys, access.campaignId, view, state));
+  if (!payload || !head) return null;
+  const tiles: Record<string, ReturnType<typeof pixelsOf>> = {};
+  for (const file of payload.files) {
+    let at = 0;
+    for (const { length, ...tile } of file.tiles) {
+      const picture = await openTile(await tileKey(Buffer.from(head.payload.keys[file.key], 'base64'), tile), tile, server.files.get(file.path)?.slice(at, at + length) ?? new Uint8Array());
+      if (!picture) throw new Error('locked');
+      tiles[tileName(tile)] = pixelsOf(picture);
+      at += length;
+    }
+  }
+  return { payload, tiles };
+}
+const at = (x: number, y: number) => tileName({ level: 0, x: x + shift.x, y: y + shift.y });
+/** Steps until players have all of it */
+async function storeAll(map: Map, group: string, wanted: ReturnType<typeof coveredMask>) {
+  let [before] = (await loadGroupFogs(access, map)).fogs.filter((fog) => fog.group === group);
+  do [before] = await storeFogs(access, map, [{ group, before: before ?? null, wanted }]);
+  while (before.behind);
+  return before;
+}
+
+describe('fog in the browser of a DM', () => {
+  beforeEach(() => {
+    for (const map of [server.files, server.heads, server.fogs, server.views]) map.clear();
+    Object.assign(server, { takenBack: [], saved: [], lifted: [], loads: [], members: [], refuse: null });
+  });
+
+  it('gives a group what was uncovered: pixels, places and the title of the map', async () => {
+    const map = await foggedMap();
+    const fog = await storeAll(map, 'p:x', withShape(coveredMask(size), box(0, 0, 400, 400), true));
+    const seen = await asPlayer(fog.view);
+    expect(Object.keys(seen?.tiles ?? {})).toEqual([at(0, 0)]);
+    expect(pixelAt(seen?.tiles[at(0, 0)] ?? tileOf(0), 200, 200)).toEqual([10, 100, 200, 255]);
+    expect(pixelAt(seen?.tiles[at(0, 0)] ?? tileOf(0), 450, 200)).toEqual([0, 0, 0, 0]);
+    expect(seen?.payload).toMatchObject({ title: 'Smugglers’ cellar', look: 'clouds', places: [{ id: id(1) }] });
+    expect(seen?.payload.places).toHaveLength(1);
+    // The head stays with DM roles until its players get it
+    expect(server.heads.get(fog.view)?.visibility).toBe('gm');
+  });
+
+  it('shows the title made for players instead of the map’s', async () => {
+    const map = await foggedMap({ fog: { key: key(5), shift, title: 'A cellar', look: 'parchment' } });
+    const fog = await storeAll(map, 'p:x', withShape(coveredMask(size), { kind: 'all' }, true));
+    const text = JSON.stringify((await asPlayer(fog.view))?.payload);
+    expect(text).toContain('A cellar');
+    expect(text).not.toContain('Smugglers');
+  });
+
+  it('takes the file of a tile out of force when a part is covered again', async () => {
+    const map = await foggedMap();
+    const first = await storeAll(map, 'p:x', withShape(coveredMask(size), box(0, 0, 1000, 400), true));
+    const old = server.views.get(first.view)?.files ?? [];
+    await storeAll(map, 'p:x', withShape(coveredMask(size), box(0, 0, 400, 400), true));
+    const seen = await asPlayer(first.view);
+    expect(Object.keys(seen?.tiles ?? {})).toEqual([at(0, 0)]);
+    expect(server.views.get(first.view)?.files.some((file) => old.includes(file))).toBe(false);
+  });
+
+  it('leaves nothing for players when all is covered again', async () => {
+    const map = await foggedMap();
+    const fog = await storeAll(map, 'p:x', withShape(coveredMask(size), box(0, 0, 400, 400), true));
+    await storeAll(map, 'p:x', coveredMask(size));
+    expect(server.views.has(fog.view)).toBe(false);
+  });
+
+  it('stores a stroke too thin to show without telling players', async () => {
+    const map = await foggedMap();
+    await storeAll(map, 'p:x', withShape(coveredMask(size), { kind: 'brush', points: [{ x: 700, y: 700 }], radius: 10 }, true));
+    expect([server.fogs.size, server.views.size]).toEqual([1, 0]);
+  });
+
+  it('comes back when the page is opened again, and says which fog it can’t open', async () => {
+    const map = await foggedMap();
+    const wanted = withShape(coveredMask(size), box(0, 0, 400, 400), true);
+    const fog = await storeAll(map, 'p:x', wanted);
+    server.fogs.set(id(60), { group: 'c:y', revision: 1, iv: Buffer.alloc(12).toString('base64'), ciphertext: Buffer.alloc(1024).toString('base64') });
+    const { fogs, locked } = await loadGroupFogs(access, map);
+    expect(fogs).toMatchObject([{ view: fog.view, group: 'p:x', revision: fog.revision, behind: false }]);
+    expect(fogs[0].wanted).toEqual(wanted);
+    expect(fogs[0].fog).toEqual(fog.fog);
+    expect(locked).toEqual(['c:y']);
+  });
+
+  it('makes the view anew for a new picture, and from the old keys’ files nothing', async () => {
+    const map = await foggedMap();
+    const wanted = withShape(coveredMask(size), box(0, 0, 400, 400), true);
+    const fog = await storeAll(map, 'p:x', wanted);
+    const old = server.views.get(fog.view)?.files ?? [];
+    const { payload } = map.map;
+    const renamed = payload.picture.files.map(({ path: name, lengths }, index) => {
+      server.files.set(path(200 + index), server.files.get(name) ?? new Uint8Array());
+      return { path: path(200 + index), lengths };
+    });
+    const next = await foggedMap({ picture: { ...payload.picture, files: renamed } });
+    const [loaded] = (await loadGroupFogs(access, next)).fogs;
+    expect(loaded.behind).toBe(true);
+    const [made] = await storeFogs(access, next, [{ group: 'p:x', before: loaded, wanted }]);
+    expect(made.behind).toBe(false);
+    expect(server.views.get(fog.view)?.files.some((file) => old.includes(file))).toBe(false);
+  });
+
+  it('takes files and new heads back when the server refuses', async () => {
+    const map = await foggedMap();
+    server.refuse = new FogRequestError(409, '');
+    const change = { group: 'p:x', before: null, wanted: withShape(coveredMask(size), box(0, 0, 400, 400), true) };
+    const err: unknown = await storeFogs(access, map, [change]).catch((failure: unknown) => failure);
+    expect(isFogConflict(err)).toBe(true);
+    expect([server.takenBack.length, server.heads.size]).toEqual([1, 0]);
+    // Without a clear answer the save may stand, and with it its head
+    server.refuse = new FogRequestError(502, '');
+    await expect(storeFogs(access, map, [change])).rejects.toThrow();
+    expect(server.heads.size).toBe(1);
+  });
+
+  it('tells players a new title without making pictures', async () => {
+    const map = await foggedMap();
+    const before = await storeAll(map, 'p:x', withShape(coveredMask(size), box(0, 0, 400, 400), true));
+    const files = server.files.size;
+    const next = await foggedMap({ title: 'Old cellar' });
+    await storeFogs(access, next, [{ group: 'p:x', before, wanted: before.wanted, told: true }]);
+    expect((await asPlayer(before.view))?.payload.title).toBe('Old cellar');
+    expect(server.files.size).toBe(files);
+  });
+});
+
+describe('who gets the keys of a view', () => {
+  beforeEach(() => {
+    for (const map of [server.files, server.heads, server.fogs, server.views]) map.clear();
+    Object.assign(server, { takenBack: [], saved: [], members: ['anna', 'ben'], refuse: null });
+  });
+
+  it('are the players of the group once something was uncovered', async () => {
+    const map = await foggedMap();
+    const thin = await storeAll(map, 'p:x', withShape(coveredMask(size), { kind: 'brush', points: [{ x: 700, y: 700 }], radius: 10 }, true));
+    await reconcileViewAudiences(access);
+    expect(server.heads.get(thin.view)?.visibility).toBe('gm');
+    await storeAll(map, 'p:x', withShape(coveredMask(size), box(0, 0, 400, 400), true));
+    await reconcileViewAudiences(access);
+    expect(server.heads.get(thin.view)).toMatchObject({ visibility: 'selected', holders: ['anna', 'ben'] });
+    server.saved = [];
+    await reconcileViewAudiences(access);
+    expect(server.saved).toEqual([]);
+  });
+
+  it('get a new key only when somebody left, and the next pictures use it', async () => {
+    const map = await foggedMap();
+    const { view } = await storeAll(map, 'p:x', withShape(coveredMask(size), box(0, 0, 400, 400), true));
+    await reconcileViewAudiences(access);
+    server.members = ['anna', 'ben', 'cleo'];
+    await reconcileViewAudiences(access);
+    expect(server.heads.get(view)?.payload.keys).toHaveLength(1);
+    server.members = ['anna'];
+    await reconcileViewAudiences(access);
+    expect(server.heads.get(view)?.payload.keys).toHaveLength(2);
+    await storeAll(map, 'p:x', withShape(coveredMask(size), box(0, 0, 1000, 400), true));
+    const seen = await asPlayer(view);
+    expect(Object.keys(seen?.tiles ?? {}).sort()).toEqual([at(0, 0), at(1, 0)].sort());
+    expect(seen?.payload.files.some((file) => file.key === 1)).toBe(true);
+  });
+});
+
+describe('the fog of a map', () => {
+  beforeEach(() => void Object.assign(server, { saved: [], lifted: [] }));
+
+  it('takes the audience away with switching on, and gives one back with lifting', async () => {
+    const { fog, ...plainMap } = (await foggedMap()).map.payload;
+    const open = { ...(await foggedMap()), map: { payload: { ...plainMap, audience: 'p:x' }, handle: { id: id(70), visibility: 'selected' }, rekeyRequired: false } } as unknown as Parameters<typeof switchFogOn>[1];
+    await switchFogOn(access, open, { title: '', look: 'clouds' });
+    const [{ payload, visibility }] = server.saved as { payload: MapPayload; visibility: string }[];
+    expect([visibility, payload.audience, payload.fog?.look, payload.fog?.title]).toEqual(['gm', undefined, 'clouds', undefined]);
+    expect(payload.fog?.key).not.toBe(fog.key);
+    await liftFog(access, await foggedMap(), { shownTo: 'party' });
+    expect(server.lifted).toMatchObject([{ mapId: id(70), content: { visibility: 'party', rekey: true } }]);
+    expect(JSON.stringify(server.lifted)).not.toContain(key(5));
+  });
+
+  it('keeps its key and shift when title or look change', async () => {
+    const map = await foggedMap();
+    await changeFog(access, map, { title: 'A cellar', look: 'parchment' });
+    expect(server.saved).toMatchObject([{ visibility: 'gm', payload: { fog: { key: key(5), shift, title: 'A cellar', look: 'parchment' } } }]);
+  });
+});
