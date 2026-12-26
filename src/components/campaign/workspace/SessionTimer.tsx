@@ -14,10 +14,9 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
-import { showToast } from '../../../lib/ui/toast';
+import { showFailure, showToast } from '../../../lib/ui/toast';
 import { remainingParts, timerState, type RunningSession } from '../../../lib/campaign/sessionTimer';
 import { fetchRunningSession, postSessionAction } from '../../../lib/campaign/sessionsClient';
-import { errorTone, shownMessage } from '../../../lib/ui/serverMessage';
 import { OPEN_SESSION_END_EVENT } from '../../../lib/ui/campaignEvents';
 import '../../../styles/campaign.css';
 
@@ -98,7 +97,7 @@ export default function SessionTimer({ lang, campaignId, isDm, initial }: Sessio
       await reload();
     } catch (err) {
       console.error('[sessions] Changing the session failed:', err);
-      showToast(shownMessage(err, t.networkError), errorTone(err));
+      showFailure(err, t.networkError);
     } finally {
       setBusy(false);
     }

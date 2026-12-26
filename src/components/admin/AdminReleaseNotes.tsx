@@ -43,8 +43,8 @@ import {
 } from '../../lib/releases/notes';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
-import { errorTone, ServerMessageError, shownMessage } from '../../lib/ui/serverMessage';
-import { showToast } from '../../lib/ui/toast';
+import { ServerMessageError } from '../../lib/ui/serverMessage';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import { versionLabel } from '../../lib/versions/display';
 
 type Labels = ReturnType<typeof getTranslations>['versions']['notes'];
@@ -223,7 +223,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
       onStored(answer.note);
     } catch (err) {
       console.error('[admin-releases] Saving a note failed:', err);
-      showToast(shownMessage(err, t.errors.saveFailed), errorTone(err));
+      showFailure(err, t.errors.saveFailed);
     } finally {
       setBusy(null);
     }
@@ -294,7 +294,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
       setCut(null);
     } catch (err) {
       console.error('[admin-releases] Uploading a screenshot failed:', err);
-      showToast(shownMessage(err, t.errors.uploadFailed), errorTone(err));
+      showFailure(err, t.errors.uploadFailed);
     } finally {
       setBusy(null);
     }
@@ -309,7 +309,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
       onRemoved(note.id, answer.note);
     } catch (err) {
       console.error('[admin-releases] Removing a note failed:', err);
-      showToast(shownMessage(err, t.errors.saveFailed), errorTone(err));
+      showFailure(err, t.errors.saveFailed);
       setBusy(null);
     }
   };

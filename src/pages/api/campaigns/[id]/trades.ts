@@ -25,7 +25,7 @@ import { characterRequest, errorResponse, UUID } from '../../../../lib/character
 import { characterEntryJson, isCharacterEntry } from '../../../../lib/campaign/inventoryEntryCheck';
 import type { CharacterEntryWrite } from '../../../../lib/campaign/inventoryWire';
 import type { StoredTrade } from '../../../../lib/campaign/tradeWire';
-import { errorCode } from '../../../../lib/api/errors';
+import { errorCode, logApiError } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 import { hasOnly, isObject } from '../../../../lib/validate';
 
@@ -43,7 +43,10 @@ function rpcError(error: { code?: string; message: string; details?: string }, l
   if (limit) return limit;
   const paper = PAPER_ERRORS[error.details ?? ''];
   if (paper) return json({ success: false, error: translate(locale, `documents.trade.errors.${paper}`), code: error.details }, 409);
-  if (error.code === '42501') return errorResponse('forbidden', 403, locale);
+  if (error.code === '42501') {
+    logApiError('trades', 'Refused by the database', error);
+    return errorResponse('forbidden', 403, locale);
+  }
   if (error.code === '40001') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);
   if (error.code === 'P0002' || error.code === '23503') return errorResponse('notFound', 404, locale);

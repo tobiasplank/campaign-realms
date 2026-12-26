@@ -11,8 +11,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/crowns';
 import { CROWN_TERMS, setDeputy } from '../../../lib/campaign/crowns';
 import { formatMessage } from '../../../lib/ui/format';
-import { errorTone, shownMessage } from '../../../lib/ui/serverMessage';
-import { queueToast, showToast } from '../../../lib/ui/toast';
+import { queueToast, showFailure, showToast } from '../../../lib/ui/toast';
 import { PassCrownDialog, SilverCrownDialog, type CrownPerson } from '../crowns/CrownDialogs';
 import { CrownMark } from '../crowns/CrownTag';
 
@@ -54,7 +53,7 @@ export default function StepCrowns({ campaignId, userId, crowns, dictionary, onP
       setDeputyId(null);
       showToast(c.silver.takenBack);
     } catch (err) {
-      showToast(shownMessage(err, c.errors.failed), errorTone(err));
+      showFailure(err, c.errors.failed);
     } finally {
       setBusy(false);
     }

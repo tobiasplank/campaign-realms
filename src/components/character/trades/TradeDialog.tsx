@@ -27,11 +27,10 @@ import { isEmptyOffer, lineKey, withItemCount, type ItemFilter } from '../../../
 import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 import { EMPTY_LINE } from '../../../lib/campaign/trades';
 import { formatMessage } from '../../../lib/ui/format';
-import { showToast } from '../../../lib/ui/toast';
+import { showFailure, showToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView, Negotiation } from '../useInventoryLedger';
 import { SheetPapersContext } from '../../documents/SheetPapers';
 import type { PaperDraft } from '../../../lib/campaign/tradePapers';
-import { errorTone, shownMessage } from '../../../lib/ui/serverMessage';
 import OfferPicker from './OfferPicker';
 import PaperLine from './PaperLine';
 import '../../../styles/sheet.css';
@@ -310,7 +309,8 @@ function OfferStep({
       onDone();
     } catch (err) {
       console.error('[trades] Sending failed:', err);
-      showToast(isTooLarge(err) ? t.tooLarge : shownMessage(err, t.failed), isTooLarge(err) ? 'warning' : errorTone(err));
+      if (isTooLarge(err)) showToast(t.tooLarge, 'warning');
+      else showFailure(err, t.failed);
     } finally {
       setBusy(false);
     }
@@ -410,7 +410,8 @@ function NegotiationTable({
       if (done) showToast(done);
     } catch (err) {
       console.error('[trades] Negotiation step failed:', err);
-      showToast(isTooLarge(err) ? t.tooLarge : shownMessage(err, t.failed), isTooLarge(err) ? 'warning' : errorTone(err));
+      if (isTooLarge(err)) showToast(t.tooLarge, 'warning');
+      else showFailure(err, t.failed);
     } finally {
       setBusy(null);
     }

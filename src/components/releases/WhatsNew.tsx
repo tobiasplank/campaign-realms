@@ -12,8 +12,8 @@ import '../../i18n/parts/base';
 import { fetchWire } from '../../lib/api/client';
 import { looseObject } from '../../lib/api/wire';
 import { WHATS_NEW_OPEN_EVENT, WHATS_NEW_SEEN_EVENT, releaseDialogWire } from '../../lib/releases/wire';
-import { errorTone, ServerMessageError, shownMessage } from '../../lib/ui/serverMessage';
-import { showToast } from '../../lib/ui/toast';
+import { ServerMessageError } from '../../lib/ui/serverMessage';
+import { showFailure } from '../../lib/ui/toast';
 
 const WhatsNewDialog = later(() => import('./WhatsNewDialog'), {
   // Closing it stores the notes as seen, which nobody has read; the next opening tries again (`opened`)
@@ -51,7 +51,7 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
         window.dispatchEvent(new CustomEvent(WHATS_NEW_SEEN_EVENT));
       } catch (err) {
         console.error('[releases] Storing seen notes failed:', err);
-        showToast(shownMessage(err, t.saveFailed), errorTone(err));
+        showFailure(err, t.saveFailed);
       }
     },
     [t],
@@ -70,7 +70,7 @@ export default function WhatsNew({ lang, autoOpen, pending }: Props) {
         setOpened((count) => count + 1);
       } catch (err) {
         console.error('[releases] Loading notes failed:', err);
-        if (view === 'recent') showToast(shownMessage(err, t.loadFailed), errorTone(err));
+        if (view === 'recent') showFailure(err, t.loadFailed);
       }
     },
     [storeSeen, t],

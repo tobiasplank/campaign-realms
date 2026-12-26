@@ -14,7 +14,6 @@ import ConfirmButton from '../base/ConfirmButton';
 import { useConfirmation } from '../base/ConfirmBar';
 import { deleteSession } from '../../lib/campaign/sessionsClient';
 import { isDayOnly } from '../../lib/campaign/sessionTimer';
-import { errorTone, shownMessage } from '../../lib/ui/serverMessage';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
@@ -57,7 +56,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { dayBreaks } from '../../lib/ui/dayDividers';
 import OrnamentRule from '../base/OrnamentRule';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import '../../styles/writing.css';
 import {
   JOURNAL_LIMITS,
@@ -324,7 +323,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       await reload();
     } catch (err) {
       console.error('[journal] Deleting a session failed:', err);
-      showToast(shownMessage(err, t.deleteFailed), errorTone(err));
+      showFailure(err, t.deleteFailed);
     }
   };
 

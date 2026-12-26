@@ -5,12 +5,13 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import { CharacterApiError, setCharacterReserve } from '../../lib/characters/client';
-import { errorTone } from '../../lib/ui/serverMessage';
-import { showToast, showUndoToast } from '../../lib/ui/toast';
+import { showFailure, showUndoToast } from '../../lib/ui/toast';
 
 type Labels = TranslationDictionary['characters']['handover'];
 
-export const handoverError = (err: unknown, fallback: string) => (err instanceof CharacterApiError && err.status !== 500 && err.status !== 422 ? err.message : fallback);
+/** The server's own words; 500 and 422 come from the browser and say nothing to a member */
+const isHandoverRefusal = (err: unknown): err is CharacterApiError => err instanceof CharacterApiError && err.status !== 500 && err.status !== 422;
+export const handoverError = (err: unknown, fallback: string) => (isHandoverRefusal(err) ? err.message : fallback);
 
 /**
  * Parks a character in reserve or takes it out again; the toast takes it
@@ -27,11 +28,11 @@ export async function changeReserve(characterId: string, campaignId: string, res
         onDone();
       } catch (err) {
         console.error('[characters] Taking back the reserve change failed:', err);
-        showToast(handoverError(err, labels.reserveFailed), errorTone(err));
+        showFailure(err, labels.reserveFailed, isHandoverRefusal(err));
       }
     });
   } catch (err) {
     console.error('[characters] Changing the reserve failed:', err);
-    showToast(handoverError(err, labels.reserveFailed), errorTone(err));
+    showFailure(err, labels.reserveFailed, isHandoverRefusal(err));
   }
 }

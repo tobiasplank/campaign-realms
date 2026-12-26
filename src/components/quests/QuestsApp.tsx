@@ -65,8 +65,7 @@ import { deleteBoard, loadPlaces, type OpenBoard, type Places } from '../../lib/
 import { loadShops, type OpenShop } from '../../lib/shops';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
-import { errorTone } from '../../lib/ui/serverMessage';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import '../../styles/writing.css';
 import {
   MAIN_CATEGORY,
@@ -424,7 +423,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       select(id);
     } catch (err) {
       console.error('[quests] Saving the quest failed:', err);
-      showToast(err instanceof ContentRequestError && err.message ? err.message : t.saveFailed, errorTone(err));
+      showFailure(err, t.saveFailed, err instanceof ContentRequestError);
     } finally {
       setBusy(false);
     }

@@ -8,7 +8,7 @@ import { isObject } from '../validate';
 export class ServerMessageError extends Error {
   constructor(
     message: string,
-    /** Of the answer, for `errorTone` */
+    /** Of the answer, for `failureOf` */
     readonly status?: number,
   ) {
     super(message);
@@ -31,9 +31,13 @@ const EXPECTED: readonly number[] = [403, 409, 413, 429];
 export const statusTone = (status: number): 'warning' | 'danger' => (EXPECTED.includes(status) ? 'warning' : 'danger');
 
 /**
- * How to show the server's text for a caught error: only a failure nobody
- * expects is red and offers "Report bug" (Toaster.astro). For places that show
- * that text; a text of their own about a known refusal is a plain 'warning'.
+ * What a view says about a caught error, text and tone together: the server's
+ * text, a warning when it is a refusal the member can act on, otherwise the
+ * dictionary `fallback`, always red with "Report bug" (Toaster.astro). `shown`
+ * says whether the error's own text is meant for members; views that know
+ * another class with a text of the server pass it.
  */
-export const errorTone = (err: unknown): 'warning' | 'danger' =>
-  err instanceof Error && err.message && 'status' in err && typeof err.status === 'number' ? statusTone(err.status) : 'danger';
+export function failureOf(err: unknown, fallback: string, shown = err instanceof ServerMessageError): { text: string; tone: 'warning' | 'danger' } {
+  if (!shown || !(err instanceof Error) || !err.message) return { text: fallback, tone: 'danger' };
+  return { text: err.message, tone: 'status' in err && typeof err.status === 'number' ? statusTone(err.status) : 'danger' };
+}
