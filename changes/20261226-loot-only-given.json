@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Offer only giving when the hand-out was opened from a shop, a quest's rewards or a fight's loot"
+}

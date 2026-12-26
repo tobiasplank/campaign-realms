@@ -556,7 +556,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         : [],
     );
   const storageHeld: Holdings | null = leaderPartyId ? holdingsOf(context.entries, partyHolder(leaderPartyId), book, undefined, context.conditions) : null;
-  const direction = leaderPartyId ? 'give' : data.direction;
+  // Loot is only handed out; the Dungeon Master takes things away in a distribution of its own
+  const direction = leaderPartyId || loot ? 'give' : data.direction;
   const sign = direction === 'give' ? 1 : -1;
 
   const hasMembers = (partyId: string) => membersOf(partyId, parties.memberships).size > 0;
@@ -674,7 +675,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         <WizardStepHeader title={t.steps.recipients} description={t.recipientsIntro} />
         {loot?.result === 'defeat' && <Alert tone="info">{t.afterDefeat}</Alert>}
         {(loot?.trinkets?.length ?? 0) > 0 && <Alert tone="info">{t.trinketFound}</Alert>}
-        {!leaderPartyId && (
+        {!leaderPartyId && !loot && (
           <div className="space-y-2">
             <p className="text-sm font-semibold text-fg">{t.direction}</p>
             <SegmentedControl
