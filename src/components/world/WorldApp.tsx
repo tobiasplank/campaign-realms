@@ -35,6 +35,7 @@ import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import { formatMessage } from '../../lib/ui/format';
 import { scrollBehavior } from '../../lib/ui/motion';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import { showToast } from '../../lib/ui/toast';
 import { loadWiki } from '../../lib/wiki/store';
 import { loadQuests, questBoard, type OpenQuest } from '../../lib/quests';
@@ -179,6 +180,10 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const importPlan = useMemo(() => (props.isDm && graph && wiki ? planWikiImport(props.campaignId, wiki, graph) : []), [props.isDm, graph, wiki, props.campaignId]);
   const node = selected && graph ? graph.byId.get(selected) ?? null : null;
   const folders = useFolders(tree, graph, kind, selected);
+
+  // On its way before the first entry is chosen: the page scrolls to one that is there
+  const anyEntry = !!graph && graph.nodes.length > 0;
+  useEffect(() => (anyEntry ? whenIdle(WorldEntry.preload) : undefined), [anyEntry]);
 
   // Whoever chose an entry sees its top; on narrow screens it takes the place of the list and gives it back
   const list = useRef<HTMLElement>(null);
