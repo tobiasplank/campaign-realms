@@ -1,0 +1,87 @@
+/**
+ * Drawings in the browser (plan 20261224_plan_map_drawing.md, section 3):
+ * the campaign's drawings, and the pieces of one, sealed and opened here.
+ * DM roles only; the server checks.
+ */
+import { fetchWire } from '../../api/client';
+import { arr, looseObject, narrowed, nullable, obj, str } from '../../api/wire';
+import type { DrawingEntry } from './merge';
+import { unpackPiece } from './pieces';
+import { openPiece, sealPiece } from './seal';
+import type { StampedSettings } from './settings';
+import { knownText, parseSealedPiece, type DrawingAction, type SealedPiece } from './wire';
+
+export class DrawingRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** A stored piece doesn't open or is older than one seen before; writing on would lose what stands in it */
+export class DrawingDamagedError extends Error {
+  constructor() {
+    super('drawing damaged');
+    this.name = 'DrawingDamagedError';
+  }
+}
+
+export interface LoadedPiece {
+  slot: number;
+  revision: number;
+  /** Packed bytes, for `roomLeft` */
+  size: number;
+  entries: DrawingEntry[];
+  settings: StampedSettings | null;
+}
+
+export interface ReadyPiece {
+  slot: number;
+  revision: number;
+  content: Uint8Array;
+}
+
+/** Where the pieces of one open drawing come from and go to */
+export interface PieceStore {
+  /** Pieces whose revision is another one than the known */
+  load: (known: ReadonlyMap<number, number>) => Promise<LoadedPiece[]>;
+  /** All of them or none */
+  save: (pieces: readonly ReadyPiece[]) => Promise<void>;
+}
+
+const toError = (status: number, message: string | undefined) => new DrawingRequestError(status, message ?? '');
+const urlOf = (campaignId: string) => `/api/campaigns/${campaignId}/map-drawings`;
+const send = (campaignId: string, method: 'PUT' | 'POST', body: object) => fetchWire(urlOf(campaignId), { method, body: JSON.stringify(body) }, looseObject({}), toError, { requireSuccess: true });
+
+const parseList = looseObject({ drawings: arr(obj({ id: str, mapId: nullable(str) })) });
+const parsePieces = looseObject({ pieces: arr(narrowed(parseSealedPiece)) });
+
+/** Every drawing of the campaign with the finished map it made */
+export const fetchDrawings = async (campaignId: string): Promise<{ id: string; mapId: string | null }[]> => (await fetchWire(urlOf(campaignId), undefined, parseList, toError, { requireSuccess: true })).drawings;
+
+/** Names the finished map, or keeps the stored state as one to go back to */
+export const sendDrawingAction = async (campaignId: string, action: DrawingAction): Promise<void> => void (await send(campaignId, 'POST', action));
+
+/** `key` from the drawing's head */
+export function pieceStore(campaignId: string, drawingId: string, key: string): PieceStore {
+  const at = (slot: number, revision: number) => ({ campaignId, drawingId, slot, revision });
+  const open = async (piece: SealedPiece): Promise<LoadedPiece> => {
+    const content = await openPiece(key, at(piece.slot, piece.revision), piece);
+    const payload = content && (await unpackPiece(content));
+    if (!payload) throw new DrawingDamagedError();
+    return { slot: piece.slot, revision: piece.revision, size: content.length, entries: payload.entries, settings: payload.settings ?? null };
+  };
+  return {
+    load: async (known) => {
+      const query = new URLSearchParams({ drawing: drawingId, known: knownText(known) });
+      const { pieces } = await fetchWire(`${urlOf(campaignId)}?${query}`, undefined, parsePieces, toError, { requireSuccess: true });
+      return Promise.all(pieces.map(open));
+    },
+    save: async (pieces) => {
+      const sealed = await Promise.all(pieces.map(async ({ slot, revision, content }): Promise<SealedPiece> => ({ slot, revision, ...(await sealPiece(key, at(slot, revision), content)) })));
+      await send(campaignId, 'PUT', { drawingId, pieces: sealed });
+    },
+  };
+}

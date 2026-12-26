@@ -1115,6 +1115,138 @@ export type Database = {
           },
         ]
       }
+      campaign_map_copies: {
+        Row: {
+          campaign_id: string
+          ciphertext: string
+          copied_at: string
+          copied_by: string | null
+          copy_id: string
+          drawing_id: string
+          iv: string
+          revision: number
+          slot: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          ciphertext: string
+          copied_at?: string
+          copied_by?: string | null
+          copy_id: string
+          drawing_id: string
+          iv: string
+          revision: number
+          slot: number
+        }
+        Update: {
+          campaign_id?: string
+          ciphertext?: string
+          copied_at?: string
+          copied_by?: string | null
+          copy_id?: string
+          drawing_id?: string
+          iv?: string
+          revision?: number
+          slot?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_copies_copied_by_fkey"
+            columns: ["copied_by"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_map_copies_drawing_id_campaign_id_fkey"
+            columns: ["drawing_id", "campaign_id"]
+            referencedRelation: "campaign_map_drawings"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_map_drawings: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          id: string
+          map_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          id: string
+          map_id?: string | null
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          id?: string
+          map_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_drawings_id_campaign_id_fkey"
+            columns: ["id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+          {
+            foreignKeyName: "campaign_map_drawings_map_id_campaign_id_fkey"
+            columns: ["map_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_map_pieces: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string
+          drawing_id: string
+          iv: string
+          revision: number
+          slot: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext: string
+          drawing_id: string
+          iv: string
+          revision: number
+          slot: number
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string
+          drawing_id?: string
+          iv?: string
+          revision?: number
+          slot?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_pieces_author_id_fkey"
+            columns: ["author_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_map_pieces_drawing_id_campaign_id_fkey"
+            columns: ["drawing_id", "campaign_id"]
+            referencedRelation: "campaign_map_drawings"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
       campaign_map_usage: {
         Row: {
           bytes: number
@@ -3525,6 +3657,7 @@ export type Database = {
           wrapped_key: string
         }[]
       }
+      keep_map_copy: { Args: { p_drawing_id: string }; Returns: string }
       leave_campaign: { Args: { p_campaign_id: string }; Returns: undefined }
       left_private_journals: {
         Args: Record<PropertyKey, never>
@@ -3534,6 +3667,10 @@ export type Database = {
           left_at: string
           title: string
         }[]
+      }
+      link_map_drawing: {
+        Args: { p_drawing_id: string; p_map_id: string }
+        Returns: undefined
       }
       log_quest_status: {
         Args: { p_campaign_id: string; p_content_id: string; p_status: string }
@@ -3791,6 +3928,10 @@ export type Database = {
         }
         Returns: number
       }
+      save_map_pieces: {
+        Args: { p_drawing_id: string; p_pieces: Json }
+        Returns: undefined
+      }
       seal_campaign_document: {
         Args: { p_campaign_id: string; p_text_id: string }
         Returns: string
@@ -3846,6 +3987,15 @@ export type Database = {
       start_encounter: {
         Args: { p_campaign_id: string; p_character_ids?: string[] }
         Returns: string
+      }
+      tidy_map_files: {
+        Args: {
+          p_keep: string[]
+          p_map_id: string
+          p_replaced: string[]
+          p_revision: number
+        }
+        Returns: number
       }
       transfer_campaign_ownership: {
         Args: {

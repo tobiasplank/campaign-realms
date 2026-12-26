@@ -1,0 +1,88 @@
+/**
+ * Drawn maps (plan 20261224_plan_map_drawing.md, step 2). DM roles only; the
+ * heads are ordinary content of kind `map_drawing`.
+ *
+ * GET                          { drawings: [{ id, mapId }] }
+ * GET ?drawing=<id>&known=3,1  { pieces: [{ slot, revision, iv, ciphertext }] }
+ *                              without those whose revision is the known one
+ * PUT  { drawingId, pieces }   stores all of them or none; 409 when one was
+ *                              made from an older revision
+ * POST { action: 'link', drawingId, mapId }  names the finished map
+ * POST { action: 'copy', drawingId }         keeps the state of a "Done"
+ *
+ * The database checks the role again and takes the campaign from the stored
+ * drawing; here it must be the one of the address.
+ */
+import type { APIRoute } from 'astro';
+import { allPages } from '../../../../lib/api/paging';
+import { contentError, contentRequest, contentWriteError, type ContentRequest } from '../../../../lib/campaignContent/server';
+import { byteaToBase64 } from '../../../../lib/characters/wire';
+import { json, readJsonBody, readJsonObject, SMALL_BODY_BYTES } from '../../../../lib/http';
+import { parseDrawingAction, parseKnown, parseSealedPieces, PIECES_BODY_BYTES } from '../../../../lib/maps/drawing/wire';
+import { refuseOthers } from '../../../../lib/maps/server';
+import { isUuid } from '../../../../lib/validate';
+
+/** The answer when this is no drawing of the campaign, or null */
+async function notHere({ supabase, locale, campaignId }: ContentRequest, drawingId: string): Promise<Response | null> {
+  const { data, error } = await supabase.from('campaign_map_drawings').select('id').eq('campaign_id', campaignId).eq('id', drawingId).maybeSingle();
+  if (error) return contentError('loadFailed', 500, locale);
+  return data ? null : contentError('notFound', 404, locale);
+}
+
+export const GET: APIRoute = async (context) => {
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale, campaignId } = request;
+  const drawingId = context.url.searchParams.get('drawing');
+  const known = parseKnown(context.url.searchParams.get('known'));
+  if ((drawingId !== null && !isUuid(drawingId)) || !known) return contentError('invalidRequest', 400, locale);
+  const refusal = await refuseOthers(request);
+  if (refusal) return refusal;
+
+  if (drawingId === null) {
+    const rows = await allPages('map-drawings', (from, to) => supabase.from('campaign_map_drawings').select('id, map_id').eq('campaign_id', campaignId).order('id').range(from, to));
+    return rows ? json({ success: true, drawings: rows.map((row) => ({ id: row.id, mapId: row.map_id })) }) : contentError('loadFailed', 500, locale);
+  }
+
+  const missing = await notHere(request, drawingId);
+  if (missing) return missing;
+  const pieces = () => supabase.from('campaign_map_pieces');
+  const list = await pieces().select('slot, revision').eq('campaign_id', campaignId).eq('drawing_id', drawingId);
+  if (list.error) return contentError('loadFailed', 500, locale);
+  const slots = list.data.filter((row) => known[row.slot] !== row.revision).map((row) => row.slot);
+  if (slots.length === 0) return json({ success: true, pieces: [] });
+  const rows = await pieces().select('slot, revision, iv, ciphertext').eq('campaign_id', campaignId).eq('drawing_id', drawingId).in('slot', slots).order('slot');
+  if (rows.error) return contentError('loadFailed', 500, locale);
+  return json({ success: true, pieces: rows.data.map((row) => ({ slot: row.slot, revision: row.revision, iv: byteaToBase64(row.iv), ciphertext: byteaToBase64(row.ciphertext) })) });
+};
+
+export const PUT: APIRoute = async (context) => {
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale } = request;
+  // Before the large body is read
+  const refusal = await refuseOthers(request);
+  if (refusal) return refusal;
+  const body = await readJsonObject(context.request, ['drawingId', 'pieces'], PIECES_BODY_BYTES);
+  if (!body.ok) return contentError(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
+  const pieces = parseSealedPieces(body.value.pieces);
+  if (!isUuid(body.value.drawingId) || !pieces) return contentError('invalidRequest', 400, locale);
+  const missing = await notHere(request, body.value.drawingId);
+  if (missing) return missing;
+  const { error } = await supabase.rpc('save_map_pieces', { p_drawing_id: body.value.drawingId, p_pieces: pieces.map(({ slot, revision, iv, ciphertext }) => ({ slot, revision, iv, ciphertext })) });
+  return error ? contentWriteError(error, locale) : json({ success: true });
+};
+
+export const POST: APIRoute = async (context) => {
+  const request = await contentRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, locale } = request;
+  const body = await readJsonBody(context.request, SMALL_BODY_BYTES);
+  const action = body.ok ? parseDrawingAction(body.value) : null;
+  if (!action) return contentError('invalidRequest', 400, locale);
+  const missing = (await refuseOthers(request)) ?? (await notHere(request, action.drawingId));
+  if (missing) return missing;
+  // Two drawings that name the same map answer 23505, which is a conflict like any other
+  const { error } = action.action === 'link' ? await supabase.rpc('link_map_drawing', { p_drawing_id: action.drawingId, p_map_id: action.mapId }) : await supabase.rpc('keep_map_copy', { p_drawing_id: action.drawingId });
+  return error ? contentWriteError(error, locale) : json({ success: true });
+};
