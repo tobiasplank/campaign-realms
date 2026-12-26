@@ -15,6 +15,7 @@ import { purseLines, coinAbbr } from '../currency/labels';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
+import '../../../i18n/parts/trades';
 import { activeCoins, CURRENCY_LIMITS, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { INVENTORY_LIMITS, itemKey, piecesOf, type HeldItem, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
 import { isTooLarge } from '../../../lib/campaign/inventoryStore';

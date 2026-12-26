@@ -38,6 +38,7 @@ import '../../../i18n/parts/identity';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/players';
+import '../../../i18n/parts/trades';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { OPEN_INVITES_EVENT } from '../../../lib/ui/campaignEvents';

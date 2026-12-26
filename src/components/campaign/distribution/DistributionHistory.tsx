@@ -14,6 +14,7 @@ import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
+import '../../../i18n/parts/trades';
 import type { Locale } from '../../../i18n';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { Identity } from '../../../lib/crypto/identity';

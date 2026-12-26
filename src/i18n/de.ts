@@ -16,6 +16,7 @@ import { texts as vocabulary } from './de/vocabulary';
 import { texts as characterWizard } from './de/characterWizard';
 import { texts as advancing } from './de/advancing';
 import { texts as items } from './de/items';
+import { texts as trades } from './de/trades';
 import { texts as content } from './de/content';
 import { texts as keyNotice } from './de/keyNotice';
 import { texts as onlyKey } from './de/onlyKey';
@@ -56,6 +57,7 @@ export const de: TranslationDictionary = {
   ...characterWizard,
   ...advancing,
   ...items,
+  ...trades,
   ...content,
   ...keyNotice,
   ...onlyKey,

@@ -16,6 +16,7 @@ import { texts as vocabulary } from './en/vocabulary';
 import { texts as characterWizard } from './en/characterWizard';
 import { texts as advancing } from './en/advancing';
 import { texts as items } from './en/items';
+import { texts as trades } from './en/trades';
 import { texts as content } from './en/content';
 import { texts as keyNotice } from './en/keyNotice';
 import { texts as onlyKey } from './en/onlyKey';
@@ -56,6 +57,7 @@ export const en = {
   ...characterWizard,
   ...advancing,
   ...items,
+  ...trades,
   ...content,
   ...keyNotice,
   ...onlyKey,
