@@ -1,7 +1,9 @@
 /** Two devices changed the same sheet: what goes together, and what the member has to decide */
 import { describe, expect, it } from 'vitest';
-import { rebasePlayState, samePlayState } from '../rebase';
-import { emptyPlayState, type CharacterPlayState } from '../state';
+import { bookEffects } from '../../encounters/pcSync';
+import { closedFights, withoutFights } from '../../encounters/markers';
+import { catchUp, rebasePlayState, samePlayState } from '../rebase';
+import { emptyPlayState, type CharacterPlayState, type PlayLimits } from '../state';
 
 const FIGHT = '0190a000-0000-7000-8000-0000000000e1';
 const base: CharacterPlayState = { ...emptyPlayState(), damage: 10, spentSlots: [1, 0, 0, 0, 0, 0, 0, 0, 0], spentUses: { rages: 1 } };
@@ -41,6 +43,27 @@ describe('rebasePlayState', () => {
     expect(rebasePlayState(base, from({ damage: 14 }), from({ damage: 11 }), true)).toBeNull();
     expect(rebasePlayState(base, from({ damage: 14 }), from({ damage: 14 }), true)?.damage).toBe(14);
     expect(rebasePlayState(base, from({ damage: 14 }), from({ inspiration: true }), true)).toEqual(from({ damage: 14, inspiration: true }));
+  });
+
+  it('asks when the other device may have booked the same fight and forgotten it', () => {
+    const limits: PlayLimits = { maxHp: 40, conModifier: 2, slots: [4, 2, 0, 0, 0, 0, 0, 0, 0], pact: null, hitDice: [], uses: [], freeCasts: [] };
+    const book = (state: CharacterPlayState) => bookEffects(state, limits, FIGHT, { effects: [{ seq: 4, born: 4, rev: 4, change: 'damage', amount: 5, critical: false }], pauses: [], reported: 0 }).state;
+    const handle = (revision: number) => ({ key: new Uint8Array(32), keyVersion: 1, revision });
+    const meet = (mine: CharacterPlayState, value: CharacterPlayState, revision: number) => catchUp({ base, unsure: [], repeated: () => false, handle: handle(3), mine: () => mine, normalize: (state) => state }, { value, handle: handle(revision) });
+    // One device booked 5 damage and fell asleep before storing it; the other booked, stored, confirmed and took the marker away
+    const asleep = book(base);
+    const awake = book(base);
+    expect([asleep.damage, awake.damage]).toEqual([15, 15]);
+    const cleared = withoutFights(awake, closedFights(awake, new Set()));
+    expect([cleared.encounter, cleared.damage]).toEqual([undefined, 15]);
+    expect(meet(asleep, cleared, 5)).toBeNull();
+    // Before the marker went, both know that it is the same damage
+    expect(meet(asleep, awake, 4)).toMatchObject({ stored: true, value: { damage: 15 } });
+    // One save can't have booked and forgotten: that damage came by hand
+    expect(meet(asleep, from({ damage: 13 }), 4)).toMatchObject({ value: { damage: 18 } });
+    // Other fields go together as before
+    expect(meet(asleep, from({ inspiration: true }), 5)).toMatchObject({ value: { damage: 15, inspiration: true } });
+    expect(meet(from({ damage: 12 }), from({ damage: 13 }), 5)).toMatchObject({ value: { damage: 15 } });
   });
 
   it('asks when both devices booked a fight differently', () => {

@@ -50,8 +50,11 @@ function added(base: number, mine: number, theirs: number, repeated: boolean): n
 const bookedAlike = (base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState) =>
   changedKeys(['encounter', 'fights'], base, mine).length > 0 && changedKeys(['encounter', 'fights'], mine, theirs).length === 0;
 
-/** `theirs` with our hit points; null when nobody can tell how they go together. `once`: the same change may stand in both */
-function withHitPoints(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, once: boolean): CharacterPlayState | null {
+/**
+ * `theirs` with our hit points; null when nobody can tell how they go together. `once`: the same change may stand in
+ * both. `forgotten`: the other device may have booked a fight and taken its marker away again (`withoutFights`)
+ */
+function withHitPoints(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, once: boolean, forgotten: boolean): CharacterPlayState | null {
   const ours = changedKeys(HIT_POINTS, base, mine);
   const other = changedKeys(HIT_POINTS, base, theirs);
   if (ours.length === 0) return theirs;
@@ -63,6 +66,8 @@ function withHitPoints(base: CharacterPlayState, mine: CharacterPlayState, their
   const damage = Math.max(0, theirs.damage + mine.damage - base.damage);
   // What a fight booked on one side stays as it was booked; the other side only healed or took damage by hand
   if (onlyDamage(ours)) return { ...theirs, damage };
+  // Without its marker the damage of the same fight looks like damage by hand
+  if (forgotten && (ours.includes('encounter') || ours.includes('fights'))) return null;
   return onlyDamage(other) ? { ...takeKeys(theirs, HIT_POINTS, mine), damage } : null;
 }
 
@@ -88,11 +93,12 @@ function withSpent(onto: CharacterPlayState, base: CharacterPlayState, mine: Cha
  * What `mine` changed since `base`, on top of `theirs`; null when nobody can
  * tell how both go together. `repeated`: some of it came from a DM role,
  * whose request the other device may have applied too, so nothing is added up
- * and the same value on both sides is the same change.
+ * and the same value on both sides is the same change. `forgotten`: the other
+ * device stored more than once, so it may have booked a fight and forgotten it.
  */
-export function rebasePlayState(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, repeated = false): CharacterPlayState | null {
+export function rebasePlayState(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, repeated = false, forgotten = false): CharacterPlayState | null {
   const once = repeated || bookedAlike(base, mine, theirs);
-  const hurt = withHitPoints(base, mine, theirs, once);
+  const hurt = withHitPoints(base, mine, theirs, once, forgotten);
   let onto = hurt && withSpent(hurt, base, mine, theirs, repeated);
   if (!onto) return null;
   if (changedKeys(EXHAUSTION, base, mine).length > 0) {
@@ -156,7 +162,8 @@ export function catchUp(local: LocalChanges, newest: { value: CharacterPlayState
   // One of the page's own saves may have arrived although its answer didn't: then changes are measured from there
   const own = local.unsure.find((value) => samePlayState(value, theirs));
   if (own === undefined && local.unsure.length > 0 && newest.handle.revision !== local.handle.revision + 1) return null;
-  const merged = rebasePlayState(own ?? local.base, local.mine(), theirs, local.repeated());
+  // A marker goes only after the booking was stored, so with a save of its own
+  const merged = rebasePlayState(own ?? local.base, local.mine(), theirs, local.repeated(), newest.handle.revision > local.handle.revision + 1);
   if (!merged) return null;
   const value = local.normalize(merged);
   return { value, theirs, handle: newest.handle, stored: samePlayState(value, theirs) };
