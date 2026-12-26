@@ -4,6 +4,7 @@
  * the numbers never tell where on the map something lies. Its levels follow
  * from the uncovered area, never from the size of the map. Pure.
  */
+import { SHIFT_MAX } from '../map';
 import { TILE_EDGE, tileName, type TileAt } from '../tiles';
 import { FOG_CELL, shownCells, tileState, type FogMask, type TileState } from './mask';
 
@@ -13,8 +14,6 @@ export interface FogShift {
   y: number;
 }
 
-/** As many places as the largest map has tiles in a row, four times over */
-export const SHIFT_MAX = 64;
 /** A coarser level is made while the area is wider or higher than this many tiles */
 const WIDE = 2;
 

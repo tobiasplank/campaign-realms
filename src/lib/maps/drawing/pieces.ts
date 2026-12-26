@@ -15,6 +15,7 @@
  */
 import { GCM_TAG_BYTES } from '../../crypto/padding';
 import { objectWith } from '../../validate';
+import { deflatedText, inflatedJson } from '../deflate';
 import { parseEntries, type Drawing, type DrawingEntry } from './merge';
 import { parseSettings, type StampedSettings } from './settings';
 
@@ -46,34 +47,7 @@ export class DrawingFullError extends Error {
   }
 }
 
-const through = async (bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream, max = Infinity): Promise<Uint8Array | null> => {
-  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    length += value.length;
-    if (length > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const all = new Uint8Array(length);
-  let at = 0;
-  for (const chunk of chunks) {
-    all.set(chunk, at);
-    at += chunk.length;
-  }
-  return all;
-};
-
-async function packed(texts: readonly string[], settings: string): Promise<Uint8Array> {
-  const bytes = await through(new TextEncoder().encode(`{"v":1,${settings && `"settings":${settings},`}"entries":[${texts.join(',')}]}`), new CompressionStream('deflate-raw'));
-  if (!bytes) throw new Error('drawing piece');
-  return bytes;
-}
+const packed = (texts: readonly string[], settings: string): Promise<Uint8Array> => deflatedText(`{"v":1,${settings && `"settings":${settings},`}"entries":[${texts.join(',')}]}`);
 
 /** What stands in a piece once it is opened and unpacked */
 export interface PiecePayload {
@@ -95,13 +69,8 @@ export function parsePiece(value: unknown): PiecePayload | null {
 /** What a piece holds, or null when it isn't one */
 export async function unpackPiece(content: Uint8Array): Promise<PiecePayload | null> {
   if (content.length > PIECE_BYTES_MAX) return null;
-  try {
-    const bytes = await through(new Uint8Array(content), new DecompressionStream('deflate-raw'), UNPACKED_MAX);
-    return bytes && parsePiece(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
-  } catch {
-    // Broken bytes, text or JSON
-    return null;
-  }
+  const json = await inflatedJson(content, UNPACKED_MAX);
+  return json && parsePiece(json.value);
 }
 
 /**

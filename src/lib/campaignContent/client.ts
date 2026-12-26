@@ -287,6 +287,14 @@ export async function buildContentGrants(
  * Returns the handle of the stored revision.
  */
 export async function saveCampaignContent<M extends ContentKinds>(kinds: M, input: SaveContentInput<KindIn<M>>, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  const { body, handle } = await sealCampaignContent(kinds, input, keys, identity);
+  await request(contentUrl(input.campaignId, handle.id), { method: 'PUT', body: JSON.stringify(body) });
+  checkContentRevision(handle.id, handle.revision);
+  return handle;
+}
+
+/** What `saveCampaignContent` sends, for routes that store content together with something else; `handle` counts once it is stored */
+export async function sealCampaignContent<M extends ContentKinds>(kinds: M, input: SaveContentInput<KindIn<M>>, keys: CampaignKeys, identity: Identity): Promise<{ body: SaveContentBody; handle: ContentHandle }> {
   if (!parseContentPayload(kinds, input.kind, input.payload).ok) throw new ContentSaveError('invalid-payload');
   const previous = input.previous;
   const needsNewKey = !previous || input.rekey || previous.visibility !== input.visibility || (input.visibility === 'selected' && input.recipients !== undefined);
@@ -299,10 +307,8 @@ export async function saveCampaignContent<M extends ContentKinds>(kinds: M, inpu
   const envelope = await sealContent(key, ctx, input.payload, identity.signingKeys);
   const grants = needsNewKey ? await buildContentGrants(key, id, keyVersion, input.visibility, keys, input.recipients) : [];
   const body = toSaveBody(input, envelope, grants, previous?.holders);
-  await request(contentUrl(input.campaignId, id), { method: 'PUT', body: JSON.stringify(body) });
-  checkContentRevision(id, revision);
   const holders = needsNewKey ? grants.flatMap((grant) => (grant.recipientKind === 'user' ? [grant.recipientId] : [])) : previous.holders;
-  return { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision, holders };
+  return { body, handle: { id, campaignId: input.campaignId, kind: input.kind, visibility: input.visibility, key, keyVersion, revision, holders } };
 }
 
 // ---------------------------------------------------------------------------

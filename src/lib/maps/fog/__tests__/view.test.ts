@@ -61,6 +61,7 @@ describe('stored view', () => {
   const payload: MapViewPayload = {
     v: 1,
     title: 'Old mill',
+    look: 'clouds',
     mask,
     grid: rest.grid,
     cell: { value: 5, unit: 'ft' },
@@ -72,7 +73,7 @@ describe('stored view', () => {
 
   it('comes back as it was, also without a confirmed title', () => {
     expect(parseMapView(stored)).toEqual(payload);
-    expect(parseMapView({ ...stored, title: null })?.title).toBeNull();
+    expect(parseMapView({ ...stored, look: 'parchment' })?.look).toBe('parchment');
     expect(parseMapView({ ...stored, grid: null, cell: null, places: [] })).not.toBeNull();
   });
 
@@ -81,6 +82,8 @@ describe('stored view', () => {
     ['an unknown key', { ...stored, size: 8192 }],
     ['no title at all', { ...stored, title: undefined }],
     ['an empty title', { ...stored, title: ' ' }],
+    ['no title of its own', { ...stored, title: null }],
+    ['a look nobody knows', { ...stored, look: 'black' }],
     ['a mask of another size', { ...stored, mask: { ...stored.mask, rows: 1 } }],
     ['a mask larger than any map', { ...stored, mask: { ...stored.mask, columns: 1025 } }],
     ['a tile twice', { ...stored, files: [file, { ...file, path: path(2) }] }],

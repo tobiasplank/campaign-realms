@@ -1,7 +1,8 @@
 /**
  * Maps (plan 09, phases 2 and 3): the encrypted payload of campaign content
  * of kind 'map' and its strict parser. Whoever may read the map gets its
- * key and with it every tile; fog (phase 4) keeps the key in the DM part.
+ * key and with it every tile; with fog on it that is DM roles only, and
+ * players get views of their own (fog/view.ts).
  * Places and links players must not know stand in the DM part
  * (kind 'map_secret'), never here; `marks.ts` parts them.
  */
@@ -82,6 +83,21 @@ export interface MapPayload {
   places?: MapPlace[];
   /** Audience key of the parties and characters who see it, when not everyone does */
   audience?: string;
+  /** Fog lies on it: only DM roles read this map, every group sees a view of its own (fog/) */
+  fog?: MapFog;
+}
+
+export const FOG_LOOKS = ['clouds', 'parchment'] as const;
+export type FogLook = (typeof FOG_LOOKS)[number];
+
+export interface MapFog {
+  /** Base64 key of the fogs; not the picture's, which changes with a new picture */
+  key: string;
+  /** Tiles the views are moved by, so that their numbers don't tell where on the map something lies */
+  shift: { x: number; y: number };
+  /** Title for players; without one they read the map's */
+  title?: string;
+  look: FogLook;
 }
 
 /** What only DM roles know of a map, one row per map */
@@ -159,7 +175,18 @@ function parseList<T>(value: unknown, max: number, parse: (entry: unknown) => T 
 const parseLinks = (value: unknown, size: MapSize, max: number = MAP_LIMITS.links) => parseList(value, max, (entry) => parseLink(entry, size), (link) => [link.id]);
 export const parsePlaces = (value: unknown, size: MapSize, max: number = MAP_LIMITS.places) => parseList(value, max, (entry) => parsePlace(entry, size), (place) => [place.id, place.nodeId]);
 
-const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links', 'places', 'audience'];
+/** As many places as the largest map has tiles in a row, four times over */
+export const SHIFT_MAX = 64;
+
+function parseFog(value: unknown): MapFog | null {
+  const raw = objectWith(value, ['key', 'shift', 'title', 'look']);
+  const shift = raw && objectWith(raw.shift, ['x', 'y']);
+  if (!raw || !shift || !isInt(shift.x, 0, SHIFT_MAX - 1) || !isInt(shift.y, 0, SHIFT_MAX - 1) || !isOneOf(FOG_LOOKS, raw.look)) return null;
+  if (typeof raw.key !== 'string' || raw.key.length !== 44 || !BASE64.test(raw.key) || (raw.title !== undefined && !isText(raw.title, MAP_LIMITS.title))) return null;
+  return { key: raw.key, shift: { x: shift.x, y: shift.y }, ...(raw.title === undefined ? {} : { title: raw.title.trim() }), look: raw.look };
+}
+
+const KEYS = ['v', 'title', 'folder', 'placeId', 'picture', 'grid', 'cell', 'north', 'links', 'places', 'audience', 'fog'];
 
 export function parseMap(value: unknown): MapPayload | null {
   if (!isObject(value) || value.v !== 1 || !hasOnly(value, KEYS)) return null;
@@ -174,7 +201,10 @@ export function parseMap(value: unknown): MapPayload | null {
   const links = parseLinks(value.links, picture);
   const places = value.places === undefined ? [] : parsePlaces(value.places, picture);
   if (!links || !places || (value.audience !== undefined && !isAudienceKey(value.audience))) return null;
-  return { v: 1, title: value.title.trim(), folder: value.folder.trim(), placeId: value.placeId === null ? null : value.placeId.toLowerCase(), picture, grid, cell, north: value.north, links, ...(places.length > 0 ? { places } : {}), ...(isAudienceKey(value.audience) ? { audience: value.audience } : {}) };
+  const fog = value.fog === undefined ? null : parseFog(value.fog);
+  // With an audience the automat would show the whole map to its group
+  if (value.fog !== undefined && (!fog || value.audience !== undefined)) return null;
+  return { v: 1, title: value.title.trim(), folder: value.folder.trim(), placeId: value.placeId === null ? null : value.placeId.toLowerCase(), picture, grid, cell, north: value.north, links, ...(places.length > 0 ? { places } : {}), ...(isAudienceKey(value.audience) ? { audience: value.audience } : {}), ...(fog ? { fog } : {}) };
 }
 
 /** Its marks may lie anywhere a map can reach: the size stands in the map only */
