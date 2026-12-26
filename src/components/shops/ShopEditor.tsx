@@ -348,20 +348,23 @@ export default function ShopEditor(props: ShopEditorProps) {
       </Fieldset>
 
       <Fieldset legend={t.stock} hint={f.stockHint}>
-        {stock.map((row) => {
-          const update = (change: Partial<StockRow>) => setStock((list) => list.map((entry) => (entry.id === row.id ? { ...entry, ...change } : entry)));
-          return (
-            <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem] sm:items-end xl:grid-cols-[minmax(0,1fr)_9rem_auto_6rem_7rem_7rem_auto]">
-              <div className="min-w-0 sm:max-xl:col-span-full">{itemPick(f.item, row.ref, (ref) => update({ ref }))}</div>
-              {context.stages.length > 0 ? <SelectField label={f.condition} value={row.condition} onChange={(condition) => update({ condition })} options={stageOptions} /> : <span />}
-              <Checkbox label={t.unlimited} checked={row.unlimited} onChange={(unlimited) => update({ unlimited })} className="sm:pb-2" />
-              <NumberField label={f.quantity} value={row.unlimited ? null : row.quantity} onChange={(quantity) => update({ quantity })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />
-              <NumberField label={f.baseQuantity} value={row.unlimited ? null : row.base} onChange={(base) => update({ base })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />
-              <NumberField label={f.ownPrice} value={row.priceGp} onChange={(priceGp) => update({ priceGp })} min={0} max={SHOP_LIMITS.price / 100} step={0.01} optional />
-              <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setStock((list) => list.filter((entry) => entry.id !== row.id))} />
-            </div>
-          );
-        })}
+        <div className="@container space-y-2">
+          {stock.map((row) => {
+            const update = (change: Partial<StockRow>) => setStock((list) => list.map((entry) => (entry.id === row.id ? { ...entry, ...change } : entry)));
+            return (
+              // By the width of the list, which the open session cockpit takes from
+              <div key={row.id} className="grid gap-2 rounded-md border border-line-subtle bg-surface-sunken p-3 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem] @md:items-end @5xl:grid-cols-[minmax(0,1fr)_9rem_auto_6rem_7rem_7rem_auto]">
+                <div className="min-w-0 @md:@max-5xl:col-span-full">{itemPick(f.item, row.ref, (ref) => update({ ref }))}</div>
+                {context.stages.length > 0 ? <SelectField label={f.condition} value={row.condition} onChange={(condition) => update({ condition })} options={stageOptions} /> : <span />}
+                <Checkbox label={t.unlimited} checked={row.unlimited} onChange={(unlimited) => update({ unlimited })} className="@md:pb-2" />
+                <NumberField label={f.quantity} value={row.unlimited ? null : row.quantity} onChange={(quantity) => update({ quantity })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />
+                <NumberField label={f.baseQuantity} value={row.unlimited ? null : row.base} onChange={(base) => update({ base })} min={0} max={SHOP_LIMITS.quantity} disabled={row.unlimited} optional />
+                <NumberField label={f.ownPrice} value={row.priceGp} onChange={(priceGp) => update({ priceGp })} min={0} max={SHOP_LIMITS.price / 100} step={0.01} optional />
+                <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setStock((list) => list.filter((entry) => entry.id !== row.id))} />
+              </div>
+            );
+          })}
+        </div>
         {stock.length < SHOP_LIMITS.stock && (
           <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setStock((list) => [...list, { id: uuidV7(), ref: '', condition: '', unlimited: false, quantity: 1, priceGp: null, base: null }])}>
             {f.addStock}

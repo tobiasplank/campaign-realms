@@ -1,0 +1,4 @@
+{
+  "parts": { "shops": "patch" },
+  "summary": "Keep the item of a stock line readable when the session cockpit is open beside the shop editor"
+}
