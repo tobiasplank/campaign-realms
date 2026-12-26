@@ -1,0 +1,39 @@
+{
+  "audience": "dm",
+  "highlight": true,
+  "area": "maps",
+  "title": {
+    "en": "Draw your own maps",
+    "de": "Eigene Karten zeichnen"
+  },
+  "points": [
+    {
+      "en": "On the page “Maps”, “Add map” now also lets you draw a map yourself, from a single house to a whole continent.",
+      "de": "Auf der Seite „Karten“ kannst du über „Karte anlegen“ jetzt auch selbst eine Karte zeichnen, vom einzelnen Haus bis zum ganzen Kontinent."
+    },
+    {
+      "en": "You paint ground, water and paths, draw rooms with walls and doors, and place furniture, trees, texts and the places of your world.",
+      "de": "Du malst Gelände, Wasser und Wege, zeichnest Räume mit Wänden und Türen und setzt Möbel, Bäume, Texte und die Orte eurer Welt."
+    },
+    {
+      "en": "You can hide rooms, doors and objects from players, for example a secret passage, and they are missing on the map players see.",
+      "de": "Räume, Türen und Objekte kannst du vor Spielern verbergen, zum Beispiel einen Geheimgang. Auf der Karte der Spieler fehlen sie dann."
+    },
+    {
+      "en": "With “Done” your drawing becomes a finished map, and you see beforehand what players will see.",
+      "de": "Mit „Fertig“ wird aus deiner Zeichnung eine Karte, und du siehst vorher, was Spieler darauf sehen."
+    }
+  ],
+  "details": {
+    "en": "In the window “New map” choose “Draw it yourself”, then the ground, the size of the area and the grid. The drawing saves itself while you work, and you can take back steps. Until you choose “Done” it stands under “Drafts” on the page “Maps”, where only DMs see it. A finished map is also only for DMs at first, until you show it with the eye symbol. You can go on drawing later and choose “Done” again, then the map is painted anew. If you delete a finished map, its drawing stays as a draft unless you delete it as well. You need a computer or a tablet to draw; on a phone you can look at the drawing. Drawings and maps share the 200 MB of the campaign.",
+    "de": "Wähle im Fenster „Neue Karte“ den Weg „Selbst zeichnen“, dann den Untergrund, die Größe des Gebiets und das Raster. Die Zeichnung speichert sich beim Arbeiten von selbst, und du kannst Schritte rückgängig machen. Bis du „Fertig“ wählst, steht sie auf der Seite „Karten“ unter „Entwürfe“, und nur DMs sehen sie. Auch die fertige Karte sehen zuerst nur DMs, bis du sie mit dem Augensymbol zeigst. Du kannst später weiterzeichnen und noch einmal „Fertig“ wählen, dann wird die Karte neu gemalt. Löschst du eine fertige Karte, bleibt ihre Zeichnung als Entwurf, außer du löschst sie mit. Zum Zeichnen brauchst du einen Computer oder ein Tablet, am Handy kannst du die Zeichnung ansehen. Zeichnungen und Karten teilen sich die 200 MB der Kampagne."
+  },
+  "image": {
+    "en": "/releases/20261226-map-drawing/drawing-en.webp",
+    "de": "/releases/20261226-map-drawing/drawing-de.webp"
+  },
+  "alt": {
+    "en": "The drawing page with an inn of three rooms, furniture, trees and a river with a jetty, the tools on the left and objects to place on the right",
+    "de": "Die Zeichenseite mit einem Gasthaus aus drei Räumen, Möbeln, Bäumen und einem Fluss mit Steg, links die Werkzeuge, rechts Objekte zum Setzen"
+  }
+}

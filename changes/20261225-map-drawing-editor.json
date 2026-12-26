@@ -1,5 +1,6 @@
 {
   "parts": { "maps": "minor", "dashboard": "patch", "design-system": "none" },
   "summary": "Draw maps yourself with terrain, water, rooms, furniture, text and places, saved by itself and painted for players",
+  "note": "20261226-map-drawing",
   "reason": "The base components only got icons and measures"
 }
