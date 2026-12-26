@@ -13,6 +13,7 @@ import { parseChatPayload } from '../../campaign/chat';
 import { parseInventoryChange } from '../../campaign/inventory';
 import { parseLogDetails } from '../../campaign/logs';
 import { parseRollMessage } from '../../campaign/rollStream';
+import { parseLabel } from '../../campaign/tradePapers';
 import { ALL_CONTENT } from '../../campaignContent/__tests__/allKinds';
 import { parseContentPayload } from '../../campaignContent/registry';
 import { parseCatalogIndex } from '../../catalog/model';
@@ -81,6 +82,7 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
   repair_offer: parseRepairOfferBody,
   repair_answer: parseRepairAnswerBody,
   inventory_change: parseInventoryChange,
+  trade_paper: (value) => { const look = parseLabel(value); return look && { v: 1, ...look }; },
   chat_message: parseChatPayload,
   roll_message: parseRollMessage,
   log_details: parseLogDetails,

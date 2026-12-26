@@ -15,6 +15,7 @@ import type { PaperStep } from './handover';
 import { loadDocuments, type OpenDocument } from './index';
 import { buildPass, receiversOf } from './pass';
 import { ownerOf } from './place';
+import { isWhole } from './seals';
 import { lookOf } from './view';
 
 /** 'missing': this trade can't happen as both sides saw it; 'waiting': this page can't tell yet */
@@ -50,7 +51,7 @@ export async function tradeSteps(campaignId: string, papers: readonly TablePaper
     if (verdict === 'missing') return { state: 'missing' };
     const receivers = receiversOf(`c:${receiver}`, recipients);
     if (verdict === 'waiting' || !document || !receivers) waiting = true;
-    else steps.push({ paperId: paper.id, step: await buildPass(campaignId, document, { from: `c:${giver}`, to: `c:${receiver}` }, receivers, keys, identity) });
+    else steps.push({ paperId: paper.id, documentRevision: document.record.envelope.revision, sealed: isWhole(document.seal), step: await buildPass(campaignId, document, { from: `c:${giver}`, to: `c:${receiver}` }, receivers, keys, identity) });
   }
   return waiting ? { state: 'waiting' } : { state: 'ready', steps };
 }

@@ -25,6 +25,7 @@ import type { ChangeKind, InventoryChange, ItemChange } from '../campaign/invent
 import type { LogDetails } from '../campaign/logs';
 import type { PartyPayload, PartyPicture } from '../campaign/party';
 import type { CastRepair, RollMessage, RollOccasion } from '../campaign/rollStream';
+import type { PaperLook } from '../campaign/tradePapers';
 import type { CharacterOptionRule, EntryKind, EntryPayload, NotePayload, RulesetManifest } from '../campaignContent/payload';
 import type { CalendarPayload } from '../calendar/index';
 import type { CatalogIndex } from '../catalog/model';
@@ -186,6 +187,7 @@ interface OptionalFields {
 
   // `legacyCopper` is only what the parser makes of version 1
   inventory_change: Exclude<OptionalKeys<InventoryChange>, 'legacyCopper'> | Inside<'items[]', ItemChange> | Inside<'shop.order', ShopOrder>;
+  trade_paper: OptionalKeys<PaperLook>;
   chat_message: OptionalKeys<ChatPayload>;
   roll_message: OptionalKeys<RollMessage> | Inside<'occasion', RollOccasion> | Inside<'occasion.repair', CastRepair>;
   log_details: OptionalKeys<LogDetails>;
@@ -315,6 +317,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), changed: { entry: '20261225-hidden-shop-places' }, optional: { baseStock: true, adjustmentNotes: true, boards: true, links: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
   // Version 1 counted coins as one copper value
   inventory_change: { part: 'inventory', file: 'src/lib/campaign/inventory.ts', writes: 2, reads: [1, 2], changed: { entry: '20261226-trade-papers' }, optional: { from: true, request: true, kind: true, characterId: true, transfer: true, offers: true, shop: true, gift: true, partyId: true, 'items[].condition': true, 'items[].text': true, 'items[].image': true, 'items[].mark': true, 'shop.order.repair': true } },
+  trade_paper: { part: 'inventory', file: 'src/lib/campaign/tradePapers.ts', writes: 1, reads: [1], changed: { entry: '20261226-trade-papers' }, optional: { seal: true, sealed: true } },
 
   // Streams, log, catalog and keys
   chat_message: { ...v1('streams', 'src/lib/campaign/chat.ts', '0.13.0-alpha'), optional: {}, ignoresUnknown: true },

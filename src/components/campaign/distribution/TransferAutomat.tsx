@@ -30,8 +30,9 @@ export default function TransferAutomat({ lang, userId, campaignId }: TransferAu
   useDmAutomat(userId, campaignId, LIVE_TABLES, (keys, identity) =>
     processTransferChecks(campaignId, keys, identity)
       .then((result) => {
-        const others = result.declined - result.papers;
+        const others = result.declined - result.papers - result.sides;
         if (result.papers > 0) showToast(formatMessage(t.autoDeclinedPapers, { count: result.papers }), 'warning');
+        if (result.sides > 0) showToast(formatMessage(t.autoDeclinedSides, { count: result.sides }), 'warning');
         if (others > 0) showToast(formatMessage(t.autoDeclined, { count: others }), 'warning');
       })
       .catch((err: unknown) => console.error('[inventory] Checking transfers failed:', err)),

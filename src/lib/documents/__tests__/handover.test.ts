@@ -20,7 +20,7 @@ import { generateSigningKeypair, HYBRID_SIGNATURE_BYTES, serializeSigningPrivate
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import type { WikiRecipients } from '../../wiki/store';
-import { parsePassBody, parsePassageIds, toPassArgs, type PassBody } from '../handover';
+import { parsePaperSteps, parsePassBody, parsePassageIds, toPaperSteps, toPassArgs, type PassBody } from '../handover';
 import type { OpenDocument } from '../index';
 import { passDocument, receiversOf } from '../pass';
 import { belongsTo, memberStep, npcHolder, npcSender, parseDocumentPlace, readableBy, usersBehind, stepOf, type DocumentPlacePayload } from '../place';
@@ -173,6 +173,15 @@ describe('passing a document on', () => {
     }
     expect(parsePassageIds([PLACE])).toEqual([PLACE]);
     for (const bad of [[PLACE, PLACE], ['x'], 'x', Array.from({ length: 201 }, (_, n) => id(n))]) expect(parsePassageIds(bad)).toBeNull();
+  });
+
+  it('names what was compared with each paper of a trade', async () => {
+    await passDocument(CAMPAIGN, held(), { from: `c:${MIRA}`, to: `c:${TAM}` }, people, keys, identity);
+    const paper = { paperId: PLACE, documentRevision: 3, sealed: true, step: sent() };
+    expect(parsePaperSteps([paper])).toEqual([paper]);
+    expect(toPaperSteps([paper])[0]).toMatchObject({ paperId: PLACE, documentRevision: 3, sealed: true, step: { documentId: DOC } });
+    for (const bad of [{ documentRevision: undefined }, { documentRevision: 0 }, { documentRevision: '3' }, { sealed: undefined }, { sealed: 'yes' }, { paperId: 'x' }, { extra: 1 }]) expect(parsePaperSteps([{ ...paper, ...bad }]), JSON.stringify(bad)).toBeNull();
+    for (const bad of [[], 'x', Array.from({ length: 11 }, () => paper)]) expect(parsePaperSteps(bad)).toBeNull();
   });
 });
 

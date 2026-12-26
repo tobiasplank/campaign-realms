@@ -70,6 +70,9 @@ export function toPassArgs(campaignId: string, body: PassBody) {
 /** One paper of a trade and the step that hands it over, as a DM page sends it with its check */
 export interface PaperStep {
   paperId: string;
+  /** What the page compared with the label: the server refuses when either changed meanwhile */
+  documentRevision: number;
+  sealed: boolean;
   step: PassBody;
 }
 
@@ -77,20 +80,22 @@ export function parsePaperSteps(value: unknown): PaperStep[] | null {
   // Five papers on each side at most, as in the database
   if (!Array.isArray(value) || value.length === 0 || value.length > 10) return null;
   const steps = value.map((entry): PaperStep | null => {
-    const item = objectWith(entry, ['paperId', 'step']);
+    const item = objectWith(entry, ['paperId', 'documentRevision', 'sealed', 'step']);
     const step = parsePassBody(item?.step);
-    return item && step && isUuid(item.paperId) ? { paperId: item.paperId, step } : null;
+    return item && step && isUuid(item.paperId) && isVersion(item.documentRevision) && typeof item.sealed === 'boolean' ? { paperId: item.paperId, documentRevision: item.documentRevision, sealed: item.sealed, step } : null;
   });
   return steps.every((step) => step !== null) ? steps : null;
 }
 
 /** `p_papers` of public.check_inventory_transfer */
 export const toPaperSteps = (steps: readonly PaperStep[]) =>
-  steps.map(({ paperId, step }) => {
+  steps.map(({ paperId, documentRevision, sealed, step }) => {
     const { place, grants, receivers, documentId, documentKeyVersion, textId, textKeyVersion } = step;
     const named = (contentId: string, list: readonly ContentGrantInput[]) => list.map((grant) => ({ contentId, ...grant }));
     return {
       paperId,
+      documentRevision,
+      sealed,
       step: {
         documentId,
         documentKeyVersion,

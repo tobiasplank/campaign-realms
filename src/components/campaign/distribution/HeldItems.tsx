@@ -25,6 +25,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import '../../../i18n/parts/vocabulary';
+import '../../../i18n/parts/trades';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
 import styles from '../../../styles/held-items.late.css?url';

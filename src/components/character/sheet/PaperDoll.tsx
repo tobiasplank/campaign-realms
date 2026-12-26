@@ -31,6 +31,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
+import '../../../i18n/parts/trades';
 import type { HeldItem } from '../../../lib/campaign/inventory';
 import { bothHands, canRefuel, equip, fitsSlot, handednessOf, isConsumable, parseDraggedLine, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { itemUse } from '../../../lib/items/use';

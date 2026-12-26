@@ -526,11 +526,44 @@ create trigger clear_trade_papers
   when (new.status = 'cancelled' and old.status is distinct from new.status)
   execute function private.clear_trade_papers();
 
+-- As in 20261224220000_documents.sql, and: the inside is held first, so whoever
+-- hands the document over at the same moment does it before or after. The right
+-- is asked again then: only who still has it breaks its seal.
+create or replace function public.break_campaign_document_seal(p_campaign_id uuid, p_text_id uuid)
+returns table (sealed_at timestamptz, broken_by uuid, broken_at timestamptz)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from public.campaign_content c where c.id = p_text_id and c.campaign_id = p_campaign_id)
+     or not private.holds_document_text(p_text_id) then
+    raise exception 'Not your document' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.campaigns c where c.id = p_campaign_id and (c.is_suspended or c.is_archived)) then
+    raise exception 'The campaign is not active' using errcode = '23514', detail = 'campaign_inactive';
+  end if;
+  perform private.hold_documents(p_campaign_id, array[p_text_id]);
+  if not private.holds_document_text(p_text_id) then
+    raise exception 'Not your document' using errcode = '42501';
+  end if;
+
+  update public.campaign_document_seals s
+     set broken_by = (select auth.uid()), broken_at = now()
+   where s.text_id = p_text_id and s.broken_at is null;
+
+  return query
+    select s.sealed_at, s.broken_by, s.broken_at from public.campaign_document_seals s where s.text_id = p_text_id;
+end;
+$$;
+
 drop function public.check_inventory_transfer(uuid, boolean);
 /*
  * As in 20261225110000_storage_counts.sql; a confirmed trade with papers also names one step for each of
- * them (p_papers: [{ paperId, step }]). Without them, or when one paper no
- * longer lies with its giver, nothing is booked and the page declines instead.
+ * them (p_papers: [{ paperId, documentRevision, sealed, step }]). Without them,
+ * when one paper no longer lies with its giver, or when its outside or its
+ * seal is no longer what the page compared, nothing is booked and the page
+ * looks again.
  */
 create function public.check_inventory_transfer(p_distribution_id uuid, p_confirmed boolean, p_papers jsonb default null)
 returns boolean
@@ -544,6 +577,7 @@ declare
   v_character uuid;
   v_trade public.campaign_trades;
   v_paper private.trade_papers;
+  v_item jsonb;
   v_step jsonb;
   v_giver uuid;
   v_receiver uuid;
@@ -609,10 +643,20 @@ begin
   if v_trade.id is not null then
     if p_confirmed then
       for v_paper in select * from private.trade_papers p where p.trade_id = v_trade.id order by p.document_id loop
-        select s -> 'step' into v_step from jsonb_array_elements(coalesce(p_papers, '[]')) s where (s ->> 'paperId')::uuid = v_paper.id limit 1;
+        select s into v_item from jsonb_array_elements(coalesce(p_papers, '[]')) s where (s ->> 'paperId')::uuid = v_paper.id limit 1;
+        v_step := v_item -> 'step';
         if v_step is null or v_paper.document_id is null
            or (v_step ->> 'documentId')::uuid is distinct from v_paper.document_id
            or (v_step ->> 'textId')::uuid is distinct from v_paper.text_id then
+          raise exception 'handover_conflict' using errcode = '40001', detail = 'trade_papers';
+        end if;
+        -- Both rows are held: whoever changes the outside or breaks the seal comes before or after
+        if not exists (
+             select 1 from public.campaign_content c
+              where c.id = v_paper.document_id and c.revision = (v_item ->> 'documentRevision')::integer)
+           or exists (
+             select 1 from public.campaign_document_seals s where s.text_id = v_paper.text_id and s.broken_at is null
+           ) is distinct from (v_item ->> 'sealed')::boolean then
           raise exception 'handover_conflict' using errcode = '40001', detail = 'trade_papers';
         end if;
         v_giver := private.character_reader(case v_paper.side when 'from' then v_trade.from_character_id else v_trade.to_character_id end);
