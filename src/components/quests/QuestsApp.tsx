@@ -9,7 +9,7 @@
  */
 import { withRules } from '../base/withRules';
 import { later } from '../base/Later';
-import EmptyArt from '../base/EmptyArt';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -39,7 +39,8 @@ import '../../i18n/parts/identity';
 import '../../i18n/parts/quests';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
-import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import type { CampaignKeys } from '../../lib/campaign/keys';
+import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { characterNames } from '../../lib/campaign/characterCards';
 import { loadParties } from '../../lib/campaign/parties';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
@@ -213,7 +214,9 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const [managing, setManaging] = useState(false);
   const quests = book?.quests ?? null;
   const [recipients, setRecipients] = useState<QuestRecipients | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { keys: campaignKeys, failed: keysFailed } = useCampaignKeys(props.campaignId, identity);
+  const [loadFailed, setFailed] = useState(false);
+  const failed = loadFailed || keysFailed;
   const [filter, setFilter] = useState<Filter>('open');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('quest')));
@@ -227,6 +230,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const [seen, setSeen] = useState<ReadonlySet<string> | null>(null);
   /** Endings whose mark this device has seen come down: `<quest id>:<ending>` */
   const [marked, setMarked] = useState<ReadonlySet<string> | null>(null);
+  /** Those the names were opened with, so names and rows change together */
   const keys = context?.keys ?? null;
   const { graph, reload: reloadGraph } = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const { calendar } = useCalendar(props.campaignId, keys, identity);
@@ -246,11 +250,11 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     characterNames: knownNames,
   });
 
-  // Names, items, stages and coins: loaded once
+  // Names, items, stages and coins: loaded once, and again with new keys
   useEffect(() => {
+    if (!campaignKeys) return;
     let active = true;
     (async () => {
-      const campaignKeys = await ensureCampaignKeys(props.campaignId, identity);
       const byName = (a: NamedOption, b: NamedOption) => a.name.localeCompare(b.name, props.lang);
       const [parties, names, campaign, conditions, currencies, own] = await Promise.all([
         loadParties(props.campaignId, campaignKeys, identity, (text) => localize(text, props.lang, ['en'])).catch(() => []),
@@ -288,7 +292,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     return () => {
       active = false;
     };
-  }, [props.campaignId, props.records, props.sources, props.lang, identity, isDm, dictionary]);
+  }, [props.campaignId, props.records, props.sources, props.lang, campaignKeys, identity, isDm, dictionary]);
 
   const reload = useCallback(async () => {
     if (!keys) return;
@@ -840,7 +844,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     return (
       <>
         {toolbar}
-        <EmptyArt
+        <KeyEmpty
+          rows={['quest']}
           size="stage"
           art="empty-quests"
           title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
@@ -860,7 +865,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           }
         >
           {isDm ? t.emptyPage.text : t.emptyPage.playerText}
-        </EmptyArt>
+        </KeyEmpty>
         {boardDialogView}
       </>
     );

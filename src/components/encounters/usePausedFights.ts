@@ -16,6 +16,8 @@ export function usePausedFights(campaignId: string, identity: Identity, loaded: 
   const [fights, setFights] = useState<OpenPausedFight[] | null>(null);
   const paused = loaded?.paused ?? null;
   const key = paused?.map((item) => `${item.id}@${item.pausedAt}`).join(' ') ?? null;
+  // One that did not open for lack of a key is tried again with every load
+  const again = fights?.some((fight) => !fight.loaded || fight.loaded.unreadable > 0) ? loaded : null;
   useEffect(() => {
     if (!paused) return;
     let active = true;
@@ -32,7 +34,7 @@ export function usePausedFights(campaignId: string, identity: Identity, loaded: 
     return () => {
       active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a paused fight never changes: reloaded only when the list does
-  }, [campaignId, identity, key]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a paused fight never changes: reloaded only when the list does, or `again`
+  }, [campaignId, identity, key, again]);
   return fights;
 }

@@ -5,14 +5,16 @@
  * an unlocked identity:
  *   1. A DM role creates missing keys (version 0: new or older campaign).
  *   2. The caller unwraps their own copies and checks them against the
- *      campaign's key check. A copy that fails is discarded, so another
- *      member can deliver it again.
+ *      campaign's key check. A copy that fails stays where it is (`broken`):
+ *      it may be the last one, and the reason may lie with this page. The
+ *      next rotation brings everybody a new one.
  *   3. The caller delivers every key they hold to members still waiting.
  * Keys stay in memory for the tab; nothing is stored unencrypted. Islands
  * share one run (api/shared.ts) until a key or member signal arrives.
  */
 import type { Identity } from '../crypto/identity';
 import { campaignKeysUrl } from './invites';
+import { noteKeys } from './missingKeys';
 import { keyTrust } from '../crypto/keyTrust';
 import { campaignKeyCheck, deriveDmKeypair, generateCampaignKey, unwrapCampaignKey, unwrapOlderCampaignKey, wrapCampaignKey, type DmKeypair } from '../crypto/campaignKeys';
 import type { HybridPublicKeys } from '../crypto/types';
@@ -87,6 +89,8 @@ export interface CampaignKeys {
   state: CampaignKeyState;
   /** Kinds the caller may hold but has no usable copy of yet */
   waiting: CampaignKeyKind[];
+  /** Those of `waiting` whose copy is there but does not open */
+  broken: CampaignKeyKind[];
   /** Copies delivered to other members in this run */
   delivered: number;
   /** Keys rotated in this run */
@@ -109,7 +113,6 @@ export class CampaignKeyError extends Error {
 
 const MAX_KEYS_PER_REQUEST = 50;
 const MAX_ROTATE_ATTEMPTS = 3;
-const cache = new Map<string, CampaignKeys>();
 
 const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<T> =>
   fetchWire(url, init, parser, (status, message) => new CampaignKeyError(status, message ?? String(status)));
@@ -138,6 +141,8 @@ export async function fetchCampaignKeyState(campaignId: string): Promise<Campaig
 
 /** Older versions opened in this tab, by `<user>:<campaign>` */
 const olderCache = new Map<string, Map<string, Uint8Array>>();
+/** The key versions those were loaded beside: a key change makes one more version an older one */
+const versionsSeen = new Map<string, string>();
 
 /**
  * The caller's own copies of earlier key versions, by `<kind>:<version>`:
@@ -278,9 +283,10 @@ async function rotateKey(
   return true;
 }
 
-async function openOwnKeys(state: CampaignKeyState, identity: Identity): Promise<Pick<CampaignKeys, 'keys' | 'waiting'>> {
+async function openOwnKeys(state: CampaignKeyState, identity: Identity): Promise<Pick<CampaignKeys, 'keys' | 'waiting' | 'broken'>> {
   const keys: CampaignKeys['keys'] = {};
   const waiting: CampaignKeyKind[] = [];
+  const broken: CampaignKeyKind[] = [];
   for (const keyKind of CAMPAIGN_KEY_KINDS) {
     if (keyKind === 'dm' && !state.isDm) continue;
     const version = state.versions[keyKind];
@@ -295,12 +301,13 @@ async function openOwnKeys(state: CampaignKeyState, identity: Identity): Promise
       keys[keyKind] = { key, version };
     } catch (err) {
       if (!(err instanceof KeyWrapError)) throw err;
-      // A wrong or damaged copy: drop it so another member delivers a new one.
-      await request(campaignKeysUrl(state.campaignId), { method: 'DELETE', body: JSON.stringify({ keyKind, keyVersion: version }) }, done).catch(() => undefined);
+      // Never deleted: nobody can tell a damaged copy from a sound one met with the wrong keys, and it may be the last
+      console.error('[campaign-keys] The own copy of a key can not be opened:', keyKind, version);
       waiting.push(keyKind);
+      broken.push(keyKind);
     }
   }
-  return { keys, waiting };
+  return { keys, waiting, broken };
 }
 
 /**
@@ -363,6 +370,12 @@ export async function ensureCampaignKeys(campaignId: string, identity: Identity)
   return result;
 }
 
+/** Whether two results hold the same keys, so nothing opened with them has to load again */
+export function sameKeys(a: CampaignKeys, b: CampaignKeys): boolean {
+  const mark = ({ campaignId, keys, waiting, broken, state }: CampaignKeys) => JSON.stringify([campaignId, CAMPAIGN_KEY_KINDS.map((kind) => [keys[kind]?.version ?? null, state.versions[kind], waiting.includes(kind), broken.includes(kind)])]);
+  return mark(a) === mark(b);
+}
+
 async function openCampaignKeys(campaignId: string, identity: Identity): Promise<CampaignKeys> {
   let state = await fetchCampaignKeyState(campaignId);
 
@@ -404,11 +417,15 @@ async function openCampaignKeys(campaignId: string, identity: Identity): Promise
     state = await fetchCampaignKeyState(campaignId);
   }
 
-  const { keys, waiting } = await openOwnKeys(state, identity);
+  const { keys, waiting, broken } = await openOwnKeys(state, identity);
   const dmKeypair = await openDmKeypair(state, keys, waiting);
   const { delivered, keyChanges } = await deliverKeys(state, keys, identity);
-  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, delivered, rotated, keyChanges };
-  cache.set(campaignId, result);
+  const result: CampaignKeys = { campaignId, keys, dmKeypair, state, waiting, broken, delivered, rotated, keyChanges };
+  const reader = `${identity.userId}:${campaignId}`;
+  const versions = `${state.versions.campaign}:${state.versions.dm}`;
+  if (versionsSeen.get(reader) !== versions) olderCache.delete(reader);
+  versionsSeen.set(reader, versions);
+  noteKeys(campaignId, result);
   rewrapInventoryOnce(result, identity);
   return result;
 }
@@ -444,11 +461,6 @@ function rewrapInventoryOnce(keys: CampaignKeys, identity: Identity): void {
  */
 export function forgetCampaignKeys(): void {
   olderCache.clear();
-  cache.clear();
+  versionsSeen.clear();
   dropAllShared();
-}
-
-/** Keys opened earlier in this tab, if any */
-export function cachedCampaignKeys(campaignId: string): CampaignKeys | null {
-  return cache.get(campaignId) ?? null;
 }

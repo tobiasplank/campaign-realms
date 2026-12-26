@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Icon from '../base/Icon';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/encounters';
-import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { loadIdentityState, type Identity } from '../../lib/crypto/identity';
 import { withTitle } from '../../lib/encounters/note';
 import { fightPill } from '../../lib/encounters/pill';
@@ -35,7 +35,8 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
   const t = dictionary.pill;
   const [identity, setIdentity] = useState<Identity | null>(null);
   const { loaded } = useRunningFight(campaignId, identity);
-  const [keys, setKeys] = useState<CampaignKeys | null>(null);
+  // The key for the name the fight may carry since a pause (FB-5)
+  const { keys } = useCampaignKeys(campaignId, loaded?.encounter ? identity : null);
   const { notes } = useEncounterNotes(campaignId, loaded?.encounter ? keys : null, identity);
   const [hidden, setHidden] = useState(() => window.sessionStorage.getItem(hiddenKey(window.location.pathname)) === '1');
 
@@ -54,18 +55,6 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
     };
   }, [identity, userId]);
 
-  // The key for the name the fight may carry since a pause (FB-5)
-  const running = loaded?.encounter?.id;
-  useEffect(() => {
-    if (!identity || !running) return;
-    let active = true;
-    ensureCampaignKeys(campaignId, identity)
-      .then((opened) => active && setKeys(opened))
-      .catch((err: unknown) => console.error('[encounters] Opening the keys for the pill failed:', err));
-    return () => {
-      active = false;
-    };
-  }, [campaignId, identity, running]);
   const shown = loaded?.encounter ? loaded : null;
 
   const pill = useMemo(() => (shown ? fightPill(withTitle(stateOf(shown), shown.encounter ? notes?.get(shown.encounter.id)?.note : undefined), shown.authority, userId, (type) => (type ? dictionary.run.unknownKinds[type] : dictionary.run.unknownCreature)) : null), [shown, notes, userId, dictionary]);
