@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Keep a shop's goods and a quest's rewards when the Dungeon Master takes something away in the hand-out they opened"
+}

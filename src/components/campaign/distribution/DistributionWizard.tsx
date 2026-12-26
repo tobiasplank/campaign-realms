@@ -79,7 +79,7 @@ import { activeStages, stageName, type ConditionSettings, type ConditionStage } 
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot } from '../../../lib/items/loot';
-import type { LootPrefill } from '../../../lib/items/lootPrefill';
+import { sourceToBook, type LootPrefill } from '../../../lib/items/lootPrefill';
 import { takeLootPrefill } from '../../../lib/items/lootPrefillRead';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
@@ -1090,14 +1090,15 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       }
       // The quest parts or the plundered shop are booked only now; the
       // distribution itself is saved, so a failure here only warns.
-      if (loot?.booking) {
+      const source = sourceToBook(loot, direction);
+      if (source) {
         try {
           // Only loot needs the writers of quests and shops
           const { bookLoot } = await import('../../../lib/items/lootBooking');
-          await bookLoot(campaignId, loot.booking, context.keys, identity);
+          await bookLoot(campaignId, source, context.keys, identity);
         } catch (err) {
           console.error('[distribution] Booking the source failed:', err);
-          queueToast(loot.booking.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
+          queueToast(source.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
         }
       }
       queueToast(t.done);
