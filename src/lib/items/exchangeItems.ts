@@ -10,7 +10,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { characterContentSources, setCharacterOption } from '../campaignContent/characterContent';
 import { loadCampaignLibrary, updateRulesetManifest } from '../campaignContent/library';
 import { reconcileUnlocks } from '../campaignContent/unlocks';
-import type { CampaignContext } from '../characters/campaignCheck';
+import type { CampaignContext } from '../characters/campaignContext';
 import { createRulesContent, type ContentSource, type RulesContent } from '../rules/srd521/content';
 import { parseContentRef } from '../srd/content';
 import { CARD_RARITIES, cardRarity } from './cards';

@@ -20,7 +20,7 @@ import { useInventoryLedger } from '../../character/useInventoryLedger';
 import { useCampaignSheet } from '../../character/useCampaignSheet';
 import { PlaySession, PlayableSheet, type PlayOpened } from '../../play/PlayableSheet';
 import type { PlayStateWriter } from '../../play/usePlayState';
-import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
+import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type RulesContent } from '../../../lib/rules/srd521/content';
 import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';

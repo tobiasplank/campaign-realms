@@ -74,7 +74,7 @@ import { openCharacterCards } from '../../../lib/campaign/characterCards';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
-import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
+import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { characterContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource } from '../../../lib/rules/srd521/content';
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';

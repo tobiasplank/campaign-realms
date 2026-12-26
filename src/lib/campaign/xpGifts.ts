@@ -9,7 +9,7 @@
  */
 import type { Identity } from '../crypto/identity';
 import { fetchCampaignRecords } from '../characters/client';
-import { loadCampaignContext } from '../characters/campaignCheck';
+import { loadCampaignContext } from '../characters/campaignContext';
 import { xpForLevel } from '../rules/srd521/advancement';
 import { giftId } from '../rules/srd521/gifts';
 import { localize } from '../srd/content';

@@ -31,7 +31,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { campaignPlayersPath } from '../../../lib/campaign/paths';
-import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
+import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences } from '../../../lib/rules/srd521/references';

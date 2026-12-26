@@ -7,7 +7,7 @@
  * half of what it needs (`incompleteHolders` says the same for the ledger).
  */
 import type { CampaignLibrary } from '../campaignContent/library';
-import { loadCampaignContext, type CampaignContext } from '../characters/campaignCheck';
+import { loadCampaignContext, type CampaignContext } from '../characters/campaignContext';
 import type { Identity } from '../crypto/identity';
 import { loadConditionSettings } from '../items/conditionStore';
 import type { ConditionSettings } from '../items/conditions';

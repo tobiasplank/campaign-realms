@@ -45,7 +45,7 @@ import { characterNames } from '../../lib/campaign/characterCards';
 import { loadParties } from '../../lib/campaign/parties';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
 import { defaultCurrencyBook, type CurrencyBook } from '../../lib/campaign/currency';
-import { loadCampaignContext } from '../../lib/characters/campaignCheck';
+import { loadCampaignContext } from '../../lib/characters/campaignContext';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import { fetchUnlockRecipients } from '../../lib/campaignContent/unlocks';

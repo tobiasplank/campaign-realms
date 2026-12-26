@@ -16,7 +16,7 @@ import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
 import { fetchAllInventory, openInventory, type OpenedEntry, type UnreadEntry } from '../../../lib/campaign/inventoryStore';
 import { loadCharacterBases, type StartingEquipment } from '../../../lib/campaign/startingEquipment';
-import { loadCampaignContext, type CampaignContext } from '../../../lib/characters/campaignCheck';
+import { loadCampaignContext, type CampaignContext } from '../../../lib/characters/campaignContext';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import { activeStages, type ConditionSettings } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';

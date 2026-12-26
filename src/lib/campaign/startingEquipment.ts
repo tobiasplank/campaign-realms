@@ -8,7 +8,7 @@
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignCharacterRecord } from '../characters/wire';
-import { contentForCharacter, loadCampaignContext, type CampaignContext } from '../characters/campaignCheck';
+import { contentForCharacter, loadCampaignContext, type CampaignContext } from '../characters/campaignContext';
 import { approvalState, approvalTarget, openGrantedSection } from '../characters/sharing';
 import { resolveBuild } from '../rules/srd521/choices';
 import { deriveFromResolved } from '../rules/srd521/derive';

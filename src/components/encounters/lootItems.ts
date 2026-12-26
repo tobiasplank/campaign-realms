@@ -8,7 +8,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterWizard';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
-import { loadCampaignContext } from '../../lib/characters/campaignCheck';
+import { loadCampaignContext } from '../../lib/characters/campaignContext';
 import type { Identity } from '../../lib/crypto/identity';
 import { defaultConditionOf } from '../../lib/items/carried';
 import { activeStages } from '../../lib/items/conditions';

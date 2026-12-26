@@ -32,17 +32,8 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { openGrantedSection } from '../../../lib/characters/sharing';
-import {
-  checkCharacter,
-  contentForCharacter,
-  loadCampaignContext,
-  problemKey,
-  problemTarget,
-  takeoverContent,
-  unlockForCharacter,
-  type CampaignContext,
-  type ProblemTarget,
-} from '../../../lib/characters/campaignCheck';
+import { checkCharacter, problemKey, problemTarget, takeoverContent, unlockForCharacter, type ProblemTarget } from '../../../lib/characters/campaignCheck';
+import { contentForCharacter, loadCampaignContext, type CampaignContext } from '../../../lib/characters/campaignContext';
 import { closeProposal, fetchProposal, openProposalAsDm, saveProposal, type OpenProposal } from '../../../lib/characters/proposals';
 import type { ProposalResponse } from '../../../lib/characters/proposalWire';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';

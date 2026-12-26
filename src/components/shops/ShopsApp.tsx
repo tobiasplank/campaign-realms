@@ -41,7 +41,7 @@ import { fetchMemberships, loadParties, type PartyMembership } from '../../lib/c
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
 import { copperToCoins } from '../../lib/campaign/inventory';
 import { defaultCurrencyBook, type CurrencyBook } from '../../lib/campaign/currency';
-import { loadCampaignContext } from '../../lib/characters/campaignCheck';
+import { loadCampaignContext } from '../../lib/characters/campaignContext';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';

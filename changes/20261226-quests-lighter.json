@@ -1,0 +1,11 @@
+{
+  "parts": {
+    "quests": "patch",
+    "inventory": "patch",
+    "players": "patch",
+    "shops": "patch",
+    "encounters": "patch",
+    "character-sheet": "patch"
+  },
+  "summary": "Load quests, distributions and shops without the character checks they never use"
+}
