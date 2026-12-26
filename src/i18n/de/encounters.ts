@@ -200,6 +200,7 @@ export const texts: typeof english = {
       applied: "Übergeben und übernommen",
       readFailed: "Die Bögen konnten nicht neu gelesen werden. Es wurde nichts übergeben. Versuch es noch einmal.",
       renewed: "Der Bogen von {name} hat sich inzwischen geändert. Prüf die neuen Werte und übergib sie dann.",
+      tooLong: "Dieser Kampf ist zu lang zum Übergeben. Die Werte kommen an, sobald der Bogen von {name} auf dem eigenen Gerät geöffnet wird.",
       takeFailed: "Die Werte von {name} konnten nicht übergeben werden.",
       force: "Trotzdem löschen",
       forceTitle: "Wirklich ohne {names} löschen?",

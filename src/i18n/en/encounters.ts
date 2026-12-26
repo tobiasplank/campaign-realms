@@ -198,6 +198,7 @@ export const texts = {
       applied: "Handed over and applied",
       readFailed: "The sheets couldn't be read again. Nothing was handed over. Try again.",
       renewed: "The sheet of {name} has changed meanwhile. Check the new values, then hand them over.",
+      tooLong: "This fight is too long to hand over. The values arrive once the sheet of {name} is opened on the player's own device.",
       takeFailed: "The values of {name} could not be handed over.",
       force: "Delete anyway",
       forceTitle: "Really delete without {names}?",

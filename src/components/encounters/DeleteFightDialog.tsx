@@ -23,6 +23,7 @@ import { openGrantedSection } from '../../lib/characters/sharing';
 import type { Identity } from '../../lib/crypto/identity';
 import { deleteEncounter, encounterErrorText, handOverResult, loadBookings, loadEndedEncounter, readsWhole, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
 import { loadCharacterSheets } from '../../lib/encounters/initiative';
+import { FightTooLongError } from '../../lib/encounters/handedPacking';
 import { changedFields, fightResult, resultRequest, sameResult, type FightResult, type ResultField, type ResultValues } from '../../lib/encounters/result';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS } from '../../lib/play/conditions';
@@ -95,6 +96,8 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
   const [changed, setChanged] = useState<ReadonlyMap<string, ResultValues>>(new Map());
   /** Sheets that changed between reading and handing over: shown anew and asked again */
   const [renewed, setRenewed] = useState<ReadonlySet<string>>(new Set());
+  /** Changed too often in this fight for one request; their own device still takes it over */
+  const [tooLong, setTooLong] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -166,6 +169,10 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
         const body = resultRequest(values.result, fight.id, bookings.lastSeq, changed.get(id) ?? values.result.after, Date.now());
         await handOverResult(campaignId, fight.id, id, await envelopeFor(values.key.key, id, values.key.keyVersion, body));
       } catch (err) {
+        if (err instanceof FightTooLongError) {
+          setTooLong((before) => new Set(before).add(id));
+          continue;
+        }
         console.error('[encounters] Handing over the values failed:', err);
         showToast(encounterErrorText(err, formatMessage(t.takeFailed, { name: nameOf(id) })), 'danger');
       }
@@ -283,6 +290,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
                     portraits={portraits}
                     values={changed.get(id)}
                     renewed={renewed.has(id)}
+                    tooLong={tooLong.has(id)}
                     editing={editing === id}
                     busy={busy}
                     onEdit={() => setEditing(editing === id ? null : id)}
@@ -311,6 +319,7 @@ interface PersonRowProps {
   values: ResultValues | undefined;
   /** The sheet changed since the DM role read it */
   renewed: boolean;
+  tooLong: boolean;
   editing: boolean;
   busy: boolean;
   onEdit: () => void;
@@ -318,7 +327,7 @@ interface PersonRowProps {
   onTake: () => void;
 }
 
-function PersonRow({ dictionary, id, name, person, status, portraits, values, renewed, editing, busy, onEdit, onChange, onTake }: PersonRowProps) {
+function PersonRow({ dictionary, id, name, person, status, portraits, values, renewed, tooLong, editing, busy, onEdit, onChange, onTake }: PersonRowProps) {
   const t = dictionary.encounters.manage;
   const conditionNames = dictionary.vocabulary.conditions;
   const result = person?.values?.result;
@@ -366,15 +375,18 @@ function PersonRow({ dictionary, id, name, person, status, portraits, values, re
                 ))}
               </dl>
             )}
-            {editing && <ValuesForm dictionary={dictionary} values={after} hpMax={result.hpMax} onChange={onChange} />}
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" icon="check" busy={busy} onClick={onTake}>
-                {t.take}
-              </Button>
-              <Button size="sm" variant="ghost" icon="pencil" aria-expanded={editing} disabled={busy} onClick={onEdit}>
-                {t.change}
-              </Button>
-            </div>
+            {tooLong && <Alert tone="warning">{formatMessage(t.tooLong, { name })}</Alert>}
+            {editing && !tooLong && <ValuesForm dictionary={dictionary} values={after} hpMax={result.hpMax} onChange={onChange} />}
+            {!tooLong && (
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" icon="check" busy={busy} onClick={onTake}>
+                  {t.take}
+                </Button>
+                <Button size="sm" variant="ghost" icon="pencil" aria-expanded={editing} disabled={busy} onClick={onEdit}>
+                  {t.change}
+                </Button>
+              </div>
+            )}
           </>
         ))}
     </li>

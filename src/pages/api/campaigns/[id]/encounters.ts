@@ -170,20 +170,25 @@ export const GET: APIRoute = async (context) => {
   if ((known === null) !== (knownAfter === null)) return contentError('invalidRequest', 400, locale);
   if (known !== null && knownAfter !== null && (!UUID.test(known) || !/^\d{1,7}$/.test(knownAfter) || !isInt(Number(knownAfter), 0, SEQ_MAX))) return contentError('invalidRequest', 400, locale);
 
-  const [{ data: encounter, error }, { data: pausedRows, error: pausedError }, { data: members }, { data: characters }, { data: unbookedRows, error: unbookedError }] = await Promise.all([
-    supabase.from('campaign_encounters').select('id, started_at, started_by').eq('campaign_id', campaignId).eq('status', 'running').maybeSingle(),
-    supabase.from('campaign_encounters').select('id, started_at, paused_at').eq('campaign_id', campaignId).eq('status', 'paused').order('paused_at', { ascending: false }),
+  // A fight that pauses, goes on or ends meanwhile has to stand in one of the lists, otherwise the owner's browser takes
+  // it for gone: running and paused ones are one query, and the ended ones are read after it
+  const fights = async () => {
+    const open = await supabase.from('campaign_encounters').select('id, status, started_at, started_by, paused_at').eq('campaign_id', campaignId).in('status', ['running', 'paused']).order('paused_at', { ascending: false });
+    return [open, await supabase.rpc('unbooked_encounters', { p_campaign_id: campaignId })] as const;
+  };
+  const [[{ data: open, error }, { data: unbookedRows, error: unbookedError }], { data: members }, { data: characters }] = await Promise.all([
+    fights(),
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
     supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc'),
-    supabase.rpc('unbooked_encounters', { p_campaign_id: campaignId }),
   ]);
-  if (error || pausedError || unbookedError) {
-    console.error('[encounters] Loading failed:', (error ?? pausedError ?? unbookedError)?.code);
+  if (error || unbookedError) {
+    console.error('[encounters] Loading failed:', (error ?? unbookedError)?.code);
     return contentError('loadFailed', 500, locale);
   }
   if (!members || members.length === 0) return contentError('notFound', 404, locale);
 
-  const paused: PausedEncounter[] = (pausedRows ?? []).flatMap((row) => (row.paused_at ? [{ id: row.id, startedAt: row.started_at, pausedAt: row.paused_at }] : []));
+  const encounter = open?.find((row) => row.status === 'running');
+  const paused: PausedEncounter[] = (open ?? []).flatMap((row) => (row.status === 'paused' && row.paused_at ? [{ id: row.id, startedAt: row.started_at, pausedAt: row.paused_at }] : []));
   const unbooked: UnbookedEncounter[] = (unbookedRows ?? []).map((row) => ({ id: row.encounter_id, characterId: row.character_id, startedAt: row.started_at, endedAt: row.ended_at, lastSeq: row.last_seq }));
   const wantedPaused = wanted !== null && paused.some((item) => item.id === wanted);
 

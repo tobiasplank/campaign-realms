@@ -10,10 +10,11 @@
  * can't move a request to another character or change its kind.
  */
 import { hasOnly, isInt, isObject, isOneOf, isUuid } from '../validate';
-import { decryptJson, encryptJson } from '../crypto/aes';
+import { decryptAesGcm, encryptJson, encryptPadded } from '../crypto/aes';
 import { fetchWire } from '../api/client';
 import { arr, int, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
-import { utf8ToBytes } from '../crypto/encoding';
+import { bytesToUtf8, utf8ToBytes } from '../crypto/encoding';
+import { unpadPlaintext } from '../crypto/padding';
 import type { HandedOver } from '../encounters/handedEffects';
 import { ABILITIES, type Ability } from '../srd/vocabulary';
 import { ROLL_KINDS, type RollKind } from './rollLog';
@@ -188,18 +189,34 @@ export async function sealPlayRequest(
   id: string,
   body: PlayRequestBody,
 ): Promise<{ iv: string; ciphertext: string }> {
-  return encryptJson(key, body, aad(characterId, keyVersion, body.kind, id));
+  const context = aad(characterId, keyVersion, body.kind, id);
+  // A fight is packed and padded; its parts load only where one is handed over
+  if (body.kind === 'change' && body.result) return encryptPadded(key, await (await import('../encounters/handedPacking')).packHandedOver(body), context);
+  return encryptJson(key, body, context);
+}
+
+function readJson(bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(bytesToUtf8(bytes));
+  } catch {
+    return null;
+  }
 }
 
 /** Opens a stored request; null when it can't be opened, is malformed or too old. Throws only when a part of the page doesn't load: the request then waits */
 export async function openPlayRequest(key: Uint8Array, characterId: string, keyVersion: number, stored: StoredPlayRequest, now = Date.now()): Promise<PlayRequestBody | null> {
   if (stored.keyVersion !== keyVersion) return null;
-  let value: unknown;
+  let bytes: Uint8Array;
+  let packed: boolean;
   try {
-    value = await decryptJson(key, { iv: stored.iv, ciphertext: stored.ciphertext }, aad(characterId, keyVersion, stored.kind, stored.id));
+    bytes = await decryptAesGcm(key, { iv: stored.iv, ciphertext: stored.ciphertext }, aad(characterId, keyVersion, stored.kind, stored.id));
+    // JSON starts with a brace, a packed fight with the length in its padding, whose first byte is 0
+    packed = bytes[0] === 0;
+    if (packed) bytes = unpadPlaintext(bytes);
   } catch {
     return null;
   }
+  const value = packed ? await (await import('../encounters/handedPacking')).unpackHandedOver(bytes) : readJson(bytes);
   const body = await parseBody(stored.kind, value);
   const maxAge = body?.kind === 'change' && body.fight ? FIGHT_RESULT_MAX_AGE_MS : PLAY_REQUEST_MAX_AGE_MS;
   if (!body || now - body.at > maxAge || body.at - now > 5 * 60 * 1000) return null;

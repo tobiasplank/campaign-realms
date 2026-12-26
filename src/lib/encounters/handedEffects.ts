@@ -29,9 +29,9 @@ export interface HandedOver extends FightEffects {
 
 const SEQ_MAX = 1_000_000;
 const HP_MAX = 9999;
-/** More never fit into one sealed request */
-const EFFECTS_MAX = 400;
-const PAUSES_MAX = 400;
+/** More than fit into one sealed request (`handedPacking.ts`) */
+export const EFFECTS_MAX = 3000;
+const PAUSES_MAX = 1000;
 
 const COMMON = ['seq', 'change', 'born', 'rev', 'voided', 'attack'];
 const only = (value: Record<string, unknown>, keys: readonly string[]) => hasOnly(value, [...COMMON, ...keys]);

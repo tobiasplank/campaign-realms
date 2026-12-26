@@ -7,6 +7,7 @@
  */
 
 import { base64ToBytes, bytesToBase64, bytesToUtf8, toBufferSource, utf8ToBytes } from './encoding';
+import { padPlaintext } from './padding';
 import type { AesEncryptedPayload } from './types';
 
 const AES_ALGORITHM = 'AES-GCM';
@@ -81,6 +82,9 @@ export async function decryptAesGcmUtf8(
   const decryptedBytes = await decryptAesGcm(keyInput, payload, aad);
   return bytesToUtf8(decryptedBytes);
 }
+
+/** Content padded to a fixed size first, so its length stays unknown (`padding.ts`); `unpadPlaintext` takes that off after `decryptAesGcm` */
+export const encryptPadded = (keyInput: Uint8Array | CryptoKey, content: Uint8Array, aad?: Uint8Array): Promise<AesEncryptedPayload> => encryptAesGcm(keyInput, padPlaintext(content), aad);
 
 export async function encryptJson(
   keyInput: Uint8Array | CryptoKey,
