@@ -19,10 +19,10 @@ describe('fogShape', () => {
     expect(shape.hole.subarray(0, shape.columns).every((value) => value === 0)).toBe(true);
   });
 
-  it('shows hardly anything at the last cell, where its corners would be seen', () => {
+  it.each([['clouds', 50], ['parchment', 95]] as const)('shows little at the last cell, where its corners would be seen (%s)', (look, most) => {
     const area = cells(60, 8, 52);
-    const shape = fogShape(area, edge());
-    for (let along = 8; along < 52; along += 1) expect(at(shape, along, 8)).toBeLessThan(50);
+    const shape = fogShape(area, edge({ look }));
+    for (let along = 8; along < 52; along += 1) expect(at(shape, along, 8)).toBeLessThan(most);
   });
 
   it.each(['clouds', 'parchment'] as const)('keeps the middle of a narrow way clear (%s)', (look) => {

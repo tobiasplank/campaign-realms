@@ -83,6 +83,8 @@ export interface CameraField {
   size: MapSize;
   /** Where it starts: when a map with fog grows to the left, what is seen stays on its spot */
   start?: Point;
+  /** Between fog the whole of it is shown first: it is mostly small, and its edge says where it ends */
+  fog?: object | null;
 }
 
 export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | null>, open: (request: () => void) => MapSurface | null, tool?: RefObject<MapTool | null>): { controls: MapControls; percent: number } {
@@ -92,6 +94,8 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
   const move = useRef<((change: (view: MapView) => MapView, glide: boolean) => void) | null>(null);
   const find = useRef<MapControls['pointAt']>(() => null);
   const now = useRef(field);
+  const inFog = useRef(false);
+  inFog.current = Boolean(field.fog);
   /** Runs with the field as it was before */
   const grown = useRef<((before: CameraField) => void) | null>(null);
   const { id, size: { width, height }, start: { x: startX, y: startY } = NO_START } = field;
@@ -115,7 +119,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     const screen = () => ({ width: Math.max(1, box.clientWidth), height: Math.max(1, box.clientHeight), rim: box.clientWidth < NARROW_PX ? RIM_PX.narrow : RIM_PX.wide });
     const ratio = () => Math.min(PIXEL_RATIO_MAX, window.devicePixelRatio || 1);
     let size = now.current.size;
-    let view = startView(size, screen());
+    let view = inFog.current ? fitView(size, screen()) : startView(size, screen());
     let glide: { from: MapView; to: MapView; start: number } | null = null;
     let scale = 0;
 

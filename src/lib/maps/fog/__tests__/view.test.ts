@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cellAt, cellCenter } from '../../grid';
 import type { MapGridSettings, MapPlace } from '../../map';
 import { coveredMask, withShape, type FogShape } from '../mask';
-import { parseMapView, parseViewHead, viewGrid, viewJson, viewMask, viewPlaces, type MapViewPayload } from '../view';
+import { KEYS_MAX, parseMapView, parseViewHead, viewGrid, viewJson, viewMask, viewPlaces, type MapViewPayload, withNewKey } from '../view';
 import { fogWork, type FogShift } from '../viewTiles';
 
 const id = (value: number) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
@@ -98,7 +98,17 @@ describe('stored view', () => {
 
   it('has a head with keys of its own', () => {
     const [one, two] = ['A', 'B'].map((letter) => `${letter.repeat(43)}=`);
-    expect(parseViewHead({ v: 1, keys: [one, two] })).toEqual({ v: 1, keys: [one, two] });
-    for (const wrong of [{ keys: [] }, { keys: [one, one] }, { keys: ['short'] }, { mapId: id(7) }, { v: 2 }, { group: 'p:1' }]) expect(parseViewHead({ v: 1, keys: [one], ...wrong })).toBeNull();
+    expect(parseViewHead({ v: 1, first: 3, keys: [one, two] })).toEqual({ v: 1, first: 3, keys: [one, two] });
+    for (const wrong of [{ first: -1 }, { first: undefined }, { keys: [] }, { keys: [one, one] }, { keys: ['short'] }, { mapId: id(7) }, { v: 2 }, { group: 'p:1' }]) expect(parseViewHead({ v: 1, first: 0, keys: [one], ...wrong })).toBeNull();
+  });
+
+  it('lets go of keys no picture uses, and always takes a new one', () => {
+    expect(withNewKey({ v: 1, first: 0, keys: ['a', 'b', 'c'] }, 0, 'd')).toEqual({ v: 1, first: 0, keys: ['a', 'b', 'c', 'd'] });
+    expect(withNewKey({ v: 1, first: 4, keys: ['a', 'b', 'c'] }, 5, 'd')).toEqual({ v: 1, first: 5, keys: ['b', 'c', 'd'] });
+    // The last one stays for a save under way
+    expect(withNewKey({ v: 1, first: 4, keys: ['a', 'b', 'c'] }, 99, 'd')).toEqual({ v: 1, first: 6, keys: ['c', 'd'] });
+    const many = Array.from({ length: KEYS_MAX }, (_, index) => `k${index}`);
+    const full = withNewKey({ v: 1, first: 0, keys: many }, 0, 'new');
+    expect([full.first, full.keys.length, full.keys[0], full.keys.at(-1)]).toEqual([0, KEYS_MAX, 'k0', 'new']);
   });
 });

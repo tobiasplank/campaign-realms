@@ -8,7 +8,7 @@ import type { ViewMask } from '../fog/view';
 import { placeOfTile } from '../files';
 import type { Point } from '../grid';
 import type { FogLook, MapPicture } from '../map';
-import { tileName, type MapSize, type TileSheet } from '../tiles';
+import { tileName, type MapSize, type TileAt, type TileSheet } from '../tiles';
 import type { TileSource } from './tilePictures';
 
 /** Cells around a map or in the box of a view; 1 for those that are seen */
@@ -57,22 +57,37 @@ export const sceneOfMap = (picture: MapPicture): MapScene => ({
 export interface SeenView {
   /** Id of its head */
   id: string;
+  /** Number of the first of `keys` */
+  first: number;
   keys: readonly string[];
   mask: ViewMask;
   look: FogLook;
   files: readonly { path: string; key: number; tiles: readonly { level: number; x: number; y: number; length: number }[] }[];
 }
 
-function sourceOfView({ keys, files }: SeenView): TileSource {
+function sourceOfView({ first, keys, files }: SeenView): TileSource {
   const places = new Map<string, ReturnType<TileSource['place']>>();
   for (const { path, key, tiles } of files) {
     let start = 0;
     for (const tile of tiles) {
-      places.set(tileName(tile), { path, key, start, end: start + tile.length });
+      places.set(tileName(tile), { path, key: key - first, start, end: start + tile.length });
       start += tile.length;
     }
   }
   return { keys, place: (tile) => places.get(tileName(tile)) ?? null };
+}
+
+/** Coarser tiles a view doesn't have although it has finer ones below them */
+function gapsOf(tiles: readonly TileAt[], levels: number): Set<string> {
+  const there = new Set(tiles.map(tileName));
+  const gaps = new Set<string>();
+  for (const { level, x, y } of tiles) {
+    for (let above = level + 1; above < levels; above += 1) {
+      const name = tileName({ level: above, x: x >> (above - level), y: y >> (above - level) });
+      if (!there.has(name)) gaps.add(name);
+    }
+  }
+  return gaps;
 }
 
 /** `views` belong to one map; at least one */
@@ -92,17 +107,21 @@ export function sceneOfViews(id: string, views: readonly SeenView[]): MapScene {
     id,
     size: { width: columns * FOG_CELL, height: rows * FOG_CELL },
     start: { x: left * FOG_CELL, y: top * FOG_CELL },
-    parts: views.map((view) => ({
-      id: view.id,
-      sheet: {
-        width: view.mask.columns * FOG_CELL,
-        height: view.mask.rows * FOG_CELL,
-        box: { left: view.mask.left * FOG_CELL, top: view.mask.top * FOG_CELL, levels: view.files.flatMap(({ tiles }) => tiles).reduce((most, { level }) => Math.max(most, level + 1), 1) },
-      },
-      x: (view.mask.left - left) * FOG_CELL,
-      y: (view.mask.top - top) * FOG_CELL,
-      source: sourceOfView(view),
-    })),
+    parts: views.map((view) => {
+      const tiles = view.files.flatMap((file) => file.tiles);
+      const levels = tiles.reduce((most, { level }) => Math.max(most, level + 1), 1);
+      return {
+        id: view.id,
+        sheet: {
+          width: view.mask.columns * FOG_CELL,
+          height: view.mask.rows * FOG_CELL,
+          box: { left: view.mask.left * FOG_CELL, top: view.mask.top * FOG_CELL, levels, gaps: gapsOf(tiles, levels) },
+        },
+        x: (view.mask.left - left) * FOG_CELL,
+        y: (view.mask.top - top) * FOG_CELL,
+        source: sourceOfView(view),
+      };
+    }),
     fog: { cells: { columns, rows, open }, look: views[0].look },
   };
 }

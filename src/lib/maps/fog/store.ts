@@ -22,16 +22,17 @@ import { MAP_CONTENT, VIEW_CONTENT } from '../kinds';
 import type { FogLook, MapFog, MapPayload } from '../map';
 import type { OpenMap } from '../marksStore';
 import { tileName, type TileAt } from '../tiles';
-import { sendPatiently } from '../upload';
-import { fetchFogGroups, fetchFogs, fetchViewList, FogRequestError, sendFogs, sendLift } from './client';
+import { MapUploadError, sendPatiently, uploadError } from '../upload';
+import { fetchFogGroups, fetchFogs, fetchViewList, fetchViews, FogRequestError, sendFogs, sendLift } from './client';
 import { filePlan } from './filePlan';
 import type { KeptFog } from './keeper';
 import { tilesNeeded, type LockedTile, type MakeInput } from './make';
 import { makeFilesBeside } from './makeBeside';
 import { coveredMask, shownCells, type FogMask } from './mask';
-import { openFog, sealFog, sealView } from './seal';
-import { isBehind, onSize, type FogPayload } from './state';
-import { viewGrid, viewMask, viewPlaces, type MapViewPayload, type ViewFile, type ViewHead } from './view';
+import { openFog, openView, sealFog, sealView } from './seal';
+import { isBehind, onSize, sameCells, type FogPayload } from './state';
+import { coveredTight } from './tight';
+import { viewGrid, viewMask, viewPlaces, withNewKey, type MapViewPayload, type ViewFile, type ViewHead } from './view';
 import { fogWork, mapTile, newShift, nextStep } from './viewTiles';
 import type { SealedFog } from './wire';
 
@@ -153,31 +154,52 @@ async function tilesOfMap({ picture }: MapPayload, tiles: readonly TileAt[], loa
   );
 }
 
-async function tilesOfView(files: readonly ViewFile[], keys: readonly string[], needed: ReadonlySet<string>, load: (path: string) => Promise<Uint8Array>): Promise<MakeInput['ofView']> {
+async function tilesOfView(files: readonly ViewFile[], { first, keys }: ViewHead, needed: ReadonlySet<string>, load: (path: string) => Promise<Uint8Array>): Promise<MakeInput['ofView']> {
   const found: Promise<MakeInput['ofView'][number]>[] = [];
   for (const { path, key, tiles } of files) {
     let start = 0;
     for (const { length, ...tile } of tiles) {
       const from = start;
       start += length;
-      if (needed.has(tileName(tile))) found.push(load(path).then((bytes) => ({ tile, bytes: bytes.slice(from, from + length), key: base64ToBytes(keys[key]) })));
+      if (needed.has(tileName(tile))) found.push(load(path).then((bytes) => ({ tile, bytes: bytes.slice(from, from + length), key: base64ToBytes(keys[key - first]) })));
     }
   }
   return Promise.all(found);
 }
 
+/** Pictures locked with older keys than the last so many are locked anew when a view changes */
+const KEYS_IN_USE = 25;
+
+interface NextInput {
+  view: string;
+  head: ViewHead;
+  before: FogPayload | null;
+  wanted: FogMask;
+}
+interface NextFog {
+  fog: FogPayload;
+  /** Players get other pictures */
+  changed: boolean;
+  /** There was no room for the pictures of this step, so it waits */
+  held: boolean;
+}
+
+/** The campaign has no room for more map files */
+export const isNoRoom = (err: unknown): boolean => err instanceof MapUploadError && err.problem === 'full';
+
 /** One step for one group: its new fog, and its new files already uploaded */
-async function nextOf({ campaignId }: FogAccess, map: FoggedMap['map']['payload'], { view, keys, before, wanted }: { view: string; keys: readonly string[]; before: FogPayload | null; wanted: FogMask }, loadMap: (path: string) => Promise<Uint8Array>, sent: string[]): Promise<{ fog: FogPayload; changed: boolean }> {
+async function picturedStep({ campaignId }: FogAccess, map: FoggedMap['map']['payload'], { view, head, before, wanted }: NextInput, loadMap: (path: string) => Promise<Uint8Array>, sent: string[]): Promise<NextFog> {
   const picture = pictureOf(map);
   const have = before ? onSize(before.stored, map.picture) : coveredMask(map.picture);
   const anew = before !== null && before.picture !== picture;
   // For a new picture everything players have at once, so that nothing they know goes away in between
   const stored = anew ? { ...have, open: have.open.map((value, index) => value & wanted.open[index]) } : (nextStep(have, wanted) ?? have);
-  const work = fogWork(anew || !before ? null : have, stored, map.fog.shift);
-  const files = anew ? [] : (before?.files ?? []);
+  const old = anew ? [] : (before?.files ?? []);
+  const work = fogWork(anew || !before ? null : have, stored, map.fog.shift, new Set(old.flatMap(({ tiles }) => tiles.map(tileName))));
   const changed = anew || work.make.length + work.drop.length > 0;
-  if (!changed) return { fog: { v: 1, picture, wanted, stored, files }, changed };
-  const { rest, keep } = filePlan(files, work);
+  if (!changed) return { fog: { v: 1, picture, wanted, stored, files: old }, changed, held: false };
+  const newest = head.first + head.keys.length - 1;
+  const { rest, keep } = filePlan(old, work, newest - KEYS_IN_USE);
   const loadView = fileCache(loadFile);
   const made =
     work.make.length + keep.length === 0
@@ -187,19 +209,46 @@ async function nextOf({ campaignId }: FogAccess, map: FoggedMap['map']['payload'
           shown: shownCells(stored),
           shift: map.fog.shift,
           mapKey: base64ToBytes(map.picture.key),
-          viewKey: base64ToBytes(keys[keys.length - 1]),
+          viewKey: base64ToBytes(head.keys[head.keys.length - 1]),
           make: work.make,
           keep,
           ofMap: await tilesOfMap(map, work.make.filter(({ tile }) => tile.level === 0).map(({ tile }) => mapTile(tile, map.fog.shift)), loadMap),
-          ofView: await tilesOfView(files, keys, tilesNeeded(work.make, keep), loadView),
+          ofView: await tilesOfView(old, head, tilesNeeded(work.make, keep), loadView),
         });
   const added: ViewFile[] = [];
   for (const { tiles, bytes } of made) {
-    const path = await sendPatiently({ campaignId, mapId: view }, bytes, { stopped: () => false });
+    const path = await sendPatiently({ campaignId, mapId: view }, bytes, { stopped: () => false }).catch((err: unknown) => Promise.reject(uploadError(err)));
     sent.push(path);
-    added.push({ path, key: keys.length - 1, tiles });
+    added.push({ path, key: newest, tiles });
   }
-  return { fog: { v: 1, picture, wanted, stored, files: [...rest, ...added] }, changed };
+  return { fog: { v: 1, picture, wanted, stored, files: [...rest, ...added] }, changed, held: false };
+}
+
+/**
+ * The same step without new pictures: what is to be covered goes with whole
+ * tiles, what is to be uncovered waits. The view keeps the picture it was
+ * made from, also when the map has another one by now.
+ */
+function roomlessStep(map: FoggedMap['map']['payload'], before: FogPayload | null, wanted: FogMask): NextFog {
+  if (!before) return { fog: { v: 1, picture: pictureOf(map), wanted, stored: coveredMask(map.picture), files: [] }, changed: false, held: true };
+  // Both masks count on the view's own picture
+  const want = onSize(wanted, before.stored.size);
+  const after = { ...before.stored, open: before.stored.open.map((value, index) => value & want.open[index]) };
+  if (sameCells(after, before.stored)) return { fog: { ...before, wanted: want }, changed: false, held: true };
+  return { fog: { ...before, wanted: want, ...coveredTight(before.stored, before.files, after, map.fog.shift) }, changed: true, held: false };
+}
+
+async function nextOf(access: FogAccess, map: FoggedMap['map']['payload'], input: NextInput, loadMap: (path: string) => Promise<Uint8Array>, sent: string[]): Promise<NextFog> {
+  const own: string[] = [];
+  try {
+    const next = await picturedStep(access, map, input, loadMap, own);
+    sent.push(...own);
+    return next;
+  } catch (err) {
+    if (own.length > 0) await deleteMapFiles(access.campaignId, own).catch(() => undefined);
+    if (!isNoRoom(err)) throw err;
+    return roomlessStep(map, input.before, input.wanted);
+  }
 }
 
 /** Another DM was faster, or the state here is an old one */
@@ -214,6 +263,8 @@ export interface FogChange {
   wanted: FogMask;
   /** Title, places or look changed: players get a new state although nothing was uncovered */
   told?: boolean;
+  /** Stored with the pictures there are, whatever is still wanted */
+  still?: boolean;
 }
 
 /** Stores the next step of all these groups together, or of none */
@@ -224,17 +275,19 @@ export async function storeFogs(access: FogAccess, { id, map: { payload: map } }
   const loadMap = fileCache(loadFile);
   try {
     const next: { sealed: SealedFog; result: GroupFog }[] = [];
+    const waits: boolean[] = [];
     // One after the other: a phone has room for the pictures of one group
-    for (const { group, before, wanted, told = false } of changes) {
+    for (const { group, before, wanted, told = false, still = false } of changes) {
       let head = before?.head;
       if (!head) {
-        const payload: ViewHead = { v: 1, keys: [bytesToBase64(generateRawAesKey())] };
+        const payload: ViewHead = { v: 1, first: 0, keys: [bytesToBase64(generateRawAesKey())] };
         const handle = await saveWithRetry(() => saveCampaignContent(VIEW_CONTENT, { campaignId, kind: 'map_view', visibility: 'gm', payload }, keys, identity));
         heads.push(handle.id);
         head = { payload, handle };
       }
       const view = head.handle.id;
-      const { fog, changed } = await nextOf(access, map, { view, keys: head.payload.keys, before: before?.fog ?? null, wanted }, loadMap, sent);
+      const { fog, changed, held } = still && before ? { fog: before.fog, changed: false, held: false } : await nextOf(access, map, { view, head: head.payload, before: before?.fog ?? null, wanted }, loadMap, sent);
+      waits.push(held);
       const revision = (before?.revision ?? 0) + 1;
       const seen = changed || told ? viewOf(map, fog.stored, fog.files) : null;
       const files = fog.files.map(({ path }) => path);
@@ -249,6 +302,8 @@ export async function storeFogs(access: FogAccess, { id, map: { payload: map } }
         result: groupFog(map, { view, group, revision, fog, head }),
       });
     }
+    // One group's uncovering must not keep another's covering from being stored
+    if (waits.every(Boolean)) throw new MapUploadError('full');
     await sendFogs(campaignId, id, next.map(({ sealed: { view, group, revision, iv, ciphertext, seen } }) => ({ view, group, revision, iv, ciphertext, seen: seen && 'iv' in seen ? { iv: seen.iv, ciphertext: seen.ciphertext, files: seen.files } : seen })));
     return next.map(({ result }) => result);
   } catch (err) {
@@ -271,20 +326,41 @@ export async function reconcileViewAudiences(access: FogAccess): Promise<void> {
   if (groups.length === 0) return;
   const [heads, shown] = [await loadHeads(access), new Set((await fetchViewList(campaignId)).map(({ id }) => id))];
   let people: WikiRecipients | null = null;
+  const failures: unknown[] = [];
   for (const { view, group } of groups) {
     const head = heads.get(view);
+    const empty = !shown.has(view);
     // A head alone would tell players that there is a map; the server refuses it too
-    if (!head || (head.record.visibility === 'gm' && !shown.has(view))) continue;
+    if (!head || (head.record.visibility === 'gm' && empty)) continue;
     people ??= await fetchWikiRecipients(campaignId, identity);
     const { visibility, recipients, stale } = audiencePlan(group, people, head.record);
     if (!stale) continue;
-    const left = (head.handle.holders ?? []).some((user) => !recipients.some(({ userId }) => userId === user));
-    const payload: ViewHead = left ? { v: 1, keys: [...head.payload.keys, bytesToBase64(generateRawAesKey())] } : head.payload;
+    const held = new Set(head.handle.holders ?? []);
+    const left = [...held].some((user) => !recipients.some(({ userId }) => userId === user));
+    // All is covered again: who comes now learns nothing of the map
+    const readers = empty ? recipients.filter(({ userId }) => held.has(userId)) : recipients;
+    if (empty && !left) continue;
     try {
-      await saveWithRetry(() => saveCampaignContent(VIEW_CONTENT, { campaignId, kind: 'map_view', visibility, payload, previous: head.handle, rekey: true, ...(visibility === 'selected' ? { recipients } : {}) }, keys, identity));
+      const payload = left ? withNewKey(head.payload, await oldestKey(campaignId, view, head.payload), bytesToBase64(generateRawAesKey())) : head.payload;
+      const selected = visibility === 'selected' && readers.length > 0;
+      await saveWithRetry(() => saveCampaignContent(VIEW_CONTENT, { campaignId, kind: 'map_view', visibility: selected ? 'selected' : 'gm', payload, previous: head.handle, rekey: true, ...(selected ? { recipients: readers } : {}) }, keys, identity));
     } catch (err) {
-      // Another DM's browser does the same; it goes on with the others
-      if (err instanceof ContentSaveError || !isFogConflict(err)) throw err;
+      // Another DM's browser does the same; whoever left another group must not wait for this one
+      if (err instanceof ContentSaveError || !isFogConflict(err)) failures.push(err);
     }
   }
+  if (failures.length > 0) throw new AggregateError(failures, 'views of groups');
+}
+
+/** From here on keys are looked through before another one is added */
+const KEYS_MANY = 50;
+
+/** Number of the first key a picture of the view may still use */
+async function oldestKey(campaignId: string, view: string, { first, keys }: ViewHead): Promise<number> {
+  if (keys.length < KEYS_MANY) return first;
+  const [state] = await fetchViews(campaignId, [view]);
+  const last = first + keys.length - 1;
+  if (!state) return last;
+  const seen = await openView(keys, campaignId, view, state);
+  return seen ? seen.files.reduce((least, { key }) => Math.min(least, key), last) : first;
 }

@@ -142,7 +142,8 @@ export function fogShape({ columns: across, rows: down, open }: FogCells, { look
     const [column, row] = spot(index);
     // Below 0 on the parchment, above on the map
     const depth = (inside[index] > 0 ? inside[index] - 0.5 : 0.5 - covered[index]) + wave(column, row, 5) * 1.3 + wave(column, row, 2) * 0.5;
-    hole[index] = inside[index] > 0 ? 255 * step(0.1, 1, depth) : 0;
+    // The last cells show less and less here too, or the edge would have their corners
+    hole[index] = inside[index] > 0 ? 255 * Math.min(step(0.1, 1, depth), step(0, 2.5, inside[index])) : 0;
     rim[index] = 160 * step(-BURNT, 0.6, depth);
     shadow[index] = inside[index] > 0 ? 125 * (1 - step(0.4, SHADE, depth)) : 0;
   }

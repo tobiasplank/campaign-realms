@@ -5,7 +5,7 @@
  * from the uncovered area, never from the size of the map. Pure.
  */
 import { SHIFT_MAX } from '../map';
-import { TILE_EDGE, tileName, type TileAt } from '../tiles';
+import { childrenOf, TILE_EDGE, tileName, type TileAt } from '../tiles';
 import { FOG_CELL, shownCells, tileState, type FogMask, type TileState } from './mask';
 
 /** Tiles the map is moved by, right and down */
@@ -26,8 +26,6 @@ export const viewTile = (tile: Pick<TileAt, 'x' | 'y'>, shift: FogShift): TileAt
 export const mapTile = (tile: Pick<TileAt, 'x' | 'y'>, shift: FogShift): TileAt => ({ level: 0, x: tile.x - shift.x, y: tile.y - shift.y });
 
 export const parentOf = ({ level, x, y }: TileAt): TileAt => ({ level: level + 1, x: x >> 1, y: y >> 1 });
-/** The four tiles a coarser one is made of: upper left, upper right, lower left, lower right */
-export const childrenOf = ({ level, x, y }: TileAt): TileAt[] => [0, 1, 2, 3].map((index) => ({ level: level - 1, x: 2 * x + (index & 1), y: 2 * y + (index >> 1) }));
 
 /** All tiles a view has, level by level, from its seen tiles of level 0 */
 export function tilesAbove(seen: readonly TileAt[]): TileAt[][] {
@@ -78,8 +76,12 @@ export function nextStep(stored: FogMask, wanted: FogMask): FogMask | null {
   return null;
 }
 
-/** What a stroke changes in the view of a group; `before` is null for a group that saw nothing yet */
-export function fogWork(before: FogMask | null, after: FogMask, shift: FogShift): FogWork {
+/**
+ * What a stroke changes in the view of a group; `before` is null for a group
+ * that saw nothing yet. `there` names the tiles the view really has: covering
+ * without room leaves gaps in the coarser levels (tight.ts), which are filled here.
+ */
+export function fogWork(before: FogMask | null, after: FogMask, shift: FogShift, there?: ReadonlySet<string>): FogWork {
   const { columns, rows } = after;
   const shown = [before && shownCells(before), shownCells(after)] as const;
   const side = TILE_EDGE / FOG_CELL;
@@ -116,7 +118,7 @@ export function fogWork(before: FogMask | null, after: FogMask, shift: FogShift)
       const name = tileName(tile);
       now.add(name);
       if (level > 0 && childrenOf(tile).some((child) => changed.has(tileName(child)))) changed.add(name);
-      if (!changed.has(name) && old.has(name)) continue;
+      if (!changed.has(name) && old.has(name) && (there?.has(name) ?? true)) continue;
       changed.add(name);
       make.push({ tile, state: level === 0 ? (states.get(name) ?? 'partly') : 'partly' });
     }

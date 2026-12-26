@@ -79,6 +79,24 @@ describe('strokes on their way to the server', () => {
     expect([keeper.state(), steps]).toEqual(['idle', [['a 1100000000']]]);
   });
 
+  it('covers although an uncovering could not be stored, and says when only pictures are missing', async () => {
+    stored.set('a', { group: 'a', wanted: cell(5)(covered()), behind: false });
+    const keeper = openKeeper([...stored.values()], parts);
+    failures = [new Error('full')];
+    keeper.stroke(['a'], cell(0));
+    await settled(keeper);
+    expect([keeper.state(), keeper.pending()]).toEqual(['failed', true]);
+    slow = 9;
+    failures = [undefined, new Error('full')];
+    keeper.stroke(['a'], cell(5, false));
+    await settled(keeper);
+    expect([steps, keeper.state(), keeper.pending()]).toEqual([['a 1000000000'].map((step) => [step]), 'failed', false]);
+    // Nothing waits for a decision, so the next stroke is stored too
+    keeper.stroke(['a'], cell(1));
+    await settled(keeper);
+    expect(steps[1]).toEqual(['a 1100000000']);
+  });
+
   it('stops at once at any other failure, and lets go of what was not stored', async () => {
     const keeper = openKeeper([], parts);
     keeper.stroke(['a'], cell(0));

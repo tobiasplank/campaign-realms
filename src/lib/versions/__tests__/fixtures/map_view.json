@@ -1,4 +1,5 @@
 [
-  {"name": "one key", "value": {"v": 1, "keys": ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]}},
-  {"name": "two keys after somebody left the group", "value": {"v": 1, "keys": ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]}}
+  {"name": "one key", "value": {"v": 1, "first": 0, "keys": ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]}},
+  {"name": "two keys after somebody left the group", "value": {"v": 1, "first": 0, "keys": ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]}},
+  {"name": "older keys are gone", "value": {"v": 1, "first": 12, "keys": ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]}}
 ]

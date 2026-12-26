@@ -121,7 +121,9 @@ export default function FogPage(props: FogPageProps) {
   );
 }
 
-function problemText(problem: unknown, t: ReturnType<typeof getTranslations>['mapFog']['page']): string {
+function problemText(problem: unknown, pending: boolean, t: ReturnType<typeof getTranslations>['mapFog']['page']): string {
+  // Every stroke is stored: what was covered is covered, only pictures of uncovered parts are missing
+  if (!pending) return problem instanceof MapUploadError && problem.problem === 'full' ? t.moreCovered : t.notAll;
   if (problem instanceof FogFullError) return t.full;
   if (problem instanceof MapUploadError && problem.problem === 'full') return t.noRoom;
   if (problem instanceof FogRequestError && problem.status === 400) return t.gone;
@@ -226,7 +228,7 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
     return () => document.removeEventListener('keydown', listen);
   }, []);
   useEffect(() => root.current?.querySelector<HTMLElement>('[data-fog-back]')?.focus({ preventScroll: true }), []);
-  const unsaved = state !== 'idle';
+  const unsaved = state === 'saving' || keeper.pending();
   useEffect(() => {
     if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
@@ -244,7 +246,7 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
     if (settled === null) return;
     let active = true;
     const stored = keeper.fogs().find(({ group }) => group === viewed);
-    void (stored ? openViews(access.campaignId, [{ id: stored.view, keys: stored.head.payload.keys }]) : Promise.resolve({ views: [] }))
+    void (stored ? openViews(access.campaignId, [{ id: stored.view, ...stored.head.payload }]) : Promise.resolve({ views: [] }))
       .then(({ views }) => active && setSeen(seenMaps(views)[0] ?? 'nothing'))
       .catch((err: unknown) => {
         console.error('[maps] Opening what players see failed:', err instanceof Error ? err.name : 'unknown');
@@ -276,8 +278,8 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
               </Button>
               <h2 className="truncate px-1.5 font-serif text-base font-bold text-heading">{looking && seen !== null && seen !== 'nothing' ? seen.title : item.title}</h2>
               <p className="flex items-center gap-1.5 px-1.5 text-sm whitespace-nowrap text-fg-muted" role="status">
-                {state === 'idle' && <Icon name="check" />}
-                {state === 'failed' ? t.page.notSaved : saving ? t.page.saving : <span className="hidden sm:inline">{t.page.saved}</span>}
+                {!unsaved && <Icon name="check" />}
+                {state === 'failed' && unsaved ? t.page.notSaved : saving ? t.page.saving : <span className="hidden sm:inline">{t.page.saved}</span>}
               </p>
               <Button variant="ghost" size="sm" aria-label={t.page.undo} title={t.page.undo} disabled={!keeper.canUndo()} onClick={() => undo.current()}>
                 <Icon name="undo" />
@@ -359,14 +361,14 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
           {looking && seen === 'nothing' && <Alert tone="info">{formatMessage(t.tools.nothingYet, { name: nameOf(target) })}</Alert>}
           {locked.length > 0 && <Alert tone="warning">{formatMessage(t.page.locked, { name: new Intl.ListFormat(lang, { type: 'conjunction' }).format(locked.map(nameOf)) })}</Alert>}
           {state === 'failed' && (
-            <Alert tone="danger">
-              <p>{problemText(keeper.problem(), t.page)}</p>
+            <Alert tone={unsaved ? 'danger' : 'warning'}>
+              <p>{problemText(keeper.problem(), keeper.pending(), t.page)}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <Button variant="secondary" size="sm" onClick={keeper.retry}>
                   {t.page.retry}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={keeper.discard}>
-                  {t.page.discard}
+                  {unsaved ? t.page.discard : t.page.hide}
                 </Button>
               </div>
             </Alert>

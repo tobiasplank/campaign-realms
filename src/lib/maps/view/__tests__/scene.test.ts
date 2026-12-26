@@ -4,7 +4,7 @@ import { coarsestTiles, neededTiles, piecesOf } from '../draw';
 import { sceneOfViews, type SeenView } from '../scene';
 import { tileName } from '../../tiles';
 
-const view = (id: string, left: number, top: number, columns: number, rows: number, files: SeenView['files'] = []): SeenView => ({ id, keys: ['k'], look: 'clouds', files, mask: { left, top, columns, rows, open: new Uint8Array(columns * rows).fill(1) } });
+const view = (id: string, left: number, top: number, columns: number, rows: number, files: SeenView['files'] = []): SeenView => ({ id, first: 0, keys: ['k'], look: 'clouds', files, mask: { left, top, columns, rows, open: new Uint8Array(columns * rows).fill(1) } });
 
 describe('sceneOfViews', () => {
   it('lays the views of two groups where they belong', () => {
@@ -15,7 +15,7 @@ describe('sceneOfViews', () => {
   });
 
   it('asks for the tiles of its box only, by the names they have in the files', () => {
-    const files = [{ path: 'f', key: 0, tiles: [{ level: 0, x: 5, y: 3, length: 10 }, { level: 0, x: 6, y: 3, length: 20 }, { level: 1, x: 3, y: 1, length: 30 }] }];
+    const files = [{ path: 'f', key: 0, tiles: [{ level: 0, x: 5, y: 3, length: 10 }, { level: 0, x: 6, y: 3, length: 20 }, { level: 1, x: 2, y: 1, length: 30 }, { level: 1, x: 3, y: 1, length: 30 }] }];
     // From the middle of tile 5/3 to the middle of 6/3
     const [part] = sceneOfViews('s', [view('a', 5 * 64 + 32, 3 * 64, 64, 64, files)]).parts;
     const screen = { x: 0, y: 0, scale: 1, width: 512, height: 512 };
@@ -25,5 +25,16 @@ describe('sceneOfViews', () => {
     expect(part.source.place({ level: 0, x: 7, y: 3 })).toBeNull();
     const [first] = piecesOf(part.sheet, screen, 1, tileName);
     expect(first).toEqual({ picture: '0/5/3', from: { x: 0, y: 0, width: 512, height: 512 }, to: { x: -256, y: 0, width: 512, height: 512 } });
+  });
+
+  it('takes finer tiles where a coarser one is missing, and nothing for what is covered', () => {
+    const tiles = [{ level: 0, x: 4, y: 2, length: 10 }, { level: 0, x: 6, y: 2, length: 10 }, { level: 1, x: 3, y: 1, length: 10 }];
+    const [part] = sceneOfViews('s', [{ ...view('a', 4 * 64, 2 * 64, 256, 128, [{ path: 'f', key: 7, tiles }]), first: 7 }]).parts;
+    const screen = { x: 0, y: 0, scale: 0.25, width: 512, height: 256 };
+    expect(coarsestTiles(part.sheet).map(tileName)).toEqual(['0/4/2', '0/5/2', '0/4/3', '0/5/3', '1/3/1']);
+    const there = (tile: Parameters<typeof tileName>[0]) => (part.source.place(tile) ? tileName(tile) : null);
+    expect(piecesOf(part.sheet, screen, 1, there).map(({ picture, to }) => [picture, to.x, to.width])).toEqual([['0/4/2', 0, 128], ['1/3/1', 256, 256]]);
+    // Keys count from the first the head still has
+    expect(part.source.place(tiles[0])?.key).toBe(0);
   });
 });

@@ -11,12 +11,15 @@ import type { MapPlace } from '../map';
 import { sceneOfViews, type MapScene } from '../view/scene';
 import { fetchViews } from './client';
 import { openView } from './seal';
-import type { MapViewPayload } from './view';
+import type { MapViewPayload, ViewHead } from './view';
 import { FOG_GROUPS_MAX } from './wire';
+
+type SeenHead = Pick<ViewHead, 'first'> & { id: string; keys: readonly string[] };
 
 export interface OpenedView {
   /** Id of the head */
   id: string;
+  first: number;
   keys: readonly string[];
   /** Another one with every storing */
   version: string;
@@ -36,7 +39,7 @@ export interface SeenMap {
   version: string;
 }
 
-export async function openViews(campaignId: string, heads: readonly { id: string; keys: readonly string[] }[]): Promise<{ views: OpenedView[]; locked: number }> {
+export async function openViews(campaignId: string, heads: readonly SeenHead[]): Promise<{ views: OpenedView[]; locked: number }> {
   const views: OpenedView[] = [];
   let locked = 0;
   for (let start = 0; start < heads.length; start += FOG_GROUPS_MAX) {
@@ -59,7 +62,7 @@ export function seenMaps(views: readonly OpenedView[]): SeenMap[] {
   for (const view of [...views].sort((a, b) => (a.id < b.id ? -1 : 1))) maps.set(view.payload.sheet, [...(maps.get(view.payload.sheet) ?? []), view]);
   return [...maps].map(([sheet, parts]) => {
     const [{ payload }] = parts;
-    const scene = sceneOfViews(sheet, parts.map(({ id, keys, payload: { mask, look, files } }) => ({ id, keys, mask, look, files })));
+    const scene = sceneOfViews(sheet, parts.map(({ id, first, keys, payload: { mask, look, files } }) => ({ id, first, keys, mask, look, files })));
     const places = new Map(parts.flatMap((part) => part.payload.places).map((place) => [place.id, place]));
     return { id: sheet, title: payload.title, north: payload.north, scene, version: parts.map(({ version }) => version).join(' '), places: [...places.values()].map((place) => ({ ...place, x: place.x - scene.start.x, y: place.y - scene.start.y })) };
   });
@@ -67,12 +70,12 @@ export function seenMaps(views: readonly OpenedView[]): SeenMap[] {
 
 /** All maps with fog the caller sees something of. A view that is just being replaced counts as `locked`. */
 export async function loadSeenMaps(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ maps: SeenMap[]; locked: number }> {
-  const heads: { id: string; keys: readonly string[] }[] = [];
+  const heads: SeenHead[] = [];
   let closed = 0;
   await Promise.all(
     (await fetchCampaignContent(campaignId, ['map_view'])).map(async (record) => {
       const result = await openCampaignContent(VIEW_CONTENT, record, keys, identity).catch(() => null);
-      if (result?.ok) heads.push({ id: record.id, keys: result.value.payload.keys });
+      if (result?.ok) heads.push({ id: record.id, first: result.value.payload.first, keys: result.value.payload.keys });
       else closed += 1;
     }),
   );

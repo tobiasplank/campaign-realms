@@ -38,6 +38,8 @@ export type KeeperState = 'idle' | 'saving' | 'failed';
 
 export interface FogKeeper<F extends KeptFog> {
   state: () => KeeperState;
+  /** Strokes that are not stored yet; without any, `failed` means that players don't have everything uncovered so far */
+  pending: () => boolean;
   /** Why saving stopped */
   problem: () => unknown;
   fogs: () => readonly F[];
@@ -73,8 +75,8 @@ function backTo(cells: ReadonlyMap<string, { at: Uint32Array; value: 0 | 1 }[]>)
 export function openKeeper<F extends KeptFog>(first: readonly F[], parts: KeeperParts<F>): FogKeeper<F> {
   let stored = new Map(first.map((fog) => [fog.group, fog]));
   let waiting: Stroke[] = [];
-  /** `back` takes `of` back */
-  let past: { back: Stroke; of: Stroke }[] = [];
+  /** `back` takes `of` back, and covers again where that `opened` something */
+  let past: { back: Stroke; of: Stroke; opened: boolean }[] = [];
   let state: KeeperState = 'idle';
   let problem: unknown = null;
   let closed = false;
@@ -135,35 +137,40 @@ export function openKeeper<F extends KeptFog>(first: readonly F[], parts: Keeper
     tell();
   };
 
-  const add = (stroke: Stroke) => {
+  /** Covering never waits until somebody decides about what failed before */
+  const add = (stroke: Stroke, covers: boolean) => {
+    const idle = state !== 'failed' || waiting.length === 0;
     waiting.push(stroke);
     tell();
-    if (state !== 'failed') void run();
+    if (idle || covers) void run();
   };
 
   return {
     state: () => state,
+    pending: () => waiting.length > 0,
     problem: () => problem,
     fogs: () => [...stored.values()],
     wanted: (group) => apply(group, waiting),
     stroke: (groups, change) => {
+      let [opens, covers] = [false, false];
       const cells = new Map<string, { at: Uint32Array; value: 0 | 1 }[]>();
       for (const group of groups) {
         const before = apply(group, waiting);
         const after = change(before, group);
         const [opened, shut]: [number[], number[]] = [[], []];
         after.open.forEach((value, index) => value !== before.open[index] && (value ? opened : shut).push(index));
+        [opens, covers] = [opens || opened.length > 0, covers || shut.length > 0];
         if (opened.length + shut.length > 0) cells.set(group, [{ at: Uint32Array.from(opened), value: 0 }, { at: Uint32Array.from(shut), value: 1 }]);
       }
       if (cells.size === 0) return;
       const of = { groups: [...cells.keys()], change };
-      past = [...past, { back: { groups: of.groups, change: backTo(cells) }, of }].slice(-UNDO_MAX);
-      add(of);
+      past = [...past, { back: { groups: of.groups, change: backTo(cells) }, of, opened: opens }].slice(-UNDO_MAX);
+      add(of, covers);
     },
     canUndo: () => past.length > 0,
     undo: () => {
       const last = past.pop();
-      if (last) add(last.back);
+      if (last) add(last.back, last.opened);
     },
     retry: () => void run(),
     discard: () => {

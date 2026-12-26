@@ -23,6 +23,8 @@ export interface TileSheet extends MapSize {
     left: number;
     top: number;
     levels: number;
+    /** Names of tiles it lacks although it has finer ones below them */
+    gaps?: ReadonlySet<string>;
   };
 }
 
@@ -112,7 +114,10 @@ export function levelFor(size: TileSheet, scale: number, pixelRatio: number): nu
   return Math.max(0, Math.min(levelCount(size) - 1, wanted));
 }
 
-/** Tiles of a level the view touches */
+/** The four tiles a coarser one is made of: upper left, upper right, lower left, lower right */
+export const childrenOf = ({ level, x, y }: TileAt): TileAt[] => [0, 1, 2, 3].map((index) => ({ level: level - 1, x: 2 * x + (index & 1), y: 2 * y + (index >> 1) }));
+
+/** Tiles of a level the view touches; where one is missing, the finer ones it would be made of */
 export function visibleTiles(size: TileSheet, view: Pick<MapView, 'x' | 'y' | 'scale' | 'width' | 'height'>, level: number): TileAt[] {
   const edge = TILE_EDGE * 2 ** level;
   const { left, top } = size.box ?? { left: 0, top: 0 };
@@ -122,5 +127,8 @@ export function visibleTiles(size: TileSheet, view: Pick<MapView, 'x' | 'y' | 's
   for (let y = Math.floor((top + Math.max(0, view.y)) / edge); y <= bottom; y += 1) {
     for (let x = Math.floor((left + Math.max(0, view.x)) / edge); x <= right; x += 1) tiles.push({ level, x, y });
   }
-  return tiles;
+  const gaps = size.box?.gaps;
+  if (!gaps || gaps.size === 0) return tiles;
+  const filled = (tile: TileAt): TileAt[] => (gaps.has(tileName(tile)) ? childrenOf(tile).flatMap(filled) : [tile]);
+  return tiles.flatMap(filled);
 }

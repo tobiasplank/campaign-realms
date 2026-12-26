@@ -12,7 +12,7 @@ import { TILE_EDGE, type MapSize, type TileAt } from '../tiles';
 
 export { FOG_CELL };
 /** Cells kept back at the edge of what is uncovered */
-const RIM = 2;
+export const RIM = 2;
 
 export interface FogMask {
   /** Size of the map in pixels */

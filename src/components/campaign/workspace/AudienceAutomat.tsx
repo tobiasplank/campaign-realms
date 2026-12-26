@@ -30,6 +30,7 @@ import type { CampaignModules } from '../../../types/database.types';
 import { documentsChecked } from '../../../lib/documents/checked';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { mapFollower } from './mapFollower';
+import { patiently } from './patiently';
 import { useDmAutomat } from './useDmAutomat';
 
 interface AudienceAutomatProps {
@@ -59,7 +60,26 @@ function warnOfLinks(titles: readonly string[]): boolean {
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
   useRealtime(campaignId, MOVING_TABLES, () => documentsChecked(campaignId).forget(), { enabled: modules.handouts, throttleMs: 0 });
   const [maps] = useState(() => mapFollower(campaignId));
-  useEffect(() => maps.stop, [maps]);
+  const [fogs] = useState(() =>
+    patiently(async (keys, identity) => {
+      try {
+        // Its own file: most campaigns have no fog
+        if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'map_view')) return false;
+        const { followFog } = await import('./fogFollower');
+        return await followFog(campaignId, keys, identity);
+      } catch (err) {
+        console.error('[maps] Following maps with fog failed:', err instanceof Error ? err.name : 'unknown');
+        return true;
+      }
+    }),
+  );
+  useEffect(
+    () => () => {
+      maps.stop();
+      fogs.stop();
+    },
+    [maps, fogs],
+  );
   /** The message stands already; a later run without failures lets it come again */
   const warned = useRef(false);
   const told = (titles: readonly string[]) => {
@@ -99,16 +119,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         // Last: they follow what the runs above did to places
         ['places on maps', true, () => maps.run(keys, identity)],
         // After the places: a view shows only those that stand on the map for everyone
-        [
-          'maps with fog',
-          true,
-          async () => {
-            // Its own file: most campaigns have no fog
-            if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'map_view')) return;
-            const { followFog } = await import('./fogFollower');
-            await followFog(campaignId, keys, identity);
-          },
-        ],
+        ['maps with fog', true, () => fogs.run(keys, identity)],
       ];
       for (const [what, on, step] of steps) {
         if (!on) continue;

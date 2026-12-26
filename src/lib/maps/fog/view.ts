@@ -19,13 +19,15 @@ export const VIEW_FILE_TILES = 8;
 /** Views with more files are packed anew by the next save */
 export const VIEW_FILES_MAX = 200;
 const LEVEL_MAX = 6;
-const KEYS_MAX = 100;
+export const KEYS_MAX = 100;
+/** Keys are counted on when old ones go */
+const KEY_NUMBER_MAX = 99_999;
 /** Positions a view can name */
 const EDGE = SHIFT_MAX * TILE_EDGE + MAP_EDGE_MAX;
 
 export interface ViewFile {
   path: string;
-  /** Which key of the head locks it */
+  /** Number of the key of the head that locks it (`ViewHead.first`) */
   key: number;
   /** In the order they stand in the file */
   tiles: (TileAt & { length: number })[];
@@ -117,7 +119,7 @@ export function parseViewFiles(value: unknown): ViewFile[] | null {
   const [paths, names] = [new Set<string>(), new Set<string>()];
   for (const entry of value) {
     const raw = objectWith(entry, ['path', 'key', 'tiles']);
-    if (!raw || !isMapPath(raw.path) || paths.has(raw.path) || !isInt(raw.key, 0, KEYS_MAX - 1) || !Array.isArray(raw.tiles) || raw.tiles.length < 1 || raw.tiles.length > VIEW_FILE_TILES) return null;
+    if (!raw || !isMapPath(raw.path) || paths.has(raw.path) || !isInt(raw.key, 0, KEY_NUMBER_MAX) || !Array.isArray(raw.tiles) || raw.tiles.length < 1 || raw.tiles.length > VIEW_FILE_TILES) return null;
     paths.add(raw.path);
     const tiles: ViewFile['tiles'] = [];
     for (const numbers of raw.tiles as unknown[]) {
@@ -147,6 +149,8 @@ export function parseMapView(value: unknown): MapViewPayload | null {
 /** Players read this too, so it doesn't name the map: that would tell them there is more (campaign_map_fogs says it to DM roles) */
 export interface ViewHead {
   v: 1;
+  /** Number of the first key; those before it are gone, no picture uses them any more */
+  first: number;
   /** Base64 keys of its pictures, oldest first; a new one starts when somebody leaves the group. The state is sealed with the last one there was when it was saved */
   keys: string[];
 }
@@ -154,8 +158,15 @@ export interface ViewHead {
 const KEY = /^[A-Za-z0-9+/]{43}=$/;
 
 export function parseViewHead(value: unknown): ViewHead | null {
-  const raw = objectWith(value, ['v', 'keys']);
-  if (!raw || raw.v !== 1 || !Array.isArray(raw.keys) || raw.keys.length < 1 || raw.keys.length > KEYS_MAX) return null;
+  const raw = objectWith(value, ['v', 'first', 'keys']);
+  if (!raw || raw.v !== 1 || !isInt(raw.first, 0, KEY_NUMBER_MAX) || !Array.isArray(raw.keys) || raw.keys.length < 1 || raw.keys.length > KEYS_MAX) return null;
   const keys = raw.keys.filter((key): key is string => typeof key === 'string' && KEY.test(key));
-  return keys.length === raw.keys.length && new Set(keys).size === keys.length ? { v: 1, keys } : null;
+  return keys.length === raw.keys.length && new Set(keys).size === keys.length ? { v: 1, first: raw.first, keys } : null;
+}
+
+/** The head after somebody left: a new last key, and none before `oldest`, the first a picture still uses. The last one so far stays, a save under way may use it. */
+export function withNewKey({ first, keys }: ViewHead, oldest: number, key: string): ViewHead {
+  const kept = keys.slice(Math.max(0, Math.min(oldest - first, keys.length - 1)));
+  // So many left without a change that no picture uses the last key: it makes room, and `refreshViews` seals the state anew
+  return { v: 1, first: first + keys.length - kept.length, keys: [...(kept.length < KEYS_MAX ? kept : kept.slice(0, -1)), key] };
 }

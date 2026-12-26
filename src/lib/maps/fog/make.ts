@@ -6,11 +6,11 @@
  * tile above is made, so a phone never holds more than a few of them.
  */
 import { lockTile, openTile, tileKey } from '../tileKeys';
-import { tileName, type TileAt } from '../tiles';
+import { childrenOf, tileName, type TileAt } from '../tiles';
 import { burnt, halved, type TilePixels } from './burn';
 import type { FogMask } from './mask';
 import { VIEW_FILE_TILES } from './view';
-import { childrenOf, mapTile, type FogShift, type FogWork } from './viewTiles';
+import { mapTile, type FogShift, type FogWork } from './viewTiles';
 
 /** Files are filled up to steps of this size, so that theirs tells little about what is uncovered */
 const FILE_STEP = 64 * 1024;
