@@ -21,7 +21,7 @@ export const toNpcBlockReason = (value: unknown): NpcBlockReason | null => NPC_B
 
 export const isFightBlocker = (blocker: NpcBlocker): boolean => blocker.reason.startsWith('fight_');
 
-/** An open fight the character never joined, read up to event `seq` */
+/** An open fight the character takes no part in, read up to event `seq` */
 export interface AbsentFight {
   id: string;
   seq: number;

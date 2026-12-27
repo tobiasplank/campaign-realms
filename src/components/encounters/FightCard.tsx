@@ -11,10 +11,11 @@ import { usePortraitUrl } from '../character/usePortraitUrl';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { artPicturePath, isDefaultPicture } from '../../lib/srd/pictureKinds';
-import { usePicturesEnded, useSrdPicture, useSrdPictures } from '../../lib/srd/useSrdPicture';
+import { usePicturesEnded, useSrdPicture, useSrdPictures, useStoredPicture } from '../../lib/srd/useSrdPicture';
 import type { FightOutcome } from '../../lib/encounters/card';
 import type { CombatantImage } from '../../lib/encounters/events';
 import type { Combatant } from '../../lib/encounters/state';
+import type { ImageCrop } from '../../lib/images/crop';
 import { formatMessage } from '../../lib/ui/format';
 import CombatantAvatar, { fogArtOf } from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
@@ -38,23 +39,21 @@ export function FightTag({ status, dictionary }: { status: FightStatus; dictiona
 const FOCUS = { picture: 25, art: 35 };
 
 /** How far down the crop of a picture lies, in percent for `object-position` */
-function focusOf(image: CombatantImage): number {
-  const crop = 'srd' in image ? image.crop : 'portrait' in image ? image.portrait.crop : undefined;
+function focusOf(crop: ImageCrop | undefined): number {
   if (!crop || crop.height >= 1) return FOCUS.picture;
   return Math.round(Math.min(1, Math.max(0, crop.y / (1 - crop.height))) * 100);
 }
 
 function OpponentPicture({ image }: { image: CombatantImage }) {
   const portraitUrl = usePortraitUrl('portrait' in image ? image.portrait : null);
-  const srd = 'srd' in image ? image.srd : null;
+  const { path: srd, src: srdUrl, crop } = useStoredPicture('wide', 'srd' in image ? image : null);
   // Default pictures are painted wide for the card, the creature on the right; lists show a square of them
   const wide = srd !== null && isDefaultPicture(srd);
-  const srdUrl = useSrdPicture('wide', srd);
   const art = fogArtOf(image);
   const artUrl = useSrdPicture('art', art && artPicturePath(art));
   const ended = usePicturesEnded(srd !== null ? 'wide' : 'art');
   const src = srd !== null ? srdUrl : 'art' in image ? artUrl : portraitUrl;
-  if (src) return <img src={src} alt="" loading="lazy" decoding="async" data-side={wide ? 'right' : undefined} style={{ '--fight-focus': `${art ? FOCUS.art : focusOf(image)}%` } as React.CSSProperties} />;
+  if (src) return <img src={src} alt="" loading="lazy" decoding="async" data-side={wide ? 'right' : undefined} style={{ '--fight-focus': `${art ? FOCUS.art : focusOf('portrait' in image ? image.portrait.crop : crop)}%` } as React.CSSProperties} />;
   // Nothing while it loads; the silhouette once it is clear that no picture comes
   return ended && !('portrait' in image) ? <Silhouette /> : null;
 }
