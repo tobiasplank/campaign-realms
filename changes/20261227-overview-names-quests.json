@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "patch", "logs": "patch" },
+  "summary": "Name quests and shops in the latest changes of the overview"
+}

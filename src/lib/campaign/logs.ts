@@ -460,6 +460,10 @@ export async function setLogNotifyLevel(campaignId: string, level: LogNotifyLeve
   await call(`/api/campaigns/${campaignId}/logs/notify`, { method: 'PUT', body: JSON.stringify({ level }) }, looseObject({}));
 }
 
+/** The content that entries of a category name, as one text that only changes when they do */
+export const contentIdsOf = (entries: readonly Pick<LogEntry, 'category' | 'contentId'>[], category: LogEntry['category']): string =>
+  [...new Set(entries.flatMap((entry) => (entry.category === category && entry.contentId ? [entry.contentId] : [])))].sort().join(' ');
+
 /** Names an entry's sentence needs; missing maps read as unknown */
 export interface LogNames {
   /** Members by user id, as the log page answers them */

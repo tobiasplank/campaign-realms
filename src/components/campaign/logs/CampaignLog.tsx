@@ -38,6 +38,7 @@ import {
   type LogSeverity,
 } from '../../../lib/campaign/logs';
 import { characterNames } from '../../../lib/campaign/characterCards';
+import { useLogTitles } from './useLogTitles';
 import { useCampaignKeys } from '../workspace/useCampaignKeys';
 import { npcNames } from '../../../lib/npcs/client';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
@@ -48,8 +49,8 @@ import { loadWikiTitles } from '../../../lib/wiki/titles';
 import { codexPath } from '../../../lib/wiki/paths';
 import { encountersPath } from '../../../lib/campaign/paths';
 import { useEncounterTitles } from '../../encounters/useEncounterTitles';
-import { loadQuestTitles, questsPath } from '../../../lib/quests';
-import { loadShopNames, shopsPath } from '../../../lib/shops';
+import { questsPath } from '../../../lib/quests';
+import { shopsPath } from '../../../lib/shops';
 import { showToast } from '../../../lib/ui/toast';
 import { canBringCharacters } from '../../../lib/rbac';
 
@@ -117,37 +118,11 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
       });
   }, [needsTitles, props.campaignId, identity]);
 
-  // Quest titles, once the log shows a quest entry
-  const [questTitles, setQuestTitles] = useState<Map<string, string> | null>(null);
-  const needsQuestTitles = questTitles === null && (entries ?? []).some((entry) => entry.contentId !== null && entry.category === 'quest');
-  useEffect(() => {
-    if (!needsQuestTitles) return;
-    loadQuestTitles(props.campaignId, identity)
-      .then(setQuestTitles)
-      .catch((err) => {
-        console.warn('[logs] Opening quest titles failed:', err);
-        setQuestTitles(new Map());
-      });
-  }, [needsQuestTitles, props.campaignId, identity]);
-
-  // Shop names, once the log shows a shop entry
-  const [shopNames, setShopNames] = useState<Map<string, string> | null>(null);
-  const needsShopNames = shopNames === null && (entries ?? []).some((entry) => entry.contentId !== null && entry.category === 'shop');
-  useEffect(() => {
-    if (!needsShopNames) return;
-    loadShopNames(props.campaignId, identity)
-      .then(setShopNames)
-      .catch((err) => {
-        console.warn('[logs] Opening shop names failed:', err);
-        setShopNames(new Map());
-      });
-  }, [needsShopNames, props.campaignId, identity]);
+  const { questTitles, shopNames } = useLogTitles(props.campaignId, identity, entries);
 
   // Names that stayed closed for lack of a key open with the new one
   useEffect(() => {
     setTitles(null);
-    setQuestTitles(null);
-    setShopNames(null);
   }, [keys]);
 
   const encounterTitles = useEncounterTitles(props.campaignId, identity, (entries ?? []).some((entry) => entry.encounterId !== null));
@@ -300,12 +275,12 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
                         {t.openEncounters}
                       </a>
                     )}
-                    {entry.category === 'quest' && entry.contentId && questTitles?.has(entry.contentId) && (
+                    {entry.category === 'quest' && entry.contentId && questTitles.has(entry.contentId) && (
                       <a href={questsPath(props.campaignPublicId, entry.contentId)} className="font-semibold text-accent hover:underline">
                         {t.openQuest}
                       </a>
                     )}
-                    {entry.category === 'shop' && entry.contentId && shopNames?.has(entry.contentId) && (
+                    {entry.category === 'shop' && entry.contentId && shopNames.has(entry.contentId) && (
                       <a href={shopsPath(props.campaignPublicId, entry.contentId)} className="font-semibold text-accent hover:underline">
                         {t.openShop}
                       </a>
