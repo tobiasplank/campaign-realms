@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch", "character-sheet": "patch" },
+  "summary": "Open the own character from the player list on its own page, and say why a sheet stays closed and what helps"
+}

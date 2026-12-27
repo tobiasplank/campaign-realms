@@ -45,6 +45,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { ContentKind } from '../../lib/srd/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath } from '../../lib/campaign/invites';
+import { closedSheet } from '../../lib/characters/closedSheet';
 import { characterCheckpointsPath, characterEditPath, characterPath } from '../../lib/characters/paths';
 import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
@@ -486,7 +487,8 @@ function Review({
       {(opened.card.ok ? opened.card.rollback : false) || (opened.sheet.ok && opened.sheet.rollback) ? (
         <Alert tone="warning">{dictionary.characters.card.rollback}</Alert>
       ) : null}
-      {[opened.card, opened.sheet, opened.story].some((section) => !section.ok && section.reason === 'damaged') && (
+      {/* A damaged sheet is named where it would stand */}
+      {[opened.card, opened.story].some((section) => !section.ok && section.reason === 'damaged') && (
         <Alert tone="danger">{dictionary.characters.card.damaged}</Alert>
       )}
 
@@ -548,6 +550,7 @@ function Review({
     </>
   );
 
+  const closed = closedSheet(opened.sheet.ok ? 'missing' : opened.sheet.reason, record.sections.sheet?.grants, { own: ownCharacter, isDm });
   const body = (session: PlaySessionValue | null) => (
     <div className="space-y-6">
       <BackLink labels={dictionary.ui} fallback={campaignPath(campaignPublicId)} />
@@ -617,8 +620,17 @@ function Review({
           />
         </div>
       ) : (
-        <section className="p-5 rounded-xl border border-line realm-surface">
-          <p className="text-sm text-fg-muted">{t.sheetLocked}</p>
+        <section className="space-y-2 rounded-xl border border-line p-5 realm-surface">
+          <p className="font-semibold text-fg">{formatMessage(t.closed[closed].title, { name: ownerName })}</p>
+          <p className="text-sm text-fg-secondary">
+            {formatMessage(t.closed[closed].text, { name: ownerName, step: dictionary.characterWizard.steps.sharing, toggle: dictionary.characters.sharing.sheetForPlayers })}
+          </p>
+          {closed === 'own' && (
+            <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterPath(record.publicId)}>
+              <Icon name="user" />
+              {t.openOwn}
+            </a>
+          )}
         </section>
       )}
     </div>

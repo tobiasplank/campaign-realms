@@ -465,7 +465,12 @@ export const texts = {
       you: "You",
       locked: "Your campaign keys are not available yet.",
       status: { pending: "Waiting for approval", approved: "Approved", changed: "Changed since approval", selfApproved: "Self-approved", draft: "Draft" },
-      sheetLocked: "You can't open this character sheet.",
+      closed: {
+        own: { title: "You open your sheet on your own character page.", text: "That is also where you play: you change hit points, inventory and notes only there." },
+        unshared: { title: "{name} hasn't shared this sheet with the other players.", text: "{name} can change that: edit the character and switch on \"{toggle}\" under \"{step}\"." },
+        key: { title: "You don't have the key to this sheet yet.", text: "You get it automatically as soon as a member who has it opens the campaign. Then reload the page." },
+        damaged: { title: "This sheet can't be decrypted. It may be damaged.", text: "Nothing was deleted. Ask {name} whether it opens on their own character page. If it doesn't, tell us through \"Report bug\"." },
+      },
       rulesHeading: "Rules check",
       rulesOk: "No rule violations found.",
       proposalSent: "A proposal waits for the player's answer.",

@@ -18,7 +18,7 @@ import '../../../i18n/parts/players';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Problem } from '../../../lib/rules/srd521/problems';
 import { isCharacterInactive } from '../../../lib/campaign/roster';
-import { campaignCharacterPath } from '../../../lib/characters/paths';
+import { sheetHrefs } from '../../../lib/characters/paths';
 import { PartyLine } from '../workspace/CampaignParties';
 import type { usePartyData } from '../workspace/usePartyData';
 import ViewToggle, { useOverviewView } from './ViewToggle';
@@ -129,8 +129,10 @@ export default function CharacterOverview({ characters: all, without, onManageMe
     passable: character.ownerId === userId && character.handOverable === true,
   });
   const actionMenu = (character: OverviewCharacter) => <ActionMenu label={formatMessage(dictionary.roster.characterActions, { character: nameOf(character) })} items={menu.items(character.id, target(character))} />;
+  // The own sheet on its own page: only there its owner plays and takes damage
+  const hrefs = sheetHrefs(all.map((character) => ({ id: character.id, publicId: character.publicId, owner: { id: character.ownerId } })), userId, campaignPublicId);
   const openLink = (character: OverviewCharacter, className: string) => (
-    <a href={campaignCharacterPath(campaignPublicId, character.publicId)} className={className} title={formatMessage(dictionary.characters.card.openNamed, { name: nameOf(character) })}>
+    <a href={hrefs.get(character.id)} className={className} title={formatMessage(dictionary.characters.card.openNamed, { name: nameOf(character) })}>
       {nameOf(character)}
     </a>
   );

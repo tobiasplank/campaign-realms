@@ -98,14 +98,17 @@ interface Draft {
 const MAX_OPTIONS_SHOWN = 60;
 const SAVE_DELAY_MS = 1500;
 
-async function openSession(props: CharacterTakeoverProps, identity: Identity, t: TranslationDictionary['takeover']): Promise<Load> {
+async function openSession(props: CharacterTakeoverProps, identity: Identity, { takeover: t, characters }: TranslationDictionary): Promise<Load> {
   const keys = await ensureCampaignKeys(props.campaignId, identity);
   const { record } = props;
   const [card, sheet] = await Promise.all([
     openGrantedSection(record.id, 'card', record.sections.card, record.owner.signingKeys, keys),
     openGrantedSection(record.id, 'sheet', record.sections.sheet, record.owner.signingKeys, keys),
   ]);
-  if (!sheet.ok) return { kind: 'failed', message: t.sheetLocked };
+  if (!sheet.ok) {
+    const { title, text } = characters.review.closed[sheet.reason === 'damaged' ? 'damaged' : 'key'];
+    return { kind: 'failed', message: `${title} ${formatMessage(text, { name: record.owner.name })}` };
+  }
   const context = await loadCampaignContext(props.campaignId, keys, identity);
   const content = contentForCharacter(props.sources, context, record.id);
   const { problems } = checkCharacter(sheet.value.build, content, props.rules);
@@ -660,7 +663,7 @@ function Loader({ identity, dictionary, props }: { identity: Identity; dictionar
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   useEffect(() => {
     let active = true;
-    openSession(props, identity, t)
+    openSession(props, identity, dictionary)
       .then((next) => active && setLoad(next))
       .catch((err) => {
         console.error('[takeover] Loading failed:', err);
