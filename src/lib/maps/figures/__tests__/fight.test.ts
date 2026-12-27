@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { concealOpponents } from '../../../encounters/conceal';
+import type { DmEvent, EncounterEvent, JoinedCombatant, PublicEvent, StatsEntry } from '../../../encounters/events';
+import { deriveState } from '../../../encounters/state';
+import { fighterOf, fightOnMap } from '../fight';
+
+const [DM, PLAYER, OTHER] = ['dm-user', 'player-user', 'other-user'];
+const BRAM = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
+const MIRA = '01a24f67-bae7-77a8-bb61-c224b3b185b9';
+const authority = { dmIds: new Set([DM]), owners: new Map([[BRAM, PLAYER], [MIRA, OTHER]]) };
+const SECRET = 'Vermummter Graf';
+const PICTURE = 'monster/noble/01a24f67-bae7-77a8-bb61-c224b3b185b0.webp';
+let seq = 0;
+const ev = (event: PublicEvent | DmEvent, authorId = DM, scope: 'all' | 'gm' = 'all'): EncounterEvent => ({ seq: ++seq, authorId, scope, createdAt: '2026-12-27T10:00:00Z', event });
+
+const people: JoinedCombatant[] = [
+  { pid: 'bram', name: 'Bram', side: 'players', kind: 'pc', characterId: BRAM },
+  { pid: 'mira', name: 'Mira', side: 'players', kind: 'pc', characterId: MIRA },
+  { pid: 'g1', name: 'Goblin 1', side: 'enemies', kind: 'monster' },
+];
+const count: JoinedCombatant = { pid: 'graf', name: SECRET, side: 'enemies', kind: 'npc', image: { srd: PICTURE } };
+const stats: StatsEntry[] = [{ pid: 'g1', ac: 15, hpMax: 10, initMod: 2 }, { pid: 'graf', ac: 17, hpMax: 77, initMod: 1 }];
+
+function events(): EncounterEvent[] {
+  seq = 0;
+  const hidden = concealOpponents([count], [stats[1]]);
+  return [
+    ev({ t: 'start', title: 'Zollfeste' }),
+    ev({ t: 'join', combatants: [...people, ...hidden.combatants] }),
+    ev({ t: 'stats', entries: [stats[0], ...hidden.stats] }, DM, 'gm'),
+    ev({ t: 'inits', rolls: [{ pid: 'bram', value: 18, dice: [17], mod: 1 }, { pid: 'graf', value: 14, dice: [13], mod: 1 }, { pid: 'g1', value: 9, dice: [7], mod: 2 }, { pid: 'mira', value: 4, dice: [4], mod: 0 }] }),
+    ev({ t: 'turn', pid: 'bram', round: 1 }),
+  ];
+}
+const unknown = (kind: string | null) => (kind ? `Unbekannt (${kind})` : 'Unbekannt');
+/** What a browser holds: events of DM scope only in those of DM roles */
+const seenBy = (userId: string, list = events()) => fightOnMap('fight', deriveState(userId === DM ? list : list.filter(({ scope }) => scope === 'all'), authority), { userId, authority, unknown });
+
+describe('a fight on a map', () => {
+  it('gives the order, whose turn it is and who comes next', () => {
+    const fight = seenBy(DM);
+    expect(fight.order.map(({ pid, turn }) => [pid, turn])).toEqual([['bram', 'now'], ['graf', 'next'], ['g1', null], ['mira', null]]);
+    expect(fight).toMatchObject({ encounter: 'fight', round: 1, running: true, current: { pid: 'bram' } });
+  });
+
+  it('tells players nothing of a hidden opponent, not even when the state still holds it', () => {
+    expect(seenBy(DM).fighters.get('graf')).toMatchObject({ name: SECRET, hidden: true, image: { srd: PICTURE }, ring: { hp: 77, hpMax: 77 } });
+    const held = fightOnMap('fight', deriveState(events(), authority), { userId: PLAYER, authority, unknown });
+    for (const fight of [seenBy(PLAYER), held]) {
+      expect(fight.fighters.get('graf')).toMatchObject({ name: 'Unbekannt', hidden: true, image: null, ring: { parts: 4 } });
+      const all = JSON.stringify([fight.order, [...fight.fighters], fight.current]);
+      for (const secret of [SECRET, PICTURE, 'hpMax']) expect(all).not.toContain(secret);
+    }
+  });
+
+  it('keeps the fog picture of a kind players may know', () => {
+    const hidden = concealOpponents([{ ...count, kind: 'monster' }], [{ ...stats[1], source: 'srd:zombie' }], () => 'undead');
+    const list = [ev({ t: 'start', title: 'Nacht' }), ev({ t: 'join', combatants: hidden.combatants })];
+    expect(seenBy(PLAYER, list).fighters.get('graf')).toMatchObject({ name: 'Unbekannt (undead)', image: { art: 'monster-undead' } });
+  });
+
+  it('shows opponents to players in four parts and to DM roles in hit points', () => {
+    const list = events();
+    list.push(ev({ t: 'health', pid: 'g1', state: 'bloodied' }));
+    expect(seenBy(PLAYER, list).fighters.get('g1')).toMatchObject({ ring: { parts: 2 }, health: 'bloodied', down: false });
+    expect(seenBy(DM, list).fighters.get('g1')?.ring).toHaveProperty('hpMax', 10);
+    list.push(ev({ t: 'health', pid: 'g1', state: 'defeated' }));
+    expect(seenBy(PLAYER, list).fighters.get('g1')).toMatchObject({ ring: { parts: 0 }, down: true });
+  });
+
+  it('lets DM roles and the owner of whoever has the turn end it, nobody else', () => {
+    expect([DM, PLAYER, OTHER].map((userId) => seenBy(userId).mayEnd)).toEqual([true, true, false]);
+    // Before the first turn there is nothing to end
+    const lobby = events().slice(0, 4);
+    expect([DM, PLAYER].map((userId) => seenBy(userId, lobby).mayEnd)).toEqual([false, false]);
+    expect(seenBy(DM, lobby).order.every(({ turn }) => turn === null)).toBe(true);
+  });
+
+  it('finds the fighter behind a character only while the fight runs', () => {
+    expect(fighterOf(seenBy(OTHER), MIRA)).toMatchObject({ pid: 'mira', own: true, health: null, ring: null });
+    expect(fighterOf(seenBy(OTHER), '01a24f67-bae7-77a8-bb61-c224b3b185ba')).toBeNull();
+    const ended = [...events(), ev({ t: 'end' })];
+    const fight = seenBy(DM, ended);
+    expect(fight).toMatchObject({ running: false, current: null, mayEnd: false });
+    expect(fighterOf(fight, MIRA)).toBeNull();
+    // Opponents keep their names where they lie
+    expect(fight.fighters.get('g1')?.name).toBe('Goblin 1');
+  });
+});
