@@ -4447,6 +4447,13 @@ export type Database = {
         Args: { p_campaign_id: string; p_character_ids?: string[] }
         Returns: string
       }
+      store_key_vaults: {
+        Args: { p_keys: Json; p_user_id: string; p_vaults: Json }
+        Returns: {
+          added_signing_keys: boolean
+          replaced: string[]
+        }[]
+      }
       take_back_view_files: {
         Args: { p_campaign_id: string; p_paths: string[] }
         Returns: undefined

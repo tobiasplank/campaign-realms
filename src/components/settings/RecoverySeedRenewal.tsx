@@ -11,6 +11,7 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/settings';
 import { loadIdentityState, renewRecoverySeed, type Identity } from '../../lib/crypto/identity';
+import { forgetSeedUnconfirmed } from '../../lib/crypto/seedConfirmed';
 import { onIdentityUnlocked } from '../../lib/realtime/events';
 import { showToast } from '../../lib/ui/toast';
 
@@ -48,6 +49,7 @@ export default function RecoverySeedRenewal({ lang, userId }: { lang: Locale; us
         labels={dictionary.identity}
         requireConfirm
         onDone={() => {
+          forgetSeedUnconfirmed(userId);
           setMnemonic(null);
           showToast(t.renewSeedDone, 'success');
         }}
