@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cellCenter, type MapGrid } from '../grid';
 import { formatLength } from '../drawing/measures';
-import { cellsAlong, lengthFrom, scaleFrom } from '../measure';
+import { cellsAlong, lengthFrom, scaleFrom, typedLength } from '../measure';
 
 const squares: MapGrid = { shape: 'square', size: 70, originX: 35, originY: 35 };
 const hexes: MapGrid = { shape: 'hex_point', size: 50, originX: 10, originY: 20 };
@@ -32,6 +32,15 @@ describe('distances on a map', () => {
       expect(long && formatLength(1, long, lang)).toContain(far.split(' ')[0]);
     }
     for (const typed of [0, -5, Number.NaN, 1e9]) expect(lengthFrom(typed, false, 'de')).toBeNull();
+  });
+
+  it('shows a stored length as it was typed', () => {
+    for (const lang of ['de', 'en']) {
+      for (const [typed, far] of [[1.5, false], [7.25, false], [0.8, true], [12, true]] as const) {
+        const stored = lengthFrom(typed, far, lang);
+        expect(stored && typedLength(stored, lang)).toEqual({ typed, far });
+      }
+    }
   });
 
   it('needs two points', () => {

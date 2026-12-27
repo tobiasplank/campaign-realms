@@ -33,7 +33,7 @@ import type { PlaceSources } from './placeSources';
 import PlaceWindow from './PlaceWindow';
 import GridFrame from './GridFrame';
 import { useGridSettings } from './useGridSettings';
-import { useMeasure } from './useMeasure';
+import { drawWay, useMeasure } from './useMeasure';
 
 /** By address, so that the overview starts without them; `later` loads them before the map shows */
 export { styles };
@@ -167,6 +167,8 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
   const seesGrid = grid !== null && (isDm || grid.shown);
   const measure = useMeasure(grid, seesGrid);
   const last = measure.points.at(-1);
+  const known = gridding.tool?.kind === 'known' ? gridding.tool : null;
+  const knownWay = useMemo(() => known && drawWay([known.from, known.to]), [known]);
   const saveGrid = async () => {
     // A grid that wasn't stored stays open, so that nothing set by hand is lost
     if (await change(item.marks, t.grid.saved, { grid: gridding.grid, cell: gridding.grid && gridding.cell })) gridding.close();
@@ -186,7 +188,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented || dialog) return;
         if (measure.active) measure.stop();
-        else if (gridding.fit) gridding.dropFit();
+        else if (gridding.tool) gridding.dropTool();
         else if (gridding.open) gridding.close();
         else if (placing !== null) setPlacing(null);
         else if (openNode !== null) closeWindow();
@@ -203,11 +205,11 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
         onEmpty={() => setOpenNode(null)}
         onPoint={measure.active ? measure.add : placing === null ? undefined : put}
         grid={seesGrid ? grid : null}
-        over={measure.over}
+        over={measure.over ?? knownWay}
         onMeasure={grid && (cell || seesGrid) && !measure.active && !gridding.open ? () => (setOpenNode(null), setPlacing(null), measure.start()) : undefined}
         onMap={(controls) => (
           <>
-            {gridding.fit && gridding.grid && <GridFrame lang={lang} controls={controls} line={gridding.grid.shape !== 'square'} from={gridding.fit.from} to={gridding.fit.to} onChange={(from, to) => gridding.fit && gridding.setFit({ ...gridding.fit, from, to })} />}
+            {gridding.tool && gridding.grid && <GridFrame lang={lang} controls={controls} squares={gridding.grid.shape === 'square'} tool={gridding.tool} onChange={gridding.setTool} />}
             {last && measure.points.length > 1 && (
               <span className="realm-map-length" style={{ transform: `translate(calc(${last.x}px * var(--scale)), calc(${last.y}px * var(--scale)))` }} aria-hidden="true">
                 <span>{measured(lang, measure.cells, cell)}</span>
@@ -295,7 +297,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
           )}
         </div>
         {measure.active && <MeasureBar lang={lang} cell={cell} byGrid={seesGrid} measure={measure} />}
-        {gridding.open && <GridPanel lang={lang} settings={gridding} busy={saving} onSave={() => void saveGrid()} onClose={gridding.close} />}
+        {gridding.open && <GridPanel lang={lang} drawn={drawing !== null} settings={gridding} busy={saving} onSave={() => void saveGrid()} onClose={gridding.close} />}
         {placing !== null && (
           <div className="realm-map__placing realm-map-panel" role="status">
             <p className="min-w-0 flex-1 px-2 text-sm text-fg">

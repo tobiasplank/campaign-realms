@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellAt, cellCenter, cellCorners, cellDistance, fitHexes, fitSquares, GRID_SHAPES, laidLike, normalized, refined, straightCells, type MapGrid } from '../grid';
+import { cellAt, cellCenter, cellCorners, cellDistance, farCorner, fitHexes, fitSquares, GRID_SHAPES, laidLike, normalized, refined, straightCells, type MapGrid } from '../grid';
 
 const grids = GRID_SHAPES.flatMap((shape): MapGrid[] => [
   { shape, size: 70, originX: 12.5, originY: -33 },
@@ -89,6 +89,20 @@ describe('map grid', () => {
     expect(better).toMatchObject({ originX: 35, originY: 35 });
     expect(refined(grid, { x: 35 + 40 * 70.4, y: 35 }, { x: 35 + 39 * 70.4, y: 35 })).toBeNull();
     expect(refined(grid, { x: 40, y: 40 }, { x: 41, y: 40 })).toBeNull();
+  });
+
+  it.each(GRID_SHAPES)('finds a spot far from the frame, on the map and on the grid (%s)', (shape) => {
+    for (const [originX, originY] of [[100, 90], [1900, 90], [1900, 950], [100, 950]]) {
+      const grid: MapGrid = { shape, size: 70, originX, originY };
+      const spot = farCorner(grid, { width: 2000, height: 1000 });
+      expect(Math.abs(spot.x - originX)).toBeGreaterThan(1500);
+      expect(Math.abs(spot.y - originY)).toBeGreaterThan(600);
+      expect(spot.x > 0 && spot.x < 2000 && spot.y > 0 && spot.y < 1000).toBe(true);
+      const cell = cellAt(grid, { x: spot.x + 1, y: spot.y + 1 });
+      expect([cellCenter(grid, cell), ...cellCorners(grid, cell)].some(({ x, y }) => Math.hypot(x - spot.x, y - spot.y) < 1e-6)).toBe(true);
+      // Left where it is, nothing changes
+      expect(refined(grid, spot, spot)?.size).toBeCloseTo(70, 9);
+    }
   });
 
   it('corrects width and height each for itself', () => {

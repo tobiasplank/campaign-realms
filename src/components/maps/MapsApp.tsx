@@ -23,6 +23,7 @@ import { isMapGone, keepScenes, type ListedMap } from '../../lib/maps/overview';
 import { sceneOfMap, type MapScene } from '../../lib/maps/view/scene';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { isUuid } from '../../lib/validate';
@@ -170,10 +171,12 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   const { items, locked, lockedIds } = loaded;
   const access = { campaignId, keys, identity };
   const drawing = drawings?.all.find(({ id }) => id === drawingId) ?? null;
-  const source = item && drawings?.all.find((one) => one.mapId === item.id);
+  const source = item && drawings && [...drawings.all, ...drawings.locked].find((one) => one.mapId === item.id);
+  const isLocked = (id: string) => drawings?.locked.some((one) => one.id === id) ?? false;
   const itsDrawing = source
     ? {
-        open: () => show(source.id, 'draw'),
+        // Said here, so that nobody loses the map they are looking at
+        open: () => (isLocked(source.id) ? showToast(t.drawingLocked, 'warning') : show(source.id, 'draw')),
         remove: async () => {
           const { deleteDrawing } = await import('../../lib/maps/drawing/drawings');
           await deleteDrawing(campaignId, source.id);
@@ -190,7 +193,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
       {failed && <Alert tone="danger">{t.loadFailed}</Alert>}
       {isMapGone(mapId, items, lockedIds) && <Alert tone="info">{t.gone}</Alert>}
       {locked > 0 && <Alert tone="warning">{locked === 1 ? t.lockedOne : formatMessage(t.lockedMany, { count: locked })}</Alert>}
-      {drawingId && drawings && !drawing && <Alert tone="info">{t.gone}</Alert>}
+      {drawingId && drawings && !drawing && (isLocked(drawingId) ? <Alert tone="warning">{t.drawingLocked}</Alert> : <Alert tone="info">{t.gone}</Alert>)}
       <MapOverview
         lang={lang}
         items={items}

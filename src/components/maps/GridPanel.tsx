@@ -2,6 +2,7 @@
  * Grid and scale of a map, for DM roles (plan 09, phase 3). Everything shows
  * on the map at once; "Save" stores it.
  */
+import { useState } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
@@ -15,15 +16,20 @@ import type { GridShape } from '../../lib/maps/grid';
 import { GRID_COLORS } from '../../lib/maps/map';
 import { formatMessage } from '../../lib/ui/format';
 import Slider from './draw/Slider';
+import LengthFields from './LengthFields';
 import type { useGridSettings } from './useGridSettings';
 
 const STRENGTHS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
 const FIT_MAX = 50;
 
-export default function GridPanel({ lang, settings, busy, onSave, onClose }: { lang: Locale; settings: ReturnType<typeof useGridSettings>; busy: boolean; onSave: () => void; onClose: () => void }) {
+export default function GridPanel({ lang, drawn, settings, busy, onSave, onClose }: { lang: Locale; /** Shape, spot and scale come from its drawing */ drawn: boolean; settings: ReturnType<typeof useGridSettings>; busy: boolean; onSave: () => void; onClose: () => void }) {
   const t = getTranslations(lang).maps.grid;
-  const { grid, cell, fit } = settings;
-  const cells = cell === null || CELL_LENGTHS.some((length) => sameCell(length, cell)) ? CELL_LENGTHS : [cell, ...CELL_LENGTHS];
+  const { grid, cell, tool, ready } = settings;
+  const squares = grid?.shape === 'square';
+  const listed = cell ? CELL_LENGTHS.findIndex((length) => sameCell(length, cell)) : -1;
+  /** The DM types the length of a cell */
+  const [typing, setTyping] = useState(false);
+  const own = typing || (cell !== null && listed < 0);
   const stepper = (label: string, value: number, onChange: (value: number) => void) => (
     <div className="flex items-center justify-between gap-2">
       <span className="text-sm font-semibold text-fg-secondary">{label}</span>
@@ -33,34 +39,42 @@ export default function GridPanel({ lang, settings, busy, onSave, onClose }: { l
   return (
     <section className="realm-map-grid-panel realm-map-panel" aria-label={t.title} data-map-panel="">
       <header className="flex items-center justify-between gap-2">
-        <h3 className="font-serif text-base font-bold text-heading">{fit ? t.fitTitle : t.title}</h3>
+        <h3 className="font-serif text-base font-bold text-heading">{tool ? (tool.kind === 'known' ? t.known : t.fitTitle) : t.title}</h3>
         <Button variant="ghost" size="sm" aria-label={t.close} title={t.close} onClick={onClose}>
           <Icon name="close" />
         </Button>
       </header>
-      {fit && grid ? (
+      {tool && grid ? (
         <div className="space-y-4">
-          <p className="text-sm text-fg-secondary">{grid.shape === 'square' ? t.fitSquares : t.fitHexes}</p>
-          {grid.shape === 'square' ? (
+          <p className="text-sm text-fg-secondary">{tool.kind === 'known' ? t.knownText : tool.kind === 'end' ? (squares ? t.endSquares : t.endHexes) : squares ? t.fitSquares : t.fitHexes}</p>
+          {tool.kind === 'fit' && (
             <>
-              {stepper(t.across, fit.columns, (columns) => settings.setFit({ ...fit, columns }))}
-              {stepper(t.down, fit.rows, (rows) => settings.setFit({ ...fit, rows }))}
+              {stepper(squares ? t.across : t.steps, tool.columns, (columns) => settings.setTool({ ...tool, columns }))}
+              {squares && stepper(t.down, tool.rows, (rows) => settings.setTool({ ...tool, rows }))}
+              {squares && <Toggle label={t.uneven} description={t.unevenHint} checked={tool.uneven} onChange={(uneven) => settings.setTool({ ...tool, uneven })} />}
             </>
-          ) : (
-            stepper(t.steps, fit.columns, (columns) => settings.setFit({ ...fit, columns }))
           )}
-          <p className="text-xs text-fg-muted">{t.fitHint}</p>
+          {tool.kind === 'known' && <LengthFields lang={lang} label={t.distance} value={tool.length} onChange={(length) => settings.setTool({ ...tool, length })} />}
+          <p className="text-xs text-fg-muted" role="status">
+            {tool.kind === 'known' ? (ready && cell ? formatMessage(t.knownCell, { length: formatLength(1, cell, lang, 2) }) : t.knownHint) : ready ? t.fitHint : tool.kind === 'end' ? t.endFar : t.fitNone}
+          </p>
+          {tool.kind === 'fit' && (
+            <Button variant="secondary" size="sm" icon="crosshair" fullWidth disabled={!ready} onClick={settings.startEnd}>
+              {t.end}
+            </Button>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="ghost" size="sm" onClick={settings.dropFit}>
+            <Button variant="ghost" size="sm" onClick={settings.dropTool}>
               {t.cancel}
             </Button>
-            <Button variant="primary" size="sm" onClick={settings.keepFit}>
+            <Button variant="primary" size="sm" disabled={!ready} onClick={settings.keepTool}>
               {t.fitDone}
             </Button>
           </div>
         </div>
       ) : (
         <div className="space-y-4">
+          {drawn ? <p className="text-sm text-fg-secondary">{grid ? t.drawn : t.drawnNone}</p> : (
           <SegmentedControl<GridShape | 'none' | 'hex'>
             label={t.shape}
             value={grid === null ? 'none' : grid.shape === 'square' ? 'square' : 'hex'}
@@ -71,33 +85,47 @@ export default function GridPanel({ lang, settings, busy, onSave, onClose }: { l
               { value: 'hex', label: t.hex },
             ]}
           />
+          )}
           {grid && (
             <>
-              {grid.shape !== 'square' && (
-                <SegmentedControl<GridShape>
-                  label={t.turn}
-                  value={grid.shape}
-                  onChange={settings.setShape}
-                  options={[
-                    { value: 'hex_point', label: t.point },
-                    { value: 'hex_flat', label: t.flat },
-                  ]}
-                />
+              {!drawn && (
+                <>
+                  {!squares && (
+                    <SegmentedControl<GridShape>
+                      label={t.turn}
+                      value={grid.shape}
+                      onChange={settings.setShape}
+                      options={[
+                        { value: 'hex_point', label: t.point },
+                        { value: 'hex_flat', label: t.flat },
+                      ]}
+                    />
+                  )}
+                  <Button variant="secondary" size="sm" icon="crosshair" fullWidth onClick={settings.startFit}>
+                    {t.fit}
+                  </Button>
+                  <SelectField
+                    label={t.cell}
+                    value={own ? 'own' : listed < 0 ? 'none' : String(listed)}
+                    options={[{ value: 'none', label: t.noScale }, ...CELL_LENGTHS.map((length, index) => ({ value: String(index), label: formatLength(1, length, lang) })), { value: 'own', label: t.ownLength }]}
+                    onChange={(choice) => {
+                      setTyping(choice === 'own');
+                      if (choice !== 'own') settings.setCell(CELL_LENGTHS[Number(choice)] ?? null);
+                    }}
+                  />
+                  {own && <LengthFields lang={lang} label={t.length} value={cell} onChange={settings.setCell} />}
+                  <Button variant="secondary" size="sm" icon="ruler" fullWidth onClick={() => (setTyping(false), settings.startKnown())}>
+                    {t.known}
+                  </Button>
+                </>
               )}
-              <Button variant="secondary" size="sm" icon="crosshair" fullWidth onClick={settings.startFit}>
-                {t.fit}
-              </Button>
-              <SelectField
-                label={t.cell}
-                value={cell ? String(cells.findIndex((length) => sameCell(length, cell))) : 'none'}
-                options={[{ value: 'none', label: t.noScale }, ...cells.map((length, index) => ({ value: String(index), label: formatLength(1, length, lang) }))]}
-                onChange={(index) => settings.setCell(cells[Number(index)] ?? null)}
-              />
               <div>
                 <p className="mb-1.5 text-sm font-semibold text-fg-secondary">{t.lines}</p>
                 <SegmentedControl label={t.lines} value={grid.color} onChange={(color) => settings.change({ color })} options={GRID_COLORS.map((color) => ({ value: color, label: t[color] }))} />
               </div>
               <Slider label={t.strength} steps={STRENGTHS} value={grid.opacity} text={(percent) => formatMessage(t.percent, { percent })} onChange={(opacity) => settings.change({ opacity })} />
+              <Toggle label={t.dashed} checked={grid.dashed === true} onChange={(on) => settings.change({ dashed: on || undefined })} />
+              {squares && <Toggle label={t.exact} description={t.exactHint} checked={grid.exact === true} onChange={(on) => settings.change({ exact: on || undefined })} />}
               <Toggle label={t.shown} description={t.shownHint} checked={grid.shown} onChange={(shown) => settings.change({ shown })} />
             </>
           )}

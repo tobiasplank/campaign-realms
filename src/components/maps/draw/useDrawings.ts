@@ -6,11 +6,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CampaignKeys } from '../../../lib/campaign/keys';
 import type { Identity } from '../../../lib/crypto/identity';
-import type { DraftDrawing, OpenableDrawing } from '../../../lib/maps/drawing/drawings';
+import type { DraftDrawing, LockedDrawing, OpenableDrawing } from '../../../lib/maps/drawing/drawings';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 
 export interface Drawings {
   all: readonly OpenableDrawing[];
+  /** Those nobody can open here */
+  locked: readonly LockedDrawing[];
   drafts: readonly DraftDrawing[];
 }
 
@@ -23,8 +25,8 @@ export function useDrawings(campaignId: string, keys: CampaignKeys | null, ident
     if (!enabled || !keys) return;
     try {
       const { loadDrafts, loadDrawings } = await import('../../../lib/maps/drawing/drawings');
-      const all = await loadDrawings(campaignId, keys, identity);
-      setDrawings({ all, drafts: await loadDrafts(campaignId, all) });
+      const { drawings: all, locked } = await loadDrawings(campaignId, keys, identity);
+      setDrawings({ all, locked, drafts: await loadDrafts(campaignId, [...all, ...locked]) });
     } catch (err) {
       console.error('[maps] Loading the drawings failed:', err instanceof Error ? err.name : 'unknown');
     }

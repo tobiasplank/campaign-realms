@@ -41,3 +41,10 @@ export function lengthFrom(typed: number, far: boolean, lang: string): CellScale
   const value = typed * (metric ? (far ? PER_KILOMETRE : PER_METRE) : 1);
   return value >= CELL_MIN && value <= CELL_MAX ? { value, unit: far ? 'mi' : 'ft' } : null;
 }
+
+/** A stored length as the reader would type it, rounded to what fits a field; the way back from `lengthFrom` */
+export function typedLength({ value, unit }: CellScale, lang: string): { typed: number; far: boolean } {
+  const far = unit === 'mi';
+  const factor = unitSystemFor(lang) === 'metric' ? (far ? 1 / PER_KILOMETRE : 1 / PER_METRE) : 1;
+  return { typed: Number((value * factor).toPrecision(4)), far };
+}

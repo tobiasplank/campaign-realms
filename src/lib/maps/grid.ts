@@ -156,6 +156,15 @@ export function refined(grid: MapGrid, from: Point, to: Point, uneven = false): 
   return size < SIZE_MIN ? null : { ...grid, size };
 }
 
+/** Where a hand sees best how far the grid is off: a crossing of its lines (the middle of a hexagon) near the corner of the map farthest from cell 0, 0 */
+export function farCorner(grid: MapGrid, { width, height }: { width: number; height: number }): Point {
+  // Not at the very edge, where printed lines often end
+  const [besideX, besideY] = [Math.min(1.5 * grid.size, width / 4), Math.min(1.5 * cellHeight(grid), height / 4)];
+  const [x, y] = [grid.originX > width / 2 ? besideX : width - besideX, grid.originY > height / 2 ? besideY : height - besideY];
+  const cell = cellAt(grid, { x, y });
+  return grid.shape === 'square' ? cellCorners(grid, cell)[0] : cellCenter(grid, cell);
+}
+
 /** The same grid with cell 0, 0 near the top left corner, so two equal grids are stored equally */
 export function normalized(grid: MapGrid): MapGrid {
   const first = cellCenter(grid, cellAt(grid, { x: 0, y: 0 }));
