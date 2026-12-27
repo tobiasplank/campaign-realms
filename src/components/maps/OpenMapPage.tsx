@@ -20,6 +20,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { audienceOf } from '../../lib/maps/audience';
 import { isFogged } from '../../lib/maps/fog/store';
 import type { Point } from '../../lib/maps/grid';
+import { takeFight } from '../../lib/maps/figures/lineup';
 import { MAP_LIMITS } from '../../lib/maps/map';
 import type { MapMarks } from '../../lib/maps/marks';
 import { knownFrom, MapMarksError, saveMarks, type MapSettings } from '../../lib/maps/marksStore';
@@ -37,6 +38,7 @@ import PlaceWindow from './PlaceWindow';
 import FigureLayer from './figures/FigureLayer';
 import type { Placing } from './figures/FigurePanel';
 import FiguresNote from './figures/FiguresNote';
+import { useLineup } from './figures/useLineup';
 import { useFigures } from './figures/useFigures';
 import { useRoomyItem } from './figures/useRoomyItem';
 import GridFrame from './GridFrame';
@@ -192,7 +194,11 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
   const [placingFigures, setPlacingFigures] = useState<Placing | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [openFigure, setOpenFigure] = useState<string | null>(null);
-  const figures = useFigures({ lang, access, item, userId, publicId, isDm, grid: seesGrid ? grid : null, needed: listing, onSpots });
+  /** The page of the fight sent a DM role here to put it on this map */
+  const [fightToPlace, setFightToPlace] = useState(() => (isDm ? takeFight(item.id) : null));
+  const figures = useFigures({ lang, access, item, userId, publicId, isDm, grid: seesGrid ? grid : null, needed: listing || fightToPlace !== null, fighting: fightToPlace !== null, onSpots });
+  const lineup = useLineup(lang, access, fightToPlace, figures, () => setFightToPlace(null));
+  const placingNow = placingFigures ?? lineup.placing;
   const shownFigure = openFigure === null ? undefined : figures.tokens.find(({ key }) => key === openFigure);
   const showFigure = (key: string) => {
     setOpenNode(null);
@@ -215,11 +221,12 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
     setOpenFigure(null);
     setPlacing(null);
     setPlacingFigures(null);
+    setFightToPlace(null);
     setListing(false);
     stopChoosing();
   };
   const putFigures = (point: Point) => {
-    if (placingFigures && figures.place(placingFigures, point)) setPlacingFigures(null);
+    if (placingNow && figures.place(placingNow, point)) setPlacingFigures(null);
   };
   const openGrid = async () => {
     // Taken for an uploaded picture, a drawn map would offer what only its drawing decides
@@ -252,6 +259,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
         else if (gridding.open) gridding.close();
         else if (placing !== null) setPlacing(null);
         else if (placingFigures) setPlacingFigures(null);
+        else if (fightToPlace) setFightToPlace(null);
         else if (openFigure !== null) closeFigure();
         else if (openNode !== null) closeWindow();
         else if (choosing || figures.chosen.size > 0) stopChoosing();
@@ -274,7 +282,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
           setOpenNode(null);
           setOpenFigure(null);
         }}
-        onPoint={measure.active ? measure.add : placing !== null ? put : placingFigures ? putFigures : undefined}
+        onPoint={measure.active ? measure.add : placing !== null ? put : placingNow ? putFigures : undefined}
         grid={seesGrid ? grid : null}
         over={measure.over ?? knownWay}
         onZoom={gridding.open ? setZoom : undefined}
@@ -435,10 +443,10 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
             }}
           />
         )}
-        {placingFigures && (
+        {(placingNow || lineup.waiting) && (
           <div className="realm-map__placing realm-map-panel" role="status">
-            <p className="min-w-0 flex-1 px-2 text-sm text-fg">{placingFigures.name ? formatMessage(figureTexts.placing.one, { name: placingFigures.name }) : figureTexts.placing.several}</p>
-            <Button variant="secondary" size="sm" onClick={() => setPlacingFigures(null)}>
+            <p className="min-w-0 flex-1 px-2 text-sm text-fg">{!placingNow ? figureTexts.lineup.loading : placingNow.say ? placingNow.say : placingNow.name ? formatMessage(figureTexts.placing.one, { name: placingNow.name }) : figureTexts.placing.several}</p>
+            <Button variant="secondary" size="sm" onClick={() => (placingFigures ? setPlacingFigures(null) : setFightToPlace(null))}>
               {figureTexts.placing.cancel}
             </Button>
           </div>

@@ -14,11 +14,12 @@ import type { FigureOf, SeenOf } from '../../../lib/maps/figures/figure';
 import { fightOnMap, fighterOf, type FightOnMap, type FightsOnMap } from '../../../lib/maps/figures/fight';
 import type { MapAccess } from '../OpenMapPage';
 
-export function useFights(lang: Locale, { campaignId, identity }: MapAccess, userId: string, standing: readonly (FigureOf | SeenOf)[]): FightsOnMap & { loaded: LoadedEncounter | null } {
+/** `wanted`: a fight is being put on this map, also when nobody of it stands here yet */
+export function useFights(lang: Locale, { campaignId, identity }: MapAccess, userId: string, standing: readonly (FigureOf | SeenOf)[], wanted: boolean): FightsOnMap & { loaded: LoadedEncounter | null } {
   const t = getTranslations(lang).encounters.run;
   const characters = standing.flatMap((of) => (of.kind === 'character' ? [of.id] : []));
   const named = [...new Set(standing.flatMap((of) => (of.kind === 'fighter' ? [of.encounter] : [])))].sort();
-  const { loaded } = useRunningFight(characters.length + named.length > 0 ? campaignId : null, identity);
+  const { loaded } = useRunningFight(wanted || characters.length + named.length > 0 ? campaignId : null, identity);
   const [older, setOlder] = useState<ReadonlyMap<string, LoadedEncounter>>(new Map());
   const running = loaded?.encounter?.id ?? null;
   // The one that ended last comes with the answer for the running one

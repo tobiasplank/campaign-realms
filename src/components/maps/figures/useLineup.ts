@@ -1,0 +1,73 @@
+/**
+ * Puts a fight on the open map (plan 20261227_plan_map_figures.md, section
+ * 4.1): asks for one spot for the opponents and one for those missing of the
+ * party. What is still to do is read from the figures each time (lineup.ts),
+ * so another DM role who places somebody meanwhile is not in the way.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/mapFigures';
+import { stateOf } from '../../../lib/encounters/openedFights';
+import { insteadOfNpcs, lineupOn, nextToPlace, type FightToPlace } from '../../../lib/maps/figures/lineup';
+import { newMark } from '../../../lib/maps/figures/seal';
+import type { Size } from '../../../lib/srd/vocabulary';
+import { formatMessage } from '../../../lib/ui/format';
+import { showToast } from '../../../lib/ui/toast';
+import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
+import type { MapAccess } from '../OpenMapPage';
+import type { Placing } from './FigurePanel';
+import type { FiguresInHand } from './useFigures';
+
+/** `onDone`: nobody is missing any more, or the fight is over */
+export function useLineup(lang: Locale, { campaignId, keys, identity }: MapAccess, fight: FightToPlace | null, { loaded, stored, faces, exchange }: Pick<FiguresInHand, 'loaded' | 'stored' | 'faces' | 'exchange'>, onDone: () => void): { placing: Placing | null; waiting: boolean } {
+  const t = getTranslations(lang).mapFigures.lineup;
+  const over = fight !== null && loaded !== null && loaded.encounter?.id !== fight.encounter;
+  const combatants = useMemo(() => (fight && loaded && !over ? stateOf(loaded).combatants : null), [fight, loaded, over]);
+  const lineup = useMemo(() => (fight && combatants && stored ? lineupOn(fight.encounter, { combatants }, stored) : null), [fight, combatants, stored]);
+
+  /** Sizes of those a stat block stands behind, by the combatants asked for */
+  const [sizes, setSizes] = useState<{ of: string; by: ReadonlyMap<string, Size> } | null>(null);
+  const asked = combatants?.map(({ pid }) => pid).join(' ') ?? '';
+  const whom = useRef(combatants);
+  whom.current = combatants;
+  useEffect(() => {
+    if (asked === '') return;
+    let active = true;
+    void import('../../../lib/maps/figures/fighterSizes')
+      .then(({ loadFighterSizes }) => loadFighterSizes({ campaignId, keys, identity }, whom.current ?? []))
+      .catch((err: unknown) => {
+        console.error('[maps] Loading sizes of opponents failed:', err instanceof Error ? err.name : 'unknown');
+        return new Map<string, Size>();
+      })
+      .then((by) => active && setSizes({ of: asked, by }));
+    return () => {
+      active = false;
+    };
+  }, [campaignId, keys, identity, asked]);
+
+  const isDone = lineup !== null && lineup.foes.length + lineup.party.length + lineup.asNpc.length === 0;
+  const act = useRef({ exchange, onDone });
+  act.current = { exchange, onDone };
+  useEffect(() => {
+    if (over) showToast(t.over, 'info');
+    if (over || isDone) act.current.onDone();
+  }, [over, isDone, t]);
+  // NPCs have a spot already, nobody has to click for them
+  const linked = useRef(false);
+  useEffect(() => {
+    if (!fight || !lineup || lineup.asNpc.length === 0 || linked.current) return;
+    linked.current = true;
+    const { drop, figures } = insteadOfNpcs(fight.encounter, lineup, newMark);
+    act.current.exchange(drop, figures, t.joined);
+  }, [fight, lineup, t]);
+
+  const placing = useMemo((): Placing | null => {
+    if (!fight || !lineup || sizes?.of !== asked) return null;
+    const next = nextToPlace(fight, lineup, ({ pid }) => sizes.by.get(pid) ?? 'medium');
+    if (!next) return null;
+    const names = lineup.party.map(({ characterId, name }) => (characterId && faces.characters?.get(characterId)?.name) || name);
+    const say = next.side === 'foes' ? t.placeFoes : formatMessage(names.length === 1 ? t.placeOne : t.placeParty, { names: new Intl.ListFormat(lang).format(names) });
+    return { who: next.who.map(({ of }) => of), each: next.who, name: '', hidden: false, say };
+  }, [fight, lineup, sizes, asked, faces.characters, lang, t]);
+  return { placing, waiting: useDelayedFlag(fight !== null && placing === null && !over && !isDone) };
+}

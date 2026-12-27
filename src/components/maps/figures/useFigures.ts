@@ -41,6 +41,8 @@ interface FiguresOptions {
   grid: MapGridSettings | null;
   /** The panel asks for names before there is a figure */
   needed: boolean;
+  /** A fight is being put on this map */
+  fighting?: boolean;
   /** Where the characters stand in what players see (useRoomyItem) */
   onSpots?: (spots: readonly Point[]) => void;
 }
@@ -48,7 +50,7 @@ interface FiguresOptions {
 /** Moves follow each other quickly: only the last one offers the way back */
 const TOPIC = 'map-figures';
 
-export function useFigures({ lang, access, item, userId, publicId, isDm, grid, needed, onSpots }: FiguresOptions) {
+export function useFigures({ lang, access, item, userId, publicId, isDm, grid, needed, fighting = false, onSpots }: FiguresOptions) {
   const t = getTranslations(lang).mapFigures;
   const { open, views, scene } = item;
   const { hand, version, failed: boardFailed } = useBoard(access, isDm ? open : null, () => showToast(formatMessage(t.full, { max: FIGURES_MAX }), 'warning'));
@@ -60,7 +62,7 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
   const some = (board?.figures.length ?? 0) + copies.figures.length > 0;
   const faces = useFaces(access, userId, publicId, needed || some);
   const standing = useMemo(() => (board?.figures ?? copies.figures).map(({ of }) => of), [board, copies.figures]);
-  const fights = useFights(lang, access, userId, standing);
+  const fights = useFights(lang, access, userId, standing, fighting);
   const start = scene.start ?? NO_START;
   const { figures: seen, canMove } = copies;
   useEffect(() => onSpots?.(seen.filter(({ of }) => of.kind === 'character').map(({ x, y }) => ({ x, y }))), [seen, onSpots]);
@@ -108,6 +110,10 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
     fight: fights.running,
     /** The loaded fight behind it */
     loaded: fights.loaded,
+    /** All figures as DM roles store them; null until they are read, and for players */
+    stored: board?.figures ?? null,
+    /** Puts figures where others stood, all in one step */
+    exchange: (drop: readonly string[], figures: readonly Figure[], done: string) => change([{ do: 'drop', ids: drop }, { do: 'place', figures }], done),
     chosen: here,
     bare,
     /** Null for players; what is not stored yet */
@@ -123,16 +129,16 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
       else for (const { token, to } of moves) if (token.card) void moveOwn(token.card.id, { x: token.x, y: token.y }, to);
     },
     /** False while the figures aren't there yet: whom to place stays chosen */
-    place: ({ who, name, hidden }: Placing, at: Point): boolean => {
+    place: ({ who, name, hidden, each }: Placing, at: Point): boolean => {
       if (!hand) {
         showToast(boardFailed ? t.loadFailed : t.notYet, 'info');
         return false;
       }
-      const sizes = who.map((): Size => 'medium');
+      const sizes = who.map((_, index): Size => each?.[index].size ?? 'medium');
       const taken = tokens.map(({ x, y, size }) => ({ x, y, size }));
       const spots = who.length === 1 ? [landing(grid, sizes[0], at)] : spotsAround(grid, bare, scene.size, at, sizes, taken);
-      const figures = who.map((of, index): Figure => ({ id: newMark(), of, size: sizes[index], spot: newMark(), ...within(spots[index]), ...(hidden ? { kept: true } : {}) }));
-      change([{ do: 'place', figures }], figures.length === 1 ? formatMessage(t.done.placed, { name }) : formatMessage(t.done.placedMany, { count: figures.length }));
+      const figures = who.map((of, index): Figure => ({ id: newMark(), of, size: sizes[index], spot: newMark(), ...within(spots[index]), ...((each?.[index].hidden ?? hidden) ? { kept: true } : {}) }));
+      change([{ do: 'place', figures }], figures.length === 1 && name ? formatMessage(t.done.placed, { name }) : formatMessage(t.done.placedMany, { count: figures.length }));
       return true;
     },
     resize: (token: FigureToken, size: Size) => {

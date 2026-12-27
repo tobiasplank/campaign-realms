@@ -64,14 +64,15 @@ async function loadNpcs({ campaignId, keys, identity }: MapAccess, publicId: str
   return npcs;
 }
 
-export function useFaces(access: MapAccess, userId: string, publicId: string, enabled: boolean): Faces {
+/** Waits while the keys are not there yet */
+export function useFaces(access: Omit<MapAccess, 'keys'> & { keys: MapAccess['keys'] | null }, userId: string, publicId: string, enabled: boolean): Faces {
   const [faces, setFaces] = useState(NOBODY);
   const [run, setRun] = useState(0);
   const { campaignId, keys, identity } = access;
   // Every save of a sheet signals the same as another name or picture
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled, throttleMs: 10_000 });
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !keys) return;
     let active = true;
     const here: MapAccess = { campaignId, keys, identity };
     // Each for itself: without the list of NPCs characters still have their names

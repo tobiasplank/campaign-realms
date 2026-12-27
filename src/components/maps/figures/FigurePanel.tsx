@@ -14,6 +14,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFigures';
 import { membersOf } from '../../../lib/campaign/parties';
 import type { FigureOf } from '../../../lib/maps/figures/figure';
+import type { Standing } from '../../../lib/maps/figures/lineup';
 import { calledIn } from '../../../lib/maps/figures/token';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
@@ -29,6 +30,10 @@ export interface Placing {
   /** Of one figure; empty for several */
   name: string;
   hidden: boolean;
+  /** Of a fight (lineup.ts): size and whether it is kept back for each of `who` */
+  each?: readonly Pick<Standing, 'size' | 'hidden'>[];
+  /** What the bar asks for, where it isn't the usual sentence */
+  say?: string;
 }
 
 interface FigurePanelProps {

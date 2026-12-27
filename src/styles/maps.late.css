@@ -776,12 +776,63 @@
   flex-shrink: 0;
 }
 
-.realm-fight-bar__order > li[data-camp='friend'] {
+:is(.realm-fight-bar__order, .realm-fight-faces) > li[data-camp='friend'] {
   --ring: var(--realm-figure-character);
 }
 
-.realm-fight-bar__order > li[data-camp='foe'] {
+:is(.realm-fight-bar__order, .realm-fight-faces) > li[data-camp='foe'] {
   --ring: var(--realm-figure-foe);
+}
+
+/* Who joins, in the window that puts a fight on a map */
+.realm-fight-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4375rem;
+}
+
+.realm-fight-faces > li {
+  --ring: var(--realm-figure-unknown);
+  position: relative;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2.5px solid var(--ring);
+  border-radius: 50%;
+}
+
+.realm-map-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.5rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+
+.realm-map-choice:hover {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-map-choice:has(:checked) {
+  border-color: var(--realm-border-accent-strong);
+  background: var(--realm-border-accent-glow);
+}
+
+.realm-map-choice:has(:focus-visible) {
+  outline: 3px solid var(--realm-border-accent-strong);
+  outline-offset: 2px;
+}
+
+.realm-map-choice[data-disabled] {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.realm-map-choice .realm-map-card__picture {
+  flex-shrink: 0;
+  width: 6rem;
+  margin: 0;
 }
 
 .realm-fight-bar__order > li > * {
