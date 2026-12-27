@@ -5,7 +5,7 @@
  * (`papers.tsx`): in full the first time on a device, then short; a click or
  * key skips it, the text is there for screen readers from the start.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Icon from '../base/Icon';
 import { PaperContext } from './context';
 import { PaperTear } from './PaperMark';
@@ -49,6 +49,12 @@ export default function PaperDialog({ open, id, ...props }: PaperDialogProps) {
     if (!open && dialog.open) dialog.close();
     if (!open) setClosing(false);
   }, [open]);
+
+  // Taken out of the page while open, it gives the focus back only when it closes before that
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => dialog?.close();
+  }, []);
 
   // Another paper in the open dialog (a broken seal) takes the focused button away
   useEffect(() => {

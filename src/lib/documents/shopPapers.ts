@@ -13,8 +13,9 @@ import { uuidV7 } from '../crypto/campaignContent';
 import type { ShopPaperRows, ShopRow } from '../shops/rowsWire';
 import type { ShelfPaper } from '../shops/shop';
 import { fetchWikiRecipients, type WikiRecipients } from '../wiki/store';
-import type { DocumentPayload, DocumentTextPayload } from './document';
-import { loadDocuments, type OpenDocument, type OpenRow } from './index';
+import type { DocumentPayload, DocumentTextPayload, SealColor } from './document';
+import { draftOf } from './draft';
+import { loadDocuments, saveDocument, type OpenDocument, type OpenRow } from './index';
 import { DOCUMENT_CONTENT } from './kinds';
 import { receiversOf } from './pass';
 import { ownerOf, stepOf, type DocumentPlacePayload } from './place';
@@ -36,6 +37,9 @@ export async function loadPaperStore(campaignId: string, keys: CampaignKeys, ide
 
 /** How a document looks on the shelf: its wax is whole there, also before the server holds the seal */
 export const shelfLook = (document: Pick<OpenDocument, 'payload' | 'seal'>): PaperLook => ({ ...lookOf(document), ...(document.payload.seal && !document.seal ? { sealed: true } : {}) });
+
+/** The color of a whole seal; null when the paper lies open, also with broken wax */
+export const shelfWax = (look: PaperLook): SealColor | null => (look.sealed ? (look.seal ?? 'red') : null);
 
 const holders = ({ record }: Pick<OpenRow<unknown>, 'record'>): string[] =>
   record.visibility === 'selected' ? [...new Set(record.grants.flatMap((grant) => (grant.recipientKind === 'user' && grant.recipientId ? [grant.recipientId] : [])))] : [];
@@ -117,6 +121,18 @@ export function returnOf(documentId: string, characterId: string, { documents, r
   // The same person may have given it to another character of theirs, or put it into a chest only they are in
   if (holder && holder !== `c:${characterId}`) return null;
   return [holders(document), holders(document.inside.row)].every((users) => users.length === 1 && users[0] === customer) ? { document, to: null, receivers: [] } : null;
+}
+
+/** Puts wax on documents nobody has yet or takes it off, as the shop editor says; hidden passages and notes stay */
+export async function setSeals(campaignId: string, seals: ReadonlyMap<string, SealColor | null>, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const { documents, recipients } = await loadPaperStore(campaignId, keys, identity);
+  for (const [id, seal] of seals) {
+    const document = documents.find((entry) => entry.id === id);
+    const draft = document && isUnheld(document) ? draftOf(document) : null;
+    if (!document || !draft || shelfWax(shelfLook(document)) === seal) continue;
+    const { seal: _old, ...outside } = draft.outside;
+    await saveDocument({ campaignId, ...draft, outside: { ...outside, ...(seal ? { seal } : {}) }, previous: document }, recipients, { isDm: true, keys, identity });
+  }
 }
 
 /** Bytes a paper takes in a request, about: its texts and three keys for everyone who gets it */

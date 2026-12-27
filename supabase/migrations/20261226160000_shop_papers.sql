@@ -6,8 +6,8 @@
 -- order, never what it says or what it cost.
 --
 -- Order of locks, as in 20261225110000_storage_counts.sql: campaign,
--- characters, rows of shop and documents by id, places, order, entries,
--- storage usage, log. The characters come first now for every call.
+-- characters, rows of shop and documents by id, places, what customers read
+-- of the papers, order, entries, storage usage, log. The characters come first now for every call.
 --
 -- Not to be rolled back to a release that can't read shops with papers; the
 -- call itself stays as it was for those that name none.
@@ -85,6 +85,30 @@ $$;
 revoke all on function private.save_sealed_row(uuid, jsonb) from public, anon;
 grant execute on function private.save_sealed_row(uuid, jsonb) to authenticated;
 
+-- What customers read of papers that change hands (the table stands below).
+-- They go before anything is stored: a sale works also in a full storage, and
+-- somebody who takes one off the shelf in the same moment holds it before the
+-- storage counter, as here.
+create function private.close_sold_papers(p_campaign_id uuid, p_papers jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm']) then
+    raise exception 'Only DM roles keep shops' using errcode = '42501';
+  end if;
+  delete from public.campaign_content c
+   where c.campaign_id = p_campaign_id
+     and c.id in (
+       select s.paper_id from private.shop_papers s
+         join jsonb_array_elements(p_papers) p on s.document_id = (p -> 'outside' ->> 'id')::uuid or s.text_id = (p -> 'inside' ->> 'id')::uuid);
+end;
+$$;
+revoke all on function private.close_sold_papers(uuid, jsonb) from public, anon;
+grant execute on function private.close_sold_papers(uuid, jsonb) to authenticated;
+
 -- The new parameter has a default, so calls without papers go on as they do today.
 -- p_papers: [{ outside, inside, place?, drop: [<rows that said who carried it>] }, ...]
 drop function public.save_shop_rows(uuid, jsonb, uuid, text, jsonb);
@@ -158,6 +182,7 @@ begin
         and c.id in (select d::uuid from jsonb_array_elements(p_papers) p cross join lateral jsonb_array_elements_text(p -> 'drop') d)
       order by c.id
         for update;
+    perform private.close_sold_papers(p_campaign_id, p_papers);
   end if;
 
   if p_distribution_id is not null then
@@ -201,3 +226,178 @@ end;
 $$;
 revoke all on function public.save_shop_rows(uuid, jsonb, uuid, text, jsonb, jsonb) from public, anon;
 grant execute on function public.save_shop_rows(uuid, jsonb, uuid, text, jsonb, jsonb) to authenticated;
+
+-- ============================================================
+-- Reading a paper without a seal before buying it
+-- ============================================================
+-- The document itself and its key still go to nobody before the order is
+-- booked. For a paper without a seal the page of a Dungeon Master stores a
+-- copy to read, campaign content of kind 'shop_paper', for exactly those who
+-- see the shop: without hidden passages and notes, its picture in a second
+-- row. The server notes which shop and which document a copy belongs to and
+-- removes it in the same step in which the document is changed, sealed, sold,
+-- given away or deleted, or in which others may see the shop. No browser has
+-- to remember that; the page of a Dungeon Master stores a new one when there
+-- is still something to read.
+
+-- The list as in 20261225090000_map_fog.sql; new: 'shop_paper'
+alter table public.campaign_content drop constraint campaign_content_kind_check;
+alter table public.campaign_content add constraint campaign_content_kind_check check (kind in (
+  'commoner', 'creature', 'spell', 'item', 'class', 'subclass', 'species', 'background', 'feat', 'note', 'ruleset',
+  'party', 'advancements', 'currencies', 'wiki', 'wiki_fragment', 'wiki_comment', 'encounter',
+  'journal', 'journal_comment', 'world', 'calendar', 'plan_folder', 'plan_entry', 'item_conditions', 'quest', 'quest_secret',
+  'shop', 'shop_secret', 'quest_veil', 'text_fragment', 'quest_settings', 'world_secret', 'language', 'encounter_report',
+  'quest_board', 'whereabouts', 'encounter_note', 'text_item_notes',
+  'document', 'document_text', 'document_secret', 'document_place',
+  'map', 'map_secret', 'map_drawing', 'map_view',
+  'shop_paper'
+));
+
+create table private.shop_papers (
+  row_id      uuid primary key references public.campaign_content (id) on delete cascade,
+  -- The row with the text, for the row with its picture too
+  paper_id    uuid not null,
+  -- No references: the copy goes with them through close_shop_papers
+  shop_id     uuid not null,
+  document_id uuid not null,
+  text_id     uuid not null
+);
+create index shop_papers_paper_idx on private.shop_papers (paper_id);
+create index shop_papers_shop_idx on private.shop_papers (shop_id);
+create index shop_papers_document_idx on private.shop_papers (document_id);
+create index shop_papers_text_idx on private.shop_papers (text_id);
+alter table private.shop_papers enable row level security;
+revoke all on private.shop_papers from public, anon, authenticated;
+
+-- Removes the copies that belong to a row: always the text first, whose
+-- removal takes the picture along, so two removals never cross. The names of
+-- the triggers let them run before those that charge the storage.
+create function private.close_shop_papers()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+begin
+  if tg_table_name = 'campaign_document_seals' then
+    v_id := new.text_id;
+  elsif tg_op = 'DELETE' then
+    v_id := old.id;
+  else
+    v_id := new.id;
+  end if;
+  delete from public.campaign_content c
+   where c.id in (
+     select p.row_id from private.shop_papers p
+      where (p.row_id = p.paper_id and v_id in (p.shop_id, p.document_id, p.text_id))
+         or (p.paper_id = v_id and p.row_id <> v_id));
+  return null;
+end;
+$$;
+revoke all on function private.close_shop_papers() from public, anon, authenticated;
+
+create trigger a_close_shop_papers_of_document
+  after update on public.campaign_content
+  for each row when (new.kind in ('document', 'document_text') and (new.revision <> old.revision or new.visibility <> old.visibility))
+  execute function private.close_shop_papers();
+-- Others see the shop now, or somebody who saw it left
+create trigger a_close_shop_papers_of_shop
+  after update on public.campaign_content
+  for each row when (new.kind = 'shop' and (new.visibility <> old.visibility or new.key_version <> old.key_version or (new.rekey_required and not old.rekey_required)))
+  execute function private.close_shop_papers();
+create trigger a_close_shop_papers_removed
+  after delete on public.campaign_content
+  for each row when (old.kind in ('shop', 'document', 'document_text', 'shop_paper'))
+  execute function private.close_shop_papers();
+create trigger a_close_shop_papers_sealed
+  after insert or update on public.campaign_document_seals
+  for each row when (new.broken_at is null)
+  execute function private.close_shop_papers();
+
+-- Holds the shop and the document as the page knows them until the copy is
+-- stored: a page that is out of date stores none. Sealing takes the same lock
+-- on the inside.
+create function private.hold_shop_paper(p_campaign_id uuid, p_shop jsonb, p_document jsonb, p_text jsonb)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_shop public.campaign_content;
+begin
+  if not private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm']) then
+    raise exception 'Only DM roles keep shops' using errcode = '42501';
+  end if;
+  perform 1 from public.campaign_content c
+    where c.campaign_id = p_campaign_id
+      and c.id in ((p_shop ->> 'id')::uuid, (p_document ->> 'id')::uuid, (p_text ->> 'id')::uuid)
+    order by c.id
+      for update;
+  select c.* into v_shop from public.campaign_content c where c.id = (p_shop ->> 'id')::uuid and c.campaign_id = p_campaign_id and c.kind = 'shop';
+  if v_shop.id is null or v_shop.revision <> (p_shop ->> 'revision')::integer or v_shop.visibility = 'gm' or v_shop.rekey_required
+     or exists (
+       select 1 from (values ('document', p_document), ('document_text', p_text)) part (kind, known)
+        where not exists (
+          select 1 from public.campaign_content c
+           where c.id = (part.known ->> 'id')::uuid and c.campaign_id = p_campaign_id and c.kind = part.kind
+             -- Nobody has it: what somebody holds is not for sale
+             and c.visibility = 'gm' and c.revision = (part.known ->> 'revision')::integer))
+     or exists (select 1 from public.campaign_document_seals s where s.text_id = (p_text ->> 'id')::uuid and s.broken_at is null)
+     or exists (select 1 from private.document_pairs d where d.document_id = (p_document ->> 'id')::uuid and d.text_id <> (p_text ->> 'id')::uuid) then
+    raise exception 'paper_changed' using errcode = '40001', detail = 'paper_changed';
+  end if;
+  return v_shop.visibility;
+end;
+$$;
+
+-- Notes what a stored copy belongs to; only for the same people as the shop
+create function private.note_shop_paper(p_campaign_id uuid, p_row_id uuid, p_paper_id uuid, p_shop_id uuid, p_document_id uuid, p_text_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm'])
+     or private.content_holders(p_row_id) is distinct from private.content_holders(p_shop_id) then
+    raise exception 'paper_changed' using errcode = '40001', detail = 'paper_changed';
+  end if;
+  insert into private.shop_papers (row_id, paper_id, shop_id, document_id, text_id)
+  values (p_row_id, p_paper_id, p_shop_id, p_document_id, p_text_id);
+end;
+$$;
+revoke all on function private.hold_shop_paper(uuid, jsonb, jsonb, jsonb) from public, anon;
+revoke all on function private.note_shop_paper(uuid, uuid, uuid, uuid, uuid, uuid) from public, anon;
+grant execute on function private.hold_shop_paper(uuid, jsonb, jsonb, jsonb) to authenticated;
+grant execute on function private.note_shop_paper(uuid, uuid, uuid, uuid, uuid, uuid) to authenticated;
+
+-- p_shop, p_document, p_text: { id, revision } as the page knows them.
+-- p_rows: the text, whose id is the one on the shelf, then its picture if it has one
+create function public.save_shop_paper(p_campaign_id uuid, p_shop jsonb, p_document jsonb, p_text jsonb, p_rows jsonb)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_visibility text;
+  v_row jsonb;
+begin
+  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) not between 1 and 2
+     or exists (select 1 from jsonb_array_elements(p_rows) r where r ->> 'kind' is distinct from 'shop_paper' or r ->> 'revision' is distinct from '1') then
+    raise exception 'Malformed paper' using errcode = '22023';
+  end if;
+  v_visibility := private.hold_shop_paper(p_campaign_id, p_shop, p_document, p_text);
+  for v_row in select r from jsonb_array_elements(p_rows) r loop
+    if v_row ->> 'visibility' is distinct from v_visibility then
+      raise exception 'paper_changed' using errcode = '40001', detail = 'paper_changed';
+    end if;
+    perform private.save_sealed_row(p_campaign_id, v_row);
+    perform private.note_shop_paper(p_campaign_id, (v_row ->> 'id')::uuid, (p_rows -> 0 ->> 'id')::uuid, (p_shop ->> 'id')::uuid, (p_document ->> 'id')::uuid, (p_text ->> 'id')::uuid);
+  end loop;
+end;
+$$;
+revoke all on function public.save_shop_paper(uuid, jsonb, jsonb, jsonb, jsonb) from public, anon;
+grant execute on function public.save_shop_paper(uuid, jsonb, jsonb, jsonb, jsonb) to authenticated;

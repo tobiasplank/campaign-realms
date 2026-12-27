@@ -120,6 +120,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'map_drawing',
   /** The head of what a group sees of a map with fog: the keys of its pictures and of its row in `campaign_map_views` (plan map fog, DM roles write) */
   'map_view',
+  /** What those who see a shop may read of a paper before buying it; the server removes it with every change of the paper (plan 07, stored only through `save_shop_paper`) */
+  'shop_paper',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

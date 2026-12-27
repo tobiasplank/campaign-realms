@@ -708,6 +708,61 @@ SQL
 both "A character changes amid the sale of a paper" "once.leave_with_papers()" "$(sell paper-6 sold-6)" "done" "done"
 expect "Sold after the wait" "$(holds sold-6)/$(status paper-6)" "player player 1/applied"
 
+# What customers may read of a paper without a seal (save_shop_paper): sealed, sold or given
+# away in the same moment, it is never left lying there
+sql > /dev/null <<'SQL'
+create function once.known(p_name text) returns jsonb language sql stable security definer as $$ select jsonb_build_object('id', id, 'revision', revision) from public.campaign_content where id = once.id(p_name) $$;
+create function once.lay_out(p_name text, p_revision integer default 1) returns text language sql as $$
+  select public.save_shop_paper(once.id('camp'), once.known('shop'), jsonb_build_object('id', once.id(p_name || '-outside'), 'revision', p_revision), jsonb_build_object('id', once.id(p_name || '-inside'), 'revision', p_revision),
+    jsonb_build_array(jsonb_build_object('id', once.id(p_name || '-copy'), 'kind', 'shop_paper', 'visibility', 'party', 'keyVersion', 1, 'revision', 1, 'iv', once.b64(12), 'ciphertext', once.b64(1024), 'signature', once.b64(64),
+      'grants', jsonb_build_array(jsonb_build_object('recipientKind', 'campaign', 'recipientId', once.id('camp'), 'campaignKeyVersion', 1, 'wrappedKey', once.b64(32)))))) :: text
+$$;
+select once.shelf_paper('read-' || n) from generate_series(1, 4) n;
+insert into once.ids (name) select 'read-' || n || '-copy' from generate_series(1, 4) n;
+select once.ask('paper-read', false, true);
+SQL
+copies() { sql -c "select count(*) from public.campaign_content where id = once.id('$1-copy')"; }
+rested
+both "Laid out, then sealed" "once.lay_out('read-1')" "(public.seal_campaign_document(once.id('camp'), once.id('read-1-inside')) is not null)::text" "done" "true"
+expect "Sealed, nothing to read" "$(copies read-1)" 0
+both "Sealed, then laid out" "(public.seal_campaign_document(once.id('camp'), once.id('read-2-inside')) is not null)::text" "once.lay_out('read-2')" "true" "40001 paper_changed"
+expect "Nothing of a sealed paper" "$(copies read-2)" 0
+both "Laid out, then sold" "once.lay_out('read-3')" "$(sell paper-read read-3)" "done" "done"
+expect "Sold, nothing to read for others" "$(copies read-3)/$(holds read-3)/$(status paper-read)" "0/player player 1/applied"
+rested
+both "Given away, then laid out" "once.give_paper('read-4', 'player2')" "once.lay_out('read-4')" "done" "40001 paper_changed"
+expect "Nothing of a paper somebody has" "$(copies read-4)" 0
+rested
+sql > /dev/null <<'SQL'
+create function once.lay_out_picture(p_name text) returns text language sql as $$
+  select public.save_shop_paper(once.id('camp'), once.known('shop'), once.known(p_name || '-outside'), once.known(p_name || '-inside'),
+    (select jsonb_agg(jsonb_build_object('id', once.id(p_name || part), 'kind', 'shop_paper', 'visibility', 'party', 'keyVersion', 1, 'revision', 1, 'iv', once.b64(12), 'ciphertext', once.b64(bytes), 'signature', once.b64(64),
+      'grants', jsonb_build_array(jsonb_build_object('recipientKind', 'campaign', 'recipientId', once.id('camp'), 'campaignKeyVersion', 1, 'wrappedKey', once.b64(32)))) order by part) from (values ('-copy', 1024), ('-picture', 65536)) v (part, bytes))) :: text
+$$;
+-- Taking a paper off the shelf holds what customers read of it, and only then gives its storage back
+create function once.take_off_slowly(p_name text) returns text language plpgsql security definer as $$
+begin
+  perform 1 from public.campaign_content where id = once.id(p_name || '-copy') for update;
+  perform once.hold();
+  delete from public.campaign_content where id = once.id(p_name || '-copy');
+  return '';
+end $$;
+select once.shelf_paper('read-' || n) from generate_series(5, 6) n;
+insert into once.ids (name) select 'read-' || n || part from generate_series(5, 6) n, (values ('-copy'), ('-picture')) v (part);
+select once.ask('paper-' || n, false, true) from generate_series(7, 8) n;
+SQL
+for n in 5 6; do expect "Laid out with its picture, $n" "$(as dm "once.lay_out_picture('read-$n')")" "done"; done
+both "Taken off the shelf amid the sale of the paper" "once.take_off_slowly('read-5')" "$(sell paper-7 read-5)" "done" "done"
+expect "Nothing to read, sold" "$(copies read-5)/$(holds read-5)" "0/player player 1"
+rested
+# A full storage: the sale itself makes the room it needs
+limit="$(sql -c "select campaign_text_bytes from public.plan_limits where plan = 'free'")"
+sql -c "update public.plan_limits set campaign_text_bytes = (select text_bytes from public.storage_usage where subject_type = 'campaign' and subject_id = once.id('camp')) where plan = 'free'" > /dev/null
+expect "The storage is full" "$(as dm "public.save_campaign_document(once.id('camp'), gen_random_uuid(), 'document', 'gm', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 64), 'hex'), null, '[]'::jsonb, once.id('read-5-inside'))" | cut -c1-5)" "PT413"
+expect "Sold in a full storage" "$(as dm "$(sell paper-8 read-6)")" "done"
+sql -c "update public.plan_limits set campaign_text_bytes = $limit where plan = 'free'" > /dev/null
+expect "Sold with its picture gone" "$(sql -c "select count(*) from public.campaign_content where id in (once.id('read-6-copy'), once.id('read-6-picture'))")/$(holds read-6)" "0/player player 1"
+
 # Last, because the party is gone afterwards
 sql -c "select once.withdrawal('gone-1'), once.withdrawal('gone-2')" > /dev/null
 both "An approval, then its party is deleted" "$(approve_seen gone-1 "$(seen party)")" "once.delete_party('party')" "done" "done"

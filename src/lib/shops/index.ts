@@ -221,6 +221,15 @@ export interface SaveShopInput {
   previous: OpenShop | null;
 }
 
+/** Papers that leave the shelf are not to be read there any more (shelfCopy.ts) */
+async function closeCopies(campaignId: string, paperIds: readonly string[]): Promise<void> {
+  for (const id of paperIds) {
+    await deleteCampaignContent(campaignId, id).catch((err: unknown) => {
+      if (!(err instanceof ContentRequestError) || err.status !== 404) throw err;
+    });
+  }
+}
+
 /** Stores the shop row and its secret row; logs when a merchant moved. Returns the shop id. */
 export async function saveShop(input: SaveShopInput, recipients: ShopRecipients, keys: CampaignKeys, identity: Identity): Promise<string> {
   const { campaignId, previous } = input;
@@ -248,10 +257,15 @@ export async function saveShop(input: SaveShopInput, recipients: ShopRecipients,
     ...(Object.keys(split.notes).length > 0 ? { adjustmentNotes: split.notes } : {}),
     ...(papers.length > 0 ? { papers: Object.fromEntries(papers.map((paper) => [paper.id, paper.documentId])) } : {}),
   };
+  // Before the shop is stored, so nobody reads on when that breaks off; again after it, for a page that stored one in between
+  const gone = (previous?.payload.papers ?? []).flatMap((paper) => (paper.look.sealed || papers.some((kept) => kept.id === paper.id) ? [] : [paper.id]));
+  await closeCopies(campaignId, gone);
   const links = linksOfShop(payload);
   const visible = sameShopLinks(links, NO_SHOP_LINKS) ? null : await contentVisibility(campaignId);
   const placed = splitShopLinks(links, previous?.stored ?? null, (linked) => visible?.get(linked));
   await storeShop({ campaignId, id, current: previous, payload, secret, split: placed, row: { visibility, ...(shopRecipients ? { recipients: shopRecipients } : {}) } }, keys, identity);
+
+  if (gone.length > 0) await closeCopies(campaignId, gone);
 
   if (previous && previous.payload.worldId !== payload.worldId && payload.worldId) await logShopEvent(campaignId, id, 'shop.moved', null);
   return id;

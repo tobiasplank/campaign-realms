@@ -4,10 +4,11 @@
  * step in which the shop is stored. index.ts loads it only for papers.
  */
 import type { CampaignKeys } from '../campaign/keys';
+import type { PaperLook } from '../campaign/paperLook';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
 import { closeWax, judgeShelf, loadPaperStore, returnOf, sealPaper, seenAnew, shelfLook, targetOf, type PaperStore, type PaperTarget, type SealedPaper } from '../documents/shopPapers';
-import { shelfPapers, shelve, withoutDocuments, withoutPapers, type DeclineReason, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
+import { shelfPapers, shelve, withoutDocuments, withoutPapers, type DeclineReason, type ShopEvent, type ShelfPaper, type ShopPayload, type ShopSecretPayload } from './shop';
 
 export { loadPaperStore };
 
@@ -19,6 +20,15 @@ export const moving =
     await closeWax(campaignId, targets);
     return sealed;
   };
+
+/** The shop with a paper as it looks now, under a new id and in its old place */
+export function renewPaper(shop: ShopPayload, secret: ShopSecretPayload, paper: ShelfPaper, look: PaperLook): { shop: ShopPayload; secret: ShopSecretPayload } {
+  const { documentId, ...shown } = seenAnew(paper, look);
+  return {
+    shop: { ...shop, papers: (shop.papers ?? []).map((entry) => (entry.id === paper.id ? shown : entry)) },
+    secret: { ...secret, papers: { ...withoutDocuments(secret, [paper.id]).papers, [shown.id]: documentId } },
+  };
+}
 
 /** What a look at the ordered papers brought: whoever sells them, why not, and the shelf as it should be then */
 export type PaperSale = { state: 'ready'; targets: PaperTarget[] } | { state: 'waiting' } | { state: 'refused'; reason: DeclineReason; shop: ShopPayload; secret: ShopSecretPayload };
@@ -36,14 +46,7 @@ export async function sellPapers(ids: readonly string[], characterId: string, sh
     if (found.state === 'waiting') return { state: 'waiting' };
     if (found.state === 'gone') return { state: 'refused', reason: 'paper-gone', ...without([paper.id]) };
     if (found.state === 'changed') {
-      const { documentId, ...shown } = seenAnew(paper, found.look);
-      const left = without([paper.id]);
-      return {
-        state: 'refused',
-        reason: 'paper-changed',
-        shop: { ...shop, papers: (shop.papers ?? []).map((entry) => (entry.id === paper.id ? shown : entry)) },
-        secret: { ...left.secret, papers: { ...left.secret.papers, [shown.id]: documentId } },
-      };
+      return { state: 'refused', reason: 'paper-changed', ...renewPaper(shop, secret, paper, found.look) };
     }
     const target = targetOf(found.document, `c:${characterId}`, known.recipients);
     if (!target) return { state: 'waiting' };

@@ -10,6 +10,7 @@ import ComboboxField from '../base/ComboboxField';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
 import NumberField from '../base/NumberField';
+import SelectField from '../base/SelectField';
 import PaperLine from '../character/trades/PaperLine';
 import { paperName } from '../character/trades/paperName';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -20,7 +21,8 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { OpenDocument } from '../../lib/documents';
-import { isUnheld, judgeShelf, loadPaperStore, seenAnew, shelfLook, type PaperStore } from '../../lib/documents/shopPapers';
+import { SEAL_COLORS, type SealColor } from '../../lib/documents/document';
+import { isUnheld, judgeShelf, loadPaperStore, seenAnew, shelfLook, shelfWax, type PaperStore } from '../../lib/documents/shopPapers';
 import type { OpenShop } from '../../lib/shops';
 import { SHOP_LIMITS, shelfPapers, type ShelfPaper } from '../../lib/shops/shop';
 import { formatMessage } from '../../lib/ui/format';
@@ -33,7 +35,7 @@ interface ShopPapersFieldProps {
   taken: ReadonlySet<string>;
   documentsHref: string;
   /** Every paper that stays; never called while the documents are not loaded, so nothing is lost then */
-  onChange: (papers: ShelfPaper[]) => void;
+  onChange: (papers: ShelfPaper[], seals: ReadonlyMap<string, SealColor | null>) => void;
   campaignId: string;
   keys: CampaignKeys;
   identity: Identity;
@@ -42,6 +44,8 @@ interface ShopPapersFieldProps {
 
 interface Row {
   paper: ShelfPaper;
+  /** As it is without a new choice of wax */
+  before: ShelfPaper;
   note?: 'changed' | 'gone';
 }
 
@@ -51,7 +55,9 @@ const titleOf = (document: OpenDocument | undefined): string => (document?.insid
 const rowsOf = (shop: OpenShop | null, store: PaperStore): Row[] =>
   shelfPapers(shop?.payload ?? {}, shop?.secret?.payload ?? {}).map((paper): Row => {
     const found = judgeShelf(paper, store);
-    return found.state === 'changed' ? { paper: seenAnew(paper, found.look), note: 'changed' } : found.state === 'gone' ? { paper, note: 'gone' } : { paper };
+    if (found.state !== 'changed') return { paper, before: paper, ...(found.state === 'gone' ? { note: 'gone' } : {}) };
+    const now = seenAnew(paper, found.look);
+    return { paper: now, before: now, note: 'changed' };
   });
 
 export default function ShopPapersField({ shop, taken, documentsHref, onChange, campaignId, keys, identity, dictionary }: ShopPapersFieldProps) {
@@ -64,7 +70,18 @@ export default function ShopPapersField({ shop, taken, documentsHref, onChange, 
 
   const change = (next: Row[]) => {
     setRows(next);
-    onChange(next.flatMap((row) => (row.note === 'gone' ? [] : [row.paper])));
+    const kept = next.filter((row) => row.note !== 'gone');
+    onChange(
+      kept.map((row) => row.paper),
+      new Map(kept.flatMap(({ paper, before }) => (paper.look === before.look ? [] : [[paper.documentId, shelfWax(paper.look)] as const]))),
+    );
+  };
+  /** The wax goes on or off when the shop is saved; until then the row shows it already */
+  const chooseWax = (row: Row, wax: SealColor | null) => {
+    const { price } = row.paper;
+    const { kind, cover } = row.before.look;
+    const paper = wax === shelfWax(row.before.look) ? { ...row.before, price } : { ...seenAnew(row.before, { kind, cover, ...(wax ? { seal: wax, sealed: true as const } : {}) }), price };
+    change(rows.map((entry) => (entry.paper.id === row.paper.id ? { ...entry, paper } : entry)));
   };
   useEffect(() => {
     let active = true;
@@ -98,7 +115,10 @@ export default function ShopPapersField({ shop, taken, documentsHref, onChange, 
   if (!store) return <p className="text-xs text-fg-muted">{dictionary.documents.loading}</p>;
 
   const add = (document: OpenDocument | undefined, price: number) => {
-    if (document) change([...rows, { paper: { id: uuidV7(), look: shelfLook(document), price, documentId: document.id } }]);
+    if (document) {
+      const paper = { id: uuidV7(), look: shelfLook(document), price, documentId: document.id };
+      change([...rows, { paper, before: paper }]);
+    }
     setAdding(false);
   };
   const created = async (documentId: string, price: number) => {
@@ -118,11 +138,22 @@ export default function ShopPapersField({ shop, taken, documentsHref, onChange, 
     <div className="space-y-3">
       {rows.length > 0 && (
         <ul className="space-y-1.5">
-          {rows.map(({ paper, note }) => {
+          {rows.map((entry) => {
+            const { paper, note } = entry;
             const title = titleOf(byId.get(paper.documentId));
             const name = title || paperName(paper.look, dictionary);
             return (
               <PaperLine key={paper.id} look={paper.look} title={title} dictionary={dictionary}>
+                {/* Broken wax stays broken */}
+                {note !== 'gone' && (!paper.look.seal || paper.look.sealed) && (
+                  <SelectField<SealColor | 'none'>
+                    label={t.dialog.seal}
+                    value={shelfWax(paper.look) ?? 'none'}
+                    options={(['none', ...SEAL_COLORS] as const).map((value) => ({ value, label: dictionary.documents.seals[value] }))}
+                    onChange={(value) => chooseWax(entry, value === 'none' ? null : value)}
+                    className="w-36"
+                  />
+                )}
                 {note !== 'gone' && (
                   <NumberField
                     label={t.price}

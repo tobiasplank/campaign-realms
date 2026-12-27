@@ -1,0 +1,5 @@
+[
+  {"name": "without a picture", "value": {"v": 1, "outside": {"v": 1, "kind": "note", "cover": "", "textId": "00000000-0000-7000-8000-0000000000a1"}, "inside": {"v": 1, "documentId": "00000000-0000-7000-8000-0000000000a1", "title": "Lost cat", "pages": ["Grey, answers to Ash."]}}},
+  {"name": "with a picture", "value": {"v": 1, "outside": {"v": 1, "kind": "letter", "cover": "For the miller", "textId": "00000000-0000-7000-8000-0000000000a1", "wear": "worn", "seal": "blue"}, "inside": {"v": 1, "documentId": "00000000-0000-7000-8000-0000000000a1", "title": "The old mill", "pages": ["Behind the third beam."], "sign": "Jost"}, "picture": {"id": "00000000-0000-7000-8000-0000000000a2", "ink": true}}},
+  {"name": "the picture", "value": {"v": 1, "data": "UklGRg=="}}
+]
