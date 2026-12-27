@@ -10,11 +10,12 @@ import { useCallback, useEffect, useState } from 'react';
 import Button from '../../base/Button';
 import { useCampaignKeys } from '../../campaign/workspace/useCampaignKeys';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/encounters';
 import '../../../i18n/parts/mapFigures';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { EncounterState } from '../../../lib/encounters/state';
 import { loadUsedMaps, type FightMap } from '../../../lib/maps/figures/fightMaps';
-import { clearedBy, clearing, uncleared, type Cleared } from '../../../lib/maps/figures/lineup';
+import { clearedBy, clearing, nowHidden, uncleared, type Cleared } from '../../../lib/maps/figures/lineup';
 import { newMark } from '../../../lib/maps/figures/seal';
 import { saveFigures } from '../../../lib/maps/figures/store';
 import { formatMessage } from '../../../lib/ui/format';
@@ -37,7 +38,7 @@ const NOTHING: Cleared = { off: [], back: [] };
 const isNothing = ({ off, back }: Cleared) => off.length + back.length === 0;
 
 export default function TakeFoesOff({ lang, campaignId, identity, encounter, state }: TakeFoesOffProps) {
-  const t = getTranslations(lang).mapFigures.takeOff;
+  const { encounters, mapFigures: { takeOff: t } } = getTranslations(lang);
   const { keys } = useCampaignKeys(campaignId, identity);
   const [maps, setMaps] = useState<readonly Standing[]>([]);
   const [busy, setBusy] = useState(false);
@@ -82,8 +83,13 @@ export default function TakeFoesOff({ lang, campaignId, identity, encounter, sta
     const count = done.reduce((sum, { off }) => sum + off.length, 0);
     const npcs = done.some(({ back }) => back.length > 0);
     if (done.length > 0) {
-      const says = count === 0 ? t.doneNpcs : count === 1 ? (npcs ? t.doneOneNpcs : t.doneOne) : formatMessage(npcs ? t.doneManyNpcs : t.doneMany, { count });
-      showUndoToast(says, async () => {
+      const hidden = [...new Set(done.flatMap(nowHidden).map(({ of }) => (of.kind === 'fighter' && state.combatants.find(({ pid }) => pid === of.pid)?.name) || encounters.run.unknownCreature))];
+      const says = [
+        count === 0 ? t.doneNpcs : count === 1 ? t.doneOne : formatMessage(t.doneMany, { count }),
+        count > 0 && npcs ? t.npcsStay : '',
+        hidden.length > 0 ? formatMessage(hidden.length === 1 ? t.hiddenOne : t.hiddenMany, { names: new Intl.ListFormat(lang).format(hidden) }) : '',
+      ];
+      showUndoToast(says.filter(Boolean).join(' '), async () => {
         for (const { open, ...cleared } of done) await saveFigures(access, open, (figures) => uncleared(cleared, figures, newMark));
         await lookAgain();
       });

@@ -134,6 +134,9 @@ export function clearing(encounter: string, { combatants }: Pick<EncounterState,
   return { off, back };
 }
 
+/** Fighters players saw until now and don't any more, since their NPC would show its name: a DM role is told */
+export const nowHidden = ({ back }: Cleared): Figure[] => back.flatMap(({ was, npc }) => (npc.kept && !was.kept ? [was] : []));
+
 const replacing = (drop: readonly string[], figures: readonly Figure[]): FigureChange[] => [...(drop.length > 0 ? [{ do: 'drop', ids: drop } as const] : []), ...(figures.length > 0 ? [{ do: 'place', figures } as const] : [])];
 
 export const clearedBy = ({ off, back }: Cleared): FigureChange[] => replacing([...off, ...back.map(({ was }) => was)].map(({ id }) => id), back.map(({ npc }) => npc));

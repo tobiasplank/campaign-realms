@@ -5,7 +5,7 @@ import { deriveState } from '../../../encounters/state';
 import type { HandoffStorage } from '../../../ui/handoff';
 import { changed, undoing } from '../changes';
 import type { Figure, FigureOf } from '../figure';
-import { clearedBy, clearing, handFight, insteadOfNpcs, isPlaced, lineupOn, nextToPlace, takeFight, toLink, uncleared } from '../lineup';
+import { clearedBy, clearing, handFight, insteadOfNpcs, isPlaced, lineupOn, nextToPlace, nowHidden, takeFight, toLink, uncleared } from '../lineup';
 
 const FIGHT = '01a24f67-bae7-77a8-bb61-c224b3b185a1';
 const MAP = '01a24f67-bae7-77a8-bb61-c224b3b185a2';
@@ -126,6 +126,9 @@ describe('putting a fight on a map', () => {
     const cleared = clearing(FIGHT, state(), [unknown], mark);
     const after = apply([unknown], clearedBy(cleared));
     expect(after[0].kept).toBe(true);
+    // Which a DM role is told, but not of one it hid itself
+    expect(nowHidden(cleared)).toEqual([unknown]);
+    expect(nowHidden(clearing(FIGHT, state(), [fighter('graf', { kept: true, npc: GRAF })], mark))).toEqual([]);
     expect(apply(after, uncleared(cleared, after, mark))).toMatchObject([{ of: unknown.of, npc: GRAF }]);
     expect(clearing(FIGHT, state(), [fighter('gone', { npc: GRAF })], mark).back[0].npc.kept).toBe(true);
     // Hidden by a DM role: comes back hidden, taken off and as an NPC
