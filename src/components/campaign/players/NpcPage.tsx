@@ -167,7 +167,8 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
       })
       .catch((err) => {
         console.error('[npc] Loading failed:', err);
-        if (active) setState('failed');
+        // A reload that fails keeps what is open
+        if (active) setState((before) => (before === 'ready' ? before : 'failed'));
       });
     return () => {
       active = false;

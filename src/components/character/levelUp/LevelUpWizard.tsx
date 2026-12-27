@@ -740,7 +740,7 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
       setOpened(card.ok && sheet.ok ? { card: { value: card.value, handle: card.handle }, sheet: { value: sheet.value, handle: sheet.handle } } : 'failed'),
     );
   }, [record, identity]);
-  if (opened === 'failed' || advancement.failed) {
+  if (opened === 'failed' || (advancement.failed && !standing)) {
     return (
       <div className="max-w-xl mx-auto my-10">
         <Alert tone="danger">{rest.dictionary.levelUp.loadFailed}</Alert>

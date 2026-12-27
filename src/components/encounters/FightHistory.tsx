@@ -78,7 +78,7 @@ export default function FightHistory({ history, failed, own, ...manager }: Fight
   };
   const date = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }), [lang]);
 
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (failed && !history) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!history) return <Icon name="loader" className="animate-spin text-accent" />;
 
   const fight = open ? history.fights.find((item) => item.id === open) : undefined;

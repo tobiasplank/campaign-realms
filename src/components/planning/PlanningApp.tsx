@@ -23,6 +23,7 @@ import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import PlanDocView from './PlanDocView';
 import type { PlanEditor } from './LivePlanText';
+import { saveLive, SeenTexts, type LiveSession } from '../../lib/planning/liveSave';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
@@ -125,6 +126,18 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const loadRef = useRef(load);
   loadRef.current = load;
+  /** Stored texts of the open entry, version by version */
+  const editedId = editing?.entry?.id ?? null;
+  const seenTexts = useMemo(() => {
+    const texts = new SeenTexts();
+    if (editedId && editing?.entry) texts.note(editing.entry);
+    return texts;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new list only for another entry
+  }, [editedId]);
+  useEffect(() => {
+    const stored = load?.entries.find((entry) => entry.id === editedId);
+    if (stored) seenTexts.note(stored);
+  }, [load, editedId, seenTexts]);
 
   const reload = useCallback(async () => {
     try {
@@ -263,7 +276,8 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
     }
   };
 
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  // A reload that fails keeps what is open: the form would lose its text
+  if (failed && !load) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!load || !keys) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
   const dayFormat = new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeZone: 'UTC' });
@@ -456,16 +470,23 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                 userId={props.userId}
                 editors={props.editors}
                 onCancel={() => setEditing(null)}
-                onSave={async (payload, id, shared) => {
-                  let saved: OpenPlanEntry;
-                  try {
-                    saved = await savePlanEntry(props.campaignId, payload, editing.entry, keys, identity, id);
-                  } catch (err) {
-                    // Live text: another DM saved the shared state meanwhile; the last save writes it
-                    const fresh = shared && err instanceof ContentRequestError && err.status === 409 ? (await reload())?.entries.find((entry) => entry.id === id) : undefined;
-                    if (!fresh) throw err;
-                    saved = await savePlanEntry(props.campaignId, payload, fresh, keys, identity, id);
-                  }
+                onSave={async (payload, id, live) => {
+                  const entry = editing.entry;
+                  const saved =
+                    entry && live
+                      ? await saveLive({
+                          payload,
+                          entry,
+                          live,
+                          seen: seenTexts,
+                          save: (next, previous) => savePlanEntry(props.campaignId, next, previous, keys, identity, id),
+                          fresh: async () => (await reload())?.entries.find((item) => item.id === id),
+                          isConflict: (err) => err instanceof ContentRequestError && err.status === 409,
+                        })
+                      : await savePlanEntry(props.campaignId, payload, entry, keys, identity, id);
+                  // Also when the reload fails: the entry opened again must not show the text from before
+                  setLoad((state) => state && { ...state, entries: [...state.entries.filter((entry) => entry.id !== saved.id), saved] });
+                  await live?.saved(saved.handle.revision);
                   await reload();
                   setEditing(null);
                   setFolderId(saved.payload.folderId);
@@ -671,7 +692,7 @@ function EntryForm(props: {
   userId: string;
   editors: PlanEditor[];
   onCancel: () => void;
-  onSave: (payload: PlanEntryPayload, id: string, shared: boolean) => Promise<void>;
+  onSave: (payload: PlanEntryPayload, id: string, live: LiveSession | null) => Promise<void>;
 }) {
   const { dictionary } = props;
   // New entries get their id now, so their text can link to their own sections
@@ -686,9 +707,15 @@ function EntryForm(props: {
   const [doc, setDoc] = useState<PlanDoc>(previous?.doc ?? emptyPlanDoc());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const sharedRef = useRef(false);
-  const onShared = useCallback((shared: boolean) => {
-    sharedRef.current = shared;
+  // Changes of others may still arrive while the form waits to save
+  const docRef = useRef(doc);
+  const changeDoc = useCallback((next: PlanDoc) => {
+    docRef.current = next;
+    setDoc(next);
+  }, []);
+  const sessionRef = useRef<LiveSession | null>(null);
+  const onSession = useCallback((session: LiveSession | null) => {
+    sessionRef.current = session;
   }, []);
   // Stored entries with the DM key are edited live (phase R)
   const live = props.entry !== null && Boolean(props.create.keys.keys.dm);
@@ -700,18 +727,24 @@ function EntryForm(props: {
     const target = props.entries.filter((entry) => entry.payload.folderId === folderId && entry.id !== props.entry?.id);
     const sort = previous && previous.folderId === folderId ? previous.sort : endSort(target);
     try {
+      const session = sessionRef.current;
+      if ((await session?.settle()) === 'waiting') {
+        setError(t.saveFailed);
+        setBusy(false);
+        return;
+      }
       await props.onSave({
         v: 1,
         folderId,
         sort,
         type,
         title: title.trim(),
-        doc,
+        doc: docRef.current,
         done: previous?.done ?? [],
         played: previous?.played ?? false,
         encounterId: encounterId || null,
         placeId,
-      }, entryId, sharedRef.current);
+      }, entryId, session);
     } catch (err) {
       console.error('[planning] Saving an entry failed:', err);
       setError(err instanceof ContentRequestError && err.status === 409 ? t.conflict : t.saveFailed);
@@ -762,9 +795,10 @@ function EntryForm(props: {
           userId={props.userId}
           editors={props.editors}
           liveLabels={t.live}
-          onShared={onShared}
+          revision={props.entry?.handle.revision ?? 0}
+          onSession={onSession}
           initial={doc}
-          onChange={setDoc}
+          onChange={changeDoc}
           entries={props.entries}
           selfId={entryId}
           labels={t.editor}
@@ -773,7 +807,7 @@ function EntryForm(props: {
           placeholder={t.editor.placeholder}
         />
       ) : (
-        <PlanTextEditor initial={doc} onChange={setDoc} entries={props.entries} selfId={entryId} labels={t.editor} tableLabels={dictionary.ui.tables} clearLabel={t.clearSearch} placeholder={t.editor.placeholder} />
+        <PlanTextEditor initial={doc} onChange={changeDoc} entries={props.entries} selfId={entryId} labels={t.editor} tableLabels={dictionary.ui.tables} clearLabel={t.clearSearch} placeholder={t.editor.placeholder} />
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" icon="save" busy={busy}>
