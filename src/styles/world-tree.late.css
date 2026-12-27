@@ -1,0 +1,407 @@
+/* The world as a family tree (plan 20261224_plan_world_tree.md, phase 3).
+   Comes with WorldTree.tsx. Sizes of cards, bundles and tiles are those of
+   src/lib/world/treeLayout.ts */
+.realm-tree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.realm-tree-stage {
+  position: relative;
+  height: max(26rem, calc(100dvh - 25.5rem));
+  overflow: hidden;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.75rem;
+  background: linear-gradient(var(--realm-bg-sunken), var(--realm-bg-sunken)), var(--realm-bg-canvas);
+}
+
+.realm-tree-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background-image: radial-gradient(circle, var(--realm-border-default) 1px, transparent 1.5px);
+  background-size: 2.25rem 2.25rem;
+}
+
+.realm-tree-screen[data-dragging] {
+  cursor: grabbing;
+}
+
+.realm-tree-screen:focus-visible {
+  outline: 2px solid var(--realm-focus-ring);
+  outline-offset: -3px;
+}
+
+.realm-tree-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.realm-tree-lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  fill: none;
+  stroke: color-mix(in oklab, var(--realm-border-control) 75%, var(--realm-bg-canvas));
+  stroke-width: 1.75;
+  pointer-events: none;
+}
+
+.realm-tree-stage[data-searched] .realm-tree-lines path:not(.realm-tree-way) {
+  opacity: 0.4;
+}
+
+.realm-tree-lines .realm-tree-way {
+  stroke: var(--realm-text-gold);
+  stroke-width: 3;
+}
+
+.realm-tree-card,
+.realm-tree-bundle {
+  position: absolute;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.75rem;
+  /* Opaque: the ground lies below */
+  background: linear-gradient(var(--realm-bg-card), var(--realm-bg-card)), var(--realm-bg-canvas);
+  color: var(--realm-text-primary);
+}
+
+.realm-tree-card:hover {
+  background: linear-gradient(var(--realm-bg-card-hover), var(--realm-bg-card-hover)), var(--realm-bg-canvas);
+}
+
+.realm-tree-tile:hover {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-tree-card[data-way='false'],
+.realm-tree-bundle[data-way='false'] {
+  opacity: 0.45;
+}
+
+.realm-tree-card[data-way='true'] {
+  border-color: var(--realm-text-gold);
+}
+
+.realm-tree-card[data-found],
+.realm-tree-tile[data-found] {
+  border-color: var(--realm-text-gold);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--realm-text-gold) 45%, transparent);
+}
+
+.realm-tree-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.65rem;
+  border-radius: 0.7rem;
+  text-align: left;
+}
+
+.realm-tree-entry .realm-world-pic {
+  width: 3.9rem;
+  height: 100%;
+  font-size: 1.35rem;
+}
+
+.realm-tree-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.realm-tree-entry .realm-tree-title {
+  font-size: 1rem;
+}
+
+.realm-tree-type {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--realm-text-gold);
+}
+
+.realm-tree-type > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.realm-tree-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--realm-text-secondary);
+}
+
+/* Far away the names count, not the small print */
+.realm-tree-screen[data-far] .realm-tree-text {
+  display: none;
+}
+
+.realm-tree-screen[data-far] .realm-tree-title {
+  font-size: 1.125rem;
+}
+
+.realm-tree-screen[data-far] .realm-tree-type {
+  font-size: 1rem;
+}
+
+.realm-tree-fold,
+.realm-tree-bundle__sign {
+  display: grid;
+  grid-auto-flow: column;
+  place-items: center;
+  gap: 0.2rem;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 1rem;
+  background: var(--realm-bg-canvas);
+  font-size: 0.875rem;
+}
+
+.realm-tree-fold {
+  position: absolute;
+  bottom: -0.875rem;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 1;
+  padding: 0 0.45rem;
+}
+
+.realm-tree-fold:hover,
+.realm-tree-bundle__head:hover .realm-tree-bundle__sign {
+  border-color: var(--realm-border-accent-strong);
+}
+
+.realm-tree-bundle {
+  border-style: dashed;
+  border-color: var(--realm-border-control);
+}
+
+.realm-tree-bundle[data-open='true'] {
+  border-style: solid;
+}
+
+.realm-tree-bundle__head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  height: 2.6rem;
+  padding: 0 0.6rem 0 0.75rem;
+  border-radius: 0.7rem;
+  text-align: left;
+}
+
+.realm-tree-bundle__sign {
+  min-width: 1.6rem;
+  height: 1.6rem;
+  margin-left: auto;
+}
+
+.realm-tree-faces {
+  display: flex;
+  align-items: center;
+  height: 1.6rem;
+  padding-left: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--realm-text-muted);
+}
+
+.realm-tree-faces .realm-world-pic {
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid var(--realm-bg-card);
+  border-radius: 50%;
+  font-size: 0.8125rem;
+}
+
+.realm-tree-faces .realm-world-pic + .realm-world-pic {
+  margin-left: -0.35rem;
+}
+
+.realm-tree-faces > span:last-child:not(.realm-world-pic) {
+  margin-left: 0.5rem;
+}
+
+.realm-tree-tiles {
+  display: grid;
+  grid-auto-rows: 50px;
+  gap: 6px;
+  padding: 0 11px;
+  margin-top: calc(43px - 2.6rem);
+}
+
+.realm-tree-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.3rem 0.5rem 0.3rem 0.3rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.6rem;
+  text-align: left;
+  color: var(--realm-text-primary);
+}
+
+.realm-tree-bundle__head .realm-tree-title,
+.realm-tree-tile .realm-tree-title,
+.realm-tree-tile .realm-tree-text {
+  -webkit-line-clamp: 1;
+}
+
+.realm-tree-zoom {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.75rem;
+  background: linear-gradient(var(--realm-bg-card), var(--realm-bg-card)), var(--realm-bg-canvas);
+}
+
+.realm-tree-loose {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.75rem;
+  background: var(--realm-bg-card);
+}
+
+.realm-tree-loose__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.realm-tree-loose ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 64rem) {
+  .realm-tree[data-loose='true'] {
+    grid-template-columns: minmax(0, 1fr) 17rem;
+  }
+
+  .realm-tree-loose {
+    max-height: max(26rem, calc(100dvh - 25.5rem));
+  }
+
+  .realm-tree-loose ul {
+    overflow-y: auto;
+    padding: 3px;
+    margin: -3px;
+  }
+}
+
+/* Phones: one branch at a time (WorldBranch.tsx) */
+.realm-branch-card {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--realm-border-default);
+  border-radius: 0.8rem;
+  background: var(--realm-bg-card);
+  color: var(--realm-text-primary);
+  text-align: left;
+}
+
+.realm-branch-card[aria-current] {
+  border-color: var(--realm-text-gold);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--realm-text-gold) 45%, transparent);
+}
+
+.realm-branch-line {
+  display: block;
+  width: 1.75px;
+  height: 1.1rem;
+  margin-inline: auto;
+  background: var(--realm-border-control);
+}
+
+.realm-branch {
+  --line: color-mix(in oklab, var(--realm-border-control) 75%, var(--realm-bg-canvas));
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  padding-left: 1.6rem;
+}
+
+.realm-branch[data-top] {
+  margin-top: 0;
+  padding-left: 0;
+}
+
+.realm-branch:not([data-top]) > li {
+  position: relative;
+}
+
+.realm-branch:not([data-top]) > li::before,
+.realm-branch:not([data-top]) > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: -0.9rem;
+  border-left: 1.75px solid var(--line);
+}
+
+.realm-branch:not([data-top]) > li::before {
+  top: -0.6rem;
+  width: 0.9rem;
+  height: 2.4rem;
+  border-bottom: 1.75px solid var(--line);
+  border-bottom-left-radius: 0.45rem;
+}
+
+.realm-branch:not([data-top]) > li:not(:last-child)::after {
+  top: 1rem;
+  bottom: 0;
+}
+
+/* What a search in the family tree found, below its field */
+.realm-world-found {
+  position: absolute;
+  z-index: 20;
+  inset: calc(100% + 0.35rem) 0 auto;
+  max-height: 22rem;
+  overflow-y: auto;
+  padding: 0.4rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.75rem;
+  background: linear-gradient(var(--realm-bg-card), var(--realm-bg-card)), var(--realm-bg-canvas);
+  box-shadow: 0 12px 30px color-mix(in oklab, var(--realm-bg-canvas) 70%, transparent);
+}

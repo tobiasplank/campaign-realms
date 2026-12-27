@@ -8,8 +8,8 @@
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Point } from '../../lib/maps/grid';
-import type { MapSize, MapView } from '../../lib/maps/tiles';
-import { between, covered, fitView, panBy, pinch, resized, reveal, startView, toMap, zoomAt, ZOOM_STEP } from '../../lib/maps/view/camera';
+import type { MapView } from '../../lib/maps/tiles';
+import { between, covered, fitView, follow, panBy, pinch, resized, reveal, startView, toMap, zoomAt, ZOOM_STEP, type CameraSize } from '../../lib/maps/view/camera';
 import { reducedMotion } from '../../lib/ui/motion';
 
 const GLIDE_MS = 260;
@@ -29,8 +29,10 @@ export interface MapControls {
   zoomIn: () => void;
   zoomOut: () => void;
   fit: () => void;
-  /** Brings a point of the map into view, with room for what stands beside it */
-  show: (point: Point, room?: Partial<Room>) => void;
+  /** Brings a point of the map into view, with room for what stands beside it, and never smaller than `least` */
+  show: (point: Point, room?: Partial<Room>, least?: number) => void;
+  /** Laid out anew (the numbers in `size` changed): what stood at `from` now stands at `to` and stays on its place of the screen */
+  follow: (from: Point, to: Point) => void;
   /** A window covers this many pixels at the bottom; 0 when it is gone */
   cover: (below: number) => void;
   /** The point of the map under a point of the window; without one the middle of the view. Null beside the map. */
@@ -75,8 +77,8 @@ export interface MapTool {
   key: (event: KeyboardEvent) => boolean;
 }
 
-/** `size` must stay the same object while the same map is shown */
-export function useCamera(size: MapSize, root: RefObject<HTMLDivElement | null>, open: (request: () => void) => MapSurface | null, tool?: RefObject<MapTool | null>): { controls: MapControls; percent: number } {
+/** `size` must stay the same object while the same map is shown; `follow` says that its numbers changed */
+export function useCamera(size: CameraSize, root: RefObject<HTMLDivElement | null>, open: (request: () => void) => MapSurface | null, tool?: RefObject<MapTool | null>): { controls: MapControls; percent: number } {
   const [percent, setPercent] = useState(100);
   const opening = useRef(open);
   opening.current = open;
@@ -269,7 +271,8 @@ export function useCamera(size: MapSize, root: RefObject<HTMLDivElement | null>,
     zoomIn: () => zoom(ZOOM_STEP),
     zoomOut: () => zoom(1 / ZOOM_STEP),
     fit: () => move.current?.((view) => fitView(size, view), true),
-    show: (point, room) => move.current?.((view) => reveal(size, view, point, { ...ROOM, ...room }), true),
+    show: (point, room, least) => move.current?.((view) => reveal(size, view, point, { ...ROOM, ...room }, least), true),
+    follow: (from, to) => move.current?.((view) => follow(size, view, from, to), false),
     cover: (below) => move.current?.((view) => covered(size, view, below), true),
     pointAt: (at) => find.current(at),
   };

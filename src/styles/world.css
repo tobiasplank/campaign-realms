@@ -40,26 +40,18 @@
 }
 
 .realm-folder-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
   min-height: 3.1rem;
 }
 
 .realm-folder-fold,
 .realm-folder-dot {
-  flex: none;
-  display: grid;
-  place-items: center;
   width: 1.6rem;
   height: 1.6rem;
 }
 
 .realm-folder-fold {
   border: 1px solid var(--realm-border-control);
-  border-radius: 50%;
   background: var(--realm-bg-canvas);
-  color: var(--realm-text-primary);
   font-size: 0.8125rem;
 }
 
@@ -75,19 +67,6 @@
   background: var(--realm-border-control);
 }
 
-.realm-folder-name {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.6rem;
-  text-align: left;
-  color: var(--realm-text-primary);
-}
-
-.realm-folder-name:hover,
 .realm-folder-name[aria-current] {
   background: var(--realm-bg-card-hover);
 }
@@ -95,29 +74,6 @@
 .realm-folder-name[aria-current] .realm-folder-title {
   color: var(--realm-text-gold);
   font-weight: 600;
-}
-
-.realm-folder-title,
-.realm-folder-type {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 1.3;
-}
-
-.realm-folder-type {
-  font-size: 0.875rem;
-  color: var(--realm-text-muted);
-}
-
-.realm-folder-symbol {
-  margin: 0 0.35rem;
-}
-
-.realm-world-count {
-  margin-left: 0.15rem;
-  color: var(--realm-text-muted);
 }
 
 .realm-world-pic {
@@ -129,7 +85,7 @@
   color: var(--realm-text-gold);
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: 0.5rem;
+  border-radius: 0.6rem;
 }
 
 .realm-world-pic--large {
@@ -138,20 +94,9 @@
   font-size: 1.25rem;
 }
 
-.realm-world-pic img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.realm-world-list,
-.realm-world-entry {
-  scroll-margin-top: 5.5rem;
-}
-
 /* Narrow: the list or the entry, never one under the other */
 .realm-world-back {
-  display: none;
+  margin: -0.6rem 0 0.6rem -0.6rem;
 }
 
 @media (max-width: 63.99rem) {
@@ -159,14 +104,13 @@
   .realm-world-split[data-entry-open='false'] > .realm-world-entry {
     display: none;
   }
-
-  .realm-world-back {
-    display: flex;
-    margin: -0.6rem 0 0.6rem -0.6rem;
-  }
 }
 
 @media (min-width: 64rem) {
+  .realm-world-back {
+    display: none;
+  }
+
   .realm-world-scroll {
     max-height: 70dvh;
     overflow-y: auto;

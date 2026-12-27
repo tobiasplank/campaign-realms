@@ -52,6 +52,8 @@ import '../../styles/world.css';
 
 // Loaded when they are shown (fix plan S8)
 const WorldEntry = later(() => import('./WorldEntry'), { spinner: true });
+const WorldTree = later(() => import('./WorldTree'), { spinner: true, className: 'min-h-64' });
+const WorldFound = later(() => import('./WorldFound'), { ahead: true });
 const CalendarPanel = later(() => import('../calendar/CalendarPanel'), { spinner: true });
 
 const isPersonType = (type: WorldType): boolean => (WORLD_PERSON_TYPES as readonly string[]).includes(type);
@@ -75,6 +77,21 @@ interface WorldAppProps {
 
 type Dictionary = TranslationDictionary;
 
+/** The family tree or the folders; the choice stays on this device */
+type WorldView = 'tree' | 'folders';
+const VIEW_KEY = 'realm.world.view';
+
+function firstView(): WorldView {
+  try {
+    const stored = window.localStorage.getItem(VIEW_KEY);
+    if (stored === 'tree' || stored === 'folders') return stored;
+  } catch {
+    // Storage unavailable: the default
+  }
+  // Phones start with what is quickest to look something up
+  return window.matchMedia('(min-width: 40rem)').matches ? 'tree' : 'folders';
+}
+
 type Editing = { mode: 'new'; parentId: string | null } | { mode: 'edit'; node: WorldNode };
 
 export default function WorldApp(props: WorldAppProps) {
@@ -90,10 +107,20 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const { dictionary, identity } = props;
   const t = dictionary.world.page;
   const { keys, failed } = useCampaignKeys(props.campaignId, identity);
-  const [kind, setKind] = useState<WorldKind>('any');
+  const [picked, setPicked] = useState<WorldView>(firstView);
+  const [filter, setKind] = useState<WorldKind>('any');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
+  /** Found in the family tree by the search */
+  const [found, setFound] = useState<string | null>(null);
+  /** An entry or form opened from the family tree: back leads there again */
+  const [fromTree, setFromTree] = useState(false);
+  /** The entry opened last, where the family tree starts */
+  const [last, setLast] = useState<string | null>(null);
+  // Entries and forms stand beside the folders
+  const view: WorldView = selected || editing ? 'folders' : picked;
+  const kind: WorldKind = view === 'tree' ? 'any' : filter;
   const [wiki, setWiki] = useState<(WikiSource & { payload: WikiPayload })[] | null>(null);
   const [importing, setImporting] = useState(false);
   const [tab, setTab] = useState<'register' | 'calendar' | 'whereabouts'>(() => (props.isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'whereabouts' ? 'whereabouts' : 'register'));
@@ -180,7 +207,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const results = useMemo(() => (graph && query.trim() ? searchWorld(graph, query, kind) : []), [graph, query, kind]);
   const importPlan = useMemo(() => (props.isDm && graph && wiki ? planWikiImport(props.campaignId, wiki, graph) : []), [props.isDm, graph, wiki, props.campaignId]);
   const node = selected && graph ? graph.byId.get(selected) ?? null : null;
-  const folders = useFolders(tree, graph, kind, selected);
+  const folders = useFolders(tree, graph, kind, selected ?? found);
 
   // On its way before the first entry is chosen: the page scrolls to one that is there
   const anyEntry = !!graph && graph.nodes.length > 0;
@@ -234,8 +261,33 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
 
   const choose = (id: string | null) => {
+    if (id) setLast(id);
     setSelected(id);
     setEditing(null);
+  };
+  const openFromTree = (id: string) => {
+    setQuery('');
+    setFound(null);
+    setPicked('folders');
+    setFromTree(true);
+    choose(id);
+  };
+  const back = () => {
+    choose(null);
+    if (fromTree) setPicked('tree');
+    setFromTree(false);
+  };
+  const pickView = (next: WorldView) => {
+    setPicked(next);
+    setQuery('');
+    setFound(null);
+    setFromTree(false);
+    if (next === 'tree') choose(null);
+    try {
+      window.localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Storage unavailable: the choice lasts for this page only
+    }
   };
   const entries = { articles, selected, dictionary, onSelect: choose };
 
@@ -300,20 +352,53 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
       )}
       {!emptyWorld && (
       <>
-      {props.isDm && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
-            {t.newEntry}
-          </Button>
-          {importPlan.length > 0 && (
-            <Button variant="secondary" icon="link" busy={importing} onClick={() => void runImport()} title={t.importHint}>
-              {formatMessage(t.importCodex, { count: importPlan.length })}
+      <div className="flex flex-wrap items-center gap-2">
+        <SegmentedControl
+          options={[
+            { value: 'tree', label: t.viewTree, icon: 'network' },
+            { value: 'folders', label: t.viewFolders, icon: 'list-tree' },
+          ]}
+          value={view}
+          onChange={pickView}
+          label={t.viewLabel}
+        />
+        {view === 'tree' && graph && (
+          <div className="relative min-w-0 max-sm:order-last basis-full sm:max-w-md sm:flex-1">
+            <SearchField
+              label={dictionary.world.search}
+              value={found ? (graph.byId.get(found)?.payload.title ?? '') : query}
+              onChange={(value) => {
+                setFound(null);
+                setQuery(value);
+              }}
+              placeholder={dictionary.world.search}
+              clearLabel={dictionary.world.clearSearch}
+              hideLabel
+            />
+            {query.trim() && !found && <WorldFound {...entries} results={results} graph={graph} onSelect={setFound} empty={dictionary.world.empty} />}
+            <p role="status" className="sr-only">
+              {found ? formatMessage(t.tree.found, { name: graph.byId.get(found)?.payload.title ?? '' }) : ''}
+            </p>
+          </div>
+        )}
+        {props.isDm && (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {importPlan.length > 0 && (
+              <Button variant="secondary" icon="link" busy={importing} onClick={() => void runImport()} title={t.importHint}>
+                {formatMessage(t.importCodex, { count: importPlan.length })}
+              </Button>
+            )}
+            <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
+              <span className="max-sm:sr-only">{t.newEntry}</span>
             </Button>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
+      {view === 'tree' && !graph && <p className="text-xs text-fg-muted">{dictionary.world.loading}</p>}
+      {view === 'tree' && graph && <WorldTree tree={tree} graph={graph} folders={folders} articles={articles} dictionary={dictionary} found={found} last={last} onOpen={openFromTree} />}
+      {view === 'folders' && (
       <div className="realm-world-split grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]" data-entry-open={node !== null || editing !== null}>
-        <section ref={list} className="realm-world-list space-y-3 rounded-xl border border-line realm-surface p-4" aria-label={t.listLabel}>
+        <section ref={list} className="realm-world-list scroll-mt-24 space-y-3 rounded-xl border border-line realm-surface p-4" aria-label={t.listLabel}>
           <SegmentedControl options={filters} value={kind} onChange={setKind} label={t.filterLabel} />
           <SearchField label={dictionary.world.search} value={query} onChange={setQuery} placeholder={dictionary.world.search} clearLabel={dictionary.world.clearSearch} hideLabel />
           {!graph ? (
@@ -323,9 +408,9 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           )}
           {graph && graph.nodes.length > 0 && (query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-xs text-fg-muted">{dictionary.world.empty}</p>}
         </section>
-        <section ref={entry} className="realm-world-entry rounded-xl border border-line realm-surface p-5">
+        <section ref={entry} className="realm-world-entry scroll-mt-24 rounded-xl border border-line realm-surface p-5">
           {!editing && node && (
-            <Button variant="ghost" size="sm" icon="arrow-left" className="realm-world-back" onClick={() => choose(null)}>
+            <Button variant="ghost" size="sm" icon="arrow-left" className="realm-world-back" onClick={back}>
               {t.back}
             </Button>
           )}
@@ -418,6 +503,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           )}
         </section>
       </div>
+      )}
       </>
       )}
       </section>
