@@ -75,7 +75,7 @@ vi.mock('react', async (original) => ({ ...(await original<object>()), ...react.
 vi.mock('../../../lib/ui/toast', () => ({ showToast: () => undefined }));
 vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: () => undefined }));
 vi.mock('../../../lib/encounters/useRunningFight', () => ({ useRunningFight: () => ({ loaded: server.fight, failed: false, reload: () => undefined }) }));
-vi.mock('../../../lib/encounters/client', async (original) => ({
+vi.mock('../../../lib/encounters/pastFights', async (original) => ({
   ...(await original<object>()),
   loadPausedEncounters: async () => [],
   loadUnbookedEncounters: async () => server.unbooked,

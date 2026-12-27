@@ -12,7 +12,7 @@ import '../../i18n/parts/encounters';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
-import type { PastFight } from '../../lib/encounters/client';
+import type { PastFight } from '../../lib/encounters/pastFights';
 import { saveReportEdit, type OpenReport } from '../../lib/encounters/reports';
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import type { CharacterPicture } from './useCharacterPortraits';

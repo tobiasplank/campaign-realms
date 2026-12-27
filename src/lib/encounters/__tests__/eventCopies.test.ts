@@ -24,7 +24,8 @@ vi.mock('../../campaign/keys', () => ({
   loadOlderCampaignKeys: async () => held.older,
 }));
 
-import { booksFor, loadRunningEncounter, readsAll, readsWhole } from '../client';
+import { loadRunningEncounter, readsAll, readsWhole } from '../client';
+import { booksFor } from '../pastFights';
 import { copyOldEvents } from '../eventCopies';
 import { checkCopies } from '../copyCheck';
 import { CHECKS_PER_REQUEST, COPIES_PER_REQUEST } from '../copyLimits';

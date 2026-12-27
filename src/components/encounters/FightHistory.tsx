@@ -14,7 +14,7 @@ import Checkbox from '../base/Checkbox';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
 import { reportOutcome } from '../../lib/encounters/card';
-import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/client';
+import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/pastFights';
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
 import { NOBODY, readerAmong } from '../../lib/encounters/reader';

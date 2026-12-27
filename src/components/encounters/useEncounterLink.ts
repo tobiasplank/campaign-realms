@@ -19,7 +19,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
-import { appendEvents, booksFor, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../../lib/encounters/client';
+import type { LoadedEncounter, PausedFight, UnbookedFight } from '../../lib/encounters/client';
+import { booksFor, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights } from '../../lib/encounters/pastFights';
+import { appendEvents } from '../../lib/encounters/sending';
 import { fightsToBook } from '../../lib/encounters/fightsToBook';
 import { bookEncounterChanges, bookedThrough, pcHitPoints, sameHitPoints } from '../../lib/encounters/pcSync';
 import { closedFights, withoutFights } from '../../lib/encounters/markers';

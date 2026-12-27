@@ -19,7 +19,8 @@ vi.mock('../../campaign/keys', () => ({
 }));
 
 import { dropAllShared } from '../../api/shared';
-import { loadPausedEncounter, loadRunningEncounter, type LootHandedOut } from '../client';
+import { loadRunningEncounter, type LootHandedOut } from '../client';
+import { loadPausedEncounter } from '../pastFights';
 import { stateOf } from '../openedFights';
 
 const CAMPAIGN = '01a2425b-785b-7000-8000-0000000000c1';

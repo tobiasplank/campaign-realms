@@ -29,7 +29,7 @@ const events: EncounterEvent[] = [
 ].map((event, index) => ({ seq: index + 1, authorId: 'dm', scope: 'all', createdAt: at(18), event: event as EncounterEvent['event'] }) as EncounterEvent);
 const authority = { dmIds: new Set(['dm']), owners: new Map([[HERO, 'player']]) };
 
-vi.mock('../client', async (original) => ({
+vi.mock('../pastFights', async (original) => ({
   ...(await original<object>()),
   loadPastFights: async () => ({ fights: server.fights, unconfirmed: [...server.missing.keys()] }),
   loadBookings: async (_campaign: string, id: string) => ({ tracked: true, lastSeq: 2, bookings: (server.missing.get(id) ?? []).map((characterId) => ({ characterId, state: 'missing' })), stored: [{ characterId: HERO, at: server.storedAt }] }),

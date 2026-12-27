@@ -7,7 +7,9 @@
  */
 import '../../i18n/parts/encounters';
 import { damageRoll } from '../../lib/encounters/actions';
-import { encounterErrorText, encounterErrorTone, finishEncounter, hasEnded, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { encounterErrorText, encounterErrorTone, type OutgoingEvent } from '../../lib/encounters/client';
+import { hasEnded } from '../../lib/encounters/pastFights';
+import { finishEncounter, pauseEncounter } from '../../lib/encounters/sending';
 import { unveilEvent } from '../../lib/encounters/conceal';
 import { applyHpChange, healthOf, manualInitiative, outcomeAmount, rollInitiative, type AttackOutcome, type EncounterResult, type HpChange } from '../../lib/encounters/events';
 import { endTurn } from '../../lib/encounters/complications';

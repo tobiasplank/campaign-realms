@@ -7,7 +7,8 @@
  */
 import { useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
-import { loadPausedEncounter, readsAll, type LoadedEncounter, type PausedEncounter } from '../../lib/encounters/client';
+import { readsAll, type LoadedEncounter, type PausedEncounter } from '../../lib/encounters/client';
+import { loadPausedEncounter } from '../../lib/encounters/pastFights';
 
 export interface OpenPausedFight extends PausedEncounter {
   loaded: LoadedEncounter | null;

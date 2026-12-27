@@ -52,7 +52,8 @@ import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { parseEncounterSettings } from '../../../../lib/encounters/settings';
 import { allPages } from '../../../../lib/api/paging';
 import { isInt, isObject, isUuid, objectWith } from '../../../../lib/validate';
-import type { BookingState, EncounterEnvelope, EndedEncounter, LootHandedOut, PausedEncounter, PauseWire, RunningEncounter, UnbookedEncounter } from '../../../../lib/encounters/client';
+import type { EncounterEnvelope, EndedEncounter, LootHandedOut, PausedEncounter, PauseWire, RunningEncounter, UnbookedEncounter } from '../../../../lib/encounters/client';
+import type { BookingState } from '../../../../lib/encounters/pastFights';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;

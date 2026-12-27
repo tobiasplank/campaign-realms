@@ -27,7 +27,9 @@ vi.mock('../../campaignContent/client', async (original) => ({
   },
 }));
 
-import { finishEncounter, loadPausedEncounter, loadRunningEncounter, movesCourse, readsCourse, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../client';
+import { loadRunningEncounter, readsCourse, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../client';
+import { loadPausedEncounter } from '../pastFights';
+import { finishEncounter, movesCourse } from '../sending';
 import { fightsToBook } from '../fightsToBook';
 import { storeReport } from '../reports';
 import { endTurn, secretRoll } from '../complications';

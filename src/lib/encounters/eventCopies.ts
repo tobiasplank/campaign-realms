@@ -8,11 +8,11 @@
  *
  * A copy is trusted less than its event: number, author, time and scope always
  * come from the event, and nothing is booked from a copy (`readsWhole`,
- * `booksFor` in client.ts).
+ * `booksFor` in pastFights.ts).
  */
 import { arr, int, looseObject, nullable, obj, oneOf, str, type Parser } from '../api/wire';
 import { fetchWire } from '../api/client';
-import { loadOlderCampaignKeys, type CampaignKeys } from '../campaign/keys';
+import { ensureCampaignKeys, loadOlderCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { decryptCampaignMessage, encryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import { freeTurn } from '../crypto/turns';
@@ -102,6 +102,20 @@ export async function openCopies(campaignId: string, encounterId: string, locked
   }
   if (unsure || missing > 0) return { read: null, seen: { latest: answer.latest, asked, preparing: !unsure } };
   return { read: { events, damaged }, seen: null };
+}
+
+/** `openCopies` with the keys this reader holds; `eventKeys` finds those of one version */
+export async function copiesFor(
+  campaignId: string,
+  identity: Identity,
+  encounterId: string,
+  locked: readonly EncounterEnvelope[],
+  known: SeenCopies | null,
+  eventKeys: (campaignId: string, identity: Identity, keys: CampaignKeys, items: readonly Pick<EncounterEnvelope, 'scope' | 'keyVersion'>[]) => Promise<EventKeys>,
+): Promise<CopiesResult> {
+  const keys = await ensureCampaignKeys(campaignId, identity);
+  const asked = [keys.keys.campaign?.version ?? 0, keys.keys.dm?.version ?? 0, locked.length, locked.at(-1)?.seq ?? 0].join(':');
+  return openCopies(campaignId, encounterId, locked, known, asked, (items) => eventKeys(campaignId, identity, keys, items));
 }
 
 type OldEvent = Pick<ReturnType<typeof parseOld>['events'][number], 'seq' | 'iv' | 'ciphertext'>;

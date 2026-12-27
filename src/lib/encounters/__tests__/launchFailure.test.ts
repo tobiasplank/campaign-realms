@@ -5,7 +5,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignKeys } from '../../campaign/keys';
 import { objectWith } from '../../validate';
-import { EncounterError, IncompleteStartError, launchEncounter, type OutgoingEvent } from '../client';
+import { EncounterError, type OutgoingEvent } from '../client';
+import { IncompleteStartError, launchEncounter } from '../sending';
 
 const CAMPAIGN = '01a2425b-785b-7000-8000-0000000000c1';
 const FIGHT = '01a2425b-785b-7000-8000-0000000000a1';

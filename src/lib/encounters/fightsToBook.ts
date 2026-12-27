@@ -5,7 +5,8 @@
  * counts first, then the running one. Fights this browser lacks a key of stay
  * out until the key arrives, and nothing is booked from a copy (`booksFor`).
  */
-import { booksFor, type LoadedEncounter, type PausedFight, type UnbookedFight } from './client';
+import type { LoadedEncounter, PausedFight, UnbookedFight } from './client';
+import { booksFor } from './pastFights';
 
 export interface FightToBook {
   id: string;
