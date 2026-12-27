@@ -11,7 +11,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withPressure } from '../../../../scripts/stream-pressure.mjs';
 import { STREAM_LIMITS, openEventStream, type EventStream } from '../eventStream';
-import { closeStreamsOf, countStreams } from '../openStreams';
+import { closeOldestStream, closeStreamsOf, countStreams } from '../openStreams';
 
 const USER = 'reader';
 const source = withPressure(readFileSync(join(dirname(createRequire(import.meta.url).resolve('astro/package.json')), 'dist/core/app/node.js'), 'utf8'));
@@ -118,13 +118,46 @@ describe('event streams', () => {
     await vi.waitFor(() => expect(connection().destroyed).toBe(true));
   });
 
-  it('opens only so many streams of a kind for an account', () => {
-    const first = request();
-    for (let open = 1; open < STREAM_LIMITS.live.streams; open++) expect(request().response).not.toBeNull();
-    expect(request().response).toBeNull();
-    expect(request('signals').response).not.toBeNull();
+  it('opens only so many streams of signals for an account', () => {
+    const first = request('signals');
+    for (let open = 1; open < STREAM_LIMITS.signals.streams; open++) expect(request('signals').response).not.toBeNull();
+    expect(request('signals').response).toBeNull();
+    expect(request('live').response).not.toBeNull();
     first.stream().end();
+    expect(request('signals').response).not.toBeNull();
+  });
+
+  it('lets the oldest document make room for one more and tells its page why', async () => {
+    const oldest = await connect();
+    let received = '';
+    oldest.incoming.on('data', (chunk: Buffer) => (received += chunk.toString()));
+    const ended = new Promise((resolve) => oldest.incoming.on('end', resolve));
+    const second = request();
+    for (let open = 2; open < STREAM_LIMITS.live.streams; open++) request();
     expect(request().response).not.toBeNull();
+    expect(oldest.stop).toHaveBeenCalledOnce();
+    expect(second.stop).not.toHaveBeenCalled();
+    expect(countStreams(USER, 'live')).toBe(STREAM_LIMITS.live.streams);
+    await ended;
+    expect(received).toMatch(/event: replaced\ndata: \{\}\n\n$/);
+  });
+
+  it('frees the connection of a replaced stream nobody reads', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { stream, incoming, connection } = await connect();
+    incoming.pause();
+    // One packet after the other until exactly the connection is full and nothing waits in the stream
+    while (!connection().writableNeedDrain) {
+      stream().send('live', PACKET);
+      await pause();
+    }
+    const later = vi.spyOn(globalThis, 'setTimeout');
+    closeOldestStream(USER, 'live');
+    const goodbye = later.mock.calls[0][0];
+    later.mockRestore();
+    expect(connection().destroyed).toBe(false);
+    goodbye();
+    await vi.waitFor(() => expect(connection().destroyed).toBe(true));
   });
 
   it('ends with its request, also one that was gone before', () => {
@@ -146,6 +179,7 @@ describe('event streams', () => {
       expect(await text()).toBe('retry: 3000\n\n');
       expect(await text()).toBe('event: ready\ndata: {}\n\n');
       await vi.advanceTimersByTimeAsync(25_000);
+      expect(await text()).toBe(': end\n\n');
       expect((await reader.read()).done).toBe(true);
     } finally {
       vi.useRealTimers();
