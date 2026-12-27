@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { coveredMask, withShape } from '../../fog/mask';
 import type { Figure } from '../figure';
 import { onWholeMap, type PlayerMove } from '../moves';
-import { groupSees, lostSight, sameSeen, seenFigures, shownFigures, tagText, type GroupCopy, type GroupFog } from '../seen';
+import { groupSees, LOST_MAX, lostSight, sameSeen, seenFigures, shownFigures, tagText, withBeginning, type GroupCopy, type GroupFog } from '../seen';
 
 const figure = (id: string, x: number, more: Partial<Figure> = {}): Figure => ({ id, of: { kind: 'marker', name: id }, size: 'medium', spot: `s-${id}`, x, y: 200, ...more });
 /** The left half is uncovered */
@@ -11,7 +11,7 @@ const NOBODY = new Set<string>();
 const MIRA = new Set(['mira']);
 const mira = (x: number) => figure('mira', x, { of: { kind: 'character', id: 'mira' } });
 /** Stands for the keyed calculation */
-const tag = (sheet: string) => (one: Figure) => tagText(one, sheet);
+const tag = (sheet: string) => (one: Figure) => tagText(one, sheet, {});
 const A = tag('A');
 const npcs = new Map<string, string | null>([['known', 'Old Tom'], ['hidden', null]]);
 
@@ -71,23 +71,38 @@ describe('what a group sees of the figures', () => {
     const sees = groupSees(fog, NOBODY);
     const copy = seenFigures([a, b], fog, NOBODY, npcs, A) ?? [];
     const away = [{ ...a, x: 600 }, b];
-    const lost = lostSight(away, 'A', copy, A, sees);
-    expect(lost).toEqual([{ ...away[0], lost: { A: 1 } }, b]);
+    const lost = lostSight({ figures: away, begun: { A: 1 } }, 'A', copy, A, sees);
+    expect(lost.figures).toEqual([{ ...away[0], lost: { A: 1 } }, b]);
     // The second browser finds the new copy: nothing is counted again
-    expect(lostSight(lost, 'A', seenFigures(lost, fog, NOBODY, npcs, A) ?? [], A, sees)).toBe(lost);
-    const back = [{ ...lost[0], x: 100 }, b];
-    expect(seenFigures(back, fog, NOBODY, npcs, A)?.map((one) => one.tag)).toEqual(['A|a|1']);
+    expect(lostSight(lost, 'A', seenFigures(lost.figures, fog, NOBODY, npcs, A) ?? [], A, sees)).toBe(lost);
+    const back = [{ ...lost.figures[0], x: 100 }, b];
+    expect(seenFigures(back, fog, NOBODY, npcs, A)?.map((one) => one.tag)).toEqual(['A|0|a|1']);
     // A group that saw it all the time gets the very same copy as if nobody had lost it
-    expect(seenFigures(lost, null, NOBODY, npcs, tag('B'))).toEqual(seenFigures(away, null, NOBODY, npcs, tag('B')));
+    expect(seenFigures(lost.figures, null, NOBODY, npcs, tag('B'))).toEqual(seenFigures(away, null, NOBODY, npcs, tag('B')));
   });
 
   it('counts nothing while a group still sees it, and nothing for those everybody knows', () => {
     const state = [figure('a', 100), mira(100), figure('f', 110, { of: { kind: 'fighter', encounter: 'e', pid: 'p' } })];
     const copy = seenFigures(state, fog, NOBODY, npcs, A) ?? [];
-    expect(copy.map((one) => one.tag)).toEqual([undefined, undefined, 'A|a|0']);
-    expect(lostSight(state, 'A', copy, A, groupSees(fog, NOBODY))).toBe(state);
-    const away = [state[0], { ...state[1], x: 700 }, { ...state[2], x: 700 }];
-    expect(lostSight(away, 'A', copy, A, groupSees(fog, NOBODY))).toBe(away);
+    expect(copy.map((one) => one.tag)).toEqual([undefined, undefined, 'A|0|a|0']);
+    for (const figures of [state, [state[0], { ...state[1], x: 700 }, { ...state[2], x: 700 }]]) {
+      const board = { figures, begun: {} };
+      expect(lostSight(board, 'A', copy, A, groupSees(fog, NOBODY))).toBe(board);
+    }
+  });
+
+  it('gives every figure a new tag when a copy begins anew, and when a count grows too long', () => {
+    const board = { figures: [figure('a', 100, { lost: { A: 4, B: 2 } }), figure('b', 110, { lost: { A: 1 } }), figure('c', 120)], begun: { A: 1, B: 1 } };
+    const anew = withBeginning(board, 'A');
+    expect(anew).toEqual({ figures: [figure('a', 100, { lost: { B: 2 } }), figure('b', 110), figure('c', 120)], begun: { A: 2, B: 1 } });
+    const often = { figures: [figure('a', 600, { lost: { A: LOST_MAX } }), figure('b', 100)], begun: { A: 1 } };
+    const of = (one: Figure) => tagText(one, 'A', often.begun);
+    expect(lostSight(often, 'A', [{ tag: of(often.figures[0]), of: { kind: 'unknown' }, size: 'medium', x: 1, y: 1 }], of, groupSees(fog, NOBODY)).begun).toEqual({ A: 2 });
+  });
+
+  it('shortens names and takes out what grows when it is stored', () => {
+    const names = ['  Campfire\n\u0007 ', 'x'.repeat(80), '\u0000', '\ud83d'].map((name, index) => figure(`n${index}`, 100, { of: { kind: 'marker', name } }));
+    expect(seenFigures(names, null, NOBODY, npcs, A)?.map(({ of }) => of)).toEqual([{ kind: 'named', name: 'Campfire' }, { kind: 'named', name: 'x'.repeat(60) }, { kind: 'unknown' }, { kind: 'unknown' }]);
   });
 });
 
@@ -112,7 +127,7 @@ describe('moves of players', () => {
   it('shows every figure once to somebody in two groups, where the latest move put it', () => {
     const own = seenFigures([mira(100), figure('a', 120)], null, MIRA, npcs, A) ?? [];
     const other = seenFigures([mira(100), figure('b', 130), figure('a', 120)], null, NOBODY, npcs, tag('B')) ?? [];
-    expect(shownFigures([copy([], other), copy([], own)]).map((one) => one.tag)).toEqual([undefined, 'B|a|0', 'B|b|0']);
+    expect(shownFigures([copy([], other), copy([], own)]).map((one) => one.tag)).toEqual([undefined, 'B|0|a|0', 'B|0|b|0']);
     expect(shownFigures([copy([], other), copy([], own)]).find(({ spot }) => spot)?.spot).toBe('s-mira');
     expect(mirasPlace([copy([move({ x: 210, at: 5 })], own), copy([move({ x: 220, at: 9 })], own), copy([move({ x: 230, at: 7 })], own)])).toBe(220);
   });

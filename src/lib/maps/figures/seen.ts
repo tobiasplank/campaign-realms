@@ -5,10 +5,11 @@
  * another group sees, give the same copy, and the same figures, fog and cards always give the same copy, so
  * two DM browsers never save against each other. Pure.
  */
+import { clip } from '../../validate';
 import type { Point } from '../grid';
 import { showsPoint, shownCells, type FogMask } from '../fog/mask';
 import type { FogShift } from '../fog/viewTiles';
-import type { Figure, FigureOf, SeenFigure, SeenOf } from './figure';
+import type { Board, Figure, FigureOf, SeenFigure, SeenOf } from './figure';
 import { movedFigure, onCopy, type PlayerMove } from './moves';
 
 /** Fog over the map as a group sees it; null for a map without fog */
@@ -29,13 +30,20 @@ export function groupSees(fog: GroupFog | null, own: ReadonlySet<string>): (figu
   };
 }
 
+const SHOWN_NAME_MAX = 60;
+/** A name in a copy: short and without characters that grow when they are stored, so that 200 of them always fit into the largest row */
+const named = (name: string): SeenOf => {
+  const shown = clip(name.replace(/[\p{Cc}\p{Cs}]+/gu, ' '), SHOWN_NAME_MAX);
+  return shown ? { kind: 'named', name: shown } : { kind: 'unknown' };
+};
+
 /** Undefined when it can't be said */
 function seenOf(of: FigureOf, npcs: KnownNpcs): SeenOf | undefined {
   if (of.kind === 'character' || of.kind === 'fighter') return of;
-  if (of.kind === 'marker') return { kind: 'named', name: of.name };
+  if (of.kind === 'marker') return named(of.name);
   if (of.kind === 'planned') return undefined;
   const name = npcs.get(of.id);
-  return name === undefined ? undefined : name === null ? { kind: 'unknown' } : { kind: 'named', name };
+  return name === undefined ? undefined : name === null ? { kind: 'unknown' } : named(name);
 }
 
 /** Whether players know who it is, so that its copies need no tag */
@@ -43,10 +51,10 @@ const isKnown = (of: FigureOf | SeenOf): of is Extract<FigureOf, { kind: 'charac
 
 /**
  * What the tag of a figure in one copy is calculated from, with a key only DM
- * roles have (HMAC, step 2). Always the same for the same state, another one
- * in every copy, and a new one when it comes back into sight.
+ * roles have (`tagsOf`, seal.ts). Always the same for the same state, another
+ * one in every copy, and a new one when it comes back into sight.
  */
-export const tagText = ({ id, lost }: Pick<Figure, 'id' | 'lost'>, sheet: string): string => `${sheet}|${id}|${lost?.[sheet] ?? 0}`;
+export const tagText = ({ id, lost }: Pick<Figure, 'id' | 'lost'>, sheet: string, begun: Board['begun']): string => `${sheet}|${begun[sheet] ?? 0}|${id}|${lost?.[sheet] ?? 0}`;
 
 /** Its place in a copy and in a list: who it is, or its tag */
 export const seenKey = ({ of, tag }: Pick<SeenFigure, 'of' | 'tag'>): string => (of.kind === 'character' ? `c|${of.id}` : of.kind === 'fighter' ? `f|${of.encounter}|${of.pid}` : `t|${tag ?? ''}`);
@@ -63,15 +71,31 @@ export function seenFigures(figures: readonly Figure[], fog: GroupFog | null, ow
   return seen.sort(byKey);
 }
 
+/** From here on a copy counts as begun anew instead: every tag in it changes once, and the counts stay short (`board.ts`) */
+export const LOST_MAX = 9_999;
+
+/** The board when a copy begins where there was none: everything in it is new to its players */
+export const withBeginning = ({ figures, begun }: Board, sheet: string): Board => ({
+  begun: { ...begun, [sheet]: (begun[sheet] ?? 0) + 1 },
+  figures: figures.map((figure) => {
+    if (figure.lost?.[sheet] === undefined) return figure;
+    const { lost: { [sheet]: _, ...lost }, ...rest } = figure;
+    return Object.keys(lost).length > 0 ? { ...rest, lost } : rest;
+  }),
+});
+
 /**
  * Counts for one group which figures it loses: those whose tag stands in the
  * copy in force and that it doesn't see any more. The copy itself is asked,
  * not the state before, so it also holds after an older page stored fog alone.
  */
-export function lostSight(figures: readonly Figure[], sheet: string, copy: readonly SeenFigure[], tagOf: (figure: Figure) => string, sees: (figure: Figure) => boolean): readonly Figure[] {
+export function lostSight(board: Board, sheet: string, copy: readonly SeenFigure[], tagOf: (figure: Figure) => string, sees: (figure: Figure) => boolean): Board {
   const there = new Set(copy.flatMap(({ tag }) => (tag === undefined ? [] : [tag])));
-  const isLost = (figure: Figure) => !isKnown(figure.of) && !sees(figure) && there.has(tagOf(figure));
-  return figures.some(isLost) ? figures.map((figure) => (isLost(figure) ? { ...figure, lost: { ...figure.lost, [sheet]: (figure.lost?.[sheet] ?? 0) + 1 } } : figure)) : figures;
+  if (there.size === 0) return board;
+  const lost = new Set(board.figures.filter((figure) => !isKnown(figure.of) && !sees(figure) && there.has(tagOf(figure))));
+  if (lost.size === 0) return board;
+  if ([...lost].some((figure) => (figure.lost?.[sheet] ?? 0) >= LOST_MAX)) return withBeginning(board, sheet);
+  return { ...board, figures: board.figures.map((figure) => (lost.has(figure) ? { ...figure, lost: { ...figure.lost, [sheet]: (figure.lost?.[sheet] ?? 0) + 1 } } : figure)) };
 }
 
 const byKey = (one: SeenFigure, other: SeenFigure): number => (seenKey(one) < seenKey(other) ? -1 : 1);

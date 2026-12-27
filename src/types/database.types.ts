@@ -120,6 +120,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'map_drawing',
   /** The head of what a group sees of a map with fog: the keys of its pictures and of its row in `campaign_map_views` (plan map fog, DM roles write) */
   'map_view',
+  /** The head of the figures on a map: which map, and the key of its row in `campaign_map_boards` (plan map figures, DM roles only) */
+  'map_board',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

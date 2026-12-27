@@ -43,7 +43,7 @@ describe('taking over moves of players', () => {
 
   it('counts from the common shift', () => {
     const at = onCopy({ x: 30, y: 40 }, { x: 2, y: 1 });
-    expect(takenOver([a], [group([move('1', 0, { put: { from: 's-a', ...at } })])], { x: 2, y: 1 }).figures[0]).toMatchObject({ x: 30, y: 40 });
+    expect(takenOver([a], [{ ...group([move('1', 0, { put: { from: 's-a', ...at } })]), shift: { x: 2, y: 1 } }]).figures[0]).toMatchObject({ x: 30, y: 40 });
   });
 
   it('a second try reads the moves again, so an older one never wins', () => {

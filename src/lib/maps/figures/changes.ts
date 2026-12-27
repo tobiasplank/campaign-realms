@@ -10,6 +10,7 @@
 import type { Size } from '../../srd/vocabulary';
 import type { Point } from '../grid';
 import { FIGURES_MAX, sameOne, type Figure } from './figure';
+import { rounded } from './moves';
 
 export type FigureChange =
   | { do: 'place'; figures: readonly Figure[] }
@@ -22,7 +23,8 @@ export type FigureChange =
 
 function placed(figures: readonly Figure[], added: readonly Figure[]): Figure[] {
   const next = [...figures];
-  for (const figure of added) {
+  for (const given of added) {
+    const figure = { ...given, x: rounded(given.x), y: rounded(given.y) };
     if (next.some(({ id }) => id === figure.id)) continue;
     // Another DM role placed the same character a moment ago: it moves, there are never two of it
     const there = next.findIndex((other) => sameOne(other.of, figure.of));
@@ -54,8 +56,8 @@ export function changed(figures: readonly Figure[], change: FigureChange): reado
 function one(figure: Figure, change: Exclude<FigureChange, { do: 'place' | 'drop' }>): Figure {
   if (change.do === 'move') {
     const to = change.to.find(({ id }) => id === figure.id);
-    if (to?.only && (figure.spot !== to.only.spot || figure.x !== to.only.x || figure.y !== to.only.y)) return figure;
-    return to && figure.spot !== change.spot ? { ...figure, x: to.x, y: to.y, spot: change.spot } : figure;
+    if (to?.only && (figure.spot !== to.only.spot || figure.x !== rounded(to.only.x) || figure.y !== rounded(to.only.y))) return figure;
+    return to && figure.spot !== change.spot ? { ...figure, x: rounded(to.x), y: rounded(to.y), spot: change.spot } : figure;
   }
   if (!change.ids.includes(figure.id)) return figure;
   if (change.do === 'size') return figure.size === change.size ? figure : { ...figure, size: change.size };

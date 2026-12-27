@@ -172,13 +172,16 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
   const last = measure.points.at(-1);
   const known = gridding.tool?.kind === 'known' ? gridding.tool : null;
   const knownWay = useMemo(() => known && drawWay([known.from, known.to]), [known]);
+  const newest = useRef(item);
+  newest.current = item;
   const openGrid = async () => {
     // Taken for an uploaded picture, a drawn map would offer what only its drawing decides
     if (!(await knowsDrawing())) return showToast(t.grid.openFailed, 'danger');
     setOpenNode(null);
     setPlacing(null);
     measure.stop();
-    gridding.begin(item);
+    // Another DM may have changed the grid while this waited
+    gridding.begin(newest.current);
   };
   const saveGrid = async () => {
     // A grid that wasn't stored stays open, so that nothing set by hand is lost

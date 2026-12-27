@@ -2,7 +2,8 @@
  * Figures on maps (documentation/20261227_plan_map_figures.md, step 1): what
  * DM roles store of all figures of a map, and what one group gets of it.
  * Name, picture, health and turn of a fighter are never stored here, they
- * come from the fight. Pure types; storing them comes with step 2.
+ * come from the fight. How they are stored stands in `board.ts` and
+ * `copy.ts`. Pure types.
  */
 import type { Size } from '../../srd/vocabulary';
 import type { Point } from '../grid';
@@ -22,7 +23,7 @@ export type FigureOf =
 export interface Figure extends Point {
   /** For DM roles only; players read `tag` */
   id: string;
-  /** How often the group of a view lost sight of it, by view; goes into its tag there (`tagText`) */
+  /** How often the group of a view lost sight of it, by view; goes into its tag there (`tagText`). Only while the group's copy stands. */
   lost?: Readonly<Record<string, number>>;
   of: FigureOf;
   size: Size;
@@ -35,6 +36,18 @@ export interface Figure extends Point {
   /** Players don't see it, wherever it stands */
   kept?: true;
 }
+
+/** All figures of a map, as DM roles store them */
+export interface Board {
+  figures: readonly Figure[];
+  /**
+   * How often a copy began where there was none, by view or map. When a copy
+   * goes whole (the first fog, covering all, lifting) players lose sight of
+   * everything in it, so nothing gets its old tag in the next one.
+   */
+  begun: Readonly<Record<string, number>>;
+}
+export const EMPTY_BOARD: Board = { figures: [], begun: {} };
 
 /** Whom it stands for, as players know it: no id of content they may not be able to read */
 export type SeenOf = Extract<FigureOf, { kind: 'character' | 'fighter' }> | { kind: 'named'; name: string } | { kind: 'unknown' };

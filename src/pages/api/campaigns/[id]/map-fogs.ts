@@ -12,28 +12,22 @@
  *                 uploaded for it can go back then (map-files.ts).
  * POST { action: 'lift', mapId, content }  ends the fog of all groups and
  *                 stores the map (`content` as for content/[contentId].ts)
- *                 in one step
+ *                 in one step; `dropMoves` false: 409 while a player's
+ *                 move is not taken over (map-figures.ts)
  *
  * The database checks the role again and takes the campaign from the stored
  * map; here it must be the one of the address.
  */
 import type { APIRoute } from 'astro';
 import { allPages } from '../../../../lib/api/paging';
-import { contentError, contentRequest, contentWriteError, type ContentRequest } from '../../../../lib/campaignContent/server';
+import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { MAX_CONTENT_BODY_BYTES, toSaveArgs } from '../../../../lib/campaignContent/wire';
 import { byteaToBase64 } from '../../../../lib/characters/wire';
 import { json, readJsonBody, readJsonObject } from '../../../../lib/http';
 import { FOG_BODY_BYTES, parseLiftFog, parseMapIds, parseSealedFogs } from '../../../../lib/maps/fog/wire';
-import { refuseOthers } from '../../../../lib/maps/server';
+import { refuseOthers, refuseOtherMaps } from '../../../../lib/maps/server';
 import { startRemoval } from '../../../../lib/storage/removals';
 import { isUuid } from '../../../../lib/validate';
-
-/** The answer when this is no map of the campaign, or null */
-async function notHere({ supabase, locale, campaignId }: ContentRequest, mapId: string): Promise<Response | null> {
-  const { data, error } = await supabase.from('campaign_content').select('id').eq('campaign_id', campaignId).eq('id', mapId).eq('kind', 'map').maybeSingle();
-  if (error) return contentError('loadFailed', 500, locale);
-  return data ? null : contentError('notFound', 404, locale);
-}
 
 const fogOf = (row: { view_id: string; group_key: string; revision: number; iv: string; ciphertext: string }) => ({ view: row.view_id, group: row.group_key, revision: row.revision, iv: byteaToBase64(row.iv), ciphertext: byteaToBase64(row.ciphertext) });
 
@@ -73,7 +67,7 @@ export const PUT: APIRoute = async (context) => {
   const { mapId } = body.value;
   const groups = parseSealedFogs(body.value.groups);
   if (!isUuid(mapId) || !groups) return contentError('invalidRequest', 400, locale);
-  const missing = await notHere(request, mapId);
+  const missing = await refuseOtherMaps(request, mapId);
   if (missing) return missing;
   const { error } = await supabase.rpc('save_map_fog', { p_map_id: mapId, p_groups: groups.map(({ seen, ...group }) => ({ ...group, seen: seen && { ...seen } })) });
   if (error) return contentWriteError(error, locale);
@@ -92,10 +86,10 @@ export const POST: APIRoute = async (context) => {
   if (!body.ok) return contentError(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
   const lift = parseLiftFog(body.value);
   if (!lift) return contentError('invalidRequest', 400, locale);
-  const missing = await notHere(request, lift.mapId);
+  const missing = await refuseOtherMaps(request, lift.mapId);
   if (missing) return missing;
   const { p_content_id, p_kind: _kind, ...args } = toSaveArgs(campaignId, lift.mapId, lift.content);
-  const { data, error } = await supabase.rpc('lift_map_fog', { ...args, p_map_id: p_content_id });
+  const { data, error } = await supabase.rpc('lift_map_fog', { ...args, p_map_id: p_content_id, p_drop_moves: lift.dropMoves ?? true });
   if (error) return contentWriteError(error, locale);
   startRemoval();
   return json({ success: true, revision: data });

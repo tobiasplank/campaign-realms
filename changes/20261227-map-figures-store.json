@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "maps": "none",
+    "content": "none",
+    "realtime": "none"
+  },
+  "summary": "Store figures on maps: all of them for DM roles, for each group a copy of what it sees, and players' moves of their own characters",
+  "reason": "No page uses figures yet"
+}
