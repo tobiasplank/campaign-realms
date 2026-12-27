@@ -1,0 +1,5 @@
+{
+  "parts": { "design-system": "patch", "character-wizard": "none", "srd-content": "none" },
+  "summary": "Load the styles for cropping a picture only where one is cropped",
+  "reason": "The wizard and the SRD admin only load the same editor a moment later"
+}

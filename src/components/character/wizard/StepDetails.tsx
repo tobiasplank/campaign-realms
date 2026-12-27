@@ -5,7 +5,7 @@
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
-import ImageCropEditor from '../../base/ImageCropEditor';
+import { later } from '../../base/Later';
 import OptionCard from '../../base/OptionCard';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
@@ -20,6 +20,8 @@ import { usePortraitUpload } from './usePortraitUpload';
 import '../../../styles/sheet.css';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
+
+const ImageCropEditor = later(() => import('../../base/ImageCropEditor'), { spinner: true });
 
 type PortraitUpload = ReturnType<typeof usePortraitUpload>;
 

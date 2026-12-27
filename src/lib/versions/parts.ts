@@ -503,6 +503,7 @@ export const SHARED_PATHS: readonly string[] = [
   'src/middleware.ts',
   'src/pages/api/assets/',
   'src/styles/__tests__/',
+  'src/styles/crop.late.css',
   'src/styles/global.css',
   'src/styles/textures/',
   'src/types/',
