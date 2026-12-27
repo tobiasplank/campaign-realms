@@ -200,6 +200,7 @@ export const texts = {
       speciesNote: "Your species brings its own increases. The background's increases don't apply.",
       bonusTitle: "Background increases",
       bonusText: "Your background lets you increase {abilities}: one by 2 and another by 1, or all three by 1.",
+      bonusLimit: "A background never raises a score above 20.",
       bonusModes: { split: "+2 / +1", even: "+1 / +1 / +1" },
       plusTwo: "+2",
       plusOne: "+1",

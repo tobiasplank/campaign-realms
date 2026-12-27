@@ -33,6 +33,7 @@ import { ApprovalLine, NoApprovalNeeded } from './CampaignSharing';
 import PortraitImage from './PortraitImage';
 import { createRulesLabels, trainingKindLabel, trainingLabel, type RulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
+import { describeProblem } from '../campaign/players/problemText';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/characters';
@@ -535,7 +536,7 @@ function Review({
                   {issues.map((issue, index) => (
                     <li key={index} className="flex gap-2 text-xs text-danger">
                       <Icon name="alert-circle" className="shrink-0 mt-0.5" />
-                      {labels.issue(issue)}
+                      {resolved ? describeProblem(issue, checked, resolved, labels, dictionary, lang).text : labels.issue(issue)}
                     </li>
                   ))}
                 </ul>

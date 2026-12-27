@@ -202,6 +202,7 @@ export const texts: typeof english = {
       speciesNote: "Deine Spezies bringt eigene Erhöhungen mit. Die Erhöhungen des Hintergrunds entfallen dafür.",
       bonusTitle: "Erhöhungen durch den Hintergrund",
       bonusText: "Dein Hintergrund erlaubt dir, {abilities} zu erhöhen: einen Wert um 2 und einen um 1, oder alle drei um 1.",
+      bonusLimit: "Kein Wert steigt durch den Hintergrund über 20.",
       bonusModes: { split: "+2 / +1", even: "+1 / +1 / +1" },
       plusTwo: "+2",
       plusOne: "+1",

@@ -18,9 +18,10 @@ import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
 import { fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
+import { issueTarget } from '../../lib/characters/wizardChecklist';
 import { reportSheetSave } from './logReport';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
-import { acceptedCompanions, acceptedProfile, acceptedStory, applyAccepted, changesBuild, patchProfile, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProfilePatch } from '../../lib/rules/srd521/proposals';
+import { acceptedCompanions, acceptedProfile, acceptedStory, applyAccepted, changesBuild, patchProfile, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProfilePatch, type ProposalItem } from '../../lib/rules/srd521/proposals';
 import { useCreatureNames } from './sheet/useCreatureNames';
 import { collectReferences } from '../../lib/rules/srd521/references';
 import { pruneChoices, resolveBuild } from '../../lib/rules/srd521/choices';
@@ -29,6 +30,7 @@ import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import { isEmptyProfile, SECTION_VERSION, STORY_FIELDS, type CharacterSheetSection, type CharacterStorySection, type StoryField } from '../../lib/rules/srd521/parse';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
+import DifferenceTable from './DifferenceTable';
 import type { RulesLabels } from './labels';
 import { profileFact } from './sheet/profileFacts';
 import { changeTitle, describeChange, profilePatchFacts, proposalSteps, sheetDifferences, stepBuilds, type Difference, type ItemStep } from './proposalText';
@@ -41,6 +43,8 @@ interface ProposalPanelProps {
   labels: RulesLabels;
   dictionary: TranslationDictionary;
   lang: string;
+  /** Where the player changes the sheet, for points the DM leaves to them */
+  editHref: string;
   /** Called after the accepted points were written */
   onApplied: () => void;
 }
@@ -74,7 +78,7 @@ async function loadOwnSection<S extends 'sheet' | 'card' | 'story'>(characterId:
   return opened.ok ? opened : null;
 }
 
-export default function ProposalPanel({ characterId, campaignId, identity, content, labels, dictionary, lang, onApplied }: ProposalPanelProps) {
+export default function ProposalPanel({ characterId, campaignId, identity, content, labels, dictionary, lang, editHref, onApplied }: ProposalPanelProps) {
   const t = dictionary.proposals;
   const ctx = useMemo(() => ({ characterId, campaignId }), [characterId, campaignId]);
   const [opened, setOpened] = useState<OpenProposal | null>(null);
@@ -135,6 +139,12 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
 
   if (!opened) return null;
   const allDecided = opened.proposal.items.every((item) => answers[item.id]?.accepted !== null && answers[item.id]?.accepted !== undefined);
+
+  /** Opens the step of the wizard where the point is changed */
+  const editLink = (item: ProposalItem, step: ItemStep | undefined): string => {
+    const [code, path] = item.key?.split('|') ?? [];
+    return code && path && step ? `${editHref}?step=${issueTarget({ severity: 'error', code, path }, resolveBuild(step.before, content)).step}` : editHref;
+  };
 
   const differencesOf = (step: ItemStep | undefined): Difference[] => {
     if (!step) return [];
@@ -248,27 +258,13 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
                 <p className="text-xs text-fg-muted">{item.label || (step && changeTitle(step, content, labels, dictionary))}</p>
                 <p className="text-sm font-semibold text-fg">{describeChange(change, step ? stepBuilds(step, content) : [], texts)}</p>
                 {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
+                {change.kind === 'note' && (
+                  <a className="realm-details-link" href={editLink(item, step)}>
+                    {t.editSheet}
+                  </a>
+                )}
               </div>
-              {differences.length > 0 && (
-                <table className="w-full text-xs max-sm:block sm:table-fixed">
-                  <thead className="max-sm:block">
-                    <tr className="text-left text-fg-muted max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3">
-                      <th className="font-medium py-1 pr-2 sm:w-1/4 max-sm:sr-only">{t.effect}</th>
-                      <th className="font-medium py-1 pr-2">{t.before}</th>
-                      <th className="font-medium py-1">{t.after}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="max-sm:block">
-                    {differences.map((difference) => (
-                      <tr key={difference.label} className="border-t border-line-subtle max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3">
-                        <td className="py-1 pr-2 align-top break-words text-fg-secondary max-sm:col-span-2 max-sm:pb-0">{difference.label}</td>
-                        <td className="py-1 pr-2 align-top break-words text-fg-muted">{difference.before}</td>
-                        <td className="py-1 align-top break-words text-fg">{difference.after}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
+              <DifferenceTable differences={differences} t={t} />
               {change.kind === 'story' && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
@@ -287,8 +283,8 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
                   value={answer.accepted === null ? null : answer.accepted ? 'accept' : 'decline'}
                   onChange={(value) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: value === 'accept' } }))}
                   options={[
-                    { value: 'accept', label: t.accept },
-                    { value: 'decline', label: t.decline },
+                    { value: 'accept', label: change.kind === 'note' ? t.willDo : t.accept },
+                    { value: 'decline', label: change.kind === 'note' ? t.wontDo : t.decline },
                   ]}
                 />
                 <div className="flex-1 min-w-48">

@@ -19,7 +19,8 @@ import { partiesOf } from '../campaign/parties';
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import type { CharacterBuild, ChoiceSlot, Issue } from '../rules/srd521/types';
-import type { BuildField } from '../rules/srd521/proposals';
+import type { BuildChange, BuildField } from '../rules/srd521/proposals';
+import { ABILITIES, type Ability } from '../srd/vocabulary';
 import { contentForCharacter, type CampaignContext } from './campaignContext';
 
 export interface CharacterCheck {
@@ -95,7 +96,20 @@ export type ProblemTarget =
   | { kind: 'level'; to: number }
   /** Too many picks: the DM chooses `count` of them to remove */
   | { kind: 'remove'; slot: ChoiceSlot; picks: string[]; count: number }
+  /** The increases of the background, chosen anew among the abilities it allows */
+  | { kind: 'increases'; allowed: readonly Ability[] }
   | { kind: 'note' };
+
+/**
+ * Replaces the class, background or species. Increases a new background
+ * doesn't allow go with the former one, so the sheet shows the choice as
+ * open instead of keeping them silently; fitting ones stay.
+ */
+export function replaceField(build: CharacterBuild, content: RulesContent, field: BuildField, to: string): Extract<BuildChange, { kind: 'field' }> {
+  const allowed = field === 'background' ? content.get('background', to)?.data.abilityScores : undefined;
+  const misfit = allowed !== undefined && ABILITIES.some((ability) => build.backgroundBonus[ability] && !allowed.includes(ability));
+  return { kind: 'field', field, to, ...(misfit ? { reset: true as const } : {}) };
+}
 
 const FIELD_PATHS: Record<string, BuildField> = { class: 'class', background: 'background', species: 'species' };
 
@@ -109,6 +123,7 @@ export function problemTarget(problem: Problem, build: CharacterBuild, offer: { 
   if (field) {
     return { kind: 'field', field, current: build[field], options: offer.content.list(field).map((entry) => entry.ref) };
   }
+  if (path === 'backgroundBonus' && offer.resolved.background) return { kind: 'increases', allowed: offer.resolved.background.data.abilityScores };
   if (problem.issue.code.startsWith('level.') && rules.maxStartingLevel && build.level > rules.maxStartingLevel) {
     return { kind: 'level', to: rules.maxStartingLevel };
   }

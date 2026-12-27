@@ -712,6 +712,17 @@ export const texts = {
         companions: "companion companions creature creatures pet mount familiar",
       },
     },
+    /** Open points on one's own sheet, each with its solution */
+    fixes: {
+      title: "Something here does not fit yet",
+      apply: "Apply",
+      choose: "Choose now",
+      change: "Change now",
+      saved: "Sheet changed.",
+      savedApproval: "Sheet changed. Your DM approves it.",
+      approvalNote: "Your DM then approves the sheet.",
+      failed: "This could not be saved. Please try again.",
+    },
     companions: {
       heading: "Companions",
       empty: "No companions yet. Creatures the character owns, such as a riding horse or a dog, get their own hit points and rolls here.",
@@ -1372,7 +1383,10 @@ export const texts = {
   proposals: {
     heading: "Proposal from your DM",
     text: "Your DM took a look at this character for the campaign. Accept or decline every point; accepted points change your sheet when you send your answers.",
-    noChange: "No change: you decide",
+    noChange: "Your DM asks you to change this yourself",
+    editSheet: "Edit sheet",
+    willDo: "I will",
+    wontDo: "I would rather not",
     companion: "Companion: {name} ({creature})",
     levelTo: "Level {level}",
     replace: "{from} becomes {to}",

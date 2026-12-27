@@ -376,6 +376,8 @@ export const texts: typeof english = {
       abilityScores: "Attributswerte",
       abilityScoresHint: "Die drei Attribute, die Charaktere mit diesem Hintergrund erhöhen können.",
       abilityScoresInvalid: "Wähle genau drei Attribute.",
+      affected: "Bei diesen Charakteren passt die Erhöhung dann nicht mehr. Sie behalten sie und wählen auf ihrem Bogen neu:",
+      affectedCharacter: "{name}: {increases}",
       feat: "Herkunftstalent",
       featVariant: "Variante des Talents",
       featVariantRequired: "Wähle die Variante des Talents.",

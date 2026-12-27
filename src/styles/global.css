@@ -1789,6 +1789,11 @@
   color: var(--realm-text-primary);
 }
 
+.realm-segmented__option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .realm-segmented__option[aria-checked="true"] {
   color: var(--realm-text-brand);
   background-color: var(--realm-border-accent-glow);

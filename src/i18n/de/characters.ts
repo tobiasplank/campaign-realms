@@ -714,6 +714,17 @@ export const texts: typeof english = {
         companions: "begleiter kreatur kreaturen tier reittier vertrauter haustier",
       },
     },
+    /** Open points on one's own sheet, each with its solution */
+    fixes: {
+      title: "Hier passt noch etwas nicht",
+      apply: "Übernehmen",
+      choose: "Jetzt wählen",
+      change: "Jetzt ändern",
+      saved: "Bogen geändert.",
+      savedApproval: "Bogen geändert. Dein DM gibt ihn frei.",
+      approvalNote: "Danach gibt dein DM den Bogen frei.",
+      failed: "Das konnte nicht gespeichert werden. Bitte versuche es erneut.",
+    },
     companions: {
       heading: "Begleiter",
       empty: "Noch keine Begleiter. Kreaturen, die dem Charakter gehören, etwa ein Reitpferd oder ein Hund, bekommen hier eigene Trefferpunkte und Würfe.",
@@ -1374,7 +1385,10 @@ export const texts: typeof english = {
   proposals: {
     heading: "Vorschlag deines DMs",
     text: "Dein DM hat sich diesen Charakter für die Kampagne angesehen. Nimm jeden Punkt an oder lehne ihn ab; angenommene Punkte ändern deinen Bogen, sobald du deine Antworten sendest.",
-    noChange: "Keine Änderung: du entscheidest",
+    noChange: "Dein DM bittet dich, das selbst zu ändern",
+    editSheet: "Bogen bearbeiten",
+    willDo: "Mache ich",
+    wontDo: "Möchte ich nicht",
     companion: "Begleiter: {name} ({creature})",
     levelTo: "Stufe {level}",
     replace: "{from} wird zu {to}",

@@ -374,6 +374,8 @@ export const texts = {
       abilityScores: "Ability scores",
       abilityScoresHint: "The three abilities characters with this background can increase.",
       abilityScoresInvalid: "Choose exactly three abilities.",
+      affected: "The increase of these characters would no longer fit. They keep it and choose again on their sheet:",
+      affectedCharacter: "{name}: {increases}",
       feat: "Origin feat",
       featVariant: "Feat variant",
       featVariantRequired: "Choose the variant of the feat.",

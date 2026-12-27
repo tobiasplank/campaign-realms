@@ -26,6 +26,7 @@ import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { CampaignModules } from '../../../types/database.types';
 import type { Problem } from '../../../lib/rules/srd521/problems';
+import { describeProblem } from './problemText';
 import { checkCharacter } from '../../../lib/characters/campaignCheck';
 import { contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
@@ -112,9 +113,9 @@ async function openRows(
         }
         const value: CharacterSheetSection = sheet.value;
         const content = contentForCharacter(props.sources, context, record.id);
-        const list = checkCharacter(value.build, content, props.rules).problems;
+        const { problems: list, issues, resolved } = checkCharacter(value.build, content, props.rules);
         const labels = createRulesLabels(dictionary, props.lang, content, value.references);
-        problems = { list, messages: list.map((problem) => labels.issue(problem.issue)) };
+        problems = { list, messages: list.map((problem) => describeProblem(problem.issue, issues, resolved, labels, dictionary, props.lang).text) };
       }
       return { record, card: card.ok ? card.value : null, status, problems };
     }),

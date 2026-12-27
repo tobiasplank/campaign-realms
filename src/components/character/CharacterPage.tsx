@@ -11,6 +11,7 @@ import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
 import Icon from '../base/Icon';
+import { later } from '../base/Later';
 import IdentityGate from '../identity/IdentityGate';
 import { RollStreamProvider } from '../play/RollStream';
 import { RepairLinkContext } from './useRepairOffers';
@@ -78,6 +79,8 @@ import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/Playa
 import { ownRebase } from '../play/ownPlayState';
 import type { PlayStateWriter } from '../play/usePlayState';
 import '../../styles/sheet.css';
+
+const SheetFixes = later(() => import('./SheetFixes'));
 
 interface CharacterPageProps {
   lang: Locale;
@@ -335,6 +338,8 @@ function View({
   // The DM changed the campaign's rules since the character was approved (plan level-up, section 6)
   const needsConform = playable && build !== null && inCampaign && campaign !== null && !record.rekeyRequired && hasRuleConflicts(build, toConformRules(campaign.rules, false));
   // Sharing toggles are a step of the edit wizard; the header shows the approval
+  // The level a character reached by playing is no open point
+  const fixOptions = { ...(inCampaign && campaign ? toRulesOptions(campaign.rules) : {}), maxStartingLevel: undefined, maxLevel: earned ?? build?.level };
   const showApproval = inCampaign && !record.rekeyRequired && record.status === 'complete';
   const canLevelUp = playable && build !== null && !record.rekeyRequired && !needsConform && earned !== null && levelUpAvailable(build, earned);
 
@@ -444,6 +449,19 @@ function View({
           </span>
         </Alert>
       )}
+      {spellbookEdit && !needsConform && (
+        <SheetFixes
+          build={spellbookEdit.build}
+          content={content}
+          options={fixOptions}
+          labels={labels}
+          dictionary={dictionary}
+          lang={lang}
+          editHref={characterEditPath(record.publicId)}
+          needsApproval={inCampaign && campaign?.ownerIsDm !== true}
+          save={spellbookEdit.save}
+        />
+      )}
       <RekeyNotice record={liveRecord} identity={identity} labels={t.campaign} handoverLabels={t.handover} />
       {record.campaignId && !record.rekeyRequired && (
         <ProposalPanel
@@ -454,6 +472,7 @@ function View({
           labels={labels}
           dictionary={dictionary}
           lang={lang}
+          editHref={characterEditPath(record.publicId)}
           onApplied={() => window.location.reload()}
         />
       )}

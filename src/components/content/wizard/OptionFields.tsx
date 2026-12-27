@@ -3,7 +3,7 @@
  * subclasses, species, backgrounds and feats
  * (src/lib/campaignContent/optionDrafts.ts).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
@@ -433,12 +433,14 @@ export interface FeatChoice {
   variants: readonly { key: string; label: string }[] | null;
 }
 
-export function BackgroundFields({ form, onChange, dictionary, feats, choiceFeats, choice = true }: FieldsProps<BackgroundForm> & {
+export function BackgroundFields({ form, onChange, dictionary, feats, choiceFeats, choice = true, affected }: FieldsProps<BackgroundForm> & {
   feats: readonly FeatChoice[];
   /** Every feat a choice may list (any category) */
   choiceFeats?: readonly FeatChoice[];
   /** SRD backgrounds keep a fixed feat */
   choice?: boolean;
+  /** Characters whose increase the changed abilities no longer fit */
+  affected?: ReactNode;
 }) {
   const t = dictionary.contentWizard.background;
   const feat = feats.find((entry) => entry.value === form.feat);
@@ -457,6 +459,7 @@ export function BackgroundFields({ form, onChange, dictionary, feats, choiceFeat
         options={abilityOptions(dictionary)}
         onChange={(abilityScores) => onChange({ abilityScores })}
       />
+      {affected}
       {choice && (
         <SegmentedControl<BackgroundForm['featMode']>
           label={t.featMode}

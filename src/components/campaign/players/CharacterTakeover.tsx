@@ -26,22 +26,28 @@ import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/identity';
 import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { openGrantedSection } from '../../../lib/characters/sharing';
-import { checkCharacter, problemKey, problemTarget, takeoverContent, unlockForCharacter, type ProblemTarget } from '../../../lib/characters/campaignCheck';
+import DifferenceTable from '../../character/DifferenceTable';
+import IncreasePicker from '../../character/IncreasePicker';
+import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
+import { fittingIncreases, isIncreaseChoice } from '../../../lib/rules/srd521/increases';
+import { describeProblem, type ProblemText } from './problemText';
+import { checkCharacter, problemKey, problemTarget, replaceField, takeoverContent, unlockForCharacter, type ProblemTarget } from '../../../lib/characters/campaignCheck';
 import { contentForCharacter, loadCampaignContext, type CampaignContext } from '../../../lib/characters/campaignContext';
 import { closeProposal, fetchProposal, openProposalAsDm, saveProposal, type OpenProposal } from '../../../lib/characters/proposals';
 import type { ProposalResponse } from '../../../lib/characters/proposalWire';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
-import { newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, type BuildChange, type DmProposal, type ProposalItem } from '../../../lib/rules/srd521/proposals';
+import { applyChange, newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, type BuildChange, type DmProposal, type ProposalItem } from '../../../lib/rules/srd521/proposals';
 import { formerLineage } from '../../../lib/rules/srd521/references';
 import { isCharacterOptionKind } from '../../../lib/campaignContent/characterContent';
 import { createRulesLabels, type RulesLabels } from '../../character/labels';
-import { changeTitle, describeChange, proposalSteps, stepBuilds, type ItemStep } from '../../character/proposalText';
+import { changeTitle, describeChange, proposalSteps, sheetDifferences, stepBuilds, type ItemStep } from '../../character/proposalText';
 import { useCreatureNames } from '../../character/sheet/useCreatureNames';
 import { formatMessage } from '../../../lib/ui/format';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
@@ -51,6 +57,7 @@ import type { ContentSource, RulesContent } from '../../../lib/rules/srd521/cont
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CharacterSheetSection } from '../../../lib/rules/srd521/parse';
 import type { Problem } from '../../../lib/rules/srd521/problems';
+import type { Issue } from '../../../lib/rules/srd521/types';
 import type { CatalogCampaign } from '../../../lib/catalog/sync';
 import { loadStoredIndex } from '../../../lib/catalog/sync';
 import type { CatalogEntry } from '../../../lib/catalog/model';
@@ -83,6 +90,7 @@ interface Session {
   content: RulesContent;
   offer: { content: RulesContent; resolved: ReturnType<typeof resolveBuild>; pending: Set<string> };
   problems: Problem[];
+  issues: Issue[];
   response: ProposalResponse;
   opened: OpenProposal | null;
 }
@@ -108,7 +116,7 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, t:
   if (!sheet.ok) return { kind: 'failed', message: t.sheetLocked };
   const context = await loadCampaignContext(props.campaignId, keys, identity);
   const content = contentForCharacter(props.sources, context, record.id);
-  const { problems } = checkCharacter(sheet.value.build, content, props.rules);
+  const { problems, issues } = checkCharacter(sheet.value.build, content, props.rules);
   const offered = takeoverContent(props.sources, context, record.id);
   const ctx = { characterId: record.id, campaignId: props.campaignId };
   const response = await fetchProposal(props.campaignId, record.id);
@@ -129,6 +137,7 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, t:
       content,
       offer: { content: offered.content, resolved: resolveBuild(sheet.value.build, offered.content), pending: offered.pending },
       problems,
+      issues,
       response,
       opened,
     },
@@ -189,11 +198,14 @@ function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: Ru
 function ProblemStep({
   target,
   item,
-  message,
+  about,
+  kept,
+  onKeep,
   session,
   labels,
   create,
   t,
+  dictionary,
   clearSearch,
   onChange,
   catalog,
@@ -203,16 +215,28 @@ function ProblemStep({
   clearSearch: string;
   target: ProblemTarget;
   item: ProposalItem | undefined;
-  message: string;
+  about: ProblemText;
+  /** The DM decided to leave the point as it is */
+  kept: boolean;
+  onKeep: (kept: boolean) => void;
   session: Session;
   labels: RulesLabels;
   /** Link to the content wizard; `remember` hands the former name over on click (never in the URL) */
   create: { href: string; remember: () => void } | null;
   t: TranslationDictionary['takeover'];
+  dictionary: TranslationDictionary;
   onChange: (change: BuildChange | null, comment: string) => void;
 }) {
   const [query, setQuery] = useState('');
   const comment = item?.comment ?? '';
+  const stored = session.sheet.build;
+  const [increases, setIncreases] = useState(() =>
+    item?.change.kind === 'background-bonus' ? item.change.bonus : target.kind === 'increases' ? fittingIncreases(stored.backgroundBonus, target.allowed, stored.abilities?.base ?? null) : {},
+  );
+  const differences =
+    item?.change.kind === 'background-bonus'
+      ? sheetDifferences(deriveCharacterSheet(stored, session.offer.content), deriveCharacterSheet(applyChange(stored, item.change), session.offer.content), labels, dictionary)
+      : [];
   const selected = item?.change;
   const offer = session.offer;
 
@@ -225,18 +249,35 @@ function ProblemStep({
   const isSelected = (value: string) =>
     selected !== undefined && ((selected.kind === 'field' && selected.to === value) || (selected.kind === 'pick' && selected.to === value));
   const choose = (value: string) => {
-    if (target.kind === 'field') onChange({ kind: 'field', field: target.field, to: value }, comment);
+    if (target.kind === 'field') onChange(replaceField(session.sheet.build, offer.content, target.field, value), comment);
     if (target.kind === 'pick') onChange({ kind: 'pick', slotId: target.slot.id, from: target.from, to: value }, comment);
   };
 
   return (
     <div className="space-y-5">
-      <WizardStepHeader title={message} description={t.stepText} />
+      <WizardStepHeader title={about.title} description={[about.text, about.meaning].filter(Boolean).join(' ')} />
       {current !== null && (
         <p className="text-sm text-fg-secondary">
           <span className="text-fg-muted">{t.current}: </span>
           {current}
         </p>
+      )}
+      {target.kind === 'increases' && (
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold text-fg">{t.solve}</h3>
+          <IncreasePicker
+            allowed={target.allowed}
+            value={increases}
+            base={session.sheet.build.abilities?.base ?? null}
+            labels={labels}
+            t={dictionary.characterWizard.abilitiesStep}
+            onChange={(bonus) => {
+              setIncreases(bonus);
+              if (isIncreaseChoice(bonus, target.allowed, session.sheet.build.abilities?.base ?? null)) onChange({ kind: 'background-bonus', bonus }, selected?.kind === 'background-bonus' ? comment : '');
+            }}
+          />
+          <DifferenceTable differences={differences} t={dictionary.proposals} />
+        </section>
       )}
       {target.kind === 'level' && (
         <OptionCard
@@ -318,30 +359,33 @@ function ProblemStep({
           </ul>
         </section>
       )}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant={selected?.kind === 'note' ? 'primary' : 'secondary'} size="sm" icon="user" onClick={() => onChange({ kind: 'note' }, comment)}>
-          {t.leaveToPlayer}
-        </Button>
+      <section className="space-y-3">
+        <h3 className="text-sm font-semibold text-fg">{target.kind === 'note' ? t.decide : t.orElse}</h3>
+        <div role="radiogroup" aria-label={t.decide} className="grid gap-2 sm:grid-cols-2">
+          {about.keepable && <OptionCard title={t.keep} description={t.keepHint} icon="check" checked={kept} onSelect={() => onKeep(true)} />}
+          <OptionCard
+            title={t.leaveToPlayer}
+            description={t.leaveHint}
+            icon="user"
+            checked={selected?.kind === 'note'}
+            onSelect={() => onChange({ kind: 'note' }, comment || about.ask)}
+          />
+        </div>
+      </section>
+      <div className="flex flex-wrap items-center gap-3 empty:hidden">
         {create && (
           <a className="realm-btn realm-btn--ghost realm-btn--sm" href={create.href} onClick={create.remember}>
             <Icon name="plus" />
             {t.createNew}
           </a>
         )}
-        {selected && (
-          <Button variant="ghost" size="sm" icon="close" onClick={() => onChange(null, comment)}>
+        {(selected || kept) && (
+          <Button variant="ghost" size="sm" icon="close" onClick={() => (kept ? onKeep(false) : onChange(null, ''))}>
             {t.clear}
           </Button>
         )}
       </div>
-      <TextField
-        label={t.comment}
-        value={comment}
-        rows={2}
-        maxLength={PROPOSAL_LIMITS.comment}
-        onChange={(value) => onChange(selected ?? null, value)}
-        hint={selected ? undefined : t.commentNeedsChoice}
-      />
+      {selected && <TextField label={t.comment} value={comment} rows={2} maxLength={PROPOSAL_LIMITS.comment} onChange={(value) => onChange(selected, value)} />}
     </div>
   );
 }
@@ -363,11 +407,12 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
   const creatureName = useCreatureNames(Object.values(draft.items).some((item) => item.change.kind === 'companion'), props.lang);
 
   const problems = session.problems;
-  /** The issue, prefixed with the choice it is about (several choices can share an issue) */
-  const problemText = (problem: Problem): string => {
-    const slot = problem.slotId ? session.offer.resolved.slots.find((candidate) => candidate.id === problem.slotId) : undefined;
-    const issue = labels.issue(problem.issue);
-    return slot ? `${labels.slotTitle(slot)}: ${issue}` : issue;
+  const about = (problem: Problem): ProblemText => describeProblem(problem.issue, session.issues, session.offer.resolved, labels, dictionary, props.lang);
+  /** Points the DM leaves as they are, by problem key */
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  const keep = (problem: Problem, on: boolean) => {
+    if (on) setItem(problem, null, '');
+    setKept((current) => new Set([...[...current].filter((itemKey) => itemKey !== problemKey(problem)), ...(on ? [problemKey(problem)] : [])]));
   };
   const targets = useMemo(
     () => new Map(problems.map((problem) => [problemKey(problem), problemTarget(problem, session.sheet.build, session.offer, props.rules)])),
@@ -479,7 +524,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     const target = problem ? targets.get(problemKey(problem)) : undefined;
     const value = target && (target.kind === 'field' || target.kind === 'pick') ? target.options.find((option) => option.startsWith(`campaign:${created}@`)) : undefined;
     if (problem && target && value) {
-      const change: BuildChange = target.kind === 'field' ? { kind: 'field', field: target.field, to: value } : { kind: 'pick', slotId: (target as Extract<ProblemTarget, { kind: 'pick' }>).slot.id, from: (target as Extract<ProblemTarget, { kind: 'pick' }>).from, to: value };
+      const change: BuildChange = target.kind === 'field' ? replaceField(session.sheet.build, session.offer.content, target.field, value) : { kind: 'pick', slotId: (target as Extract<ProblemTarget, { kind: 'pick' }>).slot.id, from: (target as Extract<ProblemTarget, { kind: 'pick' }>).from, to: value };
       setItem(problem, change, draft.items[problemKey(problem)]?.comment ?? '');
       showToast(t.createdSelected);
     }
@@ -490,11 +535,12 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
 
   const setItem = (problem: Problem, change: BuildChange | null, comment: string) => {
     setNotice(null);
+    if (change) setKept((current) => new Set([...current].filter((itemKey) => itemKey !== problemKey(problem))));
     setDraft((current) => {
       const itemKey = problemKey(problem);
       const items = { ...current.items };
       if (!change) delete items[itemKey];
-      else items[itemKey] = { id: current.items[itemKey]?.id ?? newItemId(), key: itemKey, label: problemText(problem).slice(0, PROPOSAL_LIMITS.label), change, comment };
+      else items[itemKey] = { id: current.items[itemKey]?.id ?? newItemId(), key: itemKey, label: about(problem).text.slice(0, PROPOSAL_LIMITS.label), change, comment };
       return { ...current, items };
     });
   };
@@ -569,21 +615,27 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     );
   };
 
+  const keptPoints = problems.filter((problem) => kept.has(problemKey(problem)));
+  const onlyKept = proposalItems.length === 0 && keptPoints.length > 0;
+
   const steps: WizardStep<Draft>[] = [
     ...problems.map((problem, index): WizardStep<Draft> => {
       const target = targets.get(problemKey(problem)) ?? { kind: 'note' };
       return {
         key: `p${index}`,
-        label: problemText(problem).slice(0, 80),
+        label: about(problem).title.slice(0, 80),
         render: () => (
           <ProblemStep
             target={target}
             item={draft.items[problemKey(problem)]}
-            message={problemText(problem)}
+            about={about(problem)}
+            kept={kept.has(problemKey(problem))}
+            onKeep={(on) => keep(problem, on)}
             session={session}
             labels={labels}
             create={createLink(problem, target, index)}
             t={t}
+            dictionary={dictionary}
             clearSearch={dictionary.ui.clearSearch}
             onChange={(change, comment) => setItem(problem, change, comment)}
             catalog={problem.issue.code === 'content.former' ? { entries: catalogFor(problem), copying, onCopy: (entry) => void copyFromCatalog(entry, index) } : null}
@@ -595,10 +647,10 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
       key: 'send',
       label: t.sendStep,
       hideAside: true,
-      validate: () => (proposalItems.length === 0 ? t.nothingToSend : null),
+      validate: () => (proposalItems.length === 0 && keptPoints.length === 0 ? t.nothingToSend : null),
       render: () => (
         <div className="space-y-5">
-          <WizardStepHeader title={t.sendTitle} description={t.sendText} />
+          <WizardStepHeader title={onlyKept ? t.done : t.sendTitle} description={onlyKept ? t.allKept : t.sendText} />
           {opened?.status === 'sent' && <Alert tone="info">{t.waitingForPlayer}</Alert>}
           {opened?.staleAnswers && <Alert tone="info">{t.staleAnswers}</Alert>}
           {acceptedItems.length > 0 && (
@@ -607,14 +659,27 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
               <ol className="space-y-2">{acceptedItems.map((item) => point(item, acceptedSteps.get(item.id)))}</ol>
             </section>
           )}
-          {proposalItems.length === 0 ? (
+          {keptPoints.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="text-sm font-semibold text-fg">{t.keptPoints}</h3>
+              <ul className="space-y-2">
+                {keptPoints.map((problem) => (
+                  <li key={problemKey(problem)} className="rounded-lg border border-line-subtle bg-surface px-3 py-2 space-y-1">
+                    <p className="text-xs text-fg-muted">{about(problem).title}</p>
+                    <p className="text-sm text-fg">{about(problem).text}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {onlyKept ? null : proposalItems.length === 0 ? (
             <p className="text-sm text-fg-muted">{acceptedItems.length > 0 ? t.allAccepted : t.nothingToSend}</p>
           ) : (
             <ol className="space-y-2">
               {proposalItems.map((item) => point(item, itemSteps.get(item.id)))}
             </ol>
           )}
-          <TextField label={t.message} value={draft.message} rows={3} maxLength={PROPOSAL_LIMITS.message} onChange={(message) => setDraft((current) => ({ ...current, message }))} />
+          {!onlyKept && <TextField label={t.message} value={draft.message} rows={3} maxLength={PROPOSAL_LIMITS.message} onChange={(message) => setDraft((current) => ({ ...current, message }))} />}
           {opened && (
             <div className="flex justify-end">
               <ConfirmButton variant="ghost" size="sm" icon="close" confirmLabel={t.closeConfirm} onConfirm={() => void close()}>
@@ -638,10 +703,10 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
       data={draft}
       onUpdate={(patch) => setDraft((current) => ({ ...current, ...patch }))}
       labels={dictionary.wizard}
-      submitLabel={opened?.status === 'draft' || !opened ? t.send : t.sendAgain}
+      submitLabel={onlyKept ? t.done : opened?.status === 'draft' || !opened ? t.send : t.sendAgain}
       submittingLabel={t.sending}
       isSubmitting={sending}
-      onSubmit={() => void send()}
+      onSubmit={() => (onlyKept ? window.location.assign(props.playersHref) : void send())}
       cancelHref={props.playersHref}
       isDirty={false}
       notice={notice}
