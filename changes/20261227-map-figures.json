@@ -1,0 +1,12 @@
+{
+  "parts": {
+    "maps": "major",
+    "content": "minor",
+    "realtime": "minor"
+  },
+  "summary": "Place characters, NPCs and markers as figures on maps and move them live for everyone who may see them",
+  "note": "20261227-map-figures",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases don't know figures: fog they store hides them from players, and moves players made in the meantime are lost"
+}
