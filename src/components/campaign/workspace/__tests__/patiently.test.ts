@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignKeys } from '../../../../lib/campaign/keys';
 import type { Identity } from '../../../../lib/crypto/identity';
 import { dropAllShared } from '../../../../lib/api/shared';
-import { patiently } from '../patiently';
+import { patiently, sinceUnlocked } from '../patiently';
 
 const me = {} as Identity;
 const keysOf = (campaignId: string) => ({ campaignId }) as CampaignKeys;
@@ -67,6 +67,13 @@ describe('patiently', () => {
     await runs[2].end(false);
     void follower.run(keysOf('a'), me);
     expect(runs.map(({ tries }) => tries)).toEqual([0, 1, 2, 0]);
+  });
+
+  it('tells a longer run that the vault was locked meanwhile', () => {
+    const before = sinceUnlocked();
+    expect(before()).toBe(true);
+    dropAllShared();
+    expect([before(), sinceUnlocked()()]).toEqual([false, true]);
   });
 
   it('starts nothing any more when it was stopped or the vault locked during a run', async () => {

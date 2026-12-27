@@ -11,7 +11,7 @@
  * of line. Switched-off modules are skipped; their content is brought in line
  * on the first page after they are switched on again.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getTranslations } from '../../../i18n';
 import '../../../i18n/parts/base';
 import { pageLocale } from '../../../i18n/load';
@@ -34,7 +34,7 @@ import type { CampaignModules } from '../../../types/database.types';
 import { documentsChecked } from '../../../lib/documents/checked';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { mapFollower } from './mapFollower';
-import { patiently } from './patiently';
+import { patiently, sinceUnlocked } from './patiently';
 import { useDmAutomat } from './useDmAutomat';
 
 interface AudienceAutomatProps {
@@ -83,13 +83,15 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
     }),
   );
   const followFog = async (keys: CampaignKeys, identity: Identity) => void fogs.run(keys, identity);
-  useEffect(
-    () => () => {
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
       maps.stop();
       fogs.stop();
-    },
-    [maps, fogs],
-  );
+    };
+  }, [maps, fogs]);
   /** Runs one step that hides links; says so while it is still at it after a few seconds, and what is left at the end */
   const [hide] = useState(() =>
     hidingWatch<Where>({
@@ -104,6 +106,7 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
     LIVE_TABLES,
     async (keys, identity) => {
       if (!keys.keys.dm) return;
+      const unlocked = sinceUnlocked();
       // At once for players who left: hiding links may wait for the server. Again below, once the places are right.
       void followFog(keys, identity);
       // Each step runs even when an earlier one failed
@@ -143,6 +146,8 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['maps with fog', true, () => followFog(keys, identity)],
       ];
       for (const [what, on, step] of steps) {
+        // Once the page is left or the vault locked, the rest would work on with old keys and start what was stopped
+        if (!here.current || !unlocked()) return;
         if (!on) continue;
         await step().catch((err: unknown) => console.error(`[campaign-keys] Updating ${what} failed:`, err));
       }

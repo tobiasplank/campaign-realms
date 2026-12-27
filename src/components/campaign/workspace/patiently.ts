@@ -12,9 +12,17 @@ const RETRY_AFTER_MS = [5_000, 20_000, 60_000, 300_000] as const;
 
 /** Waiting runs hold keys */
 const waiting = new Set<() => void>();
+let locks = 0;
 onForgetShared(() => {
+  locks += 1;
   for (const stop of [...waiting]) stop();
 });
+
+/** Asked before each step of a longer run with keys: whether the vault is still as open as when the run began */
+export function sinceUnlocked(): () => boolean {
+  const before = locks;
+  return () => locks === before;
+}
 
 export interface PatientWork {
   run: (keys: CampaignKeys, identity: Identity) => Promise<void>;
