@@ -39,6 +39,11 @@ describe('planning live packets (R)', () => {
     expect([limiter.allow('u', 0), limiter.allow('u', 1), limiter.allow('u', 2), limiter.allow('u', 1000)]).toEqual([true, true, false, true]);
   });
 
+  it('limits sizes per window', () => {
+    const limiter = new WindowLimiter(100, 1000);
+    expect([limiter.allow('u', 0, 60), limiter.allow('u', 1, 40), limiter.allow('u', 2, 1), limiter.allow('u', 1000, 100), limiter.allow('v', 0, 101)]).toEqual([true, true, false, true, false]);
+  });
+
   it('gives every user a stable color slot', () => {
     expect(collabColorIndex(ENTRY)).toBe(collabColorIndex(ENTRY));
     expect(collabColorIndex(ENTRY)).toBeGreaterThanOrEqual(1);

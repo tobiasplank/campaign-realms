@@ -4,6 +4,7 @@ import { defineConfig } from 'astro/config';
 import node from '@astrojs/node';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
+import streamPressure from './scripts/stream-pressure.mjs';
 import { buildNumbers, latestMigration } from './scripts/versions/git.ts';
 
 // Build id the server sends on every SSE stream and the browser compares with
@@ -37,7 +38,7 @@ export default defineConfig({
   security: {
     allowedDomains: [{ hostname: 'campaign-realms.eu', protocol: 'https' }],
   },
-  integrations: [react(), srdPictures],
+  integrations: [react(), srdPictures, streamPressure()],
   adapter: node({
     mode: 'standalone',
   }),

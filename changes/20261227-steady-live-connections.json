@@ -1,0 +1,4 @@
+{
+  "parts": { "realtime": "patch", "planning": "patch" },
+  "summary": "Connect a page again by itself when its live connection falls behind, so live updates stay quick for everyone"
+}
