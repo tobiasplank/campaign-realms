@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "world",
+  "title": {
+    "en": "The world as a family tree",
+    "de": "Die „Welt“ als Stammbaum"
+  },
+  "points": [
+    {
+      "en": "The “World” page now shows your places as a family tree. Lines lead from a kingdom to its cities and on to the people in them.",
+      "de": "Die Seite „Welt“ zeigt eure Orte jetzt als Stammbaum. Linien führen vom Königreich zu seinen Städten und weiter zu den Leuten darin."
+    },
+    {
+      "en": "You can move and zoom the tree. With plus and minus on a card you open and close what belongs to it.",
+      "de": "Du kannst den Stammbaum verschieben und zoomen. Mit Plus und Minus an einer Karte klappst du auf und zu, was dazugehört."
+    },
+    {
+      "en": "The folders are still there. You switch between “Family tree” and “Folders” above the tree.",
+      "de": "Die Ordner gibt es weiterhin. Über dem Stammbaum wechselst du zwischen „Stammbaum“ und „Ordner“."
+    }
+  ],
+  "details": {
+    "en": "The search shows you where an entry stands in the tree. Whatever belongs to no place is listed beside it under “Without a place”. On a phone the page opens with the folders. If you switch to the family tree, you see one branch at a time there, without moving and zooming.",
+    "de": "Die Suche zeigt dir, wo ein Eintrag im Stammbaum steht. Was zu keinem Ort gehört, findest du daneben unter „Ohne Ort“. Auf dem Handy öffnet sich die Seite mit den Ordnern. Wechselst du zum Stammbaum, siehst du dort immer einen Zweig auf einmal, ohne Verschieben und Zoomen."
+  },
+  "image": {
+    "en": "/releases/20261227-world-tree/tree-en.webp",
+    "de": "/releases/20261227-world-tree/tree-de.webp"
+  },
+  "alt": {
+    "en": "The world as a family tree: a kingdom, below it three places, one of them opened with its organizations, persons and a tavern",
+    "de": "Die Welt als Stammbaum: ein Königreich, darunter drei Orte, einer davon aufgeklappt mit Organisationen, Personen und einer Taverne"
+  }
+}
