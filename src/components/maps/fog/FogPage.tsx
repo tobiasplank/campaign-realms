@@ -345,13 +345,13 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
         );
         if (looking && seen !== null && seen !== 'nothing') {
           return (
-            <MapView key="seen" lang={lang} title={seen.title} scene={seen.scene} north={seen.north} places={seenPlaces} openPlace={null} onPlace={() => undefined}>
+            <MapView key="seen" lang={lang} title={seen.title} scene={seen.scene} north={seen.north} grid={seen.grid?.shown ? seen.grid : null} places={seenPlaces} openPlace={null} onPlace={() => undefined}>
               {bars}
             </MapView>
           );
         }
         return (
-          <MapView key="fog" lang={lang} title={item.title} scene={item.scene} fog={{ fog, tool: mapTool, stroke, redraw, middle }} north={payload.north} places={places} openPlace={null} onPlace={() => undefined} keysText={t.page.keys}>
+          <MapView key="fog" lang={lang} title={item.title} scene={item.scene} fog={{ fog, tool: mapTool, stroke, redraw, middle }} north={payload.north} grid={grid} places={places} openPlace={null} onPlace={() => undefined} keysText={t.page.keys}>
             {bars}
           </MapView>
         );

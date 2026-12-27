@@ -23,40 +23,45 @@ export interface OpenableDrawing {
   mapId: string | null;
 }
 
-export interface DraftDrawing extends OpenableDrawing {
+export interface DraftDrawing extends LockedDrawing {
   /** Null when it can't be read */
   title: string | null;
 }
 
 const nameOf = (err: unknown) => (err instanceof Error ? err.name : 'unknown');
 
-/** Every drawing whose head can be opened; one that can't never keeps the others from being read */
-export async function loadDrawings(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenableDrawing[]> {
+/** One whose head can't be opened: damaged, or sealed with a key the reader doesn't have */
+export type LockedDrawing = Omit<OpenableDrawing, 'key'>;
+
+/** Every drawing; one that can't be opened never keeps the others from being read */
+export async function loadDrawings(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<{ drawings: OpenableDrawing[]; locked: LockedDrawing[] }> {
   const [records, rows] = await Promise.all([fetchCampaignContent(campaignId, ['map_drawing']), fetchDrawings(campaignId)]);
   const mapOf = new Map(rows.map((row) => [row.id, row.mapId]));
   const opened = await Promise.all(
-    records.map(async (record): Promise<OpenableDrawing | null> => {
+    records.map(async (record): Promise<OpenableDrawing | LockedDrawing> => {
       const result = await openCampaignContent(DRAWING_CONTENT, record, keys, identity).catch((err: unknown) => {
         console.error('[maps] Opening a drawing failed:', nameOf(err));
         return null;
       });
-      return result?.ok ? { id: record.id, key: result.value.payload.key, mapId: mapOf.get(record.id) ?? null } : null;
+      const drawing = { id: record.id, mapId: mapOf.get(record.id) ?? null };
+      return result?.ok ? { ...drawing, key: result.value.payload.key } : drawing;
     }),
   );
-  return opened.filter((drawing) => drawing !== null);
+  return { drawings: opened.filter((drawing) => 'key' in drawing), locked: opened.filter((drawing) => !('key' in drawing)) };
 }
 
-/** The drawings without a finished map, with their titles */
-export const loadDrafts = (campaignId: string, drawings: readonly OpenableDrawing[]): Promise<DraftDrawing[]> =>
+/** The drawings without a finished map, with their titles; also those that can't be opened, so that they can be deleted */
+export const loadDrafts = (campaignId: string, drawings: readonly (OpenableDrawing | LockedDrawing)[]): Promise<DraftDrawing[]> =>
   Promise.all(
     drawings
       .filter(({ mapId }) => mapId === null)
       .map(async (drawing) => {
+        if (!('key' in drawing)) return { ...drawing, title: null };
         const settings = await fetchDrawingSettings(campaignId, drawing.id, drawing.key).catch((err: unknown) => {
           console.error('[maps] Reading the title of a drawing failed:', nameOf(err));
           return null;
         });
-        return { ...drawing, title: settings?.title ?? null };
+        return { id: drawing.id, mapId: drawing.mapId, title: settings?.title ?? null };
       }),
   );
 

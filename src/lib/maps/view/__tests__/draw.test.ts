@@ -18,6 +18,20 @@ describe('filledBy', () => {
     // A small map grows
     expect(filledBy({ width: 50, height: 50 }, { width: 100, height: 100 }).scale).toBe(2);
   });
+
+  it('shows the part of a map in fog where most is uncovered', () => {
+    const cells = (columns: number, rows: number, seen: number[]) => ({ columns, rows, open: Uint8Array.from({ length: columns * rows }, (_, index) => (seen.includes(columns > rows ? index % columns : Math.floor(index / columns)) ? 1 : 0)) });
+    const [square, wide, tall] = [{ width: 100, height: 100 }, { width: 800, height: 80 }, { width: 80, height: 800 }];
+    // Ten cells of 80 pixels, the box shows one of them
+    expect(filledBy(wide, square, cells(10, 1, [0, 9]))).toMatchObject({ x: 0, y: 0 });
+    expect(filledBy(wide, square, cells(10, 1, [9]))).toMatchObject({ x: 720, y: 0 });
+    expect(filledBy(tall, square, cells(1, 10, [7]))).toMatchObject({ x: 0, y: 560 });
+    // The same everywhere: the middle, as without fog
+    expect(filledBy({ width: 880, height: 80 }, square, cells(11, 1, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]))).toMatchObject({ x: 400, y: 0 });
+    // Never beyond the map, and nothing to choose when all of it fits
+    expect(filledBy(wide, { width: 150, height: 100 }, cells(10, 1, [9]))).toMatchObject({ x: 680, width: 120 });
+    expect(filledBy({ width: 80, height: 80 }, square, cells(10, 10, [0]))).toMatchObject({ x: 0, y: 0 });
+  });
 });
 
 describe('neededTiles', () => {

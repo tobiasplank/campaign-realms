@@ -204,6 +204,20 @@ describe('a later "Done"', () => {
     expect(world.marks).toEqual([]);
   });
 
+  it('takes the spot of the grid from the drawing and its look from the map', async () => {
+    const look = { color: 'gold', opacity: 70, shown: false, dashed: true, exact: true } as const;
+    world.map = { payload: { ...old, grid: { shape: 'square', size: 64, originX: 32, originY: 32, ...look } }, revision: 4 };
+    await finish();
+    expect(world.map?.payload.grid).toEqual({ shape: 'square', size: 128, originX: 64, originY: 64, ...look });
+    // A map without one gets the grid as the drawing has it, and none goes when the drawing has none
+    world.map = { payload: old, revision: 4 };
+    await finish();
+    expect(world.map?.payload.grid).toMatchObject(settings.grid ?? {});
+    world.map = { payload: { ...old, grid: { ...look, shape: 'square', size: 64, originX: 32, originY: 32 } }, revision: 4 };
+    await finish({ settings: { grid: null } });
+    expect(world.map?.payload.grid).toBeNull();
+  });
+
   it('sends nothing when players would see no difference', async () => {
     const { finished, followed } = await finish();
     const [mill] = followed.changed;
