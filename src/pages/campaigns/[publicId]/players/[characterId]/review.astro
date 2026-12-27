@@ -9,6 +9,8 @@ import CharacterTakeover from '../../../../../components/campaign/players/Charac
 import { contentPage } from '../../../../../lib/campaignContent/pages';
 import { loadCampaignCharacters } from '../../../../../lib/characters/server';
 import { isCharacterPublicId } from '../../../../../lib/characters/paths';
+import { toCampaignRole } from '../../../../../lib/campaign/roles';
+import { isCampaignDm } from '../../../../../lib/rbac';
 import { parseCharacterRules } from '../../../../../lib/campaign/rules';
 import { SOURCE_PARTS } from '../../../../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../../../../lib/srd/rulesFilesServer';
@@ -28,6 +30,7 @@ const [[record], rulesFiles, { data: rules }, catalogCampaigns] = await Promise.
   loadCatalogCampaigns(page.supabase, page.userId),
 ]);
 if (!record) return new Response(null, { status: 404 });
+const { data: owner } = await page.supabase.from('campaign_members').select('role').eq('campaign_id', campaign.id).eq('user_id', record.owner.id).maybeSingle();
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('takeover.pageTitle')}`} current="players" width="wide">
@@ -41,6 +44,7 @@ if (!record) return new Response(null, { status: 404 });
     rulesFiles={rulesFiles}
     rules={parseCharacterRules(rules?.character_rules)}
     record={record}
+    ownerIsDm={isCampaignDm(toCampaignRole(owner?.role))}
     catalogCampaigns={catalogCampaigns.filter((entry) => entry.id !== campaign.id)}
   />
 </CampaignAreaLayout>

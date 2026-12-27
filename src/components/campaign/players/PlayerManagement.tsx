@@ -31,7 +31,7 @@ import { checkCharacter } from '../../../lib/characters/campaignCheck';
 import { contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import { canBringCharacters, isCampaignDm } from '../../../lib/rbac';
-import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
+import { hasJoined, type CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
 import { useAdvancementFlags } from './useAdvancementFlags';
@@ -106,16 +106,14 @@ async function openRows(
       let status: Status = 'draft';
       let problems: CharacterRow['problems'] = null;
       if (sheet.ok) {
-        let joined = false;
+        // Characters of DM roles need no approval
+        const ownerIsDm = isCampaignDm(props.members.find((member) => member.id === record.owner.id)?.role);
         if (record.status === 'complete') {
-          // Characters of DM roles need no approval
-          const ownerIsDm = isCampaignDm(props.members.find((member) => member.id === record.owner.id)?.role);
           status = ownerIsDm ? 'approved' : (await approvalState(approvalTarget(record), sheet.plaintext)).kind;
-          joined = status !== 'pending';
         }
         const value: CharacterSheetSection = sheet.value;
         const content = contentForCharacter(props.sources, context, record.id);
-        const { problems: list, issues, resolved } = checkCharacter(value.build, content, props.rules, joined);
+        const { problems: list, issues, resolved } = checkCharacter(value.build, content, props.rules, hasJoined(ownerIsDm, status === 'draft' ? null : status));
         const labels = createRulesLabels(dictionary, props.lang, content, value.references);
         problems = { list, messages: list.map((problem) => describeProblem(problem.issue, issues, resolved, labels, dictionary, props.lang).text) };
       }

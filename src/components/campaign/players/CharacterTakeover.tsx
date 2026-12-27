@@ -52,7 +52,7 @@ import { useCreatureNames } from '../../character/sheet/useCreatureNames';
 import { formatMessage } from '../../../lib/ui/format';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 import { showToast } from '../../../lib/ui/toast';
-import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
+import { hasJoined, type CampaignCharacterRules } from '../../../lib/campaign/rules';
 import type { ContentSource, RulesContent } from '../../../lib/rules/srd521/content';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CharacterSheetSection } from '../../../lib/rules/srd521/parse';
@@ -78,6 +78,8 @@ interface CharacterTakeoverProps {
   sources: ContentSource[];
   rules: CampaignCharacterRules;
   record: CampaignCharacterRecord;
+  /** Characters of DM roles need no approval, so the starting level doesn't hold them */
+  ownerIsDm: boolean;
   /** The user's other campaigns, for catalog suggestions */
   catalogCampaigns: CatalogCampaign[];
 }
@@ -116,7 +118,7 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, t:
   if (!sheet.ok) return { kind: 'failed', message: t.sheetLocked };
   const context = await loadCampaignContext(props.campaignId, keys, identity);
   const content = contentForCharacter(props.sources, context, record.id);
-  const joined = (await approvalState(approvalTarget(record), sheet.plaintext)).kind !== 'pending';
+  const joined = hasJoined(props.ownerIsDm, (await approvalState(approvalTarget(record), sheet.plaintext)).kind);
   const { problems, issues } = checkCharacter(sheet.value.build, content, props.rules, joined);
   const offered = takeoverContent(props.sources, context, record.id);
   const ctx = { characterId: record.id, campaignId: props.campaignId };

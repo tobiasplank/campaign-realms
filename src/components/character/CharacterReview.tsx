@@ -63,7 +63,7 @@ import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterConte
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
-import { toCheckOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
+import { hasJoined, toCheckOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import DetailDrawer from '../base/DetailDrawer';
 import ProposalNotice from './ProposalNotice';
@@ -320,7 +320,7 @@ function Review({
     level: sheetValue?.build.level ?? null,
   });
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
-  const joined = ownerIsDm || (opened?.approval != null && opened.approval.kind !== 'pending');
+  const joined = hasJoined(ownerIsDm, opened?.approval?.kind ?? null);
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toCheckOptions(rules, joined)) : []), [sheetValue, content, rules, joined]);
   const issues = checked.filter((issue) => issue.severity === 'error');
   // No violation, but the Dungeon Master should know that nobody rolled or bought these scores

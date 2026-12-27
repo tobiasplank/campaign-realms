@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CHARACTER_RULES,
   fitPlayerAdvancement,
+  hasJoined,
   parseCharacterRules,
   parseCharacterRulesInput,
   playerAdvancementsFor,
@@ -72,6 +73,13 @@ describe('campaign character rules', () => {
     expect(wizardRulesOptions(rules).multiclass).toBe(true);
     expect(toRulesOptions(DEFAULT_CHARACTER_RULES).multiclass).toBe(false);
   });
+  it('counts characters as joined after an approval, and those of DM roles always', () => {
+    const kinds = [null, 'pending', 'approved', 'changed'] as const;
+    expect(kinds.map((kind) => hasJoined(false, kind))).toEqual([false, false, true, true]);
+    expect(hasJoined(true, 'pending')).toBe(true);
+    expect(hasJoined(true, null)).toBe(true);
+  });
+
   it('holds a character to the starting level only until its first approval', () => {
     const rules = parseCharacterRules({ ...stored, maxStartingLevel: 1 });
     expect(toCheckOptions(rules, false)).toEqual(toRulesOptions(rules));
