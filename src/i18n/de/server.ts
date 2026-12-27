@@ -33,6 +33,12 @@ export const texts: typeof english = {
     updated: "Stand: {date}",
     contactMissing: "Die Kontaktdaten des Betreibers sind noch nicht eingerichtet (LEGAL_NAME und LEGAL_EMAIL in der Server-Umgebung).",
   },
+  unavailablePage: {
+    pageTitle: "Gerade nicht erreichbar",
+    heading: "Wir können deine Anmeldung gerade nicht prüfen",
+    text: "Das liegt wahrscheinlich an einer kurzen Störung. Du bist nicht abgemeldet, und an deinen Sachen hat sich nichts geändert. Lade die Seite gleich noch einmal.",
+    reload: "Neu laden",
+  },
   notFoundPage: {
     pageTitle: "Seite nicht gefunden",
     badge: "Fehler 404",

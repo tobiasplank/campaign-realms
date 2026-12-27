@@ -11,7 +11,7 @@ import { json } from '../http';
 import { type Locale, translate } from '../../i18n';
 import { createSupabaseServiceClient } from '../supabase';
 import { readProfileFlags, type ProfileFlags } from './profileFlags';
-import { hasMfaFactor, readSessionAssurance, type SessionAssurance } from './mfaGate';
+import { hasMfaFactor, type SessionAssurance } from './mfaGate';
 
 /** Ban length the sign-in service takes (it knows no "forever"): a hundred years; lifted with `none` */
 export const BAN_FOREVER = '876000h';
@@ -55,7 +55,7 @@ export async function adminRequest(locals: App.Locals): Promise<AdminRequest> {
   const userId = locals.user?.id ?? null;
   const service = userId ? createSupabaseServiceClient() : null;
   const flags = userId ? await readProfileFlags(service, userId) : null;
-  const assurance = flags?.isAdmin ? await readSessionAssurance(locals.supabase) : null;
+  const assurance = locals.assurance ?? null;
 
   const denial = adminDenial({ userId, hasServiceClient: Boolean(service), flags, assurance });
   if (denial || !service || !userId) {
