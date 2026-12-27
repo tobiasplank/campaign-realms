@@ -22,7 +22,7 @@ import type { CharacterRecord } from './wire';
 
 export interface NpcCheck {
   blockers: NpcBlocker[];
-  /** Open fights from before the bookings: they block everyone until the browser has read who joined (`npcFights.ts`) */
+  /** Open fights: they block until the browser has read who takes part (`npcFights.ts`) */
   untracked: string[];
 }
 
@@ -68,7 +68,7 @@ async function withCampaignPortrait(card: CharacterCardSection, campaignId: stri
 
 /**
  * `record` must carry every stored section as it is now (`fetchOwnCharacter`).
- * `absent` names open fights from before the bookings the character never joined.
+ * `absent` names open fights the character takes no part in.
  * Returns the public id, which stays the same.
  */
 export async function convertToNpc(record: CharacterRecord, identity: Identity, campaign: CampaignKeys, absent: readonly AbsentFight[] = []): Promise<string> {

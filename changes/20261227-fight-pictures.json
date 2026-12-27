@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "srd-content": "patch" },
+  "summary": "Show the picture a monster has today in fights that began with an earlier one"
+}

@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Identity } from '../../crypto/identity';
 import type { LoadedEncounter } from '../../encounters/client';
 import type { EncounterEvent, PublicEvent } from '../../encounters/events';
+import { emptyPlayState } from '../../play/state';
 import type { NpcBlocker } from '../npcBlockers';
 
 const load = vi.hoisted(() => vi.fn());
+const play = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock('../client', async (original) => ({ ...(await original<typeof import('../client')>()), openOwnSection: async () => (play.value ? { ok: true, value: play.value } : { ok: false, reason: 'missing' }) }));
 vi.mock('../../encounters/client', async (original) => ({ ...(await original<typeof import('../../encounters/client')>()), loadRunningEncounter: load }));
 
 const { withoutAbsent } = await import('../npcFights');
@@ -37,12 +40,15 @@ const fight = (list: EncounterEvent[], more: Partial<LoadedEncounter> = {}): Loa
 const paused: NpcBlocker = { reason: 'fight_paused', refId: FIGHT };
 const running: NpcBlocker = { reason: 'fight_running', refId: FIGHT };
 const unsure = { blockers: [{ reason: 'fight_unsure', refId: FIGHT }], absent: [] };
-const check = (blockers: NpcBlocker[], untracked = [FIGHT]) => withoutAbsent({ blockers, untracked }, CAMPAIGN, identity, ASH);
+const check = (blockers: NpcBlocker[], untracked = [FIGHT]) => withoutAbsent({ blockers, untracked }, CAMPAIGN, identity, { id: ASH, sections: {} });
 
 // A function given back would run after each test
-beforeEach(() => void load.mockReset());
+beforeEach(() => {
+  load.mockReset();
+  play.value = null;
+});
 
-describe('open fights from before the bookings', () => {
+describe('open fights', () => {
   it('do not hold back a character that never joined them', async () => {
     load.mockResolvedValue(fight(events(start, joins(BRAM))));
     expect(await check([paused])).toEqual({ blockers: [], absent: [{ id: FIGHT, seq: 2 }] });
@@ -55,9 +61,23 @@ describe('open fights from before the bookings', () => {
     expect(load).toHaveBeenCalledWith(CAMPAIGN, identity);
   });
 
-  it('hold back everyone who joined, also after leaving', async () => {
-    load.mockResolvedValue(fight(events(start, joins(ASH), joins(BRAM), { t: 'leave', pid: 'p1' })));
+  it('hold back everyone who is still in, also after fleeing or falling', async () => {
+    load.mockResolvedValue(fight(events(start, joins(ASH), { t: 'pchp', pid: 'p1', change: 'damage', amount: 99 })));
     expect(await check([paused])).toEqual({ blockers: [paused], absent: [] });
+  });
+
+  it('let a character go that was taken out, with bookings or without', async () => {
+    for (const leave of [{ t: 'leave', pid: 'p1' }, { t: 'leave', pid: 'p1', owed: true }] satisfies PublicEvent[]) {
+      load.mockResolvedValue(fight(events(start, joins(ASH), leave)));
+      expect(await check([paused])).toEqual({ blockers: [], absent: [{ id: FIGHT, seq: 3 }] });
+    }
+  });
+
+  it('wait until the sheet has what happened before the character was taken out', async () => {
+    load.mockResolvedValue(fight(events(start, joins(ASH), { t: 'pchp', pid: 'p1', change: 'damage', amount: 5 }, { t: 'leave', pid: 'p1', owed: true })));
+    expect(await check([paused])).toEqual({ blockers: [{ reason: 'fight_result', refId: FIGHT }], absent: [] });
+    play.value = { ...emptyPlayState(), encounter: { id: FIGHT, seq: 3 } };
+    expect(await check([paused])).toEqual({ blockers: [], absent: [{ id: FIGHT, seq: 4 }] });
   });
 
   it('stay in the way, without a claim, when they are not read as a whole', async () => {
@@ -81,7 +101,7 @@ describe('open fights from before the bookings', () => {
     errors.mockRestore();
   });
 
-  it('are the only ones read: everywhere else the bookings count', async () => {
+  it('are the only ones read', async () => {
     const blockers: NpcBlocker[] = [paused, { reason: 'fight_result', refId: OTHER }, { reason: 'trade', refId: BRAM }];
     expect(await check(blockers, [])).toEqual({ blockers, absent: [] });
     expect(await check([{ reason: 'fight_result', refId: OTHER }], [OTHER])).toEqual({ blockers: [{ reason: 'fight_result', refId: OTHER }], absent: [] });
