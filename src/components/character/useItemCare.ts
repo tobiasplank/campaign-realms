@@ -26,6 +26,7 @@ import { defaultConditionOf } from '../../lib/items/carried';
 import { addRepair, addWear, clearWear, wearKey, type CharacterPlayState } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import type { PlayStateStore } from '../play/usePlayState';
 import type { Roller } from '../play/useRoller';
 import type { InventoryLedgerView } from './useInventoryLedger';
 
@@ -53,12 +54,14 @@ export interface ItemCare {
 export const ItemCareContext = createContext<ItemCare | null>(null);
 export const useItemCareContext = () => useContext(ItemCareContext);
 
-interface ItemCareInput {
+export interface ItemCareInput {
   sheet: CharacterSheet;
   content: RulesContent;
   ledger: InventoryLedgerView | null;
   state: CharacterPlayState;
-  update: (next: CharacterPlayState) => void;
+  update: PlayStateStore['update'];
+  /** What came from another device, which counted the wear for it */
+  taken: PlayStateStore['taken'];
   roller: Roller | null;
   dictionary: TranslationDictionary;
   itemName: (ref: string) => string;
@@ -66,7 +69,7 @@ interface ItemCareInput {
   countsWear: boolean;
 }
 
-export function useItemCare({ sheet, content, ledger, state, update, roller, dictionary, itemName, countsWear }: ItemCareInput): ItemCare | null {
+export function useItemCare({ sheet, content, ledger, state, update, taken, roller, dictionary, itemName, countsWear }: ItemCareInput): ItemCare | null {
   const t = dictionary.itemConditions;
   const settings = ledger?.conditions ?? null;
   const stages = useMemo(() => activeStages(settings), [settings]);
@@ -103,8 +106,10 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
 
   // Hits taken: lost hit points or temporary hit points wear the armor and shield
   const lastHp = useRef<{ damage: number; tempHp: number } | null>(null);
+  const lastTaken = useRef<CharacterPlayState | null>(null);
   useEffect(() => {
-    const previous = lastHp.current;
+    const previous = taken.current.state !== lastTaken.current ? taken.current.state : lastHp.current;
+    lastTaken.current = taken.current.state;
     lastHp.current = { damage: state.damage, tempHp: state.tempHp };
     if (!previous || !automatic) return;
     if (state.damage > previous.damage || state.tempHp < previous.tempHp) {
@@ -112,7 +117,7 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
       if (ac.armor) wearLine(ac.armor, ac.armorCondition, wearPoints(false));
       if (ac.shield) wearLine(ac.shield, ac.shieldCondition, wearPoints(false));
     }
-  }, [state.damage, state.tempHp, automatic, sheet.armorClass, wearLine]);
+  }, [state.damage, state.tempHp, automatic, sheet.armorClass, wearLine, taken]);
 
   const weaponUsed = useCallback((ref: string, condition: string | undefined, fumble: boolean) => wearLine(ref, condition, wearPoints(fumble)), [wearLine]);
 
@@ -171,19 +176,20 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
     [content, stages, rules, sheet, tried, automatic, heldMaterials, roller, ownSpells],
   );
 
+  const repairRest = rules.rest;
   const repair = useCallback(
     async (ref: string, condition: string, option: RepairOption) => {
       if (!ledger || option.tried) return;
       const lineKey = wearKey(ref, condition);
       const name = itemName(ref);
       const mark = () => {
-        if (rules.rest !== 'free') update(addRepair(latest.current, `${option.method}:${lineKey}`, rules.rest));
+        if (repairRest !== 'free') update((now) => addRepair(now, `${option.method}:${lineKey}`, repairRest));
       };
       // Above the default stage only a Dungeon Master's decision moves an item
       const mode = automatic && !option.aboveDefault ? 'repair' : 'request';
       // Small nicks: the stage stays, the uses worn off in it come back
       const mendNicks = () => {
-        update(clearWear(latest.current, wearKey(ref, condition)));
+        update((now) => clearWear(now, wearKey(ref, condition)));
         showToast(formatMessage(t.nicksMended, { item: name }));
       };
       if (option.method === 'spell') {
@@ -229,7 +235,7 @@ export function useItemCare({ sheet, content, ledger, state, update, roller, dic
         showToast(formatMessage(t.repairFailed, { item: name }), 'warning');
       }
     },
-    [ledger, itemName, rules.rest, update, automatic, t, nameOf, sheet.equipment, settings, roller],
+    [ledger, itemName, repairRest, update, automatic, t, nameOf, sheet.equipment, settings, roller],
   );
 
   const lines = useMemo(() => {

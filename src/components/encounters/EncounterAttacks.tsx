@@ -35,7 +35,7 @@ import '../../i18n/parts/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
-import { setSpentUses, spentUses } from '../../lib/play/state';
+import { spendUses, spentUses } from '../../lib/play/state';
 import { poolHealing, type FeatureAction } from '../../lib/encounters/features';
 import { actionEvents, damageRoll } from '../../lib/encounters/actions';
 import type { SpellAction } from '../../lib/encounters/spellActions';
@@ -225,7 +225,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     const paid = from?.use && ownState ? paidForUse(from.use, count) : null;
     const stored = await onSend([{ scope: 'all', event: { t: 'act', pid: actor.pid, action, ...(target ? { target } : {}), ...(cost ? { cost } : {}), ...(paid ? { paid } : {}) } }]);
     // A trait that gives the action a few times spends one, as on the sheet
-    if (stored && from?.use && ownState) ownState.update(setSpentUses(ownState.state, ownState.limits, from.use, spentUses(ownState.state, from.use) + count));
+    if (stored && from?.use && ownState) ownState.update(spendUses(ownState.limits, from.use, count));
     if (stored && target) setChoice(options.length > 0 ? { from: 'option', index: 0 } : { from: 'custom' });
     if (stored) setTab('rolls');
   };
@@ -250,9 +250,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     const stored = await onSend(events);
     if (!stored) return;
     // The owner's browser spends the slot as on the sheet
-    if (spell && cast && ownState) ownState.update(castWith(ownState.state, ownState.limits, cast));
+    if (spell && cast && ownState) ownState.update((now) => castWith(now, ownState.limits, cast));
     // A feature with limited uses spends one in the owner's play state, as on the sheet
-    if (feature?.use && ownState) ownState.update(setSpentUses(ownState.state, ownState.limits, feature.use, spentUses(ownState.state, feature.use) + spending));
+    if (feature?.use && ownState) ownState.update(spendUses(ownState.limits, feature.use, spending));
     const more = !!queue && queue.step + 1 < queue.steps.length;
     // The Attack action remembers which weapon each attack used
     const steps = queue?.free ? queue.steps.map((name, index) => (index === queue.step ? option.name : name)) : queue?.steps;
@@ -404,7 +404,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     const stored = await onSend([{ scope: 'all', event: { t: 'withdraw', event: last.seq } }]);
     if (!stored) return;
     const play = owner ? ownPlay.get(owner) : undefined;
-    if (last.paid && play) play.update(refundPaid(play.state, play.limits, last.paid));
+    const { paid } = last;
+    if (paid && play) play.update((now) => refundPaid(now, play.limits, paid));
     showToast(formatMessage(t.takenBack, { action: lastName }), 'success');
   };
   const looked = actor.characterId ? pcSheets.get(actor.characterId) : undefined;

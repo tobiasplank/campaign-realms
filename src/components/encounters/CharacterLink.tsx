@@ -13,7 +13,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { emptyPlayState, normalizePlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { ownRebase, showSheetConflict } from '../play/ownPlayState';
-import { usePlayState, type PlayStateWriter } from '../play/usePlayState';
+import { usePlayState, type PlayStateStore, type PlayStateWriter } from '../play/usePlayState';
 import { useEncounterLink } from './useEncounterLink';
 
 interface CharacterLinkProps {
@@ -33,7 +33,8 @@ export type PlayBlock = 'damaged' | 'rekey';
 export interface OwnPlay {
   state: CharacterPlayState;
   limits: PlayLimits;
-  update: (next: CharacterPlayState) => void;
+  /** After waiting for the fight only as a function: another device may have changed the sheet meanwhile */
+  update: PlayStateStore['update'];
 }
 
 type Opened = { value: CharacterPlayState | null; handle: SectionHandle | null; damaged: boolean };

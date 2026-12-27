@@ -5,8 +5,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
 import type { PlayRequestBody, StoredPlayRequest } from '../../../lib/play/requests';
-import { emptyPlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { emptyPlayState, heal, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { catchUp } from '../../../lib/play/rebase';
+import { castWith } from '../../../lib/play/spellbook';
+import { undoable } from '../../character/sheet/takeBack';
 import { useOwnerPlayRequests } from '../usePlayRequests';
 import { fakeDocument } from './fakeReact';
 import { usePlayState, type PlayStateRebase, type PlayStateStore } from '../usePlayState';
@@ -84,7 +86,7 @@ const warns = () => !window.dispatchEvent(new Event('beforeunload', { cancelable
 const render = () =>
   page.render(() => {
     const play = usePlayState({ keyVersion: 1, initial: opened.value, handle: opened.handle, limits, enabled: true, store, rebase, onConflict: (own) => void (conflicts++, (lost = own)) });
-    useOwnerPlayRequests({ link, stateKey: play.sectionKey, state: play.state, update: play.update, enabled: true, settled: play.settled, changedText: '' });
+    useOwnerPlayRequests({ link, stateKey: play.sectionKey, state: play.state, update: play.update, taken: play.taken, enabled: true, settled: play.settled, changedText: '' });
     view = { play };
   });
 const open = () => {
@@ -308,6 +310,71 @@ describe('a sheet the player comes back to', () => {
     change({ damage: 9 });
     await wait(3000);
     expect([stored.value.damage, stored.revision, conflicts]).toEqual([9, 5, 0]);
+  });
+
+  it('keeps it when an action in the fight ends after that', async () => {
+    await wait(later);
+    elsewhere({ damage: 7 });
+    // The spell is on its way to the fight while the newest state arrives
+    const acting = view.play;
+    shown.comeBack();
+    await wait(200);
+    acting.update((now) => castWith(now, limits, { kind: 'slot', level: 1, left: 4 }));
+    await wait(3000);
+    expect([stored.value.damage, stored.value.spentSlots[0], conflicts]).toEqual([7, 1, 0]);
+  });
+
+  it('takes back only what an undone action changed', async () => {
+    change({ damage: 10 });
+    await wait(later);
+    const takeBack = undoable({ limits, onChange: view.play.update }, (now) => ({ ...heal(now, limits, 4), doses: { salve: 2 } }));
+    await wait(later);
+    elsewhere({ damage: 9, inspiration: true });
+    shown.comeBack();
+    await wait(200);
+    (await takeBack())();
+    await wait(3000);
+    expect(stored.value).toMatchObject({ damage: 13, inspiration: true });
+    expect(stored.value.doses ?? {}).toEqual({});
+  });
+
+  it('does not undo what was changed again elsewhere', async () => {
+    const takeBack = undoable({ limits, onChange: view.play.update }, (now) => ({ ...now, sustenance: { food: 1, water: 0, fasting: 0 } }));
+    await wait(later);
+    elsewhere({ sustenance: { food: 1, water: 1, fasting: 0 } });
+    shown.comeBack();
+    await wait(200);
+    await expect(takeBack()).rejects.toThrow();
+    expect(view.play.state.sustenance).toMatchObject({ food: 1, water: 1 });
+  });
+
+  it('does not bring back an old change of a DM role that the other device went on from', async () => {
+    await wait(later);
+    let open = () => {};
+    server.opening = new Promise((resolve) => (open = resolve));
+    dmChanges('a', { damage: 5 });
+    await wait(100);
+    // The other device has applied it, was healed and is about to remove the request
+    elsewhere({ damage: 2 });
+    shown.comeBack();
+    await wait(200);
+    open();
+    await wait(500);
+    expect(view.play.state.damage).toBe(2);
+    server.requests = [];
+    await wait(6000);
+    expect([view.play.state.damage, stored.value.damage]).toEqual([2, 2]);
+  });
+
+  it('applies a change of a DM role right after another device stored something else', async () => {
+    await wait(later);
+    elsewhere({ inspiration: true });
+    shown.comeBack();
+    await wait(200);
+    dmChanges('a', { damage: 5 });
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 5, inspiration: true });
+    expect(server.requests).toEqual([]);
   });
 
   it('changes nothing when nobody stored', async () => {

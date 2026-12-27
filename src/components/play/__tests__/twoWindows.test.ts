@@ -84,6 +84,8 @@ let opened: CharacterPlayState;
 /** The revision the page loads with */
 let revision = 3;
 let shown: ReturnType<typeof fakeDocument>;
+/** The page of the first window */
+let hidden: ReturnType<typeof fakeDocument>;
 /** What the windows heard about lost changes */
 const lost: (boolean | null)[] = [null, null];
 const draw = (index: number) => {
@@ -140,6 +142,8 @@ beforeEach(async () => {
   revision = 3;
   lost.fill(null);
   stored = { value: opened, revision: 3 };
+  hidden = fakeDocument();
+  vi.stubGlobal('document', hidden);
   draw(0);
   // The second window has a page of its own
   shown = fakeDocument();
@@ -247,6 +251,26 @@ describe('the second window of a sheet', () => {
     close(0);
     await wait(4000);
     expect([views[1].leader, stored.revision]).toEqual([true, 4]);
+  });
+
+  it('has it look also when a field was left focused in a window nobody sees, and later while one is filled in', async () => {
+    await wait(60_000);
+    hidden.focus();
+    hidden.visibilityState = 'hidden';
+    elsewhere({ damage: 25 });
+    shown.comeBack();
+    await wait(500);
+    expect(views.map((view) => view.state.damage)).toEqual([25, 25]);
+    // Side by side, the first one waits until its field is left
+    hidden.visibilityState = 'visible';
+    await wait(60_000);
+    elsewhere({ damage: 26 });
+    shown.comeBack();
+    await wait(5000);
+    expect(views[1].state.damage).toBe(25);
+    hidden.blur();
+    await wait(500);
+    expect(views.map((view) => view.state.damage)).toEqual([26, 26]);
   });
 
   it('shows what the first one holds, stored or not', async () => {

@@ -10,6 +10,7 @@ import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest,
 import type { CharacterPlayState } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
+import type { PlayStateStore } from './usePlayState';
 
 const REQUEST_TABLES = ['character_play_requests'] as const;
 
@@ -32,6 +33,7 @@ export function useOwnerPlayRequests({
   stateKey,
   state,
   update,
+  taken,
   enabled,
   settled,
   changedText,
@@ -41,6 +43,8 @@ export function useOwnerPlayRequests({
   stateKey: { key: Uint8Array; keyVersion: number } | null;
   state: CharacterPlayState;
   update: (next: CharacterPlayState, repeated?: boolean) => void;
+  /** What the page last took over from another device (`usePlayState`) */
+  taken: PlayStateStore['taken'];
   enabled: boolean;
   /** Every change of the play state is stored (`usePlayState`) */
   settled: boolean;
@@ -51,7 +55,7 @@ export function useOwnerPlayRequests({
   const [run, setRun] = useState(0);
   const [asks, setAsks] = useState<AskedRoll[]>([]);
   /** Changes taken over, but not yet stored */
-  const [taken, setTaken] = useState<string[]>([]);
+  const [applied, setApplied] = useState<string[]>([]);
   const seen = useRef(new Set<string>());
   const latest = useRef(state);
   latest.current = state;
@@ -73,11 +77,17 @@ export function useOwnerPlayRequests({
     running.current = true;
     if (retry.current.timer !== null) window.clearTimeout(retry.current.timer);
     retry.current.timer = null;
+    const started = Date.now();
     try {
       const stored = (await fetchPlayRequests(link.characterId)).filter((item) => !seen.current.has(item.id));
       // All are opened first: from the state now to the changed one nothing may come between
       const opened: { id: string; body: PlayRequestBody | null }[] = [];
       for (const item of stored) opened.push({ id: item.id, body: await openPlayRequest(stateKey.key, link.characterId, stateKey.keyVersion, item) });
+      // The state another device stored may hold these changes and what came after them; that device is about to remove them
+      if (opened.length > 0 && taken.current.at > started - AGAIN_MS) {
+        if (retry.current.wait <= AGAIN_MAX_MS) retry.current.timer = window.setTimeout(() => void pass.current(), AGAIN_MS);
+        return;
+      }
       let next = latest.current;
       let changed = 0;
       const done: string[] = [];
@@ -86,10 +96,10 @@ export function useOwnerPlayRequests({
       for (const { id, body } of opened) {
         seen.current.add(id);
         if (body?.kind === 'change') {
-          const applied = applyPlayPatch(next, body.patch, body.merge);
+          const patched = applyPlayPatch(next, body.patch, body.merge);
           // A change that changes nothing isn't stored (no save back to the DM roles)
-          if (applied && JSON.stringify(applied) !== JSON.stringify(next)) {
-            next = applied;
+          if (patched && JSON.stringify(patched) !== JSON.stringify(next)) {
+            next = patched;
             changed += 1;
           }
           changes.push(id);
@@ -105,7 +115,7 @@ export function useOwnerPlayRequests({
         update(next, true);
         showToast(changedText, 'info');
       }
-      if (changes.length > 0) setTaken((current) => [...current, ...changes]);
+      if (changes.length > 0) setApplied((current) => [...current, ...changes]);
       if (rolls.length > 0) setAsks((current) => [...current, ...rolls]);
       await deletePlayRequests(link.characterId, done);
       retry.current.wait = AGAIN_MS;
@@ -136,16 +146,16 @@ export function useOwnerPlayRequests({
   );
 
   useEffect(() => {
-    if (!settled || taken.length === 0 || !link) return;
-    setTaken([]);
+    if (!settled || applied.length === 0 || !link) return;
+    setApplied([]);
     // One that stays would set its old values again when the sheet is opened next
     const remove = (wait: number) =>
-      deletePlayRequests(link.characterId, taken).catch((err) => {
+      deletePlayRequests(link.characterId, applied).catch((err) => {
         console.error('[play] Removing changes that are stored failed:', err);
         if (wait <= AGAIN_MAX_MS) window.setTimeout(() => void remove(wait * 2), wait);
       });
     void remove(AGAIN_MS);
-  }, [settled, taken, link]);
+  }, [settled, applied, link]);
 
   const dismiss = useCallback(
     (id: string) => {

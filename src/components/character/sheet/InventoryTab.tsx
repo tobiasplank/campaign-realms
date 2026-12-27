@@ -12,7 +12,7 @@
  * add items right here (DmInventoryDialog).
  */
 import { durabilityOf } from '../../../lib/rules/srd521/durability';
-import { useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import ActionMenu from '../../base/ActionMenu';
 import Button from '../../base/Button';
 import DetailDrawer from '../../base/DetailDrawer';
@@ -33,6 +33,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import { ATTUNEMENT_MAX, nextDose } from '../../../lib/play/state';
+import type { TakeBack } from './takeBack';
 import type { ToggleCondition } from '../../../lib/play/conditions';
 import { localDice } from '../../../lib/play/dice';
 import { averageOfDice } from '../../../lib/rules/srd521/monsters';
@@ -104,7 +105,8 @@ interface InventoryTabProps {
   /** Worn items from the play state; absent where the sheet isn't played (no paper doll) */
   equipment?: {
     equipped: Equipped | undefined;
-    onChange: (next: Equipped) => void;
+    /** Like `onLife`, it answers how to take the change back */
+    onChange: (next: Equipped) => TakeBack;
     onHeal: (amount: number) => void;
     packs: Packs | undefined;
     onPacks: (next: Packs) => void;
@@ -118,9 +120,7 @@ interface InventoryTabProps {
     /** Changes food and water, liquids and Exhaustion together */
     /** `fuel`: hours left in a light source that is not in a slot (`setStowedFuel`) */
     /** `doses`: doses left in an opened item (`setDoses`), `cures` conditions a use ended, `heal` hit points it gave: one change, so nothing overwrites another */
-    onLife: (patch: { sustenance?: Sustenance; liquids?: Record<string, number>; exhaustion?: number; equipped?: Equipped; packs?: Packs; fuel?: { ref: string; hours: number }; doses?: { ref: string; left: number }; cures?: readonly ToggleCondition[]; heal?: number }) => void;
-    /** Remembers the play state now; the returned function puts it back (undo from the toast) */
-    snapshot: () => () => void;
+    onLife: (patch: { sustenance?: Sustenance; liquids?: Record<string, number>; exhaustion?: number; equipped?: Equipped; packs?: Packs; fuel?: { ref: string; hours: number }; doses?: { ref: string; left: number }; cures?: readonly ToggleCondition[]; heal?: number }) => TakeBack;
     /** Magic items the character is attuned to (`setAttuned`) */
     attuned: readonly string[];
     onAttune: (ref: string, attuned: boolean) => void;
@@ -352,8 +352,10 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   // Using up a consumable: one fewer in a campaign; a healing potion rolls and heals
   const consumables = items.filter((entry): entry is HeldItem & { ref: string } => 'ref' in entry && isConsumable(itemOf(entry.ref)));
   const takeOne = async (line: WornItem): Promise<string | null> => (ledger ? ledger.use([{ ref: line.ref, quantity: 1, ...(line.condition ? { condition: line.condition } : {}) }]) : null);
-  /** Undo for a toast: takes the ledger entry back and restores the play state from before */
-  const undoWith = (entryId: string | null, restore?: () => void) => async () => {
+  /** Undo for a toast: takes the ledger entry back, and what the action changed on the play state */
+  const undoWith = (entryId: string | null, takeBack?: TakeBack) => async () => {
+    // First whether it can be taken back at all, so the item doesn't return alone
+    const restore = await takeBack?.();
     if (entryId && ledger) await ledger.undo(entryId);
     restore?.();
   };
@@ -374,11 +376,14 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       showToast(e.removeFailed, 'danger');
     }
   };
+  /** What is worn and eaten once the server has answered: another device may have changed it meanwhile */
+  const live = useRef({ equipment, worn });
+  live.current = { equipment, worn };
   const consumeItem = async (line: WornItem) => {
     const name = labels.entry('item', line.ref);
     const item = itemOf(line.ref);
     const verb = consumeOf(item)?.verb ?? 'apply';
-    const restore = equipment?.snapshot();
+    let takeBack: TakeBack | undefined;
     try {
       // Items with several doses (Restorative Ointment) are used up only with their last dose
       const doses = equipment ? dosesOf(item) : null;
@@ -393,7 +398,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       const patch: Parameters<NonNullable<typeof equipment>['onLife']>[0] = {};
       const nourish = itemUse(item).nourish;
       if (equipment && nourish) {
-        let next = equipment.sustenance;
+        let next = live.current.equipment?.sustenance;
         if (nourish.food) next = eat(next, nourish.food);
         if (nourish.water) next = drink(next, nourish.water);
         if (next) patch.sustenance = next;
@@ -406,8 +411,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         const entry = roller.formula('dice', formatMessage(e.healingRoll, { item: name }), formula, { then: 'heal' });
         if (entry) patch.heal = entry.total;
       }
-      if (equipment && Object.keys(patch).length > 0) equipment.onLife(patch);
-      showUndoToast(dose && !dose.usedUp ? formatMessage(e.usedDose, { item: name, count: dose.left }) : formatMessage(e.usedVerb[verb], { item: name }), undoWith(id, restore));
+      if (equipment && Object.keys(patch).length > 0) takeBack = equipment.onLife(patch);
+      showUndoToast(dose && !dose.usedUp ? formatMessage(e.usedDose, { item: name, count: dose.left }) : formatMessage(e.usedVerb[verb], { item: name }), undoWith(id, takeBack));
     } catch (err) {
       console.error('[inventory] Using an item failed:', err);
       showToast(e.useFailed, 'danger');
@@ -426,26 +431,23 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     const water = waters.find((entry) => entry.ref === ref);
     if (!equipment || !water || water.pints <= 0) return;
     const pints = Math.min(1, water.pints);
-    const restore = equipment.snapshot();
-    equipment.onLife({ liquids: { ...(equipment.liquids ?? {}), [ref]: water.pints - pints }, sustenance: drink(equipment.sustenance, pints / PINTS_PER_GALLON) });
-    showUndoToast(formatMessage(e.drankWater, { pints: formatMeasure(pints, 'pint', lang), item: labels.entry('item', ref) }), undoWith(null, restore));
+    const takeBack = equipment.onLife({ liquids: { ...(equipment.liquids ?? {}), [ref]: water.pints - pints }, sustenance: drink(equipment.sustenance, pints / PINTS_PER_GALLON) });
+    showUndoToast(formatMessage(e.drankWater, { pints: formatMeasure(pints, 'pint', lang), item: labels.entry('item', ref) }), undoWith(null, takeBack));
   };
   const fillWater = (ref: string) => {
     if (!equipment) return;
     const { [ref]: _filled, ...rest } = equipment.liquids ?? {};
-    const restore = equipment.snapshot();
-    equipment.onLife({ liquids: rest });
-    showUndoToast(formatMessage(e.filledWater, { item: labels.entry('item', ref) }), undoWith(null, restore));
+    const takeBack = equipment.onLife({ liquids: rest });
+    showUndoToast(formatMessage(e.filledWater, { item: labels.entry('item', ref) }), undoWith(null, takeBack));
   };
   // Oil poured into the lamp or lantern in a slot: one flask fewer, fuel full
   const refuelSlot = async (slot: EquipmentSlot, fuel: WornItem) => {
     if (!equipment) return;
     const lamp = worn[slot];
-    const restore = equipment.snapshot();
     try {
       const id = await takeOne(fuel);
-      equipment.onChange(refuel(worn, slot, itemOf));
-      if (lamp) showUndoToast(formatMessage(e.refueled, { item: labels.entry('item', lamp.ref), fuel: labels.entry('item', fuel.ref) }), undoWith(id, restore));
+      const takeBack = live.current.equipment?.onChange(refuel(live.current.worn, slot, itemOf));
+      if (lamp) showUndoToast(formatMessage(e.refueled, { item: labels.entry('item', lamp.ref), fuel: labels.entry('item', fuel.ref) }), undoWith(id, takeBack));
     } catch (err) {
       console.error('[inventory] Refuelling failed:', err);
       showToast(e.useFailed, 'danger');

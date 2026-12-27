@@ -15,11 +15,19 @@ const LEFT_MS = 300;
 
 const FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea, select, [contenteditable="true"]';
 
-/** A field has the focus or a dialog is open */
-export const isEditing = (): boolean => !!document.activeElement?.matches(FIELDS) || document.querySelector('dialog[open]') !== null;
+export interface Watch {
+  end: () => void;
+  /** Another window, which the member came back to, asks this one: also while it is not shown, and once a field here is left */
+  ask: () => void;
+}
 
-/** `look` answers false when it did not reach the server. Returns what ends it */
-export function whenBack(look: () => Promise<boolean>): () => void {
+/** `look` answers false when it did not reach the server */
+export function whenBack(look: () => Promise<boolean>): Watch {
+  const page = document;
+  /** A field has the focus or a dialog is open; where nobody sees the page, nobody is filling it in */
+  const isEditing = () => page.visibilityState === 'visible' && (!!page.activeElement?.matches(FIELDS) || page.querySelector('dialog[open]') !== null);
+  /** Asked for by another window */
+  let other = false;
   let asked = Date.now();
   let due = false;
   let tries = 0;
@@ -30,17 +38,27 @@ export function whenBack(look: () => Promise<boolean>): () => void {
   };
   const ask = async () => {
     timer = null;
-    if (!due || document.visibilityState !== 'visible' || isEditing()) return;
+    if (!due || (page.visibilityState !== 'visible' && !other) || isEditing()) return;
     due = false;
     asked = Date.now();
-    if (await look()) return;
+    if (await look()) {
+      other = due;
+      return;
+    }
     if (tries++ < RETRIES) {
       due = true;
       later(RETRY_MS);
-    } else asked = 0;
+    } else {
+      asked = 0;
+      other = false;
+    }
   };
   const onVisible = () => {
-    if (document.visibilityState !== 'visible' || Date.now() - asked < AGAIN_MS) return;
+    if (page.visibilityState !== 'visible') {
+      if (due && other) void ask();
+      return;
+    }
+    if (Date.now() - asked < AGAIN_MS) return;
     due = true;
     tries = 0;
     void ask();
@@ -48,15 +66,23 @@ export function whenBack(look: () => Promise<boolean>): () => void {
   const onLeft = () => {
     if (due) later(LEFT_MS);
   };
-  document.addEventListener('visibilitychange', onVisible);
-  document.addEventListener('focusout', onLeft);
+  page.addEventListener('visibilitychange', onVisible);
+  page.addEventListener('focusout', onLeft);
   // A dialog's `close` does not bubble
-  document.addEventListener('close', onLeft, true);
-  return () => {
+  page.addEventListener('close', onLeft, true);
+  const end = () => {
     due = false;
     if (timer !== null) window.clearTimeout(timer);
-    document.removeEventListener('visibilitychange', onVisible);
-    document.removeEventListener('focusout', onLeft);
-    document.removeEventListener('close', onLeft, true);
+    page.removeEventListener('visibilitychange', onVisible);
+    page.removeEventListener('focusout', onLeft);
+    page.removeEventListener('close', onLeft, true);
+  };
+  return {
+    end,
+    ask: () => {
+      due = other = true;
+      tries = 0;
+      void ask();
+    },
   };
 }
