@@ -67,7 +67,8 @@ export default function CampaignRulesGate({ sources, campaignId, characterId, pa
       .then((loaded) => active && setState({ kind: 'ready', loaded, failed: false }))
       .catch((err) => {
         console.error('[characters] Loading the campaign content failed:', err);
-        if (active) setState({ kind: 'ready', loaded: null, failed: true });
+        // Content that is there stays: without it, picks from the campaign would count as unknown
+        if (active) setState((before) => (before.kind === 'ready' && before.loaded ? before : { kind: 'ready', loaded: null, failed: true }));
       });
     return () => {
       active = false;
