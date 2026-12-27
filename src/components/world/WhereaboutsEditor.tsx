@@ -101,7 +101,7 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
   const slow = useDelayedFlag(!loaded && !failed);
   const worldCreate = useMemo(() => ({ campaignId, keys, identity, onCreated: props.reloadGraph }), [campaignId, keys, identity, props.reloadGraph]);
 
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (failed && !loaded) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!loaded || !whereabouts) return slow ? <Icon name="loader" className="animate-spin text-accent" /> : null;
 
   const nameOf = (id: string) => loaded.names.get(id) ?? dictionary.campaignLogs.unknownCharacter;

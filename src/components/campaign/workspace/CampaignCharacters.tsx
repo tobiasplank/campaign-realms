@@ -239,7 +239,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
     (rows ?? []).map((row) => ({ id: row.id, ownerId: row.ownerId, level: row.card?.level ?? null })),
   );
 
-  if (failed) return <p className="text-xs text-fg-muted">{t.locked}</p>;
+  if (failed && !rows) return <p className="text-xs text-fg-muted">{t.locked}</p>;
   // Parties add the filter and a line per card, the roster takes cards away: together, so nothing jumps
   if (!rows || !(parties.ready || parties.failed) || !rosterSettled) return <PendingCards props={props} />;
 

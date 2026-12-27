@@ -38,7 +38,7 @@ interface DistributionTabProps {
 export default function DistributionTab({ campaignId, campaignPublicId, identity, records, members, parties, sources, dictionary, lang }: DistributionTabProps) {
   const { ledger, failed, reload } = useDistributionLedger(campaignId, identity, records, sources, dictionary, lang);
   const t = dictionary.distributionHistory;
-  if (failed) return <Alert tone="warning">{t.failed}</Alert>;
+  if (failed && !ledger) return <Alert tone="warning">{t.failed}</Alert>;
   if (!ledger) {
     return (
       <p className="flex items-center gap-2 text-xs text-fg-muted">

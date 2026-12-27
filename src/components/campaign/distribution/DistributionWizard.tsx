@@ -457,7 +457,7 @@ function Loader(props: Inner) {
   }, [run]);
 
   if (!isDm && !leaderPartyId) return <Alert tone="warning">{t.notAllowed}</Alert>;
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (failed && !context) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!context || !parties.ready || (isDm && parties.parties.length > 0 && !storageResponse)) {
     return (
       <p className="flex items-center gap-2 text-sm text-fg-muted">

@@ -329,7 +329,7 @@ function Review({
   const [assigning, setAssigning] = useState(false);
   const closeAssign = useCallback(() => setAssigning(false), []);
 
-  if (failed) return <Alert tone="danger">{t.locked}</Alert>;
+  if (failed && !opened) return <Alert tone="danger">{t.locked}</Alert>;
   if (!opened) {
     return (
       <p className="flex items-center justify-center py-16 text-fg-muted">

@@ -97,7 +97,7 @@ export default function AdminReleaseNotes({ lang }: { lang: Locale }) {
     void load();
   }, [load]);
 
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (failed && !data) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!data) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
   const store = (id: string, note: AdminNote | null) =>
