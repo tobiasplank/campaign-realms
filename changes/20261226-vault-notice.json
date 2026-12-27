@@ -1,0 +1,4 @@
+{
+  "parts": { "encryption": "patch" },
+  "summary": "Tell the account about a stored vault by what the server holds, and word the mail for older vaults"
+}

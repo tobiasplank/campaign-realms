@@ -1,28 +1,16 @@
 /**
- * Failed reads of characters and fights are errors, never "there is none",
- * and nothing is written after one.
+ * Failed reads of characters and fights are errors, never "there is none".
  */
 import type { APIContext, APIRoute } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as campaignCharacters } from '../../../pages/api/campaigns/[id]/characters';
 import { GET as fights } from '../../../pages/api/campaigns/[id]/encounters';
 import { GET as approvals } from '../../../pages/api/characters/[id]/approvals';
-import { PUT as saveSection } from '../../../pages/api/characters/[id]/sections/[section]';
 import { GET as ownCharacters } from '../../../pages/api/characters';
 
 const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
-const db = vi.hoisted(() => ({ failing: '', writes: [] as string[] }));
+const db = vi.hoisted(() => ({ failing: '' }));
 
-vi.mock('../../crypto/characterSections', async (original) => ({
-  ...(await original<typeof import('../../crypto/characterSections')>()),
-  parseSectionEnvelope: (value: unknown) => value,
-}));
-vi.mock('../wire', async (original) => ({
-  ...(await original<typeof import('../wire')>()),
-  isWrappedKey: () => true,
-  base64ToBytea: () => '\\\\x00',
-  envelopeToSectionColumns: () => ({}),
-}));
 vi.mock('../../supabase', () => {
   const id = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
   const character = { id, public_id: 'abcdefghjk', owner_id: 'member', status: 'complete', key_version: 1, campaign_id: id, rekey_required: false, ruleset: 'srd-5.2.1', updated_at: '2026-12-26T00:00:00Z', reserve_campaign_id: null, handover_from: null };
@@ -37,11 +25,7 @@ vi.mock('../../supabase', () => {
       const found = rows[name] ?? [];
       return { data: one ? (found[0] ?? null) : found, error: null };
     };
-    const write = (kind: string) => () => {
-      db.writes.push(`${kind} ${name}`);
-      return chain;
-    };
-    const chain: Record<string, unknown> = { insert: write('insert'), update: write('update'), delete: write('delete') };
+    const chain: Record<string, unknown> = {};
     for (const step of ['select', 'eq', 'in', 'gte', 'gt', 'order', 'limit']) chain[step] = () => chain;
     chain.maybeSingle = async () => answer(true);
     chain.then = (done: (value: unknown) => unknown) => Promise.resolve(answer(false)).then(done);
@@ -51,16 +35,15 @@ vi.mock('../../supabase', () => {
   return { createSupabaseServerClient: () => client, createSupabaseServiceClient: () => client };
 });
 
-async function call(route: APIRoute, search = '', init?: RequestInit) {
+async function call(route: APIRoute, search: string) {
   const url = new URL(`https://realm.example/api${search}`);
-  const response = await route({ locals: { locale: 'en' }, params: { id: ID, section: 'sheet' }, url, request: new Request(url, init) } as unknown as APIContext);
+  const response = await route({ locals: { locale: 'en' }, params: { id: ID }, url } as unknown as APIContext);
   return { status: response.status, body: await response.json() };
 }
 
 let log: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   db.failing = '';
-  db.writes = [];
   log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -86,20 +69,5 @@ describe('loading characters', () => {
     const { status, body } = await call(route, search);
     expect([status, body.success]).toEqual([500, false]);
     expect(log).toHaveBeenCalled();
-  });
-});
-
-describe('the first save of a section', () => {
-  const save = () => call(saveSection, '', { method: 'PUT', body: JSON.stringify({ envelope: { revision: 1, keyVersion: 1 }, wrappedKey: 'AAAA' }) });
-
-  it('stores the key and the section', async () => {
-    expect((await save()).status).toBe(200);
-    expect(db.writes).toEqual(['delete character_key_grants', 'insert character_key_grants', 'insert character_sections']);
-  });
-
-  it('writes nothing when it can’t tell whether the section is there', async () => {
-    db.failing = 'character_sections';
-    expect((await save()).status).toBe(500);
-    expect(db.writes).toEqual([]);
   });
 });

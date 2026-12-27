@@ -85,6 +85,7 @@ export interface NpcGrantWrite {
 export type NpcAction =
   | { action: 'section'; section: CharacterSectionName; envelope: SectionEnvelope; dmWrappedKey?: string; dmKeyVersion?: number }
   | { action: 'grants'; grants: NpcGrantWrite[] }
+  | { action: 'reseal'; section: CharacterSectionName; envelope: SectionEnvelope; grants: NpcGrantWrite[] }
   | { action: 'reveal'; revealed: boolean }
   | { action: 'controller'; userId: string | null; canPlay: boolean }
   | { action: 'combat'; combat: NpcCombat }
