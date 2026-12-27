@@ -97,10 +97,21 @@ describe('turning a character into an NPC', () => {
     expect(sent).toEqual([]);
   });
 
+  it('names the fights the character never joined only when there are some', async () => {
+    const { keys, record } = await setUp({ card, sheet, state });
+    const sent = stubApi();
+    await convertToNpc(record, dm, keys);
+    await convertToNpc(record, dm, keys, [{ id: FIGHT, seq: 12 }]);
+    // A server of the release before refuses a field it doesn't know
+    expect(sent[0].body).not.toHaveProperty('absent');
+    expect(sent[1].body).toHaveProperty('absent', [{ id: FIGHT, seq: 12 }]);
+  });
+
   it('reads only blockers it knows', async () => {
-    stubApi({ success: true, blockers: [{ reason: 'fight_paused', refId: FIGHT }, { reason: 'request', refId: null }] });
-    expect(await fetchNpcBlockers(CHARACTER)).toEqual([{ reason: 'fight_paused', refId: FIGHT }, { reason: 'request', refId: null }]);
-    stubApi({ success: true, blockers: [{ reason: 'mood', refId: null }] });
+    const check = { blockers: [{ reason: 'fight_paused', refId: FIGHT }, { reason: 'request', refId: null }], untracked: [FIGHT] };
+    stubApi({ success: true, ...check });
+    expect(await fetchNpcBlockers(CHARACTER)).toEqual(check);
+    stubApi({ success: true, blockers: [{ reason: 'mood', refId: null }], untracked: [] });
     await expect(fetchNpcBlockers(CHARACTER)).rejects.toThrow();
   });
 });
@@ -116,12 +127,17 @@ describe('what stands in the way', () => {
       { reason: 'trade', refId: OTHER },
       { reason: 'trade', refId: FIGHT },
       { reason: 'transfer', refId: null },
+      { reason: 'fight_unsure', refId: FIGHT },
+      { reason: 'fight_unsure', refId: null },
     ];
     const texts = npcBlockerTexts(blockers, names, t.blockers);
-    expect(texts[0]).toBe('Ash is in the paused fight "Ambush".');
+    expect(texts[0]).toBe('Ash is part of the paused fight "Ambush".');
     expect(texts[1]).toBe(t.blockers.fight_result_unknown);
     expect(texts[2]).toBe('A trade with Bram is still open.');
     expect(texts[3]).toBe(t.blockers.tradeUnknown);
+    expect(texts[5]).toContain('not certain whether Ash is part of it');
+    expect(texts[5]).toContain('"Ambush"');
+    expect(texts[6]).toContain('not certain whether Ash is part of it');
     expect(texts.join()).not.toContain('{');
   });
 
