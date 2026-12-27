@@ -1,0 +1,122 @@
+/** The stream tells its reader that the membership is gone, and never uses up the page's sign-in for it (src/pages/api/events.ts) */
+import type { APIContext } from 'astro';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChangeSignal } from '../signal';
+
+const CAMPAIGN = '01a2aa57-8822-71e2-9d4f-a23a1256e19f';
+const USER = '01a2aa57-8822-71e2-9d4f-a23a1256e1aa';
+const OTHER = '01a2aa57-8822-71e2-9d4f-a23a1256e1bb';
+
+/** What the database holds; `down`: it does not answer */
+const db = { signedInUntil: 0, readable: true, member: 'dm' as string | null, down: false, asked: [] as string[] };
+const client = (name: string) => ({
+  auth: { getUser: async () => ({ data: { user: { id: USER } } }), getSession: async () => ({ data: { session: { expires_at: db.signedInUntil / 1000 } } }), signOut: async () => ({ error: null }) },
+  from: (table: string) => {
+    db.asked.push(name);
+    const query = {
+      select: () => query,
+      eq: () => query,
+      maybeSingle: async () => {
+        if (db.down) return { data: null, error: { code: 'down' } };
+        if (table === 'campaigns') return { data: db.readable ? { id: CAMPAIGN, owner_id: OTHER } : null, error: null };
+        return { data: db.member ? { role: db.member } : null, error: null };
+      },
+    };
+    return query;
+  },
+});
+vi.mock('../../supabase', () => ({ createSupabaseServerClient: () => client('page'), createSupabaseServiceClient: () => client('service') }));
+const topics = new Map<string, (signal: ChangeSignal) => void>();
+vi.mock('../hub', () => ({
+  realtimeAvailable: () => true,
+  listen: (topic: string, listener: (signal: ChangeSignal) => void) => {
+    topics.set(topic, listener);
+    return () => void topics.delete(topic);
+  },
+}));
+
+const { GET } = await import('../../../pages/api/events');
+const { POST: signOut } = await import('../../../pages/api/auth/logout');
+
+let close = new AbortController();
+async function open() {
+  const context = { url: new URL(`http://localhost/api/events?campaign=${CAMPAIGN}`), request: { signal: close.signal } } as unknown as APIContext;
+  const response = (await GET(context)) as Response;
+  const said: string[] = [];
+  let ended = false;
+  if (response.ok) {
+    const reader = response.body!.getReader();
+    const read = async (): Promise<void> => {
+      const { done, value } = await reader.read();
+      if (done) return void (ended = true);
+      const [, event, data] = /^event: (revoked)\ndata: (.*)\n\n$/.exec(new TextDecoder().decode(value)) ?? [];
+      if (event) said.push(`${event} ${data}`);
+      return read();
+    };
+    void read().catch(() => (ended = true));
+  }
+  await vi.advanceTimersByTimeAsync(0);
+  return { response, said, ended: () => ended };
+}
+const signal = (op: ChangeSignal['op'], campaign = CAMPAIGN) => {
+  topics.get(`user:${USER}`)?.({ table: 'campaign_members', op, campaign });
+  return vi.advanceTimersByTimeAsync(0);
+};
+const REVOKED = `revoked {"campaign":"${CAMPAIGN}"}`;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  close = new AbortController();
+  Object.assign(db, { signedInUntil: Date.now() + 3_600_000, readable: true, member: 'dm', down: false, asked: [] });
+});
+afterEach(() => {
+  close.abort();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('the campaign stream and its reader', () => {
+  it('ends for someone who is no member any more', async () => {
+    const { said } = await open();
+    db.member = null;
+    await signal('DELETE');
+    expect(said).toEqual([REVOKED]);
+    expect(topics.has(`campaign:${CAMPAIGN}`)).toBe(false);
+  });
+
+  it('takes no answer of the database for an end: the browser asks again', async () => {
+    const { said, ended } = await open();
+    db.down = true;
+    await signal('DELETE');
+    expect([said.length, ended()]).toEqual([0, true]);
+    const refused = (await open()).response;
+    expect(refused.status).toBe(503);
+  });
+
+  it("asks with the page's sign-in only before it opens: that one runs out", async () => {
+    await open();
+    db.asked = [];
+    await signal('DELETE');
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(new Set(db.asked)).toEqual(new Set(['service']));
+  });
+
+  it('ends when the sign-in it was opened with runs out, so the browser asks with a new one', async () => {
+    const { ended } = await open();
+    await vi.advanceTimersByTimeAsync(3_550_000);
+    expect(ended()).toBe(false);
+    await vi.advanceTimersByTimeAsync(80_000);
+    expect(ended()).toBe(true);
+  });
+
+  it('ends when its account signs out, another account keeps its own', async () => {
+    const { ended } = await open();
+    const leave = (id: string) => signOut({ locals: { supabase: client('page'), user: { id } }, request: new Request('http://localhost/', { method: 'POST' }), redirect: () => new Response(null, { status: 302 }) } as unknown as APIContext);
+    await leave(OTHER);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended()).toBe(false);
+    await leave(USER);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended()).toBe(true);
+  });
+});

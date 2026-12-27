@@ -162,6 +162,7 @@ export const PARTS = {
       'src/lib/campaign/crownRequests.ts',
       'src/lib/campaign/crowns.ts',
       'src/lib/campaign/invites.ts',
+      'src/lib/campaign/currentRole.ts',
       'src/lib/campaign/memberRoles.ts',
       'src/lib/campaign/onlyKeys.ts',
       'src/lib/campaign/parties.ts',

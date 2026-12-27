@@ -1,0 +1,4 @@
+{
+  "parts": { "realtime": "patch", "planning": "patch", "players": "patch", "accounts": "patch" },
+  "summary": "Stay signed in while pages with a live connection are open for hours, and end those connections with signing out"
+}

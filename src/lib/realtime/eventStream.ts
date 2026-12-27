@@ -1,13 +1,14 @@
 /**
  * The one way the server opens a stream of server-sent events ([ARCH-5],
- * [SEC-15]). It ends with the request, with a ban, and when the reader falls
- * too far behind: what waits for a reader is bounded for each stream, and so
+ * [SEC-15]). It ends with the request, with a ban, when its account signs out
+ * or the sign-in it was opened with runs out, and when the reader falls too far behind: what waits for a reader is bounded for each stream, and so
  * is the number of streams of an account. The browser then connects again and
  * asks for what it missed, as after any broken connection.
  *
  * What waits is only known when the server stops taking chunks for a
  * connection that is full; scripts/stream-pressure.mjs sees to that.
  */
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { closeOldestStream, countStreams, trackStream, type StreamKind } from './openStreams';
 
 const HEARTBEAT_MS = 25_000;
@@ -35,6 +36,8 @@ export interface EventStream {
 
 interface Options {
   userId: string;
+  /** When the sign-in the stream was opened with runs out (`signInEnd`). The browser then connects again, and that request renews the sign-in or is refused */
+  signedInUntil: number;
   kind: StreamKind;
   /** The request's signal: the stream ends with its connection */
   signal: AbortSignal;
@@ -49,8 +52,14 @@ interface Options {
 /** The reader is gone or too slow. Astro logs stream errors with the address unless they are marked as known */
 const behind = () => Object.assign(new Error('The reader fell behind.'), { [Symbol.for('astro.streamErrorLogged')]: true });
 
+/** When the sign-in of this request runs out, in milliseconds. Only for a request whose user was just read; 0 without a sign-in */
+export async function signInEnd(supabase: Pick<SupabaseClient, 'auth'>): Promise<number> {
+  const { data } = await supabase.auth.getSession();
+  return (data.session?.expires_at ?? 0) * 1000;
+}
+
 /** Null when the account has too many streams of this kind open and none makes room */
-export function openEventStream({ userId, kind, signal, retryMs, start, stillAllowed }: Options): Response | null {
+export function openEventStream({ userId, signedInUntil, kind, signal, retryMs, start, stillAllowed }: Options): Response | null {
   const limits = STREAM_LIMITS[kind];
   if (countStreams(userId, kind) >= limits.streams) {
     if (limits.full === 'refuse') return null;
@@ -89,6 +98,8 @@ export function openEventStream({ userId, kind, signal, retryMs, start, stillAll
 
         const forget = trackStream(userId, end, kind);
         const heartbeat = setInterval(() => {
+          // Never renewed from here: the new sign-in could not reach the browser
+          if (Date.now() >= signedInUntil) return end();
           if (!stillAllowed) return write(': keep-alive\n\n');
           void stillAllowed().then(
             (allowed) => (allowed ? write(': keep-alive\n\n') : end()),

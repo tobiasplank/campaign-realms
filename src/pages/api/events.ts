@@ -6,7 +6,8 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { listen, realtimeAvailable } from '../../lib/realtime/hub';
-import { openEventStream } from '../../lib/realtime/eventStream';
+import { openEventStream, signInEnd } from '../../lib/realtime/eventStream';
+import { readStreamRole } from '../../lib/campaign/currentRole';
 import { isUuid } from '../../lib/validate';
 import { ownBuild } from '../../lib/realtime/signal';
 import { serverVersions } from '../../lib/versions/current';
@@ -40,18 +41,20 @@ export const GET: APIRoute = async (context) => {
   if (campaignParam !== null && !isUuid(campaignParam)) return new Response(null, { status: 400 });
 
   // RLS only returns campaigns the user owns or is a member of.
-  const canRead = async (campaignId: string) => {
-    const { data } = await supabase.from('campaigns').select('id').eq('id', campaignId).maybeSingle();
-    return data !== null;
-  };
-  if (campaignParam && !(await canRead(campaignParam))) return new Response(null, { status: 403 });
+  if (campaignParam) {
+    const { data, error } = await supabase.from('campaigns').select('id').eq('id', campaignParam).maybeSingle();
+    // No answer says nothing about the membership; the page asks again later (client.ts)
+    if (error) return new Response(null, { status: 503 });
+    if (!data) return new Response(null, { status: 403 });
+  }
 
   const response = openEventStream({
     userId: user.id,
+    signedInUntil: await signInEnd(supabase),
     kind: 'signals',
     signal: context.request.signal,
     retryMs: 5000,
-    start: ({ send }) => {
+    start: ({ send, end }) => {
       // An event of its own: pages from before it read `build` strictly
       send('client', serverVersions());
       send('build', { id: ownBuild() });
@@ -61,12 +64,13 @@ export const GET: APIRoute = async (context) => {
         send('change', signal);
         // Leaving or being removed from the watched campaign ends its stream.
         if (campaignParam && stopCampaign && signal.table === 'campaign_members' && signal.op === 'DELETE' && signal.campaign === campaignParam) {
-          void canRead(campaignParam).then((stillMember) => {
-            if (stillMember || !stopCampaign) return;
+          // Not known: the browser connects again, and is refused or not
+          void readStreamRole(campaignParam, user.id).then((role) => {
+            if (role || !stopCampaign) return;
             stopCampaign();
             stopCampaign = null;
             send('revoked', { campaign: campaignParam });
-          });
+          }, end);
         }
       });
       if (campaignParam) stopCampaign = listen(`campaign:${campaignParam}`, (signal) => send('change', signal));
