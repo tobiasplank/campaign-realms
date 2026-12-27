@@ -19,7 +19,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
-import { appendEvents, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../../lib/encounters/client';
+import { appendEvents, booksFor, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../../lib/encounters/client';
 import { fightsToBook } from '../../lib/encounters/fightsToBook';
 import { bookEncounterChanges, bookedThrough, pcHitPoints, sameHitPoints } from '../../lib/encounters/pcSync';
 import { closedFights, withoutFights } from '../../lib/encounters/markers';
@@ -89,7 +89,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
     if (!enabled || !fights) return;
     let next = latest.current;
     let booked = 0;
-    for (const fight of fightsToBook(fights)) {
+    for (const fight of fightsToBook(characterId, fights)) {
       const result = bookEncounterChanges(next, limits, fight.id, fight.loaded.events, fight.loaded.authority, characterId);
       next = result.state;
       booked += result.booked;
@@ -123,7 +123,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
   useEffect(() => {
     if (!enabled || !settled || !fights || !campaignId) return;
     for (const { loaded: fight, ...item } of fights.unbooked) {
-      if (!readsWhole(fight)) continue;
+      if (!booksFor(fight, characterId)) continue;
       if (confirmed.current.has(item.id) || bookEncounterChanges(state, limits, item.id, fight.events, fight.authority, characterId).booked > 0) continue;
       confirmed.current.add(item.id);
       confirmBooking(campaignId, item)
@@ -142,7 +142,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
     if (!enabled || failed || !loaded?.encounter || !derived || !campaignId || !identity) return;
     const encounter = loaded.encounter;
     // A report from a part of the fight would take damage as booked that nobody booked
-    if (derived.ended || !readsWhole(loaded)) return;
+    if (derived.ended || !booksFor(loaded, characterId)) return;
     const own = derived.combatants.filter((item) => item.characterId === characterId);
     const snapshot = pcHitPoints(state, limits);
     const stale = own.filter((item) => !sameHitPoints(item.pc, snapshot) || item.awaiting || item.pendingHp > 0 || item.setPending !== null);

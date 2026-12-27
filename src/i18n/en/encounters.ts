@@ -703,6 +703,8 @@ export const texts = {
       hiddenRollsHint: "DM roles may roll in secret in this fight; players see that this is on.",
       partly: {
         head: "Already running",
+        preparing: "This fight is being prepared for you",
+        soon: "This happens by itself as soon as a Dungeon Master is online. Until then the Dungeon Master runs your character.",
         title: "You see only part of this fight",
         watching: "It began before your device could read all of it. From the next fight on you see everything again.",
         text: "It began before your device could read all of it. That is why the buttons for your turn are locked here: the Dungeon Master runs your character, ends your turn and hands you its values afterwards. From the next fight on everything works as usual.",

@@ -313,8 +313,8 @@ export default function EncounterRun(props: EncounterRunProps) {
 
       {partly && (
         <Alert tone="info">
-          <strong className="block">{t.partly.title}</strong>
-          {everFought(props.loaded, props.userId) ? t.partly.text : t.partly.watching}
+          <strong className="block">{props.loaded.preparing ? t.partly.preparing : t.partly.title}</strong>
+          {props.loaded.preparing ? t.partly.soon : everFought(props.loaded, props.userId) ? t.partly.text : t.partly.watching}
         </Alert>
       )}
 

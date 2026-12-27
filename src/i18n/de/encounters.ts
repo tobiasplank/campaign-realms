@@ -705,6 +705,8 @@ export const texts: typeof english = {
       hiddenRollsHint: "DM-Rollen dürfen in diesem Kampf verdeckt würfeln; Spielende sehen, dass das eingeschaltet ist.",
       partly: {
         head: "Läuft bereits",
+        preparing: "Der Kampf wird für dich vorbereitet",
+        soon: "Das geht von selbst, sobald ein DM online ist. Bis dahin führt der DM deinen Charakter.",
         title: "Diesen Kampf siehst du nur zum Teil",
         watching: "Er hat begonnen, bevor dein Gerät alles davon lesen konnte. Beim nächsten Kampf siehst du wieder alles.",
         text: "Er hat begonnen, bevor dein Gerät alles davon lesen konnte. Deshalb sind die Knöpfe für deinen Zug hier gesperrt: Der DM führt deinen Charakter, beendet deinen Zug und übergibt dir danach seine Werte. Beim nächsten Kampf bist du wieder ganz normal dabei.",
