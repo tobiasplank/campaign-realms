@@ -1666,6 +1666,7 @@ begin
   -- The player's character is in the party of a
   insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player'), v_camp) returning id into v_hero;
   insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (pg_temp.party_of(v_a), v_hero, v_camp, 'active');
+  delete from realtime.messages where payload ->> 'campaign' = v_camp::text and topic = 'user:' || pg_temp.uid('player') and payload ->> 'table' = 'characters';
   v_seen := pg_temp.fog_view('player2', v_camp) || pg_temp.fog_view('guest', v_camp) || pg_temp.fog_view('stranger', v_camp);
   perform pg_temp.expect('a view shown at once', pg_temp.try_as('dm', format(v_head, v_a, v_camp, v_owner, 'selected')), '23514 map_view_empty');
   perform pg_temp.expect('view a', pg_temp.try_as('dm', format(v_head, v_a, v_camp, v_owner, 'gm')), 'ok');
@@ -1865,6 +1866,9 @@ begin
   insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('player'), 'player') on conflict do nothing;
   insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key)
     values (v_a, v_camp, 2, 'user', pg_temp.uid('player'), decode(repeat('00', 1200), 'hex')) on conflict do nothing;
+  perform pg_temp.expect('back in the campaign, not yet in the party', pg_temp.can('player', 'running'), 'false');
+  insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player'), v_camp) returning id into v_hero;
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (pg_temp.party_of(v_a), v_hero, v_camp, 'active');
   perform pg_temp.expect('before', pg_temp.can('player', 'running'), 'true');
   foreach v_who in array array['player', 'guest', 'stranger'] loop
     perform pg_temp.expect(v_who || ' deletes a party', pg_temp.try_as(v_who, format('delete from public.campaign_content where id = %L', pg_temp.party_of(v_a))), 'nothing');
