@@ -11,6 +11,7 @@ import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { getTranslations } from '../../i18n';
 import '../../i18n/parts/maps';
+import '../../i18n/parts/mapFigures';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { ContentRequestError, requestContentOutline } from '../../lib/campaignContent/client';
 import type { Identity } from '../../lib/crypto/identity';
@@ -31,6 +32,10 @@ import MapView, { type ShownPlace } from './MapView';
 import MeasureBar, { measured } from './MeasureBar';
 import type { PlaceSources } from './placeSources';
 import PlaceWindow from './PlaceWindow';
+import FigureLayer from './figures/FigureLayer';
+import type { Placing } from './figures/FigurePanel';
+import FiguresNote from './figures/FiguresNote';
+import { useFigures } from './figures/useFigures';
 import GridFrame from './GridFrame';
 import { useGridSettings } from './useGridSettings';
 import { drawWay, useMeasure } from './useMeasure';
@@ -38,6 +43,9 @@ import { drawWay, useMeasure } from './useMeasure';
 /** By address, so that the overview starts without them; `later` loads them before the map shows */
 export { styles };
 
+const FigureChosen = later(() => import('./figures/FigureChosen'));
+const FigurePanel = later(() => import('./figures/FigurePanel'));
+const FigureWindow = later(() => import('./figures/FigureWindow'));
 const GridPanel = later(() => import('./GridPanel'));
 const EditMapDialog = later(() => import('./EditMapDialog'));
 const FogDialog = later(() => import('./fog/FogDialog'));
@@ -71,8 +79,8 @@ interface OpenMapPageProps extends MapsAppProps {
 const LIVE_TABLES = ['campaign_content'] as const;
 type Dialog = 'edit' | 'audience' | 'fog' | 'place';
 
-export default function OpenMapPage({ access, item, items, graph, reloadGraph, reload, onOpen, onAdd, drawing, knowsDrawing, isDm, lang, records, codex, quests, shops }: OpenMapPageProps) {
-  const { maps: t } = getTranslations(lang);
+export default function OpenMapPage({ access, item, items, graph, reloadGraph, reload, onOpen, onAdd, drawing, knowsDrawing, isDm, userId, publicId, lang, records, codex, quests, shops }: OpenMapPageProps) {
+  const { maps: t, mapFigures: figureTexts } = getTranslations(lang);
   const root = useRef<HTMLDivElement>(null);
   /** World node whose window is open: marks change their id when they are shown */
   const [openNode, setOpenNode] = useState<string | null>(null);
@@ -174,11 +182,46 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
   const knownWay = useMemo(() => known && drawWay([known.from, known.to]), [known]);
   const newest = useRef(item);
   newest.current = item;
+  /** The panel of the figures is open */
+  const [listing, setListing] = useState(false);
+  const [placingFigures, setPlacingFigures] = useState<Placing | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [openFigure, setOpenFigure] = useState<string | null>(null);
+  const figures = useFigures({ lang, access, item, userId, publicId, isDm, grid: seesGrid ? grid : null, needed: listing });
+  const shownFigure = openFigure === null ? undefined : figures.tokens.find(({ key }) => key === openFigure);
+  const showFigure = (key: string) => {
+    setOpenNode(null);
+    setOpenFigure(key);
+    // On phones the panel would cover both
+    if (!window.matchMedia('(min-width: 40rem)').matches) setListing(false);
+  };
+  const closeFigure = () => {
+    const key = openFigure;
+    setOpenFigure(null);
+    if (key) root.current?.querySelector<HTMLElement>(`[data-figure="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+  };
+  const stopChoosing = () => {
+    setChoosing(false);
+    figures.chooseNone();
+  };
+  /** Only one thing at a time takes the clicks on the map */
+  const clear = () => {
+    setOpenNode(null);
+    setOpenFigure(null);
+    setPlacing(null);
+    setPlacingFigures(null);
+    setListing(false);
+    stopChoosing();
+  };
+  const putFigures = (point: Point) => {
+    if (!placingFigures) return;
+    setPlacingFigures(null);
+    figures.place(placingFigures, point);
+  };
   const openGrid = async () => {
     // Taken for an uploaded picture, a drawn map would offer what only its drawing decides
     if (!(await knowsDrawing())) return showToast(t.grid.openFailed, 'danger');
-    setOpenNode(null);
-    setPlacing(null);
+    clear();
     measure.stop();
     // Another DM may have changed the grid while this waited
     gridding.begin(newest.current);
@@ -193,7 +236,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
   const shownTo = isDm && open && !fogged ? audienceOf(open).shownTo : null;
   const whole = open && { ...item, open };
   const placeMap = openNode === null ? null : mapOfPlace(items.filter((map) => map.id !== item.id), openNode);
-  if (fogged && inFog) return <FogPage lang={lang} access={access} item={item} open={fogged} records={records} graph={graph} places={places} reload={reload} onClose={() => setInFog(false)} />;
+  if (fogged && inFog) return <FogPage userId={userId} publicId={publicId} lang={lang} access={access} item={item} open={fogged} records={records} graph={graph} places={places} reload={reload} onClose={() => setInFog(false)} />;
   return (
     // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- Escape closes what is open; everything in here has its own controls
     <div
@@ -205,7 +248,11 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
         else if (gridding.tool) gridding.dropTool();
         else if (gridding.open) gridding.close();
         else if (placing !== null) setPlacing(null);
+        else if (placingFigures) setPlacingFigures(null);
+        else if (openFigure !== null) closeFigure();
         else if (openNode !== null) closeWindow();
+        else if (choosing || figures.chosen.size > 0) stopChoosing();
+        else if (listing) setListing(false);
       }}
     >
       <MapView
@@ -214,16 +261,39 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
         scene={item.scene}
         north={item.north}
         places={places}
-        openPlace={openMark}
-        onPlace={(id) => setOpenNode(places.find((place) => place.id === id)?.nodeId ?? null)}
-        onEmpty={() => setOpenNode(null)}
-        onPoint={measure.active ? measure.add : placing === null ? undefined : put}
+        openPlace={shownFigure ? null : openMark}
+        openPoint={shownFigure}
+        onPlace={(id) => {
+          setOpenFigure(null);
+          setOpenNode(places.find((place) => place.id === id)?.nodeId ?? null);
+        }}
+        onEmpty={() => {
+          setOpenNode(null);
+          setOpenFigure(null);
+        }}
+        onPoint={measure.active ? measure.add : placing !== null ? put : placingFigures ? putFigures : undefined}
         grid={seesGrid ? grid : null}
         over={measure.over ?? knownWay}
         onZoom={setZoom}
-        onMeasure={grid && (cell || seesGrid) && !measure.active && !gridding.open ? () => (setOpenNode(null), setPlacing(null), measure.start()) : undefined}
+        onMeasure={grid && (cell || seesGrid) && !measure.active && !gridding.open ? () => (clear(), measure.start()) : undefined}
         onMap={(controls) => (
           <>
+            <FigureLayer
+              lang={lang}
+              tokens={figures.tokens}
+              size={item.scene.size}
+              grid={seesGrid ? grid : null}
+              sized={grid}
+              cell={cell}
+              bare={figures.bare}
+              controls={controls}
+              open={openFigure}
+              chosen={figures.chosen}
+              choosing={choosing}
+              onOpen={(key) => (key === openFigure ? closeFigure() : showFigure(key))}
+              onChoose={isDm ? figures.choose : undefined}
+              onMove={figures.move}
+            />
             {gridding.tool && gridding.grid && <GridFrame lang={lang} controls={controls} squares={gridding.grid.shape === 'square'} tool={gridding.tool} onChange={gridding.setTool} />}
             {last && measure.points.length > 1 && (
               <span className="realm-map-length" style={{ transform: `translate(calc(${last.x}px * var(--scale)), calc(${last.y}px * var(--scale)))` }} aria-hidden="true">
@@ -233,6 +303,25 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
           </>
         )}
         window={
+          shownFigure ? (
+            <FigureWindow
+              lang={lang}
+              token={shownFigure}
+              dm={
+                isDm
+                  ? {
+                      onSize: (size) => figures.resize(shownFigure, size),
+                      onKeep: (keep) => figures.keep([shownFigure.key], keep),
+                      onDrop: () => {
+                        setOpenFigure(null);
+                        figures.drop([shownFigure.key]);
+                      },
+                    }
+                  : undefined
+              }
+              onClose={closeFigure}
+            />
+          ) : (
           shownNode &&
           graph && (
             <PlaceWindow
@@ -260,7 +349,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
                 },
               ]}
             />
-          )
+          ))
         }
       >
         <div className="realm-map__head realm-map-panel">
@@ -278,6 +367,11 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
             ))}
             <h2 className="truncate font-serif text-base font-bold text-heading">{item.title}</h2>
           </nav>
+          {!isDm && figures.tokens.length > 0 && (
+            <Button variant="ghost" size="sm" className="shrink-0" aria-expanded={listing} aria-label={figureTexts.panel.open} title={figureTexts.panel.open} onClick={() => (setOpenFigure(null), setListing(!listing))}>
+              <Icon name="users" />
+            </Button>
+          )}
           {isDm && (
             <>
               {fogged && (
@@ -297,6 +391,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
                 busy={saving}
                 items={[
                   ...(drawing ? [{ id: 'draw', label: t.open.draw, icon: 'brush' as const, onSelect: drawing.open }] : []),
+                  { id: 'figures', label: figureTexts.title, icon: 'users' as const, onSelect: () => (clear(), measure.stop(), gridding.close(), setListing(true)) },
                   { id: 'place', label: t.open.placeAdd, icon: 'map-pin', onSelect: () => setDialog('place') },
                   ...(fogged
                     ? [{ id: 'fog', label: t.open.fogTools, icon: 'fog' as const, onSelect: () => setInFog(true) }]
@@ -313,6 +408,37 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
         </div>
         {measure.active && <MeasureBar lang={lang} cell={cell} byGrid={seesGrid} measure={measure} />}
         {gridding.open && <GridPanel lang={lang} drawn={drawing !== null} fogged={fogged !== null} zoom={zoom} settings={gridding} busy={saving} onSave={() => void saveGrid()} onClose={gridding.close} />}
+        {listing && (
+          <FigurePanel
+            lang={lang}
+            access={access}
+            isDm={isDm}
+            faces={figures.faces}
+            tokens={figures.tokens}
+            placing={placingFigures}
+            onPlace={(next) => {
+              setOpenFigure(null);
+              setPlacingFigures(next);
+            }}
+            onShow={showFigure}
+            choosing={choosing}
+            onChoosing={(next) => (next ? setChoosing(true) : stopChoosing())}
+            onClose={() => {
+              setListing(false);
+              setPlacingFigures(null);
+            }}
+          />
+        )}
+        {placingFigures && (
+          <div className="realm-map__placing realm-map-panel" role="status">
+            <p className="min-w-0 flex-1 px-2 text-sm text-fg">{placingFigures.name ? formatMessage(figureTexts.placing.one, { name: placingFigures.name }) : figureTexts.placing.several}</p>
+            <Button variant="secondary" size="sm" onClick={() => setPlacingFigures(null)}>
+              {figureTexts.placing.cancel}
+            </Button>
+          </div>
+        )}
+        {isDm && (choosing || figures.chosen.size > 0) && <FigureChosen lang={lang} figures={figures} onDone={stopChoosing} />}
+        <FiguresNote lang={lang} figures={figures} />
         {placing !== null && (
           <div className="realm-map__placing realm-map-panel" role="status">
             <p className="min-w-0 flex-1 px-2 text-sm text-fg">
@@ -334,7 +460,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
           onClose={() => setDialog(null)}
           onChosen={(nodeId) => {
             setDialog(null);
-            setOpenNode(null);
+            clear();
             setPlacing(nodeId);
           }}
         />

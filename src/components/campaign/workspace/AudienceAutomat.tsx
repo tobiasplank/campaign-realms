@@ -47,6 +47,10 @@ const LIVE_TABLES = ['campaign_party_members', 'characters', 'campaign_content',
 /** A step leaves passages with former holders, and what lies in a chest follows its party */
 const MOVING_TABLES = ['campaign_party_members', 'campaign_document_steps'] as const;
 
+/** What copies of figures depend on: themselves and the fog, and who plays, which names players know and with which keys */
+const FIGURE_TABLES = ['campaign_map_boards', 'campaign_map_fogs'] as const;
+const PEOPLE_TABLES = ['campaign_party_members', 'characters', 'campaign_npcs', 'campaign_content'] as const;
+
 /** Names in the message; more would fill the screen */
 const NAMES_MAX = 3;
 
@@ -82,6 +86,46 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
       }
     }),
   );
+  /** Figures on maps, after another wait in every browser: several DMs seldom store the same then */
+  const figuresAnew = useRef(true);
+  const [figures] = useState(() =>
+    patiently(async (keys, identity) => {
+      const anew = figuresAnew.current;
+      figuresAnew.current = false;
+      try {
+        // Its own file: most campaigns have no figures
+        if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'map_board')) return false;
+        await new Promise((resolve) => setTimeout(resolve, 400 + Math.random() * 1600));
+        const [{ followFigures }, { loadMaps }] = await Promise.all([import('../../../lib/maps/figures/follow'), import('../../../lib/maps/marksStore')]);
+        await followFigures({ campaignId, keys, identity }, async () => (await loadMaps(campaignId, keys, identity)).maps, anew);
+        return false;
+      } catch (err) {
+        figuresAnew.current ||= anew;
+        console.error('[maps] Following the figures failed:', err instanceof Error ? err.name : 'unknown');
+        return true;
+      }
+    }),
+  );
+  useDmAutomat(
+    userId,
+    campaignId,
+    FIGURE_TABLES,
+    async (keys, identity) => {
+      if (keys.keys.dm) await figures.run(keys, identity);
+    },
+    { repeat: false, throttleMs: 1500 },
+  );
+  // Every save of a sheet signals the same as a character that leaves, so these wait longer
+  useRealtime(campaignId, PEOPLE_TABLES, () => (figuresAnew.current = true), { throttleMs: 0 });
+  useDmAutomat(
+    userId,
+    campaignId,
+    PEOPLE_TABLES,
+    async (keys, identity) => {
+      if (keys.keys.dm && figuresAnew.current) await figures.run(keys, identity);
+    },
+    { repeat: false, throttleMs: 10_000 },
+  );
   const followFog = async (keys: CampaignKeys, identity: Identity) => void fogs.run(keys, identity);
   const here = useRef(true);
   useEffect(() => {
@@ -90,8 +134,9 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
       here.current = false;
       maps.stop();
       fogs.stop();
+      figures.stop();
     };
-  }, [maps, fogs]);
+  }, [maps, fogs, figures]);
   /** Runs one step that hides links; says so while it is still at it after a few seconds, and what is left at the end */
   const [hide] = useState(() =>
     hidingWatch<Where>({

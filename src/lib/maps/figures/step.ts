@@ -161,6 +161,45 @@ interface StepInput {
   dropMoves: boolean;
 }
 
+/** The players' moves on every copy of the map */
+const movesOn = (campaignId: string, open: OpenMap, sheets: readonly Sheet[], people: UnlockRecipientsResponse, rows: ReadonlyMap<string, BoardState['copies'][number]>): Promise<GroupMoves[]> =>
+  Promise.all(
+    // The copy of the whole map still lies there when a group gets the first fog
+    [...sheets, ...(sheets.some((sheet) => sheet.id === open.id) ? [] : [wholeMap(open, people)])].flatMap((sheet) => {
+      const row = rows.get(sheet.id);
+      return row ? [openMoves(campaignId, sheet, row).then((moves) => ({ sheet: sheet.id, own: sheet.own, isOpen: openTo(sheet, open), moves, ...(sheet.fog ? { shift: sheet.fog.shift } : {}) }))] : [];
+    }),
+  );
+
+export interface ReadBoard {
+  /** Zero while the map has no board */
+  revision: number;
+  /** With players' moves that nobody has taken over yet */
+  figures: readonly Figure[];
+  /** Whether any group sees a figure, wherever it stands; characters of a group show to it also in fog */
+  seen: (figure: Figure) => boolean;
+}
+
+/** The figures of a map as a DM role sees them now; stores nothing. Null when the map is gone. */
+export async function readFigures(access: FigureAccess, source: FigureSource): Promise<ReadBoard | null> {
+  const { campaignId } = access;
+  const state = await fetchBoard(campaignId, source.mapId);
+  if (!state.board) return { revision: 0, figures: [], seen: () => true };
+  const open = await source.map();
+  if (!open) return null;
+  const { revision } = state.board;
+  const board = await openBoard((await headOf(access, state.board.id, open.id)).key, { campaignId, mapId: open.id, revision }, state.board);
+  if (!board) throw new FiguresUnreadableError();
+  const fogged = open.map.payload.fog !== undefined;
+  // Most maps have neither fog nor open moves, and then the board says it all
+  if (!fogged && state.copies.every(({ moves }) => moves.length === 0)) return { revision, figures: board.figures, seen: ({ kept }) => !kept };
+  const [{ fogs }, people] = await Promise.all([source.groups(open), fetchUnlockRecipients(campaignId)]);
+  const sheets = sheetsOf(open, fogs, people);
+  const sees = sheets.filter(({ closed }) => !closed).map((sheet) => groupSees(sheet.fog, sheet.own));
+  const { figures } = takenOver(board.figures, await movesOn(campaignId, open, sheets, people, new Map(state.copies.map((row) => [row.sheet, row]))));
+  return { revision, figures, seen: (figure) => sees.some((group) => group(figure)) };
+}
+
 /** The next step, or null when everything is in line; `board` as it is then */
 async function nextStep(access: FigureAccess, { open, state, head, id, fogs, changes, stroke, dropMoves }: StepInput): Promise<{ board: Board; step: SaveFigures | null }> {
   const { campaignId } = access;
@@ -173,13 +212,7 @@ async function nextStep(access: FigureAccess, { open, state, head, id, fogs, cha
   const sheets = sheetsOf(open, fogs, people);
   const rows = new Map(state.copies.map((row) => [row.sheet, row]));
 
-  const groups: GroupMoves[] = await Promise.all(
-    // The copy of the whole map still lies there when a group gets the first fog
-    [...sheets, ...(sheets.some((sheet) => sheet.id === mapId) ? [] : [wholeMap(open, people)])].flatMap((sheet) => {
-      const row = rows.get(sheet.id);
-      return row ? [openMoves(campaignId, sheet, row).then((moves) => ({ sheet: sheet.id, own: sheet.own, isOpen: openTo(sheet, open), moves, ...(sheet.fog ? { shift: sheet.fog.shift } : {}) }))] : [];
-    }),
-  );
+  const groups = await movesOn(campaignId, open, sheets, people, rows);
   const { figures: moved, taken } = takenOver(before.figures, groups);
   let figures = moved;
   for (const change of changes) {

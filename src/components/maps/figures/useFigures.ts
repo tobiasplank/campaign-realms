@@ -1,0 +1,115 @@
+/**
+ * The figures of an open map (plan 20261227_plan_map_figures.md, step 3), the
+ * same way for DM roles and players: what shows, what is chosen, and every
+ * change with its way back.
+ */
+import { useMemo, useState } from 'react';
+import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/mapFigures';
+import type { FigureChange } from '../../../lib/maps/figures/changes';
+import { undoing } from '../../../lib/maps/figures/changes';
+import { FIGURES_MAX, type Figure } from '../../../lib/maps/figures/figure';
+import { bareCell, sourcesOfMap, sourcesOfViews } from '../../../lib/maps/figures/look';
+import { newMark } from '../../../lib/maps/figures/seal';
+import { landing, spotsAround } from '../../../lib/maps/figures/spots';
+import { boardTokens, copyTokens } from '../../../lib/maps/figures/token';
+import type { Point } from '../../../lib/maps/grid';
+import type { MapGridSettings } from '../../../lib/maps/map';
+import type { Size } from '../../../lib/srd/vocabulary';
+import { formatMessage } from '../../../lib/ui/format';
+import { showToast, showUndoToast } from '../../../lib/ui/toast';
+import type { MapItem } from '../MapsApp';
+import type { MapAccess } from '../OpenMapPage';
+import type { FigureMove, FigureToken } from './FigureLayer';
+import type { Placing } from './FigurePanel';
+import { useBoard } from './useBoard';
+import { useCopies } from './useCopies';
+import { useFaces } from './useFaces';
+
+const NO_START: Point = { x: 0, y: 0 };
+
+interface FiguresOptions {
+  lang: Locale;
+  access: MapAccess;
+  item: MapItem;
+  userId: string;
+  publicId: string;
+  isDm: boolean;
+  /** The grid the reader sees */
+  grid: MapGridSettings | null;
+  /** The panel asks for names before there is a figure */
+  needed: boolean;
+}
+
+export function useFigures({ lang, access, item, userId, publicId, isDm, grid, needed }: FiguresOptions) {
+  const t = getTranslations(lang).mapFigures;
+  const { open, views, scene } = item;
+  const { hand, version, failed: boardFailed } = useBoard(access, isDm ? open : null, () => showToast(formatMessage(t.full, { max: FIGURES_MAX }), 'warning'));
+  /** Another one only when copies are found elsewhere or opened with another key: the maps load anew with every change of content */
+  const found = open ? `${open.id} ${open.map.payload.picture.key}` : `${item.version} ${views?.map(({ first, keys }) => first + keys.length).join(' ') ?? ''}`;
+  const sources = useMemo(() => (isDm ? null : open ? sourcesOfMap(open) : views ? sourcesOfViews(views) : null), [isDm, found]); // eslint-disable-line react-hooks/exhaustive-deps -- `found` stands for map and views
+  const copies = useCopies(access.campaignId, sources);
+  const board = useMemo(() => (hand ? { figures: hand.figures(), seen: hand.loaded().seen } : null), [hand, version]); // eslint-disable-line react-hooks/exhaustive-deps -- the hand stays the same object, `version` tells of changes
+  const some = (board?.figures.length ?? 0) + copies.figures.length > 0;
+  const faces = useFaces(access, userId, publicId, needed || some);
+  const start = scene.start ?? NO_START;
+  const { figures: seen, canMove } = copies;
+  const tokens = useMemo((): FigureToken[] => (board ? boardTokens(board.figures, board.seen, faces) : copyTokens(seen, start, canMove, faces)), [board, seen, start.x, start.y, faces]); // eslint-disable-line react-hooks/exhaustive-deps -- `canMove` follows from the copies, `start` from its numbers
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const here = useMemo(() => new Set(tokens.flatMap(({ key }) => (chosen.has(key) ? [key] : []))), [tokens, chosen]);
+
+  const bare = bareCell(scene.size);
+  const within = ({ x, y }: Point): Point => ({ x: Math.min(scene.size.width, Math.max(0, x)), y: Math.min(scene.size.height, Math.max(0, y)) });
+  const nameOf = (token: FigureToken) => token.name || t.unknown;
+  /** Changes that belong together, with one way back; no text: it shows by itself */
+  const change = (changes: FigureChange[], done?: string) => {
+    if (!hand) return;
+    const before = hand.figures();
+    const back = changes.flatMap((one) => undoing(before, one, newMark));
+    hand.change(changes);
+    if (done && back.length > 0) showUndoToast(done, () => hand.change(back));
+  };
+  const told = (some: readonly FigureToken[], one: string, many: string) => (some.length === 1 ? formatMessage(one, { name: nameOf(some[0]) }) : formatMessage(many, { count: some.length }));
+
+  const moveOwn = async ({ token, to }: FigureMove, back: Point | null) => {
+    if (!token.card) return;
+    const result = await copies.move(token.card.id, { x: to.x + start.x, y: to.y + start.y });
+    if (result !== 'moved') return showToast(result === 'unseen' ? t.cantSee : t.notMoved, 'warning');
+    if (back) showUndoToast(t.done.movedOwn, () => moveOwn({ token, to: back }, null));
+  };
+
+  return {
+    tokens,
+    faces,
+    chosen: here,
+    bare,
+    /** Null for players; what is not stored yet */
+    state: hand?.state() ?? null,
+    problem: hand?.problem() ?? null,
+    retry: () => hand?.retry(),
+    discard: () => hand?.discard(),
+    failed: boardFailed || copies.failed,
+    choose: (key: string) => setChosen(new Set(here.has(key) ? [...here].filter((one) => one !== key) : [...here, key])),
+    chooseNone: () => setChosen(new Set()),
+    move: (moves: FigureMove[]) => {
+      if (isDm) change([{ do: 'move', spot: newMark(), to: moves.map(({ token, to }) => ({ id: token.key, x: to.x, y: to.y })) }], told(moves.map(({ token }) => token), t.done.moved, t.done.movedMany));
+      else for (const move of moves) void moveOwn(move, { x: move.token.x, y: move.token.y });
+    },
+    place: ({ who, name, hidden }: Placing, at: Point) => {
+      const sizes = who.map((): Size => 'medium');
+      const taken = tokens.map(({ x, y, size }) => ({ x, y, size }));
+      const spots = who.length === 1 ? [landing(grid, sizes[0], at)] : spotsAround(grid, bare, scene.size, at, sizes, taken);
+      const figures = who.map((of, index): Figure => ({ id: newMark(), of, size: sizes[index], spot: newMark(), ...within(spots[index]), ...(hidden ? { kept: true } : {}) }));
+      change([{ do: 'place', figures }], figures.length === 1 ? formatMessage(t.done.placed, { name }) : formatMessage(t.done.placedMany, { count: figures.length }));
+    },
+    resize: (token: FigureToken, size: Size) => {
+      const spot = within(landing(grid, size, token));
+      // Another size may need another spot in the grid
+      change([{ do: 'size', ids: [token.key], size }, ...(spot.x === token.x && spot.y === token.y ? [] : [{ do: 'move', spot: newMark(), to: [{ id: token.key, ...spot }] } as const])]);
+    },
+    keep: (keys: readonly string[], keep: boolean) => change([{ do: keep ? 'keep' : 'show', ids: keys }]),
+    drop: (keys: readonly string[]) => change([{ do: 'drop', ids: keys }], told(tokens.filter(({ key }) => keys.includes(key)), t.done.dropped, t.done.droppedMany)),
+  };
+}
+
+export type FiguresInHand = ReturnType<typeof useFigures>;

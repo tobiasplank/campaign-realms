@@ -13,13 +13,13 @@ const figuresOf = (campaignId: string) => `/api/campaigns/${campaignId}/map-figu
 
 const sealed = { iv: str, ciphertext: str };
 const copy = { sheet: str, key: int, revision: int, ...sealed, moves: arr(obj({ id: str, character: str, key: int, at: str, ...sealed })) };
-const parseList = looseObject({ boards: arr(obj({ id: str, map: str, revision: int })) });
+const parseList = looseObject({ boards: arr(obj({ id: str, map: str, revision: int, waiting: bool, state: str })) });
 /** `shut`: made for another fog than the one in force, players don't get it */
 const parseBoards = looseObject({ board: nullable(obj({ id: str, revision: int, ...sealed })), copies: arr(obj({ ...copy, shut: bool })) });
 const parseCopies = looseObject({ copies: arr(obj(copy)) });
 const parseMoved = looseObject({ move: str });
 
-/** Which maps have figures, for DM roles */
+/** Which maps have figures, for DM roles; `waiting` where copies are behind or a player's move is open, `state` another one when keys, picture or fog changed */
 export const fetchBoardList = async (campaignId: string) => (await fetchWire(figuresOf(campaignId), undefined, parseList, toError, { requireSuccess: true })).boards;
 /** All figures of a map with every copy and the players' moves on it, for DM roles */
 export const fetchBoard = (campaignId: string, mapId: string) => fetchWire(`${figuresOf(campaignId)}?map=${mapId}`, undefined, parseBoards, toError, { requireSuccess: true });

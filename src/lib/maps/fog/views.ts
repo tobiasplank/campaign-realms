@@ -11,7 +11,7 @@ import type { MapGridSettings, MapPayload, MapPlace } from '../map';
 import { sceneOfViews, type MapScene } from '../view/scene';
 import { fetchViews } from './client';
 import { openView } from './seal';
-import type { MapViewPayload, ViewHead } from './view';
+import type { MapViewPayload, ViewHead, ViewMask } from './view';
 
 type SeenHead = Pick<ViewHead, 'first'> & { id: string; keys: readonly string[] };
 
@@ -36,6 +36,8 @@ export interface SeenMap {
   cell: MapPayload['cell'];
   places: MapPlace[];
   scene: MapScene;
+  /** The views it is put together from, where figures and moves are found */
+  views: readonly (SeenHead & { mask: ViewMask })[];
   /** Changes with what is seen of it */
   version: string;
 }
@@ -64,7 +66,7 @@ export function seenMaps(views: readonly OpenedView[]): SeenMap[] {
     const scene = sceneOfViews(sheet, parts.map(({ id, first, keys, payload: { mask, look, files } }) => ({ id, first, keys, mask, look, files })));
     const places = new Map(parts.flatMap((part) => part.payload.places).map((place) => [place.id, place]));
     const grid = payload.grid && { ...payload.grid, originX: payload.grid.originX - scene.start.x, originY: payload.grid.originY - scene.start.y };
-    return { id: sheet, title: payload.title, north: payload.north, grid, cell: payload.cell, scene, version: parts.map(({ version }) => version).join(' '), places: [...places.values()].map((place) => ({ ...place, x: place.x - scene.start.x, y: place.y - scene.start.y })) };
+    return { id: sheet, title: payload.title, north: payload.north, grid, cell: payload.cell, scene, views: parts.map(({ id, first, keys, payload: { mask } }) => ({ id, first, keys, mask })), version: parts.map(({ version }) => version).join(' '), places: [...places.values()].map((place) => ({ ...place, x: place.x - scene.start.x, y: place.y - scene.start.y })) };
   });
 }
 

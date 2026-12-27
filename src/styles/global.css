@@ -330,6 +330,11 @@
     --realm-map-name: #f7f0dc;
     --realm-map-name-active: #f2cf73;
     --realm-map-name-rim: rgb(18 16 12 / 0.85);
+    --realm-figure-ground: rgb(20 24 28 / 0.92);
+    --realm-figure-character: #37a878;
+    --realm-figure-npc: #8fb4d9;
+    --realm-figure-marker: #d8cf96;
+    --realm-figure-unknown: #a9adb3;
 
     /* Coins (currency.ts tones): metal colors of the built-in coin icons.
        Gold follows the theme's gold; the others are metals and stay

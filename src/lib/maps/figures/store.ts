@@ -12,10 +12,13 @@ import type { Board, SeenFigure } from './figure';
 import type { PlayerMove } from './moves';
 import { openCopy, openMove, sealMove } from './seal';
 import type { GroupCopy } from './seen';
-import { storeFigures } from './step';
+import { readFigures, storeFigures, type ReadBoard } from './step';
 
 /** Stores changes of a DM role; without any it takes players' moves over and brings all copies in line */
 export const saveFigures = (access: FogAccess, open: OpenMap, changes: readonly FigureChange[]): Promise<Board> => storeFigures(access, figureSource(access, open), changes);
+
+/** All figures of a map for a DM role, with players' moves in them; null when the map is gone */
+export const loadFigures = (access: FogAccess, open: OpenMap): Promise<ReadBoard | null> => readFigures(access, figureSource(access, open));
 
 /** Where a reader finds a copy: the map itself, or a view of it */
 export interface CopySource {

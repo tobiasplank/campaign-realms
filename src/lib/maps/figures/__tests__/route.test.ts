@@ -63,7 +63,7 @@ beforeEach(() => {
   database.removal.mockReset();
   const moves = [{ move_id: MOVE, character_id: MIRA, key_number: 0, iv: bytes(12), ciphertext: bytes(272), moved_at: '2026-12-27T20:00:00Z' }];
   database.tables = {
-    campaign_content: [{ id: MAP, campaign_id: CAMPAIGN, kind: 'map' }, { id: VIEW, campaign_id: CAMPAIGN, kind: 'map_view' }],
+    campaign_content: [{ id: MAP, campaign_id: CAMPAIGN, kind: 'map', revision: 7 }, { id: VIEW, campaign_id: CAMPAIGN, kind: 'map_view', revision: 2 }],
     campaign_map_boards: [{ id: HEAD, campaign_id: CAMPAIGN, map_id: MAP, revision: 1, iv: bytes(12), ciphertext: bytes(4096) }],
     campaign_map_fogs: [{ view_id: VIEW, campaign_id: CAMPAIGN, map_id: MAP, revision: 3, figures_revision: 2 }],
     campaign_map_figures: [{ sheet_id: VIEW, campaign_id: CAMPAIGN, key_number: 0, revision: 4, iv: bytes(12), ciphertext: bytes(4096), moves }],
@@ -74,9 +74,22 @@ const COPY = { sheet: VIEW, key: 0, revision: 4, ...BIG, moves: [{ id: MOVE, cha
 
 describe('route of the figures', () => {
   it('gives DM roles the board with every copy, and says which are shut', async () => {
-    expect((await ask(GET)).body).toEqual({ success: true, boards: [{ id: HEAD, map: MAP, revision: 1 }] });
+    expect((await ask(GET)).body).toEqual({ success: true, boards: [{ id: HEAD, map: MAP, revision: 1, waiting: true, state: '7.2.3' }] });
     expect((await ask(GET, { query: `?map=${MAP}` })).body).toEqual({ success: true, board: { id: HEAD, revision: 1, ...BIG }, copies: [{ ...COPY, shut: true }] });
     expect((await ask(GET, { query: `?map=${id(9)}` })).body).toEqual({ success: true, board: null, copies: [] });
+  });
+
+  it('tells DM roles which map waits for a save: an open move, or a copy behind the fog', async () => {
+    const waiting = async () => (await ask(GET)).body;
+    const board = (more: object) => ({ success: true, boards: [{ id: HEAD, map: MAP, revision: 1, ...more }] });
+    database.tables.campaign_map_fogs[0].figures_revision = 3;
+    expect(await waiting()).toEqual(board({ waiting: false, state: '7.2' }));
+    database.tables.campaign_map_moves = [{ sheet_id: VIEW, campaign_id: CAMPAIGN }];
+    expect(await waiting()).toEqual(board({ waiting: true, state: '7.2' }));
+    // A group that sees no figure has no copy, and nothing waits for that
+    database.tables.campaign_map_moves = database.tables.campaign_map_figures = [];
+    database.tables.campaign_map_fogs = [{ view_id: VIEW, campaign_id: CAMPAIGN, map_id: MAP, revision: 3, figures_revision: null }];
+    expect(await waiting()).toEqual(board({ waiting: false, state: '7.2.3' }));
   });
 
   it('gives players copies alone, without a word of the fog behind them', async () => {

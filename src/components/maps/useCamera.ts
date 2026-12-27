@@ -172,9 +172,14 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     let drawing: number | null = null;
     let space = false;
     const onPanel = (event: Event) => event.target instanceof Element && event.target.closest('[data-map-panel]') !== null;
+    /** Figures are dragged themselves: always with the mouse, with a finger only once they are chosen */
+    const onHeld = (event: PointerEvent) => {
+      const hold = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-map-hold]')?.dataset.mapHold : undefined;
+      return hold !== undefined && (hold === 'all' || event.pointerType !== 'touch');
+    };
     const down = (event: PointerEvent) => {
       const middle = event.button === 1 && tool !== undefined;
-      if ((event.button !== 0 && !middle) || onPanel(event)) return;
+      if ((event.button !== 0 && !middle) || onPanel(event) || (!middle && onHeld(event))) return;
       // The middle button would scroll the page
       if (middle) event.preventDefault();
       if (glide) change(() => view, false);

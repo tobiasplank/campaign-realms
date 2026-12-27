@@ -427,3 +427,311 @@
   font-size: 1rem;
   color: var(--realm-text-primary);
 }
+
+/*
+ * Figures (plan 20261227_plan_map_figures.md): `--x`, `--y` and `--w` count in
+ * pixels of the map. They glide by these numbers and not by `transform`, or
+ * they would lag behind the map while it is zoomed.
+ */
+@property --x {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --y {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.realm-figure,
+.realm-figure-from,
+.realm-figure-way,
+.realm-figure-length {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(calc(var(--x) * var(--scale) * 1px), calc(var(--y) * var(--scale) * 1px)) translate(-50%, -50%);
+}
+
+.realm-figure {
+  --ring: var(--realm-figure-unknown);
+  width: calc(var(--w) * var(--scale) * 1px);
+  min-width: 0.5rem;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  container-type: size;
+  cursor: pointer;
+  transition: --x 380ms ease-out, --y 380ms ease-out;
+}
+
+.realm-figure[data-kind='character'] {
+  --ring: var(--realm-figure-character);
+}
+
+.realm-figure[data-kind='npc'] {
+  --ring: var(--realm-figure-npc);
+}
+
+.realm-figure[data-kind='marker'] {
+  --ring: var(--realm-figure-marker);
+}
+
+.realm-figure[data-own] {
+  --ring: var(--realm-map-name-active);
+}
+
+.realm-figure[data-map-hold] {
+  cursor: grab;
+}
+
+.realm-figure[data-going] {
+  z-index: 2;
+  cursor: grabbing;
+  transition-duration: 90ms;
+}
+
+/* What a finger hits, however small the picture is */
+.realm-figure::before {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc(50% - 0.75rem));
+  border-radius: 50%;
+}
+
+.realm-figure-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--realm-figure-ground);
+  color: var(--realm-map-name);
+}
+
+.realm-figure-face__icon {
+  width: 60%;
+  height: 60%;
+}
+
+.realm-figure > .realm-figure-face {
+  inset: 4%;
+  box-shadow: 0 0 0 max(2px, 5cqw) var(--ring), 0 0 0 calc(max(2px, 5cqw) + 1.5px) var(--realm-map-name-rim);
+}
+
+.realm-figure[data-pale] > .realm-figure-face {
+  opacity: 0.6;
+  box-shadow: 0 0 0 1.5px var(--realm-map-name-rim);
+  outline: max(2px, 5cqw) dashed var(--ring);
+}
+
+.realm-figure:is(:hover, :focus-visible, [aria-expanded='true'], [aria-pressed='true']) {
+  z-index: 1;
+}
+
+.realm-figure:focus {
+  outline: none;
+}
+
+.realm-figure:is(:focus-visible, [aria-expanded='true'], [data-chosen])::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * max(5px, 12cqw));
+  border: 3px solid var(--realm-map-name-active);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--realm-map-name-rim);
+  pointer-events: none;
+}
+
+.realm-figure__name {
+  position: absolute;
+  top: calc(100% + max(4px, 9cqw));
+  left: 50%;
+  max-width: 10rem;
+  padding: 0.0625rem 0.4375rem;
+  overflow: hidden;
+  transform: translateX(-50%);
+  border-radius: 0.375rem;
+  background: var(--realm-figure-ground);
+  color: var(--realm-map-name);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.realm-figure__kept,
+.realm-figure__chosen {
+  position: absolute;
+  top: -18%;
+  right: -18%;
+  box-sizing: border-box;
+  width: clamp(1rem, 45cqw, 1.625rem);
+  height: clamp(1rem, 45cqw, 1.625rem);
+  padding: 0.1875rem;
+  border-radius: 50%;
+  background: var(--realm-figure-ground);
+  color: var(--realm-map-name);
+}
+
+.realm-figure__chosen {
+  right: auto;
+  left: -18%;
+  color: var(--realm-map-name-active);
+}
+
+/* Small figures show their name when somebody points at them */
+@container (max-width: 1.625rem) {
+  .realm-figure:not(:hover, :focus-visible, [aria-expanded='true'], [data-going]) > .realm-figure__name {
+    clip-path: inset(50%);
+  }
+}
+
+/* And very small ones are a dot in the color of their kind */
+@container (max-width: 0.875rem) {
+  .realm-figure > .realm-figure-face {
+    background: var(--ring);
+  }
+
+  .realm-figure-face > *,
+  .realm-figure__kept {
+    display: none;
+  }
+}
+
+.realm-map[data-placing] .realm-figure,
+.realm-figures[data-still] .realm-figure {
+  pointer-events: none;
+}
+
+/* Where a figure came from, and the way it goes */
+.realm-figure-from {
+  width: calc(var(--w) * var(--scale) * 1px);
+  aspect-ratio: 1;
+  border: 2px dashed var(--realm-map-name-active);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.realm-figure-way {
+  width: calc(var(--w) * var(--scale) * 1px);
+  border-top: 4px dashed var(--realm-map-name-active);
+  transform: translate(calc(var(--x) * var(--scale) * 1px), calc(var(--y) * var(--scale) * 1px)) rotate(var(--turn));
+  transform-origin: 0 0;
+  filter: drop-shadow(0 0 1px var(--realm-map-name-rim));
+  pointer-events: none;
+}
+
+.realm-figure-length {
+  z-index: 3;
+  width: calc(var(--w) * var(--scale) * 1px);
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.realm-figure-length > span {
+  position: absolute;
+  bottom: calc(100% + 0.75rem);
+  left: 50%;
+  padding: 0.125rem 0.625rem;
+  transform: translateX(-50%);
+  border-radius: 0.5rem;
+  background: var(--realm-figure-ground);
+  color: var(--realm-map-name);
+  font-size: 1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.realm-figure-panel {
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  align-items: stretch;
+  gap: 0.875rem;
+  width: 20rem;
+  max-height: calc(100% - 6rem - var(--realm-bottom-inset));
+  padding: 0.75rem 1rem 1rem;
+  overflow-y: auto;
+}
+
+.realm-map:has(.realm-figure-panel) .realm-map__compass {
+  display: none;
+}
+
+.realm-figure-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-figure-row:hover {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-figure-row:focus-visible {
+  outline: 3px solid var(--realm-border-accent-strong);
+}
+
+.realm-figure-row[aria-pressed='true'] {
+  border-color: var(--realm-border-accent-strong);
+  background: var(--realm-border-accent-glow);
+}
+
+.realm-figure-row__face,
+.realm-figure-window__face {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.realm-figure-window__face {
+  width: 3.75rem;
+  height: 3.75rem;
+}
+
+.realm-figure-window {
+  display: grid;
+  gap: 0.875rem;
+  padding: 1rem;
+}
+
+.realm-figures__bar {
+  flex-wrap: wrap;
+  bottom: calc(1rem + var(--realm-bottom-inset));
+  left: 50%;
+  gap: 0.5rem;
+  max-width: calc(100% - 2rem);
+  padding: 0.5rem 0.75rem;
+  transform: translateX(-50%);
+}
+
+@media (max-width: 39.99rem) {
+  /* At the bottom, so that the map stays in sight above it */
+  .realm-figure-panel {
+    top: auto;
+    right: 0.75rem;
+    bottom: calc(0.75rem + var(--realm-bottom-inset));
+    left: 0.75rem;
+    width: auto;
+    max-height: 48dvh;
+  }
+
+  .realm-map:has(:is(.realm-figure-panel, .realm-figures__bar)) .realm-map__zoom {
+    display: none;
+  }
+}

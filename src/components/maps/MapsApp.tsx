@@ -18,7 +18,7 @@ import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { MapGridSettings, MapPayload } from '../../lib/maps/map';
 import { loadMaps, marksOf, type OpenMap } from '../../lib/maps/marksStore';
-import { loadSeenMaps } from '../../lib/maps/fog/views';
+import { loadSeenMaps, type SeenMap } from '../../lib/maps/fog/views';
 import { isMapGone, keepScenes, type ListedMap } from '../../lib/maps/overview';
 import { sceneOfMap, type MapScene } from '../../lib/maps/view/scene';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -41,6 +41,8 @@ export interface MapsAppProps {
   lang: Locale;
   userId: string;
   campaignId: string;
+  /** In addresses */
+  publicId: string;
   isDm: boolean;
   /** Characters a map can be shown to (DM roles) */
   records: CampaignCharacterRecord[];
@@ -55,6 +57,8 @@ export interface MapItem extends ListedMap {
   /** Null for players who see a part of a map with fog; `id` then stands for what they see, not for the map's row */
   open: OpenMap | null;
   scene: MapScene;
+  /** What a map with fog is put together from, for players */
+  views: SeenMap['views'] | null;
   /** Changes with the picture */
   version: string;
   north: number;
@@ -68,7 +72,7 @@ export type WholeMapItem = MapItem & { open: OpenMap };
 
 const wholeItem = (open: OpenMap): MapItem => {
   const { title, folder, picture, north, grid, cell } = open.map.payload;
-  return { id: open.id, title, folder, marks: marksOf(open), open, scene: sceneOfMap(picture), version: picture.key, north, grid, cell };
+  return { id: open.id, title, folder, marks: marksOf(open), open, scene: sceneOfMap(picture), views: null, version: picture.key, north, grid, cell };
 };
 
 /** Whoever leaves a party loses its views at once, before any key changes */

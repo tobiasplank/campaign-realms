@@ -2,7 +2,10 @@
  * Figures on maps (plan 20261227_plan_map_figures.md, section 5). The head of
  * a board is ordinary content of kind `map_board`.
  *
- * GET               { boards: [{ id, map, revision }] } of all maps, DM roles
+ * GET               { boards: [{ id, map, revision, waiting, state }] } of all maps, DM
+ *                   roles; `waiting`: players' moves nobody has taken over
+ *                   yet, or a copy made for another fog than the one in force;
+ *                   `state`: another one when keys, picture or fog changed
  * GET ?map=<id>     { board, copies } of one map, DM roles: `board` null while
  *                   it has no figures, `copies` with the players' moves on them
  * GET ?sheets=<a,b> { copies } the caller may read, maps without fog and views
@@ -61,7 +64,28 @@ export const GET: APIRoute = async (context) => {
   }
   if (mapId === null) {
     const rows = await allPages('map-figures', (from, to) => supabase.from('campaign_map_boards').select('id, map_id, revision').eq('campaign_id', campaignId).order('id').range(from, to));
-    return rows ? json({ success: true, boards: rows.map(({ id, map_id, revision }) => ({ id, map: map_id, revision })) }) : contentError('loadFailed', 500, locale);
+    if (!rows) return contentError('loadFailed', 500, locale);
+    if (rows.length === 0) return json({ success: true, boards: [] });
+    const [moves, fogs, copies, contents] = await Promise.all([
+      allPages('map-figures', (from, to) => supabase.from('campaign_map_moves').select('sheet_id').eq('campaign_id', campaignId).order('move_id').range(from, to)),
+      allPages('map-figures', (from, to) => supabase.from('campaign_map_fogs').select('view_id, map_id, revision, figures_revision').eq('campaign_id', campaignId).order('view_id').range(from, to)),
+      allPages('map-figures', (from, to) => supabase.from('campaign_map_figures').select('sheet_id').eq('campaign_id', campaignId).order('sheet_id').range(from, to)),
+      allPages('map-figures', (from, to) => supabase.from('campaign_content').select('id, revision').eq('campaign_id', campaignId).in('kind', ['map', 'map_view']).order('id').range(from, to)),
+    ]);
+    if (!moves || !fogs || !copies || !contents) return contentError('loadFailed', 500, locale);
+    const [moved, copied, changes] = [new Set(moves.map(({ sheet_id }) => sheet_id)), new Set(copies.map(({ sheet_id }) => sheet_id)), new Map(contents.map(({ id, revision }) => [id, revision]))];
+    return json({
+      success: true,
+      boards: rows.map(({ id, map_id, revision }) => {
+        const own = fogs.filter((fog) => fog.map_id === map_id);
+        // Where a group sees no figure there is no copy, which is as it should be
+        const behind = own.filter((fog) => fog.revision !== fog.figures_revision);
+        const waiting = moved.has(map_id) || own.some(({ view_id }) => moved.has(view_id)) || behind.some(({ view_id }) => copied.has(view_id));
+        // A new picture or key of the map or a view, and fog that was stored without looking at the figures
+        const state = [changes.get(map_id) ?? 0, ...own.map(({ view_id }) => changes.get(view_id) ?? 0), ...behind.map(({ revision: fog }) => fog)].join('.');
+        return { id, map: map_id, revision, waiting, state };
+      }),
+    });
   }
   // The board first: whatever changes after it brings another one, and the save finds out
   const { data: board, error } = await supabase.from('campaign_map_boards').select('id, revision, iv, ciphertext').eq('campaign_id', campaignId).eq('map_id', mapId).maybeSingle();
