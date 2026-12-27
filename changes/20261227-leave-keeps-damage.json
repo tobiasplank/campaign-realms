@@ -1,0 +1,7 @@
+{
+  "parts": { "encounters": "major" },
+  "summary": "Book what happened to a player character into its sheet also when it is taken out of the fight before the player's device has done so",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read that a character was taken out of a fight and would keep it in"
+}

@@ -14,13 +14,16 @@
  * When another device stored first, the server refuses the save. With
  * `rebase` the changes made here go on top of what the other device stored
  * (src/lib/play/rebase.ts); where that can't be told, the page stops storing
- * and says so (`onConflict`), because only loading it again helps.
+ * and says so (`onConflict`), because only loading it again helps. A page
+ * the member comes back to asks for the newest state the same way
+ * (`whenBack.ts`), so it does not show what is long past.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CharacterApiError, newSectionHandle, type SectionHandle } from '../../lib/characters/client';
 import type { CaughtUp, LocalChanges } from '../../lib/play/rebase';
 import { normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { isInt, isObject } from '../../lib/validate';
+import { whenBack, type Watch } from './whenBack';
 
 const SAVE_DELAY_MS = 1200;
 /**
@@ -34,10 +37,18 @@ const CONFLICT_TRIES = 3;
 
 export interface PlayStateStore<T = CharacterPlayState> {
   state: T;
-  /** `repeated`: a change another device of the member may make as well (what a DM role sent) */
-  update: (next: T, repeated?: boolean) => void;
+  /**
+   * Whoever waited for something since the state was shown passes a function: it gets the state as it is now, which
+   * another device may have changed meanwhile. `repeated`: a change another device of the member may make as well
+   * (what a DM role sent). `back`: takes an earlier change back, so damage that returns is no new hit
+   */
+  update: (next: Change<T>, repeated?: boolean, back?: boolean) => void;
+  /** What this page last took over from another device or put back as it was, and when it last took over a state */
+  taken: { readonly current: Taken<T> };
   /** This page stores the play state; others in the browser follow it (S2). Automatic bookings run only here */
   leader: boolean;
+  /** Changes made here are not stored any more (or can't be): only loading the page helps */
+  stopped: boolean;
   /** A save request is running (and has taken a noticeable time) */
   saving: boolean;
   /** Every change so far is stored: what waits for that (confirming a fight) may go on */
@@ -46,6 +57,14 @@ export interface PlayStateStore<T = CharacterPlayState> {
   failed: boolean;
   /** Key of the stored section, also when this page (or another one of the browser) stored it for the first time; null while there is none */
   sectionKey: SectionKey | null;
+}
+
+/** A new state, or how it comes from the one that holds now; the same one back changes nothing */
+export type Change<T = CharacterPlayState> = T | ((now: T) => T);
+
+export interface Taken<T = CharacterPlayState> {
+  state: T | null;
+  at: number;
 }
 
 export type SectionKey = Pick<SectionHandle, 'key' | 'keyVersion'>;
@@ -63,13 +82,16 @@ const isRefusal = (err: unknown): err is CharacterApiError => err instanceof Cha
 
 /** Messages between pages of one browser; a page reads them only through `parseMessage` */
 type ChannelMessage<T> =
-  | { type: 'state'; value: T; repeated?: boolean }
+  /** `own`: the member changed something here that is not stored; `taken`: it comes from another device or takes a change back, so it is no new hit */
+  | { type: 'state'; value: T; repeated?: boolean; own?: boolean; taken?: boolean }
   /** `open`: a change after it still waits to be stored */
   | { type: 'saved'; handle: SectionHandle; value?: T; open?: boolean }
   /** A save starts; its answer may never come */
   | { type: 'saving'; value: T }
   | { type: 'hello' }
-  | { type: 'conflict' };
+  /** The member came back to a page that does not store: the one that does looks for the newest state */
+  | { type: 'look' }
+  | { type: 'conflict'; own: boolean };
 
 function parseHandle(value: unknown): SectionHandle | null {
   if (!isObject(value) || !(value.key instanceof Uint8Array) || !isInt(value.keyVersion, 1, 1_000_000) || !isInt(value.revision, 0, Number.MAX_SAFE_INTEGER)) return null;
@@ -78,7 +100,8 @@ function parseHandle(value: unknown): SectionHandle | null {
 
 function parseMessage<T>(value: unknown, parse: (value: unknown) => T | null): ChannelMessage<T> | null {
   if (!isObject(value)) return null;
-  if (value.type === 'hello' || value.type === 'conflict') return { type: value.type };
+  if (value.type === 'hello' || value.type === 'look') return { type: value.type };
+  if (value.type === 'conflict') return { type: 'conflict', own: value.own !== false };
   if (value.type === 'saved') {
     const handle = parseHandle(value.handle);
     const stored = parse(value.value);
@@ -87,7 +110,7 @@ function parseMessage<T>(value: unknown, parse: (value: unknown) => T | null): C
   if (value.type === 'state' || value.type === 'saving') {
     const state = parse(value.value);
     if (state === null) return null;
-    return value.type === 'saving' ? { type: 'saving', value: state } : { type: 'state', value: state, repeated: value.repeated === true };
+    return value.type === 'saving' ? { type: 'saving', value: state } : { type: 'state', value: state, repeated: value.repeated === true, own: value.own !== false, taken: value.taken === true };
   }
   return null;
 }
@@ -131,14 +154,15 @@ export function usePlayState<T = CharacterPlayState>({
   parse?: (value: unknown) => T | null;
   /** Without it every save another device was faster with is a conflict */
   rebase?: PlayStateRebase<T>;
-  /** Nothing is stored here any more; also called for every change after that */
-  onConflict?: () => void;
+  /** Nothing is stored here any more; also called for every change after that. `own`: something the member changed here is lost */
+  onConflict?: (own: boolean) => void;
 }): PlayStateStore<T> {
   const [state, setState] = useState(initial);
   const shared = !!channel && !!parse && sharing();
   const [leader, setLeader] = useState(!shared);
   const leading = useRef(!shared);
   const latest = useRef(initial);
+  const taken = useRef<Taken<T>>({ state: null, at: 0 });
   /** A change no page has stored yet (the next leader stores it) */
   const dirty = useRef(false);
   const bus = useRef<BroadcastChannel | null>(null);
@@ -159,17 +183,22 @@ export function usePlayState<T = CharacterPlayState>({
   const unsure = useRef<T[]>([]);
   /** Some of the changes since then may be made by another device as well */
   const repeats = useRef(false);
+  /** Some of them the member made; what a DM role sent waits on the server until it is stored */
+  const own = useRef(false);
   const rebaseRef = useRef(rebase);
   rebaseRef.current = rebase;
   const conflictRef = useRef(onConflict);
   conflictRef.current = onConflict;
   const conflict = useRef(false);
+  const [stopped, setStopped] = useState(false);
   /** Leaves the browser's other pages of the section */
   const leave = useRef<(() => void) | null>(null);
   /** The view is gone, but its save is still under way: the others wait for it */
   const leaving = useRef<(() => void) | null>(null);
   const pending = useRef<T | null>(null);
   const running = useRef(false);
+  /** Asking for the newest state; saves wait for the answer */
+  const looking = useRef(false);
   const timer = useRef<number | null>(null);
   const lastSave = useRef(0);
 
@@ -184,17 +213,19 @@ export function usePlayState<T = CharacterPlayState>({
     pending.current = null;
     leading.current = false;
     setLeader(false);
-    if (tell) bus.current?.postMessage({ type: 'conflict' } satisfies ChannelMessage<T>);
+    setStopped(true);
+    if (tell) bus.current?.postMessage({ type: 'conflict', own: own.current } satisfies ChannelMessage<T>);
     leave.current?.();
-    conflictRef.current?.();
+    conflictRef.current?.(own.current);
   }, []);
 
   /**
    * Another device stored first: what was changed here goes on top of it.
    * Returns false when the refusal had another reason and the next change may
-   * try again.
+   * try again. `quiet`: nothing was refused, so an answer that does not fit is
+   * left to the next save.
    */
-  const catchUp = useCallback(async (): Promise<boolean> => {
+  const catchUp = useCallback(async (quiet = false): Promise<boolean> => {
     if (!rebaseRef.current) {
       stop(true);
       return false;
@@ -202,7 +233,7 @@ export function usePlayState<T = CharacterPlayState>({
     const caught = await rebaseRef.current({ base: base.current, unsure: unsure.current, repeated: () => repeats.current, handle: handle.current, mine: () => latest.current, normalize: normalizedRef.current });
     if (caught === 'current') return false;
     if (!caught) {
-      stop(true);
+      if (!quiet) stop(true);
       return false;
     }
     const { value, theirs, stored } = caught;
@@ -210,12 +241,13 @@ export function usePlayState<T = CharacterPlayState>({
     base.current = theirs;
     unsure.current = [];
     // Until it is stored, another device may still store the same change of a DM role
-    if (stored) repeats.current = false;
+    if (stored) repeats.current = own.current = false;
     latest.current = value;
+    taken.current = { state: value, at: Date.now() };
     setState(value);
-    // The other pages measure from here, too: one of them may have to store what is left
-    bus.current?.postMessage({ type: 'saved', handle: caught.handle, value: theirs, open: !stored } satisfies ChannelMessage<T>);
-    bus.current?.postMessage({ type: 'state', value } satisfies ChannelMessage<T>);
+    // The other pages measure from here, too: one of them may have to store what is left. A state counts as not stored until `saved` follows
+    const [saved, now] = [{ type: 'saved', handle: caught.handle, value: theirs, open: !stored }, { type: 'state', value, own: own.current, taken: true }] satisfies ChannelMessage<T>[];
+    for (const message of stored ? [now, saved] : [saved, now]) bus.current?.postMessage(message);
     pending.current = stored ? null : value;
     if (stored) {
       dirty.current = false;
@@ -230,15 +262,16 @@ export function usePlayState<T = CharacterPlayState>({
 
   const flush = useCallback(async () => {
     timer.current = null;
-    if (running.current || !pending.current) return;
+    if (running.current || looking.current || !pending.current) return;
     running.current = true;
     let conflicts = 0;
     while (pending.current) {
-      const value = pending.current;
-      pending.current = null;
-      // One save per section and second on the server
+      // One save per section and second on the server; what changes until then goes along
       const wait = lastSave.current + 1100 - Date.now();
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      const value = pending.current;
+      if (!value) break;
+      pending.current = null;
       const show = window.setTimeout(() => setSaving(true), SHOW_SAVING_AFTER_MS);
       bus.current?.postMessage({ type: 'saving', value } satisfies ChannelMessage<T>);
       try {
@@ -246,7 +279,7 @@ export function usePlayState<T = CharacterPlayState>({
         base.current = value;
         unsure.current = [];
         conflicts = 0;
-        if (!pending.current) repeats.current = false;
+        if (!pending.current) repeats.current = own.current = false;
         lastSave.current = Date.now();
         if (!pending.current) {
           dirty.current = false;
@@ -293,22 +326,66 @@ export function usePlayState<T = CharacterPlayState>({
   );
 
   const update = useCallback(
-    (next: T, repeated = false) => {
+    (next: Change<T>, repeated = false, back = false) => {
       // Shown but not stored would be a promise nobody keeps
       if (conflict.current) {
-        conflictRef.current?.();
+        conflictRef.current?.(own.current || !repeated);
         return;
       }
-      const value = normalized(next);
+      const changed = typeof next === 'function' ? (next as (now: T) => T)(latest.current) : next;
+      if (typeof next === 'function' && changed === latest.current) return;
+      const value = normalized(changed);
       latest.current = value;
+      if (back) taken.current = { ...taken.current, state: value };
       setState(value);
       if (repeated) repeats.current = true;
+      else own.current = true;
       if (!enabled) return;
-      bus.current?.postMessage({ type: 'state', value, repeated } satisfies ChannelMessage<T>);
+      bus.current?.postMessage({ type: 'state', value, repeated, own: !repeated, taken: back } satisfies ChannelMessage<T>);
       schedule(value);
     },
     [enabled, normalized, schedule],
   );
+
+  /** The member is back: whether another device stored meanwhile. False when the server was not reached */
+  const look = useRef<() => Promise<boolean>>(async () => true);
+  look.current = async () => {
+    if (!enabled || conflict.current || !rebaseRef.current || running.current || looking.current || handle.current.revision === 0) return true;
+    if (!leading.current) {
+      bus.current?.postMessage({ type: 'look' } satisfies ChannelMessage<T>);
+      return true;
+    }
+    // Saving what is left brings both together
+    if (dirty.current) {
+      schedule(latest.current);
+      return true;
+    }
+    looking.current = true;
+    try {
+      await catchUp(true);
+      return true;
+    } catch (err) {
+      console.error('[play] Looking for a newer play state failed:', err);
+      return false;
+    } finally {
+      looking.current = false;
+      if (pending.current && here.current) void flush();
+    }
+  };
+  const here = useRef(true);
+  const watch = useRef<Watch | null>(null);
+  const follows = !!rebase;
+  useEffect(() => {
+    if (!follows) return;
+    here.current = true;
+    const watching = whenBack(() => look.current());
+    watch.current = watching;
+    return () => {
+      here.current = false;
+      watch.current = null;
+      watching.end();
+    };
+  }, [follows]);
 
   // Pages of the same play state follow each other; one of them stores (S2)
   const scheduleRef = useRef(schedule);
@@ -327,7 +404,7 @@ export function usePlayState<T = CharacterPlayState>({
       if (message.type === 'hello') {
         // The leader tells a new page where things stand
         if (leading.current) {
-          const now = { type: 'state', value: latest.current, repeated: repeats.current } satisfies ChannelMessage<T>;
+          const now = { type: 'state', value: latest.current, repeated: repeats.current, own: own.current } satisfies ChannelMessage<T>;
           if (!dirty.current) channelBus.postMessage(now);
           channelBus.postMessage({ type: 'saved', handle: handle.current, value: base.current, open: dirty.current } satisfies ChannelMessage<T>);
           for (const value of unsure.current) channelBus.postMessage({ type: 'saving', value } satisfies ChannelMessage<T>);
@@ -335,18 +412,25 @@ export function usePlayState<T = CharacterPlayState>({
         }
         return;
       }
+      if (message.type === 'look') {
+        if (leading.current) watch.current?.ask();
+        return;
+      }
       if (message.type === 'conflict') {
+        // A change made here may have crossed the message
+        if (message.own) own.current = true;
         stop(false);
         return;
       }
       if (message.type === 'saved') {
         // State and revision go together: with a newer revision of its own, this page would store an older state over it
-        if (!leading.current || message.handle.revision > handle.current.revision) takeHandle(message.handle);
+        // Before the first save there is no key to share: the one that is stored counts
+        if (message.handle.revision > (leading.current ? handle.current.revision : 0)) takeHandle(message.handle);
         if (!leading.current) {
           base.current = message.value ?? latest.current;
           unsure.current = [];
           if (message.open) return;
-          repeats.current = false;
+          repeats.current = own.current = false;
           dirty.current = false;
           setSettled(true);
         }
@@ -357,8 +441,10 @@ export function usePlayState<T = CharacterPlayState>({
         return;
       }
       if (message.repeated) repeats.current = true;
+      if (message.own) own.current = true;
       const value = normalizedRef.current(message.value);
       latest.current = value;
+      if (message.taken) taken.current = { ...taken.current, state: value };
       setState(value);
       scheduleRef.current(value);
     };
@@ -403,5 +489,5 @@ export function usePlayState<T = CharacterPlayState>({
     };
   }, []);
 
-  return { state, update, leader, saving, settled, failed, sectionKey };
+  return { state, update, taken, leader, stopped: stopped || !enabled, saving, settled, failed, sectionKey };
 }

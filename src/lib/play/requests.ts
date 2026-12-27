@@ -12,7 +12,7 @@
 import { hasOnly, isInt, isObject, isOneOf, isUuid } from '../validate';
 import { decryptAesGcm, encryptJson, encryptPadded } from '../crypto/aes';
 import { fetchWire } from '../api/client';
-import { arr, int, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
+import { arr, int, looseObject, obj, oneOf, record, str, type Parser } from '../api/wire';
 import { bytesToUtf8, utf8ToBytes } from '../crypto/encoding';
 import { unpadPlaintext } from '../crypto/padding';
 import type { HandedOver } from '../encounters/handedEffects';
@@ -227,8 +227,11 @@ export async function openPlayRequest(key: Uint8Array, characterId: string, keyV
 // API
 // ---------------------------------------------------------------------------
 
+/** The server answered and took nothing; after any other failure it may have */
+export class RequestRefused extends Error {}
+
 const call = <T>(url: string, init: RequestInit | undefined, parser: Parser<T>): Promise<T> =>
-  fetchWire(url, init, parser, (status, message) => new Error(message ?? `HTTP ${status}`), { requireSuccess: true });
+  fetchWire(url, init, parser, (status, message) => new (status >= 400 && status < 500 ? RequestRefused : Error)(message ?? `HTTP ${status}`), { requireSuccess: true });
 
 const storedRequestWire: Parser<StoredPlayRequest> = obj({
   id: str,
@@ -245,22 +248,40 @@ export async function fetchPlayRequests(characterId: string): Promise<StoredPlay
   return body.requests;
 }
 
-/** Seals a request under a fresh id */
-export async function envelopeFor(key: Uint8Array, characterId: string, keyVersion: number, body: PlayRequestBody): Promise<PlayRequestEnvelope> {
-  const id = crypto.randomUUID();
+/** Seals a request under an id of its own */
+export async function envelopeFor(key: Uint8Array, characterId: string, keyVersion: number, body: PlayRequestBody, id: string = crypto.randomUUID()): Promise<PlayRequestEnvelope> {
   return { id, keyVersion, ...(await sealPlayRequest(key, characterId, keyVersion, id, body)) };
+}
+
+/** Sends a sealed request; the same one again is refused, so it counts once */
+export async function postPlayRequest(characterId: string, kind: PlayRequestKind, { id, ...sealed }: PlayRequestEnvelope): Promise<void> {
+  await call(`/api/characters/${characterId}/play-requests`, { method: 'POST', body: JSON.stringify({ id, kind, ...sealed }) }, looseObject({}));
 }
 
 /** Seals and sends a request (DM roles) */
 export async function sendPlayRequest(key: Uint8Array, characterId: string, keyVersion: number, body: PlayRequestBody): Promise<void> {
-  const { id, ...sealed } = await envelopeFor(key, characterId, keyVersion, body);
-  await call(`/api/characters/${characterId}/play-requests`, {
-    method: 'POST',
-    body: JSON.stringify({ id, kind: body.kind, ...sealed }),
-  }, looseObject({}));
+  await postPlayRequest(characterId, body.kind, await envelopeFor(key, characterId, keyVersion, body));
 }
 
-export async function deletePlayRequests(characterId: string, ids: string[]): Promise<void> {
+/**
+ * What became of a change its sender asks for: it waits for the owner's
+ * browser, is part of the play state that browser stored, or went without
+ * that. The server remembers the last two for two days, so `unknown` means
+ * that it never arrived or was finished longer ago.
+ */
+export const PLAY_OUTCOMES = ['waiting', 'applied', 'dropped', 'unknown'] as const;
+export type PlayOutcome = (typeof PLAY_OUTCOMES)[number];
+/** Ids in one question; no more requests wait per character */
+export const OUTCOMES_MAX = 100;
+
+export async function fetchPlayOutcomes(characterId: string, ids: readonly string[]): Promise<Record<string, PlayOutcome>> {
+  if (ids.length === 0) return {};
+  const requestIds = ids.slice(0, OUTCOMES_MAX).join(',');
+  return (await call(`/api/characters/${characterId}/play-requests?outcomes=${requestIds}`, undefined, looseObject({ outcomes: record(oneOf(PLAY_OUTCOMES)) }))).outcomes;
+}
+
+/** Removes requests; `applied`: the owner's browser stored the play state that holds them */
+export async function deletePlayRequests(characterId: string, ids: string[], applied: boolean): Promise<void> {
   if (ids.length === 0) return;
-  await call(`/api/characters/${characterId}/play-requests`, { method: 'DELETE', body: JSON.stringify({ ids }) }, looseObject({}));
+  await call(`/api/characters/${characterId}/play-requests`, { method: 'DELETE', body: JSON.stringify({ ids, applied }) }, looseObject({}));
 }

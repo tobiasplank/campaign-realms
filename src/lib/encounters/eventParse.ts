@@ -181,6 +181,7 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return new Set(list.map((item) => item.pid)).size === list.length ? { t: 'join', combatants: list } : null;
     }
     case 'leave':
+      return only(value, ['t', 'pid', 'owed']) && isPid(value.pid) && (value.owed === undefined || value.owed === true) ? { t: 'leave', pid: value.pid, ...(value.owed ? { owed: true } : {}) } : null;
     case 'hide':
       return only(value, ['t', 'pid']) && isPid(value.pid) ? { t: value.t, pid: value.pid } : null;
     case 'unveil': {

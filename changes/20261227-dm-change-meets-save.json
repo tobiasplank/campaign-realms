@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Count every change of a Dungeon Master on a player's sheet exactly once, also when the connection breaks or the player's device stores something at the same moment"
+}

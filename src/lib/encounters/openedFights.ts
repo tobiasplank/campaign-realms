@@ -9,8 +9,9 @@
  */
 import { onForgetShared } from '../api/shared';
 import type { EncounterEnvelope } from './client';
+import type { SeenCopies } from './eventCopies';
 import type { EncounterEvent } from './events';
-import { deriveState, type Authority, type EncounterState } from './state';
+import { deriveState, type Authority, type Combatant, type EncounterState } from './state';
 
 export interface OpenedFight {
   events: readonly EncounterEvent[];
@@ -20,6 +21,10 @@ export interface OpenedFight {
   locked: readonly EncounterEnvelope[];
   /** Events that don't open or parse and never will */
   damaged: number;
+  /** Numbers of events read from a copy (eventCopies.ts) */
+  copied?: ReadonlySet<number>;
+  /** What was found of the copies while some were missing */
+  copies?: SeenCopies;
   /** DM roles get more events than players: a change of the role asks for all again */
   asDm: boolean;
   authority: Authority;
@@ -62,3 +67,6 @@ export function stateOf({ events, authority }: { events: readonly EncounterEvent
   states.set(events, { authority, count: events.length, state });
   return state;
 }
+
+/** A character in the fight, also where a DM role took it out: what happened before is still booked into its sheet */
+export const everOf = ({ combatants, left }: Pick<EncounterState, 'combatants' | 'left'>, characterId: string): Combatant[] => [...combatants, ...left].filter((item) => item.characterId === characterId);

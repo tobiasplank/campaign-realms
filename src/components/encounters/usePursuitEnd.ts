@@ -10,7 +10,8 @@
  */
 import { useEffect, useState } from 'react';
 import '../../i18n/parts/encounters';
-import { appendEvents, encounterErrorText, encounterErrorTone } from '../../lib/encounters/client';
+import { encounterErrorText, encounterErrorTone } from '../../lib/encounters/client';
+import { appendEvents } from '../../lib/encounters/sending';
 import type { ChaseOffEvent } from '../../lib/encounters/events';
 import { sentEndResult, type AfterPursuit, type SentEnd } from '../../lib/encounters/pursuitSent';
 import { showToast } from '../../lib/ui/toast';
