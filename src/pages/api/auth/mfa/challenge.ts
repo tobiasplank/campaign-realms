@@ -4,12 +4,12 @@
  */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
-import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
-import { hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
+import { isOutage } from '../../../../lib/auth/outage';
+import { claimRecoveryCode, removeFactors } from '../../../../lib/mfa/recoveryServer';
 import { noteSignIn } from '../../../../lib/auth/devices';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { readTextFields, safeRedirectPath } from '../../../../lib/http';
-import { apiError, errorCode, exceptionResponse, logApiError } from '../../../../lib/api/errors';
+import { apiError, errorCode } from '../../../../lib/api/errors';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -52,56 +52,16 @@ export const POST: APIRoute = async (context) => {
 
     if (isRecoveryCode) {
       // 1. Verify Emergency Recovery Code
-      const codeHash = await hashRecoveryCode(trimmedCode);
       const serviceClient = createSupabaseServiceClient();
-      const dbClient = serviceClient || supabase;
-
-      const { data: matchedCode, error: queryError } = await dbClient
-        .from('user_recovery_codes')
-        .select('id, is_used')
-        .eq('user_id', currentUser.id)
-        .eq('code_hash', codeHash)
-        .eq('is_used', false)
-        .maybeSingle();
-
-      if (queryError || !matchedCode) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            error: context.locals.t('api.mfa.recoveryInvalid'),
-          }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-
-      // Mark the code as used; only an update that still finds it unused counts,
-      // so the same code can't be used twice (also not by two requests at once)
-      const { data: claimed, error: claimError } = await dbClient
-        .from('user_recovery_codes')
-        .update({ is_used: true, used_at: new Date().toISOString() })
-        .eq('id', matchedCode.id)
-        .eq('is_used', false)
-        .select('id');
-      if (claimError || !claimed?.length) {
-        if (claimError) logApiError('mfa', 'Marking the recovery code failed', claimError);
-        return apiError(context.locals.locale, 'api.mfa.recoveryInvalid', 400);
-      }
-
-      // The device is lost: remove the factors and turn the flag off so the user can enter and set it up again.
-      // A failure leaves the account locked behind the factor, so it is answered as an error.
       if (!serviceClient) return apiError(context.locals.locale, 'api.serverError', 503);
-      const { data: adminFactors, error: listError } = await serviceClient.auth.admin.mfa.listFactors({ userId: currentUser.id });
-      if (listError) return exceptionResponse(listError, context.locals.locale, 'mfa');
-      for (const factor of adminFactors?.factors ?? []) {
-        const { error: deleteError } = await serviceClient.auth.admin.mfa.deleteFactor({ id: factor.id, userId: currentUser.id });
-        if (deleteError) return exceptionResponse(deleteError, context.locals.locale, 'mfa');
+      const claim = await claimRecoveryCode(serviceClient, currentUser.id, trimmedCode);
+      if (claim.state === 'unanswered') return apiError(context.locals.locale, 'api.serverError', 503);
+      if (claim.state === 'refused') return apiError(context.locals.locale, 'api.mfa.recoveryInvalid', 400);
+      // The device is lost: the factor goes, so the member can enter and set it up again. When it stays, so does the code.
+      if (!(await removeFactors(serviceClient, currentUser.id))) {
+        await claim.giveBack();
+        return apiError(context.locals.locale, 'api.serverError', 503);
       }
-
-      if (!(await updateProfileAsServer(serviceClient, currentUser.id, { mfa_enabled: false }))) {
-        return apiError(context.locals.locale, 'api.serverError', 500);
-      }
-      const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: false } });
-      if (metadataError) logApiError('mfa', 'Saving the account metadata failed', metadataError);
       void sendSecurityMail(currentUser, 'mfaRecovered', { origin: context.url.origin });
       await noteSignIn(context, currentUser);
 
@@ -116,7 +76,8 @@ export const POST: APIRoute = async (context) => {
     } else {
       // 2. Verify Standard TOTP Code
       const { data: factorsData, error: factorsError } = await supabase.auth.mfa.listFactors();
-      if (factorsError || !factorsData?.totp?.length) {
+      if (factorsError) return apiError(context.locals.locale, 'api.serverError', 503);
+      if (!factorsData.totp.length) {
         return new Response(
           JSON.stringify({
             success: false,
@@ -133,6 +94,7 @@ export const POST: APIRoute = async (context) => {
         code: trimmedCode,
       });
 
+      if (isOutage(verifyError)) return apiError(context.locals.locale, 'api.serverError', 503);
       if (verifyError) {
         console.error('[MFA Challenge API] TOTP verification failed:', errorCode(verifyError));
         return new Response(

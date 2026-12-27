@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "Keep a recovery code usable when what it was entered for did not work"
+}

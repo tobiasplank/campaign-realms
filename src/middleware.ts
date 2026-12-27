@@ -82,7 +82,7 @@ const guard = defineMiddleware(async (context, next) => {
       error,
     } = await supabase.auth.getUser();
     refusedAsBanned = error?.code === 'user_banned';
-    unanswered = isOutage(error) || error?.status === 429;
+    unanswered = isOutage(error);
 
     if (!error && authUser) {
       assurance = await readSessionAssurance(supabase, authUser);

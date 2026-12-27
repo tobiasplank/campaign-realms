@@ -11,7 +11,7 @@ import {
   createSupabaseServiceClient,
   createSupabaseAnonClient,
 } from '../../../lib/supabase';
-import { hashRecoveryCode } from '../../../lib/mfa/recoveryCodes';
+import { claimRecoveryCode, type CodeClaim } from '../../../lib/mfa/recoveryServer';
 import { isOutage } from '../../../lib/auth/outage';
 import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
 import { apiError, errorCode, logApiError } from '../../../lib/api/errors';
@@ -140,23 +140,15 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
+    let claim: CodeClaim | null = null;
     // 2. If MFA is enabled, verify the TOTP code or recovery code
     if (isMfaActive) {
       const isRecoveryCode = trimmedCode.includes('-') || trimmedCode.length >= 8;
 
       if (isRecoveryCode) {
-        // Claimed atomically: only an unused code turns into a used one.
-        const codeHash = await hashRecoveryCode(trimmedCode);
-        const { data: claimed, error: claimError } = await serviceClient
-          .from('user_recovery_codes')
-          .update({ is_used: true, used_at: new Date().toISOString() })
-          .eq('user_id', currentUser.id)
-          .eq('code_hash', codeHash)
-          .eq('is_used', false)
-          .select('id');
-
-        if (claimError) return tryLater('Recovery code claim', claimError);
-        if (claimed.length === 0) {
+        claim = await claimRecoveryCode(serviceClient, currentUser.id, trimmedCode);
+        if (claim.state === 'unanswered') return tryLater('Recovery code claim', null);
+        if (claim.state === 'refused') {
           return new Response(
             JSON.stringify({
               success: false,
@@ -166,7 +158,6 @@ export const POST: APIRoute = async (context) => {
             { status: 400, headers: { 'Content-Type': 'application/json' } }
           );
         }
-        void sendSecurityMail(currentUser, 'recoveryCodeUsed', { origin: context.url.origin });
       } else {
         const factor = activeFactors.find((entry) => entry.factor_type === 'totp');
         const totpError = factor && (await verifyClient.auth.mfa.challengeAndVerify({ factorId: factor.id, code: trimmedCode })).error;
@@ -193,6 +184,8 @@ export const POST: APIRoute = async (context) => {
     });
 
     if (updateError) {
+      await claim?.giveBack();
+      if (isOutage(updateError)) return tryLater('Setting the password failed', updateError);
       console.error('[Password API] Auth password update error:', errorCode(updateError));
       return new Response(
         JSON.stringify({
@@ -203,6 +196,7 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
+    if (claim) void sendSecurityMail(currentUser, 'recoveryCodeUsed', { origin: context.url.origin });
     closeStreamsOf(currentUser.id);
 
     // 4. Update profiles table with last_password_change timestamp
