@@ -351,7 +351,7 @@ export const texts: typeof english = {
   campaignWorkspace: {
     storage: {
       near: "Der Platz für Texte in dieser Kampagne ist zu {percent} belegt.",
-      full: "Der Platz für Texte in dieser Kampagne ist zu {percent} belegt. Ist er voll, lässt sich nichts Neues mehr speichern. Lesen und Löschen geht immer.",
+      full: "Der Platz für Texte in dieser Kampagne ist zu {percent} belegt. Ist er voll, lassen sich keine neuen Inhalte mehr speichern, und Chat und Protokoll löschen ihre ältesten Einträge. Lesen und Löschen geht immer.",
       open: "Speicher ansehen",
       hide: "Hinweis ausblenden",
     },
