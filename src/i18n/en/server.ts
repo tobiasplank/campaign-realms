@@ -31,6 +31,12 @@ export const texts = {
     updated: "Last updated: {date}",
     contactMissing: "The operator's contact details are not configured yet (LEGAL_NAME and LEGAL_EMAIL in the server environment).",
   },
+  unavailablePage: {
+    pageTitle: "Not reachable right now",
+    heading: "We cannot check your sign-in right now",
+    text: "This is most likely a short disruption. You are not signed out, and nothing of yours has changed. Load the page again in a moment.",
+    reload: "Reload",
+  },
   notFoundPage: {
     pageTitle: "Page not found",
     badge: "Error 404",
@@ -235,6 +241,7 @@ export const texts = {
       missingFields: "Please fill out all required fields.",
       sessionExpired: "Your session has expired. Please sign in again.",
       serverError: "Internal realm error. Please contact the dungeon master.",
+      tryLater: "That did not work just now. Please try again later.",
       emailNotConfirmed: "Please confirm your email address first.",
       confirmFailed: "This confirmation link is invalid or has expired. Sign in to request a new one.",
       rateLimited: "Too many attempts in a short time. Please wait a few minutes.",

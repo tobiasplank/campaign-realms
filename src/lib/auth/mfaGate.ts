@@ -1,13 +1,15 @@
 /**
  * MFA gate (audit fix WP-02, documentation/20261214_audit_fixplan.md, finding
- * F-A3-1). Whether an account has MFA comes from the session's assurance
- * levels, never from the profile or user metadata: `nextLevel === 'aal2'`
- * means the account has a verified factor. Such accounts need an aal2
+ * F-A3-1). Whether an account has MFA comes from the account
+ * the sign-in service returns for the request, never from the profile, user
+ * metadata or the stored session: `next === 'aal2'` means the account has a
+ * verified factor. Such accounts need an aal2
  * session for every page and API route except the MFA challenge itself. With
  * the platform setting `mfa_enforced_globally`, accounts without a factor are
  * sent to the MFA setup first.
  */
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { errorCode } from '../api/errors';
 import type { Database } from '../../types/database.types';
 
 export type AssuranceLevel = 'aal1' | 'aal2';
@@ -64,19 +66,24 @@ export function mfaGate(pathname: string, assurance: SessionAssurance | null, en
   return 'setup';
 }
 
-/** Parses the client's answer; anything unexpected counts as aal1 */
-export function toSessionAssurance(data: { currentLevel: unknown; nextLevel: unknown } | null | undefined): SessionAssurance {
-  const level = (value: unknown): AssuranceLevel => (value === 'aal2' ? 'aal2' : 'aal1');
-  return { current: level(data?.currentLevel), next: level(data?.nextLevel) };
+/**
+ * Assurance levels of a session the sign-in service has just confirmed. Both
+ * come from its answer: the level from the token it accepted, the factors from
+ * the account it returned, never from what the browser keeps beside the token.
+ * Null when the level can't be read; the caller then lets nobody through.
+ */
+export function sessionAssurance(user: Pick<User, 'factors'>, level: unknown): SessionAssurance | null {
+  if (level !== 'aal1' && level !== 'aal2') return null;
+  return { current: level, next: user.factors?.some((factor) => factor.status === 'verified') ? 'aal2' : level };
 }
 
-/** Assurance levels of the request's session (reads the session, no network call) */
-export async function readSessionAssurance(supabase: SupabaseClient<Database>): Promise<SessionAssurance> {
+/** The same for the request's session; `user` is the answer of `getUser()` in this request (no network call) */
+export async function readSessionAssurance(supabase: SupabaseClient<Database>, user: Pick<User, 'factors'>): Promise<SessionAssurance | null> {
   try {
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    return toSessionAssurance(data);
+    return sessionAssurance(user, data?.currentLevel);
   } catch (err) {
-    console.error('[auth] Reading the assurance level failed:', err instanceof Error ? err.name : 'unknown');
-    return toSessionAssurance(null);
+    console.error('[auth] Reading the assurance level failed:', errorCode(err));
+    return null;
   }
 }

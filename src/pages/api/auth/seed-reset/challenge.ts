@@ -25,6 +25,12 @@ import { errorCode } from '../../../../lib/api/errors';
 
 const HOUR_MS = 60 * 60 * 1000;
 
+/** Logs what got no answer and asks to try again later */
+function tryLater(what: string, error: unknown): Response {
+  console.error(`[auth] Seed reset, ${what} failed:`, errorCode(error));
+  return json({ error: 'tryLater' }, 503);
+}
+
 export const POST: APIRoute = async ({ request }) => {
   const body = ((await readJsonOrNull(request)) ?? {}) as { identifier?: unknown };
   const identifier = typeof body.identifier === 'string' ? body.identifier.trim() : '';
@@ -32,22 +38,24 @@ export const POST: APIRoute = async ({ request }) => {
 
   const service = createSupabaseServiceClient();
   const serverSecret = getServiceRoleKey();
-  if (!service || !serverSecret) return json({ error: 'serverError' }, 500);
+  if (!service || !serverSecret) return tryLater('service client', null);
 
   const now = Date.now();
   const identifierHash = sha256Hex(`seed-reset\0${normalizeIdentifier(identifier)}`);
   await service.from('password_seed_challenges').delete().lt('expires_at', new Date(now - 24 * HOUR_MS).toISOString());
-  const { count } = await service
+  const { count, error: countError } = await service
     .from('password_seed_challenges')
     .select('id', { count: 'exact', head: true })
     .eq('identifier_hash', identifierHash)
     .gte('created_at', new Date(now - HOUR_MS).toISOString());
+  if (countError) return tryLater('count', countError);
   if ((count ?? 0) >= SEED_CHALLENGES_PER_HOUR) return json({ error: 'rateLimited' }, 429);
 
   let account: { userId: string; vault: SeedRecoveryVault; publicKeys: HybridPublicKeys } | null = null;
-  const { data: match } = await service.rpc('find_user_by_identifier', { p_identifier: identifier }).maybeSingle();
+  const { data: match, error: matchError } = await service.rpc('find_user_by_identifier', { p_identifier: identifier }).maybeSingle();
+  if (matchError) return tryLater('account', matchError);
   if (match) {
-    const [{ data: profile }, { data: vault }] = await Promise.all([
+    const [{ data: profile, error: profileError }, { data: vault, error: vaultError }] = await Promise.all([
       service.from('profiles').select('public_key_x25519, public_key_mlkem').eq('id', match.id).maybeSingle(),
       service
         .from('user_key_vaults')
@@ -56,6 +64,7 @@ export const POST: APIRoute = async ({ request }) => {
         .eq('vault_type', 'recovery_seed')
         .maybeSingle(),
     ]);
+    if (profileError || vaultError) return tryLater('vault', profileError ?? vaultError);
     if (profile?.public_key_x25519 && profile.public_key_mlkem && vault) {
       account = {
         userId: match.id,
@@ -79,8 +88,7 @@ export const POST: APIRoute = async ({ request }) => {
     .select('id')
     .single();
   if (error || !challenge) {
-    console.error('[auth] Creating the seed challenge failed:', errorCode(error));
-    return json({ error: 'serverError' }, 500);
+    return tryLater('challenge', error);
   }
 
   const response: SeedChallengeResponse = { challengeId: challenge.id, userId: target.userId, vault: target.vault, encapsulation };

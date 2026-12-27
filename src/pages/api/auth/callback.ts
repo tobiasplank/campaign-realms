@@ -27,16 +27,21 @@ export const GET: APIRoute = async (context) => {
           getSystemSettings(service ?? locals.supabase),
           readProfileFlags(service, data.user.id),
         ]);
-        if (flags?.isBanned) {
+        // Without the account's flags nobody comes in, as in login.ts
+        if (!flags) {
+          await locals.supabase.auth.signOut();
+          return fail('tryLater');
+        }
+        if (flags.isBanned) {
           await locals.supabase.auth.signOut();
           return fail('userBanned');
         }
-        if (!settings.auth_enabled && !flags?.isAdmin) {
+        if (!settings.auth_enabled && !flags.isAdmin) {
           await locals.supabase.auth.signOut();
           return fail('authDisabled');
         }
         // With a second factor the sign-in is complete only after mfa/challenge.ts
-        if (!flags?.mfaEnabled) await noteSignIn(context, data.user);
+        if (!flags.mfaEnabled) await noteSignIn(context, data.user);
         return redirect(afterLoginPath(next), 302);
       }
       if (error?.code === 'user_banned') return fail('userBanned');
