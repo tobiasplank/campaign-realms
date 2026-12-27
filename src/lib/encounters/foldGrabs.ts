@@ -7,7 +7,7 @@
  * changes nothing (`[EVT-1]`). Changes the fold it is given.
  */
 import { naturalOf, type AttackMode, type BreakEvent, type GrabAbility, type GrabEvent } from './events';
-import { find, INCAPACITATING, setCondition, type Fold } from './fold';
+import { find, findEver, INCAPACITATING, setCondition, type Fold } from './fold';
 import { canMove } from './pursuitState';
 import { BESIDE_FEET, grabSaveMode, isWithin, mayGrab as mayGrabRunning } from './pursuitTrack';
 import type { Combatant, EncounterState, GrabRecord, Hold } from './stateTypes';
@@ -111,7 +111,7 @@ export function release(fold: Fold, ends: (hold: Hold) => boolean, seq: number):
 /** A grab its author took back (S1): only what it changed itself ends, so an earlier hold and whoever already lay prone stay as they were */
 export function withdrawGrab(fold: Fold, grab: GrabRecord, seq: number): void {
   const { state } = fold;
-  const target = find(fold, grab.target);
+  const target = findEver(fold, grab.target);
   // Whoever stood up since and fell again lies there for another reason
   const fell = state.conditionMarks.findLast((mark) => mark.pid === grab.target && mark.condition === 'prone');
   if (grab.laid !== null && fell?.seq === grab.laid && target?.conditions.includes('prone')) setCondition(fold, target, 'prone', false, seq);

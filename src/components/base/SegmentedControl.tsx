@@ -2,9 +2,12 @@
  * SegmentedControl: React counterpart of SegmentedControl.astro
  * (same .realm-segmented styling), controlled via value / onChange.
  */
+import Icon, { type IconName } from './Icon';
+
 interface SegmentOption<T> {
   value: T;
   label: string;
+  icon?: IconName;
 }
 
 interface SegmentedControlProps<T> {
@@ -33,6 +36,7 @@ export default function SegmentedControl<T extends string | number | null>({
           aria-checked={option.value === value ? 'true' : 'false'}
           onClick={() => onChange(option.value)}
         >
+          {option.icon && <Icon name={option.icon} className="mr-1.5 inline-block align-[-0.2em]" />}
           {option.label}
         </button>
       ))}

@@ -15,7 +15,7 @@ import type { EncounterEvent, PcHitPoints } from './events';
 import type { FightEffects } from './handedEffects';
 import { markerOf, withMarker } from './markers';
 import { ownChange, pcTrack, trackFields, withTrackFields } from './pcTrack';
-import { stateOf } from './openedFights';
+import { everOf, stateOf } from './openedFights';
 import type { Authority } from './state';
 
 export interface BookedChanges {
@@ -27,7 +27,7 @@ export interface BookedChanges {
 /** What a fight changed for the character: the one source for its owner's browser and for a DM role that hands the fight over */
 export function effectsOf(events: readonly EncounterEvent[], authority: Authority, characterId: string): FightEffects {
   const derived = stateOf({ events, authority });
-  const own = derived.combatants.filter((item) => item.characterId === characterId);
+  const own = everOf(derived, characterId);
   const pids = new Set(own.map((item) => item.pid));
   return {
     effects: derived.pcEffects.filter((effect) => pids.has(effect.pid)).map(({ pid: _pid, ...effect }) => effect),

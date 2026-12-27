@@ -5,7 +5,7 @@
 -- (06_text_items.md); documents with their seals; and passing them on, also
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
--- campaign key; and the vaults of an account. Works on accounts and campaigns of its own and rolls
+-- campaign key; and the vaults of an account; and copies of fight events. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -2412,5 +2412,106 @@ begin
   raise notice 'Vaults are stored with their keys.';
 end
 $test$;
+
+-- Copies of fight events for members who joined after a key change
+-- (20261226130000): only DM roles make them, under the current key and for the
+-- event's own scope; players read those of public events; a running fight
+-- keeps room in the storage; settled fights lose theirs
+do $copies$
+declare
+  v_camp uuid; v_other uuid; v_fight uuid; v_next uuid; v_far uuid;
+  v_copy text := $q$select public.copy_encounter_events(%L, %L, %s, %L)$q$;
+  v_read text := 'select 1 from public.campaign_encounter_event_copies where campaign_id = %L';
+  v_body text := translate(encode(decode(repeat('00', 64), 'hex'), 'base64'), E'\n', '');
+  b32 bytea := decode(repeat('00', 32), 'hex');
+  v_before bigint;
+begin
+  create function pg_temp.one(p_seq integer) returns jsonb language sql as $f$
+    select jsonb_build_array(jsonb_build_object('seq', p_seq, 'iv', 'AAAAAAAAAAAAAAAA', 'ciphertext', translate(encode(decode(repeat('00', 64), 'hex'), 'base64'), E'\n', '')))
+  $f$;
+  create function pg_temp.mark(p_seq integer) returns jsonb language sql as $f$ select jsonb_build_array(jsonb_build_object('seq', p_seq, 'iv', null, 'ciphertext', null)) $f$;
+  -- What a member is told to copy, and what it reads
+  create function pg_temp.seqs(p_name text, p_sql text) returns text language plpgsql as $f$
+  declare v_list text;
+  begin
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.uid(p_name), 'role', 'authenticated')::text, true);
+    perform set_config('request.jwt.claim.sub', pg_temp.uid(p_name)::text, true);
+    set local role authenticated;
+    execute p_sql into v_list;
+    reset role;
+    perform set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true);
+    return coalesce(v_list, 'none');
+  end;
+  $f$;
+  insert into t_users (name) values ('copyhost'), ('copydm'), ('copyplayer'), ('copyfar');
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || name), now(), now()
+    from t_users where name like 'copy%';
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  values (pg_temp.uid('copyhost'), 'Copies here', 2, b32, 2, b32, repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_camp;
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  values (pg_temp.uid('copyfar'), 'Copies there', 2, b32, 2, b32, repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_other;
+  insert into public.campaign_members (campaign_id, user_id, role)
+  values (v_camp, pg_temp.uid('copyhost'), 'dm'), (v_camp, pg_temp.uid('copydm'), 'dm'), (v_camp, pg_temp.uid('copyplayer'), 'player'), (v_other, pg_temp.uid('copyfar'), 'dm') on conflict do nothing;
+  insert into public.campaign_encounters (campaign_id, status, started_by, tracks_bookings, last_seq) values (v_camp, 'running', pg_temp.uid('copydm'), true, 5) returning id into v_fight;
+  insert into public.campaign_encounters (campaign_id, status, started_by, tracks_bookings, last_seq) values (v_other, 'running', pg_temp.uid('copyfar'), true, 1) returning id into v_far;
+  -- 1, 2 and 4 are old, 3 is an old DM event, 5 is new
+  insert into public.campaign_encounter_events (encounter_id, campaign_id, seq, author_id, scope, key_version, iv, ciphertext)
+  select v_fight, v_camp, e.seq, pg_temp.uid('copydm'), e.scope, e.version, 'AAAAAAAAAAAAAAAA', v_body
+    from (values (1, 'all', 1), (2, 'all', 1), (3, 'gm', 1), (4, 'all', 1), (5, 'all', 2)) as e(seq, scope, version);
+
+  -- Who may
+  perform pg_temp.expect('a player copies', pg_temp.try_as('copyplayer', format(v_copy, v_fight, 'all', 2, pg_temp.one(1))), '42501');
+  perform pg_temp.expect('a DM of another campaign copies', pg_temp.try_as('copyfar', format(v_copy, v_fight, 'all', 2, pg_temp.one(1))), '42501');
+  perform pg_temp.expect('a copy past the function', pg_temp.try_as('copydm', format('insert into public.campaign_encounter_event_copies (event_id, encounter_id, campaign_id, key_version) select id, encounter_id, campaign_id, 2 from public.campaign_encounter_events where encounter_id = %L and seq = 1', v_fight)), '42501');
+  perform pg_temp.expect('a player asks what is old', pg_temp.seqs('copyplayer', format('select string_agg(seq::text, '','') from public.old_encounter_events(%L)', v_camp)), 'none');
+  perform pg_temp.expect('a DM asks what is old', pg_temp.seqs('copydm', format('select string_agg(seq::text, '','') from public.old_encounter_events(%L)', v_camp)), '1,2,3,4');
+  perform pg_temp.expect('after a place', pg_temp.seqs('copydm', format('select string_agg(seq::text, '','') from public.old_encounter_events(%L, %L, 2)', v_camp, v_fight)), '3,4');
+
+  -- What
+  perform pg_temp.expect('a DM event under the campaign key', pg_temp.try_as('copydm', format(v_copy, v_fight, 'all', 2, pg_temp.one(3))), '22023 copy_mismatch');
+  perform pg_temp.expect('a new event', pg_temp.try_as('copydm', format(v_copy, v_fight, 'all', 2, pg_temp.one(5))), '22023 copy_mismatch');
+  perform pg_temp.expect('the same event twice', pg_temp.try_as('copydm', format(v_copy, v_fight, 'all', 2, pg_temp.one(1) || pg_temp.one(1))), '22023 copy_mismatch');
+  perform pg_temp.expect('the old key', pg_temp.try_as('copydm', format(v_copy, v_fight, 'all', 1, pg_temp.one(1))), '40001 key_version_conflict');
+  perform pg_temp.expect('nothing', pg_temp.try_as('copydm', format(v_copy, v_fight, 'all', 2, '[]')), '22023');
+  perform pg_temp.expect('two copies and a mark', pg_temp.try_as('copydm', format(v_copy, v_fight, 'all', 2, pg_temp.one(1) || pg_temp.one(2) || pg_temp.mark(4))), 'ok');
+  perform pg_temp.expect('the DM event', pg_temp.try_as('copydm', format(v_copy, v_fight, 'gm', 2, pg_temp.one(3))), 'ok');
+  perform pg_temp.expect('nothing is left for this DM', pg_temp.seqs('copydm', format('select string_agg(seq::text, '','') from public.old_encounter_events(%L)', v_camp)), 'none');
+  perform pg_temp.expect('another DM may open the marked one', pg_temp.seqs('copyhost', format('select string_agg(seq::text, '','') from public.old_encounter_events(%L)', v_camp)), '4');
+  select u.text_bytes into v_before from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = v_camp;
+  perform pg_temp.expect('the same copy again', pg_temp.seqs('copydm', format(v_copy, v_fight, 'all', 2, pg_temp.one(1))), '0');
+  perform pg_temp.expect('costs nothing', (select (u.text_bytes = v_before)::text from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = v_camp), 'true');
+
+  -- Who reads them
+  perform pg_temp.expect('a player reads the public ones', pg_temp.seqs('copyplayer', format('select count(*)::text from public.campaign_encounter_event_copies where campaign_id = %L', v_camp)), '3');
+  perform pg_temp.expect('a DM reads all', pg_temp.seqs('copydm', format('select count(*)::text from public.campaign_encounter_event_copies where campaign_id = %L', v_camp)), '4');
+  perform pg_temp.expect('another campaign reads none', pg_temp.try_as('copyfar', format(v_read, v_camp)), 'nothing');
+
+  -- A second change of the key: older copies go once the event has a new one
+  set local session_replication_role = replica;
+  update public.campaigns set campaign_key_version = 3 where id = v_camp;
+  set local session_replication_role = origin;
+  perform pg_temp.expect('everything public is old again', pg_temp.seqs('copydm', format('select string_agg(seq::text, '','') from public.old_encounter_events(%L)', v_camp)), '1,2,4,5');
+  perform pg_temp.expect('the first anew', pg_temp.try_as('copydm', format(v_copy, v_fight, 'all', 3, pg_temp.one(1))), 'ok');
+  perform pg_temp.expect('only its older copy went', (select string_agg(x.seq || ':' || k.key_version, ',' order by x.seq, k.key_version) from public.campaign_encounter_event_copies k join public.campaign_encounter_events x on x.id = k.event_id where k.encounter_id = v_fight), '1:3,2:2,3:2,4:2');
+
+  -- Copies stop while a twentieth of the storage is still free; the fight goes on
+  select u.text_bytes into v_before from public.storage_usage u where u.subject_type = 'campaign' and u.subject_id = v_camp;
+  update public.storage_usage set text_bytes = (private.current_plan_limits()).campaign_text_bytes - private.copies_reserve_bytes() where subject_type = 'campaign' and subject_id = v_camp;
+  perform pg_temp.expect('no copy into the reserve', pg_temp.try_as('copydm', format(v_copy, v_fight, 'all', 3, pg_temp.one(4))), 'PT413 campaign_text');
+  insert into public.campaign_encounter_events (encounter_id, campaign_id, seq, author_id, scope, key_version, iv, ciphertext)
+  values (v_fight, v_camp, 6, pg_temp.uid('copyplayer'), 'all', 3, 'AAAAAAAAAAAAAAAA', v_body);
+  update public.storage_usage set text_bytes = v_before where subject_type = 'campaign' and subject_id = v_camp;
+
+  -- Settled fights: no new copies, and the next fight takes the old ones along
+  update public.campaign_encounters set status = 'ended', ended_at = now() where id = v_fight;
+  perform pg_temp.expect('a copy for a settled fight', pg_temp.try_as('copydm', format(v_copy, v_fight, 'all', 3, pg_temp.one(4))), '42501 encounter_closed');
+  perform pg_temp.expect('the end screen still reads them', pg_temp.try_as('copyplayer', format(v_read, v_camp)), 'ok');
+  insert into public.campaign_encounters (campaign_id, status, started_by, tracks_bookings, last_seq) values (v_camp, 'running', pg_temp.uid('copydm'), true, 1) returning id into v_next;
+  perform pg_temp.expect('gone with the next fight', (select count(*)::text from public.campaign_encounter_event_copies where campaign_id = v_camp), '0');
+  raise notice 'Copies of fight events reach those who joined later.';
+end;
+$copies$;
 
 rollback;

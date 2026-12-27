@@ -3,7 +3,8 @@
  * encounter, encrypting and appending events, starting and ending. Scope
  * 'all' events use the campaign key, scope 'gm' events the DM key. Events
  * already opened on this page are kept (openedFights.ts); a load asks for the
- * later ones only.
+ * later ones only. Events from before a key change the reader never got are
+ * read from the copies DM roles leave (eventCopies.ts).
  */
 import { runningFightPath } from '../campaign/paths';
 import { decryptCampaignMessage, encryptCampaignMessage } from '../crypto/campaignCrypto';
@@ -12,7 +13,8 @@ import { freeTurn } from '../crypto/turns';
 import { ensureCampaignKeys, loadOlderCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { onForgetShared } from '../api/shared';
 import { COMBATANTS_MAX, EVENT_VERSION, eventProblem, parseEventBody, type DmEvent, type EncounterEvent, type EncounterResult, type EventScope, type PublicEvent } from './events';
-import { lastShownFight, openedFight, rememberFight, rememberShownFight, type OpenedFight } from './openedFights';
+import { everOf, lastShownFight, openedFight, rememberFight, rememberShownFight, stateOf, type OpenedFight } from './openedFights';
+import type { EventKeys } from './eventCopies';
 import type { Authority } from './state';
 import { statusTone } from '../ui/serverMessage';
 import { fetchWire } from '../api/client';
@@ -108,15 +110,42 @@ export interface LoadedEncounter {
   locked: number;
   /** Those of `locked` that everyone in the campaign may read; see `readsCourse` */
   lockedPublic: number;
+  /** Events read from a copy; missing or empty for everyone who holds every key. See `readsWhole` and `booksFor` */
+  copied?: ReadonlySet<number>;
+  /** DM roles' browsers are still copying what is locked here */
+  preparing?: boolean;
 }
 
 /**
- * Whether this browser holds every key of the fight. Without one it knows only
- * a part of what happened, so it does nothing on its own for that fight: no
- * booking, report, confirmation, roll or fight report. Damaged events don't
- * count, nobody can read them. Opens by itself once the key is there.
+ * Whether this browser reads the whole fight, from the events themselves or
+ * from copies. Damaged events don't count, nobody can read them.
  */
-export const readsWhole = ({ locked }: Pick<LoadedEncounter, 'locked'>): boolean => locked === 0;
+export const readsAll = ({ locked }: Pick<LoadedEncounter, 'locked'>): boolean => locked === 0;
+
+/**
+ * Whether this browser holds every key of the fight. Without one it knows a
+ * part of what happened not at all or only from the copy a DM role made, so it
+ * does nothing on its own for that fight that is stored elsewhere: no booking,
+ * confirmation, hand-over or fight report. Opens by itself once the key is
+ * there.
+ */
+export const readsWhole = (loaded: Pick<LoadedEncounter, 'locked' | 'copied'>): boolean => readsAll(loaded) && !loaded.copied?.size;
+
+/**
+ * Whether the browser of a character's owner may take over what the fight did
+ * to it: nothing is booked from a copy. Someone who joined after a key change
+ * reads what happened to their own character from the events, the copies are
+ * from before their time. When a copy does speak about the character (it left
+ * and came back), a DM role hands the values over.
+ */
+export function booksFor(loaded: LoadedEncounter, characterId: string): boolean {
+  if (!readsAll(loaded)) return false;
+  const { copied } = loaded;
+  if (!copied?.size) return true;
+  const state = stateOf(loaded);
+  const pids = new Set(everOf(state, characterId).map((item) => item.pid));
+  return !state.pcEffects.some((effect) => pids.has(effect.pid) && (copied.has(effect.seq) || copied.has(effect.born) || copied.has(effect.rev)));
+}
 
 /**
  * Whether this browser knows the course of the fight: turns, rounds and
@@ -199,11 +228,13 @@ export interface FightBookings {
   tracked: boolean;
   lastSeq: number;
   bookings: { characterId: string; state: BookingState }[];
+  /** When their play states were stored last */
+  stored: { characterId: string; at: string }[];
 }
 
 /** DM roles: who took over the result of an ended fight */
 export const loadBookings = (campaignId: string, encounterId: string): Promise<FightBookings> =>
-  request(campaignId, undefined, looseObject({ tracked: bool, lastSeq: int, bookings: arr(obj({ characterId: str, state: oneOf(BOOKING_STATES) })) }), `?bookings=${encodeURIComponent(encounterId)}`);
+  request(campaignId, undefined, looseObject({ tracked: bool, lastSeq: int, bookings: arr(obj({ characterId: str, state: oneOf(BOOKING_STATES) })), stored: arr(obj({ characterId: str, at: str })) }), `?bookings=${encodeURIComponent(encounterId)}`);
 
 /** The owner's stored play state contains the ended fight */
 export async function confirmBooking(campaignId: string, fight: UnbookedEncounter): Promise<void> {
@@ -241,7 +272,8 @@ async function loadClosed(campaignId: string, encounterId: string, closedAt: str
   if (known) return known;
   const loading = loadRunningEncounter(campaignId, identity, encounterId);
   closedFights.set(key, loading);
-  loading.catch(() => closedFights.delete(key));
+  // Copies may still arrive for what is locked
+  loading.then((loaded) => !readsAll(loaded) && closedFights.delete(key), () => closedFights.delete(key));
   return loading;
 }
 
@@ -271,9 +303,7 @@ export const openFights = (loaded: LoadedEncounter): Set<string> =>
   new Set([...loaded.paused.map((item) => item.id), ...loaded.unbooked.map((item) => item.id), ...(loaded.encounter ? [loaded.encounter.id] : [])]);
 
 /** The key an event was sealed with: the current one, or an older version from before a key change */
-type EventKeys = (scope: EventScope, version: number) => Uint8Array | null;
-
-async function eventKeys(campaignId: string, identity: Identity, keys: CampaignKeys, envelopes: readonly EncounterEnvelope[]): Promise<EventKeys> {
+async function eventKeys(campaignId: string, identity: Identity, keys: CampaignKeys, envelopes: readonly Pick<EncounterEnvelope, 'scope' | 'keyVersion'>[]): Promise<EventKeys> {
   const current = (scope: EventScope) => (scope === 'all' ? keys.keys.campaign : keys.keys.dm);
   const outdated = envelopes.some((item) => (current(item.scope)?.version ?? item.keyVersion) !== item.keyVersion);
   const older = outdated ? await loadOlderCampaignKeys(campaignId, identity) : null;
@@ -318,6 +348,19 @@ async function openEvents(campaignId: string, identity: Identity, envelopes: rea
   return { events, locked, damaged };
 }
 
+/** What the copies say about locked events. A failure leaves them locked; the next load asks again */
+async function readCopies(campaignId: string, identity: Identity, encounterId: string, locked: readonly EncounterEnvelope[], known: OpenedFight['copies']) {
+  try {
+    const keys = await ensureCampaignKeys(campaignId, identity);
+    const { openCopies } = await import('./eventCopies');
+    const asked = [keys.keys.campaign?.version ?? 0, keys.keys.dm?.version ?? 0, locked.length, locked.at(-1)?.seq ?? 0].join(':');
+    return await openCopies(campaignId, encounterId, locked, known ?? null, asked, (items) => eventKeys(campaignId, identity, keys, items));
+  } catch (err) {
+    console.error('[encounters] Reading copies of events failed:', err);
+    return null;
+  }
+}
+
 /** The running fight (or the one that ended last), or with `encounterId` that paused or ended one */
 export async function loadRunningEncounter(campaignId: string, identity: Identity, encounterId?: string): Promise<LoadedEncounter> {
   const reader = identity.userId;
@@ -344,13 +387,35 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
   const arrived = body.events.filter((item) => item.seq > base.lastSeq);
   const opened = await openEvents(campaignId, identity, [...base.locked, ...arrived]);
   // A late key may open earlier events, so the order is restored
-  const events = opened.events.length === 0 ? base.events : [...base.events, ...opened.events].sort((a, b) => a.seq - b.seq);
-  const damaged = base.damaged + opened.damaged;
-  rememberFight(reader, shown, { events, lastSeq: arrived.at(-1)?.seq ?? base.lastSeq, locked: opened.locked, damaged, asDm: body.dmIds.includes(reader), authority, authorityText });
+  const copies = opened.locked.length > 0 ? await readCopies(campaignId, identity, shown, opened.locked, known?.copies) : null;
+  const found = [...opened.events, ...(copies?.read?.events ?? [])];
+  const events = found.length === 0 ? base.events : [...base.events, ...found].sort((a, b) => a.seq - b.seq);
+  const locked = copies?.read ? [] : opened.locked;
+  const damaged = base.damaged + opened.damaged + (copies?.read?.damaged ?? 0);
+  const copied = copies?.read ? new Set([...(known?.copied ?? []), ...copies.read.events.map((item) => item.seq)]) : known?.copied;
+  rememberFight(reader, shown, {
+    events,
+    lastSeq: arrived.at(-1)?.seq ?? base.lastSeq,
+    locked,
+    damaged,
+    asDm: body.dmIds.includes(reader),
+    authority,
+    authorityText,
+    ...(copied ? { copied } : {}),
+    ...(copies?.seen ? { copies: copies.seen } : {}),
+  });
   if (!encounterId) rememberShownFight(reader, campaignId, shown);
   // Opening a whole fight and drawing it are two steps for the page
   await freeTurn();
-  return { ...around, events, unreadable: damaged + opened.locked.length, locked: opened.locked.length, lockedPublic: opened.locked.filter((item) => item.scope === 'all').length };
+  return {
+    ...around,
+    events,
+    unreadable: damaged + locked.length,
+    locked: locked.length,
+    lockedPublic: locked.filter((item) => item.scope === 'all').length,
+    ...(copied ? { copied } : {}),
+    ...(copies?.seen?.preparing ? { preparing: true } : {}),
+  };
 }
 
 /** This browser can read and seal what only DM roles see; a key that hasn't arrived is missing from the record */

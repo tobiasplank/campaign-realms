@@ -552,6 +552,68 @@ export type Database = {
           },
         ]
       }
+      campaign_encounter_event_copies: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string | null
+          created_at: string
+          encounter_id: string
+          event_id: string
+          id: string
+          iv: string | null
+          key_version: number
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext?: string | null
+          created_at?: string
+          encounter_id: string
+          event_id: string
+          id?: string
+          iv?: string | null
+          key_version: number
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string | null
+          created_at?: string
+          encounter_id?: string
+          event_id?: string
+          id?: string
+          iv?: string | null
+          key_version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_encounter_event_copies_author_id_fkey"
+            columns: ["author_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_event_copies_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_event_copies_encounter_id_fkey"
+            columns: ["encounter_id"]
+            referencedRelation: "campaign_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_event_copies_event_id_fkey"
+            columns: ["event_id"]
+            referencedRelation: "campaign_encounter_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_encounter_events: {
         Row: {
           author_id: string | null
@@ -3725,6 +3787,15 @@ export type Database = {
         }
         Returns: string
       }
+      copy_encounter_events: {
+        Args: {
+          p_copies: Json
+          p_encounter_id: string
+          p_key_version: number
+          p_scope: string
+        }
+        Returns: number
+      }
       create_character_checkpoint: {
         Args: { p_character_id: string; p_reason: string }
         Returns: string
@@ -3969,6 +4040,23 @@ export type Database = {
         Returns: {
           entry_id: string
           user_id: string
+        }[]
+      }
+      old_encounter_events: {
+        Args: {
+          p_after_encounter?: string
+          p_after_seq?: number
+          p_campaign_id: string
+          p_limit?: number
+        }
+        Returns: {
+          ciphertext: string
+          current_version: number
+          encounter_id: string
+          iv: string
+          key_version: number
+          scope: string
+          seq: number
         }[]
       }
       open_character_trade: {

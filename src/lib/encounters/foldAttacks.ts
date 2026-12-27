@@ -6,7 +6,7 @@
  */
 import { attackTotal, damageTotal, isCritical, naturalOf, outcomeAmount, parseDamage, rolledTotal, type AttackOutcome, type PublicEvent, type RolledDice } from './events';
 import { applyCourse } from './foldCombatants';
-import { changeCreatureHp, damaged, find, ownedBy, retract, setCondition, startConcentration, type Fold } from './fold';
+import { changeCreatureHp, damaged, find, findEver, ownedBy, retract, setCondition, startConcentration, type Fold } from './fold';
 import { answerGrab, applyBreak, applyGrab, grabOwed, release, withdrawGrab } from './foldGrabs';
 import type { ActionMark, AttackRecord, PcEffect, RollRecord } from './stateTypes';
 import { lastAction, lastPause } from './turns';
@@ -175,7 +175,7 @@ function settle(fold: Fold, record: AttackRecord, outcome: AttackOutcome, amount
   const delta = (amount - record.applied) * (record.heals ? -1 : 1);
   record.outcome = outcome;
   record.applied = amount;
-  const target = find(fold, record.target);
+  const target = findEver(fold, record.target);
   if (!target || delta === 0) return;
   const critical = delta > 0 && (first || before === 0) && record.critical;
   if (target.kind === 'pc') {
@@ -253,7 +253,7 @@ function withdraw(fold: Fold, mark: ActionMark, seq: number) {
     const gave = record.kind === 'save' && record.outcome === 'hit' ? record.condition : undefined;
     record.withdrawn = true;
     if (record.outcome !== 'void') settle(fold, record, 'void', 0, seq);
-    const target = gave ? find(fold, record.target) : undefined;
+    const target = gave ? findEver(fold, record.target) : undefined;
     const given = !!gave && state.conditionMarks.some((entry) => entry.pid === record.target && entry.condition === gave && entry.on && entry.seq > mark.seq);
     if (target && gave && given && target.conditions.includes(gave)) setCondition(fold, target, gave, false, seq);
   }

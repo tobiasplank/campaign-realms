@@ -49,11 +49,11 @@ interface ListProps {
 function EntryButton({ node, below, articles, selected, dictionary, onSelect }: ListProps & { node: WorldNode; below?: string }) {
   const facts = [dictionary.codex.types[node.payload.type], below, node.visibility !== 'party' ? dictionary.world.page.gmOnly : undefined].filter(Boolean);
   return (
-    <button type="button" className="realm-folder-name" data-entry={node.id} aria-current={selected === node.id ? 'true' : undefined} onClick={() => onSelect(node.id)}>
+    <button type="button" className="realm-folder-name flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1 text-left text-fg hover:bg-surface-hover" data-entry={node.id} aria-current={selected === node.id ? 'true' : undefined} onClick={() => onSelect(node.id)}>
       <WorldPicture node={node} articles={articles} />
       <span className="min-w-0">
-        <span className="realm-folder-title">{node.payload.title}</span>
-        <span className="realm-folder-type">{facts.join(' · ')}</span>
+        <span className="realm-folder-title block truncate leading-snug">{node.payload.title}</span>
+        <span className="block truncate text-2xs text-fg-muted">{facts.join(' · ')}</span>
       </span>
     </button>
   );
@@ -64,7 +64,7 @@ export function WorldResults({ results, graph, ...list }: ListProps & { results:
   return (
     <ul className="realm-folders">
       {results.map((node) => (
-        <li key={node.id} className="realm-folder-row">
+        <li key={node.id} className="realm-folder-row flex items-center gap-2.5">
           <EntryButton {...list} node={node} below={node.payload.parentId ? graph.byId.get(node.payload.parentId)?.payload.title : undefined} />
         </li>
       ))}
@@ -96,14 +96,14 @@ export default function WorldFolders({ tree, folders, ...list }: ListProps & { t
   const { open, toggle } = folders;
 
   const fold = (id: string, name: string) => (
-    <button type="button" className="realm-folder-fold" aria-expanded={open.has(id)} aria-label={id === LOOSE ? t.looseFolder : formatMessage(t.folder, { name })} onClick={() => toggle(id)}>
+    <button type="button" className="realm-folder-fold grid shrink-0 place-items-center rounded-full text-fg" aria-expanded={open.has(id)} aria-label={id === LOOSE ? t.looseFolder : formatMessage(t.folder, { name })} onClick={() => toggle(id)}>
       <Icon name={open.has(id) ? 'minus' : 'plus'} />
     </button>
   );
   const entry = ({ node, children }: WorldTreeNode): ReactNode => (
     <li key={node.id}>
-      <div className="realm-folder-row">
-        {children.length > 0 ? fold(node.id, node.payload.title) : <span className="realm-folder-dot" />}
+      <div className="realm-folder-row flex items-center gap-2.5">
+        {children.length > 0 ? fold(node.id, node.payload.title) : <span className="realm-folder-dot grid shrink-0 place-items-center" />}
         <EntryButton {...list} node={node} />
       </div>
       {children.length > 0 && open.has(node.id) && <ul>{inside(node.id, children)}</ul>}
@@ -112,12 +112,12 @@ export default function WorldFolders({ tree, folders, ...list }: ListProps & { t
   const bundle = (id: string, name: string, icon: IconName, entries: readonly WorldTreeNode[]): ReactNode =>
     entries.length > 0 && (
       <li key={id}>
-        <div className="realm-folder-row">
+        <div className="realm-folder-row flex items-center gap-2.5">
           {fold(id, name)}
-          <button type="button" className="realm-folder-name" aria-expanded={open.has(id)} onClick={() => toggle(id)}>
-            <Icon name={icon} className="realm-folder-symbol" />
+          <button type="button" className="realm-folder-name flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1 text-left text-fg hover:bg-surface-hover" aria-expanded={open.has(id)} onClick={() => toggle(id)}>
+            <Icon name={icon} className="mx-1" />
             <span>
-              {name} <span className="realm-world-count">{entries.length}</span>
+              {name} <span className="ml-0.5 text-fg-muted">{entries.length}</span>
             </span>
           </button>
         </div>

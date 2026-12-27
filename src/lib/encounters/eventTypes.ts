@@ -95,7 +95,11 @@ export type PublicEvent =
   /** The presentation the players page through in the lobby (phase E3) */
   | { t: 'story'; slides: Slide[] }
   | { t: 'join'; combatants: JoinedCombatant[] }
-  | { t: 'leave'; pid: string }
+  /**
+   * `owed`: what happened to the player character before is still booked into its sheet. Absent in fights from before
+   * 2026-12-28, where nobody can tell whether the player entered the lost values by hand
+   */
+  | { t: 'leave'; pid: string; owed?: true }
   /** DM roles set or hide a combatant's picture (G1); null hides it */
   | { t: 'look'; pid: string; image: CombatantImage | null }
   /** `dice`: the d20s rolled (two with advantage or disadvantage); `value` = kept die + `mod` */

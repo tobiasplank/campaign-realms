@@ -59,6 +59,9 @@ export function startFold(authority: Authority): Fold {
 
 export const find = (fold: Fold, pid: string): Combatant | undefined => fold.state.combatants.find((item) => item.pid === pid);
 
+/** Also a player character taken out of the fight, for what was done to it before (`EncounterState.left`) */
+export const findEver = (fold: Fold, pid: string): Combatant | undefined => find(fold, pid) ?? fold.state.left.findLast((item) => item.pid === pid);
+
 export function reorder(fold: Fold): void {
   const { state } = fold;
   state.combatants = turnOrder(state.combatants, fold.fixed);
