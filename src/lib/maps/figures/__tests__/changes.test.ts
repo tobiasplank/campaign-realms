@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { changed, tooMany, undoing, type FigureChange } from '../changes';
 import type { Figure } from '../figure';
 
-const figure = (id: string, more: Partial<Figure> = {}): Figure => ({ id, tag: `t-${id}`, of: { kind: 'character', id: `c-${id}` }, size: 'medium', spot: `s-${id}`, x: 0, y: 0, ...more });
+const figure = (id: string, more: Partial<Figure> = {}): Figure => ({ id, of: { kind: 'character', id: `c-${id}` }, size: 'medium', spot: `s-${id}`, x: 0, y: 0, ...more });
 const marks = () => {
   let count = 0;
   return () => `m${(count += 1)}`;
@@ -37,30 +37,21 @@ describe('changes of single figures', () => {
 
   it('a move applied again does not undo what a player did since', () => {
     const move: FigureChange = { do: 'move', spot: 'n', to: [{ id: 'a', x: 5, y: 5 }] };
-    const after = all([a], move, { do: 'take', id: 'a', from: 'n', at: { x: 7, y: 7 } });
+    const after = [{ ...changed([a], move)[0], x: 7, y: 7 }];
     expect(changed(after, move)).toBe(after);
   });
 
   it('never places the same character twice, and a figure that was kept back stays so', () => {
     const again = figure('z', { of: a.of, x: 40, y: 40 });
-    expect(changed([a], { do: 'place', figures: [again] })).toEqual([{ ...again, id: 'a', tag: 't-a' }]);
+    expect(changed([a], { do: 'place', figures: [again] })).toEqual([{ ...again, id: 'a' }]);
     expect(changed([{ ...a, kept: true }], { do: 'place', figures: [again] })[0].kept).toBe(true);
     const marker = (id: string) => figure(id, { of: { kind: 'marker', name: 'Barrel' } });
     expect(changed([marker('m1')], { do: 'place', figures: [marker('m2')] })).toHaveLength(2);
   });
 
-  it('takes a move over only from the very same spot and leaves the spot', () => {
-    const at = { x: 3, y: 4 };
-    expect(changed([a], { do: 'take', id: 'a', from: 's-a', at })).toEqual([{ ...a, ...at }]);
-    const same = [a];
-    expect(changed(same, { do: 'take', id: 'a', from: 'older', at })).toBe(same);
-    // The player's second move started before the first was taken over
-    expect(all([a], { do: 'take', id: 'a', from: 's-a', at }, { do: 'take', id: 'a', from: 's-a', at: { x: 8, y: 8 } })[0]).toMatchObject({ x: 8, y: 8, spot: 's-a' });
-  });
-
   it('takes back every kind of change', () => {
     const before = [a, { ...b, size: 'large' as const, kept: true as const }];
-    const changes: Exclude<FigureChange, { do: 'take' }>[] = [
+    const changes: FigureChange[] = [
       { do: 'place', figures: [figure('c')] },
       { do: 'place', figures: [figure('z', { of: a.of, x: 9 })] },
       { do: 'move', spot: 'n', to: [{ id: 'a', x: 5, y: 5 }, { id: 'b', x: 6, y: 6 }] },
@@ -69,19 +60,28 @@ describe('changes of single figures', () => {
       { do: 'show', ids: ['a', 'b'] },
       { do: 'drop', ids: ['b'] },
     ];
-    const plain = (figures: readonly Figure[]) => figures.map(({ spot: _, tag: __, ...rest }) => rest);
+    const plain = (figures: readonly Figure[]) => figures.map(({ spot: _, id: __, ...rest }) => rest);
     for (const change of changes) expect(plain(all(changed(before, change), ...undoing(before, change, marks())))).toEqual(plain(before));
   });
 
-  it('takes back a move only while no DM role moved the figure since', () => {
+  it('takes back a move only while the figure is where it put it', () => {
     const move = { do: 'move', spot: 'n', to: [{ id: 'a', x: 5, y: 5 }] } as const;
     const later = all([a], move, { do: 'move', spot: 'n2', to: [{ id: 'a', x: 8, y: 8 }] });
     expect(all(later, ...undoing([a], move, marks()))).toBe(later);
+    // A player's move leaves the spot as it is, so the place is compared too
+    const walked = [{ ...changed([a], move)[0], x: 8, y: 8 }];
+    expect(all(walked, ...undoing([a], move, marks()))).toBe(walked);
+  });
+
+  it('takes back putting a character somewhere else only while it stands there', () => {
+    const place: FigureChange = { do: 'place', figures: [figure('z', { of: a.of, x: 9 })] };
+    const walked = [{ ...changed([a], place)[0], x: 20 }];
+    expect(all(walked, ...undoing([a], place, marks()))).toBe(walked);
   });
 
   it('gives a figure that comes back new marks', () => {
     const [back] = all(changed([a], { do: 'drop', ids: ['a'] }), ...undoing([a], { do: 'drop', ids: ['a'] }, marks()));
-    expect([back.tag, back.spot]).toEqual(['m1', 'm2']);
+    expect([back.id, back.spot]).toEqual(['m1', 'm2']);
   });
 
   it('says when a map is full, but always lets go', () => {

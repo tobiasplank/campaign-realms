@@ -22,13 +22,8 @@ export type FigureOf =
 export interface Figure extends Point {
   /** For DM roles only; players read `tag` */
   id: string;
-  /**
-   * Its id in the copies, random and the same in all of them: a player in two
-   * groups sees one figure. Drawn anew when nobody sees it any more
-   * (`retagged`), so nobody recognizes what comes back. Stored, never
-   * calculated on the way: two DM browsers have to make the same copy.
-   */
-  tag: string;
+  /** How often the group of a view lost sight of it, by view; goes into its tag there (`tagText`) */
+  lost?: Readonly<Record<string, number>>;
   of: FigureOf;
   size: Size;
   /**
@@ -45,7 +40,11 @@ export interface Figure extends Point {
 export type SeenOf = Extract<FigureOf, { kind: 'character' | 'fighter' }> | { kind: 'named'; name: string } | { kind: 'unknown' };
 
 export interface SeenFigure extends Point {
-  tag: string;
+  /**
+   * Its id in this copy alone, so that it glides instead of jumping. Only
+   * where `of` doesn't say who it is.
+   */
+  tag?: string;
   of: SeenOf;
   size: Size;
   /** Only for characters of this group, whose players may move them: elsewhere a new one would tell of a move back and forth */

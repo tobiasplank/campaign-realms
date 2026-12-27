@@ -4,7 +4,8 @@
  * the new state" without having made it from the one in force: it keeps its
  * change and applies it again when somebody else was faster. Two people who
  * move different figures never undo each other, and applying a change twice
- * (the answer to a save got lost) does nothing more. Pure.
+ * (the answer to a save got lost) does nothing more. Moves of players are no
+ * such change: `takenOver` (moves.ts) reads them anew before every try. Pure.
  */
 import type { Size } from '../../srd/vocabulary';
 import type { Point } from '../grid';
@@ -12,10 +13,8 @@ import { FIGURES_MAX, sameOne, type Figure } from './figure';
 
 export type FigureChange =
   | { do: 'place'; figures: readonly Figure[] }
-  /** `spot` is drawn once per change, for all figures it moves. With `only`, figures a DM role moved since then stay ("Undo") */
-  | { do: 'move'; spot: string; only?: string; to: readonly (Point & { id: string })[] }
-  /** A player's move goes into the state. `from` has to be exactly the figure's spot, which stays: the player's next move starts from it too */
-  | { do: 'take'; id: string; from: string; at: Point }
+  /** `spot` is drawn once per change, for all figures it moves. With `only`, a figure stays if it isn't where that move put it any more, whoever moved it ("Undo") */
+  | { do: 'move'; spot: string; to: readonly (Point & { id: string; only?: Point & { spot: string } })[] }
   | { do: 'show'; ids: readonly string[] }
   | { do: 'keep'; ids: readonly string[] }
   | { do: 'size'; ids: readonly string[]; size: Size }
@@ -27,7 +26,7 @@ function placed(figures: readonly Figure[], added: readonly Figure[]): Figure[] 
     if (next.some(({ id }) => id === figure.id)) continue;
     // Another DM role placed the same character a moment ago: it moves, there are never two of it
     const there = next.findIndex((other) => sameOne(other.of, figure.of));
-    if (there >= 0) next[there] = { ...figure, id: next[there].id, tag: next[there].tag, ...(next[there].kept ? { kept: true } : {}) };
+    if (there >= 0) next[there] = { ...figure, id: next[there].id, ...(next[there].lost ? { lost: next[there].lost } : {}), ...(next[there].kept ? { kept: true } : {}) };
     else next.push(figure);
   }
   return next;
@@ -55,12 +54,8 @@ export function changed(figures: readonly Figure[], change: FigureChange): reado
 function one(figure: Figure, change: Exclude<FigureChange, { do: 'place' | 'drop' }>): Figure {
   if (change.do === 'move') {
     const to = change.to.find(({ id }) => id === figure.id);
-    if (change.only !== undefined && figure.spot !== change.only) return figure;
+    if (to?.only && (figure.spot !== to.only.spot || figure.x !== to.only.x || figure.y !== to.only.y)) return figure;
     return to && figure.spot !== change.spot ? { ...figure, x: to.x, y: to.y, spot: change.spot } : figure;
-  }
-  if (change.do === 'take') {
-    const { id, from, at } = change;
-    return figure.id === id && figure.spot === from && (figure.x !== at.x || figure.y !== at.y) ? { ...figure, x: at.x, y: at.y } : figure;
   }
   if (!change.ids.includes(figure.id)) return figure;
   if (change.do === 'size') return figure.size === change.size ? figure : { ...figure, size: change.size };
@@ -76,24 +71,28 @@ export const tooMany = (figures: readonly Figure[], change: FigureChange): boole
  * What takes a change back, made from the figures before it: again changes of
  * single figures, so "Undo" leaves alone what others did since. `mark` draws
  * new marks: the way back is a move too, and a figure that comes back is a
- * new one for players. Moves of players are not for DM roles to take back.
+ * new one for players, so it gets a new id as well.
  */
-export function undoing(before: readonly Figure[], change: Exclude<FigureChange, { do: 'take' }>, mark: () => string): FigureChange[] {
+export function undoing(before: readonly Figure[], change: FigureChange, mark: () => string): FigureChange[] {
   const ids = change.do === 'place' ? change.figures.map(({ id }) => id) : change.do === 'move' ? change.to.map(({ id }) => id) : change.ids;
   const had = before.filter(({ id }) => ids.includes(id));
+  const put = (id: string) => {
+    const to = change.do === 'move' ? change.to.find((other) => other.id === id) : undefined;
+    return to && change.do === 'move' ? { x: to.x, y: to.y, spot: change.spot } : undefined;
+  };
   switch (change.do) {
     case 'place': {
       const moved = before.filter((figure) => change.figures.some((added) => added.id !== figure.id && sameOne(added.of, figure.of)));
       const added = change.figures.filter((figure) => !before.some((other) => other.id === figure.id || sameOne(other.of, figure.of)));
       return [
         ...(added.length ? [{ do: 'drop', ids: added.map(({ id }) => id) } as const] : []),
-        ...moved.map(({ id, x, y, of }): FigureChange => ({ do: 'move', spot: mark(), only: change.figures.find((other) => sameOne(other.of, of))?.spot, to: [{ id, x, y }] })),
+        ...moved.map(({ id, x, y, of }): FigureChange => ({ do: 'move', spot: mark(), to: [{ id, x, y, only: change.figures.find((other) => sameOne(other.of, of)) }] })),
       ];
     }
     case 'drop':
-      return had.length ? [{ do: 'place', figures: had.map((figure) => ({ ...figure, tag: mark(), spot: mark() })) }] : [];
+      return had.length ? [{ do: 'place', figures: had.map((figure) => ({ ...figure, id: mark(), spot: mark() })) }] : [];
     case 'move':
-      return had.length ? [{ do: 'move', spot: mark(), only: change.spot, to: had.map(({ id, x, y }) => ({ id, x, y })) }] : [];
+      return had.length ? [{ do: 'move', spot: mark(), to: had.map(({ id, x, y }) => ({ id, x, y, only: put(id) })) }] : [];
     case 'size':
       return [...new Set(had.map(({ size }) => size))].map((size) => ({ do: 'size', size, ids: had.filter((figure) => figure.size === size).map(({ id }) => id) }));
     case 'show':
