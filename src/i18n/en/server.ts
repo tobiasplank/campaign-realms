@@ -46,6 +46,7 @@ export const texts = {
     accountTitle: "Another account is signed in in this browser now.",
     accountRead: "Reload the page to continue with that account.",
     accountReloaded: "Another account is signed in in this browser now, so the page was loaded again.",
+    signedOut: "This device was signed out. Sign in again to go on.",
     copy: "Copy text",
     copied: "Text copied.",
     copyFailed: "The text could not be copied. Select it on the page and copy it by hand.",

@@ -3,7 +3,7 @@
  * the anon client for password checks and the service role client for
  * server-only writes after a route's own checks ([SEC-3], [SEC-4]).
  */
-import { createServerClient, parseCookieHeader, type CookieOptions } from '@supabase/ssr';
+import { createServerClient, DEFAULT_COOKIE_OPTIONS, parseCookieHeader, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import type { AstroCookies } from 'astro';
 import type { Database } from '../types/database.types';
@@ -80,6 +80,24 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
 
   requestClients.set(context.cookies, client);
   return client;
+}
+
+const sessionCookies = (request: Request) => parseCookieHeader(request.headers.get('Cookie') ?? '').filter(({ name, value }) => value && /^sb-.+-auth-token(?:\.\d+)?$/.test(name));
+
+/** Whether the browser sent a sign-in along, a good one or not */
+export const hasSessionCookies = (request: Request): boolean => sessionCookies(request).length > 0;
+
+/**
+ * Puts back the session cookies the client removed during this request (the
+ * library drops them at most errors): a service that restarts or is busy says
+ * nothing about a sign-in, and one that was ended is told to every page. The
+ * next sign-in replaces them, signing out removes them.
+ */
+export function keepSessionCookies(context: { cookies: AstroCookies; request: Request }): void {
+  for (const { name, value } of sessionCookies(context.request)) {
+    if (context.cookies.get(name)?.value === value) continue;
+    context.cookies.set(name, value, { path: '/', sameSite: 'lax', httpOnly: true, secure: import.meta.env.PROD, maxAge: DEFAULT_COOKIE_OPTIONS.maxAge });
+  }
 }
 
 /** Service role key of the server (never sent to the browser) */
