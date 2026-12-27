@@ -36,6 +36,7 @@ import { activeConditions, speedWithConditions } from '../../lib/play/conditions
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import ConditionsBar from './ConditionsBar';
 import { showSheetConflict } from './ownPlayState';
+import { useExternal } from './useExternal';
 import { usePlayState, type PlayStateRebase, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import type { EncounterLinkTarget } from '../encounters/useEncounterLink';
 import { SheetFightContext, type SheetFight } from './SheetFight';
@@ -233,9 +234,7 @@ export function PlaySession({
     stored.current = true;
     update(state);
   }, [requestLink, opened.state, opened.stateDamaged, writable, leader, update, state]);
-  useEffect(() => {
-    if (external) update(external);
-  }, [external, update]);
+  useExternal(external ?? null, update);
   useEffect(() => {
     if (dropOwnXp && state.xp !== undefined && !opened.stateDamaged && writable) update(withoutOwnXp(state));
   }, [dropOwnXp, state, update, opened.stateDamaged, writable]);
