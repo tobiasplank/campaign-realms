@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { levelCount, tileName, type TileAt } from '../../tiles';
 import { fitView, zoomAt } from '../camera';
-import { edgeParts, neededTiles, piecesOf, sidesInSight } from '../draw';
+import { edgeParts, filledBy, neededTiles, piecesOf, sidesInSight } from '../draw';
 
 const size = { width: 4000, height: 2000 };
 const screen = { width: 1000, height: 800 };
@@ -10,6 +10,15 @@ const whole = fitView(size, screen);
 const near = zoomAt(size, whole, { x: 500, y: 400 }, 4);
 const top = levelCount(size) - 1;
 const all = (tile: TileAt) => tileName(tile);
+
+describe('filledBy', () => {
+  it('shows the middle of a map without an empty rim', () => {
+    expect(filledBy({ width: 2000, height: 1000 }, { width: 100, height: 100 })).toEqual({ x: 500, y: 0, width: 1000, height: 1000, scale: 0.1 });
+    expect(filledBy({ width: 1000, height: 1000 }, { width: 200, height: 100 })).toEqual({ x: 0, y: 250, width: 1000, height: 500, scale: 0.2 });
+    // A small map grows
+    expect(filledBy({ width: 50, height: 50 }, { width: 100, height: 100 }).scale).toBe(2);
+  });
+});
 
 describe('neededTiles', () => {
   it('asks for the coarsest tile first and then from the middle outwards', () => {

@@ -139,7 +139,7 @@ export const texts: typeof english = {
     addSelected: "Hinzufügen",
     charactersAdded: "{count} Charakter(e) hinzugefügt.",
     noCandidates: "Alle aktiven Charaktere sind schon in dieser Gruppe.",
-    dissolveConfirm: "{party} auflösen? Mitgliedschaften, Stimmen und Freischaltungen für diese Gruppe enden.",
+    dissolveConfirm: "{party} auflösen? Mitgliedschaften, Stimmen und Freischaltungen für diese Gruppe enden, und auch alles, was auf Karten mit Nebel für sie aufgedeckt ist, geht verloren.",
     voteHeading: "Deine Stimme für die Anführung",
     voteAs: "Stimme von {character}",
     notVoted: "Keine Stimme",

@@ -18,14 +18,14 @@ import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { DM_ONLY } from '../../lib/wiki/audience';
-import type { MapItem } from './MapsApp';
+import type { WholeMapItem } from './MapsApp';
 import type { MapAccess } from './OpenMapPage';
 
 interface MapAudienceDialogProps {
   lang: Locale;
   access: MapAccess;
   records: readonly CampaignCharacterRecord[];
-  item: MapItem;
+  item: WholeMapItem;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }

@@ -41,7 +41,7 @@ async function compressed(write: (type: string) => Promise<Blob | null>): Promis
   return jpeg;
 }
 
-function newSheet(): Sheet {
+export function newSheet(): Sheet {
   if (typeof OffscreenCanvas !== 'undefined') {
     const canvas = new OffscreenCanvas(TILE_EDGE, TILE_EDGE);
     const draw = canvas.getContext('2d');

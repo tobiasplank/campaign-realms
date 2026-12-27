@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch } from '../request';
-import { dropAllShared, FRESH_MS, setCampaignLive, shared, sharedChanged } from '../shared';
+import { dropAllShared, FRESH_MS, setCampaignLive, shared, sharedChanged, watchChanges } from '../shared';
 
 const CAMPAIGN = '00000000-0000-7000-8000-000000000001';
 const OTHER = '00000000-0000-7000-8000-000000000002';
@@ -31,6 +31,23 @@ describe('shared loads', () => {
     expect(await load()).toBe(1);
     vi.advanceTimersByTime(FRESH_MS);
     expect(await load()).toBe(2);
+  });
+
+  it('tells long work of signals and named writes, once each, and of everything without a live stream', async () => {
+    const watch = watchChanges({ ...options, writes: ['content'] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(watch.changed()).toBe(false);
+    sharedChanged({ table: 'campaign_members', op: 'DELETE', campaign: CAMPAIGN });
+    expect([watch.changed(), watch.changed()]).toEqual([true, false]);
+    await write(`/api/campaigns/${CAMPAIGN}/map-files`);
+    expect(watch.changed()).toBe(false);
+    await write(`/api/campaigns/${CAMPAIGN}/content`);
+    expect(watch.changed()).toBe(true);
+    setCampaignLive(CAMPAIGN, false);
+    watch.changed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(watch.changed()).toBe(true);
+    watch.stop();
   });
 
   it('keeps nothing once loaded without a live stream', async () => {

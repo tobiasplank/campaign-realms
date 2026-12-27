@@ -51,7 +51,14 @@ function denseMap(points: number): DrawingPart[] {
   });
 }
 
+/** `EVERY_KIND` as the version online on 2026-12-26 packed it, before the packing moved to `lib/crypto/packing.ts` */
+const PACKED_BEFORE = 'vVVNk6IwEP0vfY5TQWDGyWmq9rL7G7Y8BGg1a0yoThDdKf77VsKHumXNysHlgDSSl36vH49POIJIGKDxpNCB+PkJqgIBfDgW8ZSF02oshyMBBs5jHQFaUh4JBMi/DmBQS/Ig5gFbqgJcymCvTFjnPNk9AoOD9EhKahCwJencR3i8tsr4vv1T7OcMYtmtGbSq8ruIY2tZKn8G8c4ZOLvxIDLedezxvpbPIry8EM7+RfiI+gvGLFaL9CWPN1ZXEiRXEiR80oAzKJsB6BaTR4j0CoIH2H7ZknfrWeKlzxIvvYiXTOJJQnkr3UbSYeGs0h9R7cZrZTDs43ayRhBgj1IDC8R77fKJ9orBDtV25+N4fEMGRMq7UYpknouyZwmRXYTgkxCRJet/BJA6It3q0obLO47qp88HR73H6v3KC8tZpPNHSTssCYcu7OYh8DQ4oDjHJV9B71RVoYkduJ1tTWC3DozmCp3fCL0l29QPLcxDF9qWe6xAeGqQgVThrUaDJD1WMI2NrD0AAyMPYWzfUGtJ921bWjJIDth0NUZCP8F8mGCS3StXY8nHvOgYtFLrGEDW4CIU0R4bbS3FDYtCY/wz3q+wlOeohK3RKLOd9RWJwxtIV2GDcfuUgfRD5FwSrLdHr97MAHp9ogUj+P+04Ou9d90Wv7D0wEA6F0SCVhlcFJJo+GacYoCdo7jXkT6mWyz6fOMMDorI0sWrN9rPUf7tWYn3djfxZIEhyD2eggbfJRW2oZ59GtlnDJz6jSCSl+WU5/m8FF89i9PqHqdayzLEuLEV/ngMKOc3lLtu3f0B';
+
 describe('pieces of a drawing', () => {
+  it('open as they were stored before the packing moved', async () => {
+    expect(await read([new Uint8Array(Buffer.from(PACKED_BEFORE, 'base64'))])).toEqual(drawn(EVERY_KIND));
+  });
+
   it('give the same drawing again', async () => {
     const drawing = drawn(EVERY_KIND);
     const { pieces, contents } = await packAll(drawing);
