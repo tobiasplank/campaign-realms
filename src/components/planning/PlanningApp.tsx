@@ -264,7 +264,8 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
     }
   };
 
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  // A reload that fails keeps what is open: the form would lose its text
+  if (failed && !load) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!load || !keys) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
   const dayFormat = new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeZone: 'UTC' });
@@ -467,6 +468,8 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                     if (!fresh) throw err;
                     saved = await savePlanEntry(props.campaignId, payload, fresh, keys, identity, id);
                   }
+                  // Also when the reload fails: the entry opened again must not show the text from before
+                  setLoad((state) => state && { ...state, entries: [...state.entries.filter((entry) => entry.id !== saved.id), saved] });
                   await reload();
                   setEditing(null);
                   setFolderId(saved.payload.folderId);
