@@ -5,7 +5,8 @@ import { openSection, sealSection, type CharacterSectionName, type SectionEnvelo
 import { deriveDmKeypair, generateCampaignKey } from '../../crypto/campaignKeys';
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../../crypto/hybridKem';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
-import { unwrapKeyForDm, wrapKeyForOwner } from '../../crypto/keyWrap';
+import { base64ToBytes, bytesToBase64 } from '../../crypto/encoding';
+import { encryptPortrait, unwrapKeyForDm, wrapKeyForOwner } from '../../crypto/keyWrap';
 import type { Identity } from '../../crypto/identity';
 import type { CampaignKeys } from '../../campaign/keys';
 import { emptyPlayState, parsePlayState } from '../../play/state';
@@ -87,6 +88,52 @@ describe('turning a character into an NPC', () => {
     const play = parsePlayState((await open('state')).value);
     expect(play?.damage).toBe(4);
     expect(play).not.toHaveProperty('encounter');
+  });
+
+  describe('with a portrait', () => {
+    const portrait = { path: 'old/file.bin', key: bytesToBase64(generateRawAesKey()) };
+    /** Answers of the conversion in their order: a status, or null when the answer gets lost */
+    const server = async (...answers: (number | null)[]) => {
+      const calls = { copies: 0, deleted: [] as string[] };
+      const bytes = await encryptPortrait(new Uint8Array([1, 2, 3]), base64ToBytes(portrait.key));
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+        if (init.method === 'DELETE') calls.deleted.push(url.split('/').slice(-2).join('/'));
+        if (url.endsWith('/upload')) return Response.json({ path: `new/${(calls.copies += 1)}.bin` });
+        if (!url.endsWith('/npc')) return new Response(bytes.slice().buffer);
+        const status = answers.shift();
+        if (!status) throw new TypeError('Failed to fetch');
+        return Response.json(status === 200 ? { success: true, publicId: 'abcdefghjk' } : { success: false, error: 'x' }, { status });
+      });
+      return calls;
+    };
+
+    it('removes the copy when the server refused, and the old file when it did not', async () => {
+      const { keys, record } = await setUp({ card: { ...card, portrait }, sheet, state });
+      const refused = await server(403);
+      await expect(convertToNpc(record, dm, keys)).rejects.toThrow();
+      expect(refused.deleted).toEqual(['new/1.bin']);
+      const done = await server(200);
+      await convertToNpc(record, dm, keys);
+      expect(done.deleted).toEqual(['old/file.bin']);
+    });
+
+    it('keeps the copy while nobody knows, and takes it again', async () => {
+      const { keys, record } = await setUp({ card: { ...card, portrait }, sheet, state });
+      const calls = await server(null, 502, 200);
+      await expect(convertToNpc(record, dm, keys)).rejects.toThrow();
+      await expect(convertToNpc(record, dm, keys)).rejects.toThrow();
+      expect(calls.deleted).toEqual([]);
+      await convertToNpc(record, dm, keys);
+      expect(calls).toEqual({ copies: 1, deleted: ['old/file.bin'] });
+    });
+
+    it('keeps the copy when a later try is refused: the first one may have made the NPC', async () => {
+      const { keys, record } = await setUp({ card: { ...card, portrait }, sheet, state });
+      const calls = await server(null, 409);
+      await expect(convertToNpc(record, dm, keys)).rejects.toThrow();
+      await expect(convertToNpc(record, dm, keys)).rejects.toThrow();
+      expect(calls).toEqual({ copies: 1, deleted: [] });
+    });
   });
 
   it('sends nothing when a section is damaged or the campaign is another one', async () => {

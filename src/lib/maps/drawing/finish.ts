@@ -6,7 +6,7 @@
  * nothing is sent when players would see no difference.
  */
 import type { CampaignKeys } from '../../campaign/keys';
-import { ContentRequestError, requestContentOutline, saveCampaignContent, type ContentHandle } from '../../campaignContent/client';
+import { ContentRequestError, requestContentOutline, saveCampaignContent, surelyNotStored, type ContentHandle } from '../../campaignContent/client';
 import { saveWithRetry } from '../../campaignContent/library';
 import { bytesToBase64 } from '../../crypto/encoding';
 import type { Identity } from '../../crypto/identity';
@@ -15,7 +15,7 @@ import { MAP_CONTENT } from '../kinds';
 import type { MapPayload, MapPicture } from '../map';
 import type { MapMarks } from '../marks';
 import { knownFrom, loadMaps, marksOf, saveMarks, type OpenMap } from '../marksStore';
-import { createMap, deleteMap, surelyNotStored, uploadTooOld } from '../store';
+import { createMap, deleteMap, uploadTooOld } from '../store';
 import { MAP_EDGE_MAX } from '../tiles';
 import { MapUploadError, UPLOAD_PARTS, uploadMapPicture, type MapSource, type MapUploadOptions } from '../upload';
 import { DrawingRequestError, sendDrawingAction } from './client';

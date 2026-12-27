@@ -9,7 +9,7 @@ import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
 import { uuidV7 } from '../crypto/campaignContent';
 import { keyTrust } from '../crypto/keyTrust';
-import { deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, type ContentHandle, type ContentOutline } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, saveCampaignContent, surelyNotStored, type ContentHandle, type ContentOutline } from '../campaignContent/client';
 import { WIKI_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
 import { keepAiMark } from '../campaignContent/aiMark';
@@ -173,6 +173,8 @@ export interface SaveWikiInput {
   id: string;
   /** Fragment ids of other entries */
   reserved: ReadonlySet<string>;
+  /** `stored` turns true as soon as a row was written or may have been: from then on the entry may name the images of the form */
+  progress?: { stored: boolean };
 }
 
 /**
@@ -181,7 +183,17 @@ export interface SaveWikiInput {
  * Unchanged passages are left alone; removed ones are deleted.
  */
 export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
-  const { campaignId, previous } = input;
+  const { campaignId, previous, progress = { stored: false } } = input;
+  const write = async (content: Parameters<typeof saveCampaignContent<typeof WIKI_CONTENT>>[1]): Promise<ContentHandle> => {
+    try {
+      const saved = await saveWithRetry(() => saveCampaignContent(WIKI_CONTENT, content, keys, identity));
+      progress.stored = true;
+      return saved;
+    } catch (err) {
+      if (!surelyNotStored(err) || (err instanceof ContentRequestError && err.taken)) progress.stored = true;
+      throw err;
+    }
+  };
   const entryId = previous?.id ?? input.id;
   const ownIds = new Set(previous?.fragments.map((fragment) => fragment.id) ?? []);
   const reserved = new Set([...input.reserved].filter((id) => !ownIds.has(id)));
@@ -205,21 +217,14 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
   }
   // An entry row that would store the same again is left alone: its time of change tells readers what is new
   const unchanged = previous !== null && !previous.record.rekeyRequired && visibility === previous.record.visibility && !entryRecipients && canonical(payload) === canonical(previous.stored);
-  const handle = unchanged ? previous.handle : await saveWithRetry(() =>
-    saveCampaignContent(
-      WIKI_CONTENT,
-      {
-        campaignId,
-        kind: 'wiki',
-        visibility,
-        payload,
-        ...(previous ? { previous: previous.handle } : { id: entryId }),
-        ...(entryRecipients ? { recipients: entryRecipients } : {}),
-      },
-      keys,
-      identity,
-    ),
-  );
+  const handle = unchanged ? previous.handle : await write({
+    campaignId,
+    kind: 'wiki',
+    visibility,
+    payload,
+    ...(previous ? { previous: previous.handle } : { id: entryId }),
+    ...(entryRecipients ? { recipients: entryRecipients } : {}),
+  });
 
   const existing = new Map(previous?.fragments.map((fragment) => [fragment.id, fragment]) ?? []);
   for (const fragment of fragments) {
@@ -229,22 +234,15 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
     const target = audiencePlan(fragment.audience, recipients, before?.record ?? null);
     const changed = !before || JSON.stringify(before.payload) !== JSON.stringify(stored);
     if (!changed && !target.stale) continue;
-    await saveWithRetry(() =>
-      saveCampaignContent(
-        WIKI_CONTENT,
-        {
-          campaignId,
-          kind: 'wiki_fragment',
-          visibility: target.visibility,
-          payload: stored,
-          ...(before ? { previous: before.handle } : { id: fragment.id }),
-          ...(target.visibility === 'selected' && target.stale ? { recipients: target.recipients } : {}),
-          ...(before && target.stale ? { rekey: true } : {}),
-        },
-        keys,
-        identity,
-      ),
-    );
+    await write({
+      campaignId,
+      kind: 'wiki_fragment',
+      visibility: target.visibility,
+      payload: stored,
+      ...(before ? { previous: before.handle } : { id: fragment.id }),
+      ...(target.visibility === 'selected' && target.stale ? { recipients: target.recipients } : {}),
+      ...(before && target.stale ? { rekey: true } : {}),
+    });
   }
   for (const id of existing.keys()) await deleteCampaignContent(campaignId, id);
 

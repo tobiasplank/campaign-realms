@@ -6,8 +6,8 @@
  * - per character: its parties, joining and leaving. DM roles add directly
  *   and accept requests; players ask for their own characters to join.
  */
-import type { PartyCast } from '../../../lib/campaign/party';
-import { useState } from 'react';
+import type { PartyCast, PartyPicture } from '../../../lib/campaign/party';
+import { useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
@@ -25,16 +25,16 @@ import {
   joinParty,
   leaveParty,
   PARTY_LIMITS,
-  saveParty,
   type OpenParty,
 } from '../../../lib/campaign/parties';
+import { partyTry, pictureDraft, savePartyTry, uploadPartyPicture, type PictureDraft } from '../../../lib/campaign/partySaving';
 import { updateRulesetManifest } from '../../../lib/campaignContent/library';
 import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
 import { fetchCampaignContent, openCampaignContent } from '../../../lib/campaignContent/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { deleteWikiImage, WikiImageError } from '../../../lib/wiki/images';
-import PartyPictureField, { pictureDraft, storePartyPicture, type PictureDraft } from './PartyPictureField';
+import PartyPictureField from './PartyPictureField';
 import type { PartyData } from './usePartyData';
 
 type Labels = TranslationDictionary['parties'];
@@ -120,6 +120,8 @@ export function PartyForm({
   const [busy, setBusy] = useState(false);
   const [nameError, setNameError] = useState(false);
   const [picture, setPicture] = useState<PictureDraft>(() => pictureDraft(party?.picture));
+  // Lives as long as the form: a second try goes on where the first one stopped
+  const state = useRef(partyTry(party));
   const [pictureError, setPictureError] = useState<string | null>(null);
 
   const save = async () => {
@@ -129,9 +131,9 @@ export function PartyForm({
     }
     setBusy(true);
     setPictureError(null);
-    let stored: Awaited<ReturnType<typeof storePartyPicture>>;
+    let stored: PartyPicture | null;
     try {
-      stored = await storePartyPicture(campaignId, picture);
+      stored = await uploadPartyPicture(campaignId, picture, state.current);
     } catch (err) {
       console.error('[parties] Uploading a party picture failed:', err);
       setPictureError(err instanceof WikiImageError && err.status === 413 ? labels.pictureTooLarge : labels.pictureFailed);
@@ -140,14 +142,11 @@ export function PartyForm({
     }
     try {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      await saveParty(campaignId, { previous: party, locale, name, description, cast, picture: stored.picture }, keys, identity);
-      // The picture before is no longer used by anything
-      if (party?.picture && party.picture.path !== stored.picture?.path) void deleteWikiImage(party.picture.path);
+      await savePartyTry(campaignId, { locale, name, description, cast, picture: stored }, state.current, keys, identity);
       showToast(party ? labels.renamed : labels.created);
       data.reload();
       onDone();
     } catch (err) {
-      if (stored.uploaded) void deleteWikiImage(stored.uploaded);
       console.error('[parties] Saving a party failed:', err);
       showToast(labels.failed, 'danger');
     } finally {

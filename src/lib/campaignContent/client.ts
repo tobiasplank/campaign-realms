@@ -65,6 +65,16 @@ async function requestContent(campaignId: string, kinds: readonly CampaignConten
 /** Newest first, as the server answers */
 const byUpdate = (a: ContentRecord, b: ContentRecord) => (a.updatedAt === b.updatedAt ? (a.id < b.id ? -1 : 1) : a.updatedAt < b.updatedAt ? 1 : -1);
 
+/** One row as it is on the server now, or null when it is gone: for writes that would bring back what another browser took away */
+export async function requestContentRow(campaignId: string, contentId: string): Promise<ContentRecord | null> {
+  try {
+    return (await request(contentUrl(campaignId, contentId), undefined, looseObject({ content: contentRecordWire }))).content;
+  } catch (err) {
+    if (err instanceof ContentRequestError && err.status === 404) return null;
+    throw err;
+  }
+}
+
 /**
  * Content of the named kinds, newest first. Islands of a page share one load
  * per kind (api/shared.ts); only kinds nobody has loaded are requested, in
@@ -255,6 +265,9 @@ export class ContentSaveError extends Error {
     this.code = code;
   }
 }
+
+/** True when nothing was stored for certain; without an answer the row may exist and needs the files it names */
+export const surelyNotStored = (err: unknown): boolean => err instanceof ContentSaveError || (err instanceof ContentRequestError && err.status >= 400 && err.status < 500);
 
 /**
  * Grants of a content key: 'party' content for the campaign key; 'gm' and

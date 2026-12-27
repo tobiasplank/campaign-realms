@@ -52,11 +52,15 @@ async function npcSections(record: CharacterRecord, identity: Identity): Promise
   };
 }
 
+/** Copies whose conversion got no answer: the NPC may use them already, and a second try takes them instead of copying again */
+const unsureCopies = new Map<string, { path: string; key: string }>();
+const copyKey = (characterId: string, portrait: string) => `${characterId}/${portrait}`;
+
 /** The portrait as a file of the campaign, so members see it once the NPC is revealed; a failed copy keeps the old file */
-async function withCampaignPortrait(card: CharacterCardSection, campaignId: string): Promise<{ card: CharacterCardSection; copied: string | null }> {
+async function withCampaignPortrait(characterId: string, card: CharacterCardSection, campaignId: string): Promise<{ card: CharacterCardSection; copied: { path: string; key: string } | null }> {
   if (!card.portrait) return { card, copied: null };
-  const copy = await copyPortrait(card.portrait, campaignId);
-  return copy ? { card: { ...card, portrait: { ...card.portrait, ...copy } }, copied: copy.path } : { card, copied: null };
+  const copy = unsureCopies.get(copyKey(characterId, card.portrait.path)) ?? (await copyPortrait(card.portrait, campaignId));
+  return copy ? { card: { ...card, portrait: { ...card.portrait, ...copy } }, copied: copy } : { card, copied: null };
 }
 
 /**
@@ -68,9 +72,11 @@ export async function convertToNpc(record: CharacterRecord, identity: Identity, 
   const keyVersion = record.keyVersion + 1;
   const values = await npcSections(record, identity);
   const oldPortrait = values.card.value.portrait?.path ?? null;
-  const { card, copied } = await withCampaignPortrait(values.card.value, campaign.campaignId);
+  const { card, copied } = await withCampaignPortrait(record.id, values.card.value, campaign.campaignId);
   values.card.value = card;
+  const copyId = copyKey(record.id, oldPortrait ?? '');
   let publicId: string;
+  let sent = false;
   try {
     const sealed = await Promise.all(
       CHARACTER_SECTIONS.map(async (section) => {
@@ -81,12 +87,18 @@ export async function convertToNpc(record: CharacterRecord, identity: Identity, 
       }),
     );
     const body = { sections: sealed.map(({ section, envelope }) => ({ section, envelope })), grants: sealed.map(({ grant }) => grant) };
+    sent = true;
     ({ publicId } = await request(`/api/characters/${record.id}/npc`, { method: 'POST', body: JSON.stringify(body) }, looseObject({ publicId: str })));
     for (const { section, envelope } of sealed) recordRevision(record.id, section, envelope.revision);
   } catch (err) {
-    if (copied) await deletePortrait(copied);
+    // As `surelyNotStored` of campaign content: without an answer the NPC may exist
+    const refused = !sent || (err instanceof CharacterApiError && err.status >= 400 && err.status < 500);
+    if (copied && !refused) unsureCopies.set(copyId, copied);
+    // Refused after an unsure try: that one may have made the NPC, with this very file
+    else if (copied && !unsureCopies.has(copyId)) await deletePortrait(copied.path);
     throw err;
   }
+  unsureCopies.delete(copyId);
   if (copied && oldPortrait) await deletePortrait(oldPortrait);
   return publicId;
 }
