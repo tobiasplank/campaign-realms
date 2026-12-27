@@ -6,6 +6,7 @@ import type { APIContext, APIRoute } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as campaignCharacters } from '../../../pages/api/campaigns/[id]/characters';
 import { GET as fights } from '../../../pages/api/campaigns/[id]/encounters';
+import { GET as npcs } from '../../../pages/api/campaigns/[id]/npcs/index';
 import { GET as approvals } from '../../../pages/api/characters/[id]/approvals';
 import { GET as ownCharacters } from '../../../pages/api/characters';
 import { createSupabaseServerClient } from '../../supabase';
@@ -18,7 +19,7 @@ const db = vi.hoisted(() => ({ failing: '', campaign: '' as string | null }));
 
 vi.mock('../../supabase', () => {
   const id = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
-  const character = { id, public_id: 'abcdefghjk', owner_id: 'member', status: 'complete', key_version: 1, campaign_id: id, rekey_required: false, ruleset: 'srd-5.2.1', updated_at: '2026-12-26T00:00:00Z', reserve_campaign_id: null, handover_from: null };
+  const character = { id, public_id: 'abcdefghjk', owner_id: 'member', status: 'complete', key_version: 1, campaign_id: id, rekey_required: false, ruleset: 'srd-5.2.1', updated_at: '2026-12-26T00:00:00Z', reserve_campaign_id: null, handover_from: null, created_at: '2026-12-26T00:00:00Z', npc: { revealed: true, controller_id: null, controller_can_play: false, combat: 'none', updated_at: '2026-12-26T00:00:00Z' } };
   const rows: Record<string, unknown[]> = {
     campaigns: [{ id, public_id: 'abcdefghjk', owner_id: 'member', deputy_owner_id: null }],
     campaign_members: [{ user_id: 'member', role: 'dm' }],
@@ -32,7 +33,7 @@ vi.mock('../../supabase', () => {
       return { data: one ? (found[0] ?? null) : found, error: null };
     };
     const chain: Record<string, unknown> = {};
-    for (const step of ['select', 'eq', 'in', 'gte', 'gt', 'order', 'limit']) chain[step] = () => chain;
+    for (const step of ['select', 'eq', 'in', 'gte', 'gt', 'order', 'limit', 'range']) chain[step] = () => chain;
     chain.maybeSingle = async () => answer(true);
     chain.then = (done: (value: unknown) => unknown) => Promise.resolve(answer(false)).then(done);
     return chain;
@@ -61,6 +62,7 @@ describe('loading characters', () => {
     ['those of a campaign', campaignCharacters, '', ['campaigns', 'campaign_members', 'characters', 'character_sections', 'character_key_grants', 'character_approvals', 'profiles']],
     ['the players', campaignCharacters, '?players=1', ['characters', 'character_sections', 'profiles']],
     ['one for the review', campaignCharacters, '?character=abcdefghjk', ['characters', 'character_sections']],
+    ['the NPCs', npcs, '', ['characters', 'campaign_members', 'campaigns', 'profiles', 'character_sections', 'character_key_grants']],
     ['the approvals', approvals, '', ['character_approvals']],
     ['the fight', fights, '', ['campaign_encounters', 'campaign_members', 'characters']],
   ];

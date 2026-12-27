@@ -4,7 +4,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../../lib/http';
-import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
+import { answerLoad, characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
 import { loadCampaignNpcs } from '../../../../../lib/npcs/server';
 
 /**
@@ -18,7 +18,7 @@ export const GET: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const campaignId = context.params.id ?? '';
   if (!UUID.test(campaignId)) return errorResponse('invalidRequest', 400, request.locale);
-  return json({ success: true, ...(await loadCampaignNpcs(request.supabase, campaignId, request.userId)) });
+  return answerLoad(request.locale, async () => json({ success: true, ...(await loadCampaignNpcs(request.supabase, campaignId, request.userId)) }));
 };
 
 export const POST: APIRoute = async (context) => {

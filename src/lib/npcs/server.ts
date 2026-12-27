@@ -2,11 +2,15 @@
  * Server side of NPC characters: loads the NPCs of a campaign the caller may
  * see (RLS: DM roles all; members revealed ones, their own and those that
  * share a party with them) with the sections and grants the caller may use.
+ * All of it or an error (`CharactersUnreadError`): the browser gives an NPC's
+ * keys to the members in this list, and books fights to the NPCs in it, so a
+ * part that is missing must never look like "there is none".
  */
 import { createSupabaseServerClient } from '../supabase';
 import { byteaToBase64, sectionRowToEnvelope, toCharacterStatus } from '../characters/wire';
 import { toCharacterSection } from '../characters/wire';
-import { loadPeople } from '../characters/server';
+import { CharactersUnreadError, loadPeople, noteUnread } from '../characters/server';
+import { allPages, idChunks } from '../api/paging';
 import { toNpcCombat, toNpcRecipientKind, type NpcGrantKey, type NpcListResponse, type NpcRecord } from './wire';
 import { isObject } from '../validate';
 import { isCampaignDm } from '../rbac';
@@ -31,48 +35,59 @@ function parseNpcSettingsRow(value: unknown): NpcSettingsRow | null {
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
-export async function loadCampaignNpcs(
-  supabase: ServerClient,
-  campaignId: string,
-  userId: string,
-  options: { publicId?: string } = {},
-): Promise<NpcListResponse> {
-  let query = supabase
-    .from('characters')
-    .select('id, public_id, owner_id, status, key_version, created_at, updated_at, npc:campaign_npcs!inner(revealed, controller_id, controller_can_play, combat, updated_at)')
-    .eq('campaign_id', campaignId)
-    .eq('kind', 'npc')
-    .order('created_at', { ascending: true });
-  if (options.publicId) query = query.eq('public_id', options.publicId);
+/** Every row of a list; a failed page (logged by `allPages`) fails the whole load */
+async function all<T>(page: Parameters<typeof allPages<T>>[1]): Promise<T[]> {
+  const rows = await allPages('npcs', page);
+  if (!rows) throw new CharactersUnreadError();
+  return rows;
+}
 
-  const [{ data: characters, error }, { data: members }, { data: campaign }] = await Promise.all([
-    query,
-    supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
+export async function loadCampaignNpcs(supabase: ServerClient, campaignId: string, userId: string): Promise<NpcListResponse> {
+  const [characters, members, campaign] = await Promise.all([
+    all((from, to) =>
+      supabase
+        .from('characters')
+        .select('id, public_id, owner_id, status, key_version, created_at, updated_at, npc:campaign_npcs!inner(revealed, controller_id, controller_can_play, combat, updated_at)')
+        .eq('campaign_id', campaignId)
+        .eq('kind', 'npc')
+        .order('created_at', { ascending: true })
+        .order('id')
+        .range(from, to),
+    ),
+    all((from, to) => supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId).order('user_id').range(from, to)),
     supabase.from('campaigns').select('owner_id').eq('id', campaignId).maybeSingle(),
   ]);
-  const dmIds = [...new Set([...(members ?? []).filter((row) => isCampaignDm(toCampaignRole(row.role))).map((row) => row.user_id), ...(campaign ? [campaign.owner_id] : [])])];
+  noteUnread(true, campaign.error);
+  const dmIds = [...new Set([...members.filter((row) => isCampaignDm(toCampaignRole(row.role))).map((row) => row.user_id), ...(campaign.data ? [campaign.data.owner_id] : [])])];
   const memberKeys: NpcListResponse['memberKeys'] = {};
   if (dmIds.includes(userId)) {
-    const ids = (members ?? []).map((row) => row.user_id);
-    const { data: profiles } = ids.length
-      ? await supabase.from('profiles').select('id, public_key_x25519, public_key_mlkem').in('id', ids)
-      : { data: [] };
-    for (const profile of profiles ?? []) {
+    const profiles = await Promise.all(idChunks(members.map((row) => row.user_id)).map((ids) => supabase.from('profiles').select('id, public_key_x25519, public_key_mlkem').in('id', ids)));
+    noteUnread(true, ...profiles.map((page) => page.error));
+    for (const profile of profiles.flatMap((page) => page.data ?? [])) {
       memberKeys[profile.id] =
         profile.public_key_x25519 && profile.public_key_mlkem ? { x25519PublicKey: profile.public_key_x25519, mlkemPublicKey: profile.public_key_mlkem } : null;
     }
   }
-  if (error || !characters?.length) return { records: [], signers: {}, dmIds, memberKeys };
+  if (characters.length === 0) return { records: [], signers: {}, dmIds, memberKeys };
 
-  const ids = characters.map((character) => character.id);
-  const [{ data: sections }, { data: grants }] = await Promise.all([
-    supabase.from('character_sections').select('character_id, section, key_version, revision, iv, ciphertext, owner_signature, signed_by').in('character_id', ids),
-    supabase
-      .from('character_key_grants')
-      .select('character_id, section, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key')
-      .in('character_id', ids)
-      .in('recipient_kind', ['campaign', 'campaign_gm', 'controller']),
-  ]);
+  const parts = await Promise.all(
+    idChunks(characters.map((character) => character.id)).map((ids) =>
+      Promise.all([
+        all((from, to) => supabase.from('character_sections').select('character_id, section, key_version, revision, iv, ciphertext, owner_signature, signed_by').in('character_id', ids).order('character_id').order('section').range(from, to)),
+        all((from, to) =>
+          supabase
+            .from('character_key_grants')
+            .select('character_id, section, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key')
+            .in('character_id', ids)
+            .in('recipient_kind', ['campaign', 'campaign_gm', 'controller'])
+            .order('id')
+            .range(from, to),
+        ),
+      ]),
+    ),
+  );
+  const sections = Map.groupBy(parts.flatMap(([rows]) => rows), (row) => row.character_id);
+  const grants = Map.groupBy(parts.flatMap(([, rows]) => rows), (row) => row.character_id);
 
   const records: NpcRecord[] = characters.flatMap((character) => {
     const status = toCharacterStatus(character.status);
@@ -94,15 +109,15 @@ export async function loadCampaignNpcs(
       settings: { revealed: settings.revealed, controllerId: settings.controller_id, canPlay: settings.controller_can_play, combat },
       sections: {},
     };
-    for (const row of sections ?? []) {
+    for (const row of sections.get(character.id) ?? []) {
       const section = toCharacterSection(row.section);
-      if (row.character_id !== character.id || !section || row.key_version !== character.key_version) continue;
+      if (!section || row.key_version !== character.key_version) continue;
       const envelope = sectionRowToEnvelope(row);
       if (!envelope) continue;
-      const keys = (grants ?? []).flatMap((grant): NpcGrantKey[] => {
+      const keys = (grants.get(character.id) ?? []).flatMap((grant): NpcGrantKey[] => {
         const recipientKind = toNpcRecipientKind(grant.recipient_kind);
         const wrappedKey = byteaToBase64(grant.wrapped_key);
-        if (grant.character_id !== character.id || grant.section !== section || grant.key_version !== row.key_version) return [];
+        if (grant.section !== section || grant.key_version !== row.key_version) return [];
         if (!recipientKind || !wrappedKey) return [];
         // Only grants addressed to this campaign or to the caller
         if (recipientKind === 'controller' ? grant.recipient_id !== userId : grant.recipient_id !== campaignId) return [];
@@ -114,7 +129,7 @@ export async function loadCampaignNpcs(
   });
 
   const signerIds = records.flatMap((record) => Object.values(record.sections).flatMap((section) => (section?.signedBy ? [section.signedBy] : [])));
-  const people = await loadPeople(supabase, signerIds);
+  const people = await loadPeople(supabase, signerIds, true);
   const signers: NpcListResponse['signers'] = Object.fromEntries([...people.values()].map((person) => [person.id, person.signingKeys]));
   return { records, signers, dmIds, memberKeys };
 }
