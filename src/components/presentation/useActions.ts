@@ -9,16 +9,14 @@ import { showFailure, showToast } from '../../lib/ui/toast';
 export function useActions(context: Opened, pictures: readonly OpenPicture[], t: TranslationDictionary['presentation'], reload: () => Promise<void>) {
   /** Id of the picture something runs for, or `table` */
   const [busy, setBusy] = useState<string | null>(null);
-  const run = async (key: string, work: () => Promise<unknown>, done?: string): Promise<boolean> => {
+  const run = async (key: string, work: () => Promise<unknown>, done?: string) => {
     setBusy(key);
     try {
       await work();
       if (done) showToast(done);
-      return true;
     } catch (err) {
       console.error('[presentation] Changing the table failed:', err instanceof Error ? err.name : 'unknown');
       showFailure(err, t.failed);
-      return false;
     } finally {
       await reload();
       setBusy(null);

@@ -1,5 +1,5 @@
 /** What was shown today, to look at again until the session ends (plan 07b) */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import { getTranslations, type Locale } from '../../i18n';
@@ -25,11 +25,17 @@ export default function TodayDialog({ pieces, lang, onClose, dm }: Props) {
   const t = dictionary.presentation;
   const [chosen, setChosen] = useState(pieces[0]?.id);
   const piece = pieces.find(({ id }) => id === chosen) ?? pieces[0];
+  // The DM took the last one out, or the session ended: an empty dialog would come back with the next picture
+  const empty = pieces.length === 0;
+  useEffect(() => {
+    if (empty) onClose();
+  }, [empty, onClose]);
+  if (empty) return null;
   return (
     <Dialog open title={t.today} description={t.todayHint} icon="history" size="wide" closeLabel={dictionary.ui.close} onClose={onClose}>
       <div className="space-y-4">
         {piece && <StageView piece={piece} t={t} />}
-        {piece && dm && <Unshow {...dm} piece={piece} t={t} onDone={() => pieces.length === 1 && onClose()} />}
+        {piece && dm && <Unshow {...dm} piece={piece} t={t} />}
         {pieces.length > 1 && (
           <ul className="flex flex-wrap justify-center gap-2">
             {pieces.map((entry) => (
@@ -49,11 +55,11 @@ export default function TodayDialog({ pieces, lang, onClose, dm }: Props) {
 type Texts = ReturnType<typeof getTranslations>['presentation'];
 
 /** Shown by mistake: nobody finds it here afterwards. It stays among the DM's pictures, so nothing asks first. */
-function Unshow({ context, shownId, reload, piece, t, onDone }: NonNullable<Props['dm']> & { piece: StagePiece; t: Texts; onDone: () => void }) {
+function Unshow({ context, shownId, reload, piece, t }: NonNullable<Props['dm']> & { piece: StagePiece; t: Texts }) {
   const actions = useActions(context, [], t, reload);
   return (
     <div className="flex flex-col items-center gap-1 text-center">
-      <Button variant="secondary" size="sm" icon="eye-off" busy={actions.busy === piece.id} disabled={actions.busy !== null} onClick={() => void actions.unshow(piece.id).then((done) => done && onDone())}>
+      <Button variant="secondary" size="sm" icon="eye-off" busy={actions.busy === piece.id} disabled={actions.busy !== null} onClick={() => void actions.unshow(piece.id)}>
         {piece.id === shownId ? t.unshowOnTable : t.unshow}
       </Button>
       <p className="text-2xs text-fg-muted">{t.unshowHint}</p>

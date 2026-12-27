@@ -5,7 +5,7 @@
  * another DM was faster, so neither loses anything.
  */
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, requestContentRow, saveCampaignContent, surelyNotStored, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
@@ -124,38 +124,76 @@ export async function enqueuePicture(context: Opened, id: string): Promise<boole
   return (await changeQueue(context, (queue) => queued(queue, id))).items.includes(id);
 }
 
-/** Stores a picture; returns it as stored. New words also reach the table. */
-export async function savePicture({ campaignId, keys, identity }: Opened, payload: ScenePicturePayload, previous: OpenPicture | null): Promise<OpenPicture> {
-  const id = previous?.id ?? uuidV7();
+/** Stores a picture; the words on the table follow in `keepPicture` */
+async function savePicture({ campaignId, keys, identity }: Opened, id: string, payload: ScenePicturePayload, previous: OpenPicture | null): Promise<OpenPicture> {
   const handle = await saveWithRetry(() => saveCampaignContent(PICTURE_CONTENT, { campaignId, kind: 'scene_picture', visibility: 'gm', payload, ...(previous ? { previous: previous.handle } : { id }) }, keys, identity));
-  if (previous && previous.payload.line !== payload.line) await changeStage({ campaignId, keys, identity }, (stage) => reworded(stage, id, payload.line));
   return { id, payload, handle, updatedAt: new Date().toISOString() };
 }
 
-/** A chosen file and the picture it became */
-export interface KeptPicture {
-  file: Blob;
-  picture: OpenPicture;
+/** The picture as the server holds it now; null when it holds none */
+async function storedPicture({ campaignId, keys, identity }: Opened, id: string): Promise<OpenPicture | null> {
+  const record = await requestContentRow(campaignId, id);
+  if (!record) return null;
+  const opened = await openCampaignContent(PICTURE_CONTENT, record, keys, identity);
+  if (!opened.ok || opened.value.kind !== 'scene_picture') throw new StageUnreadableError(opened.ok ? 'damaged' : opened.reason);
+  return { id, payload: opened.value.payload, handle: opened.handle, updatedAt: record.updatedAt };
 }
 
+/** What a form knows about the picture it stores, kept from one try to the next */
+export interface KeptPicture {
+  /** The chosen file; null when only the words of a stored picture change */
+  file: Blob | null;
+  id: string;
+  files: Pick<ScenePicturePayload, 'image' | 'preview'>;
+  /** As stored; null while nothing is, or while nobody knows */
+  picture: OpenPicture | null;
+  /** The answer to a save got lost: the server is asked before anything else */
+  unsure: boolean;
+}
+
+export const keptFrom = (picture: OpenPicture): KeptPicture => ({ file: null, id: picture.id, files: { image: picture.payload.image, preview: picture.payload.preview }, picture, unsure: false });
+
 /**
- * Stores a chosen file. When showing it failed afterwards, `kept` is what the
- * first try stored: the same file is never stored twice, only its words may
- * have changed since.
+ * Stores a chosen file or new words. `kept` lives as long as the form: a
+ * second try goes on where the first one stopped, so the same file never
+ * becomes two pictures. Files go only when their picture surely does not
+ * exist; without an answer it may.
  */
-export async function keepPicture(context: Opened, file: Blob, words: Pick<ScenePicturePayload, 'line' | 'note'>, kept: KeptPicture | null): Promise<KeptPicture> {
-  if (kept?.file === file) {
-    const { image, preview, line, note } = kept.picture.payload;
-    if (line === words.line && note === words.note) return kept;
-    return { file, picture: await savePicture(context, { v: 1, image, preview, ...words }, kept.picture) };
+export async function keepPicture(context: Opened, file: Blob | null, words: Pick<ScenePicturePayload, 'line' | 'note'>, kept: { current: KeptPicture | null }): Promise<OpenPicture> {
+  let mine = kept.current?.file === file ? kept.current : null;
+  const again = mine !== null;
+  if (!mine) {
+    if (!file) throw new Error('nothing to store');
+    mine = { file, id: uuidV7(), files: await uploadPicture(context.campaignId, file), picture: null, unsure: false };
+    kept.current = mine;
   }
-  const files = await uploadPicture(context.campaignId, file);
-  try {
-    return { file, picture: await savePicture(context, { v: 1, ...files, ...words }, null) };
-  } catch (err) {
-    await deletePictureFiles(files);
-    throw err;
+  if (mine.unsure) {
+    mine.picture = await storedPicture(context, mine.id);
+    mine.unsure = mine.picture === null;
+    // Someone deleted the picture whose words change here; it does not come back without its files
+    if (!file && !mine.picture) throw new Error('picture gone');
   }
+  const { image, preview } = mine.files;
+  const before = mine.picture;
+  if (!before || before.payload.line !== words.line || before.payload.note !== words.note) {
+    try {
+      mine.picture = await savePicture(context, mine.id, { v: 1, image, preview, ...words }, before);
+      mine.unsure = false;
+    } catch (err) {
+      const taken = err instanceof ContentRequestError && err.taken;
+      if (!surelyNotStored(err) || taken) Object.assign(mine, { picture: null, unsure: true });
+      else if (!before && !mine.unsure) {
+        kept.current = null;
+        await deletePictureFiles(mine.files);
+      }
+      throw err;
+    }
+  }
+  const stored = mine.picture;
+  if (!stored) throw new Error('nothing stored');
+  // An earlier try or the form for words may have a picture that lies on the table already
+  if (again) await changeStage(context, (stage) => reworded(stage, stored.id, words.line));
+  return stored;
 }
 
 /** Takes the picture off the table first, so nobody looks at a file that is gone; the files go last */

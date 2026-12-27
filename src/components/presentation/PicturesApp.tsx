@@ -113,7 +113,7 @@ function Gallery({ context, table, reload, lang }: { context: Opened; table: Loa
                         ? { id: 'unqueue', label: t.unqueue, icon: 'close', onSelect: () => void actions.unqueue(picture) }
                         : { id: 'enqueue', label: t.enqueue, icon: 'plus', onSelect: () => void actions.enqueue(picture) },
                       { id: 'edit', label: t.edit, icon: 'pencil', onSelect: () => setEdited(picture) },
-                      { id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', separated: true, onSelect: () => ask({ key: picture.id, text: t.removeAsk, label: t.remove, run: async () => void (await actions.remove(picture)) }) },
+                      { id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', separated: true, onSelect: () => ask({ key: picture.id, text: t.removeAsk, label: t.remove, run: () => actions.remove(picture) }) },
                     ]}
                   />
                 </div>

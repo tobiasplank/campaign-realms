@@ -14,7 +14,7 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/presentation';
 import { PICTURE_LIMITS, type ScenePicturePayload } from '../../lib/presentation/piece';
 import { STAGE_LIMITS } from '../../lib/presentation/stage';
-import { enqueuePicture, keepPicture, savePicture, showPicture, type KeptPicture, type Opened, type OpenPicture } from '../../lib/presentation/store';
+import { enqueuePicture, keepPicture, keptFrom, showPicture, type KeptPicture, type Opened, type OpenPicture } from '../../lib/presentation/store';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
 import { WikiImageError } from '../../lib/wiki/images';
@@ -45,8 +45,8 @@ export default function PictureForm({ lang, context, previous, onClose, onSaved 
   const [note, setNote] = useState(previous?.payload.note ?? '');
   const [busy, setBusy] = useState<'show' | 'add' | 'save' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  /** Stored already, but not shown: the next try goes on from there */
-  const kept = useRef<KeptPicture | null>(null);
+  /** What earlier tries stored: the next one goes on from there */
+  const kept = useRef<KeptPicture | null>(previous ? keptFrom(previous) : null);
   const [over, setOver] = useState(false);
   useEffect(() => (chosen ? () => URL.revokeObjectURL(chosen.url) : undefined), [chosen]);
 
@@ -68,12 +68,10 @@ export default function PictureForm({ lang, context, previous, onClose, onSaved 
     setProblem(null);
     try {
       if (previous) {
-        const { image, preview } = previous.payload;
-        await savePicture(context, { v: 1, image, preview, ...words() }, previous);
+        await keepPicture(context, null, words(), kept);
         showToast(t.saved);
       } else if (chosen) {
-        kept.current = await keepPicture(context, chosen.file, words(), kept.current);
-        const { id, payload } = kept.current.picture;
+        const { id, payload } = await keepPicture(context, chosen.file, words(), kept);
         if (then === 'show') await showPicture(context, id, payload);
         else if (!(await enqueuePicture(context, id))) {
           setProblem(formatMessage(t.dialog.keptQueueFull, { count: STAGE_LIMITS.queue }));
@@ -87,7 +85,7 @@ export default function PictureForm({ lang, context, previous, onClose, onSaved 
     } catch (err) {
       console.error('[presentation] Storing a picture failed:', err instanceof Error ? err.name : 'unknown');
       if (err instanceof WikiImageError && err.status === 413) setProblem(t.dialog.tooLarge);
-      else if (chosen && kept.current?.file === chosen.file) setProblem(then === 'show' ? t.dialog.keptNotShown : t.dialog.keptNotQueued);
+      else if (chosen && kept.current?.file === chosen.file && kept.current.picture) setProblem(then === 'show' ? t.dialog.keptNotShown : t.dialog.keptNotQueued);
       else showFailure(err, t.failed);
       setBusy(null);
     }

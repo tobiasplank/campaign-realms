@@ -65,7 +65,7 @@ export const clearTable = (stage: StagePayload): StagePayload => ({ ...stage, sh
 
 /** New words for a piece that lies on the table or was shown today */
 export function reworded(stage: StagePayload, id: string, line: string | undefined): StagePayload {
-  if (!isOnStage(stage, id)) return stage;
+  if (![stage.shown, ...stage.today].some((piece) => piece?.id === id && piece.line !== line)) return stage;
   const change = ({ line: _before, ...piece }: StagePiece): StagePiece => (line === undefined ? piece : { ...piece, line });
   const { shown, today } = stage;
   return { ...stage, shown: shown?.id === id ? change(shown) : shown, today: today.map((piece) => (piece.id === id ? change(piece) : piece)) };

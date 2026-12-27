@@ -1,20 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Opened } from '../store';
+import type { KeptPicture, Opened } from '../store';
 
 const saved = vi.fn();
 const fetched = vi.fn();
 const opened = vi.fn();
 const upload = vi.fn();
 const removed = vi.fn();
+const row = vi.fn();
 vi.mock('../../campaignContent/client', async (original) => ({
   ...(await original<typeof import('../../campaignContent/client')>()),
   saveCampaignContent: (_kinds: unknown, input: unknown) => saved(input),
   fetchCampaignContent: (_id: string, kinds: string[]) => fetched(kinds),
   openCampaignContent: () => opened(),
+  requestContentRow: () => row(),
 }));
 vi.mock('../pictures', () => ({ uploadPicture: () => upload(), deletePictureFiles: (files: unknown) => removed(files) }));
 
 const { enqueuePicture, keepPicture } = await import('../store');
+const { ContentRequestError } = await import('../../campaignContent/client');
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const context = { campaignId: id(1), keys: {}, identity: {} } as unknown as Opened;
 const files = { image: { path: 'a' }, preview: { path: 'b' } };
@@ -27,31 +30,74 @@ beforeEach(() => {
 });
 
 describe('storing a chosen picture', () => {
+  const kept = (): { current: KeptPicture | null } => ({ current: null });
+  const onTable = (line?: string) => {
+    fetched.mockResolvedValue([{}]);
+    opened.mockResolvedValue({ ok: true, value: { kind: 'stage', payload: { v: 1, shown: { id: shownId, line }, session: null, today: [] } }, handle: {} });
+  };
+  let shownId = id(1);
+  const lost = () => new TypeError('Failed to fetch');
+
   it('goes on from the stored one when showing it failed', async () => {
-    const first = await keepPicture(context, file, { line: 'The road' }, null);
-    expect(await keepPicture(context, file, { line: 'The road' }, first)).toBe(first);
+    const state = kept();
+    const first = await keepPicture(context, file, { line: 'The road' }, state);
+    onTable();
+    expect(await keepPicture(context, file, { line: 'The road' }, state)).toBe(first);
     expect([upload.mock.calls.length, saved.mock.calls.length]).toEqual([1, 1]);
   });
 
-  it('saves only new words to the same picture', async () => {
-    const first = await keepPicture(context, file, {}, null);
-    const second = await keepPicture(context, file, { note: 'A druid' }, first);
-    expect(second.picture.id).toBe(first.picture.id);
-    expect(upload).toHaveBeenCalledTimes(1);
-    expect(saved.mock.lastCall?.[0]).toMatchObject({ previous: first.picture.handle, payload: { ...files, note: 'A druid' } });
-  });
-
   it('stores another file as a picture of its own', async () => {
-    const first = await keepPicture(context, file, {}, null);
-    const second = await keepPicture(context, new Blob(['y']), {}, first);
-    expect(second.picture.id).not.toBe(first.picture.id);
+    const state = kept();
+    const first = await keepPicture(context, file, {}, state);
+    expect((await keepPicture(context, new Blob(['y']), {}, state)).id).not.toBe(first.id);
     expect(upload).toHaveBeenCalledTimes(2);
   });
 
-  it('takes the files back when the picture was not stored', async () => {
-    saved.mockRejectedValue(new Error('refused'));
-    await expect(keepPicture(context, file, {}, null)).rejects.toThrow('refused');
+  it('takes the files back only when the picture was surely not stored', async () => {
+    saved.mockRejectedValue(new ContentRequestError(403, ''));
+    const state = kept();
+    await expect(keepPicture(context, file, {}, state)).rejects.toThrow();
     expect(removed).toHaveBeenCalledWith(files);
+    expect(state.current).toBeNull();
+  });
+
+  it('finds the picture whose answer got lost instead of storing a second one', async () => {
+    const state = kept();
+    saved.mockRejectedValueOnce(lost());
+    await expect(keepPicture(context, file, { line: 'The road' }, state)).rejects.toThrow();
+    expect(removed).not.toHaveBeenCalled();
+    row.mockResolvedValue({ updatedAt: 'now' });
+    opened.mockResolvedValueOnce({ ok: true, value: { kind: 'scene_picture', payload: { v: 1, ...files, line: 'The road' } }, handle: { revision: 1 } });
+    fetched.mockResolvedValue([]);
+    expect((await keepPicture(context, file, { line: 'The road' }, state)).id).toBe(saved.mock.calls[0]?.[0].id);
+    expect([upload.mock.calls.length, saved.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it('stores it under the same id when the server never got it, and keeps the files of an id in use', async () => {
+    const state = kept();
+    saved.mockRejectedValueOnce(lost());
+    await expect(keepPicture(context, file, {}, state)).rejects.toThrow();
+    row.mockResolvedValue(null);
+    saved.mockRejectedValueOnce(new ContentRequestError(409, '', true));
+    await expect(keepPicture(context, file, {}, state)).rejects.toThrow();
+    expect(removed).not.toHaveBeenCalled();
+    fetched.mockResolvedValue([]);
+    await keepPicture(context, file, {}, state);
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(new Set(saved.mock.calls.map(([input]) => input.id)).size).toBe(1);
+  });
+
+  it('remembers new words that were stored although the table did not follow', async () => {
+    const state = kept();
+    const first = await keepPicture(context, file, {}, state);
+    shownId = first.id;
+    fetched.mockRejectedValueOnce(lost());
+    await expect(keepPicture(context, file, { line: 'The bridge' }, state)).rejects.toThrow();
+    expect(saved.mock.lastCall?.[0]).toMatchObject({ previous: first.handle, payload: { ...files, line: 'The bridge' } });
+    onTable();
+    await keepPicture(context, file, { line: 'The bridge' }, state);
+    // Third save: the table, not the picture again
+    expect(saved.mock.calls.map(([input]) => input.kind)).toEqual(['scene_picture', 'scene_picture', 'stage']);
   });
 });
 

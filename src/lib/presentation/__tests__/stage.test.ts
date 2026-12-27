@@ -118,6 +118,7 @@ describe('new words for a picture', () => {
     expect(changed.today.map((item) => item.line)).toEqual(stage.today.map((item) => (item.id === id(2) ? 'The bridge' : item.line)));
     expect(reworded(stage, id(2), undefined).shown).not.toHaveProperty('line');
     expect(reworded(stage, id(9), 'x')).toBe(stage);
+    expect(reworded(changed, id(2), 'The bridge')).toBe(changed);
   });
 });
 
