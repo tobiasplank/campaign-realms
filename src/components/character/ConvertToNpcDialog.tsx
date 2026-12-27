@@ -61,7 +61,7 @@ export default function ConvertToNpcDialog({ target, onClose, identity, campaign
       const [record, found] = await Promise.all([fetchOwnCharacter(id), fetchNpcBlockers(id)]);
       if (!record || record.campaignId !== campaignId || record.status !== 'complete') return { state: 'failed', text: t.failed };
       if (record.rekeyRequired) return { state: 'failed', text: t.rekeyFirst };
-      const { blockers, absent } = await withoutAbsent(found, campaignId, identity, id);
+      const { blockers, absent } = await withoutAbsent(found, campaignId, identity, record);
       if (blockers.length === 0) return { state: 'free', record, absent };
       // Unreadable titles leave the sentence without a name
       const titles = blockers.some(isFightBlocker) ? await loadEncounterTitles(campaignId, identity).catch(() => new Map<string, string>()) : new Map<string, string>();
