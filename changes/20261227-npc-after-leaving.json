@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch" },
+  "summary": "Turn a character into an NPC once it was taken out of an open fight"
+}

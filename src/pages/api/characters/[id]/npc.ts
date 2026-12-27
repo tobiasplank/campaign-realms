@@ -23,8 +23,9 @@ const SEQ_MAX = 1_000_000;
 
 /**
  * Answers `{ blockers: [{ reason, refId }], untracked: [id] }`; without
- * blockers the character can become an NPC. `untracked` are open fights from
- * before the bookings, where only the browser can tell who takes part.
+ * blockers the character can become an NPC. `untracked` are the open fights:
+ * only the browser can tell who still takes part. Pages of the release before
+ * read the list the same way.
  */
 export const GET: APIRoute = async (context) => {
   const request = await characterRequest(context);
@@ -42,18 +43,10 @@ export const GET: APIRoute = async (context) => {
   // A reason this version doesn't know still blocks: never answer "free"
   if (blockers.length < data.length) return errorResponse('conversionBlocked', 409, locale);
   const fights = blockers.flatMap(({ reason, refId }) => (refId && (reason === 'fight_running' || reason === 'fight_paused') ? [refId] : []));
-  if (fights.length === 0) return json({ success: true, blockers, untracked: [] });
-  // Characters who joined such a fight later have a booking nevertheless
-  const [{ data: rows, error: fightsError }, { data: known, error: knownError }] = await Promise.all([
-    supabase.from('campaign_encounters').select('id').in('id', fights).eq('tracks_bookings', false),
-    supabase.from('campaign_encounter_bookings').select('encounter_id').in('encounter_id', fights).eq('character_id', characterId),
-  ]);
-  const failed = fightsError ?? knownError;
-  if (failed || !rows || !known) return failed ? characterWriteError(failed, locale) : errorResponse('loadFailed', 500, locale);
-  return json({ success: true, blockers, untracked: rows.map((row) => row.id).filter((id) => !known.some((row) => row.encounter_id === id)) });
+  return json({ success: true, blockers, untracked: fights });
 };
 
-/** Body: `{ sections: [{ section, envelope }], grants: [{ section, campaignKeyVersion, wrappedKey }], absent? }`, all four sections; `absent: [{ id, seq }]` are open fights the character never joined, read up to event `seq` */
+/** Body: `{ sections: [{ section, envelope }], grants: [{ section, campaignKeyVersion, wrappedKey }], absent? }`, all four sections; `absent: [{ id, seq }]` are open fights the character takes no part in, read up to event `seq` */
 export const POST: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
