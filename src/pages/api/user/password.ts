@@ -13,6 +13,7 @@ import { hashRecoveryCode } from '../../../lib/mfa/recoveryCodes';
 import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
 import { apiError, errorCode, logApiError } from '../../../lib/api/errors';
 import { readTextFields } from '../../../lib/http';
+import { closeStreamsOf } from '../../../lib/realtime/openStreams';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -208,6 +209,8 @@ export const POST: APIRoute = async (context) => {
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
+
+    closeStreamsOf(currentUser.id);
 
     // 4. Update profiles table with last_password_change timestamp
     // The password itself is already changed; a missing timestamp only affects the display

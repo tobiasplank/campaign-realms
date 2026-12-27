@@ -3,6 +3,7 @@ import { en } from '../../../i18n/en';
 import {
   buildChanges,
   clampLogDetails,
+  contentIdsOf,
   DEFAULT_LOG_FILTER,
   logFilterParams,
   logOrder,
@@ -11,6 +12,7 @@ import {
   notifies,
   parseLogDetails,
   parseLogFilter,
+  unnamedCharacterIds,
   type LogFilter,
 } from '../logs';
 import type { CharacterBuild } from '../../rules/srd521/types';
@@ -144,5 +146,27 @@ describe('the sentence of an entry', () => {
     expect(read(entry('character.sheet_changed', 'ann', null, 'mira'), two)).toBe('You changed the sheet of Mira.');
     expect(logReader('dm', true, mine)).toBeNull();
     expect(read(entry('character.sheet_changed', 'ann', null, 'mira'), null)).toBe('Ann changed the sheet of Mira.');
+  });
+});
+
+describe('names of quests and shops in entries', () => {
+  const entry = (category: 'quest' | 'shop' | 'wiki', contentId: string | null) => ({ category, contentId });
+  const offered = { event: 'quest.offered', actorId: 'dm', subjectUserId: null, characterId: null, contentId: 'q1', encounterId: null, details: null } as const;
+  const names = { people: { dm: 'Dana' }, characters: new Map<string, string>() };
+
+  it('asks only for what entries of the category name, once each and in a steady order', () => {
+    expect(contentIdsOf([entry('quest', 'b'), entry('shop', 'c'), entry('quest', 'a'), entry('quest', 'b'), entry('quest', null)], 'quest')).toBe('a b');
+    expect(contentIdsOf([entry('wiki', 'a')], 'quest')).toBe('');
+  });
+  it('asks for NPCs only when a character is not one of the members', () => {
+    const characters = (...ids: (string | null)[]) => ids.map((characterId) => ({ characterId }));
+    expect(unnamedCharacterIds(characters('mira', 'npc', null, 'npc'), new Map([['mira', 'ann']]))).toBe('npc');
+    expect(unnamedCharacterIds(characters('mira', null), new Map([['mira', 'ann']]))).toBe('');
+  });
+  it('names a quest the reader can open and keeps every other one unnamed', () => {
+    const read = (questTitles?: ReadonlyMap<string, string>) => logText(offered, en.campaignLogs, { ...names, questTitles }, null);
+    expect(read(new Map([['q1', 'The lost bell']]))).toContain('The lost bell');
+    expect(read(new Map([['q2', 'The lost bell']]))).not.toContain('The lost bell');
+    expect(read(new Map([['q2', 'The lost bell']]))).toBe(read());
   });
 });

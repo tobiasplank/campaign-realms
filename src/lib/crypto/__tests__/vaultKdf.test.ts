@@ -54,3 +54,12 @@ it('keeps the worker while another key is worked out', async () => {
   await Promise.all([deriveVaultKeyArgon2id('a', salt, 1, 64), deriveVaultKeyArgon2id('b', salt, 1, 64)]);
   expect(state).toEqual({ started: 1, ended: 1 });
 });
+
+it('does not blame the device for an empty password', async () => {
+  const state = stubWorker(async () => null);
+  const { deriveVaultKeyArgon2id, KdfUnavailableError } = await import('../vaultKdf');
+  const failure: unknown = await deriveVaultKeyArgon2id('', salt, 1, 64).catch((err: unknown) => err);
+  expect(failure).toBeInstanceOf(Error);
+  expect(failure).not.toBeInstanceOf(KdfUnavailableError);
+  expect(state.started).toBe(0);
+});

@@ -32,6 +32,8 @@ export async function deriveVaultKeyArgon2id(
   iterations: number = 3,
   memorySizeKb: number = 65536 // 64 MB
 ): Promise<Uint8Array> {
+  // Argon2id refuses it, which says nothing about the device
+  if (password === '') throw new Error('Empty password');
   const input = { password, salt, iterations, memorySizeKb };
   if (beside.usable()) {
     deriving += 1;

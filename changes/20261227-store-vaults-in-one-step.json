@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "encryption": "patch",
+    "accounts": "patch",
+    "design-system": "patch"
+  },
+  "summary": "Store the vaults and public keys of an account in one step, read filled-in passwords as they stand in the field, and end open live connections after a new password"
+}
