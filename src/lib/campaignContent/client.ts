@@ -29,7 +29,7 @@ import { CONTENT_TAKEN, contentOutlineWire, contentRecordWire, contentRevisionWi
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, looseObject, raw, type Parser } from '../api/wire';
 import { isObject } from '../validate';
-import { dropShared, peekShared, share, shared } from '../api/shared';
+import { peekShared, share, shared } from '../api/shared';
 
 export class ContentRequestError extends Error {
   readonly status: number;
@@ -65,12 +65,14 @@ async function requestContent(campaignId: string, kinds: readonly CampaignConten
 /** Newest first, as the server answers */
 const byUpdate = (a: ContentRecord, b: ContentRecord) => (a.updatedAt === b.updatedAt ? (a.id < b.id ? -1 : 1) : a.updatedAt < b.updatedAt ? 1 : -1);
 
-const contentKey = (campaignId: string, kind: CampaignContentKind) => `content:${campaignId}:${kind}`;
-
-/** Content of one kind as it is on the server now: for writes that would bring back what another browser took away */
-export function requestNewestContent(campaignId: string, kind: CampaignContentKind): Promise<ContentRecord[]> {
-  dropShared(contentKey(campaignId, kind));
-  return fetchCampaignContent(campaignId, [kind]);
+/** One row as it is on the server now, or null when it is gone: for writes that would bring back what another browser took away */
+export async function requestContentRow(campaignId: string, contentId: string): Promise<ContentRecord | null> {
+  try {
+    return (await request(contentUrl(campaignId, contentId), undefined, looseObject({ content: contentRecordWire }))).content;
+  } catch (err) {
+    if (err instanceof ContentRequestError && err.status === 404) return null;
+    throw err;
+  }
 }
 
 /**
@@ -79,7 +81,7 @@ export function requestNewestContent(campaignId: string, kind: CampaignContentKi
  * one request.
  */
 export async function fetchCampaignContent(campaignId: string, kinds: readonly CampaignContentKind[]): Promise<ContentRecord[]> {
-  const keyOf = (kind: CampaignContentKind) => contentKey(campaignId, kind);
+  const keyOf = (kind: CampaignContentKind) => `content:${campaignId}:${kind}`;
   const parts: Promise<ContentRecord[]>[] = [];
   const missing: CampaignContentKind[] = [];
   for (const kind of new Set(kinds)) {
