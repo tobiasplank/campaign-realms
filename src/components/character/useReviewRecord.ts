@@ -21,7 +21,7 @@ export interface ReviewRecord {
 }
 
 /** `open`: set by the sheet, names the changes to ask for */
-export function useReviewRecord(initial: CampaignCharacterRecord, isDm: boolean): ReviewRecord & { open: { current: () => string[] } } {
+export function useReviewRecord(initial: CampaignCharacterRecord, isDm: boolean): ReviewRecord & { open: { current: () => string[] }; reload: () => void } {
   const [loaded, setLoaded] = useState<ReviewRecord>({ record: initial, outcomes: {} });
   const open = useRef<() => string[]>(() => []);
   const { campaignId, publicId, id } = initial;
@@ -56,13 +56,14 @@ export function useReviewRecord(initial: CampaignCharacterRecord, isDm: boolean)
     },
     [campaignId, publicId, id],
   );
+  const reload = useCallback(() => void load(), [load]);
   // The player edits, shares or the character gets approved (phase F3)
-  useRealtime(campaignId, isDm ? DM_TABLES : REVIEW_TABLES, () => void load(), { throttleMs: 1500 });
+  useRealtime(campaignId, isDm ? DM_TABLES : REVIEW_TABLES, reload, { throttleMs: 1500 });
   useEffect(
     () => () => {
       if (timer.current !== null) window.clearTimeout(timer.current);
     },
     [],
   );
-  return { ...loaded, open };
+  return { ...loaded, open, reload };
 }

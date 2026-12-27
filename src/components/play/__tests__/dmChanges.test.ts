@@ -50,11 +50,12 @@ let lost: ChangeLost;
 let open: () => string[];
 let limits: PlayLimits;
 let opened: OpenedPlayState;
+const reload = vi.fn();
 const draw = () => {
   // Setting state inside an effect takes another round
   for (let round = 0; round < 3; round++)
     page.render(() => {
-      const changes = useDmChanges(opened, sender);
+      const changes = useDmChanges(opened, sender, reload);
       ({ waiting, lost, open } = changes);
       play = usePlayState({ keyVersion: 1, initial: normalizePlayState(opened.value, limits), handle: opened.handle, limits, enabled: true, store: changes.store });
       useExternal(changes.external, limits, play.update);

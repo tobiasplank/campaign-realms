@@ -238,7 +238,8 @@ function Review({
   rules,
   outcomes,
   openChanges,
-}: Omit<CharacterReviewProps, 'userId' | 'sources'> & Pick<ReviewRecord, 'outcomes'> & { openChanges: { current: () => string[] }; identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
+  reload,
+}: Omit<CharacterReviewProps, 'userId' | 'sources'> & Pick<ReviewRecord, 'outcomes'> & { openChanges: { current: () => string[] }; reload: () => void; identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
   const t = dictionary.characters.review;
   const target = useMemo(() => approvalTarget(record), [record]);
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -294,7 +295,7 @@ function Review({
       },
     [stateKey, record.id],
   );
-  const { external, waiting, lost, forgetLost, open, store: dmStore } = useDmChanges(stateOpened, sender);
+  const { external, waiting, lost, forgetLost, open, store: dmStore } = useDmChanges(stateOpened, sender, reload);
   openChanges.current = open;
   const askRoll = useCallback(
     (roll: RollAsk) => {
@@ -651,7 +652,7 @@ const OTHER_MEMBER_HIDDEN_TABS = ['persona', 'inventory'] as const;
 
 function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterReviewProps) {
   const dictionary = getTranslations(lang);
-  const { record, outcomes, open } = useReviewRecord(initialProps.record, initialProps.isDm);
+  const { record, outcomes, open, reload } = useReviewRecord(initialProps.record, initialProps.isDm);
   const props = { ...initialProps, record };
   // Other members don't see what a character carries
   const { campaignPublicId, isDm, modules } = initialProps;
@@ -663,7 +664,7 @@ function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterRe
         <CampaignRulesGate sources={sources} campaignId={props.record.campaignId} characterId={props.record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
             <SheetPapersProvider campaign={papers} characterId={props.record.id} identity={identity} isDm={props.isDm}>
-              <Review {...props} outcomes={outcomes} openChanges={open} lang={lang} identity={identity} content={content} dictionary={dictionary} />
+              <Review {...props} outcomes={outcomes} openChanges={open} reload={reload} lang={lang} identity={identity} content={content} dictionary={dictionary} />
             </SheetPapersProvider>
           )}
         </CampaignRulesGate>

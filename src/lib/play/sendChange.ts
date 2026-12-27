@@ -77,7 +77,7 @@ async function deliver(envelope: PlayRequestEnvelope, sender: ChangeSender, onLo
 }
 
 /**
- * Sends what changed since the last request: 'nothing' when there is none,
+ * Sends what changed since the last request: null when there is nothing,
  * 'arrived', or 'unclear' (the change is still in `open` then, for
  * `takeState` to take off). One at a time: a later change must not arrive
  * before an earlier one. `onLost`: an answer got lost, it is tried again.

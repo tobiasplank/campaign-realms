@@ -34,17 +34,24 @@ interface DmChanges {
   store: PlayStateWriter;
 }
 
-export function useDmChanges(opened: OpenedPlayState | null, sender: ChangeSender | null): DmChanges {
+/** `reload`: loads the newest state, after asking what became of the changes `open` names */
+export function useDmChanges(opened: OpenedPlayState | null, sender: ChangeSender | null, reload: () => void): DmChanges {
   const sent = useRef<Sent | null>(null);
   const revision = useRef<number | null>(null);
   /** A newer state counts once; the same state with other limits keeps what was sent since */
   const newest = useRef<CharacterPlayState | null>(null);
   const closed = useRef(new Set<string>());
+  /** The owner's device may have stored the change on its way while this page could not ask for it yet: no signal comes any more */
+  const missed = useRef(false);
   const [external, setExternal] = useState<ExternalState | null>(null);
   const [waiting, setWaiting] = useState<ChangesWait>(null);
   const [lost, setLost] = useState<ChangeLost>(null);
 
   const stillOpen = useCallback(() => arrivedIds(sent.current).filter((id) => !closed.current.has(id)), []);
+  const open = useCallback(() => {
+    if (sent.current?.open.some((item) => !item.arrived && !closed.current.has(item.id))) missed.current = true;
+    return stillOpen();
+  }, [stillOpen]);
   const take = useCallback(() => {
     setExternal((): ExternalState => (now, normalize) => {
       const taken = newest.current;
@@ -73,8 +80,14 @@ export function useDmChanges(opened: OpenedPlayState | null, sender: ChangeSende
   const store = useCallback<PlayStateWriter>(
     async (value, handle) => {
       if (!sender) return handle;
+      missed.current = false;
+      let arrived: boolean;
       try {
-        const change = await sendChange(sent, value, sender, () => setWaiting('server'));
+        const change = await sendChange(sent, value, sender, () => {
+          missed.current = true;
+          setWaiting('server');
+        });
+        arrived = change?.result === 'arrived';
         if (change?.result === 'unclear') {
           closed.current.add(change.id);
           take();
@@ -83,10 +96,11 @@ export function useDmChanges(opened: OpenedPlayState | null, sender: ChangeSende
       } finally {
         setWaiting(stillOpen().length > 0 ? 'device' : null);
       }
+      if (arrived && missed.current) reload();
       return handle;
     },
-    [sender, stillOpen, take],
+    [sender, stillOpen, take, reload],
   );
   const forgetLost = useCallback(() => setLost(null), []);
-  return { external, waiting, lost, forgetLost, open: stillOpen, store };
+  return { external, waiting, lost, forgetLost, open, store };
 }
