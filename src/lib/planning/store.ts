@@ -51,6 +51,15 @@ export async function loadPlanning(campaignId: string, keys: CampaignKeys, ident
   return { folders, entries, unreadable };
 }
 
+/** What a save or a delete changed, for the page to show at once: the load that follows may fail */
+export const withSavedFolder = (load: PlanningLoad, saved: OpenPlanFolder): PlanningLoad => ({ ...load, folders: [...load.folders.filter((folder) => folder.id !== saved.id), saved] });
+export const withSavedEntry = (load: PlanningLoad, saved: OpenPlanEntry): PlanningLoad => ({ ...load, entries: [...load.entries.filter((entry) => entry.id !== saved.id), saved] });
+export const withoutItem = (load: PlanningLoad, id: string): PlanningLoad => ({
+  ...load,
+  folders: load.folders.filter((folder) => folder.id !== id),
+  entries: load.entries.filter((entry) => entry.id !== id),
+});
+
 async function save<T>(campaignId: string, kind: 'plan_folder' | 'plan_entry', payload: T, previous: OpenPlanItem<T> | null, keys: CampaignKeys, identity: Identity, newId?: string): Promise<OpenPlanItem<T>> {
   const id = previous?.id ?? newId ?? uuidV7();
   const handle = await saveWithRetry(() =>

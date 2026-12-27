@@ -49,6 +49,10 @@ export const texts: typeof english = {
     text: "Dein ungespeicherter Text",
     continue: "Weiter",
   },
+  stale: {
+    title: "Der neueste Stand konnte gerade nicht geladen werden.",
+    text: "Die Seite versucht es von selbst weiter. Deine Eingaben bleiben stehen.",
+  },
   outdated: {
     title: "Diese Seite ist zu alt zum Speichern.",
     read: "Du kannst weiterlesen. Lade die Seite neu, um weiterzumachen.",

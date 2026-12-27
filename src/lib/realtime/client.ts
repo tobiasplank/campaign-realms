@@ -12,6 +12,7 @@ import { ownBuild, parseBuildSignal, parseChangeSignal, type ChangeSignal, type 
 import { clientState, parseServerVersions } from '../versions/client';
 import { ownVersion } from '../versions/current';
 import { announceOutdated, isPageOutdated } from '../versions/outdated';
+import { isPassing, markFresh, markOld, onLoadAgain, retryDelay } from '../api/loadAgain';
 import { apiFetch } from '../api/request';
 import { NO_MEMBER_HEADER, parseRoleSignal, REVOKED_EVENT, ROLE_EVENT } from './access';
 import { campaignChanged, setCampaignLive, sharedChanged } from '../api/shared';
@@ -34,12 +35,6 @@ interface Connection {
   retry: number | null;
 }
 
-const RETRY_FIRST_MS = 5_000;
-const RETRY_MAX_MS = 300_000;
-
-/** Doubles with every try; up to half of it is chance, so pages don't all come back at once after a deploy */
-export const retryDelay = (tries: number, random: () => number = Math.random): number => Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** Math.min(tries, 16)) * (0.5 + random() / 2);
-
 const connections = new Map<string, Connection>();
 
 /** Window event fired once per new server build (S0b); the Toaster offers a reload */
@@ -59,7 +54,7 @@ async function askStream(campaignId: string | null): Promise<'open' | 'refused' 
     const { ok, status, headers } = await apiFetch(urlFor(campaignId), { signal: stop.signal, headers: { Accept: 'text/event-stream' }, cache: 'no-store' });
     if (ok) return 'open';
     if (headers.has(NO_MEMBER_HEADER)) return 'no-member';
-    return status >= 400 && status < 500 && status !== 408 && status !== 429 ? 'refused' : 'later';
+    return status >= 400 && !isPassing(status) ? 'refused' : 'later';
   } catch {
     return 'later';
   } finally {
@@ -97,6 +92,7 @@ function open(key: string, campaignId: string | null): Connection {
 
 function hear(source: EventSource, key: string, campaignId: string | null, connection: Connection): void {
   source.addEventListener('open', () => {
+    markFresh(`stream:${key}`);
     if (campaignId) setCampaignLive(campaignId, true);
     // A reopened stream may have missed signals: everyone reloads once.
     if (connection.wasOpen || connection.gap) connection.listeners.forEach((listener) => listener.onChange(null));
@@ -153,6 +149,7 @@ function hear(source: EventSource, key: string, campaignId: string | null, conne
   });
   source.addEventListener('error', () => {
     if (campaignId) setCampaignLive(campaignId, false);
+    markOld(`stream:${key}`);
     // EventSource tries again by itself unless the answer was no stream (401, 403, 502, 503)
     if (source.readyState !== EventSource.CLOSED || connections.get(key) !== connection) return;
     connection.gap = true;
@@ -165,6 +162,14 @@ export function resyncCampaign(campaignId: string): void {
   campaignChanged(campaignId);
   connections.get(campaignId)?.listeners.forEach((listener) => listener.onChange(null));
 }
+
+// A read failed while the streams stay open (loadAgain.ts)
+onLoadAgain(() => {
+  for (const [key, { listeners }] of connections) {
+    campaignChanged(key);
+    listeners.forEach((listener) => listener.onChange(null));
+  }
+});
 
 /**
  * Subscribes to signals of the signed-in user and, with `campaignId`, of a
@@ -180,6 +185,7 @@ export function subscribeRealtime(campaignId: string | null, listener: RealtimeL
     connection.listeners.delete(listener);
     if (connection.listeners.size === 0) {
       connection.source.close();
+      markFresh(`stream:${key}`);
       if (connection.retry !== null) window.clearTimeout(connection.retry);
       if (campaignId) setCampaignLive(campaignId, false);
       if (connections.get(key) === connection) connections.delete(key);

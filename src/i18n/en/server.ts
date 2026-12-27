@@ -47,6 +47,10 @@ export const texts = {
     text: "Your unsaved text",
     continue: "Continue",
   },
+  stale: {
+    title: "The latest state couldn't be loaded right now.",
+    text: "The page keeps trying by itself. What you typed stays.",
+  },
   outdated: {
     title: "This page is too old to save.",
     read: "You can keep reading. Reload the page to continue.",

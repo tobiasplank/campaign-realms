@@ -37,7 +37,8 @@ vi.mock('../../api/request', () => ({
 }));
 let signals: (AbortSignal | null | undefined)[] = [];
 
-const { retryDelay, subscribeRealtime } = await import('../client');
+const { retryDelay } = await import('../../api/loadAgain');
+const { subscribeRealtime } = await import('../client');
 const { watchAccess } = await import('../watchAccess');
 const { givingUpAccess } = await import('../access');
 const last = () => FakeSource.all[FakeSource.all.length - 1];
