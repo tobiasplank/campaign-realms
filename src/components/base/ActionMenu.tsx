@@ -7,7 +7,7 @@
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { isHeldEnter } from '../../lib/ui/heldKey';
-import { menuPlace } from '../../lib/ui/menuPlace';
+import { menuPlace, outOfSight } from '../../lib/ui/menuPlace';
 import Icon, { type IconName } from './Icon';
 
 export interface ActionMenuItem {
@@ -51,6 +51,17 @@ interface ActionMenuProps {
   inline?: boolean;
 }
 
+/** What scrolls around a button; a window of its own (a dialog, a fixed panel) ends the way up */
+function scrollAreas(button: HTMLElement): HTMLElement[] {
+  const areas: HTMLElement[] = [];
+  for (let area = button.parentElement; area; area = area.parentElement) {
+    const { overflowX, overflowY, position } = getComputedStyle(area);
+    if (/auto|scroll/.test(overflowX + overflowY)) areas.push(area);
+    if (position === 'fixed') break;
+  }
+  return areas;
+}
+
 export default function ActionMenu({ label, items, align = 'right', busy = false, trigger, heading, disabled = false, inline = false }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -61,10 +72,9 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
     const menu = list.current;
     if (!open || inline || !root.current || !menu) return;
     const button = root.current;
+    const areas = scrollAreas(button);
     const place = () => {
       const trigger = button.getBoundingClientRect();
-      // Scrolled away with its row: the menu would point at nothing
-      if (trigger.bottom < 0 || trigger.top > window.innerHeight) return setOpen(false);
       menu.style.maxHeight = '';
       const { left, top, maxHeight } = menuPlace(trigger, { width: menu.offsetWidth, height: menu.offsetHeight }, { width: document.documentElement.clientWidth, height: window.innerHeight }, align);
       menu.style.left = `${left}px`;
@@ -72,7 +82,11 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
       menu.style.maxHeight = `${maxHeight}px`;
     };
     const onScroll = (event: Event) => {
-      if (event.target !== menu) place();
+      if (event.target === menu) return;
+      // Scrolled away with its row: the menu would point at nothing
+      const view = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+      if (outOfSight(button.getBoundingClientRect(), [view, ...areas.map((area) => area.getBoundingClientRect())])) setOpen(false);
+      else place();
     };
     // Browsers without popovers show it in its place, above what lies next to it (z-index)
     menu.showPopover?.();
@@ -114,6 +128,10 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
       event.stopPropagation();
       setOpen(false);
       root.current?.querySelector<HTMLElement>('button')?.focus();
+    } else if (event.key === 'Tab' && open) {
+      // Tab goes on from the button, before or after it, and leaves no open menu behind
+      root.current?.querySelector<HTMLElement>('button')?.focus();
+      setOpen(false);
     } else if (event.key === 'ArrowDown') {
       event.preventDefault();
       move(1);

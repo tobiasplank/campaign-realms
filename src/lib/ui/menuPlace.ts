@@ -13,8 +13,14 @@ interface Size {
   height: number;
 }
 
+type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
+
+/** A button none of which shows any more in one of the areas around it */
+export const outOfSight = (button: Box, areas: readonly Box[]): boolean =>
+  areas.some((area) => button.bottom <= area.top || button.top >= area.bottom || button.right <= area.left || button.left >= area.right);
+
 /** `align`: the edge the menu shares with its button where the window leaves room for that */
-export function menuPlace(trigger: Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>, menu: Size, view: Size, align: 'left' | 'right'): { left: number; top: number; maxHeight: number } {
+export function menuPlace(trigger: Box, menu: Size, view: Size, align: 'left' | 'right'): { left: number; top: number; maxHeight: number } {
   const below = view.height - EDGE - trigger.bottom - GAP;
   const above = trigger.top - GAP - EDGE;
   const up = menu.height > below && above > below;

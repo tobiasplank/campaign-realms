@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { menuPlace } from '../menuPlace';
+import { menuPlace, outOfSight } from '../menuPlace';
 
 const view = { width: 400, height: 800 };
 const menu = { width: 240, height: 200 };
@@ -28,5 +28,23 @@ describe('menuPlace', () => {
   it('keeps the side with more room and scrolls when the menu fits nowhere', () => {
     expect(menuPlace(button(340, 300), { ...menu, height: 900 }, view, 'right')).toMatchObject({ top: 342, maxHeight: 450 });
     expect(menuPlace(button(340, 500), { ...menu, height: 900 }, view, 'right')).toMatchObject({ top: 8, maxHeight: 486 });
+  });
+});
+
+describe('outOfSight', () => {
+  const window = { left: 0, top: 0, right: 400, bottom: 800 };
+  const list = { left: 20, top: 200, right: 380, bottom: 500 };
+
+  it('leaves a button that still shows a little', () => {
+    expect(outOfSight(button(100, 300), [window, list])).toBe(false);
+    expect(outOfSight(button(100, 165), [window, list])).toBe(false);
+    expect(outOfSight(button(100, 499), [window, list])).toBe(false);
+  });
+
+  it('names one that left the list it scrolls in, though it is inside the window', () => {
+    expect(outOfSight(button(100, 164), [window, list])).toBe(true);
+    expect(outOfSight(button(100, 500), [window, list])).toBe(true);
+    expect(outOfSight(button(380, 300), [window, list])).toBe(true);
+    expect(outOfSight(button(100, 164), [window])).toBe(false);
   });
 });

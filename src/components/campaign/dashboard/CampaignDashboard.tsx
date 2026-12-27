@@ -172,6 +172,11 @@ function NewsText({ meta, time, children }: { meta: string; time?: ReactNode; ch
   );
 }
 
+/** A row's icon beside its text and actions: these share a line, on phones the actions stand below, so the text keeps the row's width */
+const ROW_CLASS = 'flex min-w-0 flex-1 flex-col gap-x-3 gap-y-1.5 sm:flex-row sm:items-center';
+/** A ghost button standing below a text starts where the text does */
+const BELOW_TEXT_CLASS = '-ml-3.5 self-start sm:ml-0 sm:self-auto';
+
 type ZoneName = 'attention' | 'readiness' | 'since';
 const zoneArea = (campaignPublicId: string, zone: ZoneName) => `campaign:${campaignPublicId}:${zone}`;
 
@@ -259,26 +264,28 @@ function DashboardPlaceholder({ props, dictionary }: { props: CampaignDashboardP
 /** One open item: text, optional details link and answer buttons */
 function AttentionRow({ icon, text, meta, href, linkLabel, children }: { icon: IconName; text: ReactNode; meta?: string; href?: string; linkLabel?: string; children?: ReactNode }) {
   return (
-    <li className="flex flex-wrap items-center gap-3 rounded-lg border border-line-subtle bg-surface-sunken p-3">
-      <Icon name={icon} className="shrink-0 text-gold" />
-      <div className="min-w-0 flex-1">
-        {href ? (
-          <a href={href} className="text-sm text-fg hover:text-accent">
-            {text}
-          </a>
-        ) : (
-          <p className="text-sm text-fg">{text}</p>
-        )}
-        {meta && <p className="text-2xs text-fg-muted">{meta}</p>}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {children}
-        {href && linkLabel && (
-          <a href={href} className="realm-btn realm-btn--ghost realm-btn--sm">
-            <Icon name="arrow-right" />
-            {linkLabel}
-          </a>
-        )}
+    <li className="flex items-start gap-3 rounded-lg border border-line-subtle bg-surface-sunken p-3 sm:items-center">
+      <Icon name={icon} className="mt-1 shrink-0 text-gold sm:mt-0" />
+      <div className={ROW_CLASS}>
+        <div className="min-w-0 sm:flex-1">
+          {href ? (
+            <a href={href} className="text-sm text-fg hover:text-accent">
+              {text}
+            </a>
+          ) : (
+            <p className="text-sm text-fg">{text}</p>
+          )}
+          {meta && <p className="text-2xs text-fg-muted">{meta}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {children}
+          {href && linkLabel && (
+            <a href={href} className={`realm-btn realm-btn--ghost realm-btn--sm ${BELOW_TEXT_CLASS}`}>
+              <Icon name="arrow-right" />
+              {linkLabel}
+            </a>
+          )}
+        </div>
       </div>
     </li>
   );
@@ -371,7 +378,7 @@ function ReadinessZone({ dictionary, lines, own, members, records, cards, campai
           {t.allReady}
         </p>
       ) : toFix.length === 0 ? null : (
-        <ul className="space-y-1">
+        <ul className="space-y-3 sm:space-y-1">
           {toFix.map((line) => {
             const character = line.character;
             const issue = character?.issues[0];
@@ -379,21 +386,25 @@ function ReadinessZone({ dictionary, lines, own, members, records, cards, campai
             const text = !character || !issue ? t.noCharacter : formatMessage(t.issues[issue], { character: characterName(character.id) });
             const more = (character?.issues.length ?? 0) - 1;
             return (
-              <li key={line.userId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                <Icon name="hourglass" className="shrink-0 text-warning" />
-                <span className="font-semibold text-fg">{nameOf(line.userId)}</span>
-                <span className="min-w-0 flex-1 text-fg-secondary">
-                  {text}
-                  {more > 0 && <span className="text-fg-muted"> {formatMessage(t.more, { count: more })}</span>}
-                </span>
-                {issue === 'approval' && publicId && (
-                  <a href={campaignCharacterPath(campaignPublicId, publicId)} className="realm-details-link shrink-0">
-                    {t.review}
-                  </a>
-                )}
-                <button type="button" className="realm-details-link shrink-0" onClick={() => setSelected(line.userId)}>
-                  {t.howToFix}
-                </button>
+              <li key={line.userId} className="flex items-start gap-2 text-xs sm:items-center">
+                <Icon name="hourglass" className="mt-0.5 shrink-0 text-warning sm:mt-0" />
+                <div className={ROW_CLASS}>
+                  <span className="font-semibold text-fg">{nameOf(line.userId)}</span>
+                  <span className="min-w-0 text-fg-secondary sm:flex-1">
+                    {text}
+                    {more > 0 && <span className="text-fg-muted"> {formatMessage(t.more, { count: more })}</span>}
+                  </span>
+                  <span className="-ml-1 flex shrink-0 flex-wrap gap-x-4 sm:ml-0">
+                    {issue === 'approval' && publicId && (
+                      <a href={campaignCharacterPath(campaignPublicId, publicId)} className="realm-details-link">
+                        {t.review}
+                      </a>
+                    )}
+                    <button type="button" className="realm-details-link" onClick={() => setSelected(line.userId)}>
+                      {t.howToFix}
+                    </button>
+                  </span>
+                </div>
               </li>
             );
           })}
@@ -474,7 +485,7 @@ function ReadinessDetails({ line, name, t, when, characterName, publicIdOf, camp
         {line.ready && <span className="text-2xs font-semibold text-success">{t.ready}</span>}
       </p>
       {!line.ready && (
-        <ul className="space-y-1">
+        <ul className="space-y-3 sm:space-y-1">
           {!character && <ReadinessIssue text={t.noCharacter} fix={t.fix.noCharacter} />}
           {character?.issues.map((issue) => (
             <ReadinessIssue
@@ -494,13 +505,13 @@ function ReadinessDetails({ line, name, t, when, characterName, publicIdOf, camp
 
 function ReadinessIssue({ text, fix, href, linkLabel }: { text: string; fix: string; href?: string; linkLabel?: string }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <div className="min-w-0 flex-1">
+    <li className={ROW_CLASS}>
+      <div className="min-w-0 sm:flex-1">
         <p className="text-xs text-fg">{text}</p>
         <p className="text-2xs text-fg-muted">{fix}</p>
       </div>
       {href && linkLabel && (
-        <a href={href} className="realm-btn realm-btn--ghost realm-btn--sm">
+        <a href={href} className={`realm-btn realm-btn--ghost realm-btn--sm ${BELOW_TEXT_CLASS}`}>
           <Icon name="arrow-right" />
           {linkLabel}
         </a>

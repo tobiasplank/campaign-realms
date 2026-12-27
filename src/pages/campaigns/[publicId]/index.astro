@@ -123,7 +123,8 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
   locale={locale}
   current="overview"
 >
-  <div class="h-full w-full flex flex-col p-4 sm:p-6 overflow-y-auto">
+  {/* The frames' ornaments reach past the cards; they never make the page scroll sideways */}
+  <div class="h-full w-full flex flex-col p-4 sm:p-6 overflow-y-auto overflow-x-hidden">
     <!-- Banner: image strip, title, description (opens the overview) and the running session -->
     <CampaignBanner
       title={campaign.title}
