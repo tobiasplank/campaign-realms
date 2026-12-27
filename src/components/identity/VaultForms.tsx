@@ -10,6 +10,7 @@ import Checkbox from '../base/Checkbox';
 import Icon from '../base/Icon';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import { fieldText } from '../../lib/ui/fieldText';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import {
@@ -78,7 +79,8 @@ export function VaultCreateForm({
 
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const invalid = validateNewPassword(labels, password, confirm);
+    const chosen = fieldText(event.currentTarget, 'password');
+    const invalid = validateNewPassword(labels, chosen, fieldText(event.currentTarget, 'confirm'));
     if (invalid) {
       setError(invalid);
       return;
@@ -86,7 +88,7 @@ export function VaultCreateForm({
     setBusy(true);
     setError(null);
     try {
-      const { identity, mnemonic } = await createIdentity(userId, password);
+      const { identity, mnemonic } = await createIdentity(userId, chosen);
       onCreated(identity, mnemonic);
     } catch (err) {
       setError(errorFor(labels, err));
@@ -108,13 +110,14 @@ export function VaultCreateForm({
       <TextField
         type="password"
         label={labels.passwordLabel}
+        field="password"
         value={password}
         onChange={setPassword}
         autoComplete="new-password"
         hint={formatMessage(labels.passwordHint, { min: MIN_VAULT_PASSWORD_LENGTH })}
         required
       />
-      <TextField type="password" label={labels.confirmLabel} value={confirm} onChange={setConfirm} autoComplete="new-password" required />
+      <TextField type="password" label={labels.confirmLabel} field="confirm" value={confirm} onChange={setConfirm} autoComplete="new-password" required />
       <Button type="submit" variant="primary" icon="key" busy={busy}>
         {busy ? labels.creating : labels.createButton}
       </Button>
@@ -218,10 +221,11 @@ export function VaultUnlockForm({
 
   const handleUnlock = async (event: SubmitEvent) => {
     event.preventDefault();
+    const typed = fieldText(event.currentTarget, 'password');
     setBusy(true);
     setError(null);
     try {
-      onUnlocked(await unlockIdentity(userId, password, state));
+      onUnlocked(await unlockIdentity(userId, typed, state));
     } catch (err) {
       setError(errorFor(labels, err));
     } finally {
@@ -232,7 +236,9 @@ export function VaultUnlockForm({
 
   const handleRecover = async (event: SubmitEvent) => {
     event.preventDefault();
-    const invalid = validateNewPassword(labels, newPassword, confirm);
+    const chosen = fieldText(event.currentTarget, 'password');
+    const words = fieldText(event.currentTarget, 'seed');
+    const invalid = validateNewPassword(labels, chosen, fieldText(event.currentTarget, 'confirm'));
     if (invalid) {
       setError(invalid);
       return;
@@ -240,7 +246,7 @@ export function VaultUnlockForm({
     setBusy(true);
     setError(null);
     try {
-      onUnlocked(await recoverIdentityWithSeed(userId, mnemonic, newPassword, state));
+      onUnlocked(await recoverIdentityWithSeed(userId, words, chosen, state));
     } catch (err) {
       setError(errorFor(labels, err));
     } finally {
@@ -257,17 +263,18 @@ export function VaultUnlockForm({
         <p className="text-sm text-fg-muted leading-relaxed">{labels.recoverText}</p>
         {error && <Alert tone="danger">{error}</Alert>}
         <input type="text" name="username" autoComplete="username" value={`vault:${userId}`} readOnly hidden />
-        <TextField label={labels.seedLabel} value={mnemonic} onChange={setMnemonic} rows={3} autoComplete="off" required />
+        <TextField label={labels.seedLabel} field="seed" value={mnemonic} onChange={setMnemonic} rows={3} autoComplete="off" required />
         <TextField
           type="password"
           label={labels.newPasswordLabel}
+          field="password"
           value={newPassword}
           onChange={setNewPassword}
           autoComplete="new-password"
           hint={formatMessage(labels.passwordHint, { min: MIN_VAULT_PASSWORD_LENGTH })}
           required
         />
-        <TextField type="password" label={labels.confirmLabel} value={confirm} onChange={setConfirm} autoComplete="new-password" required />
+        <TextField type="password" label={labels.confirmLabel} field="confirm" value={confirm} onChange={setConfirm} autoComplete="new-password" required />
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" variant="primary" icon="lock-open" busy={busy}>
             {busy ? labels.recovering : labels.recoverButton}
@@ -286,7 +293,7 @@ export function VaultUnlockForm({
       <p className="text-sm text-fg-muted leading-relaxed">{labels.unlockText}</p>
       {error && <Alert tone="danger">{error}</Alert>}
       <input type="text" name="username" autoComplete="username" value={`vault:${userId}`} readOnly hidden />
-      <TextField type="password" label={labels.passwordLabel} value={password} onChange={setPassword} autoComplete="current-password" required />
+      <TextField type="password" label={labels.passwordLabel} field="password" value={password} onChange={setPassword} autoComplete="current-password" required />
       <p className="text-2xs text-fg-faint">{labels.sessionHint}</p>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="primary" icon="lock-open" busy={busy}>

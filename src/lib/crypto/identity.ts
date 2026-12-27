@@ -243,7 +243,7 @@ export async function renewRecoverySeed(identity: Identity): Promise<string> {
   const { generateRecoveryMnemonic } = await import('./recoverySeed');
   const mnemonic = generateRecoveryMnemonic(128);
   const recoveryVault = await reencryptRecoveryVault(mnemonic, identity.privateKeys);
-  await postVault(identity.userId, { vaults: [{ vaultType: RECOVERY_VAULT, ...recoveryVault }] });
+  await postVault(identity.userId, { publicKeys: identity.publicKeys, vaults: [{ vaultType: RECOVERY_VAULT, ...recoveryVault }] });
   return mnemonic;
 }
 
