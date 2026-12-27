@@ -13,7 +13,7 @@ import { bookLoot } from '../lootBooking';
 const keys = {} as CampaignKeys;
 const identity = {} as Identity;
 const papers = [{ id: 'paper', to: 'p:party' }];
-const moved = { given: ['paper'], gone: [], left: [] };
+const moved = { given: ['paper'], gone: [], left: [], unsure: [] };
 
 describe('booking a plundered shop', () => {
   beforeEach(() => {

@@ -709,9 +709,13 @@ export function withoutDocuments(secret: ShopSecretPayload, ids: readonly string
   return { ...rest, ...(left.length > 0 ? { papers: Object.fromEntries(left) } : {}) };
 }
 
+/** Whether one more paper fits into the shop */
+export const hasShelfRoom = (shop: Pick<ShopPayload, 'papers'>, secret: Pick<ShopSecretPayload, 'papers'>): boolean =>
+  (shop.papers?.length ?? 0) < SHOP_LIMITS.papers && Object.keys(secret.papers ?? {}).length < SHOP_LIMITS.secretPapers;
+
 /** Puts a paper on the shelf; null when it is full */
 export function shelve(shop: ShopPayload, secret: ShopSecretPayload, { documentId, ...paper }: ShelfPaper): { shop: ShopPayload; secret: ShopSecretPayload } | null {
-  if ((shop.papers?.length ?? 0) >= SHOP_LIMITS.papers || Object.keys(secret.papers ?? {}).length >= SHOP_LIMITS.secretPapers) return null;
+  if (!hasShelfRoom(shop, secret)) return null;
   return { shop: { ...shop, papers: [...(shop.papers ?? []), paper] }, secret: { ...secret, papers: { ...secret.papers, [paper.id]: documentId } } };
 }
 

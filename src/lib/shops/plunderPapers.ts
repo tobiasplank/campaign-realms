@@ -8,10 +8,10 @@ import { ContentRequestError } from '../campaignContent/client';
 import type { Identity } from '../crypto/identity';
 import { uuidV7 } from '../crypto/campaignContent';
 import { judgeShelf, loadPaperStore, paperBytes, targetOf, type PaperTarget } from '../documents/shopPapers';
-import { updateShop } from './index';
+import { loadShops, updateShop } from './index';
 import { moving } from './paperSale';
 import { MAX_MOVED_PAPERS } from './rowsWire';
-import { addPlundered, shelfPapers, withoutDocuments, withoutPapers, type PlunderRecord } from './shop';
+import { addPlundered, shelfPapers, withoutDocuments, withoutPapers, type PlunderRecord, type ShopSecretPayload } from './shop';
 
 /** Texts and keys in one request, about; the server takes 3.6 MB with the rows of the shop */
 const PLUNDER_BYTES = 2_000_000;
@@ -21,9 +21,16 @@ export interface PlunderedPapers {
   given: string[];
   /** Papers that were not there any more: sold or given away meanwhile */
   gone: string[];
-  /** Papers still on the shelf: their receiver has no key yet, they can't be read, or the connection broke */
+  /** Papers still on the shelf: their receiver has no key yet, they can't be read, or storing them failed */
   left: string[];
+  /** The connection broke, and whether they arrived can't be read either */
+  unsure: string[];
 }
+
+const nothing = (): PlunderedPapers => ({ given: [], gone: [], left: [], unsure: [] });
+
+/** Papers this plundering has already handed out */
+const notedIn = (secret: ShopSecretPayload, recordId: string): Set<string> => new Set(secret.plundered?.find((entry) => entry.id === recordId)?.papers.map((paper) => paper.id));
 
 /**
  * DM roles: hands papers of a plundered shop to characters (`c:`) and chests
@@ -33,24 +40,30 @@ export interface PlunderedPapers {
  * are, as goods do.
  */
 export async function plunderPapers(campaignId: string, shopId: string, targets: readonly { id: string; to: string }[], keys: CampaignKeys, identity: Identity): Promise<PlunderedPapers> {
-  const result: PlunderedPapers = { given: [], gone: [], left: [] };
+  const result = nothing();
   const recordId = uuidV7();
   const at = new Date().toISOString();
   let open = [...targets];
   while (open.length > 0) {
-    let step: PlunderedPapers = { given: [], gone: [], left: [] };
+    let step = nothing();
     try {
       await updateShop(
         campaignId,
         shopId,
         async (shop, secret) => {
-          step = { given: [], gone: [], left: [] };
+          step = nothing();
+          const arrived = notedIn(secret, recordId);
           const shelf = shelfPapers(shop, secret);
           const store = await loadPaperStore(campaignId, keys, identity);
           const moved: PaperTarget[] = [];
           const papers: PlunderRecord['papers'] = [];
           let bytes = 0;
           for (const { id, to } of open) {
+            // An earlier try went through, only its answer was lost
+            if (arrived.has(id)) {
+              step.given.push(id);
+              continue;
+            }
             const paper = shelf.find((entry) => entry.id === id);
             // The Dungeon Master hands it over: how it looked on the shelf doesn't matter
             const found = paper && judgeShelf(paper, store);
@@ -71,7 +84,7 @@ export async function plunderPapers(campaignId: string, shopId: string, targets:
             papers.push({ id, documentId: target.document.id, to });
             step.given.push(id);
           }
-          const away = [...step.given, ...step.gone];
+          const away = [...step.given, ...step.gone].filter((id) => !arrived.has(id));
           const left = withoutDocuments(secret, away);
           return {
             shop: withoutPapers(shop, away),
@@ -84,14 +97,22 @@ export async function plunderPapers(campaignId: string, shopId: string, targets:
       );
     } catch (err) {
       console.error('[shops] Handing out the papers of a shop failed:', err instanceof ContentRequestError ? err.status : 'unknown');
-      step = { given: [], gone: [], left: open.map(({ id }) => id) };
+      // The answer alone may be lost: the shop says what became of them
+      const shop = await loadShops(campaignId, keys, identity).then(
+        (shops) => shops.find(({ id }) => id === shopId),
+        () => null,
+      );
+      const arrived = shop?.secret ? notedIn(shop.secret.payload, recordId) : null;
+      step = nothing();
+      for (const { id } of open) (arrived ? (arrived.has(id) ? step.given : step.left) : step.unsure).push(id);
     }
-    const seen = new Set([...step.given, ...step.gone, ...step.left]);
+    const seen = new Set([...step.given, ...step.gone, ...step.left, ...step.unsure]);
     // The shop is gone
     if (seen.size === 0) step.left = open.map(({ id }) => id);
     result.given.push(...step.given);
     result.gone.push(...step.gone);
     result.left.push(...step.left);
+    result.unsure.push(...step.unsure);
     open = seen.size === 0 ? [] : open.filter(({ id }) => !seen.has(id));
   }
   return result;

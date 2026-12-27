@@ -1314,7 +1314,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           // Only loot needs the writers of quests and shops
           const { bookLoot } = await import('../../../lib/items/lootBooking');
           const moved = await bookLoot(campaignId, source, leaving, keys, identity);
-          if (moved && moved.given.length < leaving.length) queueToast(formatMessage(moved.left.length > 0 ? t.papers.left : t.papers.gone, { given: moved.given.length, total: leaving.length }), 'warning');
+          if (moved && moved.given.length < leaving.length) queueToast(formatMessage(moved.unsure.length > 0 ? t.papers.unsure : moved.left.length > 0 ? t.papers.left : t.papers.gone, { given: moved.given.length, total: leaving.length }), 'warning');
         } catch (err) {
           console.error('[distribution] Booking the source failed:', err);
           queueToast(source.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');

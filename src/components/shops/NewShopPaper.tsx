@@ -111,7 +111,7 @@ export default function NewShopPaper({ onCreated, onClose, campaignId, keys, ide
               ))}
             </div>
           </div>
-          <TextField label={t.dialog.name} value={title} onChange={setTitle} required maxLength={DOCUMENT_LIMITS.title} />
+          <TextField label={t.dialog.name} value={title} onChange={setTitle} required maxLength={DOCUMENT_LIMITS.title} hint={t.dialog.nameHint} />
           <TextField label={d.editor.cover} value={cover} onChange={setCover} maxLength={DOCUMENT_LIMITS.cover} hint={d.editor.coverHint} />
           <SegmentedControl<SealColor | 'none'> label={t.dialog.seal} value={seal} onChange={setSeal} options={(['none', ...SEAL_COLORS] as const).map((entry) => ({ value: entry, label: d.seals[entry] }))} />
           <TextField label={t.dialog.text} value={text} onChange={setText} rows={5} maxLength={DOCUMENT_LIMITS.page} />

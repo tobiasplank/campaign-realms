@@ -359,6 +359,7 @@ export const texts = {
       loadFailed: "The papers could not be loaded. They stay in the shop.",
       goes: "“{title}”: {target}",
       left: "{given} of {total} papers are handed out, the rest is still in the shop.",
+      unsure: "The connection broke. The shop shows whether all papers arrived: what is still there was not handed out.",
       gone: "{given} of {total} papers are handed out, the others were gone already.",
     },
     lootDistributed: "The loot has already been handed out in the meantime. Nothing was saved here.",

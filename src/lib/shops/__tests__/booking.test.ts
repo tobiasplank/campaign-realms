@@ -576,7 +576,7 @@ describe('a paper in a shop', () => {
     const OTHER = '01900000-0000-7000-8000-0000000000b9';
 
     it('goes to a chest and is noted once; an order for it is declined without taking money', async () => {
-      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [PAPER], gone: [], left: [] });
+      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [PAPER], gone: [], left: [], unsure: [] });
       expect([world.paper.holder, shop().papers, secret().papers]).toEqual([PLAYER, undefined, undefined]);
       expect(secret().plundered).toMatchObject([{ papers: [{ id: PAPER, documentId: DOCUMENT, to: `p:${PARTY}` }] }]);
       expect(await run()).toEqual({ booked: 0, declined: 1 });
@@ -586,8 +586,8 @@ describe('a paper in a shop', () => {
     it('goes once when it was sold meanwhile or lies on the shelf twice', async () => {
       put([letter, { ...letter, id: OTHER }], { [PAPER]: DOCUMENT, [OTHER]: DOCUMENT });
       const targets = [PAPER, OTHER].map((id) => ({ id, to: `c:${CHARACTER}` }));
-      expect(await plunderPapers('campaign', SHOP, targets, keys, identity)).toEqual({ given: [PAPER], gone: [OTHER], left: [] });
-      expect(await plunderPapers('campaign', SHOP, targets, keys, identity)).toEqual({ given: [], gone: [PAPER, OTHER], left: [] });
+      expect(await plunderPapers('campaign', SHOP, targets, keys, identity)).toEqual({ given: [PAPER], gone: [OTHER], left: [], unsure: [] });
+      expect(await plunderPapers('campaign', SHOP, targets, keys, identity)).toEqual({ given: [], gone: [PAPER, OTHER], left: [], unsure: [] });
       expect(secret().plundered).toHaveLength(1);
     });
 
@@ -602,7 +602,7 @@ describe('a paper in a shop', () => {
         if (url.endsWith('/shop-rows') && ++requests === 2) return Response.json({ success: false }, { status: 429 });
         return send(url, init);
       });
-      expect(await plunderPapers('campaign', SHOP, [PAPER, OTHER].map((id) => ({ id, to: `p:${PARTY}` })), keys, identity)).toEqual({ given: [PAPER, OTHER], gone: [], left: [] });
+      expect(await plunderPapers('campaign', SHOP, [PAPER, OTHER].map((id) => ({ id, to: `p:${PARTY}` })), keys, identity)).toEqual({ given: [PAPER, OTHER], gone: [], left: [], unsure: [] });
       expect(requests).toBe(3);
       expect(secret().plundered).toMatchObject([{ papers: [{ id: PAPER }, { id: OTHER }] }]);
       expect([shop().papers, world.paper.holder, world.paper.given]).toEqual([undefined, PLAYER, [second]]);
@@ -613,12 +613,29 @@ describe('a paper in a shop', () => {
       beforeStore = () => {
         throw new TypeError('offline');
       };
-      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [], gone: [], left: [PAPER] });
+      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [], gone: [], left: [PAPER], unsure: [] });
       online = true;
       beforeStore = () => undefined;
       world.paper.trusted = false;
-      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [], gone: [], left: [PAPER] });
+      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [], gone: [], left: [PAPER], unsure: [] });
       expect([shop().papers, secret().plundered, world.paper.holder]).toEqual([[letter], undefined, null]);
+    });
+
+    it('counts as given when only the answer was lost, and as unknown when nothing can be read', async () => {
+      const send = globalThis.fetch;
+      let readable = true;
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        const answer = await send(url, init);
+        if (!url.endsWith('/shop-rows')) return answer;
+        // Without rows the shop can't be read again either
+        if (!readable) world.rows = null as never;
+        throw new TypeError('offline');
+      });
+      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [PAPER], gone: [], left: [], unsure: [] });
+      put([letter]);
+      world.paper.holder = null;
+      readable = false;
+      expect(await plunderPapers('campaign', SHOP, [{ id: PAPER, to: `p:${PARTY}` }], keys, identity)).toEqual({ given: [], gone: [], left: [], unsure: [PAPER] });
     });
   });
 });

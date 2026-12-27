@@ -56,7 +56,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
 import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
-import type { PlunderRecord, RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
+import { hasShelfRoom, type PlunderRecord, type RepairRecord, type ShopCategory, type ShopEvent } from '../../lib/shops/shop';
 import { PaperMovedError, deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 
@@ -576,6 +576,8 @@ interface JournalProps {
 function ShopJournal(props: JournalProps) {
   const { shop, t, dictionary, context } = props;
   const secret = shop.secret?.payload ?? null;
+  /** Without room a paper that comes back stays with the DM roles */
+  const shelfRoom = hasShelfRoom(shop.payload, shop.secret?.payload ?? {});
   const [undoing, setUndoing] = useState<{ event: ShopEvent; preview: UndoPreview | null; loading: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const price = (copper: number) => priceLabel(copper, context, dictionary, props.lang);
@@ -689,7 +691,11 @@ function ShopJournal(props: JournalProps) {
                   ) : (
                     <>
                       <p className="text-xs text-fg">{t.undoIntro}</p>
-                      {event.papers && <p className={`text-xs ${undoing.preview.papersGone ? 'text-warning' : 'text-fg'}`}>{formatMessage(undoing.preview.papersGone ? t.papers.undoGone : t.papers.undoBack, { name: props.characterName(event.characterId) })}</p>}
+                      {event.papers && (
+                        <p className={`text-xs ${undoing.preview.papersGone || !shelfRoom ? 'text-warning' : 'text-fg'}`}>
+                          {formatMessage(undoing.preview.papersGone ? t.papers.undoGone : shelfRoom ? t.papers.undoBack : t.papers.undoFull, { name: props.characterName(event.characterId) })}
+                        </p>
+                      )}
                       {undoing.preview.missingItems.length > 0 && (
                         <p className="text-xs text-warning">{formatMessage(t.undoMissingItems, { items: undoing.preview.missingItems.map((item) => `${item.quantity} x ${context.itemLabel(item.ref)}`).join(', ') })}</p>
                       )}

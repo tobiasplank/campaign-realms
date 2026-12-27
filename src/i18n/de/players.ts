@@ -361,6 +361,7 @@ export const texts: typeof english = {
       loadFailed: "Die Papiere konnten nicht geladen werden. Sie bleiben im Laden.",
       goes: "„{title}“: {target}",
       left: "{given} von {total} Papieren sind verteilt, der Rest liegt noch im Laden.",
+      unsure: "Die Verbindung ist abgebrochen. Ob alle Papiere angekommen sind, siehst du im Laden: Was dort noch liegt, ist nicht verteilt.",
       gone: "{given} von {total} Papieren sind verteilt, die anderen waren schon weg.",
     },
     lootDistributed: "Die Beute wurde inzwischen schon verteilt. Hier wurde nichts gespeichert.",
