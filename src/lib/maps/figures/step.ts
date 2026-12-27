@@ -312,35 +312,35 @@ const STROKE_TRIES_MAX = 3;
 /**
  * Stores a stroke of the fog, with the figures if the map has any: whoever is
  * covered by it is gone for players in the same step. `after` are the fogs of
- * the groups it changes. When this browser can't tell what players may see of
- * the figures it stores the fog alone, and the server gives them no figures
- * until somebody can: covering a map never fails for a figure.
+ * the groups it changes. Covering a map never fails for a figure: whatever goes
+ * wrong with them (unreadable, NPCs or groups that don't load, others who are
+ * always faster) ends in the fog alone, and the server gives players of these
+ * groups no figures until somebody stores them again. What is wrong with the
+ * fog itself comes back from there as it does without figures.
  */
 export async function storeStroke(access: FigureAccess, source: FigureSource, open: OpenMap, stroke: SealedFog[], after: readonly StoredFog[]): Promise<void> {
   const { campaignId } = access;
-  for (let tries = 1; ; tries += 1) {
-    const state = await fetchBoard(campaignId, open.id);
-    if (!state.board) return sendFogs(campaignId, open.id, stroke);
-    const step = await strokeStep(access, source, { open, state, id: state.board.id, stroke, after, dropMoves: tries > 1 });
-    if (!step) return sendFogs(campaignId, open.id, stroke);
+  for (let tries = 1; tries <= STROKE_TRIES_MAX; tries += 1) {
     try {
-      return await sendFigures(campaignId, step);
+      const state = await fetchBoard(campaignId, open.id);
+      if (!state.board) break;
+      return await sendFigures(campaignId, await strokeStep(access, source, { open, state, id: state.board.id, stroke, after, dropMoves: tries > 1 }));
     } catch (err) {
-      if (!isConflict(err) || tries >= STROKE_TRIES_MAX) throw err;
+      if (isConflict(err) && tries < STROKE_TRIES_MAX) continue;
+      console.error('[maps] Storing fog without the figures:', err instanceof FogRequestError ? err.status : err instanceof Error ? err.name : 'unknown');
+      break;
     }
   }
+  return sendFogs(campaignId, open.id, stroke);
 }
 
-async function strokeStep(access: FigureAccess, source: FigureSource, { after, ...input }: Pick<StepInput, 'open' | 'state' | 'id' | 'dropMoves'> & { stroke: SealedFog[]; after: readonly StoredFog[] }): Promise<SaveFigures | null> {
-  try {
-    const { fogs, locked } = await source.groups(input.open);
-    if (locked.length > 0) throw new FiguresUnreadableError();
-    const changing = new Set(after.map(({ view }) => view));
-    const head = await headOf(access, input.id, input.open.id);
-    return (await nextStep(access, { ...input, head, fogs: [...fogs.filter(({ view }) => !changing.has(view)), ...after], changes: [] })).step;
-  } catch (err) {
-    if (!(err instanceof FiguresUnreadableError)) throw err;
-    console.error('[maps] Storing fog without the figures:', err.name);
-    return null;
-  }
+async function strokeStep(access: FigureAccess, source: FigureSource, { after, ...input }: Pick<StepInput, 'open' | 'state' | 'id' | 'dropMoves'> & { stroke: SealedFog[]; after: readonly StoredFog[] }): Promise<SaveFigures> {
+  const { fogs, locked } = await source.groups(input.open);
+  if (locked.length > 0) throw new FiguresUnreadableError();
+  const changing = new Set(after.map(({ view }) => view));
+  const head = await headOf(access, input.id, input.open.id);
+  const { step } = await nextStep(access, { ...input, head, fogs: [...fogs.filter(({ view }) => !changing.has(view)), ...after], changes: [] });
+  // With a stroke there is always one
+  if (!step) throw new FiguresUnreadableError();
+  return step;
 }

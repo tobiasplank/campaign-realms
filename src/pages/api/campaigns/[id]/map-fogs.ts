@@ -19,6 +19,7 @@
  * map; here it must be the one of the address.
  */
 import type { APIRoute } from 'astro';
+import { againAfterDeadlock } from '../../../../lib/api/errors';
 import { allPages } from '../../../../lib/api/paging';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { MAX_CONTENT_BODY_BYTES, toSaveArgs } from '../../../../lib/campaignContent/wire';
@@ -69,7 +70,8 @@ export const PUT: APIRoute = async (context) => {
   if (!isUuid(mapId) || !groups) return contentError('invalidRequest', 400, locale);
   const missing = await refuseOtherMaps(request, mapId);
   if (missing) return missing;
-  const { error } = await supabase.rpc('save_map_fog', { p_map_id: mapId, p_groups: groups.map(({ seen, ...group }) => ({ ...group, seen: seen && { ...seen } })) });
+  const { error } = await againAfterDeadlock(() =>
+    supabase.rpc('save_map_fog', { p_map_id: mapId, p_groups: groups.map(({ seen, ...group }) => ({ ...group, seen: seen && { ...seen } })) }));
   if (error) return contentWriteError(error, locale);
   // Pictures of areas that were covered again
   if (groups.some(({ seen }) => seen !== null)) startRemoval();
@@ -89,7 +91,7 @@ export const POST: APIRoute = async (context) => {
   const missing = await refuseOtherMaps(request, lift.mapId);
   if (missing) return missing;
   const { p_content_id, p_kind: _kind, ...args } = toSaveArgs(campaignId, lift.mapId, lift.content);
-  const { data, error } = await supabase.rpc('lift_map_fog', { ...args, p_map_id: p_content_id, p_drop_moves: lift.dropMoves ?? true });
+  const { data, error } = await againAfterDeadlock(() => supabase.rpc('lift_map_fog', { ...args, p_map_id: p_content_id, p_drop_moves: lift.dropMoves ?? true }));
   if (error) return contentWriteError(error, locale);
   startRemoval();
   return json({ success: true, revision: data });

@@ -198,8 +198,10 @@ revoke all on function private.drop_map_figures() from public;
 create trigger drop_map_figures after insert on public.campaign_map_fogs for each row execute function private.drop_map_figures();
 
 -- One order of locks for everything that saves or lifts fog, with figures or without (also from older pages, which call
--- the same functions): the map, then all its copies by id, then the characters with moves on them. A player's move holds its copy for share
--- before it takes its character and writes, so it is through before a save starts or waits until it is done.
+-- the same functions): the map, the parties and characters its fog is for, the heads of their views, all copies, the
+-- characters with moves on them, each by id. Whoever deletes a party or leaves takes the same way: party or character, heads,
+-- copies. A player's move holds its copy for share before it takes its character and writes, so it is through before a save
+-- starts or waits until it is done.
 create or replace function private.lock_fog_map(p_map_id uuid)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
@@ -223,6 +225,16 @@ begin
   if exists (select 1 from public.campaigns c where c.id = v_campaign and (c.is_suspended or c.is_archived)) then
     raise exception 'The campaign is not active' using errcode = '23514', detail = 'campaign_inactive';
   end if;
+  -- New: whose fog it is, before anything that goes with them
+  perform 1 from public.campaign_content c
+   where c.kind = 'party' and c.campaign_id = v_campaign and 'p:' || c.id::text in (select f.group_key from public.campaign_map_fogs f where f.map_id = p_map_id)
+   order by c.id for key share;
+  perform 1 from public.characters h
+   where h.campaign_id = v_campaign and 'c:' || h.id::text in (select f.group_key from public.campaign_map_fogs f where f.map_id = p_map_id)
+   order by h.id for share;
+  perform 1 from public.campaign_content c
+   where c.id in (select f.view_id from public.campaign_map_fogs f where f.map_id = p_map_id)
+   order by c.id for key share;
   -- New: the copies
   perform 1 from public.campaign_map_figures g
    where g.sheet_id = p_map_id or g.sheet_id in (select f.view_id from public.campaign_map_fogs f where f.map_id = p_map_id)

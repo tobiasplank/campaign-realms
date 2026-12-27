@@ -305,6 +305,24 @@ describe('figures and fog', () => {
     expect(server.sent).toHaveLength(3);
   });
 
+  it('covers a place whatever goes wrong with the figures', async () => {
+    await save(place(figure('fire', 100)));
+    await stroke(fogOf(A, 1, 600));
+    // Groups that don't load
+    const groups = source.groups;
+    source.groups = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await stroke(fogOf(A, 2, 0)).finally(() => (source.groups = groups));
+    expect([server.alone, server.fogs.get(A)]).toEqual([1, { revision: 2, made: 1 }]);
+    // Others who are always faster
+    server.before.push(...Array.from({ length: 3 }, () => async () => {
+      throw await conflict();
+    }));
+    await stroke(fogOf(A, 3, 100));
+    expect([server.alone, server.fogs.get(A)?.revision, server.before.length]).toEqual([2, 3, 0]);
+  });
+
   it('gives nobody a copy while fog lies on the map without any group', async () => {
     await save(place(figure('fire', 100)));
     world.fogged = true;

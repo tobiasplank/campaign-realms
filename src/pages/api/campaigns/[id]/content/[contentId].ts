@@ -15,6 +15,7 @@
  *         party takes its views of maps with fog along (remove_map_views).
  */
 import type { APIRoute } from 'astro';
+import { againAfterDeadlock } from '../../../../../lib/api/errors';
 import { json, readJsonBody } from '../../../../../lib/http';
 import { UUID } from '../../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError, loadCampaignContent } from '../../../../../lib/campaignContent/server';
@@ -62,7 +63,8 @@ export const DELETE: APIRoute = async (context) => {
   const contentId = context.params.contentId ?? '';
   if (!UUID.test(contentId)) return contentError('invalidRequest', 400, locale);
 
-  const { data, error } = await supabase.from('campaign_content').delete().eq('campaign_id', campaignId).eq('id', contentId).select('kind');
+  // A map or party takes views and figures along that a save may hold
+  const { data, error } = await againAfterDeadlock(() => supabase.from('campaign_content').delete().eq('campaign_id', campaignId).eq('id', contentId).select('kind'));
   if (error) return contentWriteError(error, locale);
   if (!data?.length) return contentError('notFound', 404, locale);
   if (['map', 'map_view', 'party'].includes(data[0].kind)) startRemoval();
