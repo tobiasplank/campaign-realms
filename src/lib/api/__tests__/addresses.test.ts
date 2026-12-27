@@ -19,12 +19,10 @@ const sources = readdirSync(join(ROOT, 'src'), { recursive: true, withFileTypes:
 
 /** Ids, storage paths made of ids, and words from fixed lists of the code */
 const ALLOWED = [
-  /(^|\.)(\w+Id|id|publicId)$/,
+  /(^|\.)(\w+Ids?|id|publicId)$/,
   /(^|\.)\w*[pP]ath$/,
   /^\w*BUCKET$|^bucket$/,
   /^(presence|type|view|provider|section|part|locale|version|pack)$/,
-  // Counters of a stored row, which the server keeps itself
-  /^(revision|keyVersion)$/,
   // Query strings built elsewhere from ids and fixed words
   /^params$/,
   // Where to go after signing in, one of our own pages
@@ -37,6 +35,10 @@ const PUBLIC_PICKS: Record<string, readonly string[]> = {
   'src/lib/srd/picturePacks.ts': ['kind'],
   'src/components/admin/AdminSrdContent.tsx': ['kind', 'slug'],
 };
+/** Counters of a stored row, which the server keeps itself */
+const COUNTERS: Record<string, readonly string[]> = {
+  'src/components/play/newestPlayState.ts': ['keyVersion', 'revision'],
+};
 
 const valuesOf = (text: string) =>
   [...text.matchAll(/`\/api\/[^`]*/g)].flatMap(([address]) =>
@@ -46,7 +48,7 @@ const valuesOf = (text: string) =>
 it('puts only ids and fixed words into addresses of the API', () => {
   const found = sources.flatMap(({ path, text }) => valuesOf(text).map((value) => ({ path, value })));
   expect(found.length).toBeGreaterThan(50);
-  expect(found.filter(({ path, value }) => !PUBLIC_PICKS[path]?.includes(value) && !ALLOWED.some((pattern) => pattern.test(value)))).toEqual([]);
+  expect(found.filter(({ path, value }) => !PUBLIC_PICKS[path]?.includes(value) && !COUNTERS[path]?.includes(value) && !ALLOWED.some((pattern) => pattern.test(value)))).toEqual([]);
 });
 
 it('asks the server for a single SRD entry only where an admin edits the public rules', () => {

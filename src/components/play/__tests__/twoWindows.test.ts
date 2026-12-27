@@ -223,8 +223,10 @@ describe('the second window of a sheet', () => {
   it('tells both whether the member lost a change', async () => {
     elsewhere({ exhaustion: 2 });
     views[1].update({ ...views[1].state, exhaustion: 1 });
+    expect(views.map((view) => view.stopped)).toEqual([false, false]);
     await wait(4000);
     expect(lost).toEqual([true, true]);
+    expect(views.map((view) => view.stopped)).toEqual([true, true]);
   });
 
   it('tells the second one that its change is lost when that crossed the message', async () => {
@@ -271,6 +273,15 @@ describe('the second window of a sheet', () => {
     hidden.blur();
     await wait(500);
     expect(views.map((view) => view.state.damage)).toEqual([26, 26]);
+  });
+
+  it('hears that damage only came back when a potion is taken back', async () => {
+    views[0].update({ ...views[0].state, damage: 4 });
+    await wait(200);
+    expect(views[1].taken.current.state).toBeNull();
+    views[0].update((now) => ({ ...now, damage: 10 }), false, true);
+    await wait(200);
+    expect([views[1].state.damage, views[1].taken.current.state?.damage]).toEqual([10, 10]);
   });
 
   it('shows what the first one holds, stored or not', async () => {

@@ -5,7 +5,8 @@
 -- (06_text_items.md); documents with their seals; and passing them on, also
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
--- campaign key; and the vaults of an account; and copies of fight events. Works on accounts and campaigns of its own and rolls
+-- campaign key; and the vaults of an account; and copies of fight events; and what became of a play request. Works on
+-- accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -100,6 +101,9 @@ declare
   v_name text;
   v_camp uuid := pg_temp.camp();
   v_id uuid;
+  v_ids uuid[] := '{}';
+  v_send text;
+  v_ask text;
 begin
   -- Names of older releases are stored as dm
   insert into public.campaign_members (campaign_id, user_id, role) values
@@ -136,7 +140,50 @@ begin
   perform pg_temp.expect('a sender who left does not', pg_temp.try_as('dm2', 'select 1 from public.character_play_requests'), 'nothing');
   perform pg_temp.expect('nor withdraws it', pg_temp.try_as('dm2', 'delete from public.character_play_requests'), 'nothing');
   insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('dm2'), 'dm');
+
+  -- What became of a change (20261227200000): only its sender asks, an id counts once, and only the owner can have stored it
+  delete from public.character_play_requests where character_id = v_id;
+  delete from public.character_play_outcomes;
+  foreach v_name in array array['applied', 'dropped', 'withdrawn', 'handed on'] loop
+    v_ids := v_ids || gen_random_uuid();
+    v_send := format('insert into public.character_play_requests (id, campaign_id, character_id, sender_id, kind, key_version, iv, ciphertext) values (%L, %L, %L, %L, ''change'', 1, decode(repeat(''00'', 12), ''hex''), decode(repeat(''00'', 1040), ''hex''))',
+      v_ids[array_length(v_ids, 1)], v_camp, v_id, pg_temp.uid('dm2'));
+    v_ask := format('select 1 from public.play_request_outcomes(%L, array[%L]::uuid[]) where outcome = ', v_id, v_ids[array_length(v_ids, 1)]);
+    -- The stored character is a draft here, so the policy of the insert is not what is tested
+    execute v_send;
+    perform pg_temp.expect(v_name || ': waits', pg_temp.try_as('dm2', v_ask || '''waiting'''), 'ok');
+    perform pg_temp.expect(v_name || ': nobody else asks', pg_temp.try_as('dm', replace(v_ask, ' where outcome = ', '')), 'nothing');
+    if v_name = 'handed on' then
+      delete from public.character_play_requests where character_id = v_id;
+    else
+      perform pg_temp.expect(v_name || ': a stranger finishes nothing', pg_temp.try_as('player', format('select public.finish_play_requests(%L, array[%L]::uuid[], true)', v_id, v_ids[array_length(v_ids, 1)])), 'ok');
+      perform pg_temp.expect(v_name || ': still waits', pg_temp.try_as('dm2', v_ask || '''waiting'''), 'ok');
+      perform pg_temp.expect(v_name || ': finished', pg_temp.try_as(case v_name when 'withdrawn' then 'dm2' else 'player2' end,
+        format('select public.finish_play_requests(%L, array[%L]::uuid[], %L)', v_id, v_ids[array_length(v_ids, 1)], v_name <> 'dropped')), 'ok');
+    end if;
+    perform pg_temp.expect(v_name || ': said to the sender', pg_temp.try_as('dm2', v_ask || case v_name when 'applied' then '''applied''' else '''dropped''' end), 'ok');
+    perform pg_temp.expect(v_name || ': not to the owner', pg_temp.try_as('player2', replace(v_ask, ' where outcome = ', '')), 'nothing');
+    perform pg_temp.expect(v_name || ': not read directly', pg_temp.try_as('dm2', 'select 1 from public.character_play_outcomes'), '42501');
+    begin
+      execute v_send;
+      raise exception '%: arrived twice', v_name;
+    exception when unique_violation then null;
+    end;
+    -- The id of another sender is not taken
+    execute replace(v_send, pg_temp.uid('dm2')::text, pg_temp.uid('dm')::text);
+    delete from public.character_play_requests where character_id = v_id;
+  end loop;
+  delete from public.campaign_members where campaign_id = v_camp and user_id = pg_temp.uid('dm2');
+  perform pg_temp.expect('a sender who left asks nothing', pg_temp.try_as('dm2', replace(v_ask, ' where outcome = ', '')), 'nothing');
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('dm2'), 'dm');
+  update public.character_play_outcomes set finished_at = now() - interval '47 hours' where request_id = v_ids[1];
+  update public.character_play_outcomes set finished_at = now() - interval '49 hours' where request_id = v_ids[2];
+  perform private.purge_play_outcomes();
+  perform pg_temp.expect('two days are remembered', (select count(distinct sender_id) filter (where request_id = v_ids[1]) || ' ' || count(distinct sender_id) filter (where request_id = v_ids[2]) from public.character_play_outcomes), '2 0');
+  -- Gone with the character, also while a request waits
+  execute replace(v_send, v_ids[array_length(v_ids, 1)]::text, gen_random_uuid()::text);
   delete from public.characters where id = v_id;
+  perform pg_temp.expect('nothing stays of a deleted character', (select count(*)::text from public.character_play_outcomes), '0');
 
   -- Past sessions (20261223110000): DM roles only, over, without overlap, never by a plain insert, kept for good
   foreach v_name in array array['owner', 'dm', 'player', 'guest', 'stranger'] loop

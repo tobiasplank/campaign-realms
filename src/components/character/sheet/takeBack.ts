@@ -9,6 +9,14 @@ import type { Change } from '../../play/usePlayState';
 /** Loads what it needs and answers with what takes the change back; throws where nobody can tell any more how to */
 export type TakeBack = () => Promise<() => void>;
 
+/**
+ * Whether "Undo" brings back all of it. What a DM role takes from the
+ * inventory is an entry nobody can take back (`entryId` null although
+ * something was `booked`), and a roll `asked` of the player heals later;
+ * bringing back only the rest would be worse than none.
+ */
+export const canTakeBack = ({ booked, entryId, asked = false }: { booked: boolean; entryId: string | null; asked?: boolean }): boolean => !asked && (!booked || entryId !== null);
+
 export function undoable(play: { limits: PlayLimits; onChange: (next: Change, repeated?: boolean, back?: boolean) => void }, change: (now: CharacterPlayState) => CharacterPlayState): TakeBack {
   let done: { before: CharacterPlayState; after: CharacterPlayState } | null = null;
   play.onChange((before) => {

@@ -843,6 +843,12 @@ export const texts: typeof english = {
         waiting: "{name} hat diesen Charakter seit dem Update noch nicht geöffnet, daher sind Trefferpunkte, Zauberplätze und Vorräte noch nicht sichtbar.",
         dmNote: 'Änderungen gehen an den Browser von {name} und zählen, sobald er geöffnet ist. Würfe macht {name} selbst: Ein Klick bittet um den Wurf.',
         waitingDevice: 'Wartet auf das Gerät von {name}: Deine letzten Änderungen siehst du hier schon, im Bogen kommen sie an, sobald {name} den Charakter öffnet.',
+        notSentYet: 'Noch nicht gesendet: Der Server antwortet nicht. Lass die Seite offen, deine Änderung wird erneut gesendet.',
+        lost: {
+          unclear: 'Es ist unklar, ob eine deiner Änderungen bei {name} angekommen ist. Prüfe den Bogen und trag sie nur noch einmal ein, wenn sie fehlt.',
+          dropped: 'Eine deiner Änderungen wurde bei {name} nicht übernommen. Prüfe den Bogen und trag sie bei Bedarf noch einmal ein.',
+          read: 'Verstanden',
+        },
       },
       current: "Aktuell",
       hpUp: "Trefferpunkte erhöhen",

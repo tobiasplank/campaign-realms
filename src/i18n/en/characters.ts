@@ -841,6 +841,12 @@ export const texts = {
         waiting: "{name} hasn't opened this character since the update, so its hit points, spell slots and supplies aren't visible yet.",
         dmNote: "Changes go to {name}'s browser and count once it is open. Rolls are made by {name}: clicking one asks them to roll.",
         waitingDevice: "Waiting for {name}'s device: your latest changes show here already and reach the sheet once {name} opens the character.",
+        notSentYet: 'Not sent yet: the server does not answer. Keep this page open, your change is sent again.',
+        lost: {
+          unclear: "It is unclear whether one of your changes reached {name}. Check the sheet and enter it again only if it is missing.",
+          dropped: "One of your changes was not taken over by {name}'s device. Check the sheet and enter it again if needed.",
+          read: 'Got it',
+        },
       },
       current: "Current",
       hpUp: "Increase hit points",

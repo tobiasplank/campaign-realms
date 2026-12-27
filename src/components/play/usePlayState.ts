@@ -47,6 +47,8 @@ export interface PlayStateStore<T = CharacterPlayState> {
   taken: { readonly current: Taken<T> };
   /** This page stores the play state; others in the browser follow it (S2). Automatic bookings run only here */
   leader: boolean;
+  /** Changes made here are not stored any more (or can't be): only loading the page helps */
+  stopped: boolean;
   /** A save request is running (and has taken a noticeable time) */
   saving: boolean;
   /** Every change so far is stored: what waits for that (confirming a fight) may go on */
@@ -80,7 +82,7 @@ const isRefusal = (err: unknown): err is CharacterApiError => err instanceof Cha
 
 /** Messages between pages of one browser; a page reads them only through `parseMessage` */
 type ChannelMessage<T> =
-  /** `own`: the member changed something here that is not stored; `taken`: it comes from another device */
+  /** `own`: the member changed something here that is not stored; `taken`: it comes from another device or takes a change back, so it is no new hit */
   | { type: 'state'; value: T; repeated?: boolean; own?: boolean; taken?: boolean }
   /** `open`: a change after it still waits to be stored */
   | { type: 'saved'; handle: SectionHandle; value?: T; open?: boolean }
@@ -188,6 +190,7 @@ export function usePlayState<T = CharacterPlayState>({
   const conflictRef = useRef(onConflict);
   conflictRef.current = onConflict;
   const conflict = useRef(false);
+  const [stopped, setStopped] = useState(false);
   /** Leaves the browser's other pages of the section */
   const leave = useRef<(() => void) | null>(null);
   /** The view is gone, but its save is still under way: the others wait for it */
@@ -210,6 +213,7 @@ export function usePlayState<T = CharacterPlayState>({
     pending.current = null;
     leading.current = false;
     setLeader(false);
+    setStopped(true);
     if (tell) bus.current?.postMessage({ type: 'conflict', own: own.current } satisfies ChannelMessage<T>);
     leave.current?.();
     conflictRef.current?.(own.current);
@@ -262,11 +266,12 @@ export function usePlayState<T = CharacterPlayState>({
     running.current = true;
     let conflicts = 0;
     while (pending.current) {
-      const value = pending.current;
-      pending.current = null;
-      // One save per section and second on the server
+      // One save per section and second on the server; what changes until then goes along
       const wait = lastSave.current + 1100 - Date.now();
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      const value = pending.current;
+      if (!value) break;
+      pending.current = null;
       const show = window.setTimeout(() => setSaving(true), SHOW_SAVING_AFTER_MS);
       bus.current?.postMessage({ type: 'saving', value } satisfies ChannelMessage<T>);
       try {
@@ -336,7 +341,7 @@ export function usePlayState<T = CharacterPlayState>({
       if (repeated) repeats.current = true;
       else own.current = true;
       if (!enabled) return;
-      bus.current?.postMessage({ type: 'state', value, repeated, own: !repeated } satisfies ChannelMessage<T>);
+      bus.current?.postMessage({ type: 'state', value, repeated, own: !repeated, taken: back } satisfies ChannelMessage<T>);
       schedule(value);
     },
     [enabled, normalized, schedule],
@@ -484,5 +489,5 @@ export function usePlayState<T = CharacterPlayState>({
     };
   }, []);
 
-  return { state, update, taken, leader, saving, settled, failed, sectionKey };
+  return { state, update, taken, leader, stopped: stopped || !enabled, saving, settled, failed, sectionKey };
 }
