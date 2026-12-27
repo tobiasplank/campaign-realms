@@ -1,28 +1,34 @@
 /**
  * Failed reads of characters and fights are errors, never "there is none".
  */
+import { readFileSync } from 'node:fs';
 import type { APIContext, APIRoute } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as campaignCharacters } from '../../../pages/api/campaigns/[id]/characters';
 import { GET as fights } from '../../../pages/api/campaigns/[id]/encounters';
 import { GET as approvals } from '../../../pages/api/characters/[id]/approvals';
 import { GET as ownCharacters } from '../../../pages/api/characters';
+import { createSupabaseServerClient } from '../../supabase';
+import { pageRead, readCampaignSheet, readCheckpoints, readForEditing, readJoinedCampaign, readOwnCharacter, readOwnSheet, readTakeover } from '../pages';
+import type { ServerClient } from '../server';
 
 const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
-const db = vi.hoisted(() => ({ failing: '' }));
+const PUBLIC = 'abcdefghjk';
+const db = vi.hoisted(() => ({ failing: '', campaign: '' as string | null }));
 
 vi.mock('../../supabase', () => {
   const id = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
   const character = { id, public_id: 'abcdefghjk', owner_id: 'member', status: 'complete', key_version: 1, campaign_id: id, rekey_required: false, ruleset: 'srd-5.2.1', updated_at: '2026-12-26T00:00:00Z', reserve_campaign_id: null, handover_from: null };
   const rows: Record<string, unknown[]> = {
-    campaigns: [{ owner_id: 'member', deputy_owner_id: null }],
+    campaigns: [{ id, public_id: 'abcdefghjk', owner_id: 'member', deputy_owner_id: null }],
     campaign_members: [{ user_id: 'member', role: 'dm' }],
     characters: [character],
+    character_checkpoints: [{ id, reason: 'manual', created_at: '2026-12-26T00:00:00Z' }],
   };
   const query = (name: string) => {
     const answer = (one: boolean) => {
       if (db.failing === name) return { data: null, error: { code: '57014' } };
-      const found = rows[name] ?? [];
+      const found = name === 'characters' ? [{ ...character, campaign_id: db.campaign }] : (rows[name] ?? []);
       return { data: one ? (found[0] ?? null) : found, error: null };
     };
     const chain: Record<string, unknown> = {};
@@ -44,6 +50,7 @@ async function call(route: APIRoute, search: string) {
 let log: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   db.failing = '';
+  db.campaign = ID;
   log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -69,5 +76,46 @@ describe('loading characters', () => {
     const { status, body } = await call(route, search);
     expect([status, body.success]).toEqual([500, false]);
     expect(log).toHaveBeenCalled();
+  });
+});
+
+/** A page that could not read everything says so; it never shows a sheet as damaged, locked or gone */
+describe('the pages of a character', () => {
+  const joined = ['characters', 'character_sections', 'character_key_grants', 'campaigns'];
+  const shared = [...joined, 'campaign_members', 'character_approvals', 'profiles'];
+  const pages: [string, (client: ServerClient) => Promise<unknown>, string[], (string | null)?][] = [
+    ['the own sheet', (client) => readOwnSheet(client, 'member', PUBLIC), [...joined, 'campaign_members', 'character_approvals']],
+    ['the level up', (client) => readOwnCharacter(client, 'member', PUBLIC), joined],
+    ['the checkpoints', (client) => readCheckpoints(client, 'member', PUBLIC), [...joined, 'character_checkpoints', 'character_checkpoint_sections']],
+    ['editing', (client) => readForEditing(client, 'member', PUBLIC, null), joined],
+    ['editing a draft of a campaign', (client) => readForEditing(client, 'member', PUBLIC, PUBLIC), [...joined, 'campaign_members'], null],
+    ['joining a campaign', (client) => readJoinedCampaign(client, PUBLIC), ['campaigns']],
+    ['the sheet in the campaign', (client) => readCampaignSheet(client, 'member', PUBLIC, PUBLIC), shared],
+    ['the take-over', (client) => readTakeover(client, ID, PUBLIC), shared.filter((table) => table !== 'campaign_members')],
+  ];
+  const load = async (read: (client: ServerClient) => Promise<unknown>, campaign: string | null = ID) => {
+    db.campaign = campaign;
+    const response = { status: 200 };
+    const client = createSupabaseServerClient({} as APIContext);
+    return { found: await pageRead({ response } as Parameters<typeof pageRead>[0], () => read(client)), status: response.status };
+  };
+
+  it.each(pages)('shows %s when everything was read', async (_name, read, _tables, campaign) => {
+    const { found, status } = await load(read, campaign);
+    expect([status, found?.value !== null && found !== null]).toEqual([200, true]);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each(pages.flatMap(([name, read, tables, campaign]) => tables.map((table) => [name, table, read, campaign] as const)))('says that %s could not be loaded when %s can’t be read', async (_name, table, read, campaign) => {
+    db.failing = table;
+    expect(await load(read, campaign)).toEqual({ found: null, status: 503 });
+    expect(log).toHaveBeenCalled();
+  });
+
+  it.each(['characters/[publicId]/index', 'characters/[publicId]/checkpoints', 'characters/[publicId]/conform', 'characters/[publicId]/edit', 'characters/[publicId]/level-up', 'campaigns/[publicId]/characters/[characterId]', 'campaigns/[publicId]/players/[characterId]/review'])('%s reads characters only this way', (page) => {
+    const source = readFileSync(new URL(`../../../pages/${page}.astro`, import.meta.url), 'utf8');
+    expect(source).toContain('pageRead(Astro');
+    expect(source).toContain('<SheetUnread />');
+    expect(source).not.toMatch(/\bload(?:Own|Campaign)Characters\b|\bloadCheckpoints\b|\bloadApprovals\b/);
   });
 });

@@ -5,9 +5,10 @@
  * and checks run in the browser.
  */
 import CampaignAreaLayout from '../../../../../layouts/CampaignAreaLayout.astro';
+import SheetUnread from '../../../../../components/character/SheetUnread.astro';
 import CharacterTakeover from '../../../../../components/campaign/players/CharacterTakeover';
 import { contentPage } from '../../../../../lib/campaignContent/pages';
-import { loadCampaignCharacters } from '../../../../../lib/characters/server';
+import { pageRead, readTakeover } from '../../../../../lib/characters/pages';
 import { isCharacterPublicId } from '../../../../../lib/characters/paths';
 import { parseCharacterRules } from '../../../../../lib/campaign/rules';
 import { SOURCE_PARTS } from '../../../../../lib/srd/rulesFiles';
@@ -21,26 +22,32 @@ const { campaign, locale, publicId } = page;
 const characterPublicId = Astro.params.characterId?.toLowerCase();
 if (!isCharacterPublicId(characterPublicId)) return new Response(null, { status: 404 });
 
-const [[record], rulesFiles, { data: rules }, catalogCampaigns] = await Promise.all([
-  loadCampaignCharacters(page.supabase, campaign.id, { publicId: characterPublicId }),
+const [loaded, rulesFiles, catalogCampaigns] = await Promise.all([
+  pageRead(Astro, () => readTakeover(page.supabase, campaign.id, characterPublicId)),
   pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
-  page.supabase.from('campaigns').select('character_rules').eq('id', campaign.id).maybeSingle(),
   loadCatalogCampaigns(page.supabase, page.userId),
 ]);
-if (!record) return new Response(null, { status: 404 });
+if (loaded && !loaded.value) return new Response(null, { status: 404 });
+const taken = loaded?.value;
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('takeover.pageTitle')}`} current="players" width="wide">
-  <CharacterTakeover
-    client:only="react"
-    lang={locale}
-    userId={page.userId}
-    campaignId={campaign.id}
-    campaignPublicId={publicId}
-    playersHref={`/campaigns/${publicId}/players`}
-    rulesFiles={rulesFiles}
-    rules={parseCharacterRules(rules?.character_rules)}
-    record={record}
-    catalogCampaigns={catalogCampaigns.filter((entry) => entry.id !== campaign.id)}
-  />
-</CampaignAreaLayout>
+{
+  taken ? (
+    <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('takeover.pageTitle')}`} current="players" width="wide">
+      <CharacterTakeover
+        client:only="react"
+        lang={locale}
+        userId={page.userId}
+        campaignId={campaign.id}
+        campaignPublicId={publicId}
+        playersHref={`/campaigns/${publicId}/players`}
+        rulesFiles={rulesFiles}
+        rules={parseCharacterRules(taken.rules)}
+        record={taken.record}
+        catalogCampaigns={catalogCampaigns.filter((entry) => entry.id !== campaign.id)}
+      />
+    </CampaignAreaLayout>
+  ) : (
+    <SheetUnread />
+  )
+}

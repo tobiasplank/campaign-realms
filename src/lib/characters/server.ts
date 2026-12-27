@@ -32,7 +32,7 @@ import {
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-type ServerClient = ReturnType<typeof createSupabaseServerClient>;
+export type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
 export interface CharacterRequest {
   supabase: ServerClient;
@@ -111,7 +111,7 @@ export class CharactersUnreadError extends Error {}
  * Logs what could not be read. `strict` (live updates, whose answer replaces
  * what a page shows) refuses the whole load then; a page shows what is there.
  */
-function noteUnread(strict: boolean | undefined, ...errors: ({ code?: string | null } | null | undefined)[]): void {
+export function noteUnread(strict: boolean | undefined, ...errors: ({ code?: string | null } | null | undefined)[]): void {
   const failed = errors.find(Boolean);
   if (!failed) return;
   logApiError('characters', 'Loading failed', failed);
@@ -402,15 +402,16 @@ const byteaLength = (value: unknown): number => (typeof value === 'string' && va
  * Checkpoints of an own character, newest first, with the owner's wrapped
  * key of each section's key version (null when that key is gone).
  */
-export async function loadCheckpoints(supabase: ServerClient, userId: string, characterId: string): Promise<StoredCheckpoint[]> {
-  const { data: checkpoints } = await supabase
+export async function loadCheckpoints(supabase: ServerClient, userId: string, characterId: string, strict = false): Promise<StoredCheckpoint[]> {
+  const { data: checkpoints, error } = await supabase
     .from('character_checkpoints')
     .select('id, reason, created_at')
     .eq('character_id', characterId)
     .eq('owner_id', userId)
     .order('created_at', { ascending: false });
+  noteUnread(strict, error);
   if (!checkpoints?.length) return [];
-  const [{ data: sections }, { data: live }, { data: grants }] = await Promise.all([
+  const [{ data: sections, error: sectionError }, { data: live, error: liveError }, { data: grants, error: grantError }] = await Promise.all([
     supabase
       .from('character_checkpoint_sections')
       .select('checkpoint_id, section, key_version, revision, iv, ciphertext, owner_signature')
@@ -423,6 +424,7 @@ export async function loadCheckpoints(supabase: ServerClient, userId: string, ch
       .eq('recipient_kind', 'owner')
       .eq('recipient_id', userId),
   ]);
+  noteUnread(strict, sectionError, liveError, grantError);
   const liveRows = (live ?? []).map((row) => ({ section: row.section, keyVersion: row.key_version, revision: row.revision }));
   return checkpoints.flatMap((checkpoint) => {
     const reason = toCheckpointReason(checkpoint.reason);
@@ -450,17 +452,19 @@ export type { WizardCampaign };
  * The campaign of `?campaign=<public_id>`, when the user is a member who may
  * bring characters; null otherwise (the wizard then runs without context).
  */
-export async function loadWizardCampaign(supabase: ServerClient, userId: string, publicId: string | null): Promise<WizardCampaign | null> {
+export async function loadWizardCampaign(supabase: ServerClient, userId: string, publicId: string | null, strict = false): Promise<WizardCampaign | null> {
   const normalized = publicId?.toLowerCase() ?? null;
   if (!isPublicId(normalized)) return null;
-  const { data: campaign } = await supabase.from('campaigns').select('id, public_id, title, character_rules').eq('public_id', normalized).maybeSingle();
+  const { data: campaign, error } = await supabase.from('campaigns').select('id, public_id, title, character_rules').eq('public_id', normalized).maybeSingle();
+  noteUnread(strict, error);
   if (!campaign) return null;
-  const { data: member } = await supabase
+  const { data: member, error: memberError } = await supabase
     .from('campaign_members')
     .select('role')
     .eq('campaign_id', campaign.id)
     .eq('user_id', userId)
     .maybeSingle();
+  noteUnread(strict, memberError);
   const role = toCampaignRole(member?.role);
   if (!canBringCharacters(role)) return null;
   return {

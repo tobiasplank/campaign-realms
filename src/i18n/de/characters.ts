@@ -255,6 +255,11 @@ export const texts: typeof english = {
       takeOut: "{item} herausnehmen",
       unpackHere: "Hier ablegen zum Auspacken",
     },
+    unread: {
+      title: "Der Bogen konnte gerade nicht geladen werden.",
+      text: "Das liegt wahrscheinlich an einer kurzen Störung. Am Bogen hat sich nichts geändert.",
+      reload: "Neu laden",
+    },
     errors: {
       signInRequired: "Bitte melde dich an, um Charaktere zu verwalten.",
       loadFailed: "Die Charaktere konnten nicht geladen werden. Bitte versuche es noch einmal.",

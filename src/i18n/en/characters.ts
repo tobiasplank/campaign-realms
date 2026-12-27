@@ -253,6 +253,11 @@ export const texts = {
       takeOut: "Take {item} out",
       unpackHere: "Drop here to unpack",
     },
+    unread: {
+      title: "The sheet couldn't be loaded right now.",
+      text: "Most likely this is a short disruption. Nothing about the sheet has changed.",
+      reload: "Reload",
+    },
     errors: {
       signInRequired: "Please sign in to manage characters.",
       loadFailed: "The characters could not be loaded. Please try again.",
