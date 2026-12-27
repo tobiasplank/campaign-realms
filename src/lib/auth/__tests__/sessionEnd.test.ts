@@ -3,7 +3,7 @@ import type { AstroCookies } from 'astro';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dropSessionCookies, hasSessionCookies, keepSessionCookies } from '../../supabase';
 import { ACCOUNT_HEADER } from '../accountGuard';
-import { isEndedSession, isUnclear, refusesEnded, SESSION_ENDED_HEADER } from '../sessionEnd';
+import { isEndedSession, isUnclear, refusesEnded, sessionStateOf, SESSION_ENDED_HEADER } from '../sessionEnd';
 
 const ANNA = '0193a1b2-0000-7000-8000-0000000000aa';
 
@@ -43,6 +43,48 @@ describe('isUnclear', () => {
     for (const error of UNCLEAR) expect(isUnclear(error)).toBe(true);
     for (const status of [400, 401, 403]) expect(isUnclear({ status })).toBe(false);
     expect(isUnclear(null)).toBe(false);
+  });
+});
+
+describe('sessionStateOf', () => {
+  it('says that nobody is signed in only when that is certain', () => {
+    expect(sessionStateOf(true, false, true)).toBe('signedIn');
+    expect([sessionStateOf(false, true, true), sessionStateOf(false, false, false)]).toEqual(['none', 'none']);
+    expect(sessionStateOf(false, false, true)).toBe('unknown');
+  });
+});
+
+describe('refusedByService', () => {
+  const context = (value: string) => ({ cookies: { get: () => undefined, set: vi.fn(), delete: vi.fn() } as unknown as AstroCookies, request: new Request('http://localhost/', { headers: { Cookie: `sb-127-auth-token=${value}` } }) });
+  const session = `base64-${Buffer.from(JSON.stringify({ access_token: 'a.b.c', refresh_token: 'r', expires_at: 4102444800, expires_in: 3600, token_type: 'bearer', user: { id: ANNA } })).toString('base64url')}`;
+  async function ask(value: string, status: number) {
+    vi.stubEnv('PUBLIC_SUPABASE_URL', 'http://127.0.0.1:9');
+    vi.stubEnv('PUBLIC_SUPABASE_ANON_KEY', 'anon');
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ code: status, error_code: status === 403 ? 'session_not_found' : 'unexpected_failure', msg: 'x' }, { status })));
+    const { createSupabaseServerClient, refusedByService } = await import('../../supabase');
+    const of = context(value);
+    const { error } = await createSupabaseServerClient(of).auth.getUser();
+    vi.unstubAllEnvs();
+    return isEndedSession(error, refusedByService(of));
+  }
+
+  it('counts what the service answered, never a cookie nobody can read', async () => {
+    expect(await ask(session, 403)).toBe(true);
+    expect(await ask(session, 500)).toBe(false);
+    expect(await ask('base64-broken', 403)).toBe(false);
+  });
+});
+
+describe('forgetIfEnded', () => {
+  it('leaves the keys of a new sign-in alone, and keeps them when nobody can tell', async () => {
+    const { forgetIfEnded } = await import('../../crypto/sessionEnd');
+    const run = async (answer: Response) => {
+      const forget = vi.fn(async () => undefined);
+      await forgetIfEnded(async () => answer, forget);
+      return forget.mock.calls.length;
+    };
+    expect(await run(Response.json({ state: 'none' }))).toBe(1);
+    for (const answer of [Response.json({ state: 'signedIn' }), Response.json({ state: 'unknown' }), Response.json({ state: 'none' }, { status: 503 }), Response.json(null)]) expect(await run(answer)).toBe(0);
   });
 });
 

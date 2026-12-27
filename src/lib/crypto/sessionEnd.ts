@@ -3,6 +3,7 @@
  * drops its keys at once and sends nothing more (`apiFetch`). OutdatedBar.astro
  * then takes the content away and goes to the login (`leaveEndedPage`).
  */
+import { isObject } from '../validate';
 import { cryptoMemoryStore } from './memoryStore';
 
 /** Window event fired once when the sign-in of this page has ended */
@@ -36,4 +37,11 @@ export async function leaveEndedPage(forget: () => Promise<void>, wait: (ms: num
   await Promise.race([forget().catch(() => undefined), wait(FORGET_MS)]);
   const { pathname, search, hash } = window.location;
   window.location.replace(`/login?redirect=${encodeURIComponent(`${pathname}${search}${hash}`)}`);
+}
+
+/** Removes what the browser keeps of an ended sign-in, unless there is a new one meanwhile or nobody can tell */
+export async function forgetIfEnded(ask: () => Promise<Response>, forget: () => Promise<void>): Promise<void> {
+  const response = await ask();
+  const answer: unknown = response.ok ? await response.json() : null;
+  if (isObject(answer) && answer.state === 'none') await forget();
 }

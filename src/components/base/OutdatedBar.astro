@@ -39,7 +39,8 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
   import { isEntryStep, unlockHref } from '../../lib/ui/unlockStep';
   import { watchUnsavedText } from '../../lib/ui/unsavedText';
   import { ACCOUNT_CHANGED_EVENT, hasAccountChanged, newAccountUnlocked } from '../../lib/crypto/accountChange';
-  import { hasSessionEnded, leaveEndedPage, SESSION_ENDED_EVENT } from '../../lib/crypto/sessionEnd';
+  import { apiFetch } from '../../lib/api/request';
+  import { forgetIfEnded, hasSessionEnded, leaveEndedPage, SESSION_ENDED_EVENT } from '../../lib/crypto/sessionEnd';
   import { isPageOutdated, OUTDATED_EVENT } from '../../lib/versions/outdated';
 
   const root = document.getElementById('realm-outdated');
@@ -93,7 +94,7 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
     if (hasSessionEnded()) leave();
     else window.addEventListener(SESSION_ENDED_EVENT, leave, { once: true });
     // Loaded again, or opened only after the end: the server says so from the cookies, never from the address
-    if (root.dataset.ended !== undefined) forget().catch(() => console.error('[session] Forgetting the ended sign-in failed'));
+    if (root.dataset.ended !== undefined) forgetIfEnded(() => apiFetch('/api/auth/session', { cache: 'no-store' }), forget).catch(() => console.error('[session] Forgetting the ended sign-in failed'));
 
     part('reload')?.addEventListener('click', () => window.location.reload());
     part('copy')?.addEventListener('click', async () => {

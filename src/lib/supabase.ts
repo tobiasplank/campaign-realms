@@ -44,6 +44,11 @@ type ServerClient = ReturnType<typeof createServerClient<Database>>;
 // cookies after the response has already started streaming.
 const requestClients = new WeakMap<AstroCookies, ServerClient>();
 
+/** Requests whose sign-in the service itself refused, unlike one the library could not even read */
+const refusedRequests = new WeakSet<AstroCookies>();
+
+export const refusedByService = (context: { cookies: AstroCookies }): boolean => refusedRequests.has(context.cookies);
+
 export function createSupabaseServerClient(context: { cookies: AstroCookies; request: Request }): ServerClient {
   const cached = requestClients.get(context.cookies);
   if (cached) return cached;
@@ -51,6 +56,15 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
   const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig();
 
   const client = createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
+    global: {
+      fetch: async (input, init) => {
+        // eslint-disable-next-line no-restricted-syntax -- the server asks the sign-in service and the database, not our own API
+        const response = await fetch(input, init);
+        const address = input instanceof Request ? input.url : input.toString();
+        if (response.status >= 400 && response.status < 500 && address.startsWith(`${supabaseUrl}/auth/v1/`)) refusedRequests.add(context.cookies);
+        return response;
+      },
+    },
     cookies: {
       getAll() {
         return parseCookieHeader(context.request.headers.get('Cookie') ?? '').map(({ name, value }) => ({

@@ -19,9 +19,19 @@ const ENDED_CODES: readonly unknown[] = ['session_not_found', 'refresh_token_not
 /**
  * Whether this error of `getUser` says that the sign-in of the cookies was
  * ended. The library reports a session the service doesn't know like missing
- * cookies, which alone say nothing: the browser may have dropped old ones.
+ * or broken cookies, which alone say nothing, so only an error counts for
+ * which the service was asked and refused (`refusedByService`, supabase.ts).
  */
-export const isEndedSession = (error: unknown, hadCookies: boolean): boolean => hadCookies && isObject(error) && (error.name === 'AuthSessionMissingError' || ENDED_CODES.includes(error.code));
+export const isEndedSession = (error: unknown, refused: boolean): boolean => refused && isObject(error) && (error.name === 'AuthSessionMissingError' || ENDED_CODES.includes(error.code));
+
+/**
+ * What a page rendered for an ended sign-in asks before it removes anything
+ * (/api/auth/session): somebody may have signed in again meanwhile, in another
+ * tab or before this page came back from the browser's history.
+ */
+export type SessionState = 'signedIn' | 'none' | 'unknown';
+
+export const sessionStateOf = (signedIn: boolean, ended: boolean, hasCookies: boolean): SessionState => (signedIn ? 'signedIn' : ended || !hasCookies ? 'none' : 'unknown');
 
 /** Whether the service could not answer: it restarts, is busy (409: another request renews the same sign-in) or out of reach */
 export const isUnclear = (error: unknown): boolean => isObject(error) && (typeof error.status !== 'number' || error.status === 0 || error.status === 409 || error.status === 429 || error.status >= 500);

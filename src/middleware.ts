@@ -6,7 +6,7 @@
  */
 import type { AstroCookies } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
-import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, hasSessionCookies, keepSessionCookies } from './lib/supabase';
+import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, keepSessionCookies, refusedByService } from './lib/supabase';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, refusesAccount } from './lib/auth/accountGuard';
 import { isEndedSession, isUnclear, refusesEnded, SESSION_ENDED_CODE, SESSION_ENDED_HEADER } from './lib/auth/sessionEnd';
@@ -19,7 +19,7 @@ import { isStaticPath } from './lib/staticPaths';
 import { keepRemoving } from './lib/storage/removals';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
-import { withSecurityHeaders } from './lib/securityHeaders';
+import { neverStored, withSecurityHeaders } from './lib/securityHeaders';
 import { readUserPreferences, type UserPreferences } from './lib/preferences';
 import { loadReleaseNotes } from './lib/releases/store';
 import { readSeenReleases, unseenNotes } from './lib/releases/notes';
@@ -78,7 +78,7 @@ const guard = defineMiddleware(async (context, next) => {
       error,
     } = await supabase.auth.getUser();
     refusedAsBanned = error?.code === 'user_banned';
-    ended = isEndedSession(error, hasSessionCookies(context.request));
+    ended = isEndedSession(error, refusedByService(context));
     // Unclear: the next request may work. Ended: every open page has to hear it, also after a request that names no account
     if (ended || (error && isUnclear(error))) keepSessionCookies(context);
 
@@ -363,6 +363,10 @@ const guard = defineMiddleware(async (context, next) => {
 });
 
 /** Security headers on every answer, redirects and errors of the guard included (SEC-11) */
-const headers = defineMiddleware(async (_context, next) => withSecurityHeaders(await next(), import.meta.env.DEV));
+const headers = defineMiddleware(async (context, next) => {
+  const response = withSecurityHeaders(await next(), import.meta.env.DEV);
+  // It tells the browser to forget a sign-in, which is wrong once there is a new one
+  return context.locals.sessionEnded ? neverStored(response) : response;
+});
 
 export const onRequest = sequence(headers, guard);
