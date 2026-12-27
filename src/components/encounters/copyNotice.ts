@@ -2,7 +2,8 @@
  * Compares what other DM roles stored for newcomers with the fights
  * themselves (src/lib/encounters/copyCheck.ts) and says once whose device
  * stored something else. How far this browser has compared is kept on the
- * device, as an id only. Loaded by EventCopier.tsx where a key has changed.
+ * device, as an id only. A case that has to wait for storage is found again
+ * with every page and said again with the next visit. Loaded by EventCopier.tsx where a key has changed.
  */
 import { getTranslations } from '../../i18n';
 import { pageLocale } from '../../i18n/load';
@@ -40,22 +41,51 @@ function storePlace(key: string, place: string | null) {
   }
 }
 
+/** What was read during this visit: ids of copies, and whether the storage was full */
+const readKey = (userId: string, campaignId: string) => `realm:copies-read:${userId}:${campaignId}`;
+const caseOf = ({ copyId, full }: FalseCopies) => (full ? `${copyId}+` : copyId);
+
+function readCases(key: string): string[] {
+  try {
+    return window.sessionStorage.getItem(key)?.split(' ') ?? [];
+  } catch {
+    return [];
+  }
+}
+
+function storeCases(key: string, cases: readonly string[]) {
+  try {
+    window.sessionStorage.setItem(key, cases.join(' '));
+  } catch (err) {
+    // Said again with the next page
+    console.warn('[encounters] Remembering which notices were read failed:', err);
+  }
+}
+
 export async function compareCopies(campaignId: string, keys: Pick<CampaignKeys, 'keys'>, identity: Identity): Promise<void> {
   const key = placeKey(identity.userId, campaignId);
-  const { place, seen, differing } = await checkCopies(campaignId, keys, identity, readPlace(key));
+  const readsKey = readKey(identity.userId, campaignId);
+  const { place, seen, differing: found } = await checkCopies(campaignId, keys, identity, readPlace(key));
   storePlace(key, place);
+  const earlier = readCases(readsKey);
+  const differing = found.filter((item) => !earlier.includes(caseOf(item)));
   const about = JSON.stringify([campaignId, differing]);
   if (differing.length === 0 || said === about) return;
   const titles = await loadEncounterTitles(campaignId, identity).catch(() => new Map<string, string>());
   said = about;
   const t = getTranslations(pageLocale()).encounters.run.partly;
-  const text = ({ encounterId, author }: FalseCopies) => {
+  const text = ({ encounterId, author, full }: FalseCopies) => {
     const title = titles.get(encounterId)?.trim();
-    if (author) return title ? formatMessage(t.differs.named, { name: author, title }) : formatMessage(t.differs.unnamed, { name: author });
-    return title ? formatMessage(t.differs.namedGone, { title }) : t.differs.unnamedGone;
+    const texts = full ? t.differsFull : t.differs;
+    if (author) return title ? formatMessage(texts.named, { name: author, title }) : formatMessage(texts.unnamed, { name: author });
+    return title ? formatMessage(texts.namedGone, { title }) : texts.unnamedGone;
+  };
+  const understood = () => {
+    storePlace(key, seen);
+    storeCases(readsKey, found.map(caseOf));
   };
   // One after the other; only the last button says that all of it was read
   const show = ([first, ...others]: readonly FalseCopies[]) =>
-    showLastingToast(text(first), { label: t.understood, run: () => (others.length > 0 ? show(others) : storePlace(key, seen)) }, 'warning', TOPIC);
+    showLastingToast(text(first), { label: t.understood, run: () => (others.length > 0 ? show(others) : understood()) }, 'warning', TOPIC);
   show(differing);
 }

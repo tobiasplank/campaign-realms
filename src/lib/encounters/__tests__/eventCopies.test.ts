@@ -276,6 +276,7 @@ describe('copying', () => {
 describe('comparing what others have copied', () => {
   const truth = { v: 1, event: { t: 'start', title: 'The bridge' } };
   const lie = { v: 1, event: { t: 'start', title: 'Another' } };
+  const annOf = { encounterId: FIGHT, author: 'Ann', full: false };
   const mine = () => server.copies.filter((copy) => copy.author === DM);
 
   it('names nobody for true copies and remembers how far it came', async () => {
@@ -289,7 +290,7 @@ describe('comparing what others have copied', () => {
     await annStores(1, lie);
     await annStores(2, { v: 1, event: join });
     expect((await load()).events[0]?.event).toMatchObject({ title: 'Another' });
-    expect(await compareAs()).toEqual({ place: null, seen: '2', differing: [{ encounterId: FIGHT, author: 'Ann' }] });
+    expect(await compareAs()).toEqual({ place: null, seen: '2', differing: [{ ...annOf, copyId: '1' }] });
     expect(mine().map((copy) => copy.seq)).toEqual([1]);
     dropAllShared();
     const loaded = await load();
@@ -341,10 +342,23 @@ describe('comparing what others have copied', () => {
     expect(mine()).toEqual([]);
   });
 
-  it('says nothing yet while the storage is full: newcomers would still believe the copy', async () => {
+  it('goes on comparing while the storage is full, says so, and puts it right once there is room', async () => {
+    await annStores(2, { v: 1, event: join });
     await annStores(1, lie);
+    await annStores(2, lie);
     server.refuse = 413;
-    await expect(compareAs()).rejects.toMatchObject({ status: 413 });
+    expect(await compareAs()).toEqual({ place: '1', seen: '1', differing: [{ ...annOf, copyId: '2', full: true }] });
+    expect(server.posts).toBe(2);
+    server.refuse = 0;
+    expect(await compareAs(DM, '1')).toEqual({ place: '1', seen: '3', differing: [{ ...annOf, copyId: '2' }] });
+    expect(mine().map((copy) => copy.seq)).toEqual([1, 2]);
+  });
+
+  it('comes back to copies newer than the keys at hand', async () => {
+    await annStores(1, truth);
+    server.copies.push({ ...server.copies[0], keyVersion: 3 });
+    await annStores(2, { v: 1, event: join });
+    expect(await compareAs()).toEqual({ place: '1', seen: '1', differing: [] });
   });
 
   it('looks again at copies that were only just stored', async () => {
@@ -356,13 +370,13 @@ describe('comparing what others have copied', () => {
     // The true copy is there already
     expect(mine()).toHaveLength(1);
     server.fresh = 0;
-    expect((await compareAs(DM, '2')).differing).toEqual([{ encounterId: FIGHT, author: 'Ann' }]);
+    expect((await compareAs(DM, '2')).differing).toEqual([{ ...annOf, copyId: '3' }]);
   });
 
   it('goes through more copies than one request brings, and names each device once', async () => {
     for (let count = 0; count < CHECKS_PER_REQUEST; count++) await annStores(1, truth);
     await annStores(1, lie);
     await annStores(2, lie);
-    expect(await compareAs()).toEqual({ place: '50', seen: '52', differing: [{ encounterId: FIGHT, author: 'Ann' }] });
+    expect(await compareAs()).toEqual({ place: '50', seen: '52', differing: [{ ...annOf, copyId: '51' }] });
   });
 });
