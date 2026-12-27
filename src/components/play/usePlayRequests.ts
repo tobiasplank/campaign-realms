@@ -100,8 +100,13 @@ export function useOwnerPlayRequests({
         seen.current.add(id);
         if (body?.kind === 'change') {
           const patched = body.result && body.fight && booking ? booking.takeOver(next, limits, body.fight, body.result) : applyPlayPatch(next, body.patch, body.merge);
+          // It leads to no valid state: the DM role has to learn that it doesn't count
+          if (!patched) {
+            done.push(id);
+            continue;
+          }
           // A change that changes nothing isn't stored (no save back to the DM roles)
-          if (patched && JSON.stringify(patched) !== JSON.stringify(next)) {
+          if (JSON.stringify(patched) !== JSON.stringify(next)) {
             next = patched;
             changed += 1;
           }
@@ -120,7 +125,7 @@ export function useOwnerPlayRequests({
       }
       if (changes.length > 0) setApplied((current) => [...current, ...changes]);
       if (rolls.length > 0) setAsks((current) => [...current, ...rolls]);
-      await deletePlayRequests(link.characterId, done);
+      await deletePlayRequests(link.characterId, done, false);
       retry.current.wait = AGAIN_MS;
     } catch (err) {
       console.error('[play] Loading play requests failed:', err);
@@ -153,7 +158,7 @@ export function useOwnerPlayRequests({
     setApplied([]);
     // One that stays would set its old values again when the sheet is opened next
     const remove = (wait: number) =>
-      deletePlayRequests(link.characterId, applied).catch((err) => {
+      deletePlayRequests(link.characterId, applied, true).catch((err) => {
         console.error('[play] Removing changes that are stored failed:', err);
         if (wait <= AGAIN_MAX_MS) window.setTimeout(() => void remove(wait * 2), wait);
       });
@@ -163,7 +168,7 @@ export function useOwnerPlayRequests({
   const dismiss = useCallback(
     (id: string) => {
       setAsks((current) => current.filter((ask) => ask.id !== id));
-      if (link) void deletePlayRequests(link.characterId, [id]).catch((err) => console.error('[play] Removing a roll request failed:', err));
+      if (link) void deletePlayRequests(link.characterId, [id], true).catch((err) => console.error('[play] Removing a roll request failed:', err));
     },
     [link],
   );

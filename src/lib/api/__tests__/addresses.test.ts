@@ -19,7 +19,7 @@ const sources = readdirSync(join(ROOT, 'src'), { recursive: true, withFileTypes:
 
 /** Ids, storage paths made of ids, and words from fixed lists of the code */
 const ALLOWED = [
-  /(^|\.)(\w+Id|id|publicId)$/,
+  /(^|\.)(\w+Ids?|id|publicId)$/,
   /(^|\.)\w*[pP]ath$/,
   /^\w*BUCKET$|^bucket$/,
   /^(presence|type|view|provider|section|part|locale|version|pack)$/,

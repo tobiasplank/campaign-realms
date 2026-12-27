@@ -2260,6 +2260,47 @@ export type Database = {
           },
         ]
       }
+      character_play_outcomes: {
+        Row: {
+          applied: boolean
+          campaign_id: string
+          character_id: string
+          finished_at: string
+          request_id: string
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          applied: boolean
+          campaign_id: string
+          character_id: string
+          finished_at?: string
+          request_id: string
+          sender_id: string
+        }
+        Update: {
+          applied?: boolean
+          campaign_id?: string
+          character_id?: string
+          finished_at?: string
+          request_id?: string
+          sender_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_play_outcomes_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_play_outcomes_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       character_play_requests: {
         Row: {
           campaign_id: string
@@ -3899,6 +3940,10 @@ export type Database = {
         Args: { p_bucket_id: string; p_object_paths: string[] }
         Returns: undefined
       }
+      finish_play_requests: {
+        Args: { p_applied: boolean; p_character_id: string; p_ids: string[] }
+        Returns: undefined
+      }
       flag_inventory_dm_wraps: {
         Args: { p_campaign_id: string; p_entry_ids: string[] }
         Returns: number
@@ -4104,6 +4149,13 @@ export type Database = {
         Returns: {
           old_email: string
           user_id: string
+        }[]
+      }
+      play_request_outcomes: {
+        Args: { p_character_id: string; p_ids: string[] }
+        Returns: {
+          outcome: string
+          request_id: string
         }[]
       }
       record_character_trade: {

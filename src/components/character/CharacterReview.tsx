@@ -21,11 +21,13 @@ import CoreStats from './sheet/CoreStats';
 import { useInventoryLedger } from './useInventoryLedger';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useDmChanges } from './useDmChanges';
+import { useReviewRecord, type ReviewRecord } from './useReviewRecord';
 import InspirationPortrait from '../play/InspirationPortrait';
 import XpBar from '../play/XpBar';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
 import { useAdvancement } from '../play/useAdvancement';
-import { sendPlayRequest, type PlayRequestBody, type RollAsk } from '../../lib/play/requests';
+import { envelopeFor, fetchPlayOutcomes, postPlayRequest, sendPlayRequest, type RollAsk } from '../../lib/play/requests';
+import type { ChangeSender } from '../../lib/play/sendChange';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import { ApprovalLine, NoApprovalNeeded } from './CampaignSharing';
 import PortraitImage from './PortraitImage';
@@ -44,7 +46,7 @@ import type { ContentKind } from '../../lib/srd/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath } from '../../lib/campaign/invites';
 import { characterCheckpointsPath, characterEditPath, characterPath } from '../../lib/characters/paths';
-import { CharacterApiError, fetchCampaignCharacter, releaseCharacter, type OpenResult } from '../../lib/characters/client';
+import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
   approvalDiff,
   approvalState,
@@ -62,7 +64,6 @@ import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
-import { useRealtime } from '../../lib/realtime/useRealtime';
 import DetailDrawer from '../base/DetailDrawer';
 import ProposalNotice from './ProposalNotice';
 import { useCreatureNames } from './sheet/useCreatureNames';
@@ -97,6 +98,7 @@ interface Opened {
   /** Play state, for DM roles once the owner granted it */
   state: Section<'state'>;
   approval: ApprovalState | null;
+  outcomes: ReviewRecord['outcomes'];
   /** null: no earlier approval or no comparable snapshot */
   changes: SheetChange[] | null;
 }
@@ -234,7 +236,9 @@ function Review({
   otherDmExists,
   ownerIsDm,
   rules,
-}: Omit<CharacterReviewProps, 'userId' | 'sources'> & { identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
+  outcomes,
+  openChanges,
+}: Omit<CharacterReviewProps, 'userId' | 'sources'> & Pick<ReviewRecord, 'outcomes'> & { openChanges: { current: () => string[] }; identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
   const t = dictionary.characters.review;
   const target = useMemo(() => approvalTarget(record), [record]);
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -260,7 +264,7 @@ function Review({
           approval = await approvalState(target, sheet.plaintext);
           if (approval.kind === 'changed') changes = await approvalDiff(target, approval.approval, sheet.handle, sheet.value);
         }
-        if (active) setOpened({ card, sheet, story, state, approval, changes });
+        if (active) setOpened({ card, sheet, story, state, approval, outcomes, changes });
       } catch (err) {
         console.error('[characters] Opening the character failed:', err);
         if (active) setFailed(true);
@@ -269,7 +273,7 @@ function Review({
     return () => {
       active = false;
     };
-  }, [record, identity, target]);
+  }, [record, outcomes, identity, target]);
 
   const sheetValue = opened?.sheet.ok ? opened.sheet.value : null;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, sheetValue?.references), [dictionary, lang, content, sheetValue]);
@@ -277,12 +281,21 @@ function Review({
   const playable = isDm && record.status === 'complete';
   const inventory = useInventoryLedger(playable ? record.campaignId : null, record.id, identity, lang, 'dm');
   const derived = useCampaignSheet(sheetValue?.build ?? null, content, playable ? inventory : null);
-  const stateOpened = playable && opened?.state.ok ? opened.state : null;
+  const stateOpened = useMemo(() => (playable && opened?.state.ok ? { value: opened.state.value, handle: opened.state.handle, outcomes: opened.outcomes } : null), [playable, opened]);
   const stateKey = stateOpened?.handle ?? null;
   const ownerName = record.owner.name;
   // What DM roles change on the sheet goes to the owner's browser as a play request
-  const sendRequest = useMemo(() => stateKey && ((body: PlayRequestBody) => sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, body)), [stateKey, record.id]);
-  const { external, waiting, store: dmStore } = useDmChanges(stateOpened, sendRequest);
+  const sender = useMemo(
+    (): ChangeSender | null =>
+      stateKey && {
+        seal: (body, id) => envelopeFor(stateKey.key, record.id, stateKey.keyVersion, body, id),
+        post: (envelope) => postPlayRequest(record.id, 'change', envelope),
+        outcomes: (ids) => fetchPlayOutcomes(record.id, ids),
+      },
+    [stateKey, record.id],
+  );
+  const { external, waiting, lost, forgetLost, open, store: dmStore } = useDmChanges(stateOpened, sender);
+  openChanges.current = open;
   const askRoll = useCallback(
     (roll: RollAsk) => {
       if (!stateKey) return;
@@ -566,8 +579,16 @@ function Review({
           {waiting && (
             <p className="flex items-start gap-2 text-xs text-warning" role="status">
               <Icon name="hourglass" className="shrink-0 mt-0.5" />
-              {formatMessage(dictionary.characters.play.requests.waitingDevice, { name: ownerName })}
+              {waiting === 'server' ? dictionary.characters.play.requests.notSentYet : formatMessage(dictionary.characters.play.requests.waitingDevice, { name: ownerName })}
             </p>
+          )}
+          {lost && (
+            <Alert tone="warning">
+              {formatMessage(dictionary.characters.play.requests.lost[lost], { name: ownerName })}{' '}
+              <button type="button" className="realm-details-link" onClick={forgetLost}>
+                {dictionary.characters.play.requests.lost.read}
+              </button>
+            </Alert>
           )}
               </>
             }
@@ -628,30 +649,21 @@ function Review({
 /** Other members see the character's rolls, actions, spells, features and companions */
 const OTHER_MEMBER_HIDDEN_TABS = ['persona', 'inventory'] as const;
 
-const REVIEW_TABLES = ['characters', 'character_approvals', 'character_key_grants'] as const;
-
 function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterReviewProps) {
   const dictionary = getTranslations(lang);
-  const [record, setRecord] = useState(initialProps.record);
+  const { record, outcomes, open } = useReviewRecord(initialProps.record, initialProps.isDm);
   const props = { ...initialProps, record };
   // Other members don't see what a character carries
   const { campaignPublicId, isDm, modules } = initialProps;
   const papers = useMemo(() => (isDm && record.campaignId ? { id: record.campaignId, publicId: campaignPublicId, modules } : null), [isDm, record.campaignId, campaignPublicId, modules]);
 
-  // The player edits, shares or the character gets approved (phase F3).
-  useRealtime(record.campaignId, REVIEW_TABLES, () => {
-    if (!record.campaignId) return;
-    fetchCampaignCharacter(record.campaignId, record.publicId)
-      .then(setRecord)
-      .catch((err) => console.error('[characters] Reloading the character failed:', err));
-  }, { throttleMs: 1500 });
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <CampaignRulesGate sources={sources} campaignId={props.record.campaignId} characterId={props.record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
             <SheetPapersProvider campaign={papers} characterId={props.record.id} identity={identity} isDm={props.isDm}>
-              <Review {...props} lang={lang} identity={identity} content={content} dictionary={dictionary} />
+              <Review {...props} outcomes={outcomes} openChanges={open} lang={lang} identity={identity} content={content} dictionary={dictionary} />
             </SheetPapersProvider>
           )}
         </CampaignRulesGate>
