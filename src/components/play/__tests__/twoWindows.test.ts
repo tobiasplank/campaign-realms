@@ -20,7 +20,8 @@ const react = await vi.hoisted(async () => {
 });
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...react.hooks }));
 
-/** Messages reach the other window at once */
+/** Messages reach the other window at once, or wait here while they are held back */
+let late: (() => void)[] | null = null;
 class FakeChannel {
   static open = new Set<FakeChannel>();
   onmessage: ((event: { data: unknown }) => void) | null = null;
@@ -28,7 +29,12 @@ class FakeChannel {
     FakeChannel.open.add(this);
   }
   postMessage(data: unknown) {
-    for (const other of FakeChannel.open) if (other !== this) other.onmessage?.({ data: structuredClone(data) });
+    for (const other of FakeChannel.open) {
+      if (other === this) continue;
+      const deliver = () => other.onmessage?.({ data: structuredClone(data) });
+      if (late) late.push(deliver);
+      else deliver();
+    }
   }
   close() {
     FakeChannel.open.delete(this);
@@ -123,6 +129,7 @@ beforeEach(async () => {
   queue = [];
   held = false;
   answerLost = false;
+  late = null;
   closed.clear();
   gone.clear();
   FakeChannel.open.clear();
@@ -208,6 +215,21 @@ describe('the second window of a sheet', () => {
     views[1].update({ ...views[1].state, exhaustion: 1 });
     await wait(4000);
     expect(lost).toEqual([true, true]);
+  });
+
+  it('tells the second one that its change is lost when that crossed the message', async () => {
+    elsewhere({ exhaustion: 2 });
+    // Only a DM role changed something in the first window
+    views[0].update({ ...views[0].state, exhaustion: 1 }, true);
+    await wait(1000);
+    late = [];
+    await wait(500);
+    expect(lost).toEqual([false, null]);
+    views[1].update({ ...views[1].state, damage: 12 });
+    const waiting = late;
+    late = null;
+    waiting.forEach((deliver) => deliver());
+    expect(lost).toEqual([false, true]);
   });
 
   it('shows what the first one holds, stored or not', async () => {

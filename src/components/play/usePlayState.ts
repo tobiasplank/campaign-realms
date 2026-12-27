@@ -341,7 +341,8 @@ export function usePlayState<T = CharacterPlayState>({
         return;
       }
       if (message.type === 'conflict') {
-        own.current = message.own;
+        // A change made here may have crossed the message
+        if (message.own) own.current = true;
         stop(false);
         return;
       }
