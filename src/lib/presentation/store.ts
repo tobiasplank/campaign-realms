@@ -12,8 +12,8 @@ import type { Identity } from '../crypto/identity';
 import { PICTURE_CONTENT, STAGE_CONTENT } from './kinds';
 import { fetchRunningSession } from '../campaign/sessionsClient';
 import { pieceOf, type ScenePicturePayload } from './piece';
-import { deletePictureFiles } from './pictures';
-import { EMPTY_QUEUE, EMPTY_STAGE, isOnStage, reworded, show, unqueued, withoutPiece, type StagePayload, type StageQueuePayload } from './stage';
+import { deletePictureFiles, uploadPicture } from './pictures';
+import { EMPTY_QUEUE, EMPTY_STAGE, queued, reworded, show, unqueued, withoutPiece, type StagePayload, type StageQueuePayload } from './stage';
 
 export interface Opened {
   campaignId: string;
@@ -119,17 +119,48 @@ export async function showPicture(context: Opened, id: string, payload: ScenePic
   });
 }
 
-/** Stores a picture; returns its id. New words also reach the table. */
-export async function savePicture({ campaignId, keys, identity }: Opened, payload: ScenePicturePayload, previous: OpenPicture | null): Promise<string> {
+/** Puts a picture at the end of the queue; false when the queue is full */
+export async function enqueuePicture(context: Opened, id: string): Promise<boolean> {
+  return (await changeQueue(context, (queue) => queued(queue, id))).items.includes(id);
+}
+
+/** Stores a picture; returns it as stored. New words also reach the table. */
+export async function savePicture({ campaignId, keys, identity }: Opened, payload: ScenePicturePayload, previous: OpenPicture | null): Promise<OpenPicture> {
   const id = previous?.id ?? uuidV7();
-  await saveWithRetry(() => saveCampaignContent(PICTURE_CONTENT, { campaignId, kind: 'scene_picture', visibility: 'gm', payload, ...(previous ? { previous: previous.handle } : { id }) }, keys, identity));
+  const handle = await saveWithRetry(() => saveCampaignContent(PICTURE_CONTENT, { campaignId, kind: 'scene_picture', visibility: 'gm', payload, ...(previous ? { previous: previous.handle } : { id }) }, keys, identity));
   if (previous && previous.payload.line !== payload.line) await changeStage({ campaignId, keys, identity }, (stage) => reworded(stage, id, payload.line));
-  return id;
+  return { id, payload, handle, updatedAt: new Date().toISOString() };
+}
+
+/** A chosen file and the picture it became */
+export interface KeptPicture {
+  file: Blob;
+  picture: OpenPicture;
+}
+
+/**
+ * Stores a chosen file. When showing it failed afterwards, `kept` is what the
+ * first try stored: the same file is never stored twice, only its words may
+ * have changed since.
+ */
+export async function keepPicture(context: Opened, file: Blob, words: Pick<ScenePicturePayload, 'line' | 'note'>, kept: KeptPicture | null): Promise<KeptPicture> {
+  if (kept?.file === file) {
+    const { image, preview, line, note } = kept.picture.payload;
+    if (line === words.line && note === words.note) return kept;
+    return { file, picture: await savePicture(context, { v: 1, image, preview, ...words }, kept.picture) };
+  }
+  const files = await uploadPicture(context.campaignId, file);
+  try {
+    return { file, picture: await savePicture(context, { v: 1, ...files, ...words }, null) };
+  } catch (err) {
+    await deletePictureFiles(files);
+    throw err;
+  }
 }
 
 /** Takes the picture off the table first, so nobody looks at a file that is gone; the files go last */
 export async function deletePicture(context: Opened, picture: Pick<OpenPicture, 'id' | 'payload'>): Promise<void> {
-  await changeStage(context, (stage) => (isOnStage(stage, picture.id) ? withoutPiece(stage, picture.id) : stage));
+  await changeStage(context, (stage) => withoutPiece(stage, picture.id));
   await changeQueue(context, (queue) => unqueued(queue, picture.id));
   await deleteCampaignContent(context.campaignId, picture.id);
   await deletePictureFiles(picture.payload);

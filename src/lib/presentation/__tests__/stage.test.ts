@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WindowLimiter } from '../../planning/live';
 import { parseScenePicture, parseStagePiece, pieceOf, PICTURE_LIMITS, type ScenePicturePayload, type StagePiece } from '../piece';
 import { scaledPicture } from '../pictures';
 import { clearTable, EMPTY_QUEUE, EMPTY_STAGE, isOnStage, moved, nextInQueue, parseStage, parseStageQueue, queued, reworded, show, shownToday, STAGE_LIMITS, unqueued, withoutPiece } from '../stage';
@@ -66,6 +67,7 @@ describe('the table', () => {
     expect(isOnStage(stage, id(1))).toBe(true);
     const without = withoutPiece(stage, id(2));
     expect([without.shown, without.today.map((entry) => entry.id)]).toEqual([null, [id(1)]]);
+    expect(withoutPiece(without, id(2))).toBe(without);
   });
 });
 
@@ -120,14 +122,36 @@ describe('new words for a picture', () => {
 });
 
 describe('who looks at the table', () => {
-  it('forgets who has not been heard of, campaign by campaign', () => {
-    const viewers = new TableViewers();
-    viewers.note(id(1), id(11), 0);
-    viewers.note(id(1), id(12), 40_000);
-    viewers.note(id(2), id(13), 40_000);
-    expect(viewers.present(id(1), 45_000)).toEqual([id(11), id(12)]);
-    expect(viewers.present(id(1), 60_000)).toEqual([id(12)]);
-    expect(viewers.present(id(2), 60_000)).toEqual([id(13)]);
-    expect(viewers.present(id(1), 200_000)).toEqual([]);
+  beforeEach(() => void vi.useFakeTimers({ now: NOW }));
+  afterEach(() => void vi.useRealTimers());
+  const watching = () => new TableViewers(new WindowLimiter(15, 30_000));
+
+  it('names who was heard of a moment ago, campaign by campaign', () => {
+    const viewers = watching();
+    viewers.note(id(1), id(11));
+    vi.advanceTimersByTime(40_000);
+    viewers.note(id(1), id(12));
+    viewers.note(id(2), id(13));
+    expect(viewers.present(id(1))).toEqual([id(11), id(12)]);
+    vi.advanceTimersByTime(20_000);
+    expect(viewers.present(id(1))).toEqual([id(12)]);
+    expect(viewers.present(id(2))).toEqual([id(13)]);
+  });
+
+  it('forgets everyone in less than a minute, also when nobody asks again', () => {
+    const viewers = watching();
+    vi.advanceTimersByTime(3_000);
+    viewers.allow(id(10));
+    vi.advanceTimersByTime(3_000);
+    expect(viewers.allow(id(11))).toBe(true);
+    viewers.note(id(1), id(11));
+    expect(viewers.remembered).toBe(3);
+    vi.advanceTimersByTime(59_000);
+    expect(viewers.remembered).toBe(0);
+    // Nothing left to forget, nothing runs; the next one starts it again
+    expect(vi.getTimerCount()).toBe(0);
+    viewers.note(id(1), id(11));
+    vi.advanceTimersByTime(59_000);
+    expect(viewers.remembered).toBe(0);
   });
 });

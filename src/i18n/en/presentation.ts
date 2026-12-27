@@ -39,6 +39,10 @@ export const texts = {
     today: "Shown today",
     todayCount: "Shown today ({count})",
     todayHint: "You can look at these pictures again until the session ends.",
+    unshow: "Remove from “Shown today”",
+    unshowOnTable: "Take off the table and out of “Shown today”",
+    unshowHint: "Showed the wrong picture? Afterwards nobody can look at it here anymore. Whoever saw it already may have kept it.",
+    unshown: "Picture removed from “Shown today”",
     actionsFor: "Actions for “{line}”",
     up: "Move up",
     down: "Move down",
@@ -51,6 +55,7 @@ export const texts = {
     removed: "Picture deleted",
     shownToast: "Everyone sees the picture now",
     queuedToast: "Picture added to the queue",
+    queueFull: "The queue is full with {count} pictures. Take one out first.",
     saved: "Picture saved",
     failed: "That didn't work. Try again.",
     dialog: {
@@ -71,6 +76,9 @@ export const texts = {
       preview: "Chosen picture",
       notAPicture: "This file is no picture your browser can open.",
       tooLarge: "The picture is too large, or the campaign's room for pictures is full.",
+      keptNotShown: "The picture is now among your “Pictures”, but not on the table yet. Try again.",
+      keptNotQueued: "The picture is now among your “Pictures”, but not in the queue yet. Try again.",
+      keptQueueFull: "The picture is now among your “Pictures”. The queue is full with {count} pictures, take one out there first.",
     },
     pill: {
       label: "On the table",

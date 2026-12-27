@@ -71,12 +71,9 @@ export function reworded(stage: StagePayload, id: string, line: string | undefin
   return { ...stage, shown: shown?.id === id ? change(shown) : shown, today: today.map((piece) => (piece.id === id ? change(piece) : piece)) };
 }
 
-/** Without a piece anywhere, before its row is deleted */
-export const withoutPiece = (stage: StagePayload, id: string): StagePayload => ({
-  ...stage,
-  shown: stage.shown?.id === id ? null : stage.shown,
-  today: stage.today.filter((piece) => piece.id !== id),
-});
+/** Without a piece anywhere, so the row everyone reads holds neither its file nor its key: before it is deleted, or when it was shown by mistake */
+export const withoutPiece = (stage: StagePayload, id: string): StagePayload =>
+  isOnStage(stage, id) ? { ...stage, shown: stage.shown?.id === id ? null : stage.shown, today: stage.today.filter((piece) => piece.id !== id) } : stage;
 
 export const isOnStage = ({ shown, today }: StagePayload, id: string): boolean => shown?.id === id || today.some((piece) => piece.id === id);
 

@@ -14,15 +14,14 @@ import { WindowLimiter } from '../../../../lib/planning/live';
 import { TableViewers } from '../../../../lib/presentation/viewers';
 import { isCampaignDm } from '../../../../lib/rbac';
 
-const viewers = new TableViewers();
 /** A beat every twenty seconds, for a few open tabs */
-const limiter = new WindowLimiter(30, 60_000);
+const viewers = new TableViewers(new WindowLimiter(15, 30_000));
 
 export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId, userId } = request;
-  if (!limiter.allow(userId)) return contentError('liveRateLimited', 429, locale);
+  if (!viewers.allow(userId)) return contentError('liveRateLimited', 429, locale);
   const { data, error } = await supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle();
   if (error) {
     logApiError('table-viewers', 'Reading the role failed', error);

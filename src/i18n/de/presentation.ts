@@ -41,6 +41,10 @@ export const texts: typeof en = {
     today: "Heute gezeigt",
     todayCount: "Heute gezeigt ({count})",
     todayHint: "Bis die Session endet, kannst du dir diese Bilder noch einmal ansehen.",
+    unshow: "Aus „Heute gezeigt“ entfernen",
+    unshowOnTable: "Vom Tisch nehmen und aus „Heute gezeigt“ entfernen",
+    unshowHint: "Falsches Bild gezeigt? Danach kann es sich niemand mehr hier ansehen. Wer es schon gesehen hat, kann es behalten haben.",
+    unshown: "Bild aus „Heute gezeigt“ entfernt",
     actionsFor: "Aktionen für „{line}“",
     up: "Nach oben",
     down: "Nach unten",
@@ -53,6 +57,7 @@ export const texts: typeof en = {
     removed: "Bild gelöscht",
     shownToast: "Alle sehen jetzt das Bild",
     queuedToast: "Bild steht im Ablauf",
+    queueFull: "Der Ablauf ist mit {count} Bildern voll. Nimm dort zuerst eines heraus.",
     saved: "Bild gespeichert",
     failed: "Das hat nicht geklappt. Versuch es noch einmal.",
     dialog: {
@@ -73,6 +78,9 @@ export const texts: typeof en = {
       preview: "Ausgewähltes Bild",
       notAPicture: "Diese Datei ist kein Bild, das dein Browser öffnen kann.",
       tooLarge: "Das Bild ist zu groß, oder der Platz der Kampagne für Bilder ist voll.",
+      keptNotShown: "Das Bild liegt jetzt unter „Bilder“, aber noch nicht auf dem Tisch. Versuch es noch einmal.",
+      keptNotQueued: "Das Bild liegt jetzt unter „Bilder“, aber noch nicht im Ablauf. Versuch es noch einmal.",
+      keptQueueFull: "Das Bild liegt jetzt unter „Bilder“. Der Ablauf ist mit {count} Bildern voll, nimm dort zuerst eines heraus.",
     },
     pill: {
       label: "Auf dem Tisch",

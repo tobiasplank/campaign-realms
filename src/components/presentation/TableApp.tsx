@@ -125,7 +125,7 @@ function Table(props: Props & { identity: Identity }) {
         view
       )}
       {full && <FullTable piece={shown} lang={lang} onClose={() => setFull(false)} />}
-      {today && <TodayDialog pieces={earlier} lang={lang} onClose={() => setToday(false)} />}
+      {today && <TodayDialog pieces={earlier} lang={lang} onClose={() => setToday(false)} dm={isDm ? { context, shownId: shown?.id ?? null, reload } : null} />}
     </>
   );
 }
