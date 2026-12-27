@@ -7,17 +7,17 @@
  * picture is decorative, the name stands beside it. When a DM role reveals a
  * hidden opponent, the fog lifts from its picture once (plan 20261220 phase 8).
  */
-import { useEffect, useRef, useState } from 'react';
 import EntityAvatar, { type EntityAvatarSize } from '../base/EntityAvatar';
 import { later } from '../base/Later';
 import SheetLink from '../character/SheetLink';
 import { usePortraitUrl } from '../character/usePortraitUrl';
-import { useSrdPicture } from '../../lib/srd/useSrdPicture';
+import { useSrdPicture, useStoredPicture } from '../../lib/srd/useSrdPicture';
 import { campOf } from '../../lib/encounters/sides';
 import type { Combatant } from '../../lib/encounters/state';
 import { monsterArt } from '../../lib/art';
 import { artPicturePath } from '../../lib/srd/pictureKinds';
 import type { CharacterPicture } from './useCharacterPortraits';
+import { useUnveiling } from './useUnveiling';
 import '../../styles/fight.css';
 
 const FactionBadge = later(() => import('./FactionBadge'));
@@ -45,12 +45,12 @@ export default function CombatantAvatar({ combatant, portraits, size = 'sm', cla
   const picture = combatant.characterId ? (portraits.get(combatant.characterId) ?? null) : null;
   const portrait = picture ? ('portrait' in picture ? picture.portrait : null) : image && 'portrait' in image ? image.portrait : null;
   const portraitUrl = usePortraitUrl(portrait);
-  const srdUrl = useSrdPicture(combatant.kind === 'pc' ? null : 'monster', image && 'srd' in image ? image.srd : null);
+  const srd = useStoredPicture(combatant.kind === 'pc' ? null : 'monster', image && 'srd' in image ? image : null);
   // A character's painted species portrait, or a creature type's fog picture (plan 20261220, phase 8); unknown ids show the fallback
   const art = picture ? ('art' in picture ? picture.art : null) : fogArtOf(image);
   const artUrl = useSrdPicture('art', art && artPicturePath(art));
-  const src = portrait ? portraitUrl : art ? artUrl : srdUrl;
-  const crop = portrait ? portrait.crop : image && 'srd' in image ? image.crop : null;
+  const src = portrait ? portraitUrl : art ? artUrl : srd.src;
+  const crop = portrait ? portrait.crop : srd.crop;
   const avatar = (
     <span className={`realm-combatant-avatar ${className}`} data-camp={combatant.camp ?? campOf(combatant.side)} data-defeated={combatant.health === 'defeated' || combatant.away ? 'true' : undefined} data-unveiling={unveiling ? 'true' : undefined}>
       <EntityAvatar src={src} crop={crop} size={size} shape="square" fallback={combatant.kind === 'pc' ? 'emblem-character' : combatant.kind === 'npc' || combatant.hidden ? 'emblem-silhouette' : 'paw-print'} />
@@ -64,21 +64,4 @@ export default function CombatantAvatar({ combatant, portraits, size = 'sm', cla
       {avatar}
     </SheetLink>
   );
-}
-
-/** UNVEIL_MS after the combatant stops being hidden; the animation lasts that long */
-const UNVEIL_MS = 1600;
-
-function useUnveiling(hidden: boolean): boolean {
-  const was = useRef(hidden);
-  const [unveiling, setUnveiling] = useState(false);
-  useEffect(() => {
-    const revealed = was.current && !hidden;
-    was.current = hidden;
-    if (!revealed) return;
-    setUnveiling(true);
-    const timer = window.setTimeout(() => setUnveiling(false), UNVEIL_MS);
-    return () => window.clearTimeout(timer);
-  }, [hidden]);
-  return unveiling;
 }

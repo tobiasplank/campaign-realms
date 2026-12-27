@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { endTurn } from '../complications';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
 import { deriveState, type EncounterState } from '../state';
+import { mayEndTurn, turnEndEvents } from '../turnEnd';
 
 const turnEnd = (state: EncounterState): PublicEvent | null => endTurn(state)[0] ?? null;
 const authority = { dmIds: new Set(['dm', 'second']), owners: new Map([['c1', 'player']]) };
@@ -96,5 +97,36 @@ describe('ending a turn', () => {
     expect(parsePublicEvent({ t: 'turn', pid: 'wolf', round: 1, ends: 7 })).toEqual({ t: 'turn', pid: 'wolf', round: 1, ends: 7 });
     expect(parsePublicEvent({ t: 'turn', pid: 'wolf', round: 1 })).toEqual({ t: 'turn', pid: 'wolf', round: 1 });
     for (const ends of [-1, 1.5, '7', null]) expect(parsePublicEvent({ t: 'turn', pid: 'wolf', round: 1, ends })).toBeNull();
+  });
+});
+
+describe('who may end a turn, in the fight and on a map', () => {
+  const dm = { isDm: true, owns: () => false };
+  const player = { isDm: false, owns: (item: { characterId?: string }) => item.characterId === 'c1' };
+
+  it('is a DM role on every turn and a player on the own one', () => {
+    const { state, add } = fight();
+    // The lobby has no turn to end
+    expect(mayEndTurn(state(), dm)).toBe(false);
+    add(turnEnd(state()));
+    expect([mayEndTurn(state(), dm), mayEndTurn(state(), player)]).toEqual([true, true]);
+    add(turnEnd(state()));
+    expect([mayEndTurn(state(), dm), mayEndTurn(state(), player)]).toEqual([true, false]);
+    add({ t: 'end' });
+    expect(mayEndTurn(state(), dm)).toBe(false);
+  });
+
+  it('sends the next turn to everyone', () => {
+    const { state } = fight();
+    expect(turnEndEvents(state(), false)).toEqual([{ scope: 'all', event: turnEnd(state()) }]);
+  });
+
+  it('waits while a pursuit closes its round', () => {
+    const { state, add } = fight();
+    add(turnEnd(state()));
+    const now = state();
+    const track = { closing: null, pursuits: [], runners: [] } as unknown as NonNullable<EncounterState['track']>;
+    expect(mayEndTurn({ ...now, track }, dm)).toBe(true);
+    expect(mayEndTurn({ ...now, track: { ...track, closing: { tries: [] } as unknown as typeof track.closing } }, dm)).toBe(false);
   });
 });

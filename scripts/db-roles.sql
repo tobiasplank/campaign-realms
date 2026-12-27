@@ -433,7 +433,7 @@ begin
   update public.campaign_encounter_bookings set booked_seq = 5 where encounter_id = v_fight;
   perform pg_temp.expect('the result is taken over', pg_temp.try_as('dm', format('select * from public.npc_conversion_blockers(%L)', v_char)), 'nothing');
 
-  -- A fight from before the bookings: the browser says who never joined, the database checks what it can
+  -- An open fight: the browser says who takes no part, the database checks what it can
   insert into public.campaign_encounters (campaign_id, status, started_by, tracks_bookings, last_seq, paused_at) values (v_camp, 'paused', pg_temp.uid('dm'), false, 7, now()) returning id into v_old;
   v_absent := replace(v_convert, ')', format(', %L::jsonb)', jsonb_build_array(jsonb_build_object('id', v_old, 'seq', 7))));
   perform pg_temp.expect('an old fight holds back everyone', pg_temp.try_as('dm', v_convert), '40001 conversion_blocked');
@@ -442,13 +442,11 @@ begin
   perform pg_temp.expect('another fight', pg_temp.try_as('dm', replace(v_absent, v_old::text, v_fight::text)), '40001 conversion_blocked');
   perform pg_temp.expect('no list', pg_temp.try_as('dm', replace(v_convert, ')', ', ''{}''::jsonb)')), '22023');
   insert into public.campaign_encounter_bookings (encounter_id, character_id, campaign_id) values (v_old, v_char, v_camp);
-  perform pg_temp.expect('registered there later', pg_temp.try_as('dm', v_absent), '40001 conversion_blocked');
-  delete from public.campaign_encounter_bookings where encounter_id = v_old;
+  perform pg_temp.expect('registered there just now', pg_temp.try_as('dm', v_absent), '40001 conversion_blocked');
+  -- It joined a while ago and was taken out again: the row stays, the browser says it is out
+  update public.campaign_encounter_bookings set created_at = now() - interval '1 hour' where encounter_id = v_old;
   update public.campaign_encounters set tracks_bookings = true where id = v_old;
-  insert into public.campaign_encounter_bookings (encounter_id, character_id, campaign_id) values (v_old, v_char, v_camp);
-  perform pg_temp.expect('a fight with bookings goes by them alone', pg_temp.try_as('dm', v_absent), '40001 conversion_blocked');
-  delete from public.campaign_encounter_bookings where encounter_id = v_old;
-  update public.campaign_encounters set tracks_bookings = false where id = v_old;
+  perform pg_temp.expect('a booked character without the list', pg_temp.try_as('dm', v_convert), '40001 conversion_blocked');
   select e::text into v_before from public.campaign_encounters e where e.id = v_old;
 
   -- The conversion keeps the party and an appointed leadership, and ends the rest
