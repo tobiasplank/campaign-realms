@@ -3,7 +3,7 @@ import { characterEntryJson, isCharacterEntry } from '../campaign/inventoryEntry
 import { MAX_CONTENT_BODY_BYTES, MAX_CONTENT_GRANTS, parseSaveContentBody } from '../campaignContent/wire';
 import { hasOnly, isObject, isUuid } from '../validate';
 import type { CampaignContentKind } from '../../types/database.types';
-import { MAX_MOVED_PAPERS, type ShopPaperRows, type ShopRow, type ShopRowsBody } from './rowsWire';
+import { MAX_MOVED_PAPERS, type KnownRow, type ShopPaperCopyBody, type ShopPaperRows, type ShopRow, type ShopRowsBody } from './rowsWire';
 
 /** Two rows, an entry of at most 64 KiB and room for one paper of the largest size with its three rows */
 export const MAX_SHOP_ROWS_BYTES = 5 * MAX_CONTENT_BODY_BYTES + 100_000;
@@ -48,6 +48,21 @@ export function parseShopRowsBody(value: unknown): ShopRowsBody | null {
   return { ...body, order: { distributionId: order.distributionId, decision: order.decision } };
 }
 
+/** The text of a paper and its picture */
+export const MAX_SHOP_PAPER_BYTES = 2 * MAX_CONTENT_BODY_BYTES;
+
+const parseKnown = (value: unknown): KnownRow | null =>
+  isObject(value) && hasOnly(value, ['id', 'revision']) && isUuid(value.id) && typeof value.revision === 'number' && Number.isInteger(value.revision) && value.revision > 0 ? { id: value.id, revision: value.revision } : null;
+
+export function parseShopPaperBody(value: unknown): ShopPaperCopyBody | null {
+  if (!isObject(value) || !hasOnly(value, ['shop', 'document', 'text', 'rows']) || !Array.isArray(value.rows) || value.rows.length < 1 || value.rows.length > 2) return null;
+  const [shop, document, text] = [value.shop, value.document, value.text].map(parseKnown);
+  const rows = value.rows.flatMap((row: unknown) => parseRow(row, ['shop_paper']) ?? []);
+  if (!shop || !document || !text || rows.length !== value.rows.length || new Set(rows.map((row) => row.id)).size !== rows.length) return null;
+  // Always new: a copy is never changed, only replaced
+  return rows.every((row) => row.envelope.revision === 1 && row.visibility !== 'gm') ? { shop, document, text, rows } : null;
+}
+
 const rowJson = ({ id, kind, visibility, envelope, grants, holders, textId }: ShopRow) => ({
   id,
   kind,
@@ -69,4 +84,13 @@ export const toShopRowsArgs = (campaignId: string, { rows, order, entry, papers 
   ...(order ? { p_distribution_id: order.distributionId, p_decision: order.decision } : {}),
   ...(entry ? { p_entry: characterEntryJson(entry) } : {}),
   ...(papers ? { p_papers: papers.map(({ outside, inside, place, drop }) => ({ outside: rowJson(outside), inside: rowJson(inside), ...(place ? { place: rowJson(place) } : {}), drop })) } : {}),
+});
+
+/** Arguments of public.save_shop_paper */
+export const toShopPaperArgs = (campaignId: string, { shop, document, text, rows }: ShopPaperCopyBody) => ({
+  p_campaign_id: campaignId,
+  p_shop: { ...shop },
+  p_document: { ...document },
+  p_text: { ...text },
+  p_rows: rows.map(rowJson),
 });

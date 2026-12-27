@@ -13,10 +13,10 @@ export const MAX_PORTRAIT_BYTES = 512 * 1024;
 export const MAX_PORTRAIT_EDGE = 1024;
 
 /**
- * Downloads and decrypts a portrait; returns an object URL of a WebP blob,
- * or null when the file is missing, damaged or not a reasonable image.
+ * Downloads and decrypts a portrait; returns a WebP blob, or null when the
+ * file is missing, damaged or not a reasonable image.
  */
-export async function loadPortraitUrl(portrait: { path: string; key: string }): Promise<string | null> {
+export async function loadPortrait(portrait: { path: string; key: string }): Promise<Blob | null> {
   try {
     const response = await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
     if (!response.ok) return null;
@@ -27,8 +27,14 @@ export async function loadPortraitUrl(portrait: { path: string; key: string }): 
     const bitmap = await createImageBitmap(blob);
     const fits = bitmap.width <= MAX_PORTRAIT_EDGE && bitmap.height <= MAX_PORTRAIT_EDGE;
     bitmap.close();
-    return fits ? URL.createObjectURL(blob) : null;
+    return fits ? blob : null;
   } catch {
     return null;
   }
+}
+
+/** The same as an object URL */
+export async function loadPortraitUrl(portrait: { path: string; key: string }): Promise<string | null> {
+  const blob = await loadPortrait(portrait);
+  return blob && URL.createObjectURL(blob);
 }

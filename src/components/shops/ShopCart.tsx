@@ -51,6 +51,9 @@ interface ShopCartProps {
   hasDocuments: boolean;
   /** DM roles: title of a paper on the shelf */
   titleOf: (paperId: string) => string | undefined;
+  onRead: (paperId: string) => void;
+  /** The paper that is being fetched to read */
+  reading: string | null;
 }
 
 // Few shops sell papers
@@ -303,7 +306,7 @@ export default function ShopCart(props: ShopCartProps) {
       </section>
 
       {papers.length > 0 && (
-        <ShopShelf papers={papers} price={(entry) => price(paperPrice(payload, entry, who))} titleOf={props.titleOf} chosen={chosenId} onChoose={trading && payload.open ? setPaper : null} dictionary={dictionary} />
+        <ShopShelf papers={papers} price={(entry) => price(paperPrice(payload, entry, who))} titleOf={props.titleOf} chosen={chosenId} onChoose={trading && payload.open ? setPaper : null} onRead={props.onRead} reading={props.reading} dictionary={dictionary} />
       )}
 
       {trading && payload.open && (

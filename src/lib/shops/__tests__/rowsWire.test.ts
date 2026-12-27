@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { bytesToBase64 } from '../../crypto/encoding';
 import { HYBRID_WRAPPED_BYTES } from '../../crypto/keyWrap';
 import { HYBRID_SIGNATURE_BYTES } from '../../crypto/signing';
-import { parseShopRowsBody, toShopRowsArgs } from '../rowsServer';
+import { parseShopPaperBody, parseShopRowsBody, toShopPaperArgs, toShopRowsArgs } from '../rowsServer';
 
 const id = (n: number) => `01900000-0000-7000-8000-00000000000${n}`;
 const row = (kind: string, n: number) => ({
@@ -82,5 +82,33 @@ describe('papers that change hands with the rows', () => {
       { papers: [{ ...paper, title: 'x' }] },
     ])
       expect(parseShopRowsBody({ ...body, ...bad }), JSON.stringify(Object.keys(bad))).toBeNull();
+  });
+});
+
+describe('what customers read of a paper', () => {
+  const copy = (n: number, more = {}) => ({ ...row('shop_paper', n), visibility: 'party', envelope: { ...ENVELOPE, revision: 1 }, ...more });
+  const known = (n: number) => ({ id: id(n), revision: n });
+  const body = { shop: known(1), document: known(2), text: known(3), rows: [copy(4), copy(5)] };
+
+  it('is taken with its picture and what it was made from', () => {
+    expect(parseShopPaperBody(body)).toEqual(body);
+    expect(parseShopPaperBody({ ...body, rows: [copy(4)] })?.rows).toHaveLength(1);
+    expect(toShopPaperArgs(id(8), parseShopPaperBody(body)!)).toMatchObject({ p_campaign_id: id(8), p_shop: known(1), p_document: known(2), p_text: known(3), p_rows: [{ id: id(4), kind: 'shop_paper' }, { id: id(5) }] });
+  });
+
+  it('is refused as another kind, for DM roles only, as a change, twice or with anything unknown', () => {
+    for (const bad of [
+      { rows: [] },
+      { rows: [copy(4), copy(5), copy(6)] },
+      { rows: [copy(4), copy(4)] },
+      { rows: [copy(4, { kind: 'shop' })] },
+      { rows: [copy(4, { visibility: 'gm' })] },
+      { rows: [copy(4, { envelope: ENVELOPE })] },
+      { shop: { id: id(1) } },
+      { document: { id: id(2), revision: 0 } },
+      { text: { ...known(3), title: 'x' } },
+      { more: 1 },
+    ])
+      expect(parseShopPaperBody({ ...body, ...bad }), JSON.stringify(bad).slice(0, 80)).toBeNull();
   });
 });

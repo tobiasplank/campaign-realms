@@ -56,7 +56,8 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
 import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
-import { hasShelfRoom, type PlunderRecord, type RepairRecord, type ShopCategory, type ShopEvent } from '../../lib/shops/shop';
+import type { ShelfReading } from '../../lib/shops/shelfCopies';
+import { hasShelfRoom, shelfPapers, type PlunderRecord, type RepairRecord, type ShopCategory, type ShopEvent } from '../../lib/shops/shop';
 import { PaperMovedError, deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 
@@ -65,6 +66,7 @@ const ShopEditor = later(() => import('./ShopEditor'), { spinner: true });
 // A shop is open as soon as the shops are loaded; the files come while they load
 const ShopCart = later(() => import('./ShopCart'), { spinner: true });
 const ShopDecisions = later(() => import('./ShopDecisions'));
+const ShopPaperReader = later(() => import('./ShopPaperReader'));
 
 interface ShopsAppProps {
   lang: Locale;
@@ -84,6 +86,9 @@ interface ShopsAppProps {
   distributeHref?: string | null;
   /** Null without the documents module: papers in shops wait until it is on again */
   documentsHref: string | null;
+  /** Quests a paper names */
+  questsHref: string | null;
+  campaignPublicId: string;
 }
 
 type Dictionary = TranslationDictionary;
@@ -259,6 +264,25 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
   }, [shops, query, graph]);
   const current = shops?.find((shop) => shop.id === selected) ?? null;
 
+  // Reading a paper without a seal, before anybody buys it
+  const nameById = useMemo(() => new Map((context?.characters ?? []).map(({ id, name }) => [id, name])), [context]);
+  const [reading, setReading] = useState<{ id: string; paper: ShelfReading | null } | null>(null);
+  const read = async (shop: OpenShop, paperId: string) => {
+    if (!keys) return;
+    setReading({ id: paperId, paper: null });
+    try {
+      const copies = await import('../../lib/shops/shelfCopies');
+      const own = isDm && shop.secret ? shelfPapers(shop.payload, shop.secret.payload).find((paper) => paper.id === paperId) : undefined;
+      const paper = own ? await copies.readFromDocument(props.campaignId, own, keys, identity) : await copies.readShelfCopy(props.campaignId, paperId, keys, identity);
+      if (!paper) showToast(t.papers.notReadable, 'warning');
+      setReading((current) => (current?.id !== paperId ? current : paper ? { id: paperId, paper } : null));
+    } catch (err) {
+      console.error('[shops] Opening a paper failed:', err instanceof Error ? err.name : 'unknown');
+      showToast(t.papers.readFailed, 'danger');
+      setReading((current) => (current?.id === paperId ? null : current));
+    }
+  };
+
   const select = (id: string | null) => {
     setSelected(id);
     const url = new URL(window.location.href);
@@ -279,6 +303,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         const { whereabouts } = await loadWhereabouts(props.campaignId, context.keys, identity);
         payload = { ...payload, show: 'place', audience: keptPlaceKey(placeKeys(graph, whereabouts, recipients), previous?.payload)(worldId) };
       }
+      if (draft.seals?.size) await (await import('../../lib/documents/shopPapers')).setSeals(props.campaignId, draft.seals, context.keys, identity);
       const id = await saveShop(
         { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility === 'place' ? 'selected' : draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, ...(draft.papers ? { papers: draft.papers } : {}), previous },
         recipients,
@@ -532,6 +557,8 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
               isDm={isDm}
               hasDocuments={hasDocuments}
               titleOf={(paperId) => titleOf(current, paperId)}
+              onRead={(paperId) => void read(current, paperId)}
+              reading={reading && !reading.paper ? reading.id : null}
             />
 
             {isDm && <ShopDecisions titleOf={(paperId) => titleOf(current, paperId)} shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
@@ -541,6 +568,25 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
           <p className="rounded-lg border border-line-subtle bg-surface p-6 text-sm text-fg-muted">{t.pickHint}</p>
         )}
       </section>
+      {reading?.paper && (
+        <ShopPaperReader
+          reading={reading.paper}
+          onClose={() => setReading(null)}
+          lang={props.lang}
+          dictionary={dictionary}
+          isDm={isDm}
+          campaignId={props.campaignId}
+          campaignPublicId={props.campaignPublicId}
+          keys={context.keys}
+          identity={identity}
+          records={props.records}
+          ownCharacterIds={props.ownRecords.map((record) => record.id)}
+          graph={graph}
+          codexHref={props.codexHref}
+          questsHref={props.questsHref}
+          characterNames={nameById}
+        />
+      )}
     </div>
   );
 }
