@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protocols/awareness';
 import * as Y from 'yjs';
-import { appendWhileLive, eventsOf, LiveBusyError, LiveUnavailableError } from '../planLive';
+import { presences } from '../../../src/lib/planning/livePresence';
+import { appendWhileLive, eventsOf, LiveBusyError, LiveUnavailableError, LiveUnsavedError } from '../planLive';
 import { deriveLiveKey, openLive, parseLivePacket, sealLive, type LivePacket } from '../../../src/lib/planning/live';
 import { seedDoc } from '../../../src/lib/planning/liveText';
 import type { PlanDoc } from '../../../src/lib/planning/doc';
@@ -17,18 +19,20 @@ type Editor = 'none' | 'sharing' | 'silent' | 'late';
 let stores = 0;
 const store = async () => {
   stores += 1;
+  return 4;
 };
 
 /**
  * A relay with one editor: `sharing` answers hello with its document, `silent` only shows its cursor.
  * `duringHello` runs while the assistant's first hello is under way: it listens by then and has not decided yet.
  */
-function relay(editor: Editor, options: { down?: boolean; duringHello?: () => Promise<void> } = {}) {
+function relay(editor: Editor, options: { down?: boolean; duringHello?: () => Promise<void>; editorSaved?: number; endAfterAnswer?: boolean; answer?: (packet: LivePacket) => number | null } = {}) {
   const sent: LivePacket[] = [];
   let hellos = 0;
   const editorDoc = new Y.Doc();
   seedDoc(editorDoc, initial);
   let push: (chunk: string) => void = () => undefined;
+  let end = () => undefined as void;
   const encoder = new TextEncoder();
   const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -36,6 +40,7 @@ function relay(editor: Editor, options: { down?: boolean; duringHello?: () => Pr
     if (!init?.method) {
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
+          end = () => controller.close();
           push = (chunk) => controller.enqueue(encoder.encode(chunk));
           push('retry: 3000\n\nevent: ready\ndata: {}\n\n');
         },
@@ -46,20 +51,31 @@ function relay(editor: Editor, options: { down?: boolean; duringHello?: () => Pr
     const packet = parseLivePacket(JSON.parse(String(init.body)));
     if (!packet) throw new Error('bad packet');
     sent.push(packet);
+    const status = options.answer ? options.answer(packet) : 200;
+    if (status !== null && status !== 200) return new Response('{}', { status });
     if (packet.type === 'hello' && sent.length === 1) await options.duringHello?.();
     const key = await deriveLiveKey(DM.key, CAMPAIGN, ENTRY);
     if (packet.type === 'hello' && editor !== 'none') {
       const bytes = await openLive(key, packet);
       hellos += 1;
+      if (options.editorSaved) {
+        const awareness = new Awareness(editorDoc);
+        awareness.setLocalState({ live: { session: '0123456789abcdef', seed: 2, saved: options.editorSaved } });
+        const told = await sealLive(key, ENTRY, 'awareness', '0123456789abcdef', DM.version, encodeAwarenessUpdate(awareness, [editorDoc.clientID]));
+        awareness.destroy();
+        push(`event: live\ndata: ${JSON.stringify({ ...told, from: '5feeb93f-0f87-483b-b26f-67fa5a0112d1' })}\n\n`);
+      }
       // `late` is a browser still waiting for its own text at the first hello
       const answer = editor === 'sharing' || (editor === 'late' && hellos > 1) ? await sealLive(key, ENTRY, 'sync', '0123456789abcdef', DM.version, Y.encodeStateAsUpdate(editorDoc, bytes ?? undefined)) : await sealLive(key, ENTRY, 'awareness', '0123456789abcdef', DM.version, new Uint8Array([0]));
       push(`event: live\ndata: ${JSON.stringify({ ...answer, from: '5feeb93f-0f87-483b-b26f-67fa5a0112d1' })}\n\n`);
     }
+    if (packet.type === 'hello' && options.endAfterAnswer) end();
     if (packet.type === 'update') Y.applyUpdate(editorDoc, (await openLive(key, packet)) ?? new Uint8Array());
+    if (status === null) throw new TypeError('fetch failed');
     return new Response('{"success":true}', { status: 200 });
   });
   vi.stubGlobal('fetch', fetchMock);
-  return { sent, editorDoc, push: (chunk: string) => push(chunk) };
+  return { sent, editorDoc, push: (chunk: string) => push(chunk), end: () => end() };
 }
 
 afterEach(() => {
@@ -94,7 +110,7 @@ describe('live writes into planning entries (D7)', () => {
 
   it('hands the addition to an open editor', async () => {
     const { sent, editorDoc } = relay('sharing');
-    expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, stored: initial, blocks, store, timing: FAST })).toBe('appended');
+    expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, revision: 3, stored: initial, blocks, store, timing: FAST })).toBe('appended');
     expect(sent.map((packet) => packet.type)).toEqual(['hello', 'update', 'bye']);
     const text = editorDoc.getXmlFragment('default').toString();
     expect(text.indexOf('Start text.')).toBeLessThan(text.indexOf('From the assistant.'));
@@ -102,15 +118,15 @@ describe('live writes into planning entries (D7)', () => {
 
   it('asks a browser that is still loading a second time and hands it the addition', async () => {
     const { sent, editorDoc } = relay('late');
-    expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, stored: initial, blocks, store, timing: FAST })).toBe('appended');
+    expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, revision: 3, stored: initial, blocks, store, timing: FAST })).toBe('appended');
     expect(sent.map((packet) => packet.type)).toEqual(['hello', 'hello', 'update', 'bye']);
     expect(editorDoc.getXmlFragment('default').toString()).toContain('From the assistant.');
   });
 
   it('stores alone when nobody edits the entry', async () => {
     const { sent } = relay('none');
-    expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, stored: initial, blocks, store, timing: FAST })).toBe('alone');
-    expect(sent.map((packet) => packet.type)).toEqual(['hello', 'bye']);
+    expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, revision: 3, stored: initial, blocks, store, timing: FAST })).toBe('alone');
+    expect(sent.map((packet) => packet.type)).toEqual(['hello', 'awareness', 'bye']);
     expect(stores).toBe(1);
   });
 
@@ -121,9 +137,10 @@ describe('live writes into planning entries (D7)', () => {
       browser = await joiner(relayed);
       await new Promise((resolve) => setTimeout(resolve, 20));
       stores += 1;
+      return 4;
     };
-    expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, stored: initial, blocks, store: storeWhileJoining, timing: FAST })).toBe('alone');
-    expect(relayed.sent.map((packet) => packet.type)).toEqual(['hello', 'sync', 'bye']);
+    expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, revision: 3, stored: initial, blocks, store: storeWhileJoining, timing: FAST })).toBe('alone');
+    expect(relayed.sent.map((packet) => packet.type)).toEqual(['hello', 'awareness', 'sync', 'awareness', 'bye']);
     await browser!.take();
     const text = browser!.doc.getXmlFragment('default').toString();
     expect(text.indexOf('Start text.')).toBeGreaterThan(-1);
@@ -134,8 +151,8 @@ describe('live writes into planning entries (D7)', () => {
     let early: Awaited<ReturnType<typeof joiner>> | null = null;
     // Tied to the assistant's own hello, not to who is faster: what comes before it listens is lost, as on the real relay
     const relayed: ReturnType<typeof relay> = relay('none', { duringHello: async () => void (early = await joiner(relayed)) });
-    expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, stored: initial, blocks, store, timing: FAST })).toBe('alone');
-    expect(relayed.sent.map((packet) => packet.type)).toEqual(['hello', 'sync', 'bye']);
+    expect(await appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, revision: 3, stored: initial, blocks, store, timing: FAST })).toBe('alone');
+    expect(relayed.sent.map((packet) => packet.type)).toEqual(['hello', 'awareness', 'sync', 'awareness', 'bye']);
     const browser = early!;
     // The browser gave up waiting and seeded the stored revision before the answer came
     seedDoc(browser.doc, initial);
@@ -147,9 +164,75 @@ describe('live writes into planning entries (D7)', () => {
 
   it('stops when an editor is there but shares no text, or the channel is down', async () => {
     relay('silent');
-    await expect(appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, stored: initial, blocks, store, timing: FAST })).rejects.toBeInstanceOf(LiveBusyError);
+    await expect(appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, revision: 3, stored: initial, blocks, store, timing: FAST })).rejects.toBeInstanceOf(LiveBusyError);
     expect(stores).toBe(0);
     relay('none', { down: true });
-    await expect(appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, stored: initial, blocks, store, timing: FAST })).rejects.toBeInstanceOf(LiveUnavailableError);
+    await expect(appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, revision: 3, stored: initial, blocks, store, timing: FAST })).rejects.toBeInstanceOf(LiveUnavailableError);
+  });
+
+  const append = (over: Partial<Parameters<typeof appendWhileLive>[0]> = {}) => appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, revision: 3, stored: initial, blocks, store, timing: FAST, ...over });
+  const heard = async (sent: LivePacket[]) => {
+    const key = await deriveLiveKey(DM.key, CAMPAIGN, ENTRY);
+    const awareness = new Awareness(new Y.Doc());
+    const told = [];
+    for (const packet of sent.filter((item) => item.type === 'awareness')) {
+      applyAwarenessUpdate(awareness, (await openLive(key, packet)) ?? new Uint8Array([0]), 'remote');
+      told.push(...presences(awareness).map(({ seed, saved }) => [seed, saved]));
+    }
+    awareness.destroy();
+    return told;
+  };
+
+  it('tells the editors the version it stored, so their next save is no conflict', async () => {
+    const { sent } = relay('sharing', { editorSaved: 3 });
+    expect(await append()).toBe('appended');
+    expect(sent.map((packet) => packet.type)).toEqual(['hello', 'awareness', 'update', 'awareness', 'bye']);
+    expect(await heard(sent)).toEqual([[2, 3], [2, 4]]);
+  });
+
+  it('does not vouch for editors whose text is older than the stored one', async () => {
+    const { sent } = relay('sharing', { editorSaved: 2 });
+    expect(await append()).toBe('appended');
+    expect(await heard(sent)).toEqual([[2, 2]]);
+  });
+
+  it('sends nothing when the editors stored a newer version or the channel ended', async () => {
+    const newer = relay('sharing', { editorSaved: 4 });
+    await expect(append()).rejects.toBeInstanceOf(LiveUnavailableError);
+    const ended: ReturnType<typeof relay> = relay('none', { duringHello: async () => ended.end() });
+    await expect(append()).rejects.toBeInstanceOf(LiveUnavailableError);
+    const answered = relay('sharing', { endAfterAnswer: true });
+    await expect(append()).rejects.toBeInstanceOf(LiveUnavailableError);
+    for (const { sent } of [newer, ended, answered]) expect(sent.map((packet) => packet.type)).toEqual(['hello', 'bye']);
+    expect(stores).toBe(0);
+  });
+
+  it('stores what an editor may have, also when the channel broke with it', async () => {
+    const lost: ReturnType<typeof relay> = relay('sharing', {
+      answer: (packet) => {
+        if (packet.type !== 'update') return 200;
+        lost.end();
+        return null;
+      },
+    });
+    expect(await append()).toBe('appended');
+    expect(lost.editorDoc.getXmlFragment('default').toString()).toContain('From the assistant.');
+    expect(stores).toBe(1);
+  });
+
+  it('stops without storing when the addition was refused', async () => {
+    relay('sharing', { answer: (packet) => (packet.type === 'update' ? 429 : 200) });
+    await expect(append()).rejects.toBeInstanceOf(LiveUnavailableError);
+    expect(stores).toBe(0);
+  });
+
+  it('says so when the editors have the addition but the store failed', async () => {
+    const failing = vi.fn(async () => Promise.reject(new Error('down')));
+    relay('sharing');
+    await expect(append({ store: failing })).rejects.toBeInstanceOf(LiveUnsavedError);
+    expect(failing).toHaveBeenCalledWith(true);
+    relay('none');
+    await expect(append({ store: failing })).rejects.toThrow('down');
+    expect(failing).toHaveBeenLastCalledWith(false);
   });
 });

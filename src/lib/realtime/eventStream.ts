@@ -8,18 +8,23 @@
  * What waits is only known when the server stops taking chunks for a
  * connection that is full; scripts/stream-pressure.mjs sees to that.
  */
-import { countStreams, trackStream, type StreamKind } from './openStreams';
+import { closeOldestStream, countStreams, trackStream, type StreamKind } from './openStreams';
 
 const HEARTBEAT_MS = 25_000;
+/** How long the last words of a stream may take to reach its reader */
+const GOODBYE_MS = 5_000;
 
 /**
  * `waiting`: bytes that may wait for the reader. `streams`: open streams of
- * one account, enough for many tabs on several devices.
+ * one account, enough for many tabs on several devices. `full`: what happens
+ * to one more. Pages that know the event `replaced` don't come back by
+ * themselves, so the oldest stream, often one nobody reads any more, makes room.
  */
-export const STREAM_LIMITS: Record<StreamKind, { waiting: number; streams: number }> = {
-  signals: { waiting: 64 * 1024, streams: 100 },
+export const STREAM_LIMITS: Record<StreamKind, { waiting: number; streams: number; full: 'refuse' | 'replace' }> = {
+  // The page asks again later (client.ts)
+  signals: { waiting: 64 * 1024, streams: 100, full: 'refuse' },
   // Four of the largest packets (LIVE_LIMITS)
-  live: { waiting: 2_500_000, streams: 16 },
+  live: { waiting: 2_500_000, streams: 16, full: 'replace' },
 };
 
 export interface EventStream {
@@ -44,10 +49,13 @@ interface Options {
 /** The reader is gone or too slow. Astro logs stream errors with the address unless they are marked as known */
 const behind = () => Object.assign(new Error('The reader fell behind.'), { [Symbol.for('astro.streamErrorLogged')]: true });
 
-/** Null when the account has too many streams of this kind open */
+/** Null when the account has too many streams of this kind open and none makes room */
 export function openEventStream({ userId, kind, signal, retryMs, start, stillAllowed }: Options): Response | null {
   const limits = STREAM_LIMITS[kind];
-  if (countStreams(userId, kind) >= limits.streams) return null;
+  if (countStreams(userId, kind) >= limits.streams) {
+    if (limits.full === 'refuse') return null;
+    closeOldestStream(userId, kind);
+  }
 
   const encoder = new TextEncoder();
   let teardown = () => {};
@@ -59,13 +67,17 @@ export function openEventStream({ userId, kind, signal, retryMs, start, stillAll
         let stop: (() => void) | null = null;
         const room = () => controller.desiredSize ?? 0;
 
-        const end = () => {
+        const end = (reason?: 'replaced') => {
           if (closed) return;
           teardown();
           // Closing would keep everything that waits until somebody reads it
-          if (room() < limits.waiting) controller.error(behind());
-          else controller.close();
+          if (room() < limits.waiting) return controller.error(behind());
+          controller.enqueue(encoder.encode(reason ? `event: ${reason}\ndata: {}\n\n` : ': end\n\n'));
+          controller.close();
+          // Does nothing to a stream that was read to its end; otherwise the reader is gone, and its connection goes too
+          setTimeout(() => controller.error(behind()), GOODBYE_MS).unref();
         };
+        const onAbort = () => end();
         const write = (text: string) => {
           if (closed) return;
           const chunk = encoder.encode(text);
@@ -89,13 +101,13 @@ export function openEventStream({ userId, kind, signal, retryMs, start, stillAll
           closed = true;
           forget();
           clearInterval(heartbeat);
-          signal.removeEventListener('abort', end);
+          signal.removeEventListener('abort', onAbort);
           stop?.();
         };
-        signal.addEventListener('abort', end, { once: true });
+        signal.addEventListener('abort', onAbort, { once: true });
 
         write(`retry: ${retryMs}\n\n`);
-        stop = start({ send: (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`), end });
+        stop = start({ send: (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`), end: onAbort });
         // Ended while it started: the sources were not known yet
         if (closed) stop();
         else if (signal.aborted) end();

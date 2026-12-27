@@ -1,5 +1,4 @@
 {
-  "parts": { "encounters": "none" },
-  "summary": "End a turn through one function that the fight and a map can share",
-  "reason": "Nothing changes for members until maps show the fight"
+  "parts": { "encounters": "patch" },
+  "summary": "Ask whether hidden rolls are on at the moment a round of a pursuit ends, not when the page was opened"
 }

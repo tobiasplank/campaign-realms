@@ -101,7 +101,7 @@ export function useFightState(props: EncounterRunProps) {
   /** Players see hidden opponents only as unknown, or with their creature type (G7, phase 8) */
   const state = useMemo(() => (isDm ? full : playerView(full, (type) => (type ? t.unknownKinds[type] : t.unknownCreature))), [full, isDm, t]);
   const next = nextTurn(full);
-  const { busy, setBusy, mayAct, course, send } = useFightSend(props);
+  const { busy, setBusy, mayAct, course, send, endTurn } = useFightSend(props);
   const [mods, setMods] = useState<Record<string, number>>({});
 
   const mine = (item: Combatant) => !!item.characterId && loaded.authority.owners.get(item.characterId) === userId;
@@ -161,7 +161,7 @@ export function useFightState(props: EncounterRunProps) {
   /** This browser can read and seal what only DM roles see */
   const hasDmKey = holdsDmKey(keys);
 
-  return { ...props, whole, course, hasDmKey, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, mayAct, send, lobby, chasing, ownInFight, nameOf, you, say, myTurn, mayEnd };
+  return { ...props, whole, course, hasDmKey, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, mayAct, send, endTurn, lobby, chasing, ownInFight, nameOf, you, say, myTurn, mayEnd };
 }
 
 /** The running fight and how to send to it */
