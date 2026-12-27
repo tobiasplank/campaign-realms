@@ -382,6 +382,7 @@ export const texts: typeof english = {
       failed: "Der Charakter konnte nicht umgewandelt werden.",
       damaged: "Ein Teil des Charakters lässt sich nicht lesen. Er kann deshalb nicht umgewandelt werden.",
       rekeyFirst: "Der Charakter muss erst neu verschlüsselt werden. Öffne dazu einmal seinen Bogen.",
+      openSheet: "Bogen öffnen",
       blocked: "Gerade nicht möglich",
       blockers: {
         fight_running: "{character} ist am laufenden Kampf „{fight}“ beteiligt.",

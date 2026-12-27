@@ -13,7 +13,7 @@ import { fighterBuild } from '../../rules/srd521/__tests__/fixtures';
 import { parseCharacterStory } from '../../rules/srd521/parse';
 import { ownerContext } from '../client';
 import { convertToNpc, fetchNpcBlockers } from '../convertToNpc';
-import { npcBlockerTexts, resolveText, type NpcBlocker } from '../npcBlockers';
+import { needsSheet, npcBlockerTexts, resolveText, type NpcBlocker } from '../npcBlockers';
 import type { CharacterRecord } from '../wire';
 
 const CHARACTER = '0193a1b2-0000-7000-8000-00000000c0de';
@@ -147,5 +147,11 @@ describe('what stands in the way', () => {
     expect(resolveText([paused, { reason: 'trade', refId: OTHER }], t)).toBe(t.finish.two);
     expect(resolveText([paused, paused, paused], t)).toBe(t.finish.other);
     expect(resolveText([paused, { reason: 'request', refId: null }], t)).toBe(t.settle);
+  });
+
+  it('offers the own sheet only for what opening it settles', () => {
+    expect(needsSheet([{ reason: 'fight_paused', refId: FIGHT }, { reason: 'trade', refId: OTHER }, { reason: 'fight_unsure', refId: FIGHT }])).toBe(false);
+    expect(needsSheet([{ reason: 'fight_paused', refId: FIGHT }, { reason: 'fight_result', refId: OTHER }])).toBe(true);
+    expect(needsSheet([{ reason: 'request', refId: null }])).toBe(true);
   });
 });
