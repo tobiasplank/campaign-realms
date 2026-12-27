@@ -9,7 +9,7 @@ import { fetchContentOutline } from '../../campaignContent/client';
 import { loadMaps } from '../marksStore';
 import { fetchFogGroups, fetchViewList, fetchViews } from './client';
 import { openView } from './seal';
-import { isFogConflict, isFogged, isNoRoom, loadGroupFogs, pictureOf, storeFogs, viewOf, type FogAccess, type FoggedMap, type GroupFog } from './store';
+import { isFogConflict, isFogged, isNoRoom, loadGroupFogs, newestMap, pictureOf, storeFogs, viewOf, type FogAccess, type FoggedMap, type GroupFog } from './store';
 import { parseMapView, viewJson, type MapViewPayload } from './view';
 
 const VIEW: CampaignContentKind = 'map_view';
@@ -50,55 +50,92 @@ async function outdated({ campaignId }: FogAccess, map: FoggedMap, fogs: readonl
 export interface RefreshMemory {
   /** State of a map that was in line, by its id */
   checked: Map<string, string>;
-  /** When there was no room for the new pictures of a view: making them anew at every signal would only cost time */
+  /** Until when a view waits because there was no room for its new pictures: making them anew at every signal would only cost time */
   roomless: Map<string, number>;
 }
 export const newMemory = (): RefreshMemory => ({ checked: new Map(), roomless: new Map() });
 const ROOM_AGAIN_MS = 600_000;
 
-/** One map; answers what failed. `now` in milliseconds. */
-async function refreshMap(access: FogAccess, map: FoggedMap, views: readonly string[], { checked, roomless }: RefreshMemory, now: number): Promise<unknown[]> {
+interface Behind {
+  map: FoggedMap;
+  group: GroupFog;
+}
+
+/** Tells players of one map what it says now, with the pictures there are; answers whose pictures are old, and what failed */
+async function tellMap(access: FogAccess, first: FoggedMap, views: readonly string[], { checked }: RefreshMemory): Promise<{ behind: Behind[]; failures: unknown[] }> {
+  let map = first;
   for (let tries = 1; ; tries += 1) {
     const shown = new Map((await fetchViewList(access.campaignId)).map(({ id, revision }) => [id, revision]));
     const state = [map.map.handle.revision, ...views.map((view) => `${view} ${shown.get(view) ?? 0}`).sort()].join();
-    if (checked.get(map.id) === state) return [];
+    if (checked.get(map.id) === state) return { behind: [], failures: [] };
     const old = await outdated(access, map, (await loadGroupFogs(access, map)).fogs, shown);
     if (old.length === 0) {
       checked.set(map.id, state);
-      return [];
+      return { behind: [], failures: [] };
     }
-    const failures: unknown[] = [];
+    const [behind, failures]: [Behind[], unknown[]] = [[], []];
     // One by one: a hidden place leaves the other groups even when one fails
     for (const { group, told } of old) {
-      const { view, fog: { wanted } } = group;
       try {
-        let before = group;
-        // What the map says first, with the pictures there are: a hidden place must not wait for new ones
-        if (told) [before] = await storeFogs(access, map, [{ group: group.group, before, wanted, told: true, still: true }]);
-        const again = roomless.get(view);
-        if (before.fog.picture === pictureOf(map.map.payload) || (again !== undefined && now < again)) continue;
-        await storeFogs(access, map, [{ group: group.group, before, wanted, told: true }]);
-        roomless.delete(view);
+        const [now] = told ? await storeFogs(access, map, [{ group: group.group, before: group, wanted: group.fog.wanted, told: true, still: true }]) : [group];
+        if (now.fog.picture !== pictureOf(map.map.payload)) behind.push({ map, group: now });
       } catch (err) {
-        if (isNoRoom(err)) roomless.set(view, now + ROOM_AGAIN_MS);
         failures.push(err);
       }
     }
-    if (!failures.some(isFogConflict) || tries >= TRIES_MAX) return failures;
+    if (!failures.some(isFogConflict) || tries >= TRIES_MAX) return { behind, failures };
+    // Another browser was faster, perhaps with another map: never again with the old one
+    const newest = await newestMap(access, map);
+    if (!newest) return { behind: [], failures: [] };
+    map = newest;
   }
 }
 
-/** Every map and every group on its own; what failed is thrown at the end */
-export async function refreshViews(access: FogAccess, memory: RefreshMemory, now: number): Promise<void> {
+async function tellAll(access: FogAccess, memory: RefreshMemory): Promise<{ behind: Behind[]; failures: unknown[] }> {
   const { campaignId, keys, identity } = access;
-  if (!(await fetchContentOutline(campaignId)).some(({ kind }) => kind === VIEW)) return;
   const groups = await fetchFogGroups(campaignId);
-  if (groups.length === 0) return;
-  const failures: unknown[] = [];
+  const all: { behind: Behind[]; failures: unknown[] } = { behind: [], failures: [] };
+  if (groups.length === 0) return all;
   for (const map of (await loadMaps(campaignId, keys, identity)).maps) {
     const views = groups.filter((group) => group.map === map.id).map(({ view }) => view);
     if (views.length === 0 || !isFogged(map)) continue;
-    failures.push(...(await refreshMap(access, map, views, memory, now).catch((err: unknown) => [err])));
+    const { behind, failures } = await tellMap(access, map, views, memory).catch((err: unknown) => ({ behind: [], failures: [err] }));
+    all.behind.push(...behind);
+    all.failures.push(...failures);
   }
-  if (failures.length > 0) throw new AggregateError(failures, 'maps with fog');
+  return all;
+}
+
+/**
+ * What the maps say first, for every group of every map; then the pictures of
+ * one group after the other, and before each of them again what the maps say
+ * by then. So a place hidden meanwhile never waits for more than one group.
+ * What failed is thrown at the end. `now` in milliseconds.
+ */
+export async function refreshViews(access: FogAccess, memory: RefreshMemory, now: number): Promise<void> {
+  if (!(await fetchContentOutline(access.campaignId)).some(({ kind }) => kind === VIEW)) return;
+  const { roomless } = memory;
+  const unmade: unknown[] = [];
+  const tries = new Map<string, number>();
+  for (;;) {
+    const { behind, failures } = await tellAll(access, memory);
+    const next = behind.find(({ group: { view } }) => (tries.get(view) ?? 0) < TRIES_MAX && now >= (roomless.get(view) ?? -Infinity));
+    if (!next) {
+      failures.push(...unmade);
+      if (failures.length > 0) throw new AggregateError(failures, 'maps with fog');
+      return;
+    }
+    const { map, group } = next;
+    const tried = (tries.get(group.view) ?? 0) + 1;
+    try {
+      await storeFogs(access, map, [{ group: group.group, before: group, wanted: group.fog.wanted, told: true }]);
+      roomless.delete(group.view);
+      tries.set(group.view, TRIES_MAX);
+    } catch (err) {
+      const again = isFogConflict(err) && tried < TRIES_MAX;
+      tries.set(group.view, again ? tried : TRIES_MAX);
+      if (isNoRoom(err)) roomless.set(group.view, now + ROOM_AGAIN_MS);
+      if (!again) unmade.push(err);
+    }
+  }
 }

@@ -26,6 +26,10 @@ const server = vi.hoisted(() => ({
   loads: [] as string[],
   members: [] as string[],
   maps: [] as unknown[],
+  /** The map as the server has it now */
+  newest: null as { id: string; map: { payload: unknown; handle: unknown } } | null,
+  /** Happens while the next pictures are made */
+  during: [] as (() => Promise<void>)[],
   revisions: 0,
   next: 1000,
   refuse: null as Error | null,
@@ -56,7 +60,12 @@ vi.mock('../../upload', async (original) => ({
 }));
 vi.mock('../makeBeside', async () => {
   const [{ makeFiles }, { codec }] = [await import('../make'), await import('./pixels')];
-  return { makeFilesBeside: (input: MakeInput) => makeFiles(input, codec) };
+  return {
+    makeFilesBeside: async (input: MakeInput) => {
+      await server.during.shift()?.();
+      return makeFiles(input, codec);
+    },
+  };
 });
 vi.mock('../client', async (original) => {
   const actual = await original<typeof import('../client')>();
@@ -104,7 +113,8 @@ vi.mock('../../../campaignContent/client', async (original) => {
     ...(await original<object>()),
     fetchContentOutline: async () => [...server.heads.keys()].map((view) => ({ id: view, kind: 'map_view' })),
     fetchCampaignContent: async () => [...server.heads].map(([view, head]) => ({ id: view, ...head })),
-    openCampaignContent: async (_: unknown, record: Head & { id: string }) => ({ ok: true, value: { payload: record.payload }, handle: handleOf(record.id, record) }),
+    requestNewestContent: async () => (server.newest ? [{ id: server.newest.id, kind: 'map', open: server.newest.map }] : []),
+    openCampaignContent: async (_: unknown, record: Head & { id: string; open?: { payload: unknown; handle: unknown } }) => record.open ? { ok: true, value: { kind: 'map', payload: record.open.payload }, handle: record.open.handle } : ({ ok: true, value: { payload: record.payload }, handle: handleOf(record.id, record) }),
     saveCampaignContent: save,
     sealCampaignContent: async (_: unknown, input: unknown) => ({ body: input, handle: {} }),
     deleteCampaignContent: async (_: string, view: string) => void server.heads.delete(view),
@@ -138,6 +148,7 @@ async function foggedMap(more: Partial<MapPayload> = {}, revision = 1) {
   const payload = { v: 1, title: 'Smugglers’ cellar', folder: '', placeId: null, picture: { ...size, key: key(1), files }, grid: null, cell: null, north: 0, links: [], places, fog: { key: key(5), sheet: id(75), shift, look: 'clouds' }, ...more };
   const open = { id: id(70), map: { payload, handle: { id: id(70), visibility: 'gm', revision }, rekeyRequired: false } } as unknown as Parameters<typeof liftFog>[1];
   if (!isFogged(open)) throw new Error('no fog');
+  server.newest = open;
   return open;
 }
 type Map = Awaited<ReturnType<typeof foggedMap>>;
@@ -360,6 +371,67 @@ describe('views in line with their map', () => {
     await refreshViews(access, newMemory(), 0);
     expect((await asPlayer(view))?.payload.title).toBe('Old cellar');
     expect((await loadGroupFogs(access, map)).fogs[0].wanted).toEqual(fog.wanted);
+  });
+});
+
+describe('a map that changes while pictures are made', () => {
+  beforeEach(() => {
+    for (const map of [server.files, server.heads, server.fogs, server.views]) map.clear();
+    Object.assign(server, { takenBack: [], saved: [], loads: [], members: [], refuse: null, room: Infinity, stuck: [], during: [] });
+  });
+  const all = withShape(coveredMask(size), { kind: 'all' }, true);
+  const seenPlaces = async (view: string) => (await asPlayer(view))?.payload.places.map((place) => place.id);
+  /** The map gets a new picture; `change` is what else is new */
+  async function anew(more: Partial<MapPayload>, revision: number) {
+    const { payload } = (await foggedMap()).map;
+    return foggedMap({ picture: { ...payload.picture, files: renamed(payload.picture.files) }, ...more }, revision);
+  }
+
+  it('hides a place from every group before the next pictures', async () => {
+    const [one, two] = [await storeAll(await foggedMap(), 'p:x', all), await storeAll(await foggedMap(), 'p:y', all)];
+    server.maps = [await anew({}, 2)];
+    let between: unknown;
+    server.during = [
+      async () => void (server.maps = [await anew({ places: [places[0]] }, 3)]),
+      async () => void (between = await Promise.all([one, two].map(({ view }) => seenPlaces(view)))),
+    ];
+    await refreshViews(access, newMemory(), 0);
+    // The first group's pictures came with the places of then, and the second lost the place before its own were made
+    expect(between).toEqual([[id(1)], [id(1)]]);
+    const [map] = server.maps as Map[];
+    expect((await loadGroupFogs(access, map)).fogs.map(({ behind }) => behind)).toEqual([false, false]);
+  });
+
+  it('never brings back a place that another browser took away meanwhile', async () => {
+    const { view } = await storeAll(await foggedMap(), 'p:x', all);
+    server.maps = [await anew({}, 2)];
+    server.during = [
+      async () => {
+        // The other browser has the new map, and tells players before this one is done
+        const map = await anew({ places: [places[0]] }, 3);
+        const [before] = (await loadGroupFogs(access, map)).fogs;
+        await storeFogs(access, map, [{ group: 'p:x', before, wanted: before.fog.wanted, told: true, still: true }]);
+      },
+    ];
+    const told: unknown[] = [];
+    server.during.push(async () => void told.push(await seenPlaces(view)));
+    // This page hears of the change late: its list of maps stays the old one
+    await refreshViews(access, newMemory(), 0);
+    expect(told).toEqual([[id(1)]]);
+    expect(await seenPlaces(view)).toEqual([id(1)]);
+  });
+
+  it('gives a stroke the places of now, and starts over for another picture', async () => {
+    const map = await foggedMap();
+    server.during = [async () => void (await foggedMap({ places: [places[0]] }, 2))];
+    const [fog] = await storeFogs(access, map, [{ group: 'p:x', before: null, wanted: all }]);
+    expect(await seenPlaces(fog.view)).toEqual([id(1)]);
+    const files = server.views.get(fog.view)?.files;
+    server.during = [async () => void (await anew({}, 3))];
+    const failure: unknown = await storeFogs(access, map, [{ group: 'p:x', before: fog, wanted: withShape(all, box(600, 100, 700, 200), false) }]).catch((err: unknown) => err);
+    expect(isFogConflict(failure)).toBe(true);
+    expect(server.views.get(fog.view)?.files).toEqual(files);
+    expect(server.takenBack.length).toBeGreaterThan(0);
   });
 });
 
