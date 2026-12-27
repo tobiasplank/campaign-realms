@@ -4,12 +4,12 @@
  * step (plan 20261220, phase 8). The file is compressed and encrypted in the
  * browser before it is uploaded. Removing can be undone while its toast shows.
  * The old file is deleted once the character is stored without it and the
- * toast has left without "Undo" (`ReplacedPictures`).
+ * toast has left without "Undo", or the page was left (`ReplacedPictures`).
  */
 import { useRef, useState } from 'react';
 import { CHARACTER_AVATAR_PRESET, compressImageToWebP } from '../../../lib/images/compressor';
 import { deletePortrait, uploadPortrait, CharacterApiError } from '../../../lib/characters/client';
-import type { ReplacedPictures } from '../../../lib/characters/replacedPictures';
+import { removedPicture, unstoredPictures, type ReplacedPictures } from '../../../lib/characters/replacedPictures';
 import { showUndoToast } from '../../../lib/ui/toast';
 import type { CharacterDraft } from './types';
 
@@ -18,9 +18,7 @@ interface Texts {
   portraitRemoved: string;
 }
 
-const deleteNow = (path: string) => void deletePortrait(path);
-/** Nothing stored names the portraits of a wizard that stores none */
-const UNSTORED: ReplacedPictures = { replaced: (path, held) => (held ? undefined : deleteNow(path)), release: deleteNow, keep: () => undefined, stored: () => undefined };
+const UNSTORED = unstoredPictures((path) => void deletePortrait(path));
 
 export function usePortraitUpload(data: CharacterDraft, update: (patch: Partial<CharacterDraft>) => void, texts: Texts, pictures: ReplacedPictures = UNSTORED) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -55,19 +53,15 @@ export function usePortraitUpload(data: CharacterDraft, update: (patch: Partial<
     setCropping(false);
     update({ portrait: null, art });
     if (!previous) return;
-    pictures.replaced(previous.path, true);
-    let undone = false;
+    const removed = removedPicture(pictures, previous.path, window);
     showUndoToast(
       texts.portraitRemoved,
       () => {
-        undone = true;
-        pictures.keep(previous.path);
+        if (!removed.undo()) throw new Error('The portrait is deleted already');
         update({ portrait: previous, art: previousArt });
       },
       'success',
-      () => {
-        if (!undone) pictures.release(previous.path);
-      },
+      removed.settle,
     );
   };
 

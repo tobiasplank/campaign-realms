@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { replacedPictures } from '../replacedPictures';
+import { removedPicture, replacedPictures, unstoredPictures } from '../replacedPictures';
 
 function setUp() {
   const removed: string[] = [];
@@ -55,5 +55,59 @@ describe('replacedPictures', () => {
     pictures.replaced('b');
     pictures.stored('c');
     expect(removed).toEqual(['a', 'b']);
+  });
+});
+
+describe('removedPicture', () => {
+  const leave = (page: EventTarget) => page.dispatchEvent(new Event('pagehide'));
+
+  it('deletes the file when the page is left while the removal can still be undone', () => {
+    const { removed, pictures } = setUp();
+    const page = new EventTarget();
+    const picture = removedPicture(pictures, 'a', page);
+    pictures.stored(null);
+    expect(removed).toEqual([]);
+    leave(page);
+    expect(removed).toEqual(['a']);
+    // The browser's back button may show the page and its toast again
+    expect(picture.undo()).toBe(false);
+    picture.settle();
+    expect(removed).toEqual(['a']);
+  });
+
+  it('keeps the file of a page left before the card was stored without it', () => {
+    const { removed, pictures } = setUp();
+    const page = new EventTarget();
+    const picture = removedPicture(pictures, 'a', page);
+    leave(page);
+    expect(removed).toEqual([]);
+    expect(picture.undo()).toBe(true);
+  });
+
+  it('leaves an undone removal alone', () => {
+    const { removed, pictures } = setUp();
+    const page = new EventTarget();
+    const picture = removedPicture(pictures, 'a', page);
+    pictures.stored(null);
+    expect(picture.undo()).toBe(true);
+    pictures.stored('a');
+    leave(page);
+    expect(removed).toEqual([]);
+  });
+
+  it('works the same for a wizard that stores no card', () => {
+    const removed: string[] = [];
+    const pictures = unstoredPictures((path) => removed.push(path));
+    const page = new EventTarget();
+    const undone = removedPicture(pictures, 'a', page);
+    expect(undone.undo()).toBe(true);
+    leave(page);
+    expect(removed).toEqual([]);
+    const gone = removedPicture(pictures, 'b', page);
+    leave(page);
+    expect(gone.undo()).toBe(false);
+    gone.settle();
+    pictures.replaced('c');
+    expect(removed).toEqual(['b', 'c']);
   });
 });
