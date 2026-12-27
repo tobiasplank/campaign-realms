@@ -31,8 +31,7 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import StatBlock, { formatChallengeRating } from '../StatBlock';
-import { useCommonerBuild } from './commonerBuild';
-import { createEmptyBuild } from '../../../lib/rules/srd521/index';
+import type { CommonerBuild, useCommonerBuild } from './commonerBuild';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from './CreatureFields';
 import { ItemBasicsFields, itemBaseOptions, itemProblem, ItemPropertiesFields, SpellBasicsFields, SpellMechanicsFields, spellProblem } from './SpellItemFields';
 import {
@@ -60,7 +59,7 @@ import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyF
 import type { GiftChoices } from './GrantEditor';
 import GrantEditor from './LateGrantEditor';
 import { blankDraft, draftData, isStashedDraftData, textOf, withData, type ContentDraft } from './draft';
-import { clearEditTarget, getEditTarget, setEditTarget, stashDraft, takeStashedDraft, type StashedDraft } from './handoff';
+import { clearEditTarget, dropStashedDraft, getEditTarget, readStashedDraft, setEditTarget, stashDraft, type StashedDraft } from './handoff';
 import { statBlockChoices } from './statBlockRefs';
 import type { SrdName } from '../../../lib/srd/load';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -71,7 +70,10 @@ import '../../../i18n/parts/identity';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/library';
 import type { TranslationDictionary } from '../../../i18n/en';
+import { codeFile, CodeFileError } from '../../../lib/ui/codeFile';
 import { formatMessage } from '../../../lib/ui/format';
+import { reloadPage } from '../../../lib/ui/unsavedText';
+import { whenIdle } from '../../../lib/ui/whenIdle';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { activeCoins, coinKey, defaultCurrencyBook, type CurrencyBook } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
@@ -83,7 +85,7 @@ import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { localize, parseContentRef, type ContentKind } from '../../../lib/srd/content';
 import type { ContentDataByKind, CommonerGmData, CommonerProfileData } from '../../../lib/srd/schema';
 import type { CampaignContentVisibility } from '../../../types/database.types';
-import { saveCampaignContent, type ContentHandle } from '../../../lib/campaignContent/client';
+import { ContentRequestError, saveCampaignContent, type ContentHandle } from '../../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
 import { loadCampaignLibrary, saveWithRetry, updateRulesetManifest, type CampaignLibrary } from '../../../lib/campaignContent/library';
 import { SOURCE_KINDS, SOURCE_TEXT_MAX, type EntryPayload } from '../../../lib/campaignContent/payload';
@@ -110,7 +112,8 @@ import {
   type StatBlockNames,
   type WizardKind,
 } from '../../../lib/campaignContent/drafts';
-import { CONTENT_NAME_MAX, contentNameTarget, storeHandoff, takeContentDetails, takeHandoff, type ContentDetails } from '../../../lib/ui/handoff';
+import { startingUnlock, startsHidden, withChoices } from '../../../lib/campaignContent/newAddress';
+import { CONTENT_NAME_MAX, contentNameTarget, contentTemplateTarget, storeHandoff, takeContentDetails, takeHandoff, takePageHandoff, type ContentDetails } from '../../../lib/ui/handoff';
 import { parseContentData, problemFields } from '../../../lib/srd/schema';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
@@ -147,7 +150,12 @@ interface Stored {
   ai?: AiStage;
 }
 
+/** Everything but commoners: no class levels */
+const useNoBuild = (): CommonerBuild | null => null;
+
 interface Session {
+  /** Commoners only: their class levels, loaded with the rules of the character wizard */
+  useBuild?: typeof useCommonerBuild;
   kind: WizardKind;
   lang: string;
   keys: CampaignKeys;
@@ -189,7 +197,7 @@ function withTemplate(draft: ContentDraft, kind: WizardKind, template: SrdTempla
 const hasVariant = (library: CampaignLibrary, kind: ContentKind, slug: string | null): boolean =>
   slug !== null && Object.hasOwn(library.ruleset.manifest.overrides, srdKey(kind, slug));
 
-type LoadState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'missing' } | { kind: 'not-found' } | { kind: 'ready'; session: Session };
+type LoadState = { kind: 'loading' } | { kind: 'failed'; reload: boolean } | { kind: 'missing' } | { kind: 'not-found' } | { kind: 'ready'; session: Session };
 
 /**
  * Opens the campaign and, when editing, the content named by the content
@@ -198,16 +206,20 @@ type LoadState = { kind: 'loading' } | { kind: 'failed' } | { kind: 'missing' } 
  */
 async function openSession(props: ContentWizardProps, identity: Identity): Promise<LoadState> {
   const params = new URLSearchParams(window.location.search);
-  const stash = params.get('resume') === '1' ? takeStashedDraft(props.campaignId, (value): value is ContentDraft => isStashedDraftData(value, props.lang)) : null;
+  const stash = params.get('resume') === '1' ? readStashedDraft(props.campaignId, (value): value is ContentDraft => isStashedDraftData(value, props.lang)) : null;
   if (stash?.contentId) setEditTarget({ campaignId: props.campaignId, contentId: stash.contentId });
   const state = await openStored(props, identity);
+  if (state.kind === 'ready' && state.session.kind === 'commoner') state.session.useBuild = (await codeFile(() => import('./commonerBuild'))).useCommonerBuild;
+  // Only what opens uses up the draft and its marks: after a failure both are there for the next try
+  if (state.kind !== 'ready') return state;
+  if (stash) dropStashedDraft();
   if (params.has('resume') || params.has('created')) {
     const clean = new URL(window.location.href);
     clean.searchParams.delete('resume');
     clean.searchParams.delete('created');
     window.history.replaceState(null, '', clean.pathname + clean.search);
   }
-  if (!stash || state.kind !== 'ready') return state;
+  if (!stash) return state;
   const { session } = state;
   const names = statBlockChoices(props.srd, props.srdLanguages, session.library, session.lang).names;
   const created = session.library.entries.find((entry) => entry.id === params.get('created') && entry.kind === 'item');
@@ -254,7 +266,7 @@ async function openStored(props: ContentWizardProps, identity: Identity): Promis
       }
     }
     if (props.prefill?.description) initial = { ...initial, description: props.prefill.description };
-    if (props.prefill?.secret) initial = { ...initial, visibility: 'gm' };
+    if (props.prefill?.secret || startsHidden(window.location.search)) initial = { ...initial, visibility: 'gm' };
     return { kind: 'ready', session: { kind, lang: props.lang, keys, library, itemConditions, currencyBook, stored: null, initial } };
   }
 
@@ -389,7 +401,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     };
   const setCreature = setForm('creature');
   const setCommoner = setForm('commoner');
-  const commonerBuild = useCommonerBuild({ data, setBuild: (build) => setCommoner({ build }), library, lang, dictionary });
+  const [useBuild] = useState<typeof useCommonerBuild | typeof useNoBuild>(() => session.useBuild ?? useNoBuild);
+  const commonerBuild = useBuild({ data, setBuild: (build) => setCommoner({ build }), library, lang, dictionary });
   const [requestedStep, setRequestedStep] = useState<{ key: string; nonce: number } | null>(() =>
     session.resumeStep ? { key: session.resumeStep, nonce: Date.now() } : null,
   );
@@ -427,9 +440,27 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const unlockRule = storedId ? library.ruleset.manifest.characterOptions[storedId] : undefined;
   const isVariant = isNew ? variantKey !== null : parseContentRef(session.stored?.lineageId)?.source === 'srd';
   const unlockable = isCharacterOptionKind(kind) && !isVariant;
-  const [rule, setRule] = useState<CharacterOptionRule | null>(() => unlockRule ?? (isNew && kind !== 'item' ? { scope: 'all' } : null));
+  const [rule, setRule] = useState<CharacterOptionRule | null>(() => unlockRule ?? (isNew ? startingUnlock(window.location.search, kind === 'item' || props.prefill?.secret ? null : { scope: 'all' }) : null));
   const targets = useUnlockTargets(props.campaignId, keys, identity, lang, dictionary.characters.card.unnamed);
   const unlockForAll = unlockable && rule?.scope === 'all';
+
+  // Loading the page again never opens the entry for more people, also on older steps of the tab's history
+  const hidden = data.visibility === 'gm';
+  useEffect(() => {
+    if (!isNew) return;
+    const remember = () => {
+      const { pathname, search, hash, href } = window.location;
+      const next = withChoices(href, hidden, unlockable ? rule : undefined);
+      if (next !== pathname + search + hash) window.history.replaceState(window.history.state, '', next);
+    };
+    remember();
+    window.addEventListener('popstate', remember);
+    return () => window.removeEventListener('popstate', remember);
+  }, [isNew, hidden, unlockable, rule]);
+
+  // A later step of these kinds edits effects: their editor is there before the step opens
+  const withEffects = isCharacterOptionKind(kind) && kind !== 'spell' && kind !== 'item' && kind !== 'language';
+  useEffect(() => (withEffects ? whenIdle(() => GrantEditor.preload()) : undefined), [withEffects]);
 
   const required = (field: string) => formatMessage(t.required, { field });
   const nameProblem = (draft: ContentDraft) => (draft.name.trim() ? null : required(t.fields.name));
@@ -745,14 +776,14 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
                   variant="secondary"
                   icon="plus"
                   onClick={() => {
-                    update({ template: null, commoner: { ...data.commoner, statBlock: null, build: createEmptyBuild() } });
+                    update({ template: null, commoner: { ...data.commoner, statBlock: null, build: commonerBuild?.empty() ?? null } });
                     setRequestedStep({ key: 'commoner-class', nonce: Date.now() });
                   }}
                 >
                   {t.commoner.useClassLevels}
                 </Button>
               )}
-              {commonerBuild.status}
+              {commonerBuild?.status}
             </section>
             {!data.commoner.build && (
             <>
@@ -788,7 +819,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           undefined,
           t.commoner.statBlockIntro,
         ),
-        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : data.commoner.build ? commonerBuild.steps : undefined,
+        children: statBlock ? statBlockSteps(statBlock, setStatBlock, 'statBlock-', false) : data.commoner.build ? commonerBuild?.steps : undefined,
       },
     );
   }
@@ -991,7 +1022,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       setDone(true);
     } catch (err) {
       console.error('[content] Saving failed:', err);
-      setNotice({ tone: 'danger', message: t.saveFailed });
+      // The server says why it refused; without its words it was the connection
+      setNotice({ tone: 'danger', message: (err instanceof ContentRequestError && err.message) || t.saveFailed });
       setSubmitting(false);
     }
   };
@@ -1001,7 +1033,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   // -------------------------------------------------------------------------
 
   const previewForm = kind === 'creature' ? data.creature : kind === 'commoner' ? data.commoner.statBlock : null;
-  const aside = kind === 'commoner' && commonerBuild.aside ? commonerBuild.aside : previewForm ? (
+  const aside = commonerBuild?.aside ? commonerBuild.aside : previewForm ? (
     data.name.trim() ? (
       <StatBlock name={{ [lang]: data.name.trim() }} data={creatureToMonster(previewForm, lang)} locale={lang} dictionary={dictionary} />
     ) : (
@@ -1043,6 +1075,7 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
   const dictionary = getTranslations(props.lang);
   const t = dictionary.contentWizard;
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -1050,13 +1083,18 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
       .then((next) => active && setState(next))
       .catch((err) => {
         console.error('[content] Opening the wizard failed:', err);
-        if (active) setState({ kind: 'failed' });
+        if (active) setState({ kind: 'failed', reload: err instanceof CodeFileError });
       });
     return () => {
       active = false;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the page props never change; the identity is fixed once unlocked
-  }, [identity]);
+  }, [identity, attempt]);
+
+  const retry = () => {
+    setState({ kind: 'loading' });
+    setAttempt((count) => count + 1);
+  };
 
   if (state.kind === 'loading') {
     return (
@@ -1067,10 +1105,15 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
     );
   }
   if (state.kind !== 'ready') {
-    const message = state.kind === 'missing' ? t.editMissing : state.kind === 'not-found' ? t.notFound : t.loadFailed;
+    const message = state.kind === 'missing' ? t.editMissing : state.kind === 'not-found' ? t.notFound : state.reload ? dictionary.ui.partFailed : t.loadFailed;
     return (
       <div className="space-y-3">
         <Alert tone={state.kind === 'failed' ? 'danger' : 'info'}>{message}</Alert>
+        {state.kind === 'failed' && (
+          <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={state.reload ? reloadPage : retry}>
+            {state.reload ? dictionary.ui.reload : dictionary.srdEntry.retry}
+          </Button>
+        )}
         <a href={props.cancelHref} className="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
           <Icon name="arrow-left" />
           {dictionary.contentManager.heading}
@@ -1083,12 +1126,13 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
 
 function ContentWizard(props: ContentWizardProps) {
   const dictionary = getTranslations(props.lang);
-  // Taken once: the handoff is read and removed on first use
+  // Taken once: the handoff is read and removed on first use; the template stays with this page for a reload
   const [withPrefill] = useState<ContentWizardProps>(() => {
     const kind = props.mode.type === 'new' ? props.kind : null;
     const prefillName = kind ? takeHandoff(contentNameTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
     const prefill = kind ? takeContentDetails(props.campaignId, kind) : {};
-    return { ...props, ...(prefillName ? { prefillName } : {}), ...(Object.keys(prefill).length > 0 ? { prefill } : {}) };
+    const template = kind ? takePageHandoff(contentTemplateTarget(props.campaignId, kind), CONTENT_NAME_MAX) : null;
+    return { ...props, ...(template && props.mode.type === 'new' ? { mode: { ...props.mode, template } } : {}), ...(prefillName ? { prefillName } : {}), ...(Object.keys(prefill).length > 0 ? { prefill } : {}) };
   });
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>

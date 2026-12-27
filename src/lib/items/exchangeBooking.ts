@@ -10,7 +10,7 @@ import type { Identity } from '../crypto/identity';
 import { uuidV7 } from '../crypto/campaignContent';
 import { countingId, holderKey } from '../campaign/inventory';
 import type { CampaignKeys } from '../campaign/keys';
-import { countingChanges, fetchInventory, openInventory, recordInventoryChanges, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
+import { countingChanges, fetchInventory, openInventory, recordInventoryChanges, sendOnTop, type ChangeDraft, type OpenedEntry } from '../campaign/inventoryStore';
 import { blockedBy, holderState, type TextBoardInput } from './textBoard';
 
 type BookingState = Omit<TextBoardInput, 'notes' | 'entries'>;
@@ -45,10 +45,18 @@ export async function bookExchanges(campaignId: string, keys: CampaignKeys, iden
     const response = await fetchInventory(campaignId, characters, parties);
     return { response, entries: (await openInventory(campaignId, response, { kind: 'dm', keys })).entries };
   };
-  const before = await load();
-  const { write, missed } = sortDrafts(state, before.entries, drafts);
-  if (write.length === 0) return missed;
-  await recordInventoryChanges(campaignId, keys, identity, before.response, write, uuidV7());
+  let missed: MissedChange[] = [];
+  let write: ChangeDraft[] = [];
+  // Null when nothing is left to write
+  const check = async () => {
+    const { response, entries } = await load();
+    ({ write, missed } = sortDrafts(state, entries, drafts));
+    return write.length > 0 ? response : null;
+  };
+  const before = await check();
+  if (!before) return missed;
+  // A party storage that changed in between is read and checked once more
+  if (!(await sendOnTop(before, (response) => recordInventoryChanges(campaignId, keys, identity, response, write, uuidV7()), check))) return missed;
   const { entries } = await load();
   return [...missed, ...write.filter((draft) => holderState({ ...state, entries }, holderKey(draft)).skipped.has(countingId(draft))).map((draft) => ({ draft, why: 'gone' as const }))];
 }

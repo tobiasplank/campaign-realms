@@ -3,6 +3,7 @@
  * fix plan documentation/20261223_audit_2a_fixplan.md, S9): combatants,
  * attacks, turns, effects to book, pauses and who may do what.
  */
+import type { Complication, Hurdle, Way } from './complicationEvents';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
 import type { Camp, EncounterSide, Slide } from './prepared';
@@ -173,6 +174,38 @@ export interface RunRecord {
   sprint: SprintCost | null;
   push: { total: number; dc: number; success: boolean } | null;
   strain: { total: number; dc: number; failed: boolean } | null;
+  /** Where it began */
+  from: number;
+  past: PastRecord[];
+  /** Feet lost at what stood in the way */
+  lost: number;
+}
+
+/** How a run got past something in its way */
+export interface PastRecord {
+  hurdle: Hurdle;
+  way: Way;
+  total: number;
+  success: boolean;
+  /** Damage of a failure */
+  harm?: number;
+}
+
+/** An own way past, one per combatant and round */
+export interface TrackIdea {
+  seq: number;
+  pid: string;
+  text: string;
+  /** Null while a DM role hasn't said */
+  answer: Way | 'free' | 'no' | null;
+}
+
+/** What stands in the way of a round; without an entry the way is free */
+export interface ComplicationState {
+  round: number;
+  die: number | null;
+  entry: Complication | null;
+  ideas: TrackIdea[];
 }
 
 export interface TrackPursuit {
@@ -193,6 +226,11 @@ export interface TrackState {
   surroundings: Surroundings | null;
   /** The closing step of the round, while it runs (phase 5) */
   closing: ClosingState | null;
+  complication: ComplicationState | null;
+  /** Entries of the default tables that already came */
+  used: string[];
+  /** What quarries threw behind them; `at`: where */
+  thrown: { seq: number; by: string; round: number; at: number }[];
 }
 
 /** A quarry out of sight and its attempt to get away */
@@ -205,11 +243,16 @@ export interface SlipTry extends SightEntry {
 
 /** After everyone's turn: who could be out of sight? */
 export interface ClosingState {
+  /** Event that began it; a second pursuit may end the same round again */
+  seq: number;
   round: number;
+  /** The die for what gets in the way of the next round; when it is `hidden` only DM roles have it, once one of their browsers has rolled */
+  die?: number;
+  hidden?: true;
   tries: SlipTry[];
 }
 
-/** How a pursuit ended for someone; `round` of the pursuit when its run ended, null as fate while it still ran */
+/** How a pursuit ended for someone; `round` of the encounter when its run ended (reports stored before 2026-12-26 count from the start of the pursuit), null as fate while it still ran */
 export interface ChaseEnd {
   pid: string;
   side: 'quarry' | 'pursuer';
@@ -229,9 +272,12 @@ export type ChaseMark = { seq: number } & (
   | { kind: 'slip'; pid: string; mode: AttackMode; total: number }
   | { kind: 'seen'; pid: string }
   /** `fights`: quarries that fought on, so nothing is said about their flight */
-  | { kind: 'end'; rounds: number; runners: ChaseEnd[]; fights?: string[] }
+  /** `rounds`: how long it took; `round`: the round of the encounter it ended in, missing in reports stored before 2026-12-26 */
+  | { kind: 'end'; rounds: number; round?: number; runners: ChaseEnd[]; fights?: string[] }
   /** Came back into the fight later: its end no longer says how it came out of the fight */
   | { kind: 'back'; pid: string }
+  | { kind: 'complication'; round: number; entry: Complication }
+  | { kind: 'obstruct'; pid: string }
 );
 
 /** A Grapple or a Shove (plan 20261221/05, phase 4) */
@@ -316,6 +362,8 @@ export interface AttackRecord {
   ranged?: true;
   /** One more target of the attack before it, in the same action (S3) */
   more?: true;
+  /** The run past the attacker it answers */
+  run?: number;
   /** A DM role changed a decided result (S3): what it was before the first correction */
   original?: { outcome: AttackOutcome; applied: number };
   /** Its author took the action back (S1) */
@@ -412,6 +460,9 @@ export type PcEffect = (
   attack?: true;
 };
 
+/** The same for a character alone, however often it joined the fight */
+export type OwnEffect = PcEffect extends infer E ? (E extends unknown ? Omit<E, 'pid'> : never) : never;
+
 /** A change to an NPC's hit points or conditions a DM role's browser books into the NPC's play state */
 export type NpcEffect =
   | HpEffect
@@ -471,6 +522,8 @@ export interface EncounterState {
   notes: string | null;
   /** DM roles only: the prepared pursuit */
   planned: PlannedPursuit | null;
+  /** DM roles only: the kind of place the fight happens at */
+  ground: Surroundings | null;
   /** Lobby text for everyone (phase E3) */
   brief: { description?: string; place?: string; difficulty?: Difficulty } | null;
   /** Presentation for everyone (phase E3) */
@@ -539,4 +592,4 @@ export interface Authority extends Roles {
   pauses?: readonly EncounterPause[];
 }
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, ground: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });

@@ -1,0 +1,5 @@
+{
+  "parts": { "streams": "minor", "logs": "minor", "encounters": "patch", "assistant": "patch", "dashboard": "patch", "design-system": "patch" },
+  "summary": "Say \"you\" in the lines of a running fight, the campaign log and the news of the dashboard where only the reader's own character takes part",
+  "note": "20261227-say-you"
+}

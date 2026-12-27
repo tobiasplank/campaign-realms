@@ -67,6 +67,10 @@ interface WizardProps<TData> {
   search?: WizardSearchLabels;
   /** Above every step's content, e.g. a checklist button on narrow screens */
   contentTop?: ReactNode;
+  /** What a step answers when `contentTop` itself says why: brought into view there (`data-open-choice`), not said a second time */
+  contentTopSays?: string | null;
+  /** Nothing the person does here lets them go on (`contentTop` says why): no next step, no submitting */
+  stopped?: boolean;
   /** Submitting found an invalid step: the caller may point at the open field (the wizard already opened the step) */
   onIncomplete?: () => void;
 }
@@ -93,6 +97,8 @@ export default function Wizard<TData>({
   saveAnytime = false,
   search,
   contentTop,
+  contentTopSays,
+  stopped = false,
   onIncomplete,
 }: WizardProps<TData>) {
   const wizard = useWizard(steps, data);
@@ -123,18 +129,29 @@ export default function Wizard<TData>({
 
   const rootRef = useRef<HTMLElement>(null);
   const messageRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   // A new step starts at its top, even when it was opened from the footer.
+  // Where the list of steps stands above it (phones, narrow columns), at its
+  // own content, or every step would begin with that list.
+  const shownKey = useRef(wizard.currentKey);
   useEffect(() => {
-    const root = rootRef.current;
-    if (root && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
+    const [root, content] = [rootRef.current, contentRef.current];
+    if (!root || !content) return;
+    const changed = shownKey.current !== wizard.currentKey;
+    shownKey.current = wizard.currentKey;
+    const stacked = content.getBoundingClientRect().left - root.getBoundingClientRect().left < 8;
+    if (changed && stacked) {
+      content.scrollIntoView({ block: 'start' });
+      // The keyboard goes along, or the next Tab would lead back into the list; the title is read out
+      if (!content.contains(document.activeElement)) (content.querySelector<HTMLElement>('[data-step-title]') ?? content).focus({ preventScroll: true });
+    } else if (root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
   }, [wizard.currentKey]);
 
   // Validation errors and notices sit above the step content; bring them
   // into view when they are triggered from the footer buttons.
   // A validation error jumps to the first open field of the step and flashes
   // it (feedback 3.4); without such a field the message comes into view.
-  const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!wizard.error && !notice) return;
     const frame = requestAnimationFrame(() =>
@@ -145,7 +162,7 @@ export default function Wizard<TData>({
       }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [wizard.error, notice]);
+  }, [wizard.error, wizard.refusals, notice]);
 
   const update = (patch: Partial<TData>) => {
     wizard.clearError();
@@ -198,7 +215,7 @@ export default function Wizard<TData>({
           footerNote={navFooterNote}
         />
 
-        <div ref={contentRef} className="realm-wizard__content">
+        <div ref={contentRef} tabIndex={-1} className="realm-wizard__content scroll-mt-20">
           <div ref={messageRef} className="scroll-mt-24" aria-live="polite">
             {notice && (
               <Alert tone={notice.tone} className="mb-5">
@@ -212,7 +229,7 @@ export default function Wizard<TData>({
                 )}
               </Alert>
             )}
-            {wizard.error && (
+            {wizard.error && wizard.error !== contentTopSays && (
               <Alert tone="danger" className="mb-5">
                 {wizard.error}
               </Alert>
@@ -251,15 +268,15 @@ export default function Wizard<TData>({
         </div>
 
         {!step.hideFooterActions && !isFooterStep && (
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="ml-auto flex flex-wrap justify-end gap-2">
             {!wizard.isLast && (
-              <Button variant={saveAnytime ? 'secondary' : 'primary'} onClick={wizard.next} disabled={isSubmitting}>
+              <Button variant={saveAnytime ? 'secondary' : 'primary'} onClick={wizard.next} disabled={isSubmitting || stopped}>
                 <span>{labels.next}</span>
                 <Icon name="arrow-right" />
               </Button>
             )}
             {(wizard.isLast || saveAnytime) && (
-              <Button variant="primary" busy={isSubmitting} onClick={handleSubmit}>
+              <Button variant="primary" busy={isSubmitting} disabled={stopped} onClick={handleSubmit}>
                 {isSubmitting ? submittingLabel : submitLabel}
               </Button>
             )}

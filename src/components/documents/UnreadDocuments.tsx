@@ -18,7 +18,7 @@ export default function UnreadDocuments({ campaignId, own }: { campaignId: strin
     fetchContentOutline(campaignId, 'document').then(
       (outline) => {
         const open = unreadIds(outline, new Set([...own, ...parseSeen(window.localStorage.getItem(seenKey(campaignId)))])).length;
-        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { id: 'ribbon-documents', open } }));
+        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'documents', open } }));
       },
       (err: unknown) => console.error('[documents] Counting the unread documents failed:', err instanceof Error ? err.name : 'unknown'),
     );

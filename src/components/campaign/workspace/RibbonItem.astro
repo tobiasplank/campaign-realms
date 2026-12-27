@@ -1,18 +1,21 @@
 ---
 /**
- * RibbonItem: entry in the collapsible campaign ribbon. Collapsed, only the
- * icon is shown (with the label as tooltip); expanded, icon and label.
- * Every entry is a link to a campaign area.
+ * RibbonItem: entry of the campaign menu, a link to a campaign area. The
+ * sidebar and the phone's tiles show icon and label, the collapsed sidebar and
+ * the phone's bar only the icon (with the label as tooltip).
  */
 import Icon from '../../base/Icon.astro';
+import type { RibbonArea } from '../../../lib/campaign/modules';
 import type { IconName } from '../../../lib/icons/registry.generated';
 import '../../../styles/campaign.css';
 
 interface Props {
+  area: RibbonArea;
   icon: IconName;
+  /** Full name, for the tooltip and screen readers */
   label: string;
-  id?: string;
-  tone?: 'default' | 'gold';
+  /** Shorter name on the entry itself */
+  shortLabel?: string;
   href: string;
   /** Number of open items; hidden at 0 */
   badge?: number;
@@ -27,15 +30,14 @@ interface Props {
   badgeTemplate?: string;
 }
 
-const { icon, label, id, tone = 'default', href, badge = 0, badgeLabel, current = false, badgeTemplate } = Astro.props;
+const { area, icon, label, shortLabel = label, href, badge = 0, badgeLabel, current = false, badgeTemplate } = Astro.props;
 const title = badge > 0 && badgeLabel ? `${label} (${badgeLabel})` : label;
-const classes = ['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'gold' }];
 ---
 
 <a
   href={href}
-  id={id}
-  class:list={classes}
+  class="realm-ribbon__item"
+  data-ribbon-area={area}
   title={title}
   aria-label={title}
   aria-current={current ? 'page' : undefined}
@@ -44,7 +46,7 @@ const classes = ['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'g
   data-badge-template={badgeTemplate}
 >
   <Icon name={icon} size="1.25rem" />
-  <span class="realm-ribbon__label">{label}</span>
+  <span class="realm-ribbon__label">{shortLabel}</span>
   {badge > 0 && <span class="realm-ribbon__badge" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>}
 </a>
 
@@ -56,25 +58,27 @@ const classes = ['realm-ribbon__item', { 'realm-ribbon__item--gold': tone === 'g
    * browser can count (unread documents) comes as `open`.
    */
   window.addEventListener('realm:ribbon-badge', (event) => {
-    const { id, settled = 0, open } = (event as CustomEvent<{ id: string; settled?: number; open?: number }>).detail ?? {};
-    const item = id ? document.getElementById(id) : null;
-    if (!item?.dataset.badgeTemplate) return;
-    const count = open ?? Math.max(0, Number(item.dataset.badgeCount ?? 0) - settled);
-    const label = item.dataset.ribbonLabel ?? '';
-    const title = count > 0 ? `${label} (${item.dataset.badgeTemplate.replace('{count}', String(count))})` : label;
-    item.title = title;
-    item.setAttribute('aria-label', title);
-    let badge = item.querySelector<HTMLElement>('.realm-ribbon__badge');
-    if (count === 0) {
-      badge?.remove();
-      return;
+    const { area, settled = 0, open } = (event as CustomEvent<{ area: string; settled?: number; open?: number }>).detail ?? {};
+    // The area stands in the groups and in the phone's bar
+    for (const item of document.querySelectorAll<HTMLElement>('[data-ribbon-area][data-badge-template]')) {
+      if (item.dataset.ribbonArea !== area) continue;
+      const count = open ?? Math.max(0, Number(item.dataset.badgeCount ?? 0) - settled);
+      const label = item.dataset.ribbonLabel ?? '';
+      const title = count > 0 ? `${label} (${(item.dataset.badgeTemplate ?? '').replace('{count}', String(count))})` : label;
+      item.title = title;
+      item.setAttribute('aria-label', title);
+      let badge = item.querySelector<HTMLElement>('.realm-ribbon__badge');
+      if (count === 0) {
+        badge?.remove();
+        continue;
+      }
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'realm-ribbon__badge';
+        badge.setAttribute('aria-hidden', 'true');
+        item.append(badge);
+      }
+      badge.textContent = count > 99 ? '99+' : String(count);
     }
-    if (!badge) {
-      badge = document.createElement('span');
-      badge.className = 'realm-ribbon__badge';
-      badge.setAttribute('aria-hidden', 'true');
-      item.append(badge);
-    }
-    badge.textContent = count > 99 ? '99+' : String(count);
   });
 </script>

@@ -10,7 +10,8 @@
  *       ENDED_SHOWN_HOURS) and its events, for the end screen (plan G7).
  *       Always with the list of paused encounters (`paused`) and the pauses
  *       of the encounter whose events are sent (`pauses`; plan 20261221/02,
- *       phase 4)
+ *       phase 4). For DM roles with the latest distribution of the loot of
+ *       the ended one (`loot`; null while nothing was handed out)
  *       ?encounter=<id>  that ended or paused encounter instead, with the
  *                        events still stored (fight reports written
  *                        afterwards, S1b; hit points of a paused fight)
@@ -30,6 +31,8 @@
  *       { action: 'pause', encounterId }           DM roles: pause it
  *       { action: 'resume', encounterId }          DM roles: go on with a paused one
  *       { action: 'end', encounterId }             DM roles: end a running or paused one
+ *       { action: 'discard', encounterId }         DM roles: removes the encounter they just started, when its first events failed;
+ *                                                  refused once another member has sent something to it
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
  *       { action: 'confirm', encounterId, characterId, seq }  the owner: the stored play state contains the ended fight
  *       { action: 'handover', encounterId, characterId, requestId, keyVersion, iv, ciphertext }
@@ -43,10 +46,11 @@ import { base64ByteLength, base64ToBytea } from '../../../../lib/characters/wire
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
+import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { parseEncounterSettings } from '../../../../lib/encounters/settings';
 import { allPages } from '../../../../lib/api/paging';
 import { isInt, isObject, isUuid, objectWith } from '../../../../lib/validate';
-import type { BookingState, EncounterEnvelope, EndedEncounter, PausedEncounter, PauseWire, RunningEncounter, UnbookedEncounter } from '../../../../lib/encounters/client';
+import type { BookingState, EncounterEnvelope, EndedEncounter, LootHandedOut, PausedEncounter, PauseWire, RunningEncounter, UnbookedEncounter } from '../../../../lib/encounters/client';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -72,6 +76,9 @@ const UNCONFIRMED_MAX = 100;
 const SEQ_MAX = 1_000_000;
 /** Size limit of a sealed play request (character_play_requests) */
 const REQUEST_BYTES_MAX = 16_384;
+
+/** How long a start may take until its encounter can't be discarded any more */
+const DISCARD_MINUTES = 10;
 
 /** How long the end screen of the last encounter stays available */
 const ENDED_SHOWN_HOURS = 12;
@@ -164,21 +171,26 @@ export const GET: APIRoute = async (context) => {
   if ((known === null) !== (knownAfter === null)) return contentError('invalidRequest', 400, locale);
   if (known !== null && knownAfter !== null && (!UUID.test(known) || !/^\d{1,7}$/.test(knownAfter) || !isInt(Number(knownAfter), 0, SEQ_MAX))) return contentError('invalidRequest', 400, locale);
 
-  const [{ data: encounter, error }, { data: pausedRows, error: pausedError }, { data: members, error: membersError }, { data: characters, error: charactersError }, { data: unbookedRows, error: unbookedError }] = await Promise.all([
-    supabase.from('campaign_encounters').select('id, started_at, started_by').eq('campaign_id', campaignId).eq('status', 'running').maybeSingle(),
-    supabase.from('campaign_encounters').select('id, started_at, paused_at').eq('campaign_id', campaignId).eq('status', 'paused').order('paused_at', { ascending: false }),
+  // A fight that pauses, goes on or ends meanwhile has to stand in one of the lists, otherwise the owner's browser takes
+  // it for gone: running and paused ones are one query, and the ended ones are read after it
+  const fights = async () => {
+    const open = await supabase.from('campaign_encounters').select('id, status, started_at, started_by, paused_at').eq('campaign_id', campaignId).in('status', ['running', 'paused']).order('paused_at', { ascending: false });
+    return [open, await supabase.rpc('unbooked_encounters', { p_campaign_id: campaignId })] as const;
+  };
+  const [[{ data: open, error }, { data: unbookedRows, error: unbookedError }], { data: members, error: membersError }, { data: characters, error: charactersError }] = await Promise.all([
+    fights(),
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
     supabase.from('characters').select('id, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc'),
-    supabase.rpc('unbooked_encounters', { p_campaign_id: campaignId }),
   ]);
-  const failed = error ?? pausedError ?? membersError ?? charactersError ?? unbookedError;
+  const failed = error ?? membersError ?? charactersError ?? unbookedError;
   if (failed) {
     console.error('[encounters] Loading failed:', failed.code);
     return contentError('loadFailed', 500, locale);
   }
   if (!members || members.length === 0) return contentError('notFound', 404, locale);
 
-  const paused: PausedEncounter[] = (pausedRows ?? []).flatMap((row) => (row.paused_at ? [{ id: row.id, startedAt: row.started_at, pausedAt: row.paused_at }] : []));
+  const encounter = open?.find((row) => row.status === 'running');
+  const paused: PausedEncounter[] = (open ?? []).flatMap((row) => (row.status === 'paused' && row.paused_at ? [{ id: row.id, startedAt: row.started_at, pausedAt: row.paused_at }] : []));
   const unbooked: UnbookedEncounter[] = (unbookedRows ?? []).map((row) => ({ id: row.encounter_id, characterId: row.character_id, startedAt: row.started_at, endedAt: row.ended_at, lastSeq: row.last_seq }));
   const wantedPaused = wanted !== null && paused.some((item) => item.id === wanted);
 
@@ -192,6 +204,17 @@ export const GET: APIRoute = async (context) => {
       return contentError('loadFailed', 500, locale);
     }
     if (last?.ended_at) ended = { id: last.id, startedAt: last.started_at, startedBy: last.started_by, endedAt: last.ended_at };
+  }
+
+  // RLS shows the row to DM roles only
+  let loot: LootHandedOut | null = null;
+  if (ended) {
+    const { data: handed, error: lootError } = await supabase.from('campaign_encounter_loot').select('distribution_id, distributed_at').eq('encounter_id', ended.id).maybeSingle();
+    if (lootError) {
+      console.error('[encounters] Loading the distribution failed:', lootError.code);
+      return contentError('loadFailed', 500, locale);
+    }
+    if (handed) loot = { distributionId: handed.distribution_id, at: handed.distributed_at };
   }
 
   let events: EncounterEnvelope[] = [];
@@ -224,6 +247,7 @@ export const GET: APIRoute = async (context) => {
     success: true,
     encounter: running,
     ended,
+    loot,
     paused,
     unbooked,
     pauses,
@@ -240,7 +264,7 @@ export const GET: APIRoute = async (context) => {
 export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
-  const { supabase, locale, campaignId } = request;
+  const { supabase, locale, campaignId, userId } = request;
   const body = objectWith(await readJsonOrNull(context.request, SEALED_BODY_BYTES), ['action', 'encounterId', 'scope', 'keyVersion', 'iv', 'ciphertext', 'characterIds', 'characterId', 'seq', 'requestId']);
   if (!body) return contentError('invalidRequest', 400, locale);
 
@@ -260,6 +284,42 @@ export const POST: APIRoute = async (context) => {
   if (body.action === 'end' || body.action === 'pause' || body.action === 'resume') {
     const { error } = await supabase.rpc(`${body.action}_encounter` as const, { p_encounter_id: encounterId });
     if (error) return contentWriteError(error, locale);
+    return json({ success: true });
+  }
+
+  // Not ended and deleted: ending would make the clean-up remove an older fight in favour of this one
+  if (body.action === 'discard') {
+    const { data: member } = await supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle();
+    if (!isCampaignDm(toCampaignRole(member?.role))) return contentError('forbidden', 403, locale);
+    // Users have no right to delete running encounters; the checks here decide
+    const admin = createSupabaseServiceClient();
+    if (!admin) return contentError('saveFailed', 500, locale);
+    // Whatever someone else has played stays, also when a browser asks by mistake
+    const [{ data: others, error: othersError }, { data: entries, error: entriesError }] = await Promise.all([
+      admin.from('campaign_encounter_events').select('id').eq('encounter_id', encounterId).or(`author_id.is.null,author_id.neq.${userId}`).limit(1),
+      // Read before the encounter goes: afterwards its log entries no longer name it
+      admin.from('campaign_logs').select('id').eq('campaign_id', campaignId).eq('encounter_id', encounterId).eq('event', 'encounter.started'),
+    ]);
+    const checkError = othersError ?? entriesError;
+    if (checkError) return contentWriteError(checkError, locale);
+    if (!others || !entries) return contentError('saveFailed', 500, locale);
+    if (others.length > 0) return contentError('revisionConflict', 409, locale);
+    const { data: removed, error } = await admin
+      .from('campaign_encounters')
+      .delete()
+      .eq('id', encounterId)
+      .eq('campaign_id', campaignId)
+      .eq('status', 'running')
+      .eq('started_by', userId)
+      .gte('started_at', new Date(Date.now() - DISCARD_MINUTES * 60_000).toISOString())
+      .select('id');
+    if (error) return contentWriteError(error, locale);
+    if (removed.length === 0) return contentError('encounterNotRunning', 409, locale);
+    // A start that failed is no event of the campaign; the encounter is gone even if this entry stays
+    if (entries.length > 0) {
+      const { error: logError } = await admin.from('campaign_logs').delete().in('id', entries.map((entry) => entry.id));
+      if (logError) console.error('[encounters] Removing the log entry of a failed start failed:', logError.code);
+    }
     return json({ success: true });
   }
 

@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Store the report of a fight reliably"
+}

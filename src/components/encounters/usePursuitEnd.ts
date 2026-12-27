@@ -3,42 +3,48 @@
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
  * 5, house rule): only the first end counts, so a second window learns that
  * it came too late and never ends the encounter over the other's decision.
+ * An end whose answer got lost still counts once it is read, and what was to
+ * follow follows then.
  * Every fight has this hook, so its text stands with those of the fights: the
  * texts of the pursuits load only with a pursuit.
  */
 import { useEffect, useState } from 'react';
 import '../../i18n/parts/encounters';
-import { appendEvents, encounterErrorText } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, encounterErrorTone } from '../../lib/encounters/client';
 import type { ChaseOffEvent } from '../../lib/encounters/events';
+import { sentEndResult, type AfterPursuit, type SentEnd } from '../../lib/encounters/pursuitSent';
 import { showToast } from '../../lib/ui/toast';
 import type { fightActions } from './fightActions';
 import type { FightState } from './useFight';
 
-/** What follows once the end counts: the encounter ends, with or without the way to the distribution */
-type After = 'end' | 'loot';
-
-export function usePursuitEnd({ dictionary, campaignId, keys, loaded, full, setBusy, onChanged, t }: FightState, end: ReturnType<typeof fightActions>['end']) {
-  const [sent, setSent] = useState<{ seq: number; after: After | null } | null>(null);
+export function usePursuitEnd({ dictionary, campaignId, userId, keys, loaded, full, mayAct, setBusy, onChanged, t }: FightState, end: ReturnType<typeof fightActions>['end']) {
+  const [sent, setSent] = useState<{ from: number; ends: readonly SentEnd[] } | null>(null);
   const read = loaded.events.at(-1)?.seq ?? 0;
 
   useEffect(() => {
-    if (!sent || read < sent.seq) return;
+    if (!sent) return;
+    const result = sentEndResult(sent.ends, sent.from, loaded.events, full, userId);
+    if (result === 'waiting') return;
     setSent(null);
-    if (!full.chaseMarks.some((mark) => mark.kind === 'end' && mark.seq === sent.seq)) showToast(dictionary.encounters.run.pursuitOver);
-    else if (sent.after) void end(sent.after === 'loot');
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- asked once, when the sent event was read
+    if (result === 'late') {
+      // An end that never arrived is no news once somebody else ends the pursuit
+      if (sent.ends.at(-1)?.seq !== null) showToast(dictionary.encounters.run.pursuitOver);
+    } else if (result.after) void end(result.after === 'loot');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- asked when an end was sent and when events were read
   }, [sent, read]);
 
   /** Resolves to whether the end was stored */
-  return async (event: ChaseOffEvent, after: After | null = null): Promise<boolean> => {
+  return async (event: ChaseOffEvent, after: AfterPursuit | null = null): Promise<boolean> => {
+    if (!mayAct()) return false;
+    const remember = (seq: number | null) => setSent((earlier) => ({ from: earlier?.from ?? read, ends: [...(earlier?.ends ?? []), { event, after, seq }] }));
     setBusy('chaseoff');
     try {
-      const seq = await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event }]);
-      setSent({ seq, after });
+      remember(await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event }]));
       return true;
     } catch (err) {
       console.error('[encounters] Ending the pursuit failed:', err);
-      showToast(encounterErrorText(err, t.sendFailed), 'danger');
+      remember(null);
+      showToast(encounterErrorText(err, t.sendFailed), encounterErrorTone(err));
       return false;
     } finally {
       setBusy(null);

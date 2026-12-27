@@ -8,12 +8,11 @@
  * by foldEscape.ts.
  */
 import { cryptoRng, rollD20, type Rng } from '../play/dice';
-import type { AttackMode, PublicEvent, SightReason, SlipEntry } from './events';
+import type { AttackMode, SightReason, SlipEntry } from './events';
 import { exhaustionPenalty, type ChaseValues } from './pursuit';
-import { canMove, escapeCandidates } from './pursuitState';
+import { canMove } from './pursuitState';
 import { nearestDistance, slipsAway } from './pursuitTrack';
 import type { Combatant, EncounterState, SlipTry, TrackRunner } from './stateTypes';
-import { nextTurn } from './turns';
 
 /** What a creature brings to the pursuit: the sheet of a character, the stat block of a creature; DM roles only for creatures */
 export type BodyOf = (item: Combatant) => ChaseValues | null | undefined;
@@ -22,16 +21,6 @@ export type BodyOf = (item: Combatant) => ChaseValues | null | undefined;
 const PERCEPTION_UNKNOWN = 10;
 
 const tired = (runner: Pick<TrackRunner, 'before' | 'gained'>): number => exhaustionPenalty(runner.before + runner.gained);
-
-/** The next turn would open a new round, but first someone could slip away */
-export const closingDue = (state: EncounterState): boolean => !!state.track && !state.track.closing && state.turn !== null && (nextTurn(state)?.round ?? 0) > state.round && escapeCandidates(state).length > 0;
-
-/** What "End turn" sends */
-export function turnEnd(state: EncounterState): PublicEvent | null {
-  if (closingDue(state)) return { t: 'roundend', round: state.round };
-  const next = nextTurn(state);
-  return next && { t: 'turn', pid: next.pid, round: next.round };
-}
 
 /** What the conditions of a quarry say about its attempt; creatures that run together roll once, so one poisoned member hinders all, and only a group without a visible one is unseen */
 export function suggestSight(members: readonly Pick<Combatant, 'conditions'>[]): { mode: AttackMode; reason?: SightReason } {
@@ -101,8 +90,8 @@ export const comparisons = (state: EncounterState, bodyOf: BodyOf): Comparison[]
     entry.outcome === 'rolled' && entry.slip && slipSettles(state, entry, bodyOf) ? [{ seq: entry.slip.seq, pid: entry.pid, escaped: slipResult(state, entry, bodyOf) === true }] : [],
   );
 
-/** Milliseconds before a comparison that could not be sent goes out again, one for each try; afterwards the DM role does it by hand */
-const COMPARE_RETRIES: readonly number[] = [3000, 6000, 12000];
+/** Milliseconds before something a DM role's browser does by itself goes out again when sending failed, one for each try; afterwards the DM role does it by hand */
+export const SEND_RETRIES: readonly number[] = [3000, 6000, 12000];
 
 /** Keeps a comparison from going out twice while it is on its way, and offers it again when sending failed */
 export function compareQueue() {
@@ -117,7 +106,7 @@ export function compareQueue() {
     },
     /** After sending: the pause before `release`, so a lost connection isn't asked without end; null when there is nothing to repeat */
     settle(stored: boolean): number | null {
-      const wait = stored ? null : (COMPARE_RETRIES[failures] ?? null);
+      const wait = stored ? null : (SEND_RETRIES[failures] ?? null);
       failures = stored ? 0 : failures + 1;
       return wait;
     },

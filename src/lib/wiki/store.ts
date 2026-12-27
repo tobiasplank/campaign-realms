@@ -81,8 +81,8 @@ export interface WikiLoad {
 
 export type WikiVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
-export async function loadWiki(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<WikiLoad> {
-  const records = await fetchCampaignContent(campaignId, ['wiki', 'wiki_fragment', 'wiki_comment']);
+export async function loadWiki(campaignId: string, keys: CampaignKeys, identity: Identity, kinds: readonly ('wiki' | 'wiki_fragment' | 'wiki_comment')[] = ['wiki', 'wiki_fragment', 'wiki_comment']): Promise<WikiLoad> {
+  const records = await fetchCampaignContent(campaignId, kinds);
   const entries: { record: ContentRecord; payload: WikiPayload; handle: ContentHandle }[] = [];
   const fragments = new Map<string, OpenWikiFragment[]>();
   const comments: OpenWikiComment[] = [];

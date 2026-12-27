@@ -5,7 +5,8 @@
  * eventRules.ts, the parsers in eventParts.ts and eventParse.ts.
  */
 import type { ChaseValues, PursuitMove, PursuitQuarry } from './pursuit';
-import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RoundEndEvent, RunEvent, SightEvent, SlipEvent, SlippedEvent } from './pursuitEvents';
+import type { BreakEvent, ChaseOffEvent, GrabEvent, PlaceEvent, PlannedPursuit, PursuitEvent, RoundEndEvent, RunEvent, SightEvent, SlipEvent, SlippedEvent, Surroundings, TableDieEvent } from './pursuitEvents';
+import type { ComplicationEvents } from './complicationEvents';
 import type { EncounterSide, LootLine, LootMode, Slide } from './prepared';
 import type { Faction, FactionRelation, RelationEntry } from './factions';
 import type { Difficulty } from './difficulty';
@@ -102,7 +103,8 @@ export type PublicEvent =
   /** Several initiatives at once (DM roles: monsters at the start, "roll the missing") */
   | { t: 'inits'; rolls: InitEntry[] }
   | { t: 'order'; pids: string[] }
-  | { t: 'turn'; pid: string; round: number }
+  /** `ends`: the event that began the turn it ends (0 before the first one); absent in fights from before 2026-12-25 */
+  | { t: 'turn'; pid: string; round: number; ends?: number }
   | { t: 'health'; pid: string; state: HealthState }
   | ({ t: 'reveal'; pid: string } & Revealed)
   | { t: 'hide'; pid: string }
@@ -182,6 +184,8 @@ export type PublicEvent =
   | SightEvent
   | SlipEvent
   | SlippedEvent
+  /** What gets in the way of a pursuit, own ideas and what a quarry throws behind it */
+  | ComplicationEvents
   | GrabEvent
   | BreakEvent
   /** Whoever holds lets go */
@@ -293,6 +297,8 @@ export interface AttackEvent {
   ranged?: true;
   /** One more target of the attack event before it: the log shows both as one action (S3) */
   more?: true;
+  /** An Opportunity Attack from the side of a pursuit's way: the run that passed (plan 20261221/05, phase 4) */
+  run?: number;
 }
 
 /** A rolled formula: its dice in order and the modifier */
@@ -496,6 +502,10 @@ export type DmEvent =
   | { t: 'notes'; text: string }
   /** A prepared pursuit: what the set-up in the lobby opens with (plan 20261221/05, phase 4) */
   | ({ t: 'planned' } & PlannedPursuit)
+  /** The kind of place the fight happens at, for a pursuit that begins in it; players learn it only from the pursuit, since the place may be hidden from them */
+  | { t: 'ground'; surroundings: Surroundings }
+  /** The die of a pursuit rolled in secret */
+  | TableDieEvent
   /** Planned loot and XP of the encounter (phase E2), read when it ends */
   | ({ t: 'reward' } & RewardPlan)
   /** 'temp' sets temporary hit points (they don't stack), 'max' sets the maximum (NPCs without values) */

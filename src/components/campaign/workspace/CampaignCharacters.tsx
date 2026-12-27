@@ -28,7 +28,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { campaignWelcomePath } from '../../../lib/campaign/invites';
-import { campaignPlayersPath, partyAnchor } from '../../../lib/campaign/dashboard';
+import { campaignPlayersPath, partyAnchor } from '../../../lib/campaign/paths';
 import { campaignCharacterPath, characterPath } from '../../../lib/characters/paths';
 import { fetchCampaignCharacterLists, openOwnSection } from '../../../lib/characters/client';
 import { openGrantedSection } from '../../../lib/characters/sharing';

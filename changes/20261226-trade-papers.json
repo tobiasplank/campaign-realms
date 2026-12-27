@@ -1,0 +1,8 @@
+{
+  "parts": { "inventory": "major", "documents": "minor", "players": "patch", "content": "patch" },
+  "summary": "Lay documents on the table of a trade: both sides see the same paper from outside, and the other side can read it once the trade is done",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases take a trade of papers alone for damaged and decline it by themselves",
+  "note": "20261227-share-and-trade-documents"
+}

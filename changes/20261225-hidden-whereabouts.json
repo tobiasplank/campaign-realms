@@ -1,0 +1,11 @@
+{
+  "parts": {
+    "world": "major",
+    "quests": "patch"
+  },
+  "summary": "Store whereabouts at hidden places in a part of their own for Dungeon Masters",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read the whereabouts once a character is marked as apart, and would show and store everyone without a place",
+  "note": "20261227-hidden-places"
+}

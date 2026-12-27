@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch", "players": "patch" },
+  "summary": "Say when not all entries of a holder can be read while distributing, wait with taking from them, and read them again as soon as they open"
+}

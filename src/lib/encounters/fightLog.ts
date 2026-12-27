@@ -83,6 +83,9 @@ export interface LogReader {
   mine: (pid: string) => boolean;
 }
 
+/** Number of actions in the log, for its heading */
+export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects' | 'factionMarks' | 'chaseMarks' | 'grabs' | 'breaks'>) => logActions(state).filter((action) => action.kind !== 'pause').length;
+
 /** Whether an action passes the filter */
 export function logMatches(action: LogAction, filter: LogFilter, reader: LogReader): boolean {
   switch (filter) {
@@ -110,7 +113,9 @@ export function fightLog(state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls
     .slice(-limit);
   const groups: LogTurn[] = [];
   for (const action of shown) {
-    const turn = state.turns.findLast((mark) => mark.seq < action.seq);
+    // What gets in the way is sent before the round it is for, and stands at its beginning
+    const ahead = action.chase?.kind === 'complication' ? state.turns.find((mark) => mark.seq > action.seq) : undefined;
+    const turn = ahead ?? state.turns.findLast((mark) => mark.seq < action.seq);
     const seq = turn?.seq ?? 0;
     const group = groups.at(-1);
     if (group && group.seq === seq) group.actions.push(action);

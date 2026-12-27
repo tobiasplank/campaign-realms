@@ -194,6 +194,13 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Generated: 2026-12-21
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
+### `banner-village`, `banner-outpost`, `banner-indoors`, `banner-swamp`, `banner-road`, `banner-market`, `banner-market-light`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 2K, impressionist landscape with a calm middle, scripts/paint-art.mjs)
+- Generated: 2026-12-24
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
 ### `empty-campaigns`, `empty-campaigns-light`, `empty-characters`, `empty-characters-light`, `empty-encounters`, `empty-encounters-light`, `empty-quests`, `empty-quests-light`, `empty-wiki`, `empty-wiki-light`, `empty-journal`, `empty-journal-light`, `empty-invite`, `empty-invite-light`, `empty-world`, `empty-world-light`, `empty-shops`, `empty-shops-light`, `empty-planning`, `empty-planning-light`, `empty-companions`, `empty-companions-light`
 
 - Our own AI-generated artwork, no third-party copyright; no attribution required
@@ -236,9 +243,16 @@ The default pictures in public/art are AI-generated for CampaignRealms; the prom
 - Generated: 2026-12-24
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
 
-### Pictures of SRD entries, 2026-12-24: 495 of kind `item`, 67 of kind `monster`, 8 of kind `spell`
+### Pictures of SRD entries, 2026-12-24: 3 of kind `background`, 17 of kind `feat`, 486 of kind `item`, 17 of kind `language`, 66 of kind `monster`, 8 of kind `spell`, 11 of kind `subclass`
 
 - Our own AI-generated artwork, no third-party copyright; no attribution required
 - Tool: Google Gemini image model "Nano Banana 3", through OpenRouter (google/gemini-nano-banana-3); painted as sheets and cut with scripts/art/split.ts. Sheet and tile of every picture: src/data/srd-pictures/pictures.json
 - Generated: 2026-12-24
+- Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.
+
+### Pictures of SRD entries, 2026-12-25: 1 of kind `background`, 9 of kind `item`, 2 of kind `language`, 296 of kind `monster`, 331 of kind `spell`, 1 of kind `subclass`
+
+- Our own AI-generated artwork, no third-party copyright; no attribution required
+- Tool: Google Gemini image model "Nano Banana 3", through OpenRouter (google/gemini-nano-banana-3); painted as sheets and cut with scripts/art/split.ts. Sheet and tile of every picture: src/data/srd-pictures/pictures.json
+- Generated: 2026-12-25
 - Terms: Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.

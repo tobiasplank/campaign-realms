@@ -18,3 +18,10 @@ const { registration_open: registrationOpen } = await getSystemSettings();
   <LoginForm redirect={redirect} errorMessage={errorParam} registrationOpen={registrationOpen} />
   <OAuthButtons redirect={redirect} />
 </AuthLayout>
+
+<script>
+  import { followMenuUse } from '../lib/campaign/menuUseStore';
+
+  // Signed out in another tab: this one keeps nothing of the menu either
+  followMenuUse();
+</script>

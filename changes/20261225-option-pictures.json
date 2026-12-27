@@ -1,0 +1,5 @@
+{
+  "parts": { "srd-content": "patch", "content": "patch", "character-wizard": "patch", "encounters": "patch", "rules-engine": "patch", "design-system": "patch" },
+  "summary": "Show a painted picture for feats, subclasses, backgrounds and languages where characters are made and level up",
+  "note": "20261227-all-srd-pictures"
+}

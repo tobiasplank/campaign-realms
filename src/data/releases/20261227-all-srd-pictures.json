@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "design",
+  "title": {
+    "en": "Pictures for all spells and monsters of the core rules",
+    "de": "Bilder für alle Zauber und Monster der Grundregeln"
+  },
+  "points": [
+    {
+      "en": "Every spell of the core rules has a painted picture. You see it in the spell details on the sheet and in fights.",
+      "de": "Jeder Zauber der Grundregeln hat ein gemaltes Bild. Du siehst es in den Zauberdetails auf dem Bogen und im Kampf."
+    },
+    {
+      "en": "Now every monster of the core rules has a picture of its own.",
+      "de": "Jetzt haben alle Monster der Grundregeln ein eigenes Bild."
+    },
+    {
+      "en": "When you create or level up a character, feats, subclasses, backgrounds and languages show pictures too.",
+      "de": "Beim Erstellen und beim Stufenaufstieg zeigen auch Talente, Unterklassen, Hintergründe und Sprachen Bilder."
+    }
+  ],
+  "details": {
+    "en": "Pictures you uploaded yourselves always come first.",
+    "de": "Bilder, die ihr selbst hochgeladen habt, gehen immer vor."
+  },
+  "image": {
+    "en": "/releases/20261227-all-srd-pictures/spell-en.webp",
+    "de": "/releases/20261227-all-srd-pictures/spell-de.webp"
+  },
+  "alt": {
+    "en": "The details of a spell with a painted picture",
+    "de": "Die Details eines Zaubers mit gemaltem Bild"
+  }
+}

@@ -92,7 +92,7 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
       active = false;
     };
   }, [fighting, lines]);
-  const encounterLines = useMemo(() => (encounter?.encounter && lines ? lines.encounterLines(encounter, dictionary) : []), [encounter, lines, dictionary]);
+  const encounterLines = useMemo(() => (encounter?.encounter && lines ? lines.encounterLines(encounter, userId, dictionary) : []), [encounter, lines, userId, dictionary]);
   const encounterCombatants = useMemo(() => (encounter?.encounter && lines ? lines.encounterCombatants(encounter) : new Map<string, Combatant>()), [encounter, lines]);
 
   // The fight's lines come with the first chat, so the list is drawn once; a failing fight must not hide the chat

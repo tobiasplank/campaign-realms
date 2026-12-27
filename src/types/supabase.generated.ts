@@ -611,6 +611,41 @@ export type Database = {
           },
         ]
       }
+      campaign_encounter_loot: {
+        Row: {
+          campaign_id: string
+          distributed_at: string
+          distribution_id: string
+          encounter_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          distributed_at?: string
+          distribution_id: string
+          encounter_id: string
+        }
+        Update: {
+          campaign_id?: string
+          distributed_at?: string
+          distribution_id?: string
+          encounter_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_encounter_loot_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_encounter_loot_encounter_id_fkey"
+            columns: ["encounter_id"]
+            referencedRelation: "campaign_encounters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_encounter_pauses: {
         Row: {
           campaign_id: string
@@ -756,6 +791,7 @@ export type Database = {
           id: string
           is_request: boolean
           iv: string
+          party_id: string | null
           reader_key_version: number
           shop_id: string | null
           signature: string
@@ -780,6 +816,7 @@ export type Database = {
           id?: string
           is_request?: boolean
           iv: string
+          party_id?: string | null
           reader_key_version: number
           shop_id?: string | null
           signature: string
@@ -803,6 +840,7 @@ export type Database = {
           id?: string
           is_request?: boolean
           iv?: string
+          party_id?: string | null
           reader_key_version?: number
           shop_id?: string | null
           signature?: string
@@ -813,6 +851,12 @@ export type Database = {
             foreignKeyName: "campaign_inventory_entries_campaign_id_fkey"
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_inventory_entries_party_id_fkey"
+            columns: ["party_id"]
+            referencedRelation: "campaign_content"
             referencedColumns: ["id"]
           },
           {
@@ -981,6 +1025,7 @@ export type Database = {
       }
       campaign_keys: {
         Row: {
+          broken_at: string | null
           campaign_id: string
           created_at: string
           distributed_by: string | null
@@ -992,6 +1037,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          broken_at?: string | null
           campaign_id: string
           created_at?: string
           distributed_by?: string | null
@@ -1002,6 +1048,7 @@ export type Database = {
           wrapped_key: string
         }
         Update: {
+          broken_at?: string | null
           campaign_id?: string
           created_at?: string
           distributed_by?: string | null
@@ -1200,6 +1247,59 @@ export type Database = {
           },
         ]
       }
+      campaign_map_fogs: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string
+          files: string[]
+          group_key: string
+          iv: string
+          map_id: string
+          revision: number
+          updated_at: string
+          view_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext: string
+          files?: string[]
+          group_key: string
+          iv: string
+          map_id: string
+          revision: number
+          updated_at?: string
+          view_id: string
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string
+          files?: string[]
+          group_key?: string
+          iv?: string
+          map_id?: string
+          revision?: number
+          updated_at?: string
+          view_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_fogs_author_id_fkey"
+            columns: ["author_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_map_fogs_view_id_campaign_id_fkey"
+            columns: ["view_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
       campaign_map_pieces: {
         Row: {
           author_id: string | null
@@ -1270,6 +1370,41 @@ export type Database = {
             columns: ["campaign_id"]
             referencedRelation: "campaigns"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_map_views: {
+        Row: {
+          campaign_id: string
+          ciphertext: string
+          id: string
+          iv: string
+          revision: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          ciphertext: string
+          id: string
+          iv: string
+          revision: number
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          ciphertext?: string
+          id?: string
+          iv?: string
+          revision?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_views_id_campaign_id_fkey"
+            columns: ["id", "campaign_id"]
+            referencedRelation: "campaign_map_fogs"
+            referencedColumns: ["view_id", "campaign_id"]
           },
         ]
       }
@@ -1681,6 +1816,38 @@ export type Database = {
             columns: ["plan_folder_id"]
             referencedRelation: "campaign_content"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_storage_counts: {
+        Row: {
+          campaign_id: string
+          changes: number
+          party_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          changes?: number
+          party_id: string
+        }
+        Update: {
+          campaign_id?: string
+          changes?: number
+          party_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_storage_counts_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_storage_counts_party_id_campaign_id_fkey"
+            columns: ["party_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
           },
         ]
       }
@@ -3462,12 +3629,37 @@ export type Database = {
           user_id: string
         }[]
       }
+      campaign_keys_held_by_others: {
+        Args: { p_campaign_id: string }
+        Returns: string[]
+      }
+      campaign_keys_only_with: {
+        Args: { p_campaign_id: string; p_user_id: string }
+        Returns: string[]
+      }
       campaign_storage_breakdown: {
         Args: { p_campaign_id: string }
         Returns: {
           module: string
           row_count: number
           text_bytes: number
+        }[]
+      }
+      campaign_trade_papers: {
+        Args: { p_campaign_id: string; p_character_id: string }
+        Returns: {
+          distribution_id: string
+          dm_key_version: number
+          document_id: string
+          gone: boolean
+          id: string
+          label: string
+          label_author: string
+          label_iv: string
+          label_signature: string
+          side: string
+          trade_id: string
+          wrapped_key: string
         }[]
       }
       can_delete_media: {
@@ -3492,7 +3684,11 @@ export type Database = {
         Returns: undefined
       }
       check_inventory_transfer: {
-        Args: { p_confirmed: boolean; p_distribution_id: string }
+        Args: {
+          p_confirmed: boolean
+          p_distribution_id: string
+          p_papers?: Json
+        }
         Returns: boolean
       }
       check_registration_invite: { Args: { p_code: string }; Returns: boolean }
@@ -3579,7 +3775,7 @@ export type Database = {
         Returns: string
       }
       decide_party_request: {
-        Args: { p_decision: string; p_distribution_id: string }
+        Args: { p_decision: string; p_distribution_id: string; p_seen?: number }
         Returns: undefined
       }
       decide_shop_trade: {
@@ -3591,6 +3787,16 @@ export type Database = {
         Returns: undefined
       }
       delete_npc: { Args: { p_character_id: string }; Returns: undefined }
+      distribute_encounter_loot: {
+        Args: {
+          p_campaign_id: string
+          p_distribution_id: string
+          p_encounter_id: string
+          p_entries?: Json
+          p_known?: string
+        }
+        Returns: boolean
+      }
       drop_own_passages: {
         Args: { p_campaign_id: string; p_passage_ids: string[] }
         Returns: number
@@ -3681,6 +3887,20 @@ export type Database = {
           title: string
         }[]
       }
+      lift_map_fog: {
+        Args: {
+          p_campaign_id: string
+          p_ciphertext: string
+          p_grants?: Json
+          p_iv: string
+          p_key_version: number
+          p_map_id: string
+          p_revision: number
+          p_signature: string
+          p_visibility: string
+        }
+        Returns: number
+      }
       link_map_drawing: {
         Args: { p_drawing_id: string; p_map_id: string }
         Returns: undefined
@@ -3755,6 +3975,7 @@ export type Database = {
           p_campaign_id: string
           p_entries: Json
           p_from: string
+          p_papers?: Json
           p_to: string
         }
         Returns: string
@@ -3764,6 +3985,13 @@ export type Database = {
         Returns: {
           entry_id: string
           user_id: string
+        }[]
+      }
+      party_storage_counts: {
+        Args: { p_campaign_id: string; p_party_ids: string[] }
+        Returns: {
+          changes: number
+          party_id: string
         }[]
       }
       pass_campaign_document: {
@@ -3804,6 +4032,7 @@ export type Database = {
           p_campaign_id: string
           p_distribution_id?: string
           p_entries: Json
+          p_seen?: Json
         }
         Returns: string[]
       }
@@ -3833,6 +4062,7 @@ export type Database = {
           p_entries: Json
           p_kind: string
           p_party_id: string
+          p_seen?: number
         }
         Returns: string
       }
@@ -3903,9 +4133,26 @@ export type Database = {
         Args: { p_character_id: string; p_grants: Json; p_sections: Json }
         Returns: number
       }
+      restart_campaign_key: {
+        Args: {
+          p_campaign_id: string
+          p_dm_public_key_mlkem?: string
+          p_dm_public_key_x25519?: string
+          p_from_version: number
+          p_key_check: string
+          p_key_kind: string
+          p_wrapped_key: string
+        }
+        Returns: number
+      }
       resume_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       revise_character_trade: {
-        Args: { p_distribution_id: string; p_entries: Json; p_trade_id: string }
+        Args: {
+          p_distribution_id: string
+          p_entries: Json
+          p_papers?: Json
+          p_trade_id: string
+        }
         Returns: string
       }
       rewrap_inventory_for_dm: {
@@ -3958,13 +4205,31 @@ export type Database = {
         }
         Returns: number
       }
+      save_map_fog: {
+        Args: { p_groups: Json; p_map_id: string }
+        Returns: undefined
+      }
       save_map_pieces: {
         Args: { p_drawing_id: string; p_pieces: Json }
+        Returns: undefined
+      }
+      save_shop_rows: {
+        Args: {
+          p_campaign_id: string
+          p_decision?: string
+          p_distribution_id?: string
+          p_entry?: Json
+          p_rows: Json
+        }
         Returns: undefined
       }
       seal_campaign_document: {
         Args: { p_campaign_id: string; p_text_id: string }
         Returns: string
+      }
+      set_aside_campaign_key: {
+        Args: { p_campaign_id: string; p_key_kind: string }
+        Returns: boolean
       }
       set_campaign_assistant: {
         Args: { p_campaign_id: string; p_enabled: boolean }
@@ -4017,6 +4282,10 @@ export type Database = {
       start_encounter: {
         Args: { p_campaign_id: string; p_character_ids?: string[] }
         Returns: string
+      }
+      take_back_view_files: {
+        Args: { p_campaign_id: string; p_paths: string[] }
+        Returns: undefined
       }
       tidy_map_files: {
         Args: {

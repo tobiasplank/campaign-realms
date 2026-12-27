@@ -4,9 +4,9 @@
  * documentation/20261223_audit_2a_fixplan.md, S9): how they are recorded,
  * settled, corrected and taken back. Changes the fold it is given.
  */
-import { applyHpChange, attackTotal, damageTotal, isCritical, naturalOf, outcomeAmount, parseDamage, rolledTotal, type AttackOutcome, type PublicEvent, type RolledDice } from './events';
+import { attackTotal, damageTotal, isCritical, naturalOf, outcomeAmount, parseDamage, rolledTotal, type AttackOutcome, type PublicEvent, type RolledDice } from './events';
 import { applyCourse } from './foldCombatants';
-import { damaged, find, ownedBy, retract, setCondition, startConcentration, type Fold } from './fold';
+import { changeCreatureHp, damaged, find, ownedBy, retract, setCondition, startConcentration, type Fold } from './fold';
 import { answerGrab, applyBreak, applyGrab, grabOwed, release, withdrawGrab } from './foldGrabs';
 import type { ActionMark, AttackRecord, PcEffect, RollRecord } from './stateTypes';
 import { lastAction, lastPause } from './turns';
@@ -37,6 +37,7 @@ export function applyAction(fold: Fold, event: PublicEvent, seq: number, authorI
         ...(event.later ? { later: event.later } : {}),
         ...(event.ranged ? { ranged: true as const } : {}),
         ...(event.more ? { more: true as const } : {}),
+        ...(event.run ? { run: event.run } : {}),
       });
       if (event.conc) startConcentration(fold, event.pid);
       break;
@@ -191,9 +192,8 @@ function settle(fold: Fold, record: AttackRecord, outcome: AttackOutcome, amount
       fold.attackEffects.set(key, created);
       state.pcEffects.push(created);
     }
-  } else if (target.hp) {
-    target.hp = applyHpChange(target.hp, delta > 0 ? 'damage' : 'heal', Math.abs(delta));
-    if (target.kind === 'npc') state.npcEffects.push({ seq, pid: target.pid, change: delta > 0 ? 'damage' : 'heal', amount: Math.abs(delta), critical });
+  } else {
+    changeCreatureHp(fold, target, delta > 0 ? 'damage' : 'heal', Math.abs(delta), seq, critical);
   }
   if (delta > 0) damaged(fold, target, delta, record.seq);
   // Damage taken back in full no longer counts for concentration (S4)

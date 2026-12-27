@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "encounters": "patch",
+    "dashboard": "patch",
+    "encryption": "patch"
+  },
+  "summary": "Leave the bookkeeping of a fight to devices that can read all of it, and let a Dungeon Master end a fight in any case"
+}

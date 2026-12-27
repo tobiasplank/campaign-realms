@@ -1,0 +1,4 @@
+{
+  "parts": { "realtime": "patch" },
+  "summary": "Connect open pages to live changes again by themselves after the server was away for a moment"
+}

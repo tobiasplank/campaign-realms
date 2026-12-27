@@ -2,18 +2,21 @@
  * Commoners with class levels (plan section 7.2): the build steps of the
  * character wizard inside the commoner wizard. The SRD rules content is loaded
  * only once a commoner has class levels; campaign content counts as unlocked,
- * because commoners are DM content.
+ * because commoners are DM content. The content wizard loads this file only
+ * for commoners, before their wizard opens.
  */
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
+import Button from '../../base/Button';
 import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/content';
 import { formatMessage } from '../../../lib/ui/format';
-import CharacterSheetView, { AbilityGrid, CombatStats } from '../../character/CharacterSheetView';
 import { createRulesLabels } from '../../character/labels';
 import { BuildIssues, embedSteps, stepLabelsOf, useBuildSteps } from '../../character/wizard/buildSteps';
 import type { CharacterDraft } from '../../character/wizard/types';
@@ -25,6 +28,9 @@ import { STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { ContentDraft } from './draft';
 import { loadWizardSources } from '../../../lib/srd/wizardSources';
+
+/** Only commoners with class levels show a sheet */
+const CommonerSheet = later(() => import('./CommonerSheet'));
 
 type SourcesState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'ready'; sources: ContentSource[] } | { kind: 'failed' };
 
@@ -38,6 +44,8 @@ export interface CommonerBuild {
   status: React.ReactNode;
   /** Preview column while the commoner has class levels */
   aside: React.ReactNode;
+  /** The build a commoner starts with when class levels are added */
+  empty: () => CharacterBuild;
 }
 
 export function useCommonerBuild({
@@ -107,13 +115,18 @@ export function useCommonerBuild({
           stepLabels={stepLabelsOf(inner)}
           goTo={goTo}
         />
-        <CharacterSheetView sheet={steps.sheet} content={content} labels={labels} dictionary={dictionary} />
+        <CommonerSheet sheet={steps.sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>
     ),
   };
 
   const status = !build ? null : state.kind === 'failed' ? (
-    <Alert tone="danger">{t.rulesFailed}</Alert>
+    <div className="space-y-3">
+      <Alert tone="danger">{t.rulesFailed}</Alert>
+      <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={() => setState({ kind: 'idle' })}>
+        {dictionary.srdEntry.retry}
+      </Button>
+    </div>
   ) : state.kind !== 'ready' ? (
     <p className="flex items-center gap-2 text-sm text-fg-muted" aria-live="polite">
       <Icon name="loader" className="animate-spin text-accent" />
@@ -129,13 +142,12 @@ export function useCommonerBuild({
             .filter(Boolean)
             .join(' · ')}
         </span>
-        <AbilityGrid sheet={steps.sheet} labels={labels} />
-        <CombatStats sheet={steps.sheet} labels={labels} dictionary={dictionary} />
+        <CommonerSheet brief sheet={steps.sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>
     ) : null;
 
   // Open points don't block saving: the DM may finish a commoner later
   const optional = (list: WizardStep<ContentDraft>[]): WizardStep<ContentDraft>[] =>
     list.map((step) => ({ ...step, validate: undefined, children: step.children ? optional(step.children) : undefined }));
-  return { steps: ready ? optional(embedSteps([...inner, sheetStep], view, update)) : [], status, aside };
+  return { steps: ready ? optional(embedSteps([...inner, sheetStep], view, update)) : [], status, aside, empty: createEmptyBuild };
 }

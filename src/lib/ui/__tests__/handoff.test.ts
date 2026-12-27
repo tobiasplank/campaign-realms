@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentNameTarget, fightLabelTarget, storeContentDetails, storeHandoff, takeContentDetails, takeHandoff, type HandoffStorage } from '../handoff';
+import { contentNameTarget, fightLabelTarget, storeContentDetails, storeHandoff, takeContentDetails, takeHandoff, takePageHandoff, contentTemplateTarget, type HandoffStorage } from '../handoff';
 
 function memoryStore(): HandoffStorage & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -19,6 +19,20 @@ describe('handoff', () => {
     storeHandoff(fightLabelTarget('srd:goblin'), '  Grimble  ', 80, now, store);
     expect(takeHandoff(fightLabelTarget('srd:goblin'), 80, now + 1000, store)).toBe('Grimble');
     expect(takeHandoff(fightLabelTarget('srd:goblin'), 80, now + 1000, store)).toBeNull();
+  });
+
+  it('keeps a value with its page for a reload, and with no other page', () => {
+    const store = memoryStore();
+    const target = contentTemplateTarget('c1', 'item');
+    const page = (state: unknown = null) => ({ state, replaceState(next: unknown) { this.state = next; } });
+    const opened = page({ wizardStep: 'basics' });
+    storeHandoff(target, 'rope', 80, now, store);
+    expect(takePageHandoff(target, 80, opened, now, store)).toBe('rope');
+    expect(opened.state).toMatchObject({ wizardStep: 'basics' });
+    expect(takePageHandoff(target, 80, opened, now + 3_600_000, store)).toBe('rope');
+    expect(takePageHandoff(contentTemplateTarget('c1', 'spell'), 80, opened, now, store)).toBeNull();
+    expect(takePageHandoff(target, 80, page(), now, store)).toBeNull();
+    expect(takePageHandoff(target, 80, page({ handoff: { target, value: 7 } }), now, store)).toBeNull();
   });
 
   it('never gives the value to another target', () => {

@@ -14,7 +14,6 @@ import ConfirmButton from '../base/ConfirmButton';
 import { useConfirmation } from '../base/ConfirmBar';
 import { deleteSession } from '../../lib/campaign/sessionsClient';
 import { isDayOnly } from '../../lib/campaign/sessionTimer';
-import { ServerMessageError } from '../../lib/ui/serverMessage';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
@@ -57,7 +56,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { dayBreaks } from '../../lib/ui/dayDividers';
 import OrnamentRule from '../base/OrnamentRule';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import '../../styles/writing.css';
 import {
   JOURNAL_LIMITS,
@@ -324,7 +323,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
       await reload();
     } catch (err) {
       console.error('[journal] Deleting a session failed:', err);
-      showToast(err instanceof ServerMessageError ? err.message : t.deleteFailed, 'danger');
+      showFailure(err, t.deleteFailed);
     }
   };
 
@@ -550,11 +549,11 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                     size="stage"
                     art="empty-journal"
                     title={t.party.emptyPage.title}
-                    action={
+                    action={(first) => (
                       <Button variant="primary" icon="pencil" onClick={() => setEditing({ kind: 'party', entry: null })}>
-                        {t.party.emptyPage.action}
+                        {first ? t.party.emptyPage.action : t.newEntry}
                       </Button>
-                    }
+                    )}
                   >
                     {t.party.emptyPage.text}
                   </KeyEmpty>
@@ -595,7 +594,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
                             <span>{dateFormat.format(new Date(entry.record.createdAt))}</span>
                             {sessionLabel(entry.payload.sessionId) && <span>{sessionLabel(entry.payload.sessionId)}</span>}
                             {entry.payload.inGameDate && <span>{formatMessage(t.entry.inGame, { date: entry.payload.inGameDate })}</span>}
-                            {entry.payload.placeId && <WorldLink graph={world.graph} id={entry.payload.placeId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />}
+                            {entry.payload.placeId && <WorldLink graph={world.graph} id={entry.payload.placeId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared />}
                             <AiTag lang={props.lang} marked={entry.payload.ai} onRemove={mayEdit(entry) ? () => removePartyAi(entry) : undefined} />
                           </p>
                           {assignedName(entry) && <Tag variant="gold">{formatMessage(t.entry.assignedTo, { name: assignedName(entry) ?? '' })}</Tag>}

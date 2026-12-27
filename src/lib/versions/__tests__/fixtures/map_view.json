@@ -1,0 +1,4 @@
+[
+  {"name": "one key", "value": {"v": 1, "keys": ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]}},
+  {"name": "two keys after somebody left the group", "value": {"v": 1, "keys": ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=", "AQECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]}}
+]

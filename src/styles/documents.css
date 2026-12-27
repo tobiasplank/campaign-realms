@@ -258,7 +258,27 @@
   background-color: var(--realm-bg-sunken);
   font-size: 0.72rem;
 }
+/* In a chest: what can be done with a paper stands below it */
+.realm-docs-tray--shared { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr)); }
+.realm-docs-tray--shared .realm-qp { width: 100%; max-width: 13rem; }
+.realm-docs-shared { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: 0.6rem; min-width: 0; text-align: center; }
+.realm-docs-shared__acts { display: grid; justify-items: center; gap: 0.25rem; }
 @media (max-width: 39.99rem) {
   .realm-docs-tray { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em 1.2em; padding: 1.2em 1em; font-size: 0.68rem; }
   .realm-docs-tray .realm-qp { width: 100%; }
 }
+
+/* ---------- From outside: a small paper nobody may read yet ---------- */
+.realm-qp--outside { font-size: 4.3px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+.realm-qp--outside.realm-qp--sealed { font-size: 5px; }
+.realm-qp--outside.realm-qp--note { font-size: 5.8px; }
+.realm-qp--outside.realm-qp--charter { font-size: 3.3px; }
+.realm-qp--outside.realm-qp--deed { font-size: 3.6px; }
+.realm-qp--outside .realm-qp__seal { font-size: 1.3em; }
+.realm-qp__stroke { display: block; height: 0.5em; margin: 0.75em 0; border-radius: 1em; background: rgba(60, 38, 16, 0.5); }
+.realm-qp__stroke:first-child { height: 0.85em; }
+.realm-qp--deed .realm-qp__stroke, .realm-qp--charter .realm-qp__stroke, .realm-qp--notice .realm-qp__stroke, .realm-qp--wanted .realm-qp__stroke, .realm-qp--receipt .realm-qp__stroke:first-child { margin-inline: auto; }
+/* Their torn edges would cut the wax off */
+.realm-qp--outside:is(.realm-qp--note, .realm-qp--notice, .realm-qp--wanted, .realm-qp--page, .realm-qp--receipt) .realm-qp__seal { right: 0.4em; bottom: 0.4em; }
+.realm-qp__cloth { display: block; height: 7.5em; background: repeating-linear-gradient(98deg, #6d4a33 0 7%, #8a6145 11%, #5b3c29 16%); }
+.realm-qp--wanted .realm-qp__cloth { height: 6em; width: 5.25em; margin: 0.6em auto; border: 2px solid #5d4426; background: #b89f6c; }

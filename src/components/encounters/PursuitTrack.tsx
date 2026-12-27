@@ -3,7 +3,9 @@
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
  * 4, house rule): everyone's picture where it runs, the feet between them,
  * free sprints as dots and the line from which hiding becomes possible.
- * What it shows is computed in trackView.ts.
+ * What it shows is computed in trackView.ts. The surroundings behind it come
+ * from a pack with all of them, asked for also where none are chosen, so the
+ * server never learns which ones ([SEC-1]).
  */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -13,20 +15,24 @@ import type { ArtId } from '../../lib/art';
 import type { Surroundings } from '../../lib/encounters/events';
 import type { EncounterState, TrackRunner } from '../../lib/encounters/state';
 import { figureNumbers, hidingLine, layoutTrack, trackFigures, type TrackFigure } from '../../lib/encounters/trackView';
+import { artPicturePath } from '../../lib/srd/pictureKinds';
+import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
-import Artwork from '../base/Artwork';
 import Icon from '../base/Icon';
 import CombatantAvatar from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/fight.css';
-import '../../styles/chase.css';
 
 const ART: Record<Surroundings, ArtId> = {
   town: 'banner-city',
+  market: 'banner-market',
+  village: 'banner-village',
+  outpost: 'banner-outpost',
+  indoors: 'banner-indoors',
   forest: 'banner-forest',
-  road: 'banner-forest',
-  swamp: 'banner-forest',
+  road: 'banner-road',
+  swamp: 'banner-swamp',
   desert: 'banner-desert',
   snow: 'banner-ice',
   mountains: 'banner-mountains',
@@ -34,9 +40,12 @@ const ART: Record<Surroundings, ArtId> = {
   coast: 'banner-coast',
 };
 
-/** Below this width figures stand closer */
+/** Room of the running direction at the end of the line, which the name of the hiding line keeps clear */
+const DIRECTION = 112;
+
+/** Below this width figures stand closer; long names take two lines everywhere */
 const NARROW = 560;
-const FIGURE = { wide: { width: 118, height: 128 }, narrow: { width: 84, height: 128 } };
+const FIGURE = { wide: 118, narrow: 84, height: 146 };
 /** From the top of a figure to the middle of its picture's foot */
 const FACE = 52;
 const MORE_DOTS = 8;
@@ -63,6 +72,8 @@ interface PursuitTrackProps {
 
 export default function PursuitTrack({ dictionary, lang, state, portraits, onSelect }: PursuitTrackProps) {
   const t = dictionary.chase;
+  const surroundings = state.track?.surroundings;
+  const painting = useSrdPicture('place', surroundings && artPicturePath(ART[surroundings]));
   const place = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -78,7 +89,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
   const track = state.track;
   if (!track) return null;
   const feet = (value: number) => formatMeasure(value, 'foot', lang);
-  const size = width < NARROW ? FIGURE.narrow : FIGURE.wide;
+  const size = { width: width < NARROW ? FIGURE.narrow : FIGURE.wide, height: FIGURE.height };
   const layout = figures.length > 0 && width > 0 ? layoutTrack(figures.map((figure) => figure.runner.position), width, size.width) : null;
   const ground = (layout?.lanes ?? 1) * size.height;
   const hiding = hidingLine(state, figures);
@@ -92,6 +103,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
   };
   const standing = ({ role, behind, held }: TrackFigure): string => {
     if (held) return t.held;
+    if (role === null) return t.wayside;
     if (role === 'quarry') return t.flees;
     // Nobody flees any more
     if (behind === null) return t.pursues;
@@ -102,18 +114,19 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
   return (
     <div className="space-y-2">
       <section className="rounded-xl border border-line-subtle bg-surface realm-chase-track" aria-label={t.track}>
-        {track.surroundings && (
-          <span className="realm-chase-track__art" aria-hidden="true">
-            <Artwork id={ART[track.surroundings]} sizes="(min-width: 64rem) 70vw, 100vw" />
+        {painting && (
+          <span className="realm-chase-track__art" data-surroundings={surroundings ?? undefined} aria-hidden="true">
+            <img src={painting} alt="" />
           </span>
         )}
+        {track.surroundings && <span className="realm-chase-track__foot" aria-hidden="true" />}
         <div ref={place} className="relative" style={{ height: ground + 54 }}>
           {layout && (
             <>
               {hidingAt !== null && hidingAt >= 0 && (
                 <>
                   <div className="realm-chase-hiding" style={{ width: hidingAt, height: ground }} />
-                  <span className="absolute inline-flex items-center gap-1 whitespace-nowrap text-2xs text-gold" style={hidingAt > 150 ? { top: ground + 30, right: width - hidingAt } : { top: ground + 30, left: 0 }}>
+                  <span className="absolute inline-flex items-center gap-1 whitespace-nowrap text-2xs text-gold" style={hidingAt > 150 ? { top: ground + 30, right: Math.max(width - hidingAt, DIRECTION) } : { top: ground + 30, left: 0 }}>
                     {formatMessage(t.hiding, { distance: feet(track.rules.escapeFeet) })}
                   </span>
                 </>
@@ -133,7 +146,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
                       <button
                         type="button"
                         className="realm-chase-figure"
-                        data-role={role}
+                        data-role={role ?? undefined}
                         data-front={front ? 'true' : undefined}
                         style={{ left: x, top: (layout.lanes - 1 - lane) * size.height, width: size.width }}
                         aria-label={formatMessage(t.openFigure, { name, state: front ? `${text}, ${t.legend.front}` : text })}
@@ -143,9 +156,11 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, onSel
                           <CombatantAvatar combatant={members[0]} portraits={portraits} size="md" />
                           {members.length > 1 && <b className="realm-chase-figure__count">{formatMessage(t.count, { count: members.length })}</b>}
                         </span>
-                        <span className="realm-chase-figure__name text-xs">{name}</span>
-                        <span className={`whitespace-nowrap text-2xs ${figure.held ? 'text-warning' : 'text-fg-secondary'}`}>{text}</span>
-                        <Breath runner={runner} dictionary={dictionary} />
+                        <span className="realm-chase-figure__text">
+                          <span className="realm-chase-figure__name text-xs">{name}</span>
+                          <span className={`whitespace-nowrap text-2xs ${figure.held ? 'text-warning' : 'text-fg-secondary'}`}>{text}</span>
+                          {role && <Breath runner={runner} dictionary={dictionary} />}
+                        </span>
                       </button>
                     </li>
                   );

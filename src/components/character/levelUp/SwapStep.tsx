@@ -14,6 +14,7 @@ import RulesText from '../../base/RulesText';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import SpellPicker from '../wizard/SpellPicker';
 import { classOption } from '../wizard/ChoiceSlots';
+import { optionPictures, pictureKindOf, useOptionPictures } from '../wizard/optionPictures';
 import type { RulesLabels } from '../labels';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/advancing';
@@ -50,6 +51,7 @@ interface SwapStepProps {
 export default function SwapStep({ index, level, slots, resolved, plan, onChange, content, labels, dictionary }: SwapStepProps) {
   const t = dictionary.levelUp.swapStep;
   const [detail, setDetail] = useState<{ slot: ChoiceSlot; value: string; text: LocalizedText } | null>(null);
+  const pictured = useOptionPictures();
   const taken = useMemo(() => takenOptions(resolved, content), [resolved, content]);
 
   const groups = new Map(slots.map((entry) => [entry.slot.id, entry.group]));
@@ -80,6 +82,7 @@ export default function SwapStep({ index, level, slots, resolved, plan, onChange
         const current = resolved.picks.get(slot.id) ?? [];
         // Replacements: options not picked yet (the chosen replacement stays selectable)
         const candidates = (slot.options ?? []).filter((value) => value !== swap?.remove && (!current.includes(value) || value === swap?.add));
+        const picture = optionPictures(pictured, content, pictureKindOf(slot), slot.options ?? []);
         const spells = slot.kind === 'cantrip' || slot.kind === 'spell';
         return (
           <section key={slot.id} className="space-y-4" aria-label={title}>
@@ -89,14 +92,15 @@ export default function SwapStep({ index, level, slots, resolved, plan, onChange
             </div>
             <div className="space-y-2">
               <h4 className="text-xs font-semibold text-fg-secondary">{t.removeTitle}</h4>
-              <div role="radiogroup" aria-label={`${title}: ${t.removeTitle}`} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <div role="radiogroup" aria-label={`${title}: ${t.removeTitle}`} className={picture ? 'realm-option-grid' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}>
                 <OptionCard role="radio" title={t.keep} description={t.keepText} checked={!swap} onSelect={() => setSwap(slot.id, null)} />
                 {picks.map((value) => (
                   <OptionCard
                     key={value}
                     role="radio"
                     title={labels.pick(slot, value, resolved)}
-                            origin={labels.origin(value)}
+                    origin={labels.origin(value)}
+                    media={picture?.(value)}
                     checked={swap?.remove === value}
                     onSelect={() => setSwap(slot.id, swap?.remove === value ? null : { remove: value, add: '' })}
                   />
@@ -135,6 +139,7 @@ export default function SwapStep({ index, level, slots, resolved, plan, onChange
                             role="radio"
                             title={labels.pick(slot, value, resolved)}
                             origin={labels.origin(value)}
+                            media={picture?.(value)}
                             checked={swap.add === value}
                             disabled={blocked !== null}
                             hint={blocked ? labels.takenSource(blocked, resolved) : undefined}

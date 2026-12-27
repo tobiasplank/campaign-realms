@@ -90,9 +90,10 @@ export function speedGap({ roles, bodies }: Pick<PursuitPlan, 'roles' | 'bodies'
 /**
  * Both sides of a running pursuit once the DM's changes are in and others
  * have joined; whoever is taken out counts no more, whoever escaped or is
- * caught still belongs to its side.
+ * caught still belongs to its side, and whoever joins without a part stands
+ * at the side of the way.
  */
-export function sidesAfter(state: Pick<EncounterState, 'track'>, changes: ReadonlyMap<string, Pick<PlaceEntry, 'role' | 'fate'>>, joining: ReadonlyMap<string, { role: TrackRole }>): { quarry: string[]; pursuers: string[] } {
+export function sidesAfter(state: Pick<EncounterState, 'track'>, changes: ReadonlyMap<string, Pick<PlaceEntry, 'role' | 'fate'>>, joining: ReadonlyMap<string, { role: TrackRole | null }>): { quarry: string[]; pursuers: string[] } {
   const pursuit = state.track?.pursuits[0];
   const side = (role: TrackRole): string[] => [
     ...[...(pursuit?.quarry ?? []), ...(pursuit?.pursuers ?? [])].filter((pid) => (changes.get(pid)?.role ?? roleOn(state, pid)) === role && changes.get(pid)?.fate !== 'gone'),

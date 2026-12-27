@@ -11,7 +11,8 @@ import type { WizardStep } from '../base/wizard/types';
 import TextField from '../base/TextField';
 import SelectField from '../base/SelectField';
 import type { PartyData } from '../campaign/workspace/usePartyData';
-import WorldPicker, { WorldBreadcrumb } from '../world/WorldPicker';
+import WorldBreadcrumb from '../world/WorldBreadcrumb';
+import WorldPicker from '../world/WorldPicker';
 import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
@@ -40,18 +41,21 @@ import {
 import { aligned } from '../../lib/encounters/factionDraft';
 import type { PreparedFaction } from '../../lib/encounters/factions';
 import type { LootMode } from '../../lib/encounters/prepared';
+import { movedPursuit } from '../../lib/encounters/placeSurroundings';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
 import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import { later } from '../base/Later';
 import SegmentedControl from '../base/SegmentedControl';
 import Toggle from '../base/Toggle';
+import { StatBlockFailed } from '../content/useStatBlock';
 import type { SourceOption } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import ParticipantBoard from './ParticipantBoard';
 import SlidesEditor from './SlidesEditor';
-import LootStep, { LootModeChooser } from './LootStep';
+import LootStep, { LootItemsFailed, LootModeChooser } from './LootStep';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
-import type { LootContext } from './useLootContext';
+import type { AskedLootContext } from './useLootContext';
+import { srdItemSlugs } from '../../lib/encounters/gear';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
 import type { OpponentFacts } from '../../lib/encounters/reward';
 import { difficultyOf, partyBudget } from '../../lib/encounters/difficulty';
@@ -94,7 +98,7 @@ export interface EncounterWizardProps {
   /** Details of a participant source (stat block, card) */
   details: (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => ReactNode;
   /** Items and condition stages for the loot step (null while loading) */
-  loot: LootContext | null;
+  loot: AskedLootContext;
   /** The campaign's loot mode for new encounters */
   defaultLootMode: LootMode;
   xpUsed: boolean;
@@ -134,17 +138,30 @@ export default function EncounterWizard(props: EncounterWizardProps) {
 
   // Stat block facts of the opponents (XP, type, gear), loaded as they are added
   const [facts, setFacts] = useState<Map<string, OpponentFacts> | null>(null);
+  const [factsFailed, setFactsFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const factKeys = [...new Set(opponentGroups(data.participants).flatMap((item) => factsKey(item) ?? []))].sort().join(',');
-  const srdItems = useMemo(() => (props.loot?.items ?? []).flatMap((item) => (item.slug ? [{ slug: item.slug, name: item.englishName }] : [])), [props.loot]);
+  const srdItems = useMemo(() => (props.loot.context ? srdItemSlugs(props.loot.context.items) : null), [props.loot.context]);
   useEffect(() => {
-    if (!props.loot) return;
+    if (!srdItems) return;
     let active = true;
+    setFactsFailed(false);
     const creatures = new Map<string, Partial<MonsterData>>(options.creature.flatMap((option) => (option.statBlock ? [[option.ref, option.statBlock.data] as const] : [])));
-    void loadOpponentFacts(factKeys ? factKeys.split(',') : [], creatures, srdItems).then((found) => active && setFacts(found));
+    void loadOpponentFacts(factKeys ? factKeys.split(',') : [], creatures, srdItems).then(
+      (found) => active && setFacts(found),
+      () => active && setFactsFailed(true),
+    );
     return () => {
       active = false;
     };
-  }, [factKeys, options.creature, srdItems, props.loot]);
+  }, [factKeys, options.creature, srdItems, attempt]);
+
+  // Without the values an encounter would look harmless
+  const factsMissing = props.loot.failed ? (
+    <LootItemsFailed dictionary={props.dictionary} reason={props.loot.failed} retry={props.loot.retry} />
+  ) : (
+    factsFailed && <StatBlockFailed dictionary={props.dictionary} retry={() => setAttempt((count) => count + 1)} />
+  );
 
   const counts = campCounts(data.participants, (id) => props.partyMembers(id).length);
   const locationId = data.location ? parseWorldRef(data.location) : null;
@@ -179,7 +196,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
           label={w.location}
           graph={props.world.graph}
           value={current.location ? parseWorldRef(current.location) : null}
-          onChange={(id) => set({ location: id ? worldRef(id) : null })}
+          onChange={(id) => set({ location: id ? worldRef(id) : null, pursuit: current.pursuit && movedPursuit(current.pursuit, props.world.graph, current.location ? parseWorldRef(current.location) : null, id) })}
           kind="place"
           labels={dictionary.world}
           types={dictionary.codex.types}
@@ -206,7 +223,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
               { value: 'fight', label: w.kinds.fight },
               { value: 'pursuit', label: w.kinds.pursuit },
             ]}
-            onChange={(kind) => set({ pursuit: kind === 'pursuit' ? (current.pursuit ?? DEFAULT_PURSUIT) : null })}
+            onChange={(kind) => set({ pursuit: kind === 'pursuit' ? (current.pursuit ?? movedPursuit(DEFAULT_PURSUIT, props.world.graph, null, locationId)) : null })}
           />
           {current.pursuit && <PursuitWizardFields dictionary={dictionary} lang={props.lang} rules={props.pursuitRules} value={current.pursuit} onChange={(pursuit) => set({ pursuit })} />}
           {!current.pursuit && <Toggle checked={current.hideOpponents} onChange={(hideOpponents) => set({ hideOpponents })} label={w.hideOpponents} description={w.hideOpponentsHint} />}
@@ -236,6 +253,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
           details={props.details}
           factions={current.pursuit ? null : { draft: current, onChange: set, sources: { campaignId: props.campaignId, keys: props.keys, identity: props.identity, graph: props.world.graph, parties: props.parties } }}
         />
+        {factsMissing}
       </div>
     ),
   };
@@ -246,7 +264,8 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     render: ({ data: current, update: set }) => (
       <LootStep
         dictionary={dictionary}
-        context={props.loot}
+        context={props.loot.context}
+        missing={factsMissing}
         facts={facts}
         participants={current.participants}
         loot={current.loot}
@@ -276,6 +295,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
       const tags = splitTags(current.tagsText);
       return (
         <div className="space-y-6">
+          {factsMissing}
           {mode === 'prepared' && (
             <section className="realm-tile space-y-3 p-4" aria-labelledby="review-basics">
               <div className="flex items-center justify-between gap-3">
@@ -342,11 +362,11 @@ export default function EncounterWizard(props: EncounterWizardProps) {
                 </button>
               </div>
               <p className="text-sm text-fg-secondary">{t.loot.modes[current.lootMode]}</p>
-              {props.loot && (current.loot.items?.length || current.loot.coins) ? (
+              {props.loot.context && (current.loot.items?.length || current.loot.coins) ? (
                 <p className="text-xs text-fg-muted">
                   {[
                     ...Object.entries(current.loot.coins ?? {}).map(([coin, amount]) => `${amount} ${dictionary.currencies.coins[coin as 'gp'].abbr}`),
-                    ...(current.loot.items ?? []).map((line) => (line.quantity > 1 ? `${line.quantity} × ${props.loot!.lineLabel(line)}` : props.loot!.lineLabel(line))),
+                    ...(current.loot.items ?? []).map((line) => (line.quantity > 1 ? `${line.quantity} × ${props.loot.context!.lineLabel(line)}` : props.loot.context!.lineLabel(line))),
                   ].join(', ')}
                 </p>
               ) : null}

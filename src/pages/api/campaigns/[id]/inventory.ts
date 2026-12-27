@@ -6,7 +6,8 @@
  *      their parties), the authors' signing keys, the owners' keys and the
  *      members of each party, read in pages (`loadLedger`); a part that
  *      fails fails the whole load. ?all=1 (DM roles): every entry of the campaign.
- * POST DM roles record changes that count at once; owners exchange their
+ * POST DM roles record changes that count at once, the loot of a fight only
+ *      once (`loot`); owners exchange their
  *      coins; members deposit and ask for withdrawals; leaders hand out from
  *      the storage; DM roles and leaders decide withdrawals; members offer
  *      gifts and trades to other characters, which the receiving side
@@ -16,16 +17,22 @@
  *      (`flagDmWraps`). See InventoryWrite.
  * GET  ?checks=1 (DM roles): transfers waiting for a DM browser's check.
  *      POST `checkTransfer` confirms or declines one (audit WP-05c).
+ * GET  ?missing=<party> or ?missing=all  entries of one party's storage, or
+ *      of all the caller sees, which a member has no key for yet.
  * GET  ?dmStale=1  entries the caller reads that are still wrapped for an
  *      older DM key (after a rotation) or whose DM wrap a DM role flagged.
  *
  * Contents are end-to-end encrypted; the server checks sizes and roles only.
  */
 import type { APIRoute } from 'astro';
+import { translate } from '../../../../i18n';
 import { json, readJsonBody } from '../../../../lib/http';
 import { characterRequest, errorResponse, UUID } from '../../../../lib/characters/server';
 import {
+  LOOT_DISTRIBUTED,
   MAX_FLAGGED_WRAPS,
+  STORAGE_CHANGED,
+  type TradeRefusal,
   type CharacterEntryWrite,
   type InventoryEntryWrite,
   type InventoryOwner,
@@ -41,7 +48,8 @@ import type { HybridPublicKeys, SigningPublicKeys } from '../../../../lib/crypto
 import type { Json } from '../../../../types/database.types';
 import { errorCode } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
-import { hasOnly, isObject } from '../../../../lib/validate';
+import { hasOnly, isObject, objectWith } from '../../../../lib/validate';
+import { parsePaperSteps, toPaperSteps } from '../../../../lib/documents/handover';
 
 const MAX_HOLDERS = 200;
 const MAX_RECIPIENTS = 100;
@@ -69,6 +77,13 @@ const toJson = (entry: InventoryEntryWrite): Json => {
     ? { ...sealed, characterId: entry.characterId, ownerWrappedKey: entry.ownerWrappedKey }
     : { ...sealed, partyId: entry.partyId, recipients: entry.recipients.map((recipient) => ({ userId: recipient.userId, wrappedKey: recipient.wrappedKey })) };
 };
+
+/** A storage's number as the browser read it (`storageChanges`) */
+const isSeen = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 1_000_000_000;
+
+/** Numbers by storage, each of one the entries name */
+const isSeenMap = (value: unknown, entries: readonly InventoryEntryWrite[]): value is Record<string, number> =>
+  isObject(value) && Object.entries(value).every(([partyId, seen]) => isSeen(seen) && entries.some((entry) => 'partyId' in entry && entry.partyId === partyId));
 
 const ids = (value: string | null) => [...new Set((value ?? '').split(',').filter(Boolean))];
 
@@ -109,6 +124,18 @@ export const GET: APIRoute = async (context) => {
   }
 
   const missing = context.url.searchParams.get('missing');
+  if (missing === 'all') {
+    if (!UUID.test(campaignId)) return errorResponse('notFound', 404, locale);
+    const rows = await allPages('inventory', (from, to) =>
+      supabase.from('campaign_party_members').select('party_id').eq('campaign_id', campaignId).eq('status', 'active').order('party_id').order('character_id').range(from, to),
+    );
+    if (!rows) return errorResponse('serverError', 500, locale);
+    // The function answers only for parties whose storage the caller reads
+    const lists = await Promise.all([...new Set(rows.map((row) => row.party_id))].map(async (partyId) => ({ partyId, ...(await supabase.rpc('party_inventory_missing', { p_party_id: partyId })) })));
+    const failure = lists.find((list) => list.error)?.error;
+    if (failure) return rpcError(failure, locale, 'Listing missing keys');
+    return json({ success: true, missing: lists.flatMap(({ partyId, data }) => (data ?? []).map((row) => ({ partyId, entryId: row.entry_id, userId: row.user_id }))) });
+  }
   if (missing !== null) {
     if (!UUID.test(campaignId) || !UUID.test(missing)) return errorResponse('notFound', 404, locale);
     const { data, error } = await supabase.rpc('party_inventory_missing', { p_party_id: missing });
@@ -176,6 +203,14 @@ export const GET: APIRoute = async (context) => {
 
   const found = characters.map((character) => character.id);
   if (!all && found.length + partyIds.length === 0) return errorResponse('notFound', 404, locale);
+  // Before the entries: a change in between then refuses once too often, never once too rarely
+  const storageChanges: Record<string, number> = {};
+  const countParts = await Promise.all(idChunks(partyIds).map((chunk) => supabase.rpc('party_storage_counts', { p_campaign_id: campaignId, p_party_ids: chunk })));
+  for (const { data, error } of countParts) {
+    if (error) return failed(error);
+    // Null while the caller lacks a key of the storage, whatever the generated type says
+    for (const row of data) if (typeof row.changes === 'number') storageChanges[row.party_id] = row.changes;
+  }
   const only = pending ? 'pending' : checks ? 'checks' : undefined;
   const entries = await loadLedger(supabase, campaignId, userId, all ? { all: true, only } : { characterIds: found, partyIds });
   if (!entries) return errorResponse('serverError', 500, locale);
@@ -216,7 +251,7 @@ export const GET: APIRoute = async (context) => {
   // Who became a guest keeps the character, but no longer writes text items or asks for items
   const plays = campaign !== null && canBringCharacters(campaignRoleOf(campaign.owner_id, userId, campaign.members[0]?.role));
   const rules = plays ? parseCharacterRules(campaign.character_rules) : null;
-  const body: InventoryResponse = { entries, authors, owners, members, textItems: rules?.freeTextItems ?? 'dm', itemRequests: rules?.itemRequests ?? false };
+  const body: InventoryResponse = { entries, authors, owners, members, storageChanges, textItems: rules?.freeTextItems ?? 'dm', itemRequests: rules?.itemRequests ?? false };
   return json({ success: true, ...body });
 };
 
@@ -227,12 +262,23 @@ const REFUSED: Record<string, [key: string, status: number]> = {
   item_requests_off: ['itemRequestsOff', 403],
 };
 
+/** Checking a trade with papers (plan 07, phase 3) */
+const TRADE_REFUSED: Record<TradeRefusal, 'changed' | 'sideGone'> & Record<string, string | undefined> = { trade_papers: 'changed', handover_conflict: 'changed', transfer_side_gone: 'sideGone' };
+
 function rpcError(error: { code?: string; message: string; details?: string }, locale: Parameters<typeof errorResponse>[2], what: string): Response {
   const limit = limitErrorResponse(error, locale);
   if (limit) return limit;
   const refused = REFUSED[error.details ?? ''];
   if (refused) return errorResponse(...refused, locale);
-  if (error.code === '42501') return errorResponse('forbidden', 403, locale);
+  const trade = TRADE_REFUSED[error.details ?? ''];
+  if (trade) return json({ success: false, error: translate(locale, `documents.trade.errors.${trade}`), code: error.details }, 409);
+  if (error.details === STORAGE_CHANGED) return json({ success: false, error: translate(locale, 'characters.errors.storageChanged'), code: STORAGE_CHANGED }, 409);
+  if (error.details === LOOT_DISTRIBUTED) return json({ success: false, error: translate(locale, 'characters.errors.revisionConflict'), code: LOOT_DISTRIBUTED }, 409);
+  if (error.code === '42501') {
+    // Read as a plain refusal, but it may also be a grant the database lacks
+    console.error(`[inventory] ${what} refused by the database:`, errorCode(error));
+    return errorResponse('forbidden', 403, locale);
+  }
   if (error.code === '40001' || error.code === '23505') return errorResponse('revisionConflict', 409, locale);
   if (error.code === '23503') return errorResponse('notFound', 404, locale);
   if (error.code === '23514' || error.code === '22023') return errorResponse('invalidRequest', 400, locale);
@@ -251,6 +297,32 @@ export const POST: APIRoute = async (context) => {
   if (!body.ok) return errorResponse('invalidRequest', body.status, locale);
   const input = body.value;
   if (!isObject(input) || Object.keys(input).length === 0) return errorResponse('invalidRequest', 400, locale);
+
+  // The loot of an ended fight counts once, whichever device is first
+  if ('loot' in input) {
+    const loot = objectWith(input.loot, ['encounterId', 'known', 'distributionId', 'entries']);
+    if (
+      Object.keys(input).length !== 1 ||
+      !loot ||
+      !isUuid(loot.encounterId) ||
+      !(loot.known === null || isUuid(loot.known)) ||
+      !isUuid(loot.distributionId) ||
+      !Array.isArray(loot.entries) ||
+      loot.entries.length > MAX_HOLDERS ||
+      !loot.entries.every(isEntryWrite)
+    ) {
+      return errorResponse('invalidRequest', 400, locale);
+    }
+    const { error } = await supabase.rpc('distribute_encounter_loot', {
+      p_campaign_id: campaignId,
+      p_encounter_id: loot.encounterId,
+      p_distribution_id: loot.distributionId,
+      p_entries: loot.entries.map(toJson),
+      ...(loot.known ? { p_known: loot.known } : {}),
+    });
+    if (error) return rpcError(error, locale, 'Handing out the loot of a fight');
+    return json({ success: true });
+  }
 
   if ('exchange' in input) {
     if (Object.keys(input).length !== 1 || !isCharacterEntry(input.exchange)) return errorResponse('invalidRequest', 400, locale);
@@ -363,7 +435,9 @@ export const POST: APIRoute = async (context) => {
       !Array.isArray(transfer.entries) ||
       transfer.entries.length < 2 ||
       transfer.entries.length > MAX_RECIPIENTS + 1 ||
-      !transfer.entries.every(isEntryWrite)
+      !transfer.entries.every(isEntryWrite) ||
+      !hasOnly(transfer, ['partyId', 'kind', 'entries', 'seen']) ||
+      (transfer.seen !== undefined && (transfer.kind !== 'leader' || !isSeen(transfer.seen)))
     ) {
       return errorResponse('invalidRequest', 400, locale);
     }
@@ -372,6 +446,7 @@ export const POST: APIRoute = async (context) => {
       p_party_id: transfer.partyId,
       p_kind: transfer.kind as string,
       p_entries: (transfer.entries as InventoryEntryWrite[]).map(toJson),
+      ...(isSeen(transfer.seen) ? { p_seen: transfer.seen } : {}),
     });
     if (error) return rpcError(error, locale, 'Recording a transfer');
     return json({ success: true, distributionId: data });
@@ -379,10 +454,10 @@ export const POST: APIRoute = async (context) => {
 
   if ('decide' in input) {
     const decide = input.decide;
-    if (Object.keys(input).length !== 1 || !isObject(decide) || !isUuid(decide.distributionId) || !['applied', 'declined', 'withdrawn'].includes(decide.decision as string)) {
+    if (Object.keys(input).length !== 1 || !isObject(decide) || !isUuid(decide.distributionId) || !['applied', 'declined', 'withdrawn'].includes(decide.decision as string) || !hasOnly(decide, ['distributionId', 'decision', 'seen']) || (decide.seen !== undefined && (decide.decision !== 'applied' || !isSeen(decide.seen)))) {
       return errorResponse('invalidRequest', 400, locale);
     }
-    const { error } = await supabase.rpc('decide_party_request', { p_distribution_id: decide.distributionId, p_decision: decide.decision as string });
+    const { error } = await supabase.rpc('decide_party_request', { p_distribution_id: decide.distributionId, p_decision: decide.decision as string, ...(isSeen(decide.seen) ? { p_seen: decide.seen } : {}) });
     if (error) return rpcError(error, locale, 'Deciding a request');
     return json({ success: true });
   }
@@ -414,10 +489,16 @@ export const POST: APIRoute = async (context) => {
 
   if ('checkTransfer' in input) {
     const check = input.checkTransfer;
-    if (Object.keys(input).length !== 1 || !isObject(check) || Object.keys(check).length !== 2 || !isUuid(check.distributionId) || typeof check.confirmed !== 'boolean') {
+    if (Object.keys(input).length !== 1 || !isObject(check) || !hasOnly(check, ['distributionId', 'confirmed', 'papers']) || !isUuid(check.distributionId) || typeof check.confirmed !== 'boolean') {
       return errorResponse('invalidRequest', 400, locale);
     }
-    const { data, error } = await supabase.rpc('check_inventory_transfer', { p_distribution_id: check.distributionId, p_confirmed: check.confirmed });
+    const papers = check.papers === undefined ? null : parsePaperSteps(check.papers);
+    if (check.papers !== undefined && (!papers || !check.confirmed)) return errorResponse('invalidRequest', 400, locale);
+    const { data, error } = await supabase.rpc('check_inventory_transfer', {
+      p_distribution_id: check.distributionId,
+      p_confirmed: check.confirmed,
+      ...(papers ? { p_papers: toPaperSteps(papers) } : {}),
+    });
     if (error) return rpcError(error, locale, 'Checking a transfer');
     return json({ success: true, decided: data === true });
   }
@@ -527,7 +608,9 @@ export const POST: APIRoute = async (context) => {
     !Array.isArray(input.entries) ||
     input.entries.length === 0 ||
     input.entries.length > MAX_HOLDERS ||
-    !input.entries.every(isEntryWrite)
+    !input.entries.every(isEntryWrite) ||
+    !hasOnly(input, ['distributionId', 'entries', 'seen']) ||
+    (input.seen !== undefined && !isSeenMap(input.seen, input.entries))
   ) {
     return errorResponse('invalidRequest', 400, locale);
   }
@@ -535,6 +618,7 @@ export const POST: APIRoute = async (context) => {
     p_campaign_id: campaignId,
     p_entries: (input.entries as InventoryEntryWrite[]).map(toJson),
     ...(distributionId ? { p_distribution_id: distributionId } : {}),
+    ...(isObject(input.seen) ? { p_seen: input.seen as Record<string, number> } : {}),
   });
   if (error) return rpcError(error, locale, 'Recording');
   return json({ success: true, ids: data ?? [] });

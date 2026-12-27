@@ -11,9 +11,14 @@ export function useRealtime(
   campaignId: string | null,
   tables: readonly RealtimeTable[],
   onChange: (signals: ChangeSignal[]) => void,
-  options: { throttleMs?: number; enabled?: boolean } = {}
+  options: {
+    throttleMs?: number;
+    enabled?: boolean;
+    /** Also when the stream opens only after subscribing: for callers that load at once and would miss what changes until then */
+    catchUp?: boolean;
+  } = {}
 ): void {
-  const { throttleMs = 800, enabled = true } = options;
+  const { throttleMs = 800, enabled = true, catchUp = false } = options;
   const callback = useRef(onChange);
   callback.current = onChange;
   const tableKey = tables.join(',');
@@ -28,16 +33,25 @@ export function useRealtime(
       pending = [];
       callback.current(signals);
     };
+    const soon = () => {
+      if (timer === null) timer = window.setTimeout(flush, throttleMs);
+    };
+    // An open stream says so while subscribing: nothing was missed then
+    let subscribing = true;
     const unsubscribe = subscribeRealtime(campaignId, {
       tables: tableKey.split(',') as RealtimeTable[],
       onChange: (signal) => {
         if (signal) pending.push(signal);
-        if (timer === null) timer = window.setTimeout(flush, throttleMs);
+        soon();
+      },
+      onOpen: () => {
+        if (catchUp && !subscribing) soon();
       },
     });
+    subscribing = false;
     return () => {
       unsubscribe();
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [campaignId, tableKey, throttleMs, enabled]);
+  }, [campaignId, tableKey, throttleMs, enabled, catchUp]);
 }

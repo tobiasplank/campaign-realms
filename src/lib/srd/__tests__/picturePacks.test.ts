@@ -5,7 +5,8 @@ import type { createSupabaseServerClient, createSupabaseServiceClient } from '..
 import { loadPacks, PACK_COUNT, parsePack, writePack } from '../picturePacks';
 import { packOf, picturePack, picturePackAddresses, smallPicture } from '../picturePacksServer';
 
-// Only what admins gave; the default pictures have their own test
+// Only what admins gave; the default pictures and painted portraits have their own test
+vi.mock('../artPictures', () => ({ ART_PACKS: [], artPictures: () => [], readArtPicture: () => Promise.reject(new Error('none')) }));
 vi.mock('../../../data/srd-pictures/pictures.json', () => ({ default: {} }));
 
 afterEach(() => vi.unstubAllGlobals());
@@ -83,8 +84,8 @@ describe('packs on the server', () => {
 
   it('names no entry in an address', async () => {
     const addresses = await picturePackAddresses(serverWith([row('item', 'longsword'), row('monster', 'wolf'), row('class', 'wizard')]));
-    // The item, and the monster small, large and for the cards of fights
-    expect(addresses).toHaveLength(4);
+    // The item, and the monster as a square and for the cards of fights
+    expect(addresses).toHaveLength(3);
     expect(addresses.join()).not.toMatch(/longsword|wolf|wizard/);
   });
 
@@ -201,13 +202,13 @@ describe('packs on the server', () => {
     expect(await sharp(await smallPicture(source, 'item', image)).metadata()).toMatchObject({ format: 'webp', width: 200, height: 160 });
     const cropped = { ...image, crops: { avatar: { x: 0, y: 0, width: 0.5, height: 0.5 } } };
     expect(await sharp(await smallPicture(source, 'item', cropped)).metadata()).toMatchObject({ width: 400, height: 320 });
-    expect(await sharp(await smallPicture(source, 'monster-large', cropped)).metadata()).toMatchObject({ width: 720, height: 576 });
+    expect(await sharp(await smallPicture(source, 'monster', cropped)).metadata()).toMatchObject({ width: 480, height: 384 });
   });
 
   it('keeps a wide monster picture with its square on the right at the height of a fight card', async () => {
     const source = new Uint8Array(await sharp({ create: { width: 1280, height: 720, channels: 3, background: 'gray' } }).jpeg().toBuffer());
     const image = { path: pathOf('monster', 'wolf'), width: 1280, height: 720, crops: { avatar: { x: 0.4375, y: 0, width: 0.5625, height: 1 } } };
-    expect(await sharp(await smallPicture(source, 'wide', image)).metadata()).toMatchObject({ width: 683, height: 384 });
+    expect(await sharp(await smallPicture(source, 'wide', image)).metadata()).toMatchObject({ width: 569, height: 320 });
   });
 });
 

@@ -11,7 +11,7 @@ import { ABILITIES, CREATURE_TYPES, WEAPON_MASTERIES, type Ability, type Creatur
 import { isObject } from '../validate';
 import { parseImageCrop } from '../images/crop';
 import { isSrdImagePath } from '../srd/overrides';
-import { parsePortraitRef } from '../rules/srd521/parse';
+import { parsePortraitRef } from '../rules/srd521/portrait';
 import { parseDamage } from './eventRules';
 import {
   ACTION_TARGETS_MAX,

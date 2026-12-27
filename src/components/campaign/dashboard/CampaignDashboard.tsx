@@ -28,7 +28,9 @@ import Icon, { type IconName } from '../../base/Icon';
 import { KeptArea, PlaceholderBar, PlaceholderRows } from '../../base/Placeholder';
 import UserAvatar from '../../base/UserAvatar';
 import { usePortraitUrl } from '../../character/usePortraitUrl';
-import { artThumbUrl, portraitArt } from '../../../lib/art';
+import { portraitArt } from '../../../lib/art';
+import { artPicturePath } from '../../../lib/srd/pictureKinds';
+import { useSrdPicture } from '../../../lib/srd/useSrdPicture';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
@@ -41,8 +43,9 @@ import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { campaignCharacterPath, characterEditPath, characterPath } from '../../../lib/characters/paths';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
-import { attentionCount, campaignLogsPath, characterReviewPath, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
-import { DEFAULT_LOG_FILTER, loadLogPage, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
+import { attentionCount, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
+import { campaignLogsPath, characterReviewPath } from '../../../lib/campaign/paths';
+import { DEFAULT_LOG_FILTER, loadLogPage, logReader, logText, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
 import type { AttentionCharacter, CampaignAttention } from '../../../lib/campaign/players';
 import { sessionReadiness, type PlayerReadiness } from '../../../lib/campaign/readiness';
 import { acceptPartyRequest, leaveParty } from '../../../lib/campaign/parties';
@@ -401,6 +404,7 @@ function ReadinessAvatar({ line, member, name, characterLabel, portrait, art, se
 }) {
   const portraitUrl = usePortraitUrl(portrait);
   const painted = portrait ? null : portraitArt(art);
+  const paintedUrl = useSrdPicture('art', painted && artPicturePath(painted));
   const ring = line.ready ? 'success' : 'warning';
   const presence = presenceText(line, t, when);
   const status = `${line.ready ? t.ready : t.notReady}, ${presence}`;
@@ -417,7 +421,7 @@ function ReadinessAvatar({ line, member, name, characterLabel, portrait, art, se
         name={name}
         size="md"
         ring={ring}
-        characterSrc={portraitUrl ?? (painted ? artThumbUrl(painted) : null)}
+        characterSrc={portraitUrl ?? paintedUrl}
         presence={line.online ? 'online' : 'offline'}
         presenceLabel={presence}
       />
@@ -643,7 +647,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         setStillApproved(held);
         // The players badge counts the same server list; take these out there too
         const settled = attention.unapproved.filter((item) => held.has(item.characterId)).length;
-        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { id: 'ribbon-players', settled } }));
+        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'players', settled } }));
       })
       .catch((err) => {
         console.warn('[dashboard] Checking approvals failed:', err);
@@ -730,15 +734,11 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     attention && { ...attention, unapproved: stillApproved ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [] };
   const total = open ? attentionCount(open, advancement.length) : 0;
 
+  const cardNames = new Map([...cards].flatMap(([id, card]) => (card.name ? [[id, card.name] as const] : [])));
+  const reader = logReader(props.userId, isDm, records);
   const groupText = (group: LogGroup) => {
     const entry = group.entries[0];
-    const text = formatMessage(logT.events[entry.event], {
-      actor: (entry.actorId && people[entry.actorId]) || logT.someone,
-      member: (entry.subjectUserId && people[entry.subjectUserId]) || logT.someone,
-      character: (entry.characterId && cards.get(entry.characterId)?.name) || entry.details?.character || logT.unknownCharacter,
-      entry: (entry.contentId && wikiTitles.get(entry.contentId)) || logT.unknownEntry,
-      encounter: (entry.encounterId && encounterTitles.get(entry.encounterId)) || logT.unknownEncounter,
-    });
+    const text = logText(entry, logT, { people, characters: cardNames, wikiTitles, encounterTitles }, reader);
     return group.entries.length > 1 ? formatMessage(t.since.titlesMore, { titles: text, count: group.entries.length - 1 }) : text;
   };
 

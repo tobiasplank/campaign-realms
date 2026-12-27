@@ -1,80 +1,76 @@
 ---
 /**
- * Workspace ribbon: navigation between the campaign areas and modules; a
- * floating island at the bottom below 640px whose menu button opens the same
- * entries as a list with their names ([TYPE-3]).
+ * Campaign menu: navigation between the campaign areas and modules. From
+ * 640px on a sidebar with groups; below, a bar at the bottom (every area once,
+ * swiped sideways) whose menu button opens the groups as tiles ([TYPE-3]).
+ * Groups and orders come from src/lib/campaign/navigation.ts.
  */
-import { AREA_EMBLEMS, DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { AREA_EMBLEMS } from '../../../lib/campaign/modules';
+import { barAreas, menuGroups } from '../../../lib/campaign/navigation';
+import { MENU_USE_KEY, MENU_VISIT_KEY } from '../../../lib/campaign/menuUseStore';
 import Icon from '../../base/Icon.astro';
 import RibbonItem from './RibbonItem.astro';
-import type { CampaignModules } from '../../../types/database.types';
 import type { RibbonArea } from '../../../lib/campaign/modules';
+import type { AreaLinks } from '../../../lib/campaign/navigation';
 import '../../../styles/campaign.css';
 const { t } = Astro.locals;
 
 interface Props {
-  modules?: CampaignModules;
-  /** Link to the campaign dashboard (always the first entry) */
-  overviewHref?: string;
+  /** The areas this member may open (rights and modules are decided by the layout) */
+  links: AreaLinks;
+  /** The reader is a DM: the bar starts in another order */
+  isDm: boolean;
+  /** Campaign and account the browser counts opened areas for (src/lib/campaign/menuUse.ts) */
+  campaign?: string;
+  owner?: string;
   /** The area the page shows */
   current?: RibbonArea;
-  /** Link to the campaign settings page; omitted for roles without access */
-  settingsHref?: string;
-  /** Link to the content area (DM roles) */
-  contentHref?: string;
-  /** Link to player management (DM roles) and its open items */
-  playersHref?: string;
+  /** Open items of the player management */
   playersAttention?: number;
-  /** Link to the campaign log (every member) */
-  logsHref?: string;
-  /** Link to the codex (every member, when the module is on) */
-  codexHref?: string;
-  /** Link to the encounters page (every member, when the module is on) */
-  encountersHref?: string;
-  /** Link to the journal (every member, when the module is on) */
-  journalHref?: string;
-  /** Link to the world register (every member, always there) */
-  worldHref?: string;
-  /** Link to the maps (every member, when the module is on) */
-  mapsHref?: string;
-  /** Link to the planning (DM roles, when the module is on) */
-  planningHref?: string;
-  /** Link to the quests (every member, when the module is on) */
-  questsHref?: string;
-  /** Link to the documents (every member, when the module is on) */
-  documentsHref?: string;
-  /** The reader is a player, whose browser counts the documents they have not opened yet (`UnreadDocuments`) */
+  /** The browser counts the documents a player has not opened yet (`UnreadDocuments`), and what NPCs of a DM role received (`NpcPapers`) */
   countsDocuments?: boolean;
-  /** Link to the shops (every member, when the module is on) */
-  shopsHref?: string;
 }
 
-const {
-  modules = DEFAULT_CAMPAIGN_MODULES,
-  overviewHref,
-  current,
-  settingsHref,
-  contentHref,
-  playersHref,
-  playersAttention = 0,
-  logsHref,
-  codexHref,
-  encountersHref,
-  journalHref,
-  worldHref,
-  mapsHref,
-  planningHref,
-  questsHref,
-  documentsHref,
-  countsDocuments = false,
-  shopsHref,
-} = Astro.props;
+const { links, isDm, campaign, owner, current, playersAttention = 0, countsDocuments = false } = Astro.props;
 
 const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
+const names: Record<RibbonArea, string> = {
+  overview: tr('overview'),
+  players: tr('players'),
+  logs: tr('logs'),
+  encounters: tr('encounters'),
+  quests: tr('quests'),
+  journal: tr('journal'),
+  documents: tr('handouts'),
+  shops: tr('shops'),
+  planning: tr('planning'),
+  world: tr('world'),
+  maps: tr('maps'),
+  codex: tr('codex'),
+  content: tr('content'),
+  settings: tr('settings'),
+};
+
+const item = (area: RibbonArea) => ({
+  area,
+  icon: AREA_EMBLEMS[area],
+  label: names[area],
+  href: links[area] ?? '',
+  current: current === area,
+  ...(area === 'content' && { shortLabel: tr('contentShort') }),
+  ...(area === 'settings' && { shortLabel: tr('settingsShort') }),
+  ...(area === 'players' && {
+    badge: playersAttention,
+    badgeLabel: t('campaignWorkspace.ribbon.playersOpen', { count: playersAttention }),
+    badgeTemplate: tr('playersOpen'),
+  }),
+  ...(area === 'documents' && countsDocuments && { badgeTemplate: t('documents.unreadCount') }),
+});
+const groups = menuGroups(links);
 ---
 
 <nav id="dm-workspace-ribbon" class="realm-ribbon realm-navbar" data-collapsed="false" aria-label={tr('title')}>
-  <div class="flex flex-col gap-1 p-2">
+  <div class="realm-ribbon__bar realm-navbar">
     <button
       id="dm-ribbon-menu"
       type="button"
@@ -82,17 +78,23 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
       title={tr('menuOpen')}
       aria-label={tr('menuOpen')}
       aria-expanded="false"
+      aria-controls="dm-ribbon-groups"
       data-label-open={tr('menuOpen')}
       data-label-close={tr('menuClose')}
     >
       <Icon name="menu" size="1.25rem" class="realm-ribbon__menu-open" />
       <Icon name="close" size="1.25rem" class="realm-ribbon__menu-close" />
-      <span class="realm-ribbon__label">{tr('menuClose')}</span>
     </button>
+    <div id="dm-ribbon-quick" class="realm-ribbon__quick" data-menu-key={campaign && `${campaign}:${isDm ? 'dm' : 'player'}`} data-menu-owner={owner}>
+      {barAreas(links, isDm).map((area) => <RibbonItem {...item(area)} />)}
+    </div>
+  </div>
+
+  <div id="dm-ribbon-groups" class="realm-ribbon__groups">
     <button
       id="dm-ribbon-toggle"
       type="button"
-      class="realm-ribbon__item realm-ribbon__toggle mb-1"
+      class="realm-ribbon__item realm-ribbon__toggle"
       title={tr('collapse')}
       aria-label={tr('collapse')}
       data-label-collapse={tr('collapse')}
@@ -102,83 +104,158 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
       <span class="realm-ribbon__label">{tr('collapse')}</span>
     </button>
 
-    {overviewHref && <RibbonItem icon={AREA_EMBLEMS.overview} label={tr('overview')} href={overviewHref} current={current === 'overview'} />}
-    {overviewHref && <div class="realm-ribbon__group-divider" aria-hidden="true" />}
-
-    {modules.encounters && encountersHref && (
-      <RibbonItem icon={AREA_EMBLEMS.encounters} label={tr('encounters')} href={encountersHref} current={current === 'encounters'} />
-    )}
-    {modules.codex && codexHref && <RibbonItem icon={AREA_EMBLEMS.codex} label={tr('codex')} href={codexHref} current={current === 'codex'} />}
-    {modules.journal && journalHref && <RibbonItem icon={AREA_EMBLEMS.journal} label={tr('journal')} href={journalHref} current={current === 'journal'} />}
-    {modules.quests && questsHref && <RibbonItem icon={AREA_EMBLEMS.quests} label={tr('quests')} href={questsHref} current={current === 'quests'} />}
-    {modules.handouts && documentsHref && (
-      <RibbonItem
-        id="ribbon-documents"
-        icon={AREA_EMBLEMS.documents}
-        label={tr('handouts')}
-        href={documentsHref}
-        current={current === 'documents'}
-        badgeTemplate={countsDocuments ? t('documents.unreadCount') : undefined}
-      />
-    )}
-    {modules.shops && shopsHref && <RibbonItem icon={AREA_EMBLEMS.shops} label={tr('shops')} href={shopsHref} current={current === 'shops'} />}
-    {worldHref && <RibbonItem icon={AREA_EMBLEMS.world} label={tr('world')} href={worldHref} current={current === 'world'} />}
-    {modules.battlemaps && mapsHref && <RibbonItem icon={AREA_EMBLEMS.maps} label={tr('maps')} href={mapsHref} current={current === 'maps'} />}
-    {modules.planning && planningHref && <RibbonItem icon={AREA_EMBLEMS.planning} label={tr('planning')} href={planningHref} current={current === 'planning'} />}
+    {groups.map(({ id, areas }) => (
+      <div class="realm-ribbon__group" data-ribbon-group={id} role="group" aria-labelledby={`ribbon-group-${id}`}>
+        <p id={`ribbon-group-${id}`} class="realm-ribbon__title realm-ribbon__title--phone">{tr(`groups.${id}`)}</p>
+        {id !== 'campaign' && (
+          <button type="button" class="realm-ribbon__title realm-ribbon__head" aria-expanded="true" aria-controls={`ribbon-entries-${id}`}>
+            <span>{tr(`groups.${id}`)}</span>
+            <Icon name="chevron-down" size="1rem" />
+          </button>
+        )}
+        <div id={`ribbon-entries-${id}`} class="realm-ribbon__entries">
+          {areas.map((area) => <RibbonItem {...item(area)} />)}
+        </div>
+      </div>
+    ))}
   </div>
-
-  {(settingsHref || contentHref || playersHref || logsHref) && (
-    <div class="p-2 border-t border-line-subtle flex flex-col gap-1">
-      <div class="realm-ribbon__group-divider realm-ribbon__menu-divider" aria-hidden="true" />
-      {playersHref && (
-        <RibbonItem
-          id="ribbon-players"
-          icon={AREA_EMBLEMS.players}
-          label={tr('players')}
-          href={playersHref}
-          badge={playersAttention}
-          badgeLabel={t('campaignWorkspace.ribbon.playersOpen', { count: playersAttention })}
-          current={current === 'players'}
-          badgeTemplate={t('campaignWorkspace.ribbon.playersOpen')}
-        />
-      )}
-      {logsHref && <RibbonItem icon={AREA_EMBLEMS.logs} label={tr('logs')} href={logsHref} current={current === 'logs'} />}
-      {contentHref && <RibbonItem icon={AREA_EMBLEMS.content} label={tr('content')} href={contentHref} current={current === 'content'} />}
-      {settingsHref && <RibbonItem id="dm-ribbon-settings-btn" icon={AREA_EMBLEMS.settings} label={tr('settings')} tone="gold" href={settingsHref} current={current === 'settings'} />}
-    </div>
-  )}
 </nav>
 
+{/* What this browser remembers, applied before the first paint; the script below keeps it */}
+<script is:inline define:vars={{ useKey: MENU_USE_KEY, visitKey: MENU_VISIT_KEY }}>
+  {
+    const ribbon = document.getElementById('dm-workspace-ribbon');
+    try {
+      if (localStorage.getItem('realm_dm_ribbon_collapsed') === 'true') ribbon.dataset.collapsed = 'true';
+      const closed = JSON.parse(localStorage.getItem('realm_ribbon_groups_closed') ?? '[]');
+      for (const group of ribbon.querySelectorAll('[data-ribbon-group]')) {
+        const head = group.querySelector('.realm-ribbon__head');
+        if (!head || !Array.isArray(closed) || !closed.includes(group.dataset.ribbonGroup)) continue;
+        group.dataset.closed = '';
+        head.setAttribute('aria-expanded', 'false');
+      }
+    } catch {
+      // Storage unavailable: everything starts open
+    }
+    const quick = document.getElementById('dm-ribbon-quick');
+    const { menuKey, menuOwner } = quick.dataset;
+    if (document.documentElement.dataset.menuOrder === 'fixed') {
+      try {
+        // Switched off, perhaps on another device: nothing counted here stays
+        localStorage.removeItem(useKey);
+        sessionStorage.removeItem(visitKey);
+      } catch {
+        // Storage unavailable: nothing was stored either
+      }
+    } else if (menuKey && menuOwner) {
+      try {
+        // A visit starts in a new tab or from the dashboard; its order stays until the next one
+        const stored = localStorage.getItem(useKey);
+        // An empty value: signed out in another tab, nothing is kept
+        if (stored === '') sessionStorage.removeItem(visitKey);
+        const visit = JSON.parse(sessionStorage.getItem(visitKey) ?? 'null');
+        const arrived = performance.getEntriesByType('navigation')[0]?.type === 'navigate' && document.referrer === `${location.origin}/dashboard`;
+        let order = visit?.owner === menuOwner && visit.key === menuKey && !arrived ? visit.order : null;
+        if (!Array.isArray(order) && stored !== '') {
+          const use = JSON.parse(stored ?? 'null');
+          const next = use?.owner === menuOwner ? use.campaigns?.[menuKey]?.next : null;
+          order = Array.isArray(next) ? next : [];
+          sessionStorage.setItem(visitKey, JSON.stringify({ owner: menuOwner, key: menuKey, order }));
+        }
+        order ??= [];
+        const items = [...quick.children];
+        const sorted = order.map((area) => items.find((item) => item.dataset.ribbonArea === area)).filter(Boolean);
+        // An area opened up since then follows the one it stands behind from the start
+        items.forEach((item, index) => {
+          if (!sorted.includes(item)) sorted.splice(index > 0 ? sorted.indexOf(items[index - 1]) + 1 : 0, 0, item);
+        });
+        if (order.length > 0) quick.append(...sorted);
+      } catch {
+        // Storage unavailable: the order the bar starts with
+      }
+    }
+    // The bar shows the area the page belongs to
+    const here = quick.querySelector('[aria-current="page"]');
+    if (here) quick.scrollLeft = here.offsetLeft - (quick.clientWidth - here.offsetWidth) / 2;
+    // So does the sidebar where a low window cuts it off
+    const entry = ribbon.querySelector('.realm-ribbon__groups [aria-current="page"]');
+    if (entry && entry.offsetTop + entry.offsetHeight > ribbon.clientHeight) ribbon.scrollTop = entry.offsetTop - (ribbon.clientHeight - entry.offsetHeight) / 2;
+  }
+</script>
+
 <script>
-  // Width and labels follow data-collapsed (see .realm-ribbon in global.css).
-  // On phones the ribbon is the bottom island and the toggle is hidden; its menu
-  // button opens the entries as a list with names (data-menu-open, never stored).
-  const STORAGE_KEY = 'realm_dm_ribbon_collapsed';
+  import { whenIdle } from '../../../lib/ui/whenIdle';
+
+  // Width and labels follow data-collapsed, a closed group carries data-closed;
+  // both are remembered in this browser. On phones the menu button opens the
+  // groups as tiles above the bar (data-menu-open, never stored).
+  const COLLAPSED_KEY = 'realm_dm_ribbon_collapsed';
+  const CLOSED_KEY = 'realm_ribbon_groups_closed';
   const ribbon = document.getElementById('dm-workspace-ribbon');
   const toggleBtn = document.getElementById('dm-ribbon-toggle');
   const menuBtn = document.getElementById('dm-ribbon-menu');
+  const quick = document.getElementById('dm-ribbon-quick');
 
-  if (ribbon && menuBtn) {
+  const store = (key: string, value: string) => {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // Storage unavailable (private mode): the menu just doesn't remember its state
+    }
+  };
+
+  if (ribbon && menuBtn && quick) {
+    const isOpen = () => ribbon.dataset.menuOpen === 'true';
     const setMenuOpen = (open: boolean) => {
       if (open) ribbon.dataset.menuOpen = 'true';
       else delete ribbon.dataset.menuOpen;
+      // The tiles hold every entry of the bar, so keyboard and screen reader meet each one once
+      quick.inert = open;
       const label = (open ? menuBtn.dataset.labelClose : menuBtn.dataset.labelOpen) ?? '';
       menuBtn.title = label;
       menuBtn.setAttribute('aria-label', label);
       menuBtn.setAttribute('aria-expanded', String(open));
     };
-    menuBtn.addEventListener('click', () => setMenuOpen(ribbon.dataset.menuOpen !== 'true'));
+    menuBtn.addEventListener('click', () => setMenuOpen(!isOpen()));
     document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || ribbon.dataset.menuOpen !== 'true') return;
+      if (event.key !== 'Escape' || !isOpen()) return;
       setMenuOpen(false);
       menuBtn.focus();
     });
     document.addEventListener('pointerdown', (event) => {
-      if (ribbon.dataset.menuOpen !== 'true' || !(event.target instanceof Node) || ribbon.contains(event.target)) return;
+      // The darkened page behind the tiles belongs to the <nav> itself
+      if (!isOpen() || !(event.target instanceof Node) || (event.target !== ribbon && ribbon.contains(event.target))) return;
       setMenuOpen(false);
     });
+    // The keyboard went on to the page, which the tiles would cover
+    ribbon.addEventListener('focusout', ({ relatedTarget }) => {
+      if (isOpen() && relatedTarget instanceof Node && !ribbon.contains(relatedTarget)) setMenuOpen(false);
+    });
     window.matchMedia('(max-width: 39.99rem)').addEventListener('change', () => setMenuOpen(false));
+    // Back from another page with the menu as it was left
+    window.addEventListener('pageshow', (event) => event.persisted && setMenuOpen(false));
   }
+
+  // Counts which areas are opened from the menu, for the order of the next visit;
+  // loaded once the page has nothing else to do
+  if (ribbon && quick) {
+    whenIdle(() => {
+      import('../../../lib/campaign/menuUse').then(({ watchMenu }) => watchMenu(ribbon, quick)).catch((err: unknown) => console.error('[menu] Loading the counter failed:', err));
+    });
+  }
+
+  ribbon?.querySelectorAll<HTMLElement>('.realm-ribbon__head').forEach((head) => {
+    head.addEventListener('click', () => {
+      const group = head.closest<HTMLElement>('[data-ribbon-group]');
+      if (!group) return;
+      const closing = group.dataset.closed === undefined;
+      if (closing) group.dataset.closed = '';
+      else delete group.dataset.closed;
+      head.setAttribute('aria-expanded', String(!closing));
+      const closed = [...ribbon.querySelectorAll<HTMLElement>('[data-ribbon-group][data-closed]')].map((entry) => entry.dataset.ribbonGroup);
+      store(CLOSED_KEY, JSON.stringify(closed));
+    });
+  });
 
   if (ribbon && toggleBtn) {
     const syncLabel = () => {
@@ -188,17 +265,10 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
       toggleBtn.setAttribute('aria-label', label);
       toggleBtn.setAttribute('aria-expanded', String(!collapsed));
     };
-    const setCollapsed = (value: boolean, persist = true) => {
+    const setCollapsed = (value: boolean) => {
       ribbon.dataset.collapsed = String(value);
       syncLabel();
-      if (!persist) return;
-      try {
-        localStorage.setItem(STORAGE_KEY, String(value));
-      } catch {
-        // Storage unavailable (private mode): the ribbon just doesn't remember its state
-      }
     };
-
     // A part of the page needs the room for a while (map editor on tablets); afterwards
     // it is as before, unless the member has changed it meanwhile
     let before: boolean | null = null;
@@ -206,21 +276,17 @@ const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
       const small = event instanceof CustomEvent && event.detail?.small === true;
       if (small && before === null) {
         before = ribbon.dataset.collapsed === 'true';
-        setCollapsed(true, false);
+        setCollapsed(true);
       } else if (!small && before !== null) {
-        setCollapsed(before, false);
+        setCollapsed(before);
         before = null;
       }
     });
     toggleBtn.addEventListener('click', () => {
       before = null;
       setCollapsed(ribbon.dataset.collapsed !== 'true');
+      store(COLLAPSED_KEY, String(ribbon.dataset.collapsed));
     });
-    try {
-      if (localStorage.getItem(STORAGE_KEY) === 'true') setCollapsed(true, false);
-    } catch {
-      // Storage unavailable: the ribbon starts expanded
-    }
     syncLabel();
   }
 </script>

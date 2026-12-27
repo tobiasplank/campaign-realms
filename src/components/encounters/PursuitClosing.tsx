@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
+import { drawnFor, secretRoll } from '../../lib/encounters/complications';
 import { comparisons, slipDeviates, slipMod, slipResult, slipRolls, slipSettles, suggestSight, watchersOf } from '../../lib/encounters/escape';
 import { SIGHT_REASONS, type AttackMode, type SightEntry, type SightReason } from '../../lib/encounters/events';
 import { escapeCandidates } from '../../lib/encounters/pursuitState';
@@ -23,7 +24,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
-import '../../styles/chase.css';
+import PursuitComplication from './PursuitComplication';
 
 const MODES: readonly AttackMode[] = ['normal', 'advantage', 'disadvantage'];
 /** Distances named, the closest first */
@@ -38,34 +39,67 @@ interface Choice {
 }
 
 export default function PursuitClosing({ fight }: { fight: Fight }) {
-  const { dictionary, lang, state, isDm, busy, bodyOf, portraits, nameOf, send, advance } = fight;
+  const { dictionary, lang, state, isDm, busy, bodyOf, portraits, nameOf, say, send, advance, hasDmKey } = fight;
   const t = dictionary.chase.closing;
   const [chosen, setChosen] = useState<ReadonlyMap<string, Choice>>(new Map());
   const comparing = isDm && comparisons(state, bodyOf).length > 0;
   const byHand = useDelayedFlag(comparing, BY_HAND_MS);
+  /** Who escapes is settled, what gets in the way comes next */
+  const [settled, setSettled] = useState(false);
   const closing = state.track?.closing;
+  const rollByHand = useDelayedFlag(isDm && hasDmKey && closing?.hidden === true && closing.die === undefined, BY_HAND_MS);
   if (!closing) return null;
-  const { round, tries } = closing;
+  const { round, tries, die } = closing;
+  /** Something could get in the way of the next round: the last question of the closing step */
+  const draws = die !== undefined && (closing.hidden === true || drawnFor(state, die) !== null);
+  /** The die is being rolled in secret */
+  const rolling = closing.hidden === true && die === undefined;
+  const noSight = tries.length === 0 && escapeCandidates(state).length === 0;
 
   if (!isDm)
     return (
       <section className="rounded-xl border border-line-subtle bg-surface space-y-2 p-4" aria-labelledby="pursuit-closing">
         <h3 id="pursuit-closing" className="font-serif text-lg font-semibold text-heading">
-          {t.step}
+          {noSight ? dictionary.chase.scene.step : t.step}
         </h3>
         <div className="space-y-1 text-sm text-fg-secondary" role="status">
-          {tries.length === 0 ? <p>{t.dmDecides}</p> : tries.map((entry) => <p key={entry.pid}>{formatMessage(t.players[entry.outcome], { name: nameOf(entry.pid), total: entry.slip?.total ?? 0 })}</p>)}
+          {tries.length === 0 ? <p>{noSight ? dictionary.chase.scene.waits : t.dmDecides}</p> : tries.map((entry) => <p key={entry.pid}>{say(t.players[entry.outcome], { name: entry.pid }, { total: entry.slip?.total ?? 0 })}</p>)}
         </div>
       </section>
     );
+
+  if (rolling && (settled || noSight))
+    return (
+      <section className="rounded-xl border border-line-subtle bg-surface space-y-3 p-4" aria-labelledby="pursuit-closing">
+        <h3 id="pursuit-closing" className="font-serif text-lg font-semibold text-heading">
+          {dictionary.chase.scene.step}
+        </h3>
+        <p className="text-sm text-fg-secondary" role="status">
+          {!hasDmKey ? dictionary.chase.scene.rollsElsewhere : rollByHand ? dictionary.chase.scene.rollStuck : dictionary.chase.scene.rolling}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {rollByHand && (
+            <Button variant="primary" icon="dices" disabled={busy !== null} onClick={() => void send('tabledie', [{ scope: 'gm', event: secretRoll(round) }])}>
+              {dictionary.chase.scene.rollSecret}
+            </Button>
+          )}
+          <Button variant="ghost" disabled={busy !== null} onClick={advance}>
+            {dictionary.chase.scene.none}
+          </Button>
+        </div>
+      </section>
+    );
+  if (draws && (settled || noSight)) return <PursuitComplication fight={fight} die={die} />;
 
   const names = (list: readonly string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(list);
   const tryOf = (pid: string) => tries.find((entry) => entry.pid === pid);
   const candidates = new Set(escapeCandidates(state));
   /** Equal creatures decide and roll as one */
   const open = trackFigures(state).filter((figure) => figure.role === 'quarry' && figure.members.every((item) => candidates.has(item.pid) && !tryOf(item.pid)));
+  /** What stood in the way of this round took the sight */
+  const veiled = state.track?.complication?.round === round && state.track.complication.entry?.veil === true;
   const keyOf = (figure: TrackFigure) => figure.members[0].pid;
-  const choiceOf = (figure: TrackFigure): Choice => chosen.get(keyOf(figure)) ?? { hidden: false, ...suggestSight(figure.members) };
+  const choiceOf = (figure: TrackFigure): Choice => chosen.get(keyOf(figure)) ?? { hidden: veiled, ...suggestSight(figure.members) };
   const change = (figure: TrackFigure, next: Partial<Choice>) => setChosen((all) => new Map(all).set(keyOf(figure), { ...choiceOf(figure), ...next }));
   const trying = open.filter((figure) => choiceOf(figure).hidden);
   const waits = tries.some((entry) => entry.outcome === 'open' || entry.outcome === 'rolled');
@@ -127,7 +161,7 @@ export default function PursuitClosing({ fight }: { fight: Fight }) {
         );
       case 'rolled':
         // As suggested and every value known: the comparison is on its way
-        if (slipSettles(state, entry, bodyOf) && !byHand) return <p>{formatMessage(t.players.rolled, { name, total })}</p>;
+        if (slipSettles(state, entry, bodyOf) && !byHand) return <p>{say(t.players.rolled, { name: entry.pid }, { total })}</p>;
         return (
           <>
             <p className="text-warning">{slipDeviates(entry) && entry.slip ? formatMessage(t.deviates[entry.slip.mode], { total, mode: t.modes[entry.mode] }) : formatMessage(slipSettles(state, entry, bodyOf) ? t.stuck : t.check, { total })}</p>
@@ -153,8 +187,8 @@ export default function PursuitClosing({ fight }: { fight: Fight }) {
 
   const soleName = trying.length === 1 ? trying[0].members[0].name : null;
   const next = (primary: boolean) => (
-    <Button variant={primary ? 'primary' : 'ghost'} icon={primary ? 'chevron-right' : undefined} busy={busy === 'turn'} disabled={busy !== null || comparing} onClick={advance}>
-      {tries.length === 0 && !primary ? t.noTry : t.nextRound}
+    <Button variant={primary ? 'primary' : 'ghost'} icon={primary ? 'chevron-right' : undefined} busy={busy === 'turn'} disabled={busy !== null || comparing} onClick={draws || rolling ? () => setSettled(true) : advance}>
+      {tries.length === 0 && !primary ? t.noTry : draws || rolling ? dictionary.chase.scene.next : t.nextRound}
     </Button>
   );
   return (

@@ -4,10 +4,12 @@
  * sizes; anything else is null. What events carry (combatants, stats, dice) is
  * parsed in eventParts.ts, pursuits and grabbing in pursuitParse.ts.
  */
+import { parseComplication, parseIdea, parseIdeaAnswer, parseObstruct } from './complicationEvents';
 import { isLead, isStrainFrom, LEAD_MAX, PURSUIT_QUARRIES, type PursuitQuarry } from './pursuit';
-import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRoundEnd, parseRun, parseSight, parseSlip, parseSlipped } from './pursuitParse';
+import { parseBreak, parseChaseOff, parseGrab, parseMove, parsePlace, parsePlanned, parsePursuit, parseRoundEnd, parseRun, parseSight, parseSlip, parseSlipped, parseTableDie } from './pursuitParse';
 import { ENCOUNTER_DESCRIPTION_MAX, parseSlides, XP_MAX } from './prepared';
 import { DIFFICULTIES, type Difficulty } from './difficulty';
+import { SURROUNDINGS } from './pursuitEvents';
 import type { ToggleCondition } from '../play/conditions';
 import { isFactionId, isRelation, parseFactions, parseRelations } from './factions';
 import { isObject } from '../validate';
@@ -72,15 +74,15 @@ const extras = (value: Unknown): { level?: number; conc?: true; cost?: ExtraCost
 const isPaid = (value: unknown): boolean => value === undefined || parseActionPaid(value) !== null;
 
 function parseAttack(value: Unknown): AttackEvent | null {
-  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'later', 'level', 'conc', 'cost', 'ranged', 'more', 'paid']) || !isPaid(value.paid)) return null;
+  if (!only(value, ['t', 'pid', 'target', 'name', 'mode', 'dice', 'mod', 'damage', 'later', 'level', 'conc', 'cost', 'ranged', 'more', 'paid', 'run']) || !isPaid(value.paid)) return null;
   const { pid, target, name, mode, dice, mod, damage, later } = value;
-  if ((value.ranged !== undefined && value.ranged !== true) || (value.more !== undefined && value.more !== true)) return null;
+  if ((value.ranged !== undefined && value.ranged !== true) || (value.more !== undefined && value.more !== true) || (value.run !== undefined && !isInt(value.run, 1, 1_000_000))) return null;
   if (!isPid(pid) || !isPid(target) || !isText(name, ATTACK_NAME_MAX) || !(ROLL_MODES as readonly unknown[]).includes(mode) || !isInt(mod, -10, 30)) return null;
   if (!isLevel(value.level) || !isConc(value.conc) || !isCost(value.cost)) return null;
   const count = mode === 'normal' ? 1 : 2;
   if (!Array.isArray(dice) || dice.length !== count || !dice.every((die) => isInt(die, 1, 20))) return null;
   const attackMode = mode as AttackMode;
-  const base = { t: 'attack' as const, pid, target, name, mode: attackMode, dice: dice as number[], mod, ...extras(value), ...(value.ranged ? { ranged: true as const } : {}), ...(value.more ? { more: true as const } : {}) };
+  const base = { t: 'attack' as const, pid, target, name, mode: attackMode, dice: dice as number[], mod, ...extras(value), ...(value.ranged ? { ranged: true as const } : {}), ...(value.more ? { more: true as const } : {}), ...(value.run !== undefined ? { run: value.run } : {}) };
   if (later !== undefined) return damage === null && typeof later === 'string' && later.length <= 40 && parseDamage(later) ? { ...base, damage: null, later } : null;
   if (damage === null) return { ...base, damage: null };
   const rolled = parseRolled(damage, naturalOf(attackMode, dice as number[]) === 20 ? 2 : 1);
@@ -208,7 +210,9 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return new Set(value.pids).size === value.pids.length ? { t: 'order', pids: value.pids as string[] } : null;
     }
     case 'turn':
-      return only(value, ['t', 'pid', 'round']) && isPid(value.pid) && isInt(value.round, 1, 10_000) ? { t: 'turn', pid: value.pid, round: value.round } : null;
+      return only(value, ['t', 'pid', 'round', 'ends']) && isPid(value.pid) && isInt(value.round, 1, 10_000) && (value.ends === undefined || isInt(value.ends, 0, Number.MAX_SAFE_INTEGER))
+        ? { t: 'turn', pid: value.pid, round: value.round, ...(value.ends !== undefined ? { ends: value.ends } : {}) }
+        : null;
     case 'health':
       return only(value, ['t', 'pid', 'state']) && isPid(value.pid) && (HEALTH_STATES as readonly unknown[]).includes(value.state)
         ? { t: 'health', pid: value.pid, state: value.state as HealthState }
@@ -324,6 +328,14 @@ export function parsePublicEvent(value: unknown): PublicEvent | null {
       return parseSlip(value);
     case 'slipped':
       return parseSlipped(value);
+    case 'complication':
+      return parseComplication(value);
+    case 'idea':
+      return parseIdea(value);
+    case 'ideaanswer':
+      return parseIdeaAnswer(value);
+    case 'obstruct':
+      return parseObstruct(value);
     case 'grab':
       return parseGrab(value);
     case 'break':
@@ -369,6 +381,11 @@ export function parseDmEvent(value: unknown): DmEvent | null {
     return entries.every((item) => item !== null) ? { t: 'stats', entries: entries as StatsEntry[] } : null;
   }
   if (value.t === 'planned') return parsePlanned(value);
+  if (value.t === 'tabledie') return parseTableDie(value);
+  if (value.t === 'ground') {
+    const surroundings = SURROUNDINGS.find((item) => item === value.surroundings);
+    return only(value, ['t', 'surroundings']) && surroundings ? { t: 'ground', surroundings } : null;
+  }
   if (value.t === 'notes') return only(value, ['t', 'text']) && isText(value.text, 4000) ? { t: 'notes', text: value.text } : null;
   if (value.t === 'reward') {
     const plan = parseRewardPlan(value);

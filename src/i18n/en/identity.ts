@@ -111,6 +111,7 @@ export const texts = {
       delivered: "Campaign key handed to {count} member(s).",
       keyChanges: "The keys of {count} member(s) changed since this browser last saw them. They get no campaign keys from you until you compare fingerprints.",
       compareFingerprints: "Compare fingerprints",
+      handoverFailed: "This campaign's keys could not be handed to everyone just now. Some members may miss content. It is tried again by itself as long as you have the campaign open.",
       rotated: "The campaign keys were replaced. Members receive the new keys automatically.",
       failed: "The campaign keys could not be checked. Reload the page to try again.",
     },

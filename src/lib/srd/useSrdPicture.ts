@@ -9,7 +9,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { onPicturesChange, picturesWanted } from '../ui/pictures';
 import { whenIdle } from '../ui/whenIdle';
-import { largeOf, type PackKind } from './pictureKinds';
+import type { PackKind } from './pictureKinds';
 
 /** Parts of the loaded packs by kind and path; only shown ones become images */
 const pictures = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -24,6 +24,8 @@ function subscribe(listener: () => void): () => void {
 }
 
 const keyOf = (kind: PackKind, path: string) => `${kind}:${path}`;
+/** Kinds whose load has ended, with all packs or without some */
+const ended = new Set<PackKind>();
 /** Kinds asked for so far, from the moment a view asks until all their packs are there */
 const loading = new Map<PackKind, Promise<void>>();
 
@@ -41,25 +43,26 @@ async function load(kind: PackKind, others: readonly Promise<void>[]): Promise<v
     asked.delete(kind);
     console.error('[srd] Loading pictures failed:', err);
   }
+  ended.add(kind);
+  for (const listener of listeners) listener();
 }
 
-/** Large pictures and the small ones every page has before them */
-const AFTER: Partial<Record<PackKind, PackKind>> = { 'spell-large': 'spell', 'monster-large': 'monster', wide: 'monster' };
-
 /**
- * Starts loading a kind, once per page. Large pictures come after all others
- * and always ask for the small ones of their kind first themselves: the order
- * of the requests must not tell which entry asked ([SEC-1])
+ * Starts loading a kind, once per page. Wide pictures come after all others
+ * and always ask for the squares first themselves; the paintings of endings, of
+ * a death and of surroundings wait for every kind asked for before them: the order of the
+ * requests must not tell which entry asked ([SEC-1])
  */
 export function askForPictures(kind: PackKind): void {
-  const first = AFTER[kind];
-  if (first) askForPictures(first);
+  const last = kind === 'end' || kind === 'death' || kind === 'place';
+  if (kind === 'wide') askForPictures('monster');
   if (asked.has(kind)) return;
   asked.add(kind);
-  const others = first ? [...loading.values()] : [];
+  const others = last || kind === 'wide' ? [...loading.values()] : [];
   // Not cancelled when the view goes: other views of the page wait for the same packs
   const work = new Promise<void>((resolve) => whenIdle(() => resolve(load(kind, others))));
-  loading.set(kind, work);
+  // Nothing waits for those
+  if (!last) loading.set(kind, work);
 }
 
 /** Asks for the pictures of a kind; null for what never shows one (player characters). Returns whether pictures are on */
@@ -70,6 +73,9 @@ export function useSrdPictures(kind: PackKind | null): boolean {
   }, [kind, wanted]);
   return wanted;
 }
+
+/** Whether the pictures of a kind have loaded or failed: one that isn't there then won't come, and its place shows something else */
+export const usePicturesEnded = (kind: PackKind): boolean => useSyncExternalStore(subscribe, () => ended.has(kind), () => false);
 
 /** AVIF files (default pictures) name their type from the fifth byte on; admins' pictures are WebP */
 const typeOf = (bytes: Uint8Array): string => (String.fromCharCode(...bytes.subarray(4, 8)) === 'ftyp' ? 'image/avif' : 'image/webp');
@@ -86,13 +92,9 @@ function urlOf(kind: PackKind | null, path: string | null | undefined): string |
   return url;
 }
 
-/**
- * Address of the picture at `path` (`SrdImage.path`). `large` takes the larger
- * one once it is there; the page or panel around asks for those with
- * `useSrdPictures`, whatever it shows, because an entry must not
- */
-export function useSrdPicture(kind: PackKind | null, path: string | null | undefined, large = false): string | null {
+/** Address of the picture at `path` (`SrdImage.path`) */
+export function useSrdPicture(kind: PackKind | null, path: string | null | undefined): string | null {
   const wanted = useSrdPictures(kind);
-  const url = useSyncExternalStore(subscribe, () => (large && kind ? urlOf(largeOf(kind), path) : null) ?? urlOf(kind, path), () => null);
+  const url = useSyncExternalStore(subscribe, () => urlOf(kind, path), () => null);
   return wanted ? url : null;
 }

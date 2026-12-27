@@ -5,7 +5,6 @@
  * dependency order. Used by player management and the takeover page; runs
  * in the browser with the DM key.
  */
-import { loadCampaignLibrary } from '../campaignContent/library';
 import { characterContentSources, contentDependencies, isCharacterOptionKind, setCharacterOption } from '../campaignContent/characterContent';
 import { updateRulesetManifest } from '../campaignContent/library';
 import { reconcileUnlocks } from '../campaignContent/unlocks';
@@ -16,30 +15,12 @@ import { resolveBuild, type ResolvedBuild } from '../rules/srd521/choices';
 import { validateCharacterBuild } from '../rules/srd521/validate';
 import { characterProblems, type Problem } from '../rules/srd521/problems';
 import { toRulesOptions, type CampaignCharacterRules } from '../campaign/rules';
-import { fetchMemberships, partiesOf, type PartyMembership } from '../campaign/parties';
+import { partiesOf } from '../campaign/parties';
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import type { CharacterBuild, ChoiceSlot, Issue } from '../rules/srd521/types';
 import type { BuildField } from '../rules/srd521/proposals';
-
-export interface CampaignContext {
-  library: Awaited<ReturnType<typeof loadCampaignLibrary>>;
-  memberships: PartyMembership[];
-  revisions: Map<string, number>;
-}
-
-export async function loadCampaignContext(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<CampaignContext> {
-  const [library, memberships] = await Promise.all([loadCampaignLibrary(campaignId, keys, identity), fetchMemberships(campaignId)]);
-  return { library, memberships, revisions: new Map(library.entries.map((entry) => [entry.id, entry.handle.revision])) };
-}
-
-/** The rules content one character may use */
-export function contentForCharacter(sources: ContentSource[], context: CampaignContext, characterId: string): RulesContent {
-  const partyIds = partiesOf(characterId, context.memberships, true);
-  return createRulesContent(
-    characterContentSources(sources, context.library.ruleset.manifest, context.library.entries, context.revisions, { characterId, partyIds }),
-  );
-}
+import { contentForCharacter, type CampaignContext } from './campaignContext';
 
 export interface CharacterCheck {
   resolved: ResolvedBuild;

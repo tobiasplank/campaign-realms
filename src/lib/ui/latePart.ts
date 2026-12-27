@@ -1,8 +1,9 @@
 /**
  * Fetching a part of the page that loads later (base/Later.tsx; plan
  * 20261221_plan_next_stage/04_audit_speed_and_structure.md, page sizes): the
- * file once for everybody who asks, with its styles, and again after a
- * failure.
+ * file once for everybody who asks, with its styles. After a failure the next
+ * one asks again; Chromium answers that from its memory until the page loads
+ * again (codeFile.ts), so whoever shows the failure offers that.
  */
 import { loadStyles } from './lateStyles';
 
@@ -24,7 +25,7 @@ export function latePart<T>(load: () => Promise<{ default: T; styles?: string }>
           return (loaded = module.default);
         })
         .catch((err: unknown) => {
-          // Asked again, it is fetched again
+          // The next one asks the browser again
           request = null;
           throw err;
         })),

@@ -72,12 +72,6 @@ export function portraitArt(id: string | undefined | null): ArtId | null {
   return id && id.startsWith('species-') && isArtId(id) && artFor(id) ? id : null;
 }
 
-/** The smallest built file of a painted picture, versioned (avatars and small badges); null without a picture */
-export function artThumbUrl(id: ArtId): string | null {
-  const image = artFor(id);
-  return image ? `/art/${id}-${image.widths[0]}.webp?v=${image.v}` : null;
-}
-
 /** The painted fog picture of a creature type (`monster-<type>`), when there is one */
 export function monsterArt(creatureType: string | null | undefined): ArtId | null {
   const id = `monster-${creatureType ?? ''}`;

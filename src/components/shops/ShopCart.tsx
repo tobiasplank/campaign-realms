@@ -20,7 +20,7 @@ import type { CharacterRecord } from '../../lib/characters/wire';
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import { copperToCoins } from '../../lib/campaign/inventory';
 import { takeFromPurse, type Purse } from '../../lib/campaign/currency';
-import { decideShopRequest, fetchInventory, holdingsOf, openInventory, type OpenedEntry } from '../../lib/campaign/inventoryStore';
+import { decideShopRequest, fetchInventory, holdingsOf, isAlreadyDecided, openInventory, type OpenedEntry } from '../../lib/campaign/inventoryStore';
 import { partiesOf } from '../../lib/campaign/parties';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -183,7 +183,8 @@ export default function ShopCart(props: ShopCartProps) {
       setRun((count) => count + 1);
     } catch (err) {
       console.error('[shops] Sending the request failed:', err);
-      showToast(err instanceof InventoryError && err.status === 409 ? t.requestWaiting : t.sendFailed, 'danger');
+      const waiting = err instanceof InventoryError && err.status === 409;
+      showToast(waiting ? t.requestWaiting : t.sendFailed, waiting ? 'warning' : 'danger');
     } finally {
       setBusy(false);
     }
@@ -198,6 +199,10 @@ export default function ShopCart(props: ShopCartProps) {
       showToast(t.withdrawn);
       setRun((count) => count + 1);
     } catch (err) {
+      if (isAlreadyDecided(err)) {
+        showToast(t.decisions.gone, 'info');
+        return setRun((count) => count + 1);
+      }
       console.error('[shops] Withdrawing the request failed:', err);
       showToast(t.sendFailed, 'danger');
     } finally {

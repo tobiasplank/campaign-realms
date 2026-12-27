@@ -132,7 +132,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
       console.error('[maps] Storing the places of a map failed:', err instanceof Error ? err.name : 'unknown');
       const conflict = err instanceof ContentRequestError && err.status === 409;
       if (conflict) await reload();
-      showToast(err instanceof MapMarksError ? (err.problem === 'locked' ? t.open.marksLocked : formatMessage(t.open.tooMany, { max: MAP_LIMITS.places })) : conflict ? t.open.conflict : t.open.changeFailed, 'danger');
+      showToast(err instanceof MapMarksError ? (err.problem === 'locked' ? t.open.marksLocked : formatMessage(t.open.tooMany, { max: MAP_LIMITS.places })) : conflict ? t.open.conflict : t.open.changeFailed, conflict || err instanceof MapMarksError ? 'warning' : 'danger');
     } finally {
       setSaving(false);
     }

@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
+import ComboboxField from '../base/ComboboxField';
 import Dialog from '../base/Dialog';
 import Icon, { type IconName } from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
@@ -25,19 +26,25 @@ interface GiveDialogProps {
   reachable: (audience: string) => boolean;
   /** Who has it now; '' for nobody */
   holders: string;
+  /** Persons of the world that everyone behind these audience keys can read about */
+  sendersFor: (targets: readonly string[]) => NamedOption[];
   busy: boolean;
   /** `label` names the receivers for the message */
   onGive: (choice: Giving, label: string) => void;
   onClose: () => void;
 }
 
-export default function GiveDialog({ document, dictionary, parties, characters, reachable, holders, busy, onGive, onClose }: GiveDialogProps) {
+export default function GiveDialog({ document, dictionary, parties, characters, reachable, holders, sendersFor, busy, onGive, onClose }: GiveDialogProps) {
   const t = dictionary.documents;
   const g = t.giveDialog;
   const [copies, setCopies] = useState(false);
   const [chosen, setTargets] = useState<string[]>([]);
   // Players come and go while the dialog is open
   const targets = chosen.filter(reachable);
+  const [chosenSender, setSender] = useState<string | null>(null);
+  const senders = targets.length > 0 ? sendersFor(targets) : [];
+  // Another receiver may not know the person: then nobody is named
+  const sender = senders.find((entry) => entry.id === chosenSender) ?? null;
   const broken = document.seal !== null && !isWhole(document.seal);
   const [sealed, setSealed] = useState(Boolean(document.payload.seal) && !broken);
   // A copy gets wax of its own, whatever happened to the original
@@ -62,7 +69,7 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
           <Button variant="ghost" onClick={onClose} disabled={busy}>
             {g.cancel}
           </Button>
-          <Button variant="primary" icon="hand-coins" busy={busy} disabled={targets.length === 0} onClick={() => onGive({ targets, copies, sealed: sealed && !locked }, label)}>
+          <Button variant="primary" icon="hand-coins" busy={busy} disabled={targets.length === 0} onClick={() => onGive({ targets, copies, sealed: sealed && !locked, from: sender ? `w:${sender.id}` : null }, label)}>
             {g.submit}
           </Button>
         </>
@@ -104,6 +111,20 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
               })}
             </section>
           ))}
+          {senders.length > 0 && (
+            <ComboboxField
+              single
+              label={g.sender}
+              hint={g.senderHint}
+              options={senders.map((entry) => ({ value: entry.id, label: entry.name }))}
+              value={sender ? [sender.id] : []}
+              onChange={(value) => setSender(value[0] ?? null)}
+              searchLabel={g.senderSearch}
+              placeholder={g.senderSearch}
+              clearLabel={t.clearSearch}
+              noMatches={g.senderNone}
+            />
+          )}
           <Checkbox label={g.sealed} description={locked ? g.brokenHint : t.seal.hint} checked={sealed && !locked} disabled={locked} onChange={setSealed} />
           {!copies && holders && targets.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(g.moves, { holders })}</p>}
         </div>

@@ -9,8 +9,7 @@ import '../../../i18n/parts/crowns';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { CROWN_TERMS, crownNotice, endCrownRequest, formatDeadline, requestCrown, requestDay, type Crowns } from '../../../lib/campaign/crowns';
 import { formatMessage } from '../../../lib/ui/format';
-import { shownMessage } from '../../../lib/ui/serverMessage';
-import { showToast } from '../../../lib/ui/toast';
+import { showFailure, showToast } from '../../../lib/ui/toast';
 import { CrownAnswerDialog } from './CrownAnswer';
 import { CrownMark, type CrownKind } from './CrownTag';
 
@@ -40,7 +39,7 @@ export default function CrownNotice({ campaignId, campaignTitle, userId, crowns,
       await work();
       showToast(done);
     } catch (err) {
-      showToast(shownMessage(err, c.errors.failed), 'danger');
+      showFailure(err, c.errors.failed);
     } finally {
       setBusy(false);
       onChanged();

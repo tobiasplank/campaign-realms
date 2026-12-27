@@ -10,8 +10,14 @@
 
 import { CAMPAIGN_KEY_KINDS, type CampaignContentKind, type CampaignKeyKind } from '../../types/database.types';
 
-/** `broken`: the own copy is there but does not open; `waiting`: another member has to hand it on */
-export type MissingKeys = 'broken' | 'waiting' | null;
+/**
+ * `broken`: the own copy is there but does not open and nobody else has one;
+ * `lost`: nobody has the key any more; `held`: the own copy does not open and is
+ * not replaced, but another member can open the content; `waiting`: another member has to hand it on
+ */
+export type MissingKeys = 'broken' | 'lost' | 'held' | 'waiting' | null;
+/** The most serious first */
+const STATES = ['broken', 'lost', 'held', 'waiting'] as const;
 
 /** `version`: of the key the member holds, null without one */
 const found = new Map<string, Record<CampaignKeyKind, { missing: MissingKeys; version: number | null }>>();
@@ -31,14 +37,13 @@ export function setPageCampaign(campaignId: string): void {
   tell();
 }
 
-interface FoundKeys {
+/** What was found: the keys held and, by state, those that are not */
+interface FoundKeys extends Record<(typeof STATES)[number], readonly CampaignKeyKind[]> {
   keys: Partial<Record<CampaignKeyKind, { version: number }>>;
-  waiting: readonly CampaignKeyKind[];
-  broken: readonly CampaignKeyKind[];
 }
 
-export function noteKeys(campaignId: string, { keys, waiting, broken }: FoundKeys): void {
-  const stateOf = (kind: CampaignKeyKind) => ({ missing: broken.includes(kind) ? ('broken' as const) : waiting.includes(kind) ? ('waiting' as const) : null, version: keys[kind]?.version ?? null });
+export function noteKeys(campaignId: string, kinds: FoundKeys): void {
+  const stateOf = (kind: CampaignKeyKind) => ({ missing: STATES.find((state) => kinds[state].includes(kind)) ?? null, version: kinds.keys[kind]?.version ?? null });
   const next = { campaign: stateOf('campaign'), dm: stateOf('dm') };
   const before = found.get(campaignId);
   if (CAMPAIGN_KEY_KINDS.every((kind) => (before?.[kind].missing ?? null) === next[kind].missing && before?.[kind].version === next[kind].version)) return;
@@ -51,7 +56,7 @@ export function missingKeys(kind?: CampaignKeyKind): MissingKeys {
   const states = pageCampaign === null ? undefined : found.get(pageCampaign);
   if (!states) return null;
   if (kind) return states[kind].missing;
-  return states.campaign.missing === 'broken' || states.dm.missing === 'broken' ? 'broken' : (states.campaign.missing ?? states.dm.missing);
+  return STATES.find((state) => states.campaign.missing === state || states.dm.missing === state) ?? null;
 }
 
 /** Whether the keys of a campaign were asked for on this page */

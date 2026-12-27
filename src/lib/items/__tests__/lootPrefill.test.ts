@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { storeLootPrefill } from '../lootPrefill';
+import { sendingOf } from '../../campaign/distributionLoot';
+import { sourceToBook, storeLootPrefill } from '../lootPrefill';
 import { takeLootPrefill } from '../lootPrefillRead';
 
 const C = 'campaign-1';
@@ -44,5 +45,37 @@ describe('loot prefill', () => {
     }
     sessionStorage.setItem(`realm-loot:${C}`, JSON.stringify({ v: 1, title: 'x', characters: [], xp: 0, gear: [], booking: { kind: 'quest', questId: quest, parts: ['o1'], status: 'draft' } }));
     expect(takeLootPrefill(C)?.booking).toEqual({ kind: 'quest', questId: quest, parts: ['o1'] });
+  });
+
+  it('books the source only when something is handed out', () => {
+    const shop = { kind: 'shop' as const, shopId: '01a240e4-26d7-79b3-b850-bfdd13a7bc1d' };
+    const quest = { kind: 'quest' as const, questId: shop.shopId, parts: ['o1'] };
+    for (const booking of [shop, quest]) {
+      expect(sourceToBook({ booking }, 'give')).toEqual(booking);
+      expect(sourceToBook({ booking }, 'take')).toBeNull();
+    }
+    expect(sourceToBook({}, 'give')).toBeNull();
+    expect(sourceToBook(null, 'give')).toBeNull();
+  });
+
+  it('names the fight and the distribution known, and drops anything else', () => {
+    stubStorage();
+    const [fight, last] = ['01a240e4-26d7-79b3-b850-bfdd13a7bc1d', '01a240e4-26d7-79b3-b850-bfdd13a7bc1e'];
+    const read = (value: unknown) => {
+      sessionStorage.setItem(`realm-loot:${C}`, JSON.stringify({ v: 1, title: 'x', characters: [], xp: 0, gear: [], fight: value }));
+      return takeLootPrefill(C)?.fight;
+    };
+    for (const known of [null, last]) expect(read({ id: fight, known })).toEqual({ id: fight, known });
+    for (const wrong of [{ id: fight }, { id: 'x', known: null }, { id: fight, known: 'x' }, { id: fight, known: null, more: 1 }, fight]) expect(read(wrong)).toBeUndefined();
+  });
+});
+
+describe('a distribution on its way', () => {
+  it('keeps its id for the same plan only', () => {
+    let count = 0;
+    const next = () => `id-${++count}`;
+    const first = sendingOf(null, 'a', next);
+    expect(sendingOf(first, 'a', next)).toBe(first);
+    expect(sendingOf(first, 'b', next)).toEqual({ id: 'id-2', plan: 'b' });
   });
 });

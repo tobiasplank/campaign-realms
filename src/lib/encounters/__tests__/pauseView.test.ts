@@ -110,7 +110,7 @@ describe('the log and the cockpit', () => {
 
   it('describe pause and return with their times, also when nothing happened since', () => {
     const { events } = fight();
-    const t = en.cockpitChat.encounter;
+    const t = { ...en.cockpitChat.encounter, ...en.fightLines };
     const lines = describeEncounter(events, roles(pause(events.length)), t, {}, {});
     expect(lines.slice(-2).map((line) => [line.text, line.createdAt])).toEqual([
       [t.paused, '2026-12-01T19:00:05Z'],

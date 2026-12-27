@@ -37,6 +37,7 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/quests';
+import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
@@ -45,7 +46,7 @@ import { characterNames } from '../../lib/campaign/characterCards';
 import { loadParties } from '../../lib/campaign/parties';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
 import { defaultCurrencyBook, type CurrencyBook } from '../../lib/campaign/currency';
-import { loadCampaignContext } from '../../lib/characters/campaignCheck';
+import { loadCampaignContext } from '../../lib/characters/campaignContext';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import { fetchUnlockRecipients } from '../../lib/campaignContent/unlocks';
@@ -65,7 +66,7 @@ import { deleteBoard, loadPlaces, type OpenBoard, type Places } from '../../lib/
 import { loadShops, type OpenShop } from '../../lib/shops';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import '../../styles/writing.css';
 import {
   MAIN_CATEGORY,
@@ -423,7 +424,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       select(id);
     } catch (err) {
       console.error('[quests] Saving the quest failed:', err);
-      showToast(err instanceof ContentRequestError && err.message ? err.message : t.saveFailed, 'danger');
+      showFailure(err, t.saveFailed, err instanceof ContentRequestError);
     } finally {
       setBusy(false);
     }
@@ -511,7 +512,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
     } catch (err) {
       console.error('[quests] Accepting the quest failed:', err);
       const code = err instanceof QuestRequestError ? err.code : undefined;
-      showToast(code === 'quest_accepted' ? t.acceptance.taken : code === 'not_party_leader' ? t.acceptance.notLeader : t.acceptance.failed, 'danger');
+      showToast(code === 'quest_accepted' ? t.acceptance.taken : code === 'not_party_leader' ? t.acceptance.notLeader : t.acceptance.failed, code === 'quest_accepted' || code === 'not_party_leader' ? 'warning' : 'danger');
     } finally {
       setBusy(false);
     }
@@ -645,7 +646,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       return {
         id,
         name,
-        place: boardPlaceLabel(graph, board, shops ?? []),
+        place: boardPlaceLabel(graph, board, shops ?? [], dictionary.world.unknown),
         show,
         here: worldId !== null && here.has(worldId),
         papers: [...quests.map(entry), ...veils.map((veil) => ({ id: veil.id, content: veiledPaperContent(veil, t), label: t.veiledQuest, onOpen: () => select(veil.questId) }))],
@@ -849,11 +850,11 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           size="stage"
           art="empty-quests"
           title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
-          action={
+          action={(first) =>
             isDm && (
               <>
                 <Button variant="primary" icon="plus" onClick={() => setEditing({ quest: null })}>
-                  {t.emptyPage.action}
+                  {first ? t.emptyPage.action : t.create}
                 </Button>
                 {keys && shownView === 'home' && (
                   <Button variant="secondary" icon="plus" onClick={() => setBoardDialog(NEW_BOARD)}>
@@ -942,7 +943,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   return (
     <MentionProvider value={mentions}>
     {toolbar}
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section className="space-y-3" aria-label={t.listLabel}>
         <div className="flex flex-wrap items-center gap-2">
           <SearchField value={query} onChange={setQuery} placeholder={t.search} label={t.search} clearLabel={t.clearSearch} hideLabel className="min-w-0 flex-1" />

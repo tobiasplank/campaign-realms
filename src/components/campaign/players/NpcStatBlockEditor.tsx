@@ -33,7 +33,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
-import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { loadCampaignLibrary, type CampaignLibrary } from '../../../lib/campaignContent/library';
 import { blankCreature, creatureFromMonster, creatureToMonster, syncCreature, type CreatureForm } from '../../../lib/campaignContent/drafts';
 import { srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';

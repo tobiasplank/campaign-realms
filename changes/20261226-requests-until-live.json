@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "realtime": "patch" },
+  "summary": "Bring what a Dungeon Master sends while a sheet is still opening without waiting for the next change"
+}

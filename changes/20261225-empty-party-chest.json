@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch", "players": "patch", "design-system": "patch" },
+  "summary": "Keep coins and items from vanishing into the chest of a party without active members"
+}

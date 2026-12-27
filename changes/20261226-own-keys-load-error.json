@@ -1,0 +1,4 @@
+{
+  "parts": { "encryption": "patch" },
+  "summary": "Say that campaign keys could not be loaded instead of that the member has none"
+}

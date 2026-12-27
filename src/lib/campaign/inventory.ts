@@ -329,8 +329,8 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (!Object.keys(value).every((key) => V2_KEYS.includes(key))) return null;
   if (kind !== undefined && !(CHANGE_KINDS as readonly unknown[]).includes(kind)) return null;
   const purse = parsePurse(coins, true);
-  // An answer may give nothing
-  if (!purse || (Object.keys(purse).length === 0 && list.length === 0 && kind !== 'answer')) return null;
+  // An answer may give nothing, and so may the table of a trade: papers lie beside it (tradePapers.ts)
+  if (!purse || (Object.keys(purse).length === 0 && list.length === 0 && kind !== 'answer' && !(kind === 'trade' && value.offers !== undefined))) return null;
   if (kind === 'exchange' && (list.length > 0 || 'partyId' in holder)) return null;
   if (kind === 'use' && 'partyId' in holder) return null;
   if (kind === 'text' && ('partyId' in holder || Object.keys(purse).length > 0 || !list.every((item) => 'name' in item && item.condition === undefined))) return null;
@@ -444,7 +444,7 @@ export function sameLine(a: TransferLine, b: TransferLine): boolean {
 }
 
 const EMPTY_LINE: TransferLine = { coins: {}, items: [] };
-const isEmptyLine = (line: TransferLine) => sameLine(line, EMPTY_LINE);
+export const isEmptyLine = (line: TransferLine) => sameLine(line, EMPTY_LINE);
 
 /**
  * The storage side moves exactly the opposite of what the characters get,
@@ -465,7 +465,7 @@ function tradeBalanced(change: InventoryChange): boolean {
   const transfer = change.transfer ?? {};
   const lines = Object.values(transfer);
   const own = change.characterId ? transfer[change.characterId] : undefined;
-  if (!(lines.length === 2 && !!own && sameLine(change, own) && !lines.some(isEmptyLine) && isEmptyLine(sumLines(lines)))) return false;
+  if (!(lines.length === 2 && !!own && sameLine(change, own) && (change.offers !== undefined || !lines.some(isEmptyLine)) && isEmptyLine(sumLines(lines)))) return false;
   // Without offers: a gift, or a one-step trade stored before negotiations; both keep counting
   if (!change.offers) return true;
   // Each side's net line is what the other side offers minus its own offer

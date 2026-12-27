@@ -7,11 +7,13 @@
  */
 import { createHash } from 'node:crypto';
 import type { createSupabaseServerClient } from '../supabase';
+import { logApiError } from '../api/errors';
 import { allPages } from '../api/paging';
 import type { Locale } from '../../i18n';
 import { readSpellFacts, type SpellFacts } from '../rules/srd521/spellFacts';
 import { SRD_RULESET } from './content';
-import { loadSrdIndex, loadWizardContent } from './load';
+import { loadSrdIndex, loadSrdMonsters, loadWizardContent } from './load';
+import { isPictureKind } from './pictureKinds';
 import type { SrdImage } from './overrides';
 import { RULES_PARTS, type RulesPart } from './rulesFiles';
 
@@ -21,6 +23,8 @@ export interface RulesFile {
   /** The answer as JSON */
   body: string;
   version: string;
+  /** False when a table could not be read: such a file is never sent */
+  complete: boolean;
 }
 
 /** Longest use of a built file, in case someone changes the SRD tables by hand */
@@ -31,19 +35,21 @@ const OPTION_KINDS = ['class', 'subclass', 'spell', 'species', 'background', 'fe
 /**
  * Rolls and saves of spells are read from the English text (spellFacts.ts).
  * Files in another language carry what was read beside the sources, not in
- * them, and so does every file with the pictures admins gave spells: pages
+ * them, and so does every file with the pictures of spells and other options: pages
  * from before these fields drop them instead of refusing the file.
  */
 async function optionsFile(supabase: ServerClient, locale: Locale, onMissing: () => void): Promise<object> {
   const spellFacts: Record<string, SpellFacts> = {};
   const spellImages: Record<string, SrdImage> = {};
+  const optionImages: Partial<Record<string, Record<string, SrdImage>>> = {};
   const sources = await loadWizardContent(supabase, locale, OPTION_KINDS, onMissing, {
     ...(locale === 'en' ? {} : { onText: (slug: string, text: string) => void (spellFacts[slug] = readSpellFacts(text)) }),
     onImage: (kind, slug, image) => {
       if (kind === 'spell') spellImages[slug] = image;
+      else if (isPictureKind(kind)) (optionImages[kind] ??= {})[slug] = image;
     },
   });
-  return { sources, ...(locale === 'en' ? {} : { spellFacts }), ...(Object.keys(spellImages).length > 0 ? { spellImages } : {}) };
+  return { sources, ...(locale === 'en' ? {} : { spellFacts }), ...(Object.keys(spellImages).length > 0 ? { spellImages } : {}), ...(Object.keys(optionImages).length > 0 ? { optionImages } : {}) };
 }
 
 /** Items, their pictures beside the sources as with spells */
@@ -57,6 +63,12 @@ const builders: Record<RulesPart, (supabase: ServerClient, locale: Locale, onMis
   items: itemsFile,
   options: optionsFile,
   names: async (supabase, locale, onMissing) => ({ entries: await loadSrdIndex(supabase, locale, undefined, onMissing) }),
+  // Never sent in part: a fight would start without the values of what is missing
+  monsters: async (supabase, locale) => {
+    const monsters = await loadSrdMonsters(supabase, locale);
+    if (!monsters) throw new Error('monsters');
+    return { monsters };
+  },
 };
 
 interface Built {
@@ -79,10 +91,10 @@ async function build(supabase: ServerClient, part: RulesPart, locale: Locale, fo
   const content = await builders[part](supabase, locale, () => {
     complete = false;
   });
-  // Shown this once, as before, but never kept
+  // Built again on the next use
   if (!complete) forget();
   const body = JSON.stringify({ success: true, ...content });
-  return { body, version: createHash('sha256').update(body).digest('base64url').slice(0, 16) };
+  return { body, version: createHash('sha256').update(body).digest('base64url').slice(0, 16), complete };
 }
 
 function fileFor(supabase: ServerClient, part: RulesPart, locale: Locale, changes: string | null): Promise<RulesFile> {
@@ -103,10 +115,20 @@ export const rulesFile = async (supabase: ServerClient, part: RulesPart, locale:
 
 const address = (part: RulesPart, locale: Locale, version: string) => `/api/srd/rules/${part}?lang=${locale}&v=${version}`;
 
-/** Addresses of `parts` as they are now */
+/** Addresses of `parts` as they are now. A page stands also while a table can't be read: its islands then say that the file did not load */
 export async function rulesFileAddresses(supabase: ServerClient, locale: Locale, parts: readonly RulesPart[]): Promise<string[]> {
   const changes = await changesState(supabase);
   return Promise.all(parts.map(async (part) => address(part, locale, (await fileFor(supabase, part, locale, changes)).version)));
+}
+
+/** Address of the stat blocks for a page that may need them later; null when they can't be built right now, then the browser asks again */
+export async function monstersAddress(supabase: ServerClient, locale: Locale): Promise<string | null> {
+  try {
+    return (await rulesFileAddresses(supabase, locale, ['monsters']))[0];
+  } catch (err) {
+    logApiError('srd', 'Building the stat blocks failed', err);
+    return null;
+  }
 }
 
 /** Addresses for a page, which also asks for the files before its scripts run (lib/api/early.ts) */

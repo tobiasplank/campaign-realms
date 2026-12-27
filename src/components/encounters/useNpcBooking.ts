@@ -4,13 +4,14 @@
  * land on the NPC page as they happen. The play state remembers the last
  * booked event, so several DM roles or tabs book each change once; a
  * revision conflict (someone else saved first) is retried on fresh data.
- * Paused fights are booked first, in the order they were paused.
+ * Paused fights are booked first, in the order they were paused. A fight this
+ * browser lacks a key of is left to others or to the moment the key arrives.
  */
 import { useEffect, useRef } from 'react';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { CharacterApiError } from '../../lib/characters/client';
 import type { Identity } from '../../lib/crypto/identity';
-import { loadPausedEncounters, openFights, type LoadedEncounter } from '../../lib/encounters/client';
+import { loadPausedEncounters, openFights, readsWhole, type LoadedEncounter } from '../../lib/encounters/client';
 import { npcRulesContent } from '../../lib/encounters/npcCombat';
 import { bookNpcBuild, bookNpcStatBlock, npcChanges } from '../../lib/encounters/npcSync';
 import { stateOf } from '../../lib/encounters/openedFights';
@@ -77,6 +78,7 @@ export function useNpcBooking({ campaignId, identity, keys, loaded, sources, ena
     };
 
     const bookFight = async (encounterId: string, fight: LoadedEncounter) => {
+      if (!readsWhole(fight)) return;
       const derived = stateOf(fight);
       for (const [npcId, seq] of npcChanges(derived)) {
         const key = `${encounterId}:${npcId}`;

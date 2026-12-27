@@ -23,6 +23,7 @@ import { abilityScoresBefore, SCORE_MAX } from '../../../lib/rules/srd521/abilit
 import type { LocalizedText } from '../../../lib/srd/content';
 import type { ClassOption } from '../../../lib/srd/schema';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
+import { optionPictures, pictureKindOf, useOptionPictures } from './optionPictures';
 import SpellPicker from './SpellPicker';
 import { blockingSource, takenOptions } from '../../../lib/rules/srd521/sources';
 import { isSlotOpen, slotAnchorId } from '../../../lib/characters/wizardChecklist';
@@ -65,6 +66,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
   const [detail, setDetail] = useState<{ slot: ChoiceSlot; value: string } | null>(null);
   // Step search: a matching slot title shows all its options, otherwise only the matching options
   const filter = useWizardFilter();
+  const pictured = useOptionPictures();
   const optionTexts = (slot: ChoiceSlot, value: string): string[] => {
     const entryKind = slot.kind === 'feat' ? 'feat' : slot.kind === 'subclass' ? 'subclass' : slot.kind === 'cantrip' || slot.kind === 'spell' ? 'spell' : null;
     const names = entryKind ? Object.values(content.get(entryKind, value)?.name ?? {}) : [];
@@ -176,6 +178,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
 
         const single = slot.count === 1;
         const full = picks.length >= slot.count;
+        const picture = optionPictures(pictured, content, pictureKindOf(slot), slot.options);
         const wide = slot.kind === 'equipment-option' || slot.kind === 'class-option' || slot.kind === 'feat' || slot.kind === 'subclass';
         return (
           <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
@@ -183,7 +186,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
             <div
               role={single ? 'radiogroup' : 'group'}
               aria-label={title}
-              className={slot.kind === 'equipment-option' ? 'grid gap-2' : wide ? 'grid gap-3 lg:grid-cols-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}
+              className={slot.kind === 'equipment-option' ? 'grid gap-2' : picture ? 'realm-option-grid' : wide ? 'grid gap-3 lg:grid-cols-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}
             >
               {shownOptions.map((value) => {
                 const times = count(picks, value);
@@ -209,6 +212,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                       role={single ? 'radio' : 'checkbox'}
                       title={slot.kind === 'equipment-option' ? formatMessage(t.choices.equipmentOption, { key: value.toUpperCase() }) : labels.pick(slot, value, resolved)}
                       origin={labels.origin(value)}
+                      media={picture?.(value)}
                       description={slot.kind === 'equipment-option' ? undefined : note || undefined}
                       checked={checked}
                       disabled={fixed || (!checked && full && !single) || (!checked && blocked !== null)}

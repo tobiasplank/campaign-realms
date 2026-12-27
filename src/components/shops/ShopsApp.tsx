@@ -18,6 +18,7 @@ import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
 import { fightHref, rememberFightLabel } from '../world/fightLinks';
 import { loadWhereabouts, loadWorldSecrets, type OpenWorldSecret } from '../../lib/world';
+import { keptPlaceKey } from '../../lib/quests/board';
 import { placeKeys } from '../../lib/quests/placeKeys';
 import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import { useWorldGraph } from '../world/useWorldGraph';
@@ -41,7 +42,7 @@ import { fetchMemberships, loadParties, type PartyMembership } from '../../lib/c
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
 import { copperToCoins } from '../../lib/campaign/inventory';
 import { defaultCurrencyBook, type CurrencyBook } from '../../lib/campaign/currency';
-import { loadCampaignContext } from '../../lib/characters/campaignCheck';
+import { loadCampaignContext } from '../../lib/characters/campaignContext';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
@@ -53,7 +54,7 @@ import { createRulesContent, type ContentSource, type RulesContent } from '../..
 import { localize } from '../../lib/srd/content';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
 import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
 import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
@@ -258,7 +259,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       if (draft.visibility === 'place') {
         if (!graph || !worldId) throw new Error('the world is not loaded');
         const { whereabouts } = await loadWhereabouts(props.campaignId, context.keys, identity);
-        payload = { ...payload, show: 'place', audience: placeKeys(graph, whereabouts, recipients)(worldId) };
+        payload = { ...payload, show: 'place', audience: keptPlaceKey(placeKeys(graph, whereabouts, recipients), previous?.payload)(worldId) };
       }
       const id = await saveShop(
         { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility === 'place' ? 'selected' : draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, previous },
@@ -272,7 +273,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       select(id);
     } catch (err) {
       console.error('[shops] Saving the shop failed:', err);
-      showToast(err instanceof ContentRequestError && err.message ? err.message : t.saveFailed, 'danger');
+      showFailure(err, t.saveFailed, err instanceof ContentRequestError);
     } finally {
       setBusy(false);
     }
@@ -367,10 +368,10 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         size="stage"
         art="empty-shops"
         title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
-        action={
+        action={(first) =>
           isDm && (
             <Button variant="primary" icon="plus" onClick={() => setEditing({ shop: null })}>
-              {t.emptyPage.action}
+              {first ? t.emptyPage.action : t.create}
             </Button>
           )
         }
@@ -382,7 +383,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
 
   const characterName = (id: string) => context.characters.find((character) => character.id === id)?.name ?? t.unknown;
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
       <section className="space-y-3" aria-label={t.listLabel}>
         <div className="flex flex-wrap items-center gap-2">
           <SearchField value={query} onChange={setQuery} placeholder={t.search} label={t.search} clearLabel={t.clearSearch} hideLabel className="min-w-0 flex-1" />
@@ -398,7 +399,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         ) : (
           <ul className="space-y-2">
             {visible.map((shop) => {
-              const location = shop.payload.worldId ? graph?.byId.get(shop.payload.worldId)?.payload.title : null;
+              const location = graph && shop.payload.worldId ? (graph.byId.get(shop.payload.worldId)?.payload.title ?? dictionary.world.unknown) : null;
               return (
                 <li key={shop.id}>
                   <button
@@ -475,15 +476,15 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
               <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary">
                 {current.payload.type && <span className="font-medium text-fg">{t.types[current.payload.type]}</span>}
                 {current.payload.worldId ? (
-                  <WorldLink graph={graph} id={current.payload.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />
+                  <WorldLink graph={graph} id={current.payload.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={current.visibility !== 'gm'} />
                 ) : (
                   <span className="text-fg-muted">{t.noLocation}</span>
                 )}
-                {(current.payload.merchant.worldId || current.payload.merchant.name) && (
+                {((graph && current.payload.merchant.worldId) || current.payload.merchant.name) && (
                   <span className="inline-flex items-center gap-1">
                     <span className="text-fg-muted">{t.merchant}:</span>
-                    {current.payload.merchant.worldId ? (
-                      <WorldLink graph={graph} id={current.payload.merchant.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} />
+                    {current.payload.merchant.worldId && (graph?.byId.has(current.payload.merchant.worldId) || !current.payload.merchant.name) ? (
+                      <WorldLink graph={graph} id={current.payload.merchant.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={current.visibility !== 'gm'} unknown={dictionary.world.unknownPerson} />
                     ) : (
                       current.payload.merchant.name
                     )}
@@ -603,7 +604,7 @@ function ShopJournal(props: JournalProps) {
           {t.journal}
         </h3>
         <p className="text-xs text-fg-secondary">
-          {t.cash}: {secret?.cash === null || !secret ? t.cashUnlimited : price(secret.cash)}
+          {t.cash}: {secret?.cash === null || !secret ? t.cashUnlimited : secret.cash === 0 ? t.cashEmpty : price(secret.cash)}
         </p>
       </div>
       {secret?.notes && <p className="whitespace-pre-line rounded-md border border-line-subtle bg-surface-sunken p-3 text-xs text-fg-secondary">{secret.notes}</p>}

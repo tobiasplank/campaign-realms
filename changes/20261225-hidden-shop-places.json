@@ -1,0 +1,14 @@
+{
+  "parts": {
+    "shops": "major",
+    "quests": "major",
+    "encryption": "patch",
+    "world": "none"
+  },
+  "summary": "Store links of shops and notice boards to hidden places and persons with the notes for Dungeon Masters",
+  "minClient": true,
+  "reason": "The world register only shares its rule for hidden links with the shops and notice boards",
+  "rollback": false,
+  "rollbackReason": "Older releases can't read the cash, notes and journal of a shop once its hidden place or merchant stands beside them",
+  "note": "20261227-hidden-places"
+}

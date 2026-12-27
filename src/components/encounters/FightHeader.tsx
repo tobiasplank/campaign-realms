@@ -36,7 +36,9 @@ interface FightHeaderProps {
 }
 
 export default function FightHeader({ fight, upNextText, turnBar, decided, corrections, onCorrections, pursuing, onPursuing, onAdd, onPause, onFactions }: FightHeaderProps) {
-  const { dictionary, t, title, isDm, busy, state, next, loaded, current, mine, send, lobby, chasing, ownInFight, hiddenRolls, onHiddenRolls, onLoot, advance, end } = fight;
+  const { dictionary, t, title, isDm, whole, course, busy, state, next, loaded, current, mine, say, send, lobby, chasing, ownInFight, hiddenRolls, onHiddenRolls, onLoot, advance, end } = fight;
+  /** A player who joined later knows only a part of the fight: nothing about its course is certain here */
+  const partly = !isDm && !whole;
   const fightsHere = !isDm && state.combatants.some(mine);
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -46,10 +48,10 @@ export default function FightHeader({ fight, upNextText, turnBar, decided, corre
           {title || state.title || t.untitled}
         </h2>
         <p className="text-sm text-fg-secondary">
-          {chasing ? dictionary.encounters.pursuit.title : state.round > 0 ? formatMessage(t.round, { round: state.round }) : t.notStarted}
-          {current && !chasing && ` · ${formatMessage(t.turnOf, { name: current.name })}`}
+          {partly ? t.partly.head : chasing ? dictionary.encounters.pursuit.title : state.round > 0 ? formatMessage(t.round, { round: state.round }) : t.notStarted}
+          {current && !chasing && !partly && ` · ${say(t.turnOf, { name: current.pid })}`}
         </p>
-        {loaded.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: loaded.unreadable })}</p>}
+        {loaded.unreadable > 0 && !partly && <p className="text-2xs text-warning">{formatMessage(t.unreadable, { count: loaded.unreadable })}</p>}
         {isDm && onHiddenRolls && !state.ended && <Toggle size="sm" checked={hiddenRolls} onChange={onHiddenRolls} label={t.hiddenRolls} description={t.hiddenRollsHint} className="max-w-md" />}
         {hiddenRolls && !isDm && (
           <p className="flex items-center gap-1 text-2xs text-fg-muted">
@@ -67,12 +69,12 @@ export default function FightHeader({ fight, upNextText, turnBar, decided, corre
       {isDm ? (
         <div className="flex flex-wrap gap-2">
           {!chasing && !lobby && (
-            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!next || busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
+            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!course || !next || busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
               {state.turn ? t.endTurn : t.startFight}
             </Button>
           )}
           {!lobby && !chasing && !state.track && (
-            <Button variant="secondary" icon="footprints" aria-pressed={pursuing} onClick={onPursuing}>
+            <Button variant="secondary" icon="footprints" aria-pressed={pursuing} disabled={!course} onClick={onPursuing}>
               {dictionary.encounters.pursuit.startButton}
             </Button>
           )}
@@ -91,18 +93,18 @@ export default function FightHeader({ fight, upNextText, turnBar, decided, corre
             {dictionary.encounters.pause.action}
           </Button>
           {onLoot && (
-            <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmEndLoot} busy={busy === 'loot'} onConfirm={() => end(true, decided ?? undefined)}>
+            <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmEndLoot} busy={busy === 'loot'} disabled={busy !== null} onConfirm={() => end(true, decided ?? undefined)}>
               {t.endLoot}
             </ConfirmButton>
           )}
-          <ConfirmButton variant="danger" icon="flag" confirmLabel={t.confirmEnd} busy={busy === 'end'} onConfirm={() => end(false, decided ?? undefined)}>
+          <ConfirmButton variant="danger" icon="flag" confirmLabel={t.confirmEnd} busy={busy === 'end'} disabled={busy !== null} onConfirm={() => end(false, decided ?? undefined)}>
             {t.end}
           </ConfirmButton>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           {current && mine(current) && next && !chasing && (
-            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
+            <Button variant="primary" icon="chevron-right" busy={busy === 'turn'} disabled={!course || busy !== null} onClick={advance} className={turnBar ? 'realm-turn-bar-twin' : undefined}>
               {t.endMyTurn}
             </Button>
           )}

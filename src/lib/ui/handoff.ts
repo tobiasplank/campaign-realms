@@ -70,6 +70,23 @@ export function takeHandoff(target: string, maxLength: number, now = Date.now(),
   return trimmed || null;
 }
 
+/**
+ * Takes the value for `target` and keeps it with this page of the tab's
+ * history, so it is still there when the page loads again; every other page
+ * finds nothing. For values that are no secret of the campaign, such as the
+ * slug of an SRD entry.
+ */
+export function takePageHandoff(target: string, maxLength: number, history: Pick<History, 'state' | 'replaceState'> = window.history, now = Date.now(), store = sessionStore()): string | null {
+  const taken = takeHandoff(target, maxLength, now, store);
+  const state = isObject(history.state) ? history.state : {};
+  if (taken) {
+    history.replaceState({ ...state, handoff: { target, value: taken } }, '');
+    return taken;
+  }
+  const kept = state.handoff;
+  return isObject(kept) && kept.target === target && isText(kept.value, maxLength) ? kept.value : null;
+}
+
 /** Target of the label of a fighter brought in with `?fight=` */
 export const fightLabelTarget = (fight: string) => `fight-label:${fight}`;
 
@@ -78,6 +95,9 @@ export const CONTENT_NAME_MAX = 200;
 
 /** Target of the suggested name of a new content entry of `kind` */
 export const contentNameTarget = (campaignId: string, kind: string) => `content-name:${campaignId}:${kind}`;
+
+/** Target of the SRD entry (slug) a new content entry of `kind` starts from, when it was chosen for encrypted content */
+export const contentTemplateTarget = (campaignId: string, kind: string) => `content-template:${campaignId}:${kind}`;
 
 const contentDetailsTarget = (campaignId: string, kind: string) => `content-details:${campaignId}:${kind}`;
 /** Longest suggested description, and room for its envelope with escaped characters */

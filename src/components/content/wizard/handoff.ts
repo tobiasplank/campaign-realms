@@ -69,11 +69,14 @@ export function stashDraft<T>(draft: StashedDraft<T>): boolean {
   }
 }
 
-/** The stashed draft of the campaign, once; null without one or when `isData` rejects its data */
-export function takeStashedDraft<T>(campaignId: string, isData: (value: unknown) => value is T): StashedDraft<T> | null {
+/**
+ * The stashed draft of the campaign; null without one or when `isData`
+ * rejects its data. It stays stored until `dropStashedDraft`, so a wizard
+ * that could not open finds it again.
+ */
+export function readStashedDraft<T>(campaignId: string, isData: (value: unknown) => value is T): StashedDraft<T> | null {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? 'null');
-    sessionStorage.removeItem(DRAFT_KEY);
     if (!isObject(value)) return null;
     const { campaignId: stashedCampaign, contentId, data, step, field } = value;
     if (stashedCampaign !== campaignId || typeof step !== 'string' || (field !== 'creature.gear' && field !== 'commoner.gear')) return null;
@@ -82,5 +85,14 @@ export function takeStashedDraft<T>(campaignId: string, isData: (value: unknown)
     return { campaignId, contentId, data, step, field };
   } catch {
     return null;
+  }
+}
+
+/** Once the wizard shows the draft */
+export function dropStashedDraft(): void {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // Nothing to drop
   }
 }

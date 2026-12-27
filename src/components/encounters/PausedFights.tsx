@@ -19,7 +19,7 @@ import '../../i18n/parts/encounters';
 import type { Locale } from '../../i18n';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
-import { encounterErrorText, endEncounter, resumeEncounter } from '../../lib/encounters/client';
+import { encounterErrorText, encounterErrorTone, endEncounter, resumeEncounter } from '../../lib/encounters/client';
 import { cardSides } from '../../lib/encounters/card';
 import { playerView } from '../../lib/encounters/conceal';
 import { saveEncounterNote, type OpenNote } from '../../lib/encounters/notes';
@@ -75,7 +75,7 @@ export default function PausedFights({ dictionary, lang, campaignId, keys, ident
       onResumed();
     } catch (err) {
       console.error('[encounters] Resuming the fight failed:', err);
-      showToast(encounterErrorText(err, t.resumeFailed), 'danger');
+      showToast(encounterErrorText(err, t.resumeFailed), encounterErrorTone(err));
       onChanged();
     } finally {
       setBusy(null);
@@ -88,7 +88,7 @@ export default function PausedFights({ dictionary, lang, campaignId, keys, ident
       showToast(dictionary.encounters.run.ended);
     } catch (err) {
       console.error('[encounters] Ending the paused fight failed:', err);
-      showToast(encounterErrorText(err, t.endFailed), 'danger');
+      showToast(encounterErrorText(err, t.endFailed), encounterErrorTone(err));
     } finally {
       setBusy(null);
       onChanged();

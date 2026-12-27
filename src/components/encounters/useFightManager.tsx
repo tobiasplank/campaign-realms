@@ -37,11 +37,11 @@ export interface FightManagerInput {
 /** Title of a past fight; one without a report has none */
 export const pastTitle = (dictionary: TranslationDictionary, report: OpenReport | undefined): string => (report ? report.report.title || dictionary.encounters.run.untitled : dictionary.encounters.history.unknownTitle);
 
-export function useFightManager(input: FightManagerInput): { items: (fight: PastFight, report: OpenReport | undefined) => ActionMenuItem[]; dialogs: ReactNode } {
+export function useFightManager(input: FightManagerInput): { items: (fight: PastFight, report: OpenReport | undefined) => ActionMenuItem[]; dialogs: ReactNode; handOver: (fight: PastFight, title: string) => void } {
   const { dictionary, keys } = input;
   const t = dictionary.encounters.manage;
   const [editing, setEditing] = useState<OpenReport | null>(null);
-  const [deleting, setDeleting] = useState<{ fight: PastFight; title: string } | null>(null);
+  const [deleting, setDeleting] = useState<{ fight: PastFight; title: string; handover?: true } | null>(null);
   const items = (fight: PastFight, report: OpenReport | undefined): ActionMenuItem[] =>
     input.isDm && keys
       ? [
@@ -61,8 +61,8 @@ export function useFightManager(input: FightManagerInput): { items: (fight: Past
           onSaved={input.onChanged}
         />
       )}
-      {deleting && <DeleteFightDialog {...input} keys={keys} fight={deleting.fight} title={deleting.title} onClose={() => setDeleting(null)} onDeleted={input.onChanged} />}
+      {deleting && <DeleteFightDialog {...input} keys={keys} fight={deleting.fight} title={deleting.title} handover={deleting.handover} onClose={() => setDeleting(null)} onDeleted={input.onChanged} />}
     </>
   );
-  return { items, dialogs };
+  return { items, dialogs, handOver: (fight, title) => setDeleting({ fight, title, handover: true }) };
 }

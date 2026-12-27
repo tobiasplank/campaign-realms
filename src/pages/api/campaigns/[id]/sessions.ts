@@ -7,16 +7,17 @@ import { createSupabaseServerClient } from '../../../../lib/supabase';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { resolveLocale, translate, type Locale } from '../../../../i18n';
 import { SESSION_EXTEND_STEPS, extendedEnd, isPastSession, validPlannedEnd, type RunningSession } from '../../../../lib/campaign/sessionTimer';
-import { dbErrorResponse, type DbError } from '../../../../lib/api/errors';
+import { dbErrorResponse, logApiError, type DbError } from '../../../../lib/api/errors';
 import { hasOnly, isObject, isUuid } from '../../../../lib/validate';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 
 /** Missing rights keep the session wording; limits, conflicts and other database errors are mapped */
-const sessionError = (error: DbError, locale: Locale): Response =>
-  error.code === '42501'
-    ? json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403)
-    : dbErrorResponse(error, locale, 'sessions');
+function sessionError(error: DbError, locale: Locale): Response {
+  if (error.code !== '42501') return dbErrorResponse(error, locale, 'sessions');
+  logApiError('sessions', 'Refused by the database', error);
+  return json({ success: false, error: translate(locale, 'campaignSessions.forbidden') }, 403);
+}
 
 const COLUMNS = 'id, started_at, ended_at, planned_end_at, plan_folder_id';
 

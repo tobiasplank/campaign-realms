@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Say when the items for the loot of a fight could not be loaded, and never work out loot without them"
+}

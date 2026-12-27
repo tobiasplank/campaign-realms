@@ -6,11 +6,15 @@
  * whether the events count is decided by foldTrack.ts and foldGrabs.ts.
  */
 import { cryptoRng, rollD20, type Rng } from '../play/dice';
+import type { Hurdle, Way } from './complicationEvents';
+import { hurdlesOf, pastRolls, type PastPlan } from './complications';
 import type { AttackOption, RunEntry, RunEvent, SprintCost } from './events';
-import { mayGrabFromRun } from './foldGrabs';
+import { INCAPACITATING } from './fold';
+import { canGrab, grabWaits, mayGrabFromRun } from './foldGrabs';
 import { exhaustionPenalty, type ChaseValues } from './pursuit';
 import { canMove } from './pursuitState';
 import { BESIDE_FEET, distanceBetween, sprintDc, turnFeet } from './pursuitTrack';
+import type { ToggleCondition } from '../play/conditions';
 import type { Combatant, EncounterState, Hold, TrackRunner, TrackState } from './stateTypes';
 import { numbered, roleOn, type TrackRole } from './trackView';
 
@@ -96,6 +100,8 @@ export interface RunPlan {
   push: boolean;
   /** The quarry a pursuer runs after: it stops beside it */
   aim: string | null;
+  /** How it gets past what stands in the way; the first way when nothing is chosen */
+  past?: readonly PastPlan[];
 }
 
 /**
@@ -103,9 +109,10 @@ export interface RunPlan {
  * dice. Exhaustion lowers every roll. A pursuer never runs past its quarry
  * and pushes only when the way alone doesn't get there.
  */
-export function runEvent(state: EncounterState, pids: readonly string[], plan: RunPlan, bodyOf: (item: Combatant) => ChaseValues | null | undefined, rng: Rng = cryptoRng): RunEvent {
+export function runEvent(state: EncounterState, pids: readonly string[], plan: RunPlan, bodyOf: (item: Combatant) => ChaseValues | null | undefined, rng: Rng = cryptoRng, bonusOf: (item: Combatant, way: Way) => number = () => 0): RunEvent {
   const pushDie = plan.push && plan.sprint ? rollD20(0, 'normal', rng).rolls : null;
   let saveDie: number[] | null = null;
+  const pastDice = new Map<Hurdle, number[]>();
   const runs = pids.flatMap((pid): RunEntry[] => {
     const turn = chaseTurn(state, pid);
     if (!turn) return [];
@@ -118,7 +125,8 @@ export function runEvent(state: EncounterState, pids: readonly string[], plan: R
     const pushed = push && push.dice[0] + push.mod >= rules.pushDc ? rules.pushFeet : 0;
     const feet = Math.min(way, Math.max(0, gap - pushed));
     const save = saveAfter(turn, plan.sprint) === null ? null : { mode: 'normal' as const, dice: (saveDie ??= rollD20(0, 'normal', rng).rolls), mod: (body?.conSave ?? 0) - penalty };
-    return [{ pid, feet, ...(plan.sprint ? { sprint: plan.sprint } : {}), ...(push ? { push } : {}), ...(save ? { con: save } : {}) }];
+    const past = feet > 0 ? pastRolls(hurdlesOf(state, pid), plan.past ?? [], turn.runner, (choice) => bonusOf(turn.item, choice), pastDice, rng) : [];
+    return [{ pid, feet, ...(plan.sprint ? { sprint: plan.sprint } : {}), ...(push ? { push } : {}), ...(save ? { con: save } : {}), ...(past.length > 0 ? { past } : {}) }];
   });
   return { t: 'run', round: state.round, runs };
 }
@@ -159,14 +167,26 @@ function splitThrown(option: AttackOption, thrownName: string): AttackOption[] {
   return [melee, thrown];
 }
 
+/** Someone an attack or a grab may aim at */
+export interface ChaseTarget {
+  pid: string;
+  reached: Reached;
+  /** A grab of the two still waits for its save */
+  waits?: true;
+}
+
 /** An attack with whom it reaches from here */
 export interface ChaseAttack {
+  /** Stays the same while the distances change and the order with them */
+  key: string;
   option: AttackOption;
   /** The option it comes from: a limited use and Multiattack go by this name */
   base: string;
   /** The other side, the closest first */
-  targets: { pid: string; reached: Reached }[];
-  /** At least one is in reach */
+  targets: ChaseTarget[];
+  /** Its limited uses are gone */
+  spent: boolean;
+  /** At least one is in reach, and a use is left */
   usable: boolean;
 }
 
@@ -175,7 +195,7 @@ export function rivals(state: EncounterState, turn: Pick<ChaseTurn, 'item' | 'tr
   return turn.track.runners.filter((runner) => runner.out === null && runner.pid !== turn.item.pid && roleOn(state, runner.pid) !== turn.role && !state.combatants.find((item) => item.pid === runner.pid)?.away).map((runner) => runner.pid);
 }
 
-const targetsOf = (state: EncounterState, turn: Pick<ChaseTurn, 'item' | 'track' | 'role'>, option: AttackOption): ChaseAttack['targets'] =>
+const targetsOf = (state: EncounterState, turn: Pick<ChaseTurn, 'item' | 'track' | 'role'>, option: Pick<AttackOption, 'reach' | 'range' | 'save' | 'effect'>): ChaseTarget[] =>
   rivals(state, turn)
     .flatMap((pid) => {
       const reached = reachOn(state, turn.item.pid, pid, option);
@@ -183,15 +203,53 @@ const targetsOf = (state: EncounterState, turn: Pick<ChaseTurn, 'item' | 'track'
     })
     .sort((a, b) => a.reached.feet - b.reached.feet);
 
-/** Attack rolls taken as the action, thrown weapons apart */
+/** What a choice in the attack view belongs to: this turn of this combatant, whatever others do meanwhile */
+export const choiceOf = (state: Pick<EncounterState, 'turnSeq'>, turn: Pick<ChaseTurn, 'item'>): string => `${turn.item.pid}:${state.turnSeq}`;
+
+export const inReach = ({ reached, waits }: ChaseTarget): boolean => reached.missing === 0 && !waits;
+
+/** Grapple and Shove from here; what the fold would drop can't be chosen */
+export interface ChaseGrabs {
+  targets: ChaseTarget[];
+  /** Why it can't grab anybody: the condition, or `other` */
+  barred: ToggleCondition | 'other' | null;
+  usable: boolean;
+}
+
+export function chaseGrabs(state: EncounterState, turn: Pick<ChaseTurn, 'item' | 'track' | 'role'>): ChaseGrabs {
+  const { item } = turn;
+  const targets = targetsOf(state, turn, { reach: BESIDE_FEET }).map((target): ChaseTarget => (grabWaits(state, item.pid, target.pid) ? { ...target, waits: true } : target));
+  const barred = canGrab(item) ? null : (item.conditions.find((condition) => INCAPACITATING.has(condition)) ?? 'other');
+  return { targets, barred, usable: barred === null && targets.some(inReach) };
+}
+
+/** The closest one in reach, for an attack just chosen; whom it aimed at before stays when that works */
+export const firstAim = (targets: readonly ChaseTarget[], before: string | null = null): string | null => (targets.find((target) => target.pid === before && inReach(target)) ?? targets.find(inReach))?.pid ?? null;
+
+/** Whom the attack goes for: only the one chosen, and nobody takes its place once it is out of reach */
+export const aimOf = (targets: readonly ChaseTarget[], aimed: string | null): ChaseTarget | null => targets.find((target) => target.pid === aimed && inReach(target)) ?? null;
+
+/** What was chosen, as long as it works; nothing else takes its place */
+export const chosenOf = <T extends { key: string; usable: boolean }>(strikes: readonly T[], key: string | null): T | null => strikes.find((strike) => strike.key === key && strike.usable) ?? null;
+
+/** 0 gets there, 1 only with Disadvantage, 2 not at all */
+const hindrance = ({ targets, usable }: ChaseAttack): number => (!usable ? 2 : targets.some(({ reached }) => reached.missing === 0 && !reached.far && !reached.close) ? 0 : 1);
+
+/** Attack rolls taken as the action, thrown weapons apart; what gets there stands first, without Disadvantage before the rest */
 export function chaseAttacks(state: EncounterState, turn: Pick<ChaseTurn, 'item' | 'track' | 'role'>, options: readonly AttackOption[], thrownName: (weapon: string) => string): ChaseAttack[] {
   return options
     .filter((option) => option.cost === undefined && !option.save && !option.effect)
-    .flatMap((option) => splitThrown(option, thrownName(option.name)).map((part) => ({ option: part, base: option.name })))
-    .map(({ option, base }) => {
+    .flatMap((option, index, all) => {
+      // Two attacks may share a name
+      const twin = all.slice(0, index).filter((other) => other.name === option.name).length;
+      return splitThrown(option, thrownName(option.name)).map((part, half) => ({ key: `${option.name}#${twin}.${half}`, option: part, base: option.name }));
+    })
+    .map(({ key, option, base }) => {
       const targets = targetsOf(state, turn, option);
-      return { option, base, targets, usable: targets.some(({ reached }) => reached.missing === 0) };
-    });
+      const spent = turn.item.resources.some((resource) => resource.name === base && resource.spent >= resource.max);
+      return { key, option, base, targets, spent, usable: !spent && targets.some(inReach) };
+    })
+    .sort((a, b) => hindrance(a) - hindrance(b));
 }
 
 /** Attacks, grabs and shoves of the running turn that count against the attacks of one action */

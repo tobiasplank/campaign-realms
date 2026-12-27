@@ -9,6 +9,7 @@ import { find, ownedBy, type Fold } from './fold';
 import { damageOwed, owedSave, recordOf, rerollOpen, resolvable, withdrawable } from './foldAttacks';
 import { grabOwed, mayBreak, mayGrab } from './foldGrabs';
 import { mayClose } from './foldEscape';
+import { isFreeWay, mayComplicate, mayStrike } from './foldComplications';
 import { mayGiveUp, mayPlace, mayRun, mayStartPursuit } from './foldTrack';
 import { undoablePcEffect } from './stateTypes';
 import { lastPause, nextTurn } from './turns';
@@ -21,7 +22,7 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
     case 'resolve':
       return resolvable(fold, event.attack, event.target, event.override === true);
     case 'attack':
-      return !!find(fold, event.pid) && !!find(fold, event.target);
+      return !!find(fold, event.pid) && !!find(fold, event.target) && (event.run === undefined || mayStrike(fold, { ...event, run: event.run }));
     case 'saveact':
     case 'effect':
       return !!find(fold, event.pid);
@@ -55,12 +56,20 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
     case 'slip':
     case 'slipped':
       return mayClose(fold, event);
+    case 'complication':
+    case 'idea':
+    case 'ideaanswer':
+    case 'obstruct':
+      return mayComplicate(fold, event);
     case 'grab':
       return mayGrab(fold, event);
     case 'break':
       return mayBreak(fold, event);
     case 'giveup':
       return mayGiveUp(fold, event);
+    // Somebody else ended that turn first: it neither jumps back nor begins the next one twice
+    case 'turn':
+      return event.ends === undefined || event.ends === state.turnSeq;
     default:
       return true;
   }
@@ -99,6 +108,12 @@ function playerMayApply(fold: Fold, event: PublicEvent, authorId: string | null)
       return event.runs.length === 1 && own(event.runs[0].pid) && state.turn === event.runs[0].pid;
     case 'break':
       return own(event.pid) && state.turn === event.pid;
+    case 'obstruct':
+    case 'idea':
+      return own(event.pid);
+    // Whoever ends the last turn rolled that the way is free
+    case 'complication':
+      return state.turn !== null && own(state.turn) && !state.track?.closing && isFreeWay(event);
     case 'letgo':
       return own(event.by);
     // Whoever ends the last turn opens the closing step

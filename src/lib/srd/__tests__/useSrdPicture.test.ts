@@ -44,23 +44,28 @@ describe('askForPictures', () => {
     expect(order).toEqual(['monster', 'wide']);
   });
 
-  it.each<[PackKind, PackKind]>([
-    ['monster', 'monster-large'],
-    ['spell', 'spell-large'],
-  ])('loads the small pictures (%s) before the larger ones, also when only those are asked for', async (small, large) => {
-    const { askForPictures } = await import('../useSrdPicture');
-    askForPictures(large);
-    await quiet();
-    expect(order).toEqual([small]);
-    ends.get(small)?.();
-    await settled();
-    expect(order).toEqual([small, large]);
-  });
-
   it('keeps the order when the quiet moments come the other way round', async () => {
     const { askForPictures } = await import('../useSrdPicture');
     askForPictures('wide');
     await quiet(idle.splice(0).reverse());
     expect(order).toEqual(['monster']);
+  });
+
+  it('loads the endings, the painting of a death and surroundings after everything else, and nothing waits for them', async () => {
+    const { askForPictures } = await import('../useSrdPicture');
+    askForPictures('item');
+    askForPictures('end');
+    askForPictures('death');
+    askForPictures('place');
+    await quiet();
+    expect(order).toEqual(['item']);
+    ends.get('item')?.();
+    await settled();
+    expect(order).toEqual(['item', 'end', 'death', 'place']);
+    askForPictures('wide');
+    await quiet();
+    ends.get('monster')?.();
+    await settled();
+    expect(order).toEqual(['item', 'end', 'death', 'place', 'monster', 'wide']);
   });
 });

@@ -1,8 +1,8 @@
 /**
- * World register (phase W0): choosing a place, organization or person, the
- * breadcrumb of a chosen node and its small card for campaigns without the
- * wiki page. DM roles may create a minimal node right here ("New place
- * here"), also without the codex module.
+ * World register (phase W0): choosing a place, organization or person, and
+ * the small card of a chosen node for campaigns without the wiki page. DM
+ * roles may create a minimal node right here ("New place here"), also
+ * without the codex module.
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import Alert from '../base/Alert';
@@ -12,6 +12,7 @@ import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
+import WorldBreadcrumb from './WorldBreadcrumb';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
@@ -23,30 +24,32 @@ import { createWorldNode, searchWorld, typesOf, worldPath, worldTree, type World
 type Labels = TranslationDictionary['world'];
 type TypeLabels = TranslationDictionary['codex']['types'];
 
-/** "Continent > Kingdom > City", or "unknown" for nodes the reader can't open */
-export function WorldBreadcrumb({ graph, id, labels, className }: { graph: WorldGraph | null; id: string; labels: Labels; className?: string }) {
-  const path = graph ? worldPath(graph, id) : [];
-  if (path.length === 0) return <span className={className}>{labels.unknown}</span>;
+/**
+ * A chosen node in a list: links to its wiki article when it has one and
+ * the codex is on, otherwise opens a small card with type, place and summary.
+ * Who can't open the node reads `unknown` ("unknown place"), never its id;
+ * nothing shows while the register loads. `shared`: others than DM roles read
+ * what names it, so DM roles see which nodes stay hidden from them.
+ */
+export function WorldLink({ shared = false, ...props }: { graph: WorldGraph | null; id: string; labels: Labels; types: TypeLabels; codexHref: string | null; shared?: boolean; unknown?: string }) {
+  if (!props.graph) return null;
+  const link = <OpenLink {...props} />;
+  if (!shared || props.graph.byId.get(props.id)?.visibility !== 'gm') return link;
   return (
-    <span className={className}>
-      {path.map((item, index) => (
-        <span key={item.id}>
-          {index > 0 && <span className="text-fg-faint"> › </span>}
-          {item.payload.title}
-        </span>
-      ))}
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      {link}
+      <span className="inline-flex items-center gap-1 text-2xs text-fg-muted">
+        <Icon name="eye-off" />
+        {props.labels.hidden}
+      </span>
     </span>
   );
 }
 
-/**
- * A chosen node in a list: links to its wiki article when it has one and
- * the codex is on, otherwise opens a small card with type, place and summary.
- */
-export function WorldLink(props: { graph: WorldGraph | null; id: string; labels: Labels; types: TypeLabels; codexHref: string | null }) {
+function OpenLink(props: { graph: WorldGraph | null; id: string; labels: Labels; types: TypeLabels; codexHref: string | null; unknown?: string }) {
   const [open, setOpen] = useState(false);
   const item = props.graph?.byId.get(props.id);
-  const crumb = <WorldBreadcrumb graph={props.graph} id={props.id} labels={props.labels} />;
+  const crumb = <WorldBreadcrumb graph={props.graph} id={props.id} labels={props.labels} unknown={props.unknown} />;
   if (!item) return <span className="inline-flex items-center gap-1 text-fg-muted"><Icon name="map-pin" />{crumb}</span>;
   if (props.codexHref && item.payload.wikiId) {
     return (

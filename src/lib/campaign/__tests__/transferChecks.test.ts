@@ -69,8 +69,8 @@ function trade(gold: number): OpenedEntry[] {
 
 const holdings = (gold: number, rope = 0): Holdings => ({ coins: gold ? { 'srd:gp': gold } : {}, items: rope ? [{ ref: 'srd:item:rope', quantity: rope }] : [] });
 
-function context(all: OpenedEntry[], held: Record<string, Holdings | null>, gifts: Record<string, OwedGift[] | null> = {}): VerdictContext {
-  return { all, book, conditions: null, holdings: (id) => held[id] ?? null, isDm: (userId) => userId === DM, gifts: (id) => gifts[id] ?? null };
+function context(all: OpenedEntry[], held: Record<string, Holdings | null>, gifts: Record<string, OwedGift[] | null> = {}, incomplete: string[] = []): VerdictContext {
+  return { all, book, conditions: null, holdings: (id) => held[id] ?? null, complete: (id) => !incomplete.includes(id), isDm: (userId) => userId === DM, gifts: (id) => gifts[id] ?? null };
 }
 
 describe('counting waiting and checked transfers', () => {
@@ -137,6 +137,14 @@ describe('judgeTransfer', () => {
     expect(judgeTransfer(checked, context(vouched, { [ALICE]: holdings(0, 1) }))).toBe('confirm');
   });
 
+  it('waits for a giver whose ledger cannot be read in full, unless the other giver surely lacks something', () => {
+    const entries = trade(3);
+    const [transfer] = waitingTransfers(entries);
+    expect(judgeTransfer(transfer, context(entries, { [ALICE]: holdings(0, 1), [BRAM]: holdings(3) }, {}, [ALICE]))).toBe('unchecked');
+    expect(judgeTransfer(transfer, context(entries, { [ALICE]: holdings(0), [BRAM]: holdings(3) }, {}, [ALICE]))).toBe('unchecked');
+    expect(judgeTransfer(transfer, context(entries, { [ALICE]: holdings(0, 1), [BRAM]: holdings(2) }, {}, [ALICE]))).toBe('decline');
+  });
+
   it('lists only applied transfers that wait', () => {
     const withdrawn = deposit(5).map((item) => ({ ...item, entry: { ...item.entry, status: 'withdrawn' as const } }));
     expect(waitingTransfers([...withdrawn, ...deposit(5, 'confirmed')])).toEqual([]);
@@ -169,6 +177,11 @@ describe('gifts of homebrew grants', () => {
   it('waits while the build is not approved', () => {
     const entries = [booking(10, D1)];
     expect(judgeTransfer(waitingTransfers(entries)[0], context(entries, {}, { [ALICE]: null }))).toBe('unchecked');
+  });
+
+  it('waits while an earlier booking may be among entries that cannot be read', () => {
+    const entries = [booking(10, D1)];
+    expect(judgeTransfer(waitingTransfers(entries)[0], context(entries, {}, { [ALICE]: [owed] }, [ALICE]))).toBe('unchecked');
   });
 
   it('declines a second booking of the same gift, also after the first was confirmed', () => {

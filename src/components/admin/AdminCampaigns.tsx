@@ -11,7 +11,8 @@ import Tag from '../base/Tag';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { ServerMessageError } from '../../lib/ui/serverMessage';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import { postAdmin } from './adminFetch';
 
 export interface AdminCampaignRow {
@@ -58,7 +59,7 @@ export default function AdminCampaigns({ campaigns: initialCampaigns, seatLimit,
     try {
       const result = await postAdmin(url, payload);
       if (!result.ok) {
-        showToast(result.message ?? fallback, 'danger');
+        showFailure(new ServerMessageError(result.message ?? '', result.status), fallback);
         return false;
       }
       return true;

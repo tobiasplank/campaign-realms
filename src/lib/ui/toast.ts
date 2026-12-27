@@ -10,7 +10,7 @@
  */
 import { isPageOutdated } from '../versions/outdated';
 import type { AlertTone } from './alert';
-import { shownMessage } from './serverMessage';
+import { failureOf } from './serverMessage';
 
 export interface ToastDetail {
   message: string;
@@ -36,6 +36,9 @@ const MAX_VISIBLE = 4;
 /** Longer messages keep their full width, their buttons stand below */
 const STACKED_FROM = 90;
 
+/** After the focus was in a toast, or the toaster moved from under the pointer, at least this much time is left */
+const LEFT_MIN = 5000;
+
 const DEFAULT_DURATION: Record<AlertTone, number> = {
   success: 4000,
   info: 5000,
@@ -50,6 +53,12 @@ function detailFor(message: string, tone: AlertTone, durationMs?: number): Toast
 export function showToast(message: string, tone: AlertTone = 'success', durationMs?: number): void {
   if (typeof window === 'undefined' || !message) return;
   window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: detailFor(message, tone, durationMs) }));
+}
+
+/** A caught error: the server's text or the dictionary `fallback`, in the tone that fits it (`failureOf`) */
+export function showFailure(err: unknown, fallback: string, shown?: boolean): void {
+  const { text, tone } = failureOf(err, fallback, shown);
+  showToast(text, tone);
 }
 
 /** Dice results: the same stack at the bottom right (the dice tray sits at the bottom left) */
@@ -133,22 +142,41 @@ export function saysTheSame(standing: Said, next: Said): boolean {
 
 /** Wires the <Toaster> element; called once per page by Toaster.astro. */
 export function initToaster(root: HTMLElement, template: HTMLTemplateElement): void {
+  const list = root.querySelector<HTMLElement>('[data-toast-list]');
+  if (!list) return;
+  // Timers that a pointer or the focus stopped; a move takes both away
+  const paused = new Map<HTMLElement, () => void>();
+  const onMove = () => {
+    for (const toast of list.children) if (toast instanceof HTMLElement) toast.dataset.moved = 'true';
+    for (const resume of [...paused.values()]) resume();
+  };
+  // Loaded after the page, so it costs no page its start; a dialog opened before is found then
+  const late = import('./toastHost').then(
+    ({ followDialogs }) => followDialogs(root, list, onMove),
+    () => {
+      console.error('[toast] What places messages and reads them out did not load');
+      list.setAttribute('aria-live', 'polite');
+      return null;
+    },
+  );
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Undo toasts whose action becomes final once they leave without "Undo"
   const settlers = new WeakMap<HTMLElement, () => void>();
   const remove = (toast: HTMLElement) => {
-    if (!toast.isConnected || toast.dataset.leaving) return;
+    if (toast.parentElement !== list || toast.dataset.leaving) return;
+    paused.delete(toast);
     toast.dataset.leaving = 'true';
     const settle = settlers.get(toast);
     settlers.delete(toast);
     settle?.();
     if (prefersReducedMotion) toast.remove();
     else window.setTimeout(() => toast.remove(), 200);
+    void late.then((host) => host?.changed());
   };
 
   const dismiss = (topic: string) => {
-    for (const toast of [...root.children]) if (toast instanceof HTMLElement && toast.dataset.topic === topic) remove(toast);
+    for (const toast of [...list.children]) if (toast instanceof HTMLElement && toast.dataset.topic === topic) remove(toast);
   };
 
   const render = (detail: ToastDetail) => {
@@ -162,7 +190,6 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
     toast.dataset.tone = tone;
     if (detail.topic) toast.dataset.topic = detail.topic;
     if (message.length > STACKED_FROM) toast.dataset.stacked = 'true';
-    toast.setAttribute('role', tone === 'danger' ? 'alert' : 'status');
     const messageEl = toast.querySelector<HTMLElement>('[data-alert-message]');
     if (messageEl) messageEl.textContent = message;
     toast.querySelector('[data-toast-close]')?.addEventListener('click', () => remove(toast));
@@ -194,7 +221,7 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
         } catch (err) {
           console.warn('[toast] Undo failed:', err);
           remove(toast);
-          showToast(shownMessage(err, root.dataset.undoFailedLabel ?? ''), 'danger');
+          showFailure(err, root.dataset.undoFailedLabel ?? '');
         }
       });
     }
@@ -211,19 +238,29 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
 
     if (durationMs > 0) {
       // Hovering or focusing pauses the timer so the text can be read.
-      let timer = window.setTimeout(() => remove(toast), durationMs);
-      const pause = () => window.clearTimeout(timer);
-      const resume = () => {
+      let timer = 0;
+      let endsAt = 0;
+      let left = durationMs;
+      const run = (ms: number) => {
+        paused.delete(toast);
         window.clearTimeout(timer);
-        timer = window.setTimeout(() => remove(toast), 1500);
+        endsAt = Date.now() + ms;
+        timer = window.setTimeout(() => remove(toast), ms);
       };
+      const resume = () => run(Math.max(left, LEFT_MIN));
+      const pause = () => {
+        if (!paused.has(toast)) left = endsAt - Date.now();
+        window.clearTimeout(timer);
+        paused.set(toast, resume);
+      };
+      run(durationMs);
       toast.addEventListener('mouseenter', pause);
       toast.addEventListener('focusin', pause);
-      toast.addEventListener('mouseleave', resume);
+      toast.addEventListener('mouseleave', () => !toast.contains(document.activeElement) && run(1500));
       toast.addEventListener('focusout', resume);
     } else {
       // Said again, a message takes the place of the one still standing
-      for (const child of [...root.children] as HTMLElement[]) {
+      for (const child of [...list.children] as HTMLElement[]) {
         if (!child.dataset.lasting) continue;
         const standing = { message: child.querySelector('[data-alert-message]')?.textContent ?? '', tone: child.dataset.tone, topic: child.dataset.topic };
         if (saysTheSame(standing, { message, tone, topic: detail.topic })) child.remove();
@@ -231,10 +268,15 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
       toast.dataset.lasting = 'true';
     }
 
-    root.append(toast);
+    list.append(toast);
     // Lasting toasts wait for their reader; only short-lived ones make room.
-    const visible = [...root.children].filter((child) => !(child as HTMLElement).dataset.leaving && !(child as HTMLElement).dataset.lasting);
+    const visible = [...list.children].filter((child) => !(child as HTMLElement).dataset.leaving && !(child as HTMLElement).dataset.lasting);
     for (const extra of visible.slice(0, Math.max(0, visible.length - MAX_VISIBLE))) remove(extra as HTMLElement);
+    const buttons = [undoButton, actionButton, report].flatMap((button) => (button && !button.hidden && button.textContent ? [button.textContent] : []));
+    void late.then((host) => {
+      host?.changed();
+      host?.say([message, ...buttons], tone === 'danger');
+    });
   };
 
   window.addEventListener(TOAST_EVENT, (event) => render((event as CustomEvent<ToastDetail>).detail));

@@ -15,7 +15,8 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightStart';
 import type { TranslationDictionary } from '../../i18n/en';
-import { stillRolling } from '../../lib/encounters/lobby';
+import { stillRolling, stillRollingText } from '../../lib/encounters/lobby';
+import type { FightReader } from '../../lib/encounters/reader';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { formatModifier } from '../../lib/play/dice';
 import { formatMessage } from '../../lib/ui/format';
@@ -28,13 +29,17 @@ interface InitiativeDialogProps {
   lang: string;
   call: InitiativeCall;
   state: EncounterState;
+  you: FightReader;
   portraits: ReadonlyMap<string, CharacterPicture>;
   /** The modifier of the sheet; undefined where it can't be read */
   sheetMod: (item: Combatant) => number | undefined;
   /** Modifiers the player set by hand, by pid */
   mods: Readonly<Record<string, number>>;
   onMod: (pid: string, value: number) => void;
+  /** Sends right now */
   busy: boolean;
+  /** Nothing can be sent */
+  locked: boolean;
   onRoll: () => void;
   onClose: () => void;
 }
@@ -42,7 +47,7 @@ interface InitiativeDialogProps {
 /** `+3`, `−1` or `+0`, so a roll always names its modifier */
 const signed = (value: number) => formatModifier(value) || '+0';
 
-export default function InitiativeDialog({ dictionary, lang, call, state, portraits, sheetMod, mods, onMod, busy, onRoll, onClose }: InitiativeDialogProps) {
+export default function InitiativeDialog({ dictionary, lang, call, state, you, portraits, sheetMod, mods, onMod, busy, locked, onRoll, onClose }: InitiativeDialogProps) {
   const t = dictionary.fightStart.initiative;
   const run = dictionary.encounters.run;
   // In the order asked: the rolls sort the combatants anew
@@ -52,8 +57,6 @@ export default function InitiativeDialog({ dictionary, lang, call, state, portra
   const only = own.length === 1 ? own[0]! : null;
   const done = waiting.length === 0;
   const others = stillRolling(state.combatants);
-  const names = new Intl.ListFormat(lang, { type: 'conjunction' }).format(others);
-  const lobbyTexts = dictionary.encounters.lobby;
 
   const rolledText = (item: Combatant) => {
     const mod = signed(item.initMod);
@@ -84,7 +87,7 @@ export default function InitiativeDialog({ dictionary, lang, call, state, portra
             {dictionary.ui.close}
           </Button>
         ) : (
-          <Button variant="primary" icon="dices" busy={busy} onClick={onRoll}>
+          <Button variant="primary" icon="dices" busy={busy} disabled={locked} onClick={onRoll}>
             {waiting.length === 1 ? formatMessage(t.roll, { mod: signed(modOf(waiting[0]!)) }) : waiting.length === 2 ? t.rollBoth : t.rollMany}
           </Button>
         )
@@ -122,7 +125,7 @@ export default function InitiativeDialog({ dictionary, lang, call, state, portra
         {done && call.mode !== 'late' && others.length > 0 && (
           <p className="flex items-center justify-center gap-1.5 text-sm text-warning">
             <Icon name="hourglass" className="shrink-0" />
-            {formatMessage(new Intl.PluralRules(lang).select(others.length) === 'one' ? lobbyTexts.stillRolling.one : lobbyTexts.stillRolling.other, { names })}
+            {stillRollingText(others, dictionary.encounters.lobby.stillRolling, you, lang)}
           </p>
         )}
       </div>

@@ -11,15 +11,18 @@
  * 20261221_plan_next_stage/02_interface_polish.md, phase 4) are booked before
  * the running one, in the order they were paused, and never reported to.
  * Ended fights the character hasn't taken over yet (phase 3) are booked too;
- * once the play state is stored, the browser confirms them, and only then
- * their marker goes.
+ * once the play state is stored, the browser confirms them. Their marker goes
+ * after that, and only while nothing a DM role handed over waits: it says what
+ * is booked already, so no damage counts twice. A fight this browser lacks a key of is neither booked nor
+ * reported nor confirmed: DM roles keep seeing its damage as open.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
-import { appendEvents, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../../lib/encounters/client';
+import { appendEvents, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../../lib/encounters/client';
+import { fightsToBook } from '../../lib/encounters/fightsToBook';
 import { bookEncounterChanges, bookedThrough, pcHitPoints, sameHitPoints } from '../../lib/encounters/pcSync';
-import { withoutClosedFights } from '../../lib/encounters/markers';
+import { closedFights, withoutFights } from '../../lib/encounters/markers';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
@@ -56,7 +59,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
   const enabled = writable && watching;
   const [fights, setFights] = useState<{ loaded: LoadedEncounter; paused: PausedFight[]; unbooked: UnbookedFight[] } | null>(null);
   const loaded = fights?.loaded ?? null;
-  const { loaded: current, reload } = useRunningFight(campaignId, identity);
+  const { loaded: current, failed, reload } = useRunningFight(campaignId, identity);
   const reporting = useRef(false);
   const latest = useRef(state);
   latest.current = state;
@@ -84,27 +87,43 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
   // Book what DM roles changed
   useEffect(() => {
     if (!enabled || !fights) return;
-    const open = openFights(fights.loaded);
-    // In the order they stopped: what happened first counts first
-    const stopped = [...fights.paused.map((item) => ({ id: item.id, loaded: item.loaded, at: item.pausedAt })), ...fights.unbooked.map((item) => ({ id: item.id, loaded: item.loaded, at: item.endedAt }))];
-    const due = [...stopped.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)), ...(fights.loaded.encounter ? [{ id: fights.loaded.encounter.id, loaded: fights.loaded }] : [])];
     let next = latest.current;
     let booked = 0;
-    for (const fight of due) {
-      const result = bookEncounterChanges(next, limits, fight.id, fight.loaded.events, fight.loaded.authority, characterId, open);
+    for (const fight of fightsToBook(fights)) {
+      const result = bookEncounterChanges(next, limits, fight.id, fight.loaded.events, fight.loaded.authority, characterId);
       next = result.state;
       booked += result.booked;
     }
-    next = withoutClosedFights(next, open);
     if (next !== latest.current) update(next);
     if (booked > 0) showToast(bookedText);
   }, [fights, limits, characterId, enabled, update, bookedText]);
+
+  // Markers of fights that are over go. A fight handed over is no longer among the open ones, so its request is
+  // on the server by now: asked after the fights were loaded, the answer has it, unless this browser took it over
+  useEffect(() => {
+    if (!enabled || !settled || !fights) return;
+    const closed = closedFights(latest.current, openFights(fights.loaded));
+    if (closed.length === 0) return;
+    let active = true;
+    import('../../lib/play/requests')
+      .then(({ fetchPlayRequests }) => fetchPlayRequests(characterId))
+      .then((requests) => {
+        if (!active || requests.some((item) => item.kind === 'change')) return;
+        const next = withoutFights(latest.current, closed);
+        if (next !== latest.current) update(next);
+      })
+      .catch((err) => console.error('[encounters] Checking for handed over fights failed:', err));
+    return () => {
+      active = false;
+    };
+  }, [fights, settled, enabled, characterId, update]);
 
   // Ended fights in the stored play state are confirmed, so DM roles may delete them
   const confirmed = useRef(new Set<string>());
   useEffect(() => {
     if (!enabled || !settled || !fights || !campaignId) return;
     for (const { loaded: fight, ...item } of fights.unbooked) {
+      if (!readsWhole(fight)) continue;
       if (confirmed.current.has(item.id) || bookEncounterChanges(state, limits, item.id, fight.events, fight.authority, characterId).booked > 0) continue;
       confirmed.current.add(item.id);
       confirmBooking(campaignId, item)
@@ -119,9 +138,11 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
 
   // Report the hit points when they differ from the encounter's last report
   useEffect(() => {
-    if (!enabled || !loaded?.encounter || !derived || !campaignId || !identity) return;
+    // On an old state nothing is reported; the next load brings a new one and asks again
+    if (!enabled || failed || !loaded?.encounter || !derived || !campaignId || !identity) return;
     const encounter = loaded.encounter;
-    if (derived.ended) return;
+    // A report from a part of the fight would take damage as booked that nobody booked
+    if (derived.ended || !readsWhole(loaded)) return;
     const own = derived.combatants.filter((item) => item.characterId === characterId);
     const snapshot = pcHitPoints(state, limits);
     const stale = own.filter((item) => !sameHitPoints(item.pc, snapshot) || item.awaiting || item.pendingHp > 0 || item.setPending !== null);
@@ -144,7 +165,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
         });
     }, REPORT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [state, loaded, derived, limits, characterId, enabled, campaignId, identity, reload]);
+  }, [state, loaded, failed, derived, limits, characterId, enabled, campaignId, identity, reload]);
 
   return fighting;
 }

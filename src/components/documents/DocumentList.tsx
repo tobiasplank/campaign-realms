@@ -11,6 +11,7 @@ import ConfirmBar from '../base/ConfirmBar';
 import Icon, { type IconName } from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
+import Tag from '../base/Tag';
 import { KIND_ICONS } from './DocumentPaper';
 import type { PaperEnding } from './useHandover';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -45,6 +46,8 @@ interface DocumentListProps {
   endingOf: (document: OpenDocument) => PaperEnding | undefined;
   /** What a member did with it last; null when a Dungeon Master handed it out */
   stepText: (document: OpenDocument) => string | null;
+  /** A player gave it to an NPC and no Dungeon Master has opened it on this device */
+  isNew: (document: OpenDocument) => boolean;
   create: ReactNode;
   busy: boolean;
   onOpen: (id: string) => void;
@@ -75,7 +78,9 @@ export default function DocumentList(props: DocumentListProps) {
     { id: 'templates', label: t.templates, icon: 'star', count: templates.length + BUILT_IN_IDS.length },
   ];
   const isGiven = (document: OpenDocument) => document.record.visibility === 'selected';
-  const shown = inPlace(place).filter((document) => matches(document) && (place === 'templates' || filter === 'all' || isGiven(document) === (filter === 'given')));
+  const shown = inPlace(place).filter((document) => matches(document) && (place === 'templates' || filter === 'all' || isGiven(document) === (filter === 'given')))
+    // What waits for an answer lies on top
+    .sort((a, b) => Number(props.isNew(b)) - Number(props.isNew(a)));
   const builtIn =
     place === 'templates'
       ? BUILT_IN_IDS.map((id) => ({ id, name: t.builtIn[id].name, kind: BUILT_IN_TEMPLATES[id].kind as DocumentKind }))
@@ -155,7 +160,7 @@ const KindIcon = ({ kind }: { kind: DocumentKind }) => (
   </span>
 );
 
-function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, endingOf, stepText, busy, onOpen, byPlayer }: DocumentListProps & { document: OpenDocument; byPlayer: boolean }) {
+function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, endingOf, stepText, isNew, busy, onOpen, byPlayer }: DocumentListProps & { document: OpenDocument; byPlayer: boolean }) {
   const t = dictionary.documents;
   const [asking, setAsking] = useState(false);
   const { payload, inside, seal, record } = document;
@@ -184,7 +189,15 @@ function Row({ document, dictionary, holdersOf, personName, mainOf, menuOf, endi
         <button type="button" className="realm-docs-open group flex min-w-0 items-center gap-3 text-left" onClick={() => onOpen(document.id)}>
           <KindIcon kind={payload.kind} />
           <span className="min-w-0">
-            <span className="block font-medium wrap-anywhere text-heading group-hover:text-accent">{name}</span>
+            <span className="block font-medium wrap-anywhere text-heading group-hover:text-accent">
+              {name}
+              {isNew(document) && (
+                <>
+                  {' '}
+                  <Tag variant="gold">{t.isNew}</Tag>
+                </>
+              )}
+            </span>
             <span className="block text-xs text-fg-secondary">{about}</span>
             {last && <span className="block text-2xs text-fg-muted">{last}</span>}
             {state && <span className="block text-2xs text-fg-muted">{state}</span>}

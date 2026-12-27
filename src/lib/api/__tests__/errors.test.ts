@@ -1,6 +1,6 @@
 /** Mapping of database errors to localized API answers (audit fix plan WP-10). */
 import { describe, expect, it, vi } from 'vitest';
-import { dbErrorResponse, errorCode } from '../errors';
+import { againAfterDeadlock, dbErrorResponse, errorCode } from '../errors';
 
 const body = async (response: Response) => (await response.json()) as { success: boolean; error: string };
 
@@ -26,6 +26,28 @@ describe('dbErrorResponse', () => {
     expect((await body(response)).error).toBe('The campaign settings could not be saved.');
     expect(JSON.stringify(log.mock.calls)).not.toContain('Lost Mine');
     log.mockRestore();
+  });
+});
+
+describe('againAfterDeadlock', () => {
+  const answers = (...codes: (string | null)[]) => {
+    const work = vi.fn<() => Promise<{ error: { code: string } | null }>>();
+    for (const code of codes) work.mockResolvedValueOnce({ error: code ? { code } : null });
+    return work;
+  };
+
+  it('tries once more after a deadlock, and only then', async () => {
+    const solved = answers('40P01', null);
+    expect(await againAfterDeadlock(solved)).toEqual({ error: null });
+    expect(solved).toHaveBeenCalledTimes(2);
+    const stuck = answers('40P01', '40P01', null);
+    expect(await againAfterDeadlock(stuck)).toEqual({ error: { code: '40P01' } });
+    expect(stuck).toHaveBeenCalledTimes(2);
+    for (const code of [null, '42501', '40001']) {
+      const once = answers(code);
+      await againAfterDeadlock(once);
+      expect(once).toHaveBeenCalledOnce();
+    }
   });
 });
 

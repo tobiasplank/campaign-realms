@@ -1,0 +1,6 @@
+{
+  "parts": { "inventory": "major", "shops": "major", "players": "patch", "srd-content": "none" },
+  "summary": "Wait with shop orders, transfers and repaired items until every entry and all rules content they depend on can be read, and tell the DM what can't be read yet",
+  "minClient": true,
+  "reason": "A failed request for an SRD entry only carries its status, so the shops can tell a missing entry from a failed load"
+}

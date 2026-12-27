@@ -1,0 +1,129 @@
+/* An entry of the world register (plan 20261224_plan_world_tree.md, phase 2):
+   a place or organization under its wide picture, a person beside theirs, and
+   the cards of what lies in it. Comes with WorldEntry.tsx */
+.realm-world-head {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.realm-world-head > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.realm-world-head--wide {
+  display: block;
+  margin-inline: -1.25rem;
+  margin-top: -1.25rem;
+}
+
+.realm-world-head--wide > img {
+  width: 100%;
+  height: clamp(9rem, 24dvh, 15rem);
+  object-fit: cover;
+  border-radius: 0.7rem 0.7rem 0 0;
+  mask-image: linear-gradient(black 60%, transparent);
+}
+
+.realm-world-head--wide > div {
+  position: relative;
+  margin-top: -1.6rem;
+  padding: 0 1.25rem;
+}
+
+.realm-world-side {
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--realm-bg-card-hover);
+  color: var(--realm-text-gold);
+  width: 7.5rem;
+  aspect-ratio: 1;
+  border-radius: 0.8rem;
+  font-size: 2rem;
+}
+
+.realm-world-side img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.realm-world-way,
+.realm-world-way > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.realm-world-way {
+  font-size: 0.9375rem;
+  color: var(--realm-text-secondary);
+}
+
+.realm-world-way button {
+  min-height: 1.5rem;
+}
+
+.realm-world-way button:hover {
+  color: var(--realm-text-accent);
+}
+
+.realm-world-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.5rem;
+}
+
+.realm-world-cards button {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.35rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.65rem;
+  text-align: left;
+}
+
+.realm-world-cards button:hover {
+  background: var(--realm-bg-card-hover);
+}
+
+.realm-world-cards b,
+.realm-world-cards small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.realm-world-cards b {
+  color: var(--realm-text-heading);
+}
+
+.realm-world-cards small {
+  font-size: 0.875rem;
+  color: var(--realm-text-secondary);
+}
+
+@media (max-width: 63.99rem) {
+  .realm-world-back + article > .realm-world-head--wide {
+    margin-top: 0;
+  }
+
+  .realm-world-back + article > .realm-world-head--wide > img {
+    height: 11rem;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 39.99rem) {
+  .realm-world-side {
+    width: 6rem;
+  }
+}

@@ -3,11 +3,13 @@
  * members see what the party holds. Members ask to take things out (a DM
  * role or the leader decides) and put things in from their character's
  * inventory on the sheet. The leader hands out through the distribution
- * wizard. Clients that can open the entries share them with members who
- * joined later.
+ * wizard. Who joined later gets the keys of older entries from another
+ * browser (`ChestKeys`); until then the storage says that it is incomplete.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import ConfirmButton from '../../base/ConfirmButton';
 import Icon from '../../base/Icon';
 import { later } from '../../base/Later';
 import Tag from '../../base/Tag';
@@ -22,18 +24,22 @@ import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { CurrencyBook, Purse } from '../../../lib/campaign/currency';
 import { holdingsCover, negateLine, withKnownDetails, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
 import {
+  approvePartyRequest,
   decidePartyRequest,
+  isAlreadyDecided,
   entryValid,
   fetchInventory,
   holdingsOf,
+  lacksChestKeys,
   openInventory,
   partyHolder,
   recordPartyTransfer,
-  shareWithNewMembers,
+  sendOnTop,
   type InventoryReader,
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
-import { campaignPlayersPath } from '../../../lib/campaign/dashboard';
+import { mayCount } from '../../../lib/campaign/distributionUnread';
+import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import type { CampaignModules } from '../../../types/database.types';
@@ -43,6 +49,7 @@ import { CoinStacks } from '../currency/CoinPurse';
 import PurseView from '../currency/PurseView';
 import { loadItemTexts, type ItemTexts } from './shared';
 import TransferForm from './TransferForm';
+import { useChestGap } from './useChestGap';
 import { activeStages, defaultStage } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 
@@ -73,6 +80,10 @@ interface Loaded {
   texts: ItemTexts;
   /** Stage of items without one while conditions are on */
   stage: string | null;
+  /** Not everything opens here: keys are on their way (`waiting`), or entries don't open (`unreadable`) */
+  gap: 'waiting' | 'unreadable' | null;
+  /** The number of the storage as it was read; an approval names it. None while keys are missing */
+  changes: number | undefined;
 }
 
 /** Whether the storage still holds everything a request takes: two may ask for the same piece */
@@ -90,27 +101,35 @@ export default function PartyStorage(props: PartyStorageProps) {
   const [run, setRun] = useState(0);
   const reload = useCallback(() => setRun((value) => value + 1), []);
   useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
-  const shared = useRef(false);
 
   const load = async (): Promise<Loaded> => {
     const keys = await ensureCampaignKeys(campaignId, identity);
     const reader: InventoryReader = isDm ? { kind: 'dm', keys } : { kind: 'owner', identity };
-    const [response, { book }, texts, conditions] = await Promise.all([
-      fetchInventory(campaignId, [], [partyId]),
+    const [{ lacks, response }, { book }, texts, conditions] = await Promise.all([
+      (async () => {
+        const lacks = !isDm && (await lacksChestKeys(campaignId, partyId, identity.userId));
+        return { lacks, response: await fetchInventory(campaignId, [], [partyId]) };
+      })(),
       loadCurrencyBook(campaignId, keys, identity),
       loadItemTexts(campaignId, keys, identity, props.sources, dictionary, lang),
       loadConditionSettings(campaignId, keys, identity)
         .then((loaded) => loaded.settings)
         .catch(() => null),
     ]);
-    const { entries } = await openInventory(campaignId, response, reader);
-    // Members who joined later get the keys of older entries (best effort, once per view)
-    if (!shared.current) {
-      shared.current = true;
-      void shareWithNewMembers(campaignId, partyId, reader, response).catch((err) => console.warn('[party storage] Sharing failed:', err));
-    }
-    return { entries, holdings: holdingsOf(entries, partyHolder(partyId), book, undefined, conditions), book, texts, stage: defaultStage(activeStages(conditions))?.id ?? null };
+    const { entries, unread } = await openInventory(campaignId, response, reader);
+    const changes = response.storageChanges?.[partyId];
+    return {
+      entries,
+      holdings: holdingsOf(entries, partyHolder(partyId), book, undefined, conditions),
+      book,
+      texts,
+      stage: defaultStage(activeStages(conditions))?.id ?? null,
+      gap: lacks || changes === undefined ? 'waiting' : unread.some(({ entry }) => mayCount(entry)) ? 'unreadable' : null,
+      changes,
+    };
   };
+
+  useChestGap(campaignId, partyId, identity.userId, loaded?.gap === 'waiting', reload);
 
   useEffect(() => {
     let active = true;
@@ -130,6 +149,9 @@ export default function PartyStorage(props: PartyStorageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page; reload only for another party, role or signal
   }, [campaignId, identity, partyId, isDm, run]);
 
+  /** Who decides about the chest reads what that means for them; only DM roles go on while entries don't open */
+  const gapText = (gap: 'waiting' | 'unreadable') => (isLeader && !isDm ? t.gap[`${gap}Leader`] : t.gap[gap]);
+
   const act = async (key: string, work: () => Promise<unknown>, done: string) => {
     setBusy(key);
     try {
@@ -137,6 +159,10 @@ export default function PartyStorage(props: PartyStorageProps) {
       showToast(done);
       reload();
     } catch (err) {
+      if (isAlreadyDecided(err)) {
+        showToast(t.alreadyDecided, 'info');
+        return reload();
+      }
       console.error('[party storage] Action failed:', err);
       showToast(t.actionFailed, 'danger');
     } finally {
@@ -145,19 +171,38 @@ export default function PartyStorage(props: PartyStorageProps) {
   };
 
   // Read again right before: another request may have been approved meanwhile
-  const approve = async (distributionId: string) => {
+  const approve = async (distributionId: string, seen: Loaded['gap']) => {
     setBusy(`ok:${distributionId}`);
-    try {
+    /** The storage's number while it still covers the request; `known` is the gap the member goes on with */
+    const check = async (known: Loaded['gap']): Promise<number | null> => {
       const now = await load();
       setLoaded(now);
       const request = now.entries.find(({ entry }) => entry.distributionId === distributionId && entry.partyId && entry.status === 'pending');
       // Someone else decided it, or its author took it back
-      if (!request) return showToast(t.alreadyDecided, 'warning');
-      if (!covers(now, request)) return showToast(t.notEnough, 'warning');
-      await decidePartyRequest(campaignId, distributionId, 'applied');
+      const refusal = !request
+        ? t.alreadyDecided
+        : // Something stopped opening since the member looked
+          now.gap && now.gap !== known
+          ? gapText(now.gap)
+          : !covers(now, request)
+            ? t.notEnough
+            : null;
+      if (refusal === null && now.changes !== undefined) return now.changes;
+      showToast(refusal ?? gapText('waiting'), 'warning');
+      return null;
+    };
+    try {
+      const changes = await check(seen);
+      if (changes === null) return;
+      // The storage changed in the same moment: look once more, and never go on by itself while entries don't open
+      if (!(await sendOnTop(changes, (number) => approvePartyRequest(campaignId, distributionId, number), () => check(null)))) return;
       showToast(t.approved);
       setLoaded(await load());
     } catch (err) {
+      if (isAlreadyDecided(err)) {
+        showToast(t.alreadyDecided, 'info');
+        return reload();
+      }
       console.error('[party storage] Approving failed:', err);
       showToast(t.actionFailed, 'danger');
     } finally {
@@ -184,7 +229,7 @@ export default function PartyStorage(props: PartyStorageProps) {
     );
   }
 
-  const { holdings, book, texts, entries } = loaded;
+  const { holdings, book, texts, entries, gap } = loaded;
   const { labelOf } = texts;
   const empty = Object.keys(holdings.coins).length === 0 && holdings.items.length === 0;
   const requests = entries.filter((opened) => opened.entry.status === 'pending' && opened.entry.partyId && opened.change.kind === 'withdrawal' && entryValid(opened, entries, book));
@@ -194,6 +239,8 @@ export default function PartyStorage(props: PartyStorageProps) {
   const known = [...holdings.items, ...entries.flatMap(({ change }) => change.items)];
   const shownWith = { texts, book, dictionary, lang };
   const decides = isDm || isLeader;
+  // With entries missing only DMs go on: for everyone else the shown amount decides nothing, not even that it is too little
+  const goesOn = gap === null || (isDm && gap === 'unreadable');
   const handOutHref = `${campaignPlayersPath(props.campaignPublicId)}/distribute${isDm ? '' : `?party=${partyId}`}`;
 
   return (
@@ -209,7 +256,7 @@ export default function PartyStorage(props: PartyStorageProps) {
               {t.withdraw}
             </Button>
           )}
-          {(isDm || isLeader) && !empty && (
+          {decides && !empty && goesOn && (
             <a className="realm-btn realm-btn--secondary realm-btn--sm" href={handOutHref}>
               <Icon name="users" />
               {t.handOut}
@@ -218,7 +265,12 @@ export default function PartyStorage(props: PartyStorageProps) {
         </div>
       </div>
 
-      {empty && <p className="text-2xs text-fg-muted">{props.modules.handouts ? t.noItems : t.empty}</p>}
+      {gap && (
+        <Alert tone="warning">
+          <p>{gapText(gap)}</p>
+        </Alert>
+      )}
+      {empty && !gap && <p className="text-2xs text-fg-muted">{props.modules.handouts ? t.noItems : t.empty}</p>}
       {Object.keys(holdings.coins).length > 0 && <PurseView coins={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
       <HeldItems items={holdings.items} countText={t.inStorage} withdraw={{ characters: ownCharacters, onWithdraw: requestWithdrawal }} {...shownWith} />
 
@@ -274,13 +326,19 @@ export default function PartyStorage(props: PartyStorageProps) {
                   {Object.keys(line.coins).length > 0 && <CoinStacks noTotal purse={line.coins} book={book} labels={dictionary.currencies} lang={lang} />}
                   <HeldItems items={withKnownDetails(line.items, known)} {...shownWith} />
                   {opened.change.reason && <p className="text-2xs text-fg-muted">{opened.change.reason}</p>}
-                  {!covers(loaded, opened) && <p className="text-2xs text-warning">{t.notEnough}</p>}
+                  {goesOn && !covers(loaded, opened) && <p className="text-2xs text-warning">{t.notEnough}</p>}
                   <div className="flex flex-wrap justify-end gap-2">
                     {decides && (
                       <>
-                        <Button size="sm" variant="primary" icon="check" busy={busy === `ok:${distributionId}`} disabled={busy !== null || !covers(loaded, opened)} onClick={() => void approve(distributionId)}>
-                          {t.approve}
-                        </Button>
+                        {gap === 'unreadable' && isDm ? (
+                          <ConfirmButton variant="primary" icon="check" confirmLabel={t.approveAnyway} busy={busy === `ok:${distributionId}`} disabled={busy !== null || !covers(loaded, opened)} onConfirm={() => approve(distributionId, gap)}>
+                            {t.approve}
+                          </ConfirmButton>
+                        ) : (
+                          <Button size="sm" variant="primary" icon="check" busy={busy === `ok:${distributionId}`} disabled={busy !== null || gap !== null || !covers(loaded, opened)} onClick={() => void approve(distributionId, gap)}>
+                            {t.approve}
+                          </Button>
+                        )}
                         <Button size="sm" variant="ghost" icon="close" disabled={busy !== null} onClick={() => void act(`no:${distributionId}`, () => decidePartyRequest(campaignId, distributionId, 'declined'), t.declined)}>
                           {t.decline}
                         </Button>

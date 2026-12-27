@@ -1,0 +1,4 @@
+{
+  "parts": { "shops": "patch", "inventory": "patch" },
+  "summary": "Book every shop order, storage request, repair and undone trade once, also when two devices decide at the same moment"
+}

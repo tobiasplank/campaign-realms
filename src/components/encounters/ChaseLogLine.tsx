@@ -7,18 +7,21 @@ import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
+import '../../i18n/parts/complications';
 import { chaseLogLines } from '../../lib/encounters/chaseLog';
+import { entryText } from '../../lib/encounters/complications';
 import type { LogAction } from '../../lib/encounters/fightLog';
+import type { Say } from '../../lib/ui/address';
 
 interface ChaseLogLineProps {
   action: LogAction;
   dictionary: TranslationDictionary;
   lang: Locale;
-  nameOf: (pid: string) => string;
+  say: Say;
 }
 
-export default function ChaseLogLine({ action, dictionary, lang, nameOf }: ChaseLogLineProps) {
-  const [first, ...more] = chaseLogLines(action, { t: dictionary.chase.log, abilities: dictionary.rules.abilities, lang, nameOf });
+export default function ChaseLogLine({ action, dictionary, lang, say }: ChaseLogLineProps) {
+  const [first, ...more] = chaseLogLines(action, { t: dictionary.chase.log, abilities: dictionary.rules.abilities, skills: dictionary.rules.skills, lang, say, entryText: (entry) => entryText(entry, dictionary.complications.entries) });
   return (
     <>
       <span className="text-fg">{first}</span>

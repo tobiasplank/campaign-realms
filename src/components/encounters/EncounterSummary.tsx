@@ -5,17 +5,22 @@
  * ("To distribution"); players only learn that it follows.
  */
 import type { CharacterPicture } from './useCharacterPortraits';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
+import type { FightReader } from '../../lib/encounters/reader';
+import { sayTo, type AddressedText } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
+import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { lobbyEntries } from '../../lib/encounters/lobby';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { captorsOf, caughtOf, endedCaught, escapedOf, summarize, summaryPainting } from '../../lib/encounters/summary';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
+import ConfirmBar from '../base/ConfirmBar';
 import Icon from '../base/Icon';
-import Artwork from '../base/Artwork';
+import EndPicture from './EndPicture';
 import { later } from '../base/Later';
 import CombatantAvatar from './CombatantAvatar';
 import { useChains } from './useChains';
@@ -27,6 +32,9 @@ export { styles };
 // Fights with a pursuit are rarer
 const ChaseGroups = later(() => import('./ChaseGroups'));
 
+/** Devices that are online take the values over by themselves within seconds; only what stays open is worth a hint */
+const TAKEOVER_MS = 8000;
+
 interface EncounterSummaryProps {
   dictionary: TranslationDictionary;
   lang: string;
@@ -36,24 +44,30 @@ interface EncounterSummaryProps {
   onClose: () => void;
   /** DM roles: opens the distribution with the loot of the defeated opponents */
   onDistribute?: () => void;
-  /** This browser opened the distribution for this encounter before */
-  distributed?: boolean;
+  /** DM roles: when the loot was handed out last, on whichever device; null while it wasn't */
+  distributedAt?: string | null;
   busy?: boolean;
+  /** DM roles: opens the values nobody has taken over yet; missing when there are none */
+  onHandOver?: () => void;
   /** A fight of the history (S1b): no loot line */
   past?: boolean;
   /** A DM role's note on the fight (plan 20261221_plan_next_stage/02, phase 3) */
   note?: string;
   /** A DM role changed title or result afterwards */
   changed?: boolean;
+  /** The reader's one character of the fight */
+  you: FightReader;
 }
 
-export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributed = false, busy = false, past = false, note, changed = false }: EncounterSummaryProps) {
+export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributedAt = null, busy = false, onHandOver, past = false, note, changed = false, you }: EncounterSummaryProps) {
   const t = dictionary.encounters.run.summary;
   const summary = useMemo(() => summarize(state), [state]);
+  const open = useDelayedFlag(!!onHandOver, TAKEOVER_MS);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
-  const time = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(endedAt)), [lang, endedAt]);
-  const said = (list: Combatant[], one: string, two: string, many: string) =>
-    formatMessage(list.length === 1 ? one : list.length === 2 ? two : many, { count: number.format(list.length), names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(list.map((item) => item.name)) });
+  const times = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }), [lang]);
+  const [asking, setAsking] = useState(false);
+  const said = (list: Combatant[], one: AddressedText, two: AddressedText, many: string) =>
+    sayTo(you, (pid) => list.find((item) => item.pid === pid)?.name ?? '', lang)(list.length === 1 ? one : list.length === 2 ? two : many, { names: list.map((item) => item.pid) }, { count: number.format(list.length) });
   /** Without a result the pursuit is what the fight ended with */
   const escaped = summary.result === null ? escapedOf(summary) : [];
   const caught = summary.result === null && endedCaught(summary) ? caughtOf(summary) : [];
@@ -86,9 +100,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
   return (
     <section aria-labelledby="encounter-summary-title" className="realm-encounter-summary rounded-xl border border-line-gold realm-surface" data-result={summary.result ?? 'none'}>
       <Button variant="secondary" size="sm" icon="close" className="realm-encounter-summary__close" aria-label={t.close} title={t.close} onClick={onClose} />
-      <div className="realm-encounter-summary__picture" data-art={painting ?? undefined}>
-        {painting && <Artwork id={painting} sizes="(min-width: 80rem) 72rem, 100vw" eager />}
-      </div>
+      <EndPicture id={painting} />
       <header className="realm-encounter-summary__head">
         <span className="realm-encounter-summary__seal" aria-hidden="true">
           <Icon name={icon} />
@@ -98,7 +110,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
           {heading}
         </h2>
         <p className="text-sm text-fg-secondary">
-          {summary.title || dictionary.encounters.run.untitled} · {formatMessage(t.endedAt, { time })}
+          {summary.title || dictionary.encounters.run.untitled} · {formatMessage(t.endedAt, { time: times.format(new Date(endedAt)) })}
         </p>
         {changed && <p className="text-xs text-fg-muted">{dictionary.encounters.card.changed}</p>}
       </header>
@@ -138,17 +150,38 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
         {summary.chase.length === 0 && opponents(t.remaining, summary.remaining)}
       </div>
 
+      {open && onHandOver && (
+        <Alert tone="warning">
+          <strong className="block">{dictionary.encounters.manage.handover.waiting}</strong>
+          {dictionary.encounters.manage.handover.waitingHint}
+          <span className="mt-2 block">
+            <Button size="sm" variant="secondary" icon="heart" onClick={onHandOver}>
+              {dictionary.encounters.manage.handover.open}
+            </Button>
+          </span>
+        </Alert>
+      )}
+
       {!past && (
       <footer className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
-        <p className="flex min-w-0 flex-1 items-center gap-2 text-xs text-fg-muted">
-          <Icon name="package" />
-          {onDistribute ? t.lootDm : t.lootPlayer}
-        </p>
+        {onDistribute && distributedAt ? (
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg">
+            <Icon name="check" className="text-success" />
+            {formatMessage(t.distributedAt, { time: times.format(new Date(distributedAt)) })}
+          </p>
+        ) : (
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-xs text-fg-muted">
+            <Icon name="package" />
+            {onDistribute ? t.lootDm : t.lootPlayer}
+          </p>
+        )}
         {onDistribute &&
-          (distributed ? (
-            <ConfirmButton variant="secondary" icon="package" confirmLabel={t.confirmAgain} busy={busy} onConfirm={onDistribute}>
+          (distributedAt && asking ? (
+            <ConfirmBar confirm={{ key: 'loot', text: t.confirmAgain, label: t.distributeAgain, run: async () => onDistribute() }} onClose={() => setAsking(false)} cancel={dictionary.ui.cancel} />
+          ) : distributedAt ? (
+            <Button variant="secondary" size="sm" icon="package" busy={busy} onClick={() => setAsking(true)}>
               {t.distributeAgain}
-            </ConfirmButton>
+            </Button>
           ) : (
             <Button variant="primary" icon="package" busy={busy} onClick={onDistribute}>
               {t.distribute}

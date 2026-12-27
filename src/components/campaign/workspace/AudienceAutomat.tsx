@@ -11,20 +11,22 @@
  * of line. Switched-off modules are skipped; their content is brought in line
  * on the first page after they are switched on again.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getTranslations } from '../../../i18n';
 import '../../../i18n/parts/base';
 import { pageLocale } from '../../../i18n/load';
 import { formatMessage } from '../../../lib/ui/format';
-import { showLastingToast } from '../../../lib/ui/toast';
+import { dismissToast, showLastingToast } from '../../../lib/ui/toast';
 import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
-import { reconcileQuestAudiences } from '../../../lib/quests';
-import { reconcileShopAudiences } from '../../../lib/shops';
+import { reconcileQuestAudiences, reconcileQuestLinks } from '../../../lib/quests';
+import { reconcileShopAudiences, reconcileShopLinks } from '../../../lib/shops';
 import { reconcileMapAudiences } from '../../../lib/maps/audience';
-import { reconcilePlaces } from '../../../lib/quests/places';
+import { reconcileBoardPlaces, reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
+import { hidingWatch } from '../../../lib/world/hidingWatch';
 import { reconcileWorldLinks } from '../../../lib/world/reconcileLinks';
+import { reconcileWhereabouts } from '../../../lib/world/reconcileWhereabouts';
 import type { CampaignModules } from '../../../types/database.types';
 import { documentsChecked } from '../../../lib/documents/checked';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -44,26 +46,34 @@ const MOVING_TABLES = ['campaign_party_members', 'campaign_document_steps'] as c
 /** Names in the message; more would fill the screen */
 const NAMES_MAX = 3;
 
-/** Tells a DM role that something hidden is still named in entries players receive; true while it is so */
-function warnOfLinks(titles: readonly string[]): boolean {
-  if (titles.length === 0) return false;
+type Where = 'linksExposed' | 'linksExposedShops' | 'linksExposedBoards' | 'linksExposedQuests' | 'linksExposedWhereabouts';
+
+function listed(titles: readonly string[]): string {
   const locale = pageLocale();
   const t = getTranslations(locale).ui;
   const names = titles.slice(0, NAMES_MAX).map((title) => formatMessage(t.quoted, { title }));
   if (titles.length > NAMES_MAX) names.push(formatMessage(t.andMore, { count: titles.length - NAMES_MAX }));
-  showLastingToast(formatMessage(t.linksExposed, { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(names) }), { label: t.reload, run: () => window.location.reload() }, 'danger');
-  return true;
+  return new Intl.ListFormat(locale, { type: 'conjunction' }).format(names);
+}
+
+/** Tells a DM role that something hidden is still named in entries players receive */
+function warnOfLinks(where: Where, titles: readonly string[]): void {
+  const t = getTranslations(pageLocale()).ui;
+  showLastingToast(formatMessage(t[where], { names: listed(titles) }), { label: t.reload, run: () => window.location.reload() }, 'danger', where);
 }
 
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
   useRealtime(campaignId, MOVING_TABLES, () => documentsChecked(campaignId).forget(), { enabled: modules.handouts, throttleMs: 0 });
   const [maps] = useState(() => mapFollower(campaignId));
   useEffect(() => maps.stop, [maps]);
-  /** The message stands already; a later run without failures lets it come again */
-  const warned = useRef(false);
-  const told = (titles: readonly string[]) => {
-    warned.current = warned.current ? titles.length > 0 : warnOfLinks(titles);
-  };
+  /** Runs one step that hides links; says so while it is still at it after a few seconds, and what is left at the end */
+  const [hide] = useState(() =>
+    hidingWatch<Where>({
+      hiding: (where, names) => showLastingToast(formatMessage(getTranslations(pageLocale()).ui.linksHiding, { names: listed(names) }), null, 'warning', where),
+      settled: dismissToast,
+      failed: warnOfLinks,
+    }),
+  );
   useDmAutomat(
     userId,
     campaignId,
@@ -75,7 +85,13 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['unlocked content', true, () => reconcileUnlocks(campaignId, keys, identity)],
         ['wiki audiences', modules.codex, () => reconcileWikiAudiences(campaignId, keys, identity)],
         // After the articles, whose readers decide where a link to them stands
-        ['world links', true, async () => told((await reconcileWorldLinks(campaignId, keys, identity)).failed)],
+        ['world links', true, () => hide('linksExposed', async (onHiding) => (await reconcileWorldLinks(campaignId, keys, identity, onHiding)).failed)],
+        // Also while the shops are off: their rows can still be read
+        ['shop links', true, () => hide('linksExposedShops', async (onHiding) => (await reconcileShopLinks(campaignId, keys, identity, onHiding)).failed)],
+        ['places of boards', true, () => hide('linksExposedBoards', async (onHiding) => (await reconcileBoardPlaces(campaignId, keys, identity, onHiding)).failed)],
+        ['quest links', true, () => hide('linksExposedQuests', async (onHiding) => (await reconcileQuestLinks(campaignId, keys, identity, onHiding)).failed)],
+        // The message names nobody: there is one row for everyone
+        ['whereabouts', true, () => hide('linksExposedWhereabouts', async (onHiding) => ((await reconcileWhereabouts(campaignId, keys, identity, () => onHiding([getTranslations(pageLocale()).ui.whereabouts]))).failed ? [''] : []))],
         // Places first: they set the audience keys the runs below follow
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],

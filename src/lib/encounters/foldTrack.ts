@@ -7,6 +7,7 @@
  * pursuitTrack.ts. Changes the fold it is given.
  */
 import { naturalOf, PURSUITS_MAX, type ChaseOffEvent, type PlaceEvent, type PublicEvent, type PursuitEvent, type RunEntry, type RunEvent, type RunnerFate } from './events';
+import { applyPast, pastFits } from './foldComplications';
 import { find, owe, setCondition, spend, startTurn, type Fold } from './fold';
 import { canMove, huntersOf } from './pursuitState';
 import { isBreathless, nearestDistance, runGain, sprintDc, turnFeet } from './pursuitTrack';
@@ -43,7 +44,7 @@ export function mayRun(fold: Fold, event: RunEvent): boolean {
     // Whoever can't move can't sprint or push either
     if (run.feet > limit || (sprints > 0 && limit === 0)) return false;
     const due = sprints > 0 && sprintDc(track.rules, runner.sprints + sprints, runner.breath) !== null;
-    return due === (run.con !== undefined);
+    return due === (run.con !== undefined) && pastFits(fold, run);
   });
 }
 
@@ -53,7 +54,7 @@ export function applyTrack(fold: Fold, event: PursuitEvent | RunEvent, seq: numb
   if (event.t === 'pursuit') {
     // The distance track replaces a pursuit on the older lead track
     state.pursuit = null;
-    const track = (state.track ??= { rules: event.rules, since: Math.max(1, state.round), runners: [], pursuits: [], runs: [], surroundings: null, closing: null });
+    const track = (state.track ??= { rules: event.rules, since: Math.max(1, state.round), runners: [], pursuits: [], runs: [], surroundings: null, closing: null, complication: null, used: [], thrown: [] });
     track.surroundings = event.surroundings ?? null;
     for (const { pid, at, speed, breath, exhaustion } of event.runners) {
       // Whoever is on the track keeps its place and its breath
@@ -84,7 +85,10 @@ function applyRun(fold: Fold, track: TrackState, runner: TrackRunner, run: RunEn
   const { state } = fold;
   const { rules } = track;
   const push = run.push ? { total: totalOf(run.push), dc: rules.pushDc, success: totalOf(run.push) >= rules.pushDc } : null;
-  const feet = runGain(run.feet, push?.success ? rules.pushFeet : 0);
+  const way = runGain(run.feet, push?.success ? rules.pushFeet : 0);
+  const past = applyPast(fold, run, way, seq);
+  const feet = runGain(way, 0, past.lost);
+  const from = runner.position;
   runner.position += feet;
   runner.ran = state.round;
   // Creatures that run together have had their turn with it
@@ -109,7 +113,7 @@ function applyRun(fold: Fold, track: TrackState, runner: TrackRunner, run: RunEn
     if (item?.kind === 'npc') state.npcEffects.push({ seq, pid: run.pid, change: 'exhaustion', chased: true });
     if (isBreathless(rules, runner.speed, runner.before + runner.gained)) tired = true;
   }
-  const record: RunRecord = { seq, pid: run.pid, round: state.round, feet, sprint: run.sprint ?? null, push, strain };
+  const record: RunRecord = { seq, pid: run.pid, round: state.round, feet, sprint: run.sprint ?? null, push, strain, from, past: past.records, lost: past.lost };
   track.runs.push(record);
   state.chaseMarks.push({ seq, kind: 'run', run: record });
   if (tired) leaveRun(fold, runner, 'breathless', seq);
@@ -208,7 +212,7 @@ export function endTrack(fold: Fold, event: ChaseOffEvent, seq: number): void {
     const choice = chosen.get(runner.pid);
     const fate = choice === undefined || choice === 'open' ? runner.fate : choice;
     // Someone already out keeps its round, the others end now
-    const round = fate === null ? undefined : Math.max(1, (fate === runner.fate && runner.out !== null ? runner.out : state.round) - track.since + 1);
+    const round = fate === null ? undefined : Math.max(1, fate === runner.fate && runner.out !== null ? runner.out : state.round);
     // Fights on: no end of a flight
     return side && choice !== 'open' ? [{ pid: runner.pid, side, fate, ...(round !== undefined ? { round } : {}), ...(side === 'quarry' && fate === 'caught' ? { by: huntersOf(track, runner.pid) } : {}) }] : [];
   });
@@ -217,6 +221,6 @@ export function endTrack(fold: Fold, event: ChaseOffEvent, seq: number): void {
     if (item) item.away = true;
   }
   const fights = track.runners.flatMap(({ pid }) => (chosen.get(pid) === 'open' ? [pid] : []));
-  state.chaseMarks.push({ seq, kind: 'end', rounds: Math.max(1, state.round - track.since + 1), runners, ...(fights.length > 0 ? { fights } : {}) });
+  state.chaseMarks.push({ seq, kind: 'end', rounds: Math.max(1, state.round - track.since + 1), round: Math.max(1, state.round), runners, ...(fights.length > 0 ? { fights } : {}) });
   state.track = null;
 }

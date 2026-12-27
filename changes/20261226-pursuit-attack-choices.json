@@ -1,0 +1,5 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Show attacks that can't be made right now in a pursuit in grey with their reason, below those that can",
+  "note": "20261227-pursuit-complications"
+}

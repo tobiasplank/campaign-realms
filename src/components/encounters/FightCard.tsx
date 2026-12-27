@@ -10,14 +10,13 @@ import Icon, { type IconName } from '../base/Icon';
 import { usePortraitUrl } from '../character/usePortraitUrl';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
-import { artFor, artSrcSet, artUrl, monsterArt } from '../../lib/art';
-import { isDefaultPicture } from '../../lib/srd/pictureKinds';
-import { useSrdPicture, useSrdPictures } from '../../lib/srd/useSrdPicture';
+import { artPicturePath, isDefaultPicture } from '../../lib/srd/pictureKinds';
+import { usePicturesEnded, useSrdPicture, useSrdPictures } from '../../lib/srd/useSrdPicture';
 import type { FightOutcome } from '../../lib/encounters/card';
 import type { CombatantImage } from '../../lib/encounters/events';
 import type { Combatant } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
-import CombatantAvatar from './CombatantAvatar';
+import CombatantAvatar, { fogArtOf } from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/fight.css';
 
@@ -51,13 +50,20 @@ function OpponentPicture({ image }: { image: CombatantImage }) {
   // Default pictures are painted wide for the card, the creature on the right; lists show a square of them
   const wide = srd !== null && isDefaultPicture(srd);
   const srdUrl = useSrdPicture('wide', srd);
-  const art = 'art' in image ? monsterArt(image.art.replace(/^monster-/, '')) : null;
-  if (art && artFor(art)) {
-    return <img src={artUrl(art)} srcSet={artSrcSet(art, 'webp')} sizes="(min-width: 40rem) 30rem, 80vw" alt="" loading="lazy" decoding="async" style={{ '--fight-focus': `${FOCUS.art}%` } as React.CSSProperties} />;
-  }
-  const src = srd !== null ? srdUrl : portraitUrl;
-  return src ? <img src={src} alt="" loading="lazy" decoding="async" data-side={wide ? 'right' : undefined} style={{ '--fight-focus': `${focusOf(image)}%` } as React.CSSProperties} /> : null;
+  const art = fogArtOf(image);
+  const artUrl = useSrdPicture('art', art && artPicturePath(art));
+  const ended = usePicturesEnded(srd !== null ? 'wide' : 'art');
+  const src = srd !== null ? srdUrl : 'art' in image ? artUrl : portraitUrl;
+  if (src) return <img src={src} alt="" loading="lazy" decoding="async" data-side={wide ? 'right' : undefined} style={{ '--fight-focus': `${art ? FOCUS.art : focusOf(image)}%` } as React.CSSProperties} />;
+  // Nothing while it loads; the silhouette once it is clear that no picture comes
+  return ended && !('portrait' in image) ? <Silhouette /> : null;
 }
+
+const Silhouette = () => (
+  <span className="realm-fight-card__unknown">
+    <Icon name="emblem-silhouette" className="h-full w-full" />
+  </span>
+);
 
 /** The party's faces and how many stand against it */
 export function FightSides({ party, opponents, unknown, portraits, dictionary }: { party: readonly Pick<Combatant, 'pid' | 'name' | 'kind' | 'side' | 'characterId' | 'health'>[]; opponents: number; unknown: boolean; portraits: ReadonlyMap<string, CharacterPicture>; dictionary: TranslationDictionary }) {
@@ -104,17 +110,12 @@ interface FightCardProps {
 export default function FightCard({ id, dictionary, status, title, marks, place, meta, image, sides, actions, children, wide = false }: FightCardProps) {
   // Every card asks, whoever stands on it ([SEC-1])
   const pictures = useSrdPictures('wide');
-  const silhouette = image === null || (image !== undefined && 'srd' in image && !pictures);
+  useSrdPictures('art');
+  const silhouette = image === null || (image !== undefined && !('portrait' in image) && !pictures);
   return (
     <article id={id} className="realm-fight-card realm-surface" data-wide={wide || undefined} data-status={status ?? undefined}>
       <div className="realm-fight-card__picture" aria-hidden="true">
-        {silhouette ? (
-          <span className="realm-fight-card__unknown">
-            <Icon name="emblem-silhouette" className="h-full w-full" />
-          </span>
-        ) : (
-          image && <OpponentPicture image={image} />
-        )}
+        {silhouette ? <Silhouette /> : image && <OpponentPicture image={image} />}
       </div>
       <div className="realm-fight-card__body">
         <div className="flex flex-wrap items-center gap-2">

@@ -139,6 +139,14 @@ describe('pictures of spells', () => {
     expect(JSON.stringify(before.sources)).not.toContain('"image"');
   });
 
+  it('come with those of feats, subclasses and languages, each by kind and slug', async () => {
+    const own = { path: 'language/dwarvish/01a2a8db-3345-7635-9c8a-c057f77b77e5.webp', width: 160, height: 160 };
+    const name = { en: 'Dwarvish' };
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ success: true, sources: [{ kind: 'language', slug: 'dwarvish', name, data: {} }, { kind: 'feat', slug: 'dwarvish', name, data: {} }], optionImages: { language: { dwarvish: own } } })));
+    const sources = await readRulesSources(['/api/srd/rules/options?lang=en&v=options']);
+    expect(sources.map(({ image }) => image)).toEqual([own, undefined]);
+  });
+
   it('are left out when their shape is unknown, never the rules data', async () => {
     const source = { kind: 'spell', slug: 'fireball', name: { en: 'Fireball' }, data: spells.find((spell) => spell.slug === 'fireball')?.data };
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ success: true, sources: [source], spellImages: { fireball: { path: 'https://example.test/x.webp', width: 1, height: 1 } } })));

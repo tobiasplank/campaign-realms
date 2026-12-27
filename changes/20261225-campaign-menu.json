@@ -1,0 +1,6 @@
+{
+  "parts": { "dashboard": "minor", "documents": "none" },
+  "summary": "Open every campaign area from a menu of tiles on the phone and from groups that can be closed on larger screens",
+  "reason": "The count of unread documents only names its menu entry differently",
+  "note": "20261227-campaign-menu"
+}

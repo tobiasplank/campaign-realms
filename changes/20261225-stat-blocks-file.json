@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "minor", "content": "patch", "character-sheet": "patch", "srd-content": "patch" },
+  "summary": "Load the SRD stat blocks once per device and version instead of one by one, and say so with a way to try again when they can't be loaded"
+}

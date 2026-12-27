@@ -10,7 +10,7 @@ import '../../../i18n/parts/items';
 import type { Locale } from '../../../i18n';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignKeys } from '../../../lib/campaign/keys';
-import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
+import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { characterContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { createRulesLabels, type RulesLabels } from '../../character/labels';

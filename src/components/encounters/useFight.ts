@@ -11,19 +11,23 @@ import type { Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { appendEvents, encounterErrorText, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, encounterErrorText, encounterErrorTone, holdsDmKey, movesCourse, readsCourse, readsWhole, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { playerView } from '../../lib/encounters/conceal';
 import type { AttackOption, CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import type { BodyOf } from '../../lib/encounters/escape';
 import type { FeatureAction } from '../../lib/encounters/features';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
+import { isFightStale } from '../../lib/encounters/liveFight';
 import { stateOf } from '../../lib/encounters/openedFights';
+import { fightReader } from '../../lib/encounters/reader';
 import type { ChaseValues } from '../../lib/encounters/pursuit';
 import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import { nextTurn, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import type { Ability } from '../../lib/srd/schema';
 import { bookedThrough } from '../../lib/encounters/pcSync';
 import { pursuitExhaustion } from '../../lib/encounters/pursuitRound';
+import { sayTo } from '../../lib/ui/address';
+import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
 import type { CharacterPicture } from './useCharacterPortraits';
@@ -40,9 +44,11 @@ export interface EncounterRunProps {
   /** The name a DM role gave the fight while it was paused (FB-5) */
   title?: string;
   loaded: LoadedEncounter & { encounter: NonNullable<LoadedEncounter['encounter']> };
+  /** The newest state could not be loaded: everything stays readable, but nobody acts on what may be old */
+  stale: boolean;
   onChanged: () => void;
   /** DM roles: after ending, opens the distribution with the loot of the defeated opponents (phase L4) */
-  onLoot?: (state: EncounterState, result?: EncounterResult) => Promise<void>;
+  onLoot?: (state: EncounterState, result?: EncounterResult) => Promise<boolean>;
   /** DM roles: Experience Points of the defeated opponents, sent with the end for the end screen (G7) */
   countXp?: (state: EncounterState) => Promise<number | null>;
   /** Initiative modifiers from the character sheets, by character id */
@@ -104,7 +110,9 @@ export function useFightState(props: EncounterRunProps) {
   /** Players see hidden opponents only as unknown, or with their creature type (G7, phase 8) */
   const state = useMemo(() => (isDm ? full : playerView(full, (type) => (type ? t.unknownKinds[type] : t.unknownCreature))), [full, isDm, t]);
   const next = nextTurn(full);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [sending, setBusy] = useState<string | null>(null);
+  // One lock for buttons and for what the browser does by itself
+  const busy = sending ?? (props.stale ? 'stale' : null);
   const [mods, setMods] = useState<Record<string, number>>({});
 
   const mine = (item: Combatant) => !!item.characterId && loaded.authority.owners.get(item.characterId) === userId;
@@ -120,8 +128,24 @@ export function useFightState(props: EncounterRunProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stored modifiers are read when combatants join; later edits stay
   }, [state.combatants.length]);
 
+  /** False, with a note, while the newest state is missing; asked at the moment of sending, since a load can fail in between */
+  const mayAct = (): boolean => {
+    if (!isFightStale(campaignId, userId)) return true;
+    showToast(dictionary.encounters.staleLocked, 'warning');
+    return false;
+  };
+
+  /** False while public events of the fight are locked here: nothing that moves it on may come from this browser */
+  const course = readsCourse(loaded);
+
   /** Appends events; resolves to whether they were stored */
   const send = async (label: string, events: OutgoingEvent[]): Promise<boolean> => {
+    if (!mayAct()) return false;
+    // The buttons are off as well; this covers the rest, such as the order of the list
+    if (!course && movesCourse(events)) {
+      showToast(formatMessage(t.unreadable, { count: loaded.unreadable }), 'warning');
+      return false;
+    }
     setBusy(label);
     try {
       await appendEvents(campaignId, loaded.encounter.id, keys, events);
@@ -129,7 +153,7 @@ export function useFightState(props: EncounterRunProps) {
       return true;
     } catch (err) {
       console.error('[encounters] Sending failed:', err);
-      showToast(encounterErrorText(err, t.sendFailed), 'danger');
+      showToast(encounterErrorText(err, t.sendFailed), encounterErrorTone(err));
       onChanged();
       return false;
     } finally {
@@ -143,6 +167,9 @@ export function useFightState(props: EncounterRunProps) {
   const chasing = !state.ended && !!state.pursuit;
   const ownInFight = state.combatants.filter((item) => item.kind === 'pc' && mine(item));
   const nameOf = (pid: string) => combatantOf(state, pid)?.name ?? dictionary.cockpitChat.encounter.someone;
+  /** The reader's one character of this fight: sentences about it say "you" (`[I18N-7]`) */
+  const you = useMemo(() => fightReader(loaded, userId), [loaded, userId]);
+  const say = sayTo(you, nameOf, props.lang);
   /** Players: one of their characters is on turn (G2) */
   const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby && !state.track?.closing;
 
@@ -167,7 +194,12 @@ export function useFightState(props: EncounterRunProps) {
   /** What someone brings to a pursuit: the sheet of a character, the stat block of a creature */
   const bodyOf: BodyOf = (item) => (item.characterId ? props.pcChase.get(item.characterId) : item.chase);
 
-  return { ...props, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, send, lobby, chasing, ownInFight, nameOf, myTurn };
+  /** False while a key of the fight is missing here: nothing happens by itself then */
+  const whole = readsWhole(loaded);
+  /** This browser can read and seal what only DM roles see */
+  const hasDmKey = holdsDmKey(keys);
+
+  return { ...props, whole, course, hasDmKey, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, mayAct, send, lobby, chasing, ownInFight, nameOf, you, say, myTurn };
 }
 
 /** The running fight and how to send to it */

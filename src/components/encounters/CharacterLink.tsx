@@ -12,6 +12,7 @@ import type { CharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { emptyPlayState, normalizePlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { ownRebase, showSheetConflict } from '../play/ownPlayState';
 import { usePlayState, type PlayStateWriter } from '../play/usePlayState';
 import { useEncounterLink } from './useEncounterLink';
 
@@ -63,6 +64,7 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     },
     [record.id, identity],
   );
+  const rebase = useMemo(() => ownRebase(record.id, identity, (stored) => (stateKey.current = stored.wrappedKey)), [record.id, identity]);
   const writable = !opened.damaged && !record.rekeyRequired;
   const play = usePlayState({
     keyVersion: record.keyVersion,
@@ -71,6 +73,8 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     limits,
     enabled: writable,
     store,
+    rebase,
+    onConflict: () => showSheetConflict(dictionary),
     channel: `character:${record.id}`,
     parse: parsePlayState,
   });

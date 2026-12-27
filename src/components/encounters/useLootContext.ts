@@ -4,37 +4,31 @@
  * plus campaign items) with name, price, rarity and use, and the stages of
  * the item condition house rule (empty while it is off).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/items';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ContentSource } from '../../lib/rules/srd521/content';
-import { createRulesContent } from '../../lib/rules/srd521/content';
-import { characterContentSources } from '../../lib/campaignContent/characterContent';
-import { loadCampaignContext } from '../../lib/characters/campaignCheck';
-import { activeStages, stageName, type ConditionStage } from '../../lib/items/conditions';
-import { defaultConditionOf } from '../../lib/items/carried';
-import { loadConditionSettings } from '../../lib/items/conditionStore';
-import { isConsumable } from '../../lib/play/equipment';
-import { localize } from '../../lib/srd/content';
-import type { ItemRarity } from '../../lib/srd/schema';
+import { stageName, type ConditionStage } from '../../lib/items/conditions';
 import type { PoolItem } from '../../lib/encounters/lootGenerator';
 import type { LootLine } from '../../lib/encounters/prepared';
-import { createEntryNames } from '../character/entryNames';
-import { durabilityOf } from '../../lib/rules/srd521/durability';
+import { codeFile, CodeFileError } from '../../lib/ui/codeFile';
+import { whenIdle } from '../../lib/ui/whenIdle';
 
 export interface LootItemOption extends PoolItem {
   label: string;
-  /** SRD slug (gear of stat blocks is matched by English name) */
+  /** SRD slug (gear of stat blocks is matched by it) */
   slug?: string;
-  englishName: string;
   armor: boolean;
   weapon: boolean;
   /** Uses per stage under automatic wear; null when the item doesn't wear */
   durability: number | null;
 }
+
+/** What is loaded: the items and the item condition house rule */
+export type LootItems = Pick<LootContext, 'items' | 'stages' | 'defaultStage' | 'wearAuto'>;
 
 export interface LootContext {
   items: LootItemOption[];
@@ -50,68 +44,77 @@ export interface LootContext {
   stageLabel: (id: string) => string;
 }
 
+export interface AskedLootContext {
+  /** Null while it loads and after a failure */
+  context: LootContext | null;
+  /** Why there is none: the data can be asked for again, a missing file of the page needs the page loaded again */
+  failed: 'items' | 'code' | null;
+  retry: () => void;
+  /** For work that must not go on without the items: waits for them, asks again after a failure, and rejects when they can't be had */
+  load: () => Promise<LootContext>;
+}
+
+function contextOf(loaded: LootItems, dictionary: TranslationDictionary): LootContext {
+  const byRef = new Map(loaded.items.map((item) => [item.ref, item]));
+  const stageLabel = (id: string) => {
+    const stage = loaded.stages.find((entry) => entry.id === id);
+    return stage ? stageName(stage, dictionary.itemConditions.stages) : id;
+  };
+  const lineLabel = (line: LootLine) => {
+    const name = byRef.get(line.ref)?.label ?? dictionary.encounters.loot.unknownItem;
+    return line.condition && loaded.stages.length > 0 ? `${name} (${stageLabel(line.condition)})` : name;
+  };
+  return { ...loaded, byRef, lineLabel, stageLabel };
+}
+
+/** `wanted`: something on the page shows the items; otherwise they load once `load` asks */
 export function useLootContext(
   campaignId: string,
   keys: CampaignKeys | null,
+  wanted: boolean,
   identity: Identity,
   sources: readonly ContentSource[],
   dictionary: TranslationDictionary,
   lang: string,
-): LootContext | null {
-  const [loaded, setLoaded] = useState<{ items: LootItemOption[]; stages: readonly ConditionStage[]; defaultStage: string | null; wearAuto: boolean } | null>(null);
+): AskedLootContext {
+  const [answer, setAnswer] = useState<Pick<AskedLootContext, 'context' | 'failed'>>({ context: null, failed: null });
+  const [attempt, setAttempt] = useState(0);
+
+  // The code that names every item of the campaign: there before a fight ends, never in the way of the page
+  useEffect(() => whenIdle(() => void import('./lootItems').catch(() => undefined)), []);
+
+  // One request for everybody who asks, and a new one after a failure
+  const load = useMemo(() => {
+    let request: Promise<LootContext> | null = null;
+    return () =>
+      (request ??= (async () => {
+        if (!keys) throw new Error('No campaign keys');
+        const { loadLootItems } = await codeFile(() => import('./lootItems'));
+        return contextOf(await loadLootItems(campaignId, keys, identity, sources, dictionary, lang), dictionary);
+      })().catch((err: unknown) => {
+        request = null;
+        throw err;
+      }));
+  }, [campaignId, keys, identity, sources, dictionary, lang]);
 
   useEffect(() => {
-    if (!keys) return;
+    if (!keys || !wanted) return;
     let active = true;
-    void (async () => {
-      const [campaign, conditions] = await Promise.all([
-        loadCampaignContext(campaignId, keys, identity),
-        loadConditionSettings(campaignId, keys, identity)
-          .then((open) => open.settings)
-          .catch(() => null),
-      ]);
-      const content = createRulesContent(
-        characterContentSources(sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }),
-      );
-      const { entry: nameOf } = createEntryNames(dictionary, lang, content);
-      const items = content
-        .list('item')
-        .map((entry): LootItemOption => {
-          const data = entry.data;
-          const rarity: ItemRarity | undefined = data.magic?.rarity;
-          return {
-            ref: entry.ref,
-            label: nameOf('item', entry.ref),
-            englishName: localize(entry.name, 'en'),
-            ...(entry.ref.startsWith('srd:item:') ? { slug: entry.ref.slice('srd:item:'.length) } : {}),
-            ...(data.cost ? { cost: data.cost } : {}),
-            ...(rarity ? { rarity } : {}),
-            consumable: isConsumable({ ref: entry.ref, data }),
-            armor: Boolean(data.armor),
-            weapon: Boolean(data.weapon),
-            durability: durabilityOf(entry.ref, data),
-          };
-        })
-        .sort((a, b) => a.label.localeCompare(b.label, lang));
-      const stages = activeStages(conditions);
-      if (active) setLoaded({ items, stages, defaultStage: defaultConditionOf(conditions), wearAuto: stages.length > 0 && conditions?.wear === 'automatic' });
-    })().catch((err) => console.error('[encounters] Loading the items failed:', err));
+    load().then(
+      (context) => active && setAnswer({ context, failed: null }),
+      (err: unknown) => {
+        console.error('[encounters] Loading the items failed:', err);
+        if (active) setAnswer({ context: null, failed: err instanceof CodeFileError ? 'code' : 'items' });
+      },
+    );
     return () => {
       active = false;
     };
-  }, [campaignId, keys, identity, sources, dictionary, lang]);
+  }, [keys, wanted, load, attempt]);
 
-  return useMemo(() => {
-    if (!loaded) return null;
-    const byRef = new Map(loaded.items.map((item) => [item.ref, item]));
-    const stageLabel = (id: string) => {
-      const stage = loaded.stages.find((entry) => entry.id === id);
-      return stage ? stageName(stage, dictionary.itemConditions.stages) : id;
-    };
-    const lineLabel = (line: LootLine) => {
-      const name = byRef.get(line.ref)?.label ?? dictionary.encounters.loot.unknownItem;
-      return line.condition && loaded.stages.length > 0 ? `${name} (${stageLabel(line.condition)})` : name;
-    };
-    return { ...loaded, byRef, lineLabel, stageLabel };
-  }, [loaded, dictionary]);
+  const retry = useCallback(() => {
+    setAnswer({ context: null, failed: null });
+    setAttempt((count) => count + 1);
+  }, []);
+  return { ...answer, retry, load };
 }

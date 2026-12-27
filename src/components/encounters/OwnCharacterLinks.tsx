@@ -8,9 +8,13 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import type { LoadedEncounter } from '../../lib/encounters/client';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { stateOf } from '../../lib/encounters/openedFights';
-import CharacterLink, { type OwnPlay, type PlayBlock } from './CharacterLink';
+import { later } from '../base/Later';
+import type { OwnPlay, PlayBlock } from './CharacterLink';
 import type { OpenEncountersProps } from './encounterPages';
 import type { OpenPausedFight } from './usePausedFights';
+
+/** Works in the background, and only while one of the reader's characters is in a fight ([ARCH-6]) */
+const CharacterLink = later(() => import('./CharacterLink'));
 
 /** Play states of the reader's own characters in the encounter, reported by their links */
 export function useOwnPlay() {

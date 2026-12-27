@@ -89,7 +89,7 @@ export const withHiddenRolls = (moduleSettings: Json | null | undefined, on: boo
 /** DM roles switch hidden rolls during a fight */
 export async function saveHiddenRolls(campaignId: string, on: boolean): Promise<boolean> {
   const init = { method: 'PATCH', body: JSON.stringify({ hiddenRolls: on }) };
-  const body = await fetchWire(`/api/campaigns/${campaignId}/encounter-settings`, init, looseObject({ hiddenRolls: bool }), (_status, message) => new ServerMessageError(message ?? ''), {
+  const body = await fetchWire(`/api/campaigns/${campaignId}/encounter-settings`, init, looseObject({ hiddenRolls: bool }), (status, message) => new ServerMessageError(message ?? '', status), {
     requireSuccess: true,
   });
   return body.hiddenRolls;
@@ -97,6 +97,6 @@ export async function saveHiddenRolls(campaignId: string, on: boolean): Promise<
 
 /** Members read the current value, so an open fight follows a switch */
 export async function loadHiddenRolls(campaignId: string): Promise<boolean> {
-  const body = await fetchWire(`/api/campaigns/${campaignId}/encounter-settings`, {}, looseObject({ hiddenRolls: bool }), (_status, message) => new ServerMessageError(message ?? ''), { requireSuccess: true });
+  const body = await fetchWire(`/api/campaigns/${campaignId}/encounter-settings`, {}, looseObject({ hiddenRolls: bool }), (status, message) => new ServerMessageError(message ?? '', status), { requireSuccess: true });
   return body.hiddenRolls;
 }

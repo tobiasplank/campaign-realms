@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Leave no empty fight behind when a start fails and tell the Dungeon Master the reason"
+}

@@ -22,9 +22,11 @@ import { uuidV7 } from '../crypto/campaignContent';
 import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { WORLD_CONTENT } from './kinds';
 import { saveWithRetry } from '../campaignContent/library';
+import { unreadableRow } from '../campaignContent/unreadable';
 import { keepAiMark, type AiMarked } from '../campaignContent/aiMark';
 import type { ContentRecord } from '../campaignContent/wire';
-import { fitsWithoutRow, isPersonSecret, LINK_FIELDS, linksRowId, NO_LINKS, sameLinks, splitLinks, type NodeLinks, type SplitLinks, type VisibilityOf, type WorldLinksPayload } from './links';
+import { fitsWithoutRow, isHiddenWhereabouts, isPersonSecret, LINK_FIELDS, linksRowId, NO_LINKS, sameLinks, splitLinks, stillNamed, type NodeLinks, type SplitLinks, type VisibilityOf, type WorldLinksPayload, type WorldSecretRow } from './links';
+import { mergeWhereabouts, NO_PLACES, samePlaces, sameWhereabouts, splitWhereabouts, whereaboutsRowId, type HiddenPlaces, type SplitWhereabouts } from './hiddenWhereabouts';
 import type { WorldSecretPayload } from './secret';
 import { WORLD_GROUP_TYPES, WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_PLACE_TYPES, WORLD_TYPES, type WorldNodePayload, type WorldType } from './node';
 import { UUID } from '../validate';
@@ -51,8 +53,11 @@ export function matchesKind(type: string, kind: WorldKind): boolean {
   return true;
 }
 
-/** Icon of a node in lists */
-export const worldIcon = (type: string): 'map-pin' | 'users' | 'user' => (matchesKind(type, 'group') ? 'users' : matchesKind(type, 'person') ? 'user' : 'map-pin');
+type WorldIcon = 'globe' | 'crown' | 'trees' | 'castle' | 'home' | 'landmark' | 'shield' | 'swords' | 'map-pin' | 'users' | 'user';
+const TYPE_ICONS: Partial<Record<WorldType, WorldIcon>> = { continent: 'globe', kingdom: 'crown', duchy: 'crown', region: 'trees', city: 'castle', village: 'home', building: 'landmark', authority: 'shield', military: 'swords' };
+
+/** Icon of a node where it has no picture */
+export const worldIcon = (type: WorldType): WorldIcon => TYPE_ICONS[type] ?? (matchesKind(type, 'group') ? 'users' : matchesKind(type, 'person') ? 'user' : 'map-pin');
 
 /** Types a new node of this kind may have */
 export const typesOf = (kind: WorldKind): WorldType[] => WORLD_TYPES.filter((type) => matchesKind(type, kind));
@@ -207,7 +212,7 @@ async function openWorldLinks(records: readonly ContentRecord[], keys: CampaignK
   for (const record of records) {
     const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
     if (!opened || (!opened.ok && opened.reason === 'no-key')) whole = false;
-    if (!opened?.ok || opened.value.kind !== 'world_secret' || isPersonSecret(opened.value.payload)) continue;
+    if (!opened?.ok || opened.value.kind !== 'world_secret' || isPersonSecret(opened.value.payload) || isHiddenWhereabouts(opened.value.payload)) continue;
     const { payload } = opened.value;
     const row: LinksRow = { ...linksOf(payload), handle: opened.handle, rekey: record.rekeyRequired };
     const known = rows.get(payload.worldId);
@@ -288,18 +293,17 @@ export async function contentVisibility(campaignId: string): Promise<Map<string,
   return new Map((await requestContentOutline(campaignId)).map((row) => [row.id, row.visibility]));
 }
 
-/**
- * The row that holds this id but can't be read by anybody (damaged, or its
- * author is gone), as something to write over; null when it can be read or
- * only these keys don't open it.
- */
-async function unreadableRow(campaignId: string, id: string, keys: CampaignKeys, identity: Identity): Promise<ContentHandle | null> {
-  const record = (await fetchCampaignContent(campaignId, ['world_secret'])).find((row) => row.id === id);
-  const opened = record && (await openCampaignContent(WORLD_CONTENT, record, keys, identity));
-  if (!record || !opened || opened.ok || opened.reason === 'no-key') return null;
-  const { keyVersion, revision } = record.envelope;
-  // Stored with a new key, so the old one is not missed
-  return { id, campaignId, kind: 'world_secret', visibility: record.visibility, key: new Uint8Array(), keyVersion, revision };
+/** Writes a row for DM roles, over `row` or as a new one with the id every DM role would give it */
+async function writeSecretRow(campaignId: string, payload: WorldSecretRow, row: { handle: ContentHandle; rekey: boolean } | null, newId: () => Promise<string>, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  const save = (at: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
+    saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'world_secret', visibility: 'gm', payload, ...at }, keys, identity));
+  if (row) return save({ previous: row.handle, rekey: row.rekey });
+  const id = await newId();
+  return save({ id }).catch(async (err: unknown) => {
+    const lost = err instanceof ContentRequestError && err.status === 409 ? await unreadableRow(WORLD_CONTENT, campaignId, 'world_secret', id, keys, identity) : null;
+    if (!lost) throw err;
+    return save({ previous: lost, rekey: true });
+  });
 }
 
 /**
@@ -312,15 +316,7 @@ async function writeRow(campaignId: string, worldId: string, links: NodeLinks, r
   const dm = keys.keys.dm;
   if (!dm) throw new WorldNodeError('keys-missing');
   const payload: WorldLinksPayload = { v: 1, worldId: worldId.toLowerCase(), ...(links.parentId ? { parentId: links.parentId } : {}), ...(links.wikiId ? { wikiId: links.wikiId } : {}) };
-  const save = (at: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
-    saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'world_secret', visibility: 'gm', payload, ...at }, keys, identity));
-  if (row) return { ...linksOf(links), handle: await save({ previous: row.handle, rekey: row.rekey }), rekey: false };
-  const id = await linksRowId(campaignId, worldId, dm.key);
-  const handle = await save({ id }).catch(async (err: unknown) => {
-    const lost = err instanceof ContentRequestError && err.status === 409 ? await unreadableRow(campaignId, id, keys, identity) : null;
-    if (!lost) throw err;
-    return save({ previous: lost, rekey: true });
-  });
+  const handle = await writeSecretRow(campaignId, payload, row, () => linksRowId(campaignId, worldId, dm.key), keys, identity);
   return { ...linksOf(links), handle, rekey: false };
 }
 
@@ -366,7 +362,7 @@ export async function storeWorldNode(
   // A link on its way back into the entry stays in the row until the entry holds it
   const during = { ...hidden };
   for (const field of LINK_FIELDS) if (open[field] && before) during[field] = before[field];
-  const leaving = LINK_FIELDS.some((field) => hidden[field] && previous?.stored?.[field]);
+  const leaving = stillNamed(LINK_FIELDS, hidden, previous?.stored);
   const row = leaving || isScattered(before) || !sameLinks(during, before ?? NO_LINKS) ? await writeLinks(campaignId, id, during, before, keys, identity) : null;
   try {
     if (row) await emptyOthers(campaignId, id, row, keys, identity);
@@ -398,7 +394,9 @@ export async function saveWorldNode(input: WorldNodeInput, previous: WorldNode |
   if (!title || title.length > WORLD_LIMITS.title || summary.length > WORLD_LIMITS.summary) throw new WorldNodeError('invalid');
   const id = previous?.id ?? input.id ?? uuidV7();
   const links: NodeLinks = { parentId: input.parentId && input.parentId !== id ? input.parentId : null, wikiId: input.wikiId ?? null };
-  const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, summary, ...links, ...(input.ai !== undefined ? { ai: input.ai } : {}) }, previous?.payload);
+  // No form knows these yet (plan 20261224_plan_world_tree.md, phase 4): what the entry holds stays
+  const { image, memberOf } = previous?.payload ?? {};
+  const payload = keepAiMark<WorldNodePayload>({ v: 1, title, type: input.type, summary, ...links, ...(image ? { image } : {}), ...(memberOf ? { memberOf } : {}), ...(input.ai !== undefined ? { ai: input.ai } : {}) }, previous?.payload);
   let readers = options.visibilityOf;
   if (!readers && input.visibility === 'party' && !sameLinks(links, NO_LINKS)) {
     const known = await contentVisibility(input.campaignId);
@@ -520,24 +518,90 @@ export async function saveWorldSecret(
 // ---------------------------------------------------------------------------
 
 export interface OpenWhereabouts {
+  /** With the hidden places, for readers who have them (DM roles) */
   whereabouts: WhereaboutsPayload;
-  /** The stored row, null while none exists */
+  /** The open row as it is on the server, null while none exists */
+  stored: WhereaboutsPayload | null;
   handle: ContentHandle | null;
+  /** DM roles: the row of hidden places */
+  hidden: { places: HiddenPlaces; handle: ContentHandle; rekey: boolean } | null;
+  /** Older rows that count for nothing, but players still receive them */
+  superseded: { id: string; payload: WhereaboutsPayload }[];
+  /** Rows for DM roles these keys don't open; hidden places may stand in one */
+  closed: boolean;
 }
 
-/** Where parties and characters are: one row per campaign, the newest wins */
+/** Where parties and characters are: one row per campaign, the newest wins; DM roles also read the hidden places */
 export async function loadWhereabouts(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenWhereabouts> {
-  const records = await fetchCampaignContent(campaignId, ['whereabouts']);
-  let newest: { payload: WhereaboutsPayload; handle: ContentHandle; at: string } | null = null;
+  const records = await fetchCampaignContent(campaignId, keys.keys.dm ? ['whereabouts', 'world_secret'] : ['whereabouts']);
+  const rows: { payload: WhereaboutsPayload; handle: ContentHandle; at: string }[] = [];
+  let hidden: (NonNullable<OpenWhereabouts['hidden']> & { at: string }) | null = null;
+  let closed = false;
   for (const record of records) {
     const opened = await openCampaignContent(WORLD_CONTENT, record, keys, identity).catch(() => null);
-    if (!opened?.ok || opened.value.kind !== 'whereabouts') continue;
-    if (!newest || record.updatedAt > newest.at) newest = { payload: opened.value.payload, handle: opened.handle, at: record.updatedAt };
+    if (record.kind === 'world_secret' && (!opened || (!opened.ok && opened.reason === 'no-key'))) closed = true;
+    if (!opened?.ok) continue;
+    if (opened.value.kind === 'whereabouts') rows.push({ payload: opened.value.payload, handle: opened.handle, at: record.updatedAt });
+    else if (opened.value.kind === 'world_secret' && isHiddenWhereabouts(opened.value.payload) && (!hidden || record.updatedAt > hidden.at)) {
+      hidden = { places: opened.value.payload.whereabouts, handle: opened.handle, rekey: record.rekeyRequired, at: record.updatedAt };
+    }
   }
-  return { whereabouts: newest?.payload ?? EMPTY_WHEREABOUTS, handle: newest?.handle ?? null };
+  const [newest, ...older] = rows.sort((a, b) => (a.at < b.at ? 1 : -1));
+  return {
+    whereabouts: mergeWhereabouts(newest?.payload ?? EMPTY_WHEREABOUTS, hidden?.places ?? NO_PLACES),
+    stored: newest?.payload ?? null,
+    handle: newest?.handle ?? null,
+    hidden,
+    superseded: older.map(({ payload, handle }) => ({ id: handle.id, payload })),
+    closed,
+  };
 }
 
-/** DM roles: stores where parties and characters are */
-export async function saveWhereabouts(campaignId: string, whereabouts: WhereaboutsPayload, previous: ContentHandle | null, keys: CampaignKeys, identity: Identity): Promise<void> {
-  await saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'whereabouts', visibility: 'party', payload: whereabouts, ...(previous ? { previous } : { id: uuidV7() }) }, keys, identity));
+/** Whether hidden and open places stand where `split` puts them */
+export const whereaboutsInPlace = (current: OpenWhereabouts, { open, hidden }: SplitWhereabouts): boolean =>
+  sameWhereabouts(open, current.stored ?? EMPTY_WHEREABOUTS) && samePlaces(hidden, current.hidden?.places ?? NO_PLACES);
+
+/**
+ * Stores both rows in an order in which no interruption loses a place or
+ * shows a hidden one: a place is written to the hidden row before it leaves
+ * the open one, and leaves the hidden row only after the open one is stored.
+ */
+/** Whether the row everyone reads names a party or character at a place that belongs into the hidden row */
+export const stillPlaced = (stored: WhereaboutsPayload | null, hidden: HiddenPlaces): boolean =>
+  Object.keys(hidden.parties).some((id) => stored?.parties[id]) || Object.keys(hidden.characters).some((id) => stored?.characters[id]);
+
+export async function storeWhereabouts(campaignId: string, { open, hidden }: SplitWhereabouts, current: OpenWhereabouts, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const dm = keys.keys.dm;
+  if (!dm) throw new WorldNodeError('keys-missing');
+  const before = current.hidden?.places ?? NO_PLACES;
+  // A second row beside one these keys don't open would leave two that say different things
+  if (current.closed && !current.hidden && (current.stored?.apart || !samePlaces(hidden, NO_PLACES))) throw new WorldNodeError('keys-missing');
+  let row = current.hidden && { handle: current.hidden.handle, rekey: current.hidden.rekey };
+  const writeHidden = async (places: HiddenPlaces) => {
+    row = { handle: await writeSecretRow(campaignId, { v: 1, whereabouts: places }, row, () => whereaboutsRowId(campaignId, 'hidden', dm.key), keys, identity), rekey: false };
+  };
+  const during: HiddenPlaces = { parties: { ...before.parties, ...hidden.parties }, characters: { ...before.characters, ...hidden.characters } };
+  // Also when the row holds the place already: another DM who prepared the same and is refused then can't take it back
+  const leaving = stillPlaced(current.stored, hidden);
+  const hiding = leaving || !samePlaces(during, before);
+  if (hiding) await writeHidden(during);
+  // The open row is stored first also when it names the place already: another DM who is still hiding it is refused then
+  const clearing = !samePlaces(during, hidden);
+  if (!current.handle || clearing || !sameWhereabouts(open, current.stored ?? EMPTY_WHEREABOUTS)) {
+    const at = current.handle ? { previous: current.handle } : { id: await whereaboutsRowId(campaignId, 'open', dm.key) };
+    try {
+      await saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'whereabouts', visibility: 'party', payload: open, ...at }, keys, identity));
+    } catch (err) {
+      // Somebody else moved them: what the open row says now must not meet the places meant for ours
+      if (hiding && refused(err)) await writeHidden(before).catch((undoErr: unknown) => console.error('[world] Taking hidden places back failed:', undoErr instanceof ContentRequestError ? undoErr.status : 'unknown'));
+      throw err;
+    }
+  }
+  if (clearing) await writeHidden(hidden);
+}
+
+/** DM roles: stores where parties and characters are; `current` as it was loaded */
+export async function saveWhereabouts(campaignId: string, whereabouts: WhereaboutsPayload, current: OpenWhereabouts, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const known = await contentVisibility(campaignId);
+  await storeWhereabouts(campaignId, splitWhereabouts(whereabouts, current.stored, (id) => known.get(id)), current, keys, identity);
 }

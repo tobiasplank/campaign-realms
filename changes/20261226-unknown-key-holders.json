@@ -1,0 +1,4 @@
+{
+  "parts": { "encryption": "patch" },
+  "summary": "Offer a new start with a new key only when it is known that nobody else holds the key"
+}

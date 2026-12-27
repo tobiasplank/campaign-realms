@@ -10,10 +10,11 @@
  * Coins and items go into the inventory ledger (one entry per holder, one
  * distribution id); Experience Points into the advancement ledger.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
+import EmptyArt from '../../base/EmptyArt';
 import Icon from '../../base/Icon';
 import NumberField from '../../base/NumberField';
 import NumberStepper from '../../base/NumberStepper';
@@ -37,26 +38,34 @@ import '../../../i18n/parts/identity';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/players';
+import '../../../i18n/parts/trades';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
+import { OPEN_INVITES_EVENT } from '../../../lib/ui/campaignEvents';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { ADVANCEMENT_LIMITS, addLedgerEntry, standingOf } from '../../../lib/campaign/advancements';
 import { loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
-import { INVENTORY_LIMITS, applyInventoryChanges, itemKey, mayCreateFreeText, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails } from '../../../lib/campaign/inventory';
+import { INVENTORY_LIMITS, applyInventoryChanges, itemKey, mayCreateFreeText, negateLine, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails, type TransferLine } from '../../../lib/campaign/inventory';
 import {
   fetchInventory,
   holdingsOf,
   openInventory,
+  lacksChestKeys,
   partyHolder,
   recordInventoryChanges,
   recordPartyTransfer,
+  sendOnTop,
+  storageCovers,
   InventoryError,
   isTooLarge,
+  lockedChest,
   type ChangeDraft,
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
 import type { InventoryResponse } from '../../../lib/campaign/inventoryWire';
+import { isLootDistributed, recordFightLoot, sendingOf, type Sending } from '../../../lib/campaign/distributionLoot';
+import { needsConsent, rereadUnread, unreadIds, unreadOf, type UnreadHolders } from '../../../lib/campaign/distributionUnread';
 import { CURRENCY_LIMITS, STANDARD_CURRENCY, activeCoins, coinKey, currencyOf, largestCoins, splitCoinKey, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import { percentsValid, shareAmount, shareCoins, shareItem, type ItemMode } from '../../../lib/campaign/distribution';
@@ -67,11 +76,13 @@ import { openCharacterCards } from '../../../lib/campaign/characterCards';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
-import { loadCampaignContext } from '../../../lib/characters/campaignCheck';
+import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { characterContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource } from '../../../lib/rules/srd521/content';
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { focusTarget } from '../../../lib/ui/focusTarget';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import { createRulesLabels } from '../../character/labels';
@@ -79,10 +90,11 @@ import { activeStages, stageName, type ConditionSettings, type ConditionStage } 
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot } from '../../../lib/items/loot';
-import type { LootPrefill } from '../../../lib/items/lootPrefill';
+import { sourceToBook, type LootPrefill } from '../../../lib/items/lootPrefill';
 import { takeLootPrefill } from '../../../lib/items/lootPrefillRead';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
+import { useChestGap } from './useChestGap';
 import '../../../styles/campaign.css';
 
 export interface DistributionWizardProps {
@@ -214,8 +226,22 @@ function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean, la
   };
 }
 
-/** Everything the steps need, loaded once */
+/** An answer about storages on top of what is known: their numbers belong to the entries that came with them */
+const withStorages = (known: InventoryResponse, response: InventoryResponse): InventoryResponse => ({
+  ...known,
+  owners: { ...known.owners, ...response.owners },
+  members: { ...known.members, ...response.members },
+  storageChanges: { ...known.storageChanges, ...response.storageChanges },
+});
+
+const LEDGER_TABLES = ['campaign_inventory_entries', 'campaign_keys'] as const;
+
+/** Everything the steps need, loaded once; the ledger again while some of it doesn't open */
 interface WizardContext {
+  /** Leader mode: keys of older entries are still on their way, so the storage isn't known */
+  waiting: boolean;
+  /** Leader mode: keys went missing after the steps opened; they stay, with what was typed, and wait */
+  lacking?: boolean;
   keys: CampaignKeys;
   book: CurrencyBook;
   roster: Roster;
@@ -232,12 +258,16 @@ interface WizardContext {
   conditions: ConditionSettings | null;
   response: InventoryResponse;
   entries: OpenedEntry[];
+  /** Holders some entries of which don't open */
+  unread: UnreadHolders;
   /** DM roles: starting equipment of each character */
   equipment: Map<string, StartingEquipment>;
   /** DM roles in XP campaigns */
   ledger: OpenLedger | null;
   /** DM roles: the campaign's NPCs with their card names */
   npcs: { id: string; name: string; role: string }[];
+  /** Neither a character nor an NPC to give anything to */
+  nobody: boolean;
 }
 
 const MATCHES_SHOWN = 8;
@@ -262,6 +292,9 @@ function Loader(props: Inner) {
   const parties = usePartyData(campaignId, identity, lang);
   const [context, setContext] = useState<WizardContext | null>(null);
   const [failed, setFailed] = useState(false);
+  const [chestRun, setChestRun] = useState(0);
+  useChestGap(campaignId, leaderPartyId, identity.userId, context?.waiting === true, () => setChestRun((count) => count + 1));
+  const lacks = (response: InventoryResponse) => leaderPartyId !== null && response.storageChanges?.[leaderPartyId] === undefined;
 
   useEffect(() => {
     let active = true;
@@ -317,11 +350,12 @@ function Loader(props: Inner) {
           loadStartingEquipment(campaignId, props.records, keys, identity, props.sources),
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
-        const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment, ledger, npcs };
+        const opened = await openInventory(campaignId, response, { kind: 'dm', keys });
+        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0, waiting: false };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
+      const waiting = await lacksChestKeys(campaignId, leaderPartyId, identity.userId);
       const [response, npcList] = await Promise.all([fetchInventory(campaignId, [], [leaderPartyId]), fetchNpcs(campaignId)]);
       const npcs = (
         await Promise.all(
@@ -332,8 +366,8 @@ function Loader(props: Inner) {
         )
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
-      const { entries } = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries, equipment: new Map(), ledger: null, npcs };
+      const opened = await openInventory(campaignId, response, { kind: 'owner', identity });
+      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map(), ledger: null, npcs, nobody: false, waiting: waiting || response.storageChanges?.[leaderPartyId] === undefined };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -343,7 +377,7 @@ function Loader(props: Inner) {
     return () => {
       active = false;
     };
-  }, [campaignId, identity, isDm, leaderPartyId, props.records, props.sources, props.rules.advancement, dictionary, lang]);
+  }, [campaignId, identity, isDm, leaderPartyId, props.records, props.sources, props.rules.advancement, dictionary, lang, chestRun]);
 
   // Party storages need the members to wrap for; load them once the parties are known
   const [storageResponse, setStorageResponse] = useState<InventoryResponse | null>(null);
@@ -355,15 +389,16 @@ function Loader(props: Inner) {
     fetchInventory(campaignId, [], ids)
       .then(async (response) => {
         if (!active) return;
-        const { entries } = await openInventory(campaignId, response, { kind: 'dm', keys: context.keys });
+        const opened = await openInventory(campaignId, response, { kind: 'dm', keys: context.keys });
         if (active) {
           setStorageResponse(response);
           setContext((current) =>
             current
               ? {
                   ...current,
-                  response: { ...current.response, members: { ...current.response.members, ...response.members } },
-                  entries: [...current.entries.filter((opened) => !opened.entry.partyId), ...entries],
+                  response: { ...current.response, members: { ...current.response.members, ...response.members }, storageChanges: response.storageChanges },
+                  entries: [...current.entries.filter(({ entry }) => !entry.partyId), ...opened.entries],
+                  unread: rereadUnread(current.unread, (holder) => holder.startsWith('party:'), unreadOf(opened)),
                 }
               : current,
           );
@@ -376,6 +411,41 @@ function Loader(props: Inner) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the context is set once; reloading storages on every change would loop
   }, [isDm, parties.ready, parties.parties, campaignId, context?.keys]);
 
+  // Storages read again while saving: the steps go on with them, and ask about entries that don't open
+  const onStorages: OnStorages = (partyIds, response, entries, unread) =>
+    setContext(
+      (current) =>
+        current && {
+          ...current,
+          response: withStorages(current.response, response),
+          lacking: lacks(response),
+          entries: [...current.entries.filter(({ entry }) => !entry.partyId || !partyIds.includes(entry.partyId)), ...entries],
+          unread: rereadUnread(current.unread, (holder) => partyIds.some((id) => partyHolder(id) === holder), unread),
+        },
+    );
+
+  // While entries don't open, the ledger is read again as soon as somebody wrapped them; what was typed stays
+  const [run, setRun] = useState(0);
+  const readAgain = () => setRun((count) => count + 1);
+  useChestGap(campaignId, leaderPartyId, identity.userId, context?.lacking === true, readAgain);
+  useRealtime(campaignId, LEDGER_TABLES, readAgain, { enabled: !!context && context.unread.size > 0, throttleMs: 1500 });
+  useEffect(() => {
+    if (run === 0 || !context) return;
+    let active = true;
+    (async () => {
+      const keys = await ensureCampaignKeys(campaignId, identity);
+      const response = await (isDm
+        ? fetchInventory(campaignId, [...props.records.map((record) => record.id), ...context.npcs.map((npc) => npc.id)], parties.parties.map((party) => party.id))
+        : fetchInventory(campaignId, [], leaderPartyId ? [leaderPartyId] : []));
+      const opened = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
+      if (active) setContext((current) => current && { ...current, response: withStorages(current.response, response), lacking: lacks(response), entries: opened.entries, unread: unreadOf(opened) });
+    })().catch((err) => console.error('[distribution] Reading the ledger again failed:', err));
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a signal reads again; the context it changes would loop
+  }, [run]);
+
   if (!isDm && !leaderPartyId) return <Alert tone="warning">{t.notAllowed}</Alert>;
   if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!context || !parties.ready || (isDm && parties.parties.length > 0 && !storageResponse)) {
@@ -386,7 +456,36 @@ function Loader(props: Inner) {
       </p>
     );
   }
-  return <DistributionFlow {...props} context={context} parties={parties} />;
+  if (context.nobody) {
+    return (
+      <EmptyArt
+        size="stage"
+        art="empty-characters"
+        title={t.emptyPage.title}
+        action={
+          <>
+            <Button variant="primary" icon="user-plus" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_INVITES_EVENT))}>
+              {t.emptyPage.invite}
+            </Button>
+            <a className="realm-btn realm-btn--secondary realm-btn--md" href={`${props.backHref}?tab=npcs&new=1`}>
+              <Icon name="plus" />
+              {t.emptyPage.createNpc}
+            </a>
+          </>
+        }
+      >
+        {t.emptyPage.text}
+      </EmptyArt>
+    );
+  }
+  if (context.waiting) {
+    return (
+      <Alert tone="warning">
+        <p>{dictionary.partyStorage.gap.waitingLeader}</p>
+      </Alert>
+    );
+  }
+  return <DistributionFlow {...props} context={context} parties={parties} onStorages={onStorages} />;
 }
 
 interface Plan {
@@ -404,7 +503,9 @@ interface Plan {
   storageShort: string[];
 }
 
-function DistributionFlow(props: Inner & { context: WizardContext; parties: ReturnType<typeof usePartyData> }) {
+type OnStorages = (partyIds: readonly string[], response: InventoryResponse, entries: OpenedEntry[], unread: UnreadHolders) => void;
+
+function DistributionFlow(props: Inner & { context: WizardContext; parties: ReturnType<typeof usePartyData>; onStorages: OnStorages }) {
   const { campaignId, identity, dictionary, lang, isDm, leaderPartyId, context, parties, rules } = props;
   const t = dictionary.distribution;
   const c = dictionary.currencies;
@@ -419,6 +520,10 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   });
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
+  const lackingText = context.lacking ? dictionary.partyStorage.gap.waitingLeader : null;
+  const lackingNotice = useMemo(() => (lackingText ? { tone: 'warning' as const, message: lackingText } : null), [lackingText]);
+  /** Entries that don't open and the member goes on without; one that turns up later asks again */
+  const [accepted, setAccepted] = useState<readonly string[]>([]);
   const [search, setSearch] = useState('');
   const [freeText, setFreeText] = useState('');
   const update = (patch: Partial<DistributionData>) => {
@@ -451,16 +556,31 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         : [],
     );
   const storageHeld: Holdings | null = leaderPartyId ? holdingsOf(context.entries, partyHolder(leaderPartyId), book, undefined, context.conditions) : null;
-  const direction = leaderPartyId ? 'give' : data.direction;
+  // Loot is only handed out; the Dungeon Master takes things away in a distribution of its own
+  const direction = leaderPartyId || loot ? 'give' : data.direction;
   const sign = direction === 'give' ? 1 : -1;
 
+  const hasMembers = (partyId: string) => membersOf(partyId, parties.memberships).size > 0;
   const characters = data.characters.filter((id) => !inactive.has(id) && pickable.some((entry) => entry.id === id));
-  const storages = leaderPartyId ? [] : data.storages.filter((id) => !inactive.has(id));
+  const storages = leaderPartyId ? [] : data.storages.filter((id) => !inactive.has(id) && hasMembers(id));
   const npcs = leaderPartyId ? [] : data.npcs.filter((id) => context.npcs.some((npc) => npc.id === id));
   const characterRecipients: Recipient[] = characters.map((id) => ({ key: id, name: nameOf(id) }));
   const recipients: Recipient[] = [...characterRecipients, ...npcs.map((id) => ({ key: id, name: nameOf(id) })), ...storages.map((id) => ({ key: partyHolder(id), name: storageName(id) }))];
   const currency = currencyOf(book, data.currencyId) ?? book.currencies[0];
   const xpUsed = isDm && rules.advancement === 'xp';
+
+  // Holders whose holdings aren't complete here: their numbers would be wrong, and taking from them waits
+  const givers = leaderPartyId ? [{ key: partyHolder(leaderPartyId), name: storageName(leaderPartyId) }] : direction === 'take' ? recipients : [];
+  const unread = [...recipients, ...givers.filter((giver) => !recipients.some((recipient) => recipient.key === giver.key))].filter((holder) => context.unread.has(holder.key));
+  const uncertain = givers.filter((giver) => context.unread.has(giver.key));
+  const locked = needsConsent(context.unread, uncertain.map((giver) => giver.key), accepted);
+  // Only DM roles go on without what doesn't open; a leader waits, or leaves it to them where it never opens
+  const leftToDm = !isDm && uncertain.some((giver) => context.unread.get(giver.key)?.state === 'damaged');
+  const lockedText = leftToDm ? t.unread.damagedLeader : leaderPartyId ? t.unread.lockedLeader : t.unread.locked;
+  const accept = (on: boolean) => {
+    setNotice(null);
+    setAccepted(on ? unreadIds(context.unread, uncertain.map((giver) => giver.key)) : []);
+  };
 
   /** What a holder holds now; null when the reader can't know (leader mode, characters) */
   const before = (key: string): Holdings | null => {
@@ -527,8 +647,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       short,
       storageShort,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, which is stable for the wizard's life
-  }, [data, book, direction, characters.join(), npcs.join(), storages.join()]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, of which only the entries change
+  }, [data, book, direction, context.entries, characters.join(), npcs.join(), storages.join()]);
 
   const remainderText = (remainder: Record<string, number>) =>
     Object.entries(remainder)
@@ -549,13 +669,13 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const stepRecipients: WizardStep<DistributionData> = {
     key: 'recipients',
     label: t.steps.recipients,
-    validate: () => (recipients.length === 0 ? t.chooseRecipients : null),
+    validate: () => (recipients.length === 0 ? t.chooseRecipients : locked ? lockedText : null),
     render: () => (
       <div className="space-y-6">
         <WizardStepHeader title={t.steps.recipients} description={t.recipientsIntro} />
         {loot?.result === 'defeat' && <Alert tone="info">{t.afterDefeat}</Alert>}
         {(loot?.trinkets?.length ?? 0) > 0 && <Alert tone="info">{t.trinketFound}</Alert>}
-        {!leaderPartyId && (
+        {!leaderPartyId && !loot && (
           <div className="space-y-2">
             <p className="text-sm font-semibold text-fg">{t.direction}</p>
             <SegmentedControl
@@ -605,9 +725,11 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                 {storageParties.map((party) => (
                   <Checkbox
                     key={party.id}
-                    checked={data.storages.includes(party.id)}
+                    checked={storages.includes(party.id)}
                     onChange={(on) => update({ storages: on ? [...data.storages, party.id] : data.storages.filter((id) => id !== party.id) })}
                     label={storageName(party.id)}
+                    disabled={!hasMembers(party.id)}
+                    description={hasMembers(party.id) ? undefined : t.storageNoMembers}
                   />
                 ))}
               </div>
@@ -729,7 +851,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           <WizardStepHeader title={t.steps.coins} description={t.coinsIntro} />
           {storageHeld && (
             <p className="text-xs text-fg-secondary">
-              {t.storageItems}: {formatPurse(storageHeld.coins, book, c, lang) || dictionary.partyStorage.empty}
+              {uncertain.length > 0 ? t.unread.held : t.storageItems}: {formatPurse(storageHeld.coins, book, c, lang) || (uncertain.length > 0 ? t.unread.none : dictionary.partyStorage.empty)}
             </p>
           )}
           {book.currencies.length > 1 && (
@@ -800,9 +922,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         <WizardStepHeader title={t.steps.items} description={t.itemsIntro} />
         {storageHeld ? (
           <div className="space-y-2">
-            <p className="text-sm font-semibold text-fg">{t.storageItems}</p>
+            <p className="text-sm font-semibold text-fg">{uncertain.length > 0 ? t.unread.held : t.storageItems}</p>
             {storageHeld.items.length === 0 ? (
-              <p className="text-xs text-fg-muted">{t.storageEmpty}</p>
+              <p className="text-xs text-fg-muted">{uncertain.length > 0 ? t.unread.none : t.storageEmpty}</p>
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {storageHeld.items.map((item) => {
@@ -1005,7 +1127,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         {leaderPartyId && storageHeld && (
           <ReviewCard
             name={storageName(leaderPartyId)}
-            before={storageHeld}
+            before={context.unread.has(partyHolder(leaderPartyId)) ? null : storageHeld}
+            unread={context.unread.has(partyHolder(leaderPartyId))}
             change={{ coins: negate(Object.values(plan.coins).reduce<Purse>((sum, purse) => {
               for (const [key, count] of Object.entries(purse)) sum[key] = (sum[key] ?? 0) + count;
               return sum;
@@ -1019,7 +1142,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         )}
         <ul className="grid gap-4 xl:grid-cols-2">
           {recipients.map((recipient) => {
-            const held = before(recipient.key);
+            const partly = context.unread.has(recipient.key);
+            const held = partly ? null : before(recipient.key);
             const xp = plan.xp[recipient.key] ?? 0;
             const standing = xp !== 0 && !recipient.key.startsWith('party:') ? xpStanding(recipient.key) : null;
             return (
@@ -1027,6 +1151,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                 <ReviewCard
                   name={recipient.name}
                   before={held}
+                  unread={partly}
                   change={{ coins: plan.coins[recipient.key] ?? {}, items: plan.items[recipient.key] ?? [] }}
                   xp={xp !== 0 ? { amount: xp, before: standing } : null}
                   short={plan.short.includes(recipient.name)}
@@ -1054,16 +1179,52 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   // Saving
   // ---------------------------------------------------------------------------
 
+  /**
+   * After a storage changed while saving: reads it again and answers whom to
+   * write for, or null when it doesn't hold what is taken any more or not
+   * all of it opens here
+   */
+  const readStorages = async (keys: CampaignKeys, taken: ReadonlyMap<string, readonly TransferLine[]>): Promise<InventoryResponse | null> => {
+    const partyIds = [...taken.keys()];
+    const response = await fetchInventory(campaignId, [], partyIds);
+    const opened = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
+    const { entries } = opened;
+    const closed = unreadOf(opened);
+    props.onStorages(partyIds, response, entries, closed);
+    const gap = partyIds.some((id) => response.storageChanges?.[id] === undefined) ? 'waiting' : closed.size > 0 ? 'unreadable' : null;
+    if (gap || ![...taken].every(([id, lines]) => storageCovers(entries, id, lines, book, context.conditions))) {
+      // The notice about unread entries says it itself, unless the member already agreed to go on without them
+      const asks = gap === 'unreadable' && needsConsent(closed, partyIds.map(partyHolder), accepted);
+      if (asks) focusTarget('[data-unread-notice]');
+      // A leader's page says so itself as long as keys are missing (`lacking`)
+      else if (gap !== 'waiting' || isDm) setNotice({ tone: 'warning', message: gap === 'waiting' ? dictionary.partyStorage.gap.waiting : gap === 'unreadable' ? t.unread.changed : dictionary.partyStorage.notEnough });
+      setSubmitting(false);
+      return null;
+    }
+    return withStorages(context.response, response);
+  };
+
+  /** Coins and items on their way, and whether they are stored: a second try then only adds what is missing */
+  const sending = useRef<Sending | null>(null);
+  const stored = useRef(false);
+
   const submit = async () => {
     setSubmitting(true);
     setNotice(null);
     const reason = data.reason.trim();
     try {
+      // Not those of the page load: the campaign may have new keys since then
+      const keys = await ensureCampaignKeys(campaignId, identity);
       if (leaderPartyId) {
         const parts = characters
           .map((id) => ({ characterId: id, coins: plan.coins[id] ?? {}, items: plan.items[id] ?? [] }))
           .filter((part) => Object.keys(part.coins).length > 0 || part.items.length > 0);
-        await recordPartyTransfer(campaignId, context.keys, identity, context.response, leaderPartyId, 'leader', parts, reason);
+        const sent = await sendOnTop(
+          context.response,
+          (response) => recordPartyTransfer(campaignId, keys, identity, response, leaderPartyId, 'leader', parts, reason),
+          () => readStorages(keys, new Map([[leaderPartyId, parts]])),
+        );
+        if (!sent) return;
       } else {
         const drafts: ChangeDraft[] = [];
         for (const recipient of recipients) {
@@ -1073,12 +1234,28 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           const holder = recipient.key.startsWith('party:') ? { partyId: recipient.key.slice('party:'.length) } : { characterId: recipient.key };
           drafts.push({ id: uuidV7(), ...holder, coins, items, reason } as ChangeDraft);
         }
-        if (drafts.length > 0) await recordInventoryChanges(campaignId, context.keys, identity, context.response, drafts, uuidV7());
+        // Taking something away is no loot, so the fight stays open for it
+        if (loot?.fight && direction === 'give') {
+          if (!stored.current) {
+            sending.current = sendingOf(sending.current, JSON.stringify([plan.coins, plan.items, plan.xp, reason]), uuidV7);
+            await recordFightLoot(campaignId, keys, identity, context.response, loot.fight, drafts, sending.current.id);
+            stored.current = true;
+          }
+        } else if (drafts.length > 0 && !stored.current) {
+          const taken = new Map(direction === 'take' ? drafts.flatMap((draft) => (draft.partyId ? [[draft.partyId, [negateLine(draft)]] as const] : [])) : []);
+          const sent = await sendOnTop(
+            context.response,
+            (response) => recordInventoryChanges(campaignId, keys, identity, response, drafts, uuidV7()),
+            () => readStorages(keys, taken),
+          );
+          if (!sent) return;
+          stored.current = true;
+        }
         const byAmount = new Map<number, string[]>();
         for (const [id, amount] of Object.entries(plan.xp)) if (amount !== 0) byAmount.set(amount, [...(byAmount.get(amount) ?? []), id]);
         if (byAmount.size > 0) {
-          const ledger = await loadLedger(campaignId, context.keys, identity);
-          await updateLedger(campaignId, context.keys, identity, ledger, (current) =>
+          const ledger = await loadLedger(campaignId, keys, identity);
+          await updateLedger(campaignId, keys, identity, ledger, (current) =>
             [...byAmount].reduce(
               (next, [amount, ids]) => addLedgerEntry(next, { id: uuidV7(), at: new Date().toISOString(), by: identity.userId, kind: 'xp', characters: ids, amount, reason }, startXp),
               current,
@@ -1090,21 +1267,23 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       }
       // The quest parts or the plundered shop are booked only now; the
       // distribution itself is saved, so a failure here only warns.
-      if (loot?.booking) {
+      const source = sourceToBook(loot, direction);
+      if (source) {
         try {
           // Only loot needs the writers of quests and shops
           const { bookLoot } = await import('../../../lib/items/lootBooking');
-          await bookLoot(campaignId, loot.booking, context.keys, identity);
+          await bookLoot(campaignId, source, keys, identity);
         } catch (err) {
           console.error('[distribution] Booking the source failed:', err);
-          queueToast(loot.booking.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
+          queueToast(source.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
         }
       }
       queueToast(t.done);
       window.location.assign(props.backHref);
     } catch (err) {
       console.error('[distribution] Saving failed:', err);
-      setNotice({ tone: 'danger', message: err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
+      const locked = lockedChest(err);
+      setNotice({ tone: 'danger', message: stored.current ? t.xpMissing : isLootDistributed(err) ? t.lootDistributed : err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
       setSubmitting(false);
     }
   };
@@ -1124,8 +1303,43 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       onSubmit={() => void submit()}
       cancelHref={props.backHref}
       isDirty={data !== INITIAL}
-      notice={notice}
+      notice={lackingNotice ?? notice}
+      contentTopSays={uncertain.length > 0 ? lockedText : null}
+      stopped={!isDm && (locked || context.lacking === true)}
+      contentTop={unread.length > 0 && <UnreadNotice t={t} lang={lang} holders={leftToDm ? [] : unread} states={context.unread} lockedText={uncertain.length > 0 ? lockedText : null} accepted={!locked} onAccept={isDm ? accept : null} />}
     />
+  );
+}
+
+interface UnreadNoticeProps {
+  t: TranslationDictionary['distribution'];
+  lang: string;
+  /** Named one by one; none where `lockedText` says it all */
+  holders: readonly Recipient[];
+  states: UnreadHolders;
+  /** What stops the member while something comes from one of them; null when nothing does */
+  lockedText: string | null;
+  accepted: boolean;
+  /** Null where the member can't go on without them */
+  onAccept: ((on: boolean) => void) | null;
+}
+
+/** Says whose entries don't open yet or never will, and lets the member go on where that would stop them */
+function UnreadNotice({ t, lang, holders, states, lockedText, accepted, onAccept }: UnreadNoticeProps) {
+  const list = new Intl.ListFormat(lang, { type: 'conjunction' });
+  return (
+    <div className="mb-6" data-unread-notice data-open-choice={lockedText && !accepted ? 'true' : undefined}>
+      <Alert tone="warning">
+        <div className="space-y-2">
+          {(['waiting', 'damaged'] as const).map((state) => {
+            const names = holders.filter((holder) => states.get(holder.key)?.state === state).map((holder) => holder.name);
+            return names.length > 0 && <p key={state}>{formatMessage(t.unread[state], { names: list.format(names) })}</p>;
+          })}
+          <p>{lockedText ?? t.unread.giving}</p>
+          {lockedText && onAccept && <Checkbox checked={accepted} onChange={onAccept} label={t.unread.anyway} description={t.unread.anywayHint} />}
+        </div>
+      </Alert>
+    </div>
   );
 }
 
@@ -1135,6 +1349,8 @@ interface ReviewCardProps {
   change: { coins: Purse; items: ItemChange[] };
   xp: { amount: number; before: number | null } | null;
   short?: boolean;
+  /** Not all entries open, so what the holder has isn't known */
+  unread?: boolean;
   context: WizardContext;
   t: TranslationDictionary['distribution'];
   c: TranslationDictionary['currencies'];
@@ -1142,7 +1358,7 @@ interface ReviewCardProps {
 }
 
 /** One holder: before, change and after */
-function ReviewCard({ name, before, change, xp, short, context, t, c, lang }: ReviewCardProps) {
+function ReviewCard({ name, before, change, xp, short, unread, context, t, c, lang }: ReviewCardProps) {
   const { book, labelOf } = context;
   const draft = { v: 2, id: '00000000-0000-7000-8000-000000000000', characterId: '00000000-0000-7000-8000-000000000000', coins: change.coins, items: change.items, reason: '' } as InventoryChange;
   const after = before ? applyHoldings(before, draft, book, context.defaultCondition) : null;
@@ -1155,6 +1371,7 @@ function ReviewCard({ name, before, change, xp, short, context, t, c, lang }: Re
     <div className={`space-y-2 rounded-xl border bg-surface p-4 ${short ? 'border-warning-line' : 'border-line'}`}>
       <h3 className="font-serif text-base font-bold text-heading">{name}</h3>
       {short && <p className="text-xs text-warning">{t.notEnoughFor}</p>}
+      {unread && <p className="text-xs text-warning">{t.unread.card}</p>}
       {empty ? (
         <p className="text-xs text-fg-muted">{t.noChange}</p>
       ) : (

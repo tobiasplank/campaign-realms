@@ -15,7 +15,8 @@ import { usePortraitUrl } from '../character/usePortraitUrl';
 import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import { campOf } from '../../lib/encounters/sides';
 import type { Combatant } from '../../lib/encounters/state';
-import { artThumbUrl, monsterArt } from '../../lib/art';
+import { monsterArt } from '../../lib/art';
+import { artPicturePath } from '../../lib/srd/pictureKinds';
 import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/fight.css';
 
@@ -23,9 +24,6 @@ const FactionBadge = later(() => import('./FactionBadge'));
 
 /** Pictures large enough for a faction's sign on their corner */
 const SIGNED: ReadonlySet<EntityAvatarSize> = new Set(['md', 'md-lg', 'lg']);
-
-/** Shown at 96 px; EncounterRun asks for the larger pictures */
-const LARGE_SIZES: ReadonlySet<EntityAvatarSize> = new Set(['md-lg', 'lg', 'xl']);
 
 interface CombatantAvatarProps {
   combatant: Pick<Combatant, 'kind' | 'side' | 'image' | 'characterId' | 'health'> & { hidden?: boolean; faction?: Combatant['faction']; camp?: Combatant['camp']; away?: boolean };
@@ -38,18 +36,20 @@ interface CombatantAvatarProps {
   sheetOf?: string;
 }
 
+/** The painted fog picture of a creature type that stands for a hidden opponent */
+export const fogArtOf = (image: Combatant['image']) => (image && 'art' in image ? monsterArt(image.art.replace(/^monster-/, '')) : null);
+
 export default function CombatantAvatar({ combatant, portraits, size = 'sm', className = '', plain = false, sheetOf }: CombatantAvatarProps) {
   const { image } = combatant;
   const unveiling = useUnveiling(combatant.hidden === true);
   const picture = combatant.characterId ? (portraits.get(combatant.characterId) ?? null) : null;
   const portrait = picture ? ('portrait' in picture ? picture.portrait : null) : image && 'portrait' in image ? image.portrait : null;
   const portraitUrl = usePortraitUrl(portrait);
-  const srdUrl = useSrdPicture(combatant.kind === 'pc' ? null : 'monster', image && 'srd' in image ? image.srd : null, LARGE_SIZES.has(size));
-  let src = portrait ? portraitUrl : srdUrl;
-  if (picture && 'art' in picture) src = artThumbUrl(picture.art);
-  // A creature type's fog picture (plan 20261220, phase 8); unknown ids show the fallback
-  const typeArt = !picture && image && 'art' in image ? monsterArt(image.art.replace(/^monster-/, '')) : null;
-  if (typeArt) src = artThumbUrl(typeArt);
+  const srdUrl = useSrdPicture(combatant.kind === 'pc' ? null : 'monster', image && 'srd' in image ? image.srd : null);
+  // A character's painted species portrait, or a creature type's fog picture (plan 20261220, phase 8); unknown ids show the fallback
+  const art = picture ? ('art' in picture ? picture.art : null) : fogArtOf(image);
+  const artUrl = useSrdPicture('art', art && artPicturePath(art));
+  const src = portrait ? portraitUrl : art ? artUrl : srdUrl;
   const crop = portrait ? portrait.crop : image && 'srd' in image ? image.crop : null;
   const avatar = (
     <span className={`realm-combatant-avatar ${className}`} data-camp={combatant.camp ?? campOf(combatant.side)} data-defeated={combatant.health === 'defeated' || combatant.away ? 'true' : undefined} data-unveiling={unveiling ? 'true' : undefined}>

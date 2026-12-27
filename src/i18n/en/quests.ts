@@ -144,6 +144,7 @@ export const texts = {
     daysLeft: "{count} days left",
     overdue: "Overdue",
     notes: "DM notes",
+    notesKept: "More DM notes, hidden objectives or links are stored for this quest that have no room left here. Shorten the DM notes and they appear on their own.",
     unknown: "Unknown",
     visibleAll: "Visible to all members.",
     visibleTo: "Visible to {names}.",

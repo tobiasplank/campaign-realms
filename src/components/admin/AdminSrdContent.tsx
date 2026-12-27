@@ -25,14 +25,14 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/admin';
 import '../../i18n/parts/base';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { srdImageUrl } from '../../lib/assets';
 import { compressImageToWebP } from '../../lib/images/compressor';
 import { CONTENT_KINDS, localize, type ContentKind, type LocalizedText, type SrdLocalizedText } from '../../lib/srd/content';
 import { validateContentData, problemFields } from '../../lib/srd/schema';
 import { isObject } from '../../lib/validate';
-import { serverMessageOf } from '../../lib/ui/serverMessage';
+import { ServerMessageError, serverMessageOf } from '../../lib/ui/serverMessage';
 import { mergeEditedData, parseSrdImage, parseSrdOverride, SRD_IMAGE_CREDIT_MAX, SRD_IMAGE_USES, type SrdImage, type SrdOverride } from '../../lib/srd/overrides';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import type { SrdName } from '../../lib/srd/load';
@@ -374,7 +374,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
       const next = parseSrdImage({ path: isObject(body) ? body.path : undefined, width: compressed.width, height: compressed.height, ...(image?.credit ? { credit: image.credit } : {}) });
       if (!response.ok || !next) {
         console.error('[admin-srd] Uploading a picture failed:', response.status);
-        showToast(serverMessageOf(body, t.image.failed), 'danger');
+        showFailure(new ServerMessageError(serverMessageOf(body, ''), response.status), t.image.failed);
         return;
       }
       setImage(next);
@@ -418,7 +418,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
       const body: unknown = await response.json().catch(() => null);
       if (!response.ok) {
         console.error('[admin-srd] Saving failed:', response.status);
-        showToast(serverMessageOf(body, t.errors.saveFailed), 'danger');
+        showFailure(new ServerMessageError(serverMessageOf(body, ''), response.status), t.errors.saveFailed);
         return;
       }
       const override = isObject(body) && body.override ? parseSrdOverride(body.override) : null;

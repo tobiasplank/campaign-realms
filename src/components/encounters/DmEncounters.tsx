@@ -8,16 +8,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { later } from '../base/Later';
-import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
-import { loadStatBlock } from '../../lib/companions/creatures';
-import type { CombatantImage } from '../../lib/encounters/events';
+import { findMonster, nameStatBlocks, preloadStatBlocks, StatBlocksError } from '../../lib/companions/creatures';
+import type { CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import { loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
 import { withTitle } from '../../lib/encounters/note';
+import { readsWhole } from '../../lib/encounters/client';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { ownImages, PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
@@ -26,14 +26,17 @@ import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { fightLabelTarget, takeHandoff } from '../../lib/ui/handoff';
-import { showToast } from '../../lib/ui/toast';
+import { CodeFileError } from '../../lib/ui/codeFile';
+import { showLastingToast, showToast } from '../../lib/ui/toast';
+import { reloadPage } from '../../lib/ui/unsavedText';
 import { deleteWikiImage } from '../../lib/wiki/images';
 import { fightParam, parseFightParam } from '../../lib/world/secret';
+import type { LootFight } from '../../lib/items/lootPrefill';
 import { usePartyData } from '../campaign/workspace/usePartyData';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
-import { addEndMark } from './endMarks';
 import { EncounterList, EncounterRun, EncounterSummary } from './laterViews';
+import LoadFailed from './LoadFailed';
 import NoFight from './NoFight';
 import OwnCharacterLinks, { useOwnPlay } from './OwnCharacterLinks';
 import PausedFights from './PausedFights';
@@ -45,6 +48,7 @@ import { useEncounterNotes, useSpentNotes } from './useEncounterNotes';
 import { useEncounterStart } from './useEncounterStart';
 import { useEndedFight } from './useEndedFight';
 import { useFightLoot } from './useFightLoot';
+import { useFightManager } from './useFightManager';
 import { useReportWriter } from './useFightReports';
 import { useHiddenRolls } from './useHiddenRolls';
 import { useLootContext } from './useLootContext';
@@ -98,6 +102,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const [busy, setBusy] = useState(false);
   const [run, setRun] = useState(0);
   const parties = usePartyData(props.campaignId, identity, props.lang);
+  useState(() => nameStatBlocks(props.statBlocksFile));
   const portraits = useCharacterPortraits(props.records, keys);
   /** The picture of a monster or NPC again, after a DM role hid it (G1) */
   const pictureFor = useCallback(
@@ -106,7 +111,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         const portrait = (await loadNpcPortraits(props.campaignId, keys, identity)).get(item.npcId);
         return portrait ? { portrait } : null;
       }
-      if (item.source?.startsWith('srd:')) return srdCombatantImage((await loadStatBlock(item.source.slice(4)))?.image);
+      if (item.source?.startsWith('srd:')) return srdCombatantImage((await findMonster(item.source.slice(4)))?.image);
       return null;
     },
     [keys, props.campaignId, identity],
@@ -116,7 +121,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const paused = usePausedFights(props.campaignId, identity, running.loaded);
   const { notes, reload: reloadNotes } = useEncounterNotes(props.campaignId, keys, identity);
   // Items and stages for the loot step and for the loot of a won fight
-  const lootContext = useLootContext(props.campaignId, editing || running.loaded?.encounter ? keys : null, identity, props.sources, dictionary, props.lang);
+  const loot = useLootContext(props.campaignId, keys, editing !== null || Boolean(running.loaded?.encounter), identity, props.sources, dictionary, props.lang);
   useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
   // The list needs only levels; the start form and the wizard come before a start
   const { sheets, load: loadSheets } = useCharacterSheets(props, identity, keys, props.view === 'fight' || editing !== null || starting !== null);
@@ -124,10 +129,10 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   const combat = useSheetCombat(sheets, dictionary, props.lang);
   const [hiddenRolls, changeHiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
-  const { countXp, prepareLoot } = useFightLoot(allProps, keys, lootContext);
+  const { countXp, prepareLoot } = useFightLoot(allProps, keys, loot.load);
   const participants = useParticipants(allProps, sources, parties, sheets);
   const { options, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf } = participants;
-  const { start, addToRunning, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, lootContext, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
+  const { start, addToRunning, adding, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
 
   // `?start=<id>` (from the planning module) opens the start form of a prepared encounter once
   const [linked, setLinked] = useState(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('start')));
@@ -151,7 +156,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     return fighter ? { ...fighter, label: takeHandoff(fightLabelTarget(fightParam(fighter)), PARTICIPANT_LABEL_MAX) ?? '' } : null;
   });
   useEffect(() => {
-    if (!fight || !sources || !keys || !running.loaded) return;
+    if (!fight || !sources || !keys || !running.loaded || running.failed) return;
     setFight(null);
     window.history.replaceState(null, '', window.location.pathname);
     const option = [...sources.srd, ...sources.creatures, ...sources.npcs].find((item) => item.source === fight.source && item.ref === fight.ref);
@@ -164,7 +169,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
       setEditing({ quick: true, extra: { key: participantKey(), source: fight.source, ref: fight.ref, count: 1, side: 'enemies', ...(fight.label ? { label: fight.label } : {}) } });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a fight link opens once, when its sources are ready
-  }, [fight, sources, keys, running.loaded]);
+  }, [fight, sources, keys, running.loaded, running.failed]);
 
   useEffect(() => {
     let active = true;
@@ -230,28 +235,48 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   // The end screen of the encounter that ended last (G7)
   const { finished, endMarks, past, shown } = useEndedFight(allProps, true, keys, running.loaded, notes);
   useSpentNotes(props.campaignId, notes, running.loaded, past.history, props.history !== 0);
+  useEffect(() => whenIdle(preloadStatBlocks), []);
   // The end screen comes the moment a fight ends
   useEffect(() => whenIdle(EncounterSummary.preload), []);
-  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0);
+  useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0 && !!running.loaded && readsWhole(running.loaded), t.history.blocked);
+  /** Somebody's values of that fight are still open; the DM can hand them over */
+  const waiting = finished && past.history?.unconfirmed.has(finished.id) ? past.history.fights.find((fight) => fight.id === finished.id) : undefined;
+  const { handOver, dialogs: handOverDialog } = useFightManager({ dictionary, lang: props.lang, campaignId: props.campaignId, keys, identity, sources: props.sources, portraits, isDm: true, onChanged: past.reload });
   const [distributing, setDistributing] = useState(false);
-  const distribute = (state: EncounterState) => {
-    if (finished) endMarks.add('distributed');
+  /** On the way to the distribution; the end screen offers it again when it could not be prepared */
+  const openLoot = async (state: EncounterState, fight: LootFight, result?: EncounterResult): Promise<boolean> => {
+    try {
+      await prepareLoot(state, fight, result);
+      return true;
+    } catch (err) {
+      console.error('[encounters] Opening the distribution failed:', err);
+      if (err instanceof CodeFileError) showLastingToast(t.loot.itemsFailed, { label: dictionary.ui.reload, run: reloadPage }, 'danger');
+      else showToast(err instanceof StatBlocksError ? dictionary.srdEntry.errors.statBlocksFailed : t.loot.prepareFailed, 'danger');
+      return false;
+    }
+  };
+  const handedOut = running.loaded?.loot ?? null;
+  const distribute = async (state: EncounterState, encounterId: string) => {
     setDistributing(true);
-    prepareLoot(state, state.result ?? undefined)
-      .catch((err: unknown) => {
-        console.error('[encounters] Opening the distribution failed:', err);
-        showToast(t.run.sendFailed, 'danger');
-      })
-      .finally(() => setDistributing(false));
+    await openLoot(state, { id: encounterId, known: handedOut?.distributionId ?? null }, state.result ?? undefined);
+    setDistributing(false);
+  };
+
+  const known = prepared !== null && sources !== null && keys !== null && running.loaded !== null;
+  const stale = failed || running.failed;
+  const retryLoad = () => {
+    if (failed) reload();
+    if (running.failed) running.reload();
   };
 
   // The links stay mounted while a fight is paused, resumed or ends
   const renderView = () => {
-    if (failed || running.failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+    // What is known stays: a wizard with typed text or a running fight never makes way for a message
+    if (!known && stale) return <LoadFailed dictionary={dictionary} known={false} denied={running.denied} retry={retryLoad} />;
     if (!prepared || !sources || !keys || !running.loaded) return <Icon name="loader" className="animate-spin text-accent" />;
 
     const live = running.loaded.encounter ? { ...running.loaded, encounter: running.loaded.encounter } : null;
-    const summary = shown && (
+    const summary = shown && finished && (
       <EncounterSummary
         dictionary={dictionary}
         lang={props.lang}
@@ -259,11 +284,13 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         endedAt={shown.endedAt}
         portraits={portraits}
         onClose={() => endMarks.add('closed')}
-        onDistribute={() => distribute(shown.state)}
-        distributed={endMarks.distributed}
+        onDistribute={() => void distribute(shown.state, finished.id)}
+        distributedAt={handedOut?.at ?? null}
+        {...(waiting ? { onHandOver: () => handOver(waiting, shown.state.title) } : {})}
         busy={distributing}
         note={shown.note}
         changed={shown.changed}
+        you={shown.you}
       />
     );
     const pausedFights = (
@@ -325,13 +352,12 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           pictureFor={pictureFor}
           loaded={live}
           title={notes?.get(live.encounter.id)?.note.title}
+          stale={running.failed}
           onChanged={running.reload}
-          onLoot={(state, result) => {
-            addEndMark(live.encounter.id, 'distributed');
-            return prepareLoot(withTitle(state, notes?.get(live.encounter.id)?.note), result);
-          }}
+          // It ended just now: nobody has handed anything out yet
+          onLoot={(state, result) => openLoot(withTitle(state, notes?.get(live.encounter.id)?.note), { id: live.encounter.id, known: null }, result)}
           countXp={countXp}
-          addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} onAdd={(option) => void addToRunning(option)} />}
+          addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} locked={running.failed || adding} onAdd={(option) => void addToRunning(option)} />}
         />
         </>
       );
@@ -373,7 +399,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           partyMembers={partyMembers}
           world={{ graph, create: worldCreate }}
           details={details}
-          loot={lootContext}
+          loot={loot}
           defaultLootMode={props.lootMode}
           xpUsed={props.xpUsed}
           levelsOf={levelsOf}
@@ -426,7 +452,9 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   return (
     <>
       <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
+      {known && stale && <LoadFailed dictionary={dictionary} known locked={running.failed && !!running.loaded?.encounter} retry={retryLoad} />}
       {renderView()}
+      {handOverDialog}
     </>
   );
 }

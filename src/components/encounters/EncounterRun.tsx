@@ -11,7 +11,8 @@
  * useFight.ts, what members do in fightActions.ts, what DM browsers do by
  * themselves in useFightAutomation.ts, reaction prompts in useFightPrompts.ts.
  */
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
 import DetailDrawer from '../base/DetailDrawer';
 import Icon from '../base/Icon';
@@ -24,29 +25,28 @@ import '../../i18n/parts/vocabulary';
 import { trayRollEvent } from '../../lib/encounters/actions';
 import type { EncounterResult } from '../../lib/encounters/events';
 import { factionMarkText, factionNews, revealFaction } from '../../lib/encounters/factionState';
+import { logCount } from '../../lib/encounters/fightLog';
+import { everFought } from '../../lib/encounters/reader';
 import { decidedResult } from '../../lib/encounters/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { showToast } from '../../lib/ui/toast';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import RollLogButton from '../play/RollLogButton';
 import ActionResult from './ActionResult';
 import CombatantRow from './CombatantRow';
-import ConcentrationBack from './ConcentrationBack';
 import { AttackPanel } from './EncounterAttacks';
-import EncounterLobby from './EncounterLobby';
 import type * as Pursuit from './EncounterPursuit';
 import EncounterStage from './EncounterStage';
 import { fightActions, type Fight } from './fightActions';
 import FightCombatants from './FightCombatants';
 import FightHeader from './FightHeader';
-import FightLog, { logCount } from './FightLog';
 import InitiativeTrack from './InitiativeTrack';
 import OwedSaves from './OwedSaves';
 import { OwnCards, TurnStats } from './OwnFighters';
 import ReactionPrompt from './ReactionPrompt';
 import { TurnNoteReminder } from './TurnNote';
-import TurnSheetParts from './TurnSheetParts';
 import { useUpNext } from './UpNext';
 import { useInitiativeCall } from './useInitiativeCall';
 import { combatantOf, useFightState, type EncounterRunProps } from './useFight';
@@ -60,12 +60,19 @@ import '../../styles/fight.css';
 // Pursuits are rare: their views load when they are shown (fix plan S8). The panel serves fights that began on the older lead track
 const PursuitPanel = later<ComponentProps<typeof Pursuit.PursuitPanel>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitPanel })), { spinner: true });
 const PursuitView = later(() => import('./PursuitView'), { spinner: true });
+// Only before the first turn
+const EncounterLobby = later(() => import('./EncounterLobby'), { spinner: true });
 const PursuitSetup = later(() => import('./PursuitSetup'));
 const SlipDialog = later(() => import('./SlipDialog'));
 const GrabSaves = later(() => import('./GrabSaves'));
 const InitiativeDialog = later(() => import('./InitiativeDialog'));
-// Asked for once in a fight
+// Stands beside the turn; empty until somebody has acted
+const FightLog = later(() => import('./FightLog'), { spinner: true });
+// Only for members with a character in the fight, on its turn
+const TurnSheetParts = later(() => import('./TurnSheetParts'), { spinner: true });
+// Asked for once in a fight; closes when it can't load, so the next click asks for it again
 const PauseDialog = later(() => import('./PauseDialog'));
+const ConcentrationBack = later(() => import('./ConcentrationBack'), { start: 'idle' });
 // Shows only after a roll of this member's that a trait lets them roll again
 const RerollOffers = later(() => import('./RerollOffers'));
 const SincePause = later(() => import('./SincePause'));
@@ -75,13 +82,24 @@ const FactionLegend = later(() => import('./FactionLegend'));
 const FactionsDialog = later(() => import('./FactionsDialog'));
 
 export default function EncounterRun(props: EncounterRunProps) {
-  // The lobby and the turn show large pictures; asked for whoever fights ([SEC-1])
-  useSrdPictures('monster-large');
+  // Asked for whoever fights ([SEC-1])
+  useSrdPictures('monster');
+  // How it ends shows at once then, and that a fight page asks says nothing about it
+  useSrdPictures('end');
+  // The first action never waits for the log
+  useEffect(() => whenIdle(FightLog.preload), []);
   const { dictionary, lang, userId, isDm, pcAttacks, pcSpeed, pcSheets, hiddenRolls, pcFeatures, pcChase, ownPlay, blockedPlay, portraits, loaded, addPanel, onLoot } = props;
   const base = useFightState(props);
+  // The turn never waits for the character's own actions
+  const ownSheets = pcSheets.size > 0;
+  useEffect(() => {
+    if (ownSheets) TurnSheetParts.preload();
+  }, [ownSheets]);
   const actions = fightActions(base);
   const fight: Fight = { ...base, ...actions, endPursuit: usePursuitEnd(base, actions.end) };
-  const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, nameOf, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
+  // A pursuit can begin at any moment, for everyone at once: its view and styles are there by then
+  useEffect(() => whenIdle(PursuitView.preload), []);
+  const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, you, say, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
   const initiative = useInitiativeCall(fight);
   const { preset, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
   useFightAutomation(fight);
@@ -106,7 +124,9 @@ export default function EncounterRun(props: EncounterRunProps) {
   /** DM roles: the pause dialog is open */
   const [pausing, setPausing] = useState(false);
 
-  const decided = isDm ? decidedResult(state) : null;
+  /** A player who joined later knows only a part of the fight, so nothing here offers a turn */
+  const partly = !isDm && !fight.whole;
+  const decided = isDm && fight.whole ? decidedResult(state) : null;
   const showDecided = decided !== null && decided !== dismissed && !state.pursuit;
   /** Corrections show when DM roles open them (in the lobby too: ties, values, the order list) */
   const correcting = isDm && corrections;
@@ -114,10 +134,10 @@ export default function EncounterRun(props: EncounterRunProps) {
   const stage = !lobby && !chasing;
   // The log beside the turn (and under a pursuit); "Mine" are DM-run creatures for DM roles
   const fightLog = (
-    <FightLog dictionary={dictionary} lang={lang} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
+    <FightLog dictionary={dictionary} lang={lang} state={state} isDm={isDm} busy={busy !== null} portraits={portraits} you={you} mine={(item) => (isDm ? !item.characterId : mine(item))} onResolve={(record, outcome) => void resolve(record, outcome)} />
   );
   // "You're next" from the full order: an opponent hidden from players still takes its turn (S7); kept here, because the head moves between lobby and stage
-  const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary);
+  const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary, say);
   /** Phones: "End turn" waits at the bottom of the screen instead of the header (G8) */
   const turnBar = !lobby && !chasing && !state.ended && !!state.turn && !!next && (isDm || myTurn);
   /** What the acting combatant did this turn, for everyone to follow */
@@ -136,9 +156,9 @@ export default function EncounterRun(props: EncounterRunProps) {
   /** Windows over the fight, on the track of a pursuit as well */
   const dialogs = (
     <>
-      {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
+      {isDm && relating && <FactionsDialog dictionary={dictionary} state={full} busy={busy === 'factions'} locked={busy !== null} onSend={(events) => send('factions', events)} onClose={() => setRelating(false)} />}
       {isDm && pausing && <PauseDialog open state={state} dictionary={dictionary} busy={busy === 'pause'} onClose={() => setPausing(false)} onPause={() => void pause(() => setPausing(false))} />}
-      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
+      {initiative.call && <InitiativeDialog dictionary={dictionary} call={initiative.call} state={state} you={you} portraits={portraits} lang={lang} sheetMod={sheetMod} mods={mods} onMod={(pid, value) => setMods((all) => ({ ...all, [pid]: value }))} busy={busy === 'ready'} locked={busy !== null} onRoll={rollOwnMissing} onClose={initiative.close} />}
     </>
   );
   const afterPause = (
@@ -170,8 +190,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       key={prompt.trigger.key}
       dictionary={dictionary}
       trigger={prompt.trigger}
-      targetName={nameOf(prompt.trigger.target)}
-      actorName={nameOf(prompt.trigger.actor)}
+      say={say}
       {...offersOf(prompt)}
       secondsLeft={prompt.left}
       onChoose={(chosen) => choose(prompt, chosen)}
@@ -187,6 +206,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           mine={mine}
           pcSheets={pcSheets}
           ownPlay={ownPlay}
+          say={say}
           busy={busy !== null}
           onSend={(event) => send('reroll', [{ scope: 'all', event }])}
         />
@@ -215,6 +235,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           ownPlay={ownPlay}
           blockedPlay={blockedPlay}
           portraits={portraits}
+          say={say}
           busy={busy !== null}
           onSend={(events) => send('attack', events)}
           sheetParts={
@@ -258,6 +279,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           pcChase={pcChase}
           portraits={portraits}
           busy={busy === 'pursuit'}
+          locked={busy !== null}
           onStart={(event) =>
             void send('pursuit', [{ scope: 'all', event }, ...(lobby ? [{ scope: 'all', event: { t: 'lobbymode', mode: 'pursuit' } } as const] : [])]).then((stored) => stored && setPursuing(false))
           }
@@ -289,8 +311,16 @@ export default function EncounterRun(props: EncounterRunProps) {
         </p>
       )}
 
-      {lobby && (
-        <EncounterLobby dictionary={dictionary} state={state} isDm={isDm} mine={mine} portraits={portraits} busy={busy} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
+      {partly && (
+        <Alert tone="info">
+          <strong className="block">{t.partly.title}</strong>
+          {everFought(props.loaded, props.userId) ? t.partly.text : t.partly.watching}
+        </Alert>
+      )}
+
+      {/* Without the course so far a running fight looks like this one too: every button of the lobby is off then */}
+      {lobby && !partly && (
+        <EncounterLobby dictionary={dictionary} state={state} you={you} isDm={isDm} mine={mine} portraits={portraits} busy={fight.course ? busy : 'locked'} onRoll={initiative.reopen} onRollMissing={rollMissing} onStart={advance} onReveal={(faction) => void send(`reveal:${faction}`, revealFaction(full, faction))} onUnveil={(pids) => void send(`unveil:${pids[0] ?? ''}`, pids.flatMap(unveil))}
           onWish={sendWish}
           onFight={() => setLobby('fight')}
           onReopen={() => setLobby('open')}
@@ -322,7 +352,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       {/* Reaction prompts sit right under the track, where a player looks first (G8) */}
       {!lobby && !chasing && reactions}
 
-      {!isDm && !myTurn && !lobby && !chasing && !state.ended && ownInFight.length > 0 && <OwnCards fight={fight} />}
+      {!isDm && !partly && !myTurn && !lobby && !chasing && !state.ended && ownInFight.length > 0 && <OwnCards fight={fight} />}
 
       <div className="space-y-4">
 
@@ -338,7 +368,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           {turnLines.length > 0 && (
             <ul className="grid gap-2 sm:grid-cols-2" aria-label={t.thisTurn} aria-live="polite">
               {turnLines.map((record) => (
-                <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={!!busy} onDamage={mine(current) ? rollDamage : undefined} />
+                <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} say={say} busy={!!busy} onDamage={mine(current) ? rollDamage : undefined} />
               ))}
             </ul>
           )}
@@ -350,7 +380,7 @@ export default function EncounterRun(props: EncounterRunProps) {
 
       {!lobby && !chasing && rerolls}
 
-      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && (isDm || myTurn || ownInFight.length > 0) && attackPanel()}
+      {!state.ended && !lobby && !chasing && state.combatants.length > 1 && !partly && (isDm || myTurn || ownInFight.length > 0) && attackPanel()}
       </div>
 
       {chasing && logCount(state) > 0 && (
@@ -383,7 +413,7 @@ export default function EncounterRun(props: EncounterRunProps) {
 
       {turnBar && (
         <div className="realm-turn-bar">
-          <Button variant="primary" size="lg" icon="chevron-right" fullWidth busy={busy === 'turn'} disabled={busy !== null} onClick={advance}>
+          <Button variant="primary" size="lg" icon="chevron-right" fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
             {isDm ? t.endTurn : t.endMyTurn}
           </Button>
         </div>

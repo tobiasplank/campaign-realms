@@ -35,13 +35,13 @@ import '../../i18n/parts/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
-import { setSpentUses, spentUses } from '../../lib/play/state';
+import { refundPaid, setSpentUses, spentUses } from '../../lib/play/state';
 import { poolHealing, type FeatureAction } from '../../lib/encounters/features';
 import { actionEvents, damageRoll } from '../../lib/encounters/actions';
 import type { SpellAction } from '../../lib/encounters/spellActions';
 import { ACTION_COSTS, actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption } from '../../lib/encounters/events';
 import { lastAction, type AttackRecord } from '../../lib/encounters/state';
-import { paidForCast, paidForUse, refundPaid, type ActionPaid } from '../../lib/play/paid';
+import { paidForCast, paidForUse, type ActionPaid } from '../../lib/play/paid';
 import { showToast } from '../../lib/ui/toast';
 import { ACT_ACTIONS, ACT_TARGETED, type ActAction } from '../../lib/play/standardActions';
 import { clip } from '../../lib/validate';
@@ -57,7 +57,7 @@ const GrabPart = later(() => import('./GrabPart'));
 /** What an option uses of the turn when taken on the own turn */
 const costOf = (item: AttackOption): ActionCost => item.cost ?? 'action';
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, say, busy, onSend, preset, sheetParts, reactionMode = false }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const economy = t.economy;
   const actors = state.combatants.filter((item) => !item.away && canAttackWith(item));
@@ -292,7 +292,6 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   };
   /** What the actor rolled this turn (reactions included) */
   const rolled = state.attacks.filter((record) => record.pid === actor.pid && record.seq > state.turnSeq);
-  const nameOf = (pid: string) => state.combatants.find((item) => item.pid === pid)?.name ?? '';
   const chosenLabel = acting ? sheetTexts[acting].name : feature ? feature.name : queued ? queued.name : queue?.free && option ? option.name : choice.from === 'spell' && spell ? spell.name : choice.from === 'option' ? (option?.name ?? null) : customName.trim() || t.custom;
   /** Standard actions the actor took this turn (S2) */
   const actsThisTurn = state.acts.filter((record) => record.pid === actor.pid && record.seq > state.turnSeq);
@@ -549,6 +548,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         {grabbing && grabPart('target')}
         {!grabbing && <TargetTab
           distance={distance}
+          say={say}
           dictionary={dictionary}
           state={state}
           isDm={isDm}
@@ -580,7 +580,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       </div>
 
       <div {...tabPanelProps(prefix, 'rolls', shown === 'rolls')}>
-        <ActionRolls dictionary={dictionary} actor={actor} actsThisTurn={actsThisTurn} rolled={rolled} nameOf={nameOf} busy={busy} onDamage={rollDamage} noteOf={masteryNote} />
+        <ActionRolls dictionary={dictionary} actor={actor} actsThisTurn={actsThisTurn} rolled={rolled} say={say} busy={busy} onDamage={rollDamage} noteOf={masteryNote} />
       </div>
       {lookup && looked && <FightSpellDetails spell={lookup} derived={looked} dictionary={dictionary} lang={lang} onClose={() => setLookup(null)} />}
     </div>

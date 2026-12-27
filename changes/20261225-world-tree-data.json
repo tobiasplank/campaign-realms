@@ -1,0 +1,5 @@
+{
+  "parts": { "world": "none" },
+  "summary": "Read a picture and organizations of their own in entries of the world register, and keep them when an entry is saved",
+  "reason": "Nothing writes or shows them yet"
+}

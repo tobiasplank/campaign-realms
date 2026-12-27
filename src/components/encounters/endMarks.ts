@@ -6,12 +6,12 @@
 import { useCallback, useState } from 'react';
 
 const MARK_PREFIX = 'realm:encounter-end:';
-type EndMark = 'closed' | 'distributed';
+type EndMark = 'closed';
 
 function readMarks(encounterId: string): Set<EndMark> {
   try {
     const value = window.localStorage.getItem(MARK_PREFIX + encounterId) ?? '';
-    return new Set(value.split(',').filter((mark): mark is EndMark => mark === 'closed' || mark === 'distributed'));
+    return new Set(value.split(',').filter((mark): mark is EndMark => mark === 'closed'));
   } catch {
     return new Set();
   }
@@ -29,8 +29,7 @@ export function addEndMark(encounterId: string, mark: EndMark): Set<EndMark> {
 }
 
 /**
- * What this browser did with an end screen: closed it, opened the
- * distribution. Kept on the device only; the end screen of another
+ * What this browser did with an end screen: closed it. Kept on the device only; the end screen of another
  * encounter starts fresh.
  */
 export function useEndMarks(encounterId: string | null) {
@@ -43,5 +42,5 @@ export function useEndMarks(encounterId: string | null) {
     },
     [encounterId],
   );
-  return { closed: current.has('closed'), distributed: current.has('distributed'), add };
+  return { closed: current.has('closed'), add };
 }

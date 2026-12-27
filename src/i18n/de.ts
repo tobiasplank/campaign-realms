@@ -16,14 +16,18 @@ import { texts as vocabulary } from './de/vocabulary';
 import { texts as characterWizard } from './de/characterWizard';
 import { texts as advancing } from './de/advancing';
 import { texts as items } from './de/items';
+import { texts as trades } from './de/trades';
 import { texts as content } from './de/content';
 import { texts as keyNotice } from './de/keyNotice';
+import { texts as onlyKey } from './de/onlyKey';
 import { texts as library } from './de/library';
 import { texts as players } from './de/players';
 import { texts as npcs } from './de/npcs';
 import { texts as encounters } from './de/encounters';
 import { texts as fightStart } from './de/fightStart';
 import { texts as chase } from './de/chase';
+import { texts as fightLines } from './de/fightLines';
+import { texts as complications } from './de/complications';
 import { texts as codex } from './de/codex';
 import { texts as world } from './de/world';
 import { texts as maps } from './de/maps';
@@ -53,14 +57,18 @@ export const de: TranslationDictionary = {
   ...characterWizard,
   ...advancing,
   ...items,
+  ...trades,
   ...content,
   ...keyNotice,
+  ...onlyKey,
   ...library,
   ...players,
   ...npcs,
   ...encounters,
   ...fightStart,
   ...chase,
+  ...fightLines,
+  ...complications,
   ...codex,
   ...world,
   ...maps,

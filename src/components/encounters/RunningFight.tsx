@@ -11,7 +11,7 @@ import { later } from '../base/Later';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { cardSides } from '../../lib/encounters/card';
-import { encounterErrorText, pauseEncounter } from '../../lib/encounters/client';
+import { encounterErrorText, encounterErrorTone, pauseEncounter } from '../../lib/encounters/client';
 import { fightPill } from '../../lib/encounters/pill';
 import { nextTurn, type Authority, type EncounterState } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
@@ -19,7 +19,7 @@ import { showToast } from '../../lib/ui/toast';
 import FightCard, { FightSides } from './FightCard';
 import type { CharacterPicture } from './useCharacterPortraits';
 
-// Loaded when it is shown (fix plan S8)
+/** Closes when it can't load, so the next click asks for it again (browsers that keep the failure offer to load the page again) */
 const PauseDialog = later(() => import('./PauseDialog'));
 
 interface RunningFightProps {
@@ -50,7 +50,7 @@ export default function RunningFight({ dictionary, campaignId, userId, encounter
       setAsking(false);
     } catch (err) {
       console.error('[encounters] Pausing failed:', err);
-      showToast(encounterErrorText(err, t.pause.failed), 'danger');
+      showToast(encounterErrorText(err, t.pause.failed), encounterErrorTone(err));
     } finally {
       setBusy(false);
       onChanged();

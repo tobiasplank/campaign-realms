@@ -74,6 +74,7 @@ import RollLogButton from '../play/RollLogButton';
 import { SheetPapersProvider } from '../documents/SheetPapers';
 import type { CampaignModules } from '../../types/database.types';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
+import { ownRebase } from '../play/ownPlayState';
 import type { PlayStateWriter } from '../play/usePlayState';
 import '../../styles/sheet.css';
 
@@ -156,6 +157,14 @@ function View({
       setLiveRecord((current) => ({ ...current, sections: { ...current.sections, state: result.stored } }));
       return result.handle;
     },
+    [record.id, identity],
+  );
+  const rebase = useMemo(
+    () =>
+      ownRebase(record.id, identity, (stored) => {
+        stateKey.current = stored.wrappedKey;
+        setLiveRecord((current) => ({ ...current, sections: { ...current.sections, state: stored } }));
+      }),
     [record.id, identity],
   );
 
@@ -512,6 +521,7 @@ function View({
       keyVersion={record.keyVersion}
       writable={!record.rekeyRequired}
       store={storeState}
+      rebase={rebase}
       userId={identity.userId}
       opened={opened}
       sheet={sheet}

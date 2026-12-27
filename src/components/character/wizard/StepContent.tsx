@@ -12,7 +12,7 @@ import Icon from '../../base/Icon';
 import Button from '../../base/Button';
 import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
-import Artwork from '../../base/Artwork';
+import ArtPicture from '../../base/ArtPicture';
 import { entryArt, portraitArt, speciesPortraits } from '../../../lib/art';
 import { WizardSearchHit } from '../../base/wizard/WizardSearch';
 import RulesText from '../../base/RulesText';
@@ -34,6 +34,7 @@ import {
 import { isLevelOrderConsistent } from '../../../lib/rules/srd521/levelOrder';
 import type { CharacterBuild, ChoiceSlot, HitPointMethod, Issue, MulticlassLevel, SpellcastingInfo } from '../../../lib/rules/srd521/types';
 import ChoiceSlots from './ChoiceSlots';
+import { optionPictures, useOptionPictures } from './optionPictures';
 import PortraitImage from '../PortraitImage';
 import { PortraitFileInput, PortraitTools } from './StepDetails';
 import { usePortraitUpload } from './usePortraitUpload';
@@ -174,7 +175,7 @@ export function StepClass(props: StepClassProps) {
           />
         </div>
       )}
-      <div role="radiogroup" aria-label={t.classStep.title} className="grid gap-3 sm:grid-cols-2">
+      <div role="radiogroup" aria-label={t.classStep.title} className="realm-option-grid">
         {content.list('class').map((entry) => {
           const data = entry.data;
           const primary = data.primaryAbilities.abilities.map(labels.ability).join(data.primaryAbilities.mode === 'any' ? ' / ' : ', ');
@@ -190,7 +191,7 @@ export function StepClass(props: StepClassProps) {
                 hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
                 badge={formatMessage(t.classStep.hitDie, { die: data.hitDie })}
                 description={formatMessage(t.classStep.primary, { abilities: primary })}
-                media={art ? <Artwork id={art} sizes="4.5rem" /> : undefined}
+                media={art ? <ArtPicture id={art} icon="swords" /> : undefined}
               >
                 <span className="block text-2xs text-fg-faint">{formatMessage(t.classStep.saves, { abilities: saves })}</span>
               </OptionCard>
@@ -307,6 +308,7 @@ export function StepClass(props: StepClassProps) {
 export function StepSubclass(props: StepProps) {
   const { data, update, content, resolved, labels, t, dictionary } = props;
   const [detailRef, setDetailRef] = useState<string | null>(null);
+  const pictured = useOptionPictures();
   const detailEntry = detailRef ? content.get('subclass', detailRef) : null;
   const sections = resolved.classes
     .map((cls) => ({ cls, slot: resolved.slots.find((slot) => slot.id === subclassSlotId(cls.prefix)) }))
@@ -326,6 +328,7 @@ export function StepSubclass(props: StepProps) {
           const choices = { ...withoutChoices(data.build, `${subclassFeaturePrefix(cls.prefix)}.`), [slot.id]: [ref] };
           update({ build: { ...data.build, choices } });
         };
+        const picture = optionPictures(pictured, content, 'subclass', slot.options ?? []);
         const title = formatMessage(t.subclassStep.classTitle, { class: labels.text(cls.entry.name), level: cls.level });
         return (
           <section key={slot.id} className="space-y-3" aria-label={multi ? title : t.subclassStep.title} id={slotAnchorId(slot.id)}>
@@ -335,7 +338,7 @@ export function StepSubclass(props: StepProps) {
                 <p className="text-xs text-fg-muted">{formatMessage(t.subclassStep.text, { levels: cls.entry.data.subclassFeatureLevels.join(', ') })}</p>
               </>
             )}
-            <div role="radiogroup" aria-label={multi ? title : t.subclassStep.title} className={(slot.options?.length ?? 0) > 1 ? 'grid gap-4 lg:grid-cols-2' : 'grid gap-4'}>
+            <div role="radiogroup" aria-label={multi ? title : t.subclassStep.title} className={(slot.options?.length ?? 0) > 1 ? 'realm-option-grid' : 'grid gap-4'}>
               {(slot.options ?? []).map((ref) => {
                 const entry = content.get('subclass', ref);
                 if (!entry) return null;
@@ -346,6 +349,7 @@ export function StepSubclass(props: StepProps) {
                       <OptionCard
                         title={labels.text(entry.name)}
                         origin={labels.origin(ref)}
+                        media={picture?.(ref)}
                         checked={picked === ref}
                         onSelect={() => select(ref)}
                         hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
@@ -470,11 +474,13 @@ export function StepBackground(props: StepProps) {
     update({ build: { ...data.build, background: ref, backgroundBonus: {}, choices: withoutChoices(data.build, 'background.') } });
   };
   const slots = resolved.slots.filter((slot) => slot.source === 'background');
+  const backgrounds = content.list('background');
+  const picture = optionPictures(useOptionPictures(), content, 'background', backgrounds.map(({ ref }) => ref));
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.originStep.title} description={t.originStep.text} />
-      <div role="radiogroup" aria-label={t.originStep.title} className="grid gap-3 sm:grid-cols-2">
-        {content.list('background').map((entry) => {
+      <div role="radiogroup" aria-label={t.originStep.title} className="realm-option-grid">
+        {backgrounds.map((entry) => {
           const feat = labels.backgroundFeat(entry.data);
           const skills = entry.data.skills.map(labels.skill).join(', ');
           const tools = entry.data.tools.fixed.map((tool) => labels.entry('item', content.resolve('item', tool))).join(', ');
@@ -483,6 +489,7 @@ export function StepBackground(props: StepProps) {
               <OptionCard
                 title={labels.text(entry.name)}
                 origin={labels.origin(entry.ref)}
+                media={picture?.(entry.ref)}
                 checked={data.build.background === entry.ref}
                 onSelect={() => select(entry.ref)}
                 hint={entry.requiresApproval ? t.choices.needsApproval : undefined}
@@ -534,13 +541,13 @@ export function StepSpecies(props: StepProps) {
   return (
     <div className="space-y-6">
       <WizardStepHeader title={t.speciesStep.title} description={t.speciesStep.text} />
-      <div role="radiogroup" aria-label={t.speciesStep.title} className="grid gap-3 sm:grid-cols-2">
+      <div role="radiogroup" aria-label={t.speciesStep.title} className="realm-option-grid">
         {content.list('species').map((entry) => {
           const art = entryArt('species', entry.ref);
           return (
           <WizardSearchHit key={entry.ref} texts={Object.values(entry.name)}>
             <OptionCard
-              media={art ? <Artwork id={art} sizes="4.5rem" /> : undefined}
+              media={art ? <ArtPicture id={art} /> : undefined}
               title={labels.text(entry.name)}
               origin={labels.origin(entry.ref)}
               checked={data.build.species === entry.ref}
@@ -576,14 +583,14 @@ export function StepSpecies(props: StepProps) {
                   className="realm-portrait-choice"
                   onClick={() => choosePainted(id)}
                 >
-                  <Artwork id={id} sizes="8rem" />
+                  <ArtPicture id={id} />
                   {checked && <Icon name="check" className="realm-portrait-choice__mark" />}
                 </button>
               );
             })}
             {foreign && (
               <button type="button" role="radio" aria-checked aria-label={t.speciesStep.portraitChosen} className="realm-portrait-choice">
-                <Artwork id={foreign} sizes="8rem" />
+                <ArtPicture id={foreign} />
                 <Icon name="check" className="realm-portrait-choice__mark" />
               </button>
             )}

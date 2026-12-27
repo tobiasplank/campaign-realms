@@ -10,10 +10,12 @@
  * can't move a request to another character or change its kind.
  */
 import { hasOnly, isInt, isObject, isOneOf, isUuid } from '../validate';
-import { decryptJson, encryptJson } from '../crypto/aes';
+import { decryptAesGcm, encryptJson, encryptPadded } from '../crypto/aes';
 import { fetchWire } from '../api/client';
 import { arr, int, looseObject, obj, oneOf, str, type Parser } from '../api/wire';
-import { utf8ToBytes } from '../crypto/encoding';
+import { bytesToUtf8, utf8ToBytes } from '../crypto/encoding';
+import { unpadPlaintext } from '../crypto/padding';
+import type { HandedOver } from '../encounters/handedEffects';
 import { ABILITIES, type Ability } from '../srd/vocabulary';
 import { ROLL_KINDS, type RollKind } from './rollLog';
 import { parsePlayState, type CharacterPlayState } from './state';
@@ -45,7 +47,7 @@ const KEEP_EMPTY: readonly PlayMapKey[] = ['spentHitDice', 'spentUses', 'equippe
 /** Changed entries of map keys; null removes an entry */
 export type PlayMerge = Partial<Record<PlayMapKey, Record<string, unknown>>>;
 
-export type PlayRequestBody = { kind: 'change'; patch: PlayPatch; merge?: PlayMerge; at: number; fight?: string } | { kind: 'roll'; roll: RollAsk; at: number };
+export type PlayRequestBody = { kind: 'change'; patch: PlayPatch; merge?: PlayMerge; at: number; fight?: string; result?: HandedOver } | { kind: 'roll'; roll: RollAsk; at: number };
 
 /** A sealed request before it is sent */
 export interface PlayRequestEnvelope {
@@ -69,7 +71,7 @@ export interface StoredPlayRequest {
 /** Requests older than this are dropped unopened (an old ciphertext replayed by the server) */
 export const PLAY_REQUEST_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /**
- * The values after a fight (`fight`: its id) wait for the owner's next visit,
+ * What a fight changed (`fight`: its id) waits for the owner's next visit,
  * which may be the next evening of play: nothing else carries them once the
  * fight was deleted (plan 20261221_plan_next_stage/02, phase 3)
  */
@@ -162,10 +164,10 @@ export function parseRollAsk(value: unknown): RollAsk | null {
   return null;
 }
 
-function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | null {
+async function parseBody(kind: PlayRequestKind, value: unknown): Promise<PlayRequestBody | null> {
   if (!isObject(value)) return null;
   const v = value;
-  if (!hasOnly(v, kind === 'roll' ? ['kind', 'roll', 'at'] : ['kind', 'patch', 'merge', 'at', 'fight'])) return null;
+  if (!hasOnly(v, kind === 'roll' ? ['kind', 'roll', 'at'] : ['kind', 'patch', 'merge', 'at', 'fight', 'result'])) return null;
   if (v.kind !== kind || typeof v.at !== 'number' || !Number.isFinite(v.at)) return null;
   if (kind === 'roll') {
     const roll = parseRollAsk(v.roll);
@@ -174,7 +176,10 @@ function parseBody(kind: PlayRequestKind, value: unknown): PlayRequestBody | nul
   // Values are checked when the patch is applied (`parsePlayState`); here only the shape
   if (!isMap(v.patch) || (v.merge !== undefined && (!isMap(v.merge) || !Object.entries(v.merge).every(([key, entries]) => isMapKey(key) && isMap(entries))))) return null;
   if (v.fight !== undefined && !isUuid(v.fight)) return null;
-  return { kind, patch: v.patch, ...(v.merge !== undefined ? { merge: v.merge } : {}), at: v.at, ...(v.fight !== undefined ? { fight: v.fight } : {}) };
+  // Rare, so its parser loads only for one
+  const result = v.result === undefined ? undefined : (await import('../encounters/handedEffects')).parseHandedOver(v.result);
+  if (result === null || (result && v.fight === undefined)) return null;
+  return { kind, patch: v.patch, ...(v.merge !== undefined ? { merge: v.merge } : {}), at: v.at, ...(v.fight !== undefined ? { fight: v.fight } : {}), ...(result ? { result } : {}) };
 }
 
 export async function sealPlayRequest(
@@ -184,21 +189,38 @@ export async function sealPlayRequest(
   id: string,
   body: PlayRequestBody,
 ): Promise<{ iv: string; ciphertext: string }> {
-  return encryptJson(key, body, aad(characterId, keyVersion, body.kind, id));
+  const context = aad(characterId, keyVersion, body.kind, id);
+  // A fight is packed and padded; its parts load only where one is handed over
+  if (body.kind === 'change' && body.result) return encryptPadded(key, await (await import('../encounters/handedPacking')).packHandedOver(body), context);
+  return encryptJson(key, body, context);
 }
 
-/** Opens a stored request; null when it can't be opened, is malformed or too old */
-export async function openPlayRequest(key: Uint8Array, characterId: string, keyVersion: number, stored: StoredPlayRequest, now = Date.now()): Promise<PlayRequestBody | null> {
-  if (stored.keyVersion !== keyVersion) return null;
+function readJson(bytes: Uint8Array): unknown {
   try {
-    const value = await decryptJson(key, { iv: stored.iv, ciphertext: stored.ciphertext }, aad(characterId, keyVersion, stored.kind, stored.id));
-    const body = parseBody(stored.kind, value);
-    const maxAge = body?.kind === 'change' && body.fight ? FIGHT_RESULT_MAX_AGE_MS : PLAY_REQUEST_MAX_AGE_MS;
-    if (!body || now - body.at > maxAge || body.at - now > 5 * 60 * 1000) return null;
-    return body;
+    return JSON.parse(bytesToUtf8(bytes));
   } catch {
     return null;
   }
+}
+
+/** Opens a stored request; null when it can't be opened, is malformed or too old. Throws only when a part of the page doesn't load: the request then waits */
+export async function openPlayRequest(key: Uint8Array, characterId: string, keyVersion: number, stored: StoredPlayRequest, now = Date.now()): Promise<PlayRequestBody | null> {
+  if (stored.keyVersion !== keyVersion) return null;
+  let bytes: Uint8Array;
+  let packed: boolean;
+  try {
+    bytes = await decryptAesGcm(key, { iv: stored.iv, ciphertext: stored.ciphertext }, aad(characterId, keyVersion, stored.kind, stored.id));
+    // JSON starts with a brace, a packed fight with the length in its padding, whose first byte is 0
+    packed = bytes[0] === 0;
+    if (packed) bytes = unpadPlaintext(bytes);
+  } catch {
+    return null;
+  }
+  const value = packed ? await (await import('../encounters/handedPacking')).unpackHandedOver(bytes) : readJson(bytes);
+  const body = await parseBody(stored.kind, value);
+  const maxAge = body?.kind === 'change' && body.fight ? FIGHT_RESULT_MAX_AGE_MS : PLAY_REQUEST_MAX_AGE_MS;
+  if (!body || now - body.at > maxAge || body.at - now > 5 * 60 * 1000) return null;
+  return body;
 }
 
 // ---------------------------------------------------------------------------

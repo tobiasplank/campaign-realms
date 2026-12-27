@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "inventory": "patch" },
+  "summary": "Prepare the database to hand out the loot of a fight once, also when two devices do it at the same moment"
+}

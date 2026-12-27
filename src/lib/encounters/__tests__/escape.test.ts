@@ -4,7 +4,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { playerView } from '../conceal';
-import { closingDue, compareQueue, slipDeviates, slipMod, slipResult, slipRolls, slipSettles, suggestSight, turnEnd, watchersOf, type BodyOf } from '../escape';
+import { endTurn } from '../complications';
+import { de } from '../../../i18n/de';
+import { sayTo } from '../../ui/address';
+import { chaseLogLines } from '../chaseLog';
+import { compareQueue, slipDeviates, slipMod, slipResult, slipRolls, slipSettles, suggestSight, watchersOf, type BodyOf } from '../escape';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent, type PursuitEvent, type SlipEntry } from '../events';
 import { logActions } from '../fightLog';
 import { fightPill } from '../pill';
@@ -94,16 +98,15 @@ describe('end of a round', () => {
   it('comes before the next round only when someone may escape', () => {
     const state = derive(lastTurn());
     expect(escapeCandidates(state)).toEqual(['mira']);
-    expect(closingDue(state)).toBe(true);
-    expect(turnEnd(state)).toEqual({ t: 'roundend', round: 2 });
+    expect(endTurn(state)).toEqual([{ t: 'roundend', round: 2 }]);
     const closing = derive([...lastTurn(), roundend(PLAYER)]);
-    expect(closing.track?.closing).toEqual({ round: 2, tries: [] });
-    expect(turnEnd(closing)).toEqual({ t: 'turn', pid: 'a', round: 3 });
+    expect(closing.track?.closing).toEqual({ seq, round: 2, tries: [] });
+    expect(endTurn(closing)).toEqual([{ t: 'turn', pid: 'a', round: 3, ends: closing.turnSeq }]);
     // Round 1, too close, or held
     const early = derive([...lastTurn().slice(0, -1), ev({ t: 'turn', pid: 'mira', round: 1 })]);
-    expect(turnEnd(early)).toEqual({ t: 'turn', pid: 'a', round: 2 });
+    expect(endTurn(early)).toEqual([{ t: 'turn', pid: 'a', round: 2, ends: early.turnSeq }]);
     const near = derive(lastTurn(pursuit({ runners: [runner('mira', 35), runner('tam', 20), runner('a', 0), runner('b', 10)] })));
-    expect(closingDue(near)).toBe(false);
+    expect(endTurn(near)).toEqual([{ t: 'turn', pid: 'a', round: 3, ends: near.turnSeq }]);
     const held = derive([...lastTurn(pursuit({ runners: [runner('mira', 60), runner('tam', 20), runner('a', 0), runner('b', 10)] })), ev({ t: 'cond', pid: 'mira', condition: 'grappled', on: true })]);
     expect(escapeCandidates({ ...held, holds: [{ target: 'mira', by: 'a' } as never] })).toEqual([]);
   });
@@ -277,6 +280,18 @@ describe('end of a pursuit', () => {
     expect(caughtCharacters(derive(lastTurn()))).toEqual([]);
   });
 
+  it('names rounds of the encounter, also when the pursuit began in a later one', () => {
+    const [start, join, inits, begun] = lastTurn();
+    const events = [start, join, inits, ev({ t: 'turn', pid: 'a', round: 4 }), { ...begun, seq: ++seq }, ev({ t: 'turn', pid: 'b', round: 4 }), ev({ t: 'turn', pid: 'a', round: 5 }), ev({ t: 'place', places: [{ pid: 'mira', fate: 'caught' }] })];
+    const running = derive(events);
+    expect(running.track?.since).toBe(4);
+    expect(trackEnds(running).find((end) => end.pid === 'mira')?.round).toBe(5);
+    const over = derive([...events, ev({ t: 'chaseoff' })]).chaseMarks.at(-1);
+    // How long the pursuit took stays a length of its own
+    expect(over).toMatchObject({ kind: 'end', rounds: 2, round: 5 });
+    expect(over?.kind === 'end' && over.runners.find((end) => end.pid === 'mira')?.round).toBe(5);
+  });
+
   it('stands on the end screen and in the report', () => {
     const state = derive([...allGone(), ev({ t: 'chaseoff' }), ev({ t: 'end' })]);
     const summary = summarize(state);
@@ -284,7 +299,15 @@ describe('end of a pursuit', () => {
     expect(summary.characters.map(({ combatant, outcome }) => [combatant.name, outcome])).toEqual([['Mira', 'escaped']]);
     expect(summaryPainting(summary, true)).toBe('event-escape');
     const report = buildReport(playerView(state));
-    expect(report.chase).toMatchObject({ rounds: 2 });
+    expect(report.chase).toMatchObject({ rounds: 2, round: 2 });
+    const { round: _round, ...before } = report.chase!;
+    const texts = { t: de.chase.log, abilities: de.rules.abilities, skills: de.rules.skills, lang: 'de' as const, say: sayTo(null, (pid) => pid, 'de') };
+    const endLine = (chase: typeof before) => chaseLogLines({ chase: reportState({ ...report, chase }).chaseMarks[0] }, texts)[0];
+    // Reports stored before name how long the pursuit took, as they did
+    expect(parseEncounterReport({ ...report, chase: before })).not.toBeNull();
+    expect(parseEncounterReport({ ...report, chase: { ...before, round: 0 } })).toBeNull();
+    expect(endLine(before)).toBe('Die Verfolgung ist nach 2 Runden vorbei.');
+    expect(endLine(report.chase!)).toBe('Die Verfolgung endet in Runde 2.');
     expect(parseEncounterReport(JSON.parse(JSON.stringify(report)))).toEqual(report);
     expect(buildReport(reportState(report))).toEqual(report);
     // The end of the pursuit is the last line of the log

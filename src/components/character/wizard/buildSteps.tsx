@@ -22,6 +22,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
 import { MAX_LEVEL, validateResolved, type RulesOptions } from '../../../lib/rules/srd521/validate';
 import type { CharacterSheet, ChoiceSlot, Issue } from '../../../lib/rules/srd521/types';
+import { useOptionPictures } from './optionPictures';
 import type { RulesLabels } from '../labels';
 import {
   StepBackground,
@@ -67,6 +68,8 @@ export interface BuildSteps {
 }
 
 export function useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked = false, keyPrefix = '' }: BuildStepsOptions): BuildSteps {
+  // With the wizard, not with the step that shows them ([SEC-1])
+  useOptionPictures();
   const t = dictionary.characterWizard;
   const resolved = useMemo(() => resolveBuild(data.build, content), [data.build, content]);
   const sheet = useMemo(() => deriveFromResolved(resolved, content), [resolved, content]);

@@ -18,6 +18,7 @@ import { emptyReward, isReleased, parseQuest, QUEST_LIMITS, type QuestInvolved, 
 import { fetchQuestRecipients, loadQuests, questShare, saveQuest, type OpenQuest } from '../../../src/lib/quests';
 import { loadWorldNodes, type WorldNode } from '../../../src/lib/world';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
+import { HIDDEN_LINK } from '../../../src/lib/world/links';
 import { framed } from '../limits';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
 
@@ -34,7 +35,8 @@ export function questText(quest: OpenQuest): string {
   const lines = [`# ${payload.title} [${payload.status}]`];
   if (payload.endNote) lines.push('', `How it ended: ${payload.endNote}`);
   if (payload.summary) lines.push('', payload.summary);
-  if (payload.origin.worldId || payload.origin.text) lines.push('', `Origin: ${payload.origin.worldId ? `@[world:${payload.origin.worldId}]` : payload.origin.text}`);
+  const origin = payload.origin.worldId === HIDDEN_LINK ? 'a place, organization or person the reader does not know' : payload.origin.worldId ? `@[world:${payload.origin.worldId}]` : payload.origin.text;
+  if (origin) lines.push('', `Origin: ${origin}`);
   const involved = (role: QuestInvolved['role']) => payload.involved.filter((entry) => entry.role === role).map((entry) => `${entry.name}${entry.ref ? ` [${entry.ref}]` : ''}`).join(', ');
   if (involved('support')) lines.push('', `Involved: ${involved('support')}`);
   if (involved('rival')) lines.push('', `Rivals: ${involved('rival')}`);
@@ -44,6 +46,7 @@ export function questText(quest: OpenQuest): string {
   if (secret?.objectives.length) lines.push('', 'Hidden objectives (DM only):', ...secret.objectives.map((objective) => `- [${objective.state}] ${objective.text}`));
   if (payload.reward.xp || payload.reward.text) lines.push('', `Reward: ${[payload.reward.xp ? `${payload.reward.xp} XP` : '', payload.reward.text].filter(Boolean).join('; ')}`);
   if (secret?.notes) lines.push('', 'DM notes:', secret.notes);
+  if (quest.secret?.kept) lines.push('', 'More DM notes, hidden objectives or links are stored that have no room here; they appear once the DM notes are shorter.');
   return lines.join('\n');
 }
 

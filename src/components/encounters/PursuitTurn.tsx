@@ -5,23 +5,27 @@
  * numbers come from chaseTurn.ts; on phones the button that acts stands in
  * the bar at the bottom (`bar`).
  */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import '../../i18n/parts/encounters';
 import type { ActionCost } from '../../lib/encounters/events';
-import { chaseAttacks, chaseTurn, reachOn, runEvent, saveAfter, sprintsOf, strikesTaken, wayOf } from '../../lib/encounters/chaseTurn';
+import { chaseAttacks, chaseGrabs, chaseTurn, choiceOf, firstAim, reachOn, runEvent, saveAfter, sprintsOf, strikesTaken, wayOf } from '../../lib/encounters/chaseTurn';
 import { chaseLogLines } from '../../lib/encounters/chaseLog';
+import type { Hurdle, Way } from '../../lib/encounters/complicationEvents';
+import { helperOf, helpTargets, hurdlesOf, ideaWayOf, type OpenHurdle } from '../../lib/encounters/complications';
 import type { SprintCost } from '../../lib/encounters/events';
 import { grabEvent, tearEvent } from '../../lib/encounters/grabbing';
-import { exhaustionPenalty, type ChaseValues } from '../../lib/encounters/pursuit';
+import { roleOn } from '../../lib/encounters/trackView';
+import { exhaustionPenalty, skillBonus, type ChaseValues } from '../../lib/encounters/pursuit';
 import { BESIDE_FEET } from '../../lib/encounters/pursuitTrack';
 import type { Combatant } from '../../lib/encounters/state';
 import { setSpentUses, spentUses } from '../../lib/play/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
-import { formatMeasure } from '../../lib/ui/units';
+import { scrollBehavior } from '../../lib/ui/motion';
+import { formatMeasure, unbroken } from '../../lib/ui/units';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import ConfirmBar from '../base/ConfirmBar';
@@ -33,11 +37,11 @@ import { signed } from './actionTexts';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
 import PursuitAttack from './PursuitAttack';
+import PursuitHurdle, { wayDetail, wayLabel } from './PursuitHurdle';
 import { Breath } from './PursuitTrack';
 import '../../styles/fight.css';
-import '../../styles/chase.css';
 
-type Move = 'walk' | SprintCost | 'tear';
+type Move = 'walk' | SprintCost | 'tear' | 'throw' | 'help';
 
 const isSprint = (move: Move | null): move is SprintCost => move === 'action' || move === 'bonus' || move === 'both';
 
@@ -48,14 +52,16 @@ interface PursuitTurnProps {
   acts: boolean;
   /** Place of the button that acts on phones */
   bar: HTMLElement | null;
+  /** Place above it for what the button rolls */
+  barNote: HTMLElement | null;
   /** What opens the fight's own action panel */
   extra: ReactNode;
   /** Ends the turn, right where the last action was taken */
   finish: ReactNode;
 }
 
-export default function PursuitTurn({ fight, current, acts, bar, extra, finish }: PursuitTurnProps) {
-  const { dictionary, lang, state, isDm, busy, send, pcChase, pcAttacks, pcSheets, pcFeatures, ownPlay, ownInFight, portraits, nameOf, mine, rollDamage } = fight;
+export default function PursuitTurn({ fight, current, acts, bar, barNote, extra, finish }: PursuitTurnProps) {
+  const { dictionary, lang, state, isDm, busy, send, pcChase, pcAttacks, pcSheets, pcFeatures, ownPlay, ownInFight, portraits, nameOf, say, mine, rollDamage, saveMod } = fight;
   const t = dictionary.chase.turn;
   const { tear: tearTexts, attack: attackTexts, grab: grabTexts } = dictionary.chase;
   const [move, setMove] = useState<Move | null>(null);
@@ -64,17 +70,33 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
   const [push, setPush] = useState(true);
   const [together, setTogether] = useState(true);
   const [aim, setAim] = useState<string | null>(null);
+  const [ways, setWays] = useState<Partial<Record<Hurdle, number>>>({});
+  const [helped, setHelped] = useState<string | null>(null);
   const [holder, setHolder] = useState<string | null>(null);
   const [skill, setSkill] = useState<'athletics' | 'acrobatics' | null>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  /** An attack was just made here: its result comes into view once it is there (on phones it stood above the screen) */
+  const [struck, setStruck] = useState(false);
+  const strokes = state.attacks.length + state.grabs.length;
+  const seenStrokes = useRef(strokes);
+  useEffect(() => {
+    if (struck && strokes > seenStrokes.current) {
+      resultsRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+      setStruck(false);
+    }
+    if (!struck) seenStrokes.current = strokes;
+  }, [struck, strokes]);
 
-  const feet = (value: number) => formatMeasure(value, 'foot', lang);
+  const feet = (value: number) => unbroken(formatMeasure(value, 'foot', lang));
   const names = (pids: readonly string[]) => new Intl.ListFormat(lang, { type: 'conjunction' }).format(pids.map(nameOf));
   const plural = (forms: { one: string; other: string }, count: number) => (new Intl.PluralRules(lang).select(count) === 'one' ? forms.one : forms.other);
   const bodyOf = (item: Combatant): ChaseValues | null | undefined => (item.characterId ? pcChase.get(item.characterId) : item.chase);
   const working = busy !== null;
   /** "You" for the player on turn, the name for DM roles */
   const you = acts && !isDm;
-  const turn = chaseTurn(state, current.pid);
+  // Whoever stands at the side of the way acts as in a fight
+  const takesPart = roleOn(state, current.pid) !== null;
+  const turn = takesPart ? chaseTurn(state, current.pid) : null;
   const runner = state.track?.runners.find((entry) => entry.pid === current.pid);
 
   /** Another choice than giving up closes that question */
@@ -103,17 +125,17 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
     const own = ownInFight.map((item) => state.track?.runners.find((entry) => entry.pid === item.pid && entry.out === null)).find(Boolean);
     if (!own || !turn || turn.runner.position === own.position) return null;
     const apart = own.position - turn.runner.position;
-    return formatMessage(apart > 0 ? t.behindYou : t.aheadOfYou, { distance: feet(Math.abs(apart)), name: nameOf(own.pid) });
+    return say(apart > 0 ? t.behindYou : t.aheadOfYou, { name: own.pid }, { distance: feet(Math.abs(apart)) });
   };
 
   const head = (
     <div className="flex flex-wrap items-center gap-3">
       <CombatantAvatar combatant={current} portraits={portraits} size="md" />
       <div className="min-w-0 flex-1">
-        <h3 className="font-serif text-lg font-semibold text-heading">{you ? t.yours : formatMessage(t.of, { name: current.name })}</h3>
+        <h3 className="font-serif text-lg font-semibold text-heading">{say(t.of, { name: current.pid })}</h3>
         <p className="flex flex-wrap items-center gap-x-3 text-sm text-fg-secondary">
-          {!turn && <span>{formatMessage(runner ? t.out : t.outside, { name: current.name })}</span>}
-          {turn && turn.heldBy.length > 0 && <span className="text-warning">{formatMessage(you ? t.heldBy : t.heldOther, { names: names(turn.heldBy.map((hold) => hold.by)) })}</span>}
+          {!turn && <span>{say(!runner ? t.outside : takesPart ? t.out : t.wayside, { name: current.pid })}</span>}
+          {turn && turn.heldBy.length > 0 && <span className="text-warning">{say(you ? t.heldBy : t.heldOther, { names: turn.heldBy.map((hold) => hold.by) })}</span>}
           {turn && turn.heldBy.length === 0 && <span>{formatMessage(t.speed, { distance: feet(turn.feet) })}</span>}
           {turn && (
             <span className="inline-flex items-center gap-1.5">
@@ -130,16 +152,16 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
   );
 
   const recent = state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq);
-  const logTexts = { t: dictionary.chase.log, abilities: dictionary.rules.abilities, lang, nameOf };
+  const logTexts = { t: dictionary.chase.log, abilities: dictionary.rules.abilities, skills: dictionary.rules.skills, lang, say };
   const lines = [
-    ...state.chaseMarks.filter((mark) => mark.kind === 'run' && mark.run.pid === current.pid).map((chase) => ({ seq: chase.seq, lines: chaseLogLines({ chase }, logTexts) })),
+    ...state.chaseMarks.filter((mark) => (mark.kind === 'run' && mark.run.pid === current.pid) || (mark.kind === 'obstruct' && mark.pid === current.pid)).map((chase) => ({ seq: chase.seq, lines: chaseLogLines({ chase }, logTexts) })),
     ...state.breaks.filter((record) => record.pid === current.pid).map((tear) => ({ seq: tear.seq, lines: chaseLogLines({ tear }, logTexts) })),
     ...state.grabs.filter((record) => record.pid === current.pid).map((grab) => ({ seq: grab.seq, lines: chaseLogLines({ grab }, logTexts) })),
   ]
     .filter((entry) => entry.seq > state.turnSeq)
     .sort((a, b) => a.seq - b.seq);
   const results = (lines.length > 0 || recent.length > 0) && (
-    <div className="space-y-2" aria-live="polite">
+    <div ref={resultsRef} className="space-y-2" aria-live="polite">
       <h4 className="font-serif text-xs text-fg-secondary">{t.thisTurn}</h4>
       {lines.map((entry) => (
         <p key={entry.seq} className="rounded-lg border border-line-subtle bg-surface-sunken px-3 py-2 text-sm text-fg">
@@ -149,7 +171,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
       {recent.length > 0 && (
         <ul className="grid gap-2 sm:grid-cols-2">
           {recent.map((record) => (
-            <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} nameOf={nameOf} busy={working} onDamage={isDm || mine(current) ? rollDamage : undefined} />
+            <ActionResult key={`${record.seq}:${record.target}`} record={record} dictionary={dictionary} say={say} busy={working} onDamage={isDm || mine(current) ? rollDamage : undefined} />
           ))}
         </ul>
       )}
@@ -174,7 +196,11 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
   const quickReady = !!quick && !current.spent.includes('bonus' satisfies ActionCost) && (!quick.use || usesLeft >= (quick.spend ?? 1));
 
   const canRun = !held && !turn.ran && turn.feet > 0;
-  const possible: Record<Move, boolean> = { walk: canRun, action: canRun && !turn.acted, bonus: canRun && quickReady, both: canRun && quickReady && !turn.acted, tear: held && !turn.acted };
+  const quarry = turn.role === 'quarry';
+  /** Only where something can stand in the way at all */
+  const helpable = !!turn.track.surroundings || !quarry ? helpTargets(state, current.pid) : [];
+  const throws = quarry && turn.track.pursuits.some((pursuit) => pursuit.quarry.includes(current.pid) && pursuit.pursuers.length > 0);
+  const possible: Record<Move, boolean> = { walk: canRun, action: canRun && !turn.acted, bonus: canRun && quickReady, both: canRun && quickReady && !turn.acted, tear: held && !turn.acted, throw: throws && !turn.acted, help: helpable.length > 0 && !turn.acted };
   const fallback: Move | null = possible.tear ? 'tear' : possible.action ? 'action' : possible.walk ? 'walk' : null;
   const chosen = move !== null && possible[move] ? move : fallback;
   const sprint = isSprint(chosen) ? chosen : null;
@@ -188,11 +214,30 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
   const dc = saveAfter(turn, sprint);
   const grabDc = bodyOf(current)?.grab;
 
+  const bonusOf = (item: Combatant, option: Way) => ('skill' in option ? skillBonus(bodyOf(item), option.skill) : saveMod(item, option.save));
+  /** What the run has to get past; its rolls go with it */
+  const open = canRun ? hurdlesOf(state, current.pid) : [];
+  const idea = (turn.track.complication?.round === state.round && turn.track.complication.ideas.find((entry) => entry.pid === current.pid)) || null;
+  const wayFor = (hurdle: OpenHurdle) => {
+    const index = ways[hurdle.hurdle] ?? ideaWayOf(hurdle) ?? 0;
+    return hurdle.ways[index] ? index : 0;
+  };
+  const helper = helperOf(state, current.pid);
+
   const run = async () => {
-    const event = runEvent(state, runs, { sprint, push: pushes && push, aim: target?.pid ?? null }, bodyOf);
+    // Help counts for the first thing in the way
+    const past = open.map((hurdle, index) => ({ hurdle: hurdle.hurdle, way: wayFor(hurdle), mode: helper && index === 0 ? ('advantage' as const) : ('normal' as const) }));
+    const event = runEvent(state, runs, { sprint, push: pushes && push, aim: target?.pid ?? null, past }, bodyOf, undefined, bonusOf);
     if (event.runs.length === 0) return;
     const stored = await send('run', [{ scope: 'all', event }]);
     if (stored && quick?.use && play && (sprint === 'bonus' || sprint === 'both')) play.update(setSpentUses(play.state, play.limits, quick.use, spentUses(play.state, quick.use) + (quick.spend ?? 1)));
+  };
+
+  const askIdea = async (text: string) => {
+    const stored = await send('idea', [{ scope: 'all', event: { t: 'idea', round: state.round, pid: current.pid, text } }]);
+    // The way the DM names is taken then, unless another is chosen meanwhile
+    if (stored) setWays(({ thrown }) => ({ thrown }));
+    return stored;
   };
 
   const costText = (kind: SprintCost) => {
@@ -229,16 +274,23 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
     if (!mayStrike) return t.noAction;
     const attacks = chaseAttacks(state, turn, options, (weapon) => formatMessage(attackTexts.thrown, { weapon }));
     const ready = attacks.find((entry) => entry.usable);
-    if (ready) return formatMessage(t.attackReach, { attack: ready.option.name, name: nameOf(ready.targets[0].pid) });
-    const closest = attacks.filter((entry) => entry.targets.length > 0).sort((a, b) => a.targets[0].reached.missing - b.targets[0].reached.missing)[0];
-    return closest ? formatMessage(t.attackShort, { attack: closest.option.name, distance: feet(closest.targets[0].reached.missing) }) : t.attackNone;
+    if (ready) return formatMessage(t.attackReach, { attack: ready.option.name, name: nameOf(firstAim(ready.targets) ?? '') });
+    const grabs = grabDc === undefined ? null : chaseGrabs(state, turn);
+    const near = grabs?.usable ? firstAim(grabs.targets) : null;
+    if (near) return formatMessage(t.attackReach, { attack: grabTexts.hold, name: nameOf(near) });
+    const closest = attacks.filter((entry) => !entry.spent && entry.targets.length > 0).sort((a, b) => a.targets[0].reached.missing - b.targets[0].reached.missing)[0];
+    if (closest) return formatMessage(t.attackShort, { attack: closest.option.name, distance: feet(closest.targets[0].reached.missing) });
+    return attacks.length > 0 ? attackTexts.noneNow : t.attackNone;
   };
-  const quarry = turn.role === 'quarry';
   const side = quarry ? ('quarry' as const) : ('pursuer' as const);
   const leaveDetail = you ? (quarry ? (held ? t.giveUpHeld : t.giveUpQuarry) : t.giveUpPursuer) : formatMessage(t.giveUpOther[side], { name: current.name });
   const actionCards = (
     <>
       <ActionCard icon="swords" label={strikes > 0 && mayStrike ? t.attackAgain : t.attack} detail={attackDetail()} pressed={false} disabled={!mayStrike} onClick={() => { setLeaving(false); setAttacking(true); }} />
+      {throws && !held && <ActionCard icon="package" label={t.throw} detail={turn.acted ? t.noAction : t.throwDetail} pressed={!leaving && chosen === 'throw'} disabled={!possible.throw} onClick={() => pick('throw')} />}
+      {helpable.length > 0 && !held && (
+        <ActionCard icon="heart-handshake" label={t.help} detail={turn.acted ? t.noAction : helpable.length === 1 ? formatMessage(t.helpDetail, { name: nameOf(helpable[0]) }) : t.helpDetailMany} pressed={!leaving && chosen === 'help'} disabled={!possible.help} onClick={() => pick('help')} />
+      )}
       <ActionCard icon={quarry ? 'flag' : 'undo'} label={quarry ? t.giveUp : t.turnBack} detail={leaveDetail} pressed={leaving} disabled={false} onClick={() => setLeaving(true)} />
     </>
   );
@@ -246,7 +298,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
     <ConfirmBar
       cancel={t.keepRunning[side]}
       onClose={() => setLeaving(false)}
-      confirm={{ key: 'leave', text: formatMessage(t.giveUpAsk[side], { name: current.name }), label: t.giveUpYes[side], run: async () => void (await send(`giveup:${current.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: current.pid, on: true, run: true } }])) }}
+      confirm={{ key: 'leave', text: say(t.giveUpAsk[side], { name: current.pid }), label: t.giveUpYes[side], run: async () => void (await send(`giveup:${current.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: current.pid, on: true, run: true } }])) }}
     />
   );
 
@@ -267,7 +319,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
         {head}
         {results}
         <PursuitAttack
-          key={state.attacks.length + state.grabs.length}
+          key={choiceOf(state, turn)}
           dictionary={dictionary}
           lang={lang}
           state={state}
@@ -278,11 +330,14 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
           isDm={isDm}
           busy={working}
           onSend={async (events) => {
+            setStruck(true);
             const stored = await send('attack', events);
             if (stored) setAttacking(false);
+            else setStruck(false);
             return stored;
           }}
           onBack={() => setAttacking(false)}
+          say={say}
           action={button}
         />
       </section>
@@ -341,12 +396,25 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
     );
   }
 
+  const rolls = open.length > 0 || (sprint !== null && (dc !== null || (pushes && push)));
   const runLabel = () => {
     if (runs.length > 1) return formatMessage(sprint ? t.goGroup : t.goGroupWalk, { count: runs.length });
-    if (!sprint) return you ? t.goWalk : formatMessage(t.goWalkFor, { name: current.name });
+    if (!sprint) return you ? (open.length > 0 ? t.goWalkRoll : t.goWalk) : formatMessage(t.goWalkFor, { name: current.name });
     if (!you) return formatMessage(t.goSprintFor, { name: current.name });
-    return dc !== null || (pushes && push) ? t.goSprint : t.goSprintPlain;
+    return rolls ? t.goSprint : t.goSprintPlain;
   };
+  const helping = helpable.find((pid) => pid === helped) ?? helpable[0];
+  const act = () => {
+    if (chosen === 'throw') return button({ label: you ? t.throw : formatMessage(t.throwFor, { name: current.name }), icon: 'package', disabled: working, onClick: () => void send('obstruct', [{ scope: 'all', event: { t: 'obstruct', pid: current.pid } }]) });
+    if (chosen === 'help') return button({ label: formatMessage(t.helpGo, { name: nameOf(helping) }), icon: 'heart-handshake', disabled: working, onClick: () => void send('help', [{ scope: 'all', event: { t: 'act', pid: current.pid, action: 'help', target: helping } }]) });
+    return button({ label: runLabel(), icon: rolls ? 'dices' : 'footprints', disabled: working, onClick: () => void run() });
+  };
+  const wayLine = (hurdle: OpenHurdle) => {
+    const index = wayFor(hurdle);
+    const option = hurdle.ways[index];
+    return formatMessage(dictionary.chase.hurdle.line, { way: wayLabel(option, index === ideaWayOf(hurdle), dictionary), roll: wayDetail(option, bonusOf(current, option) - exhaustionPenalty(turn.exhaustion), dictionary) });
+  };
+  const runsNow = chosen === 'walk' || sprint !== null;
   // The grab a pursuer may try when its sprint ends beside the quarry
   const within = target !== null && turn.role === 'pursuer' && rules.sprintGrab && grabDc !== undefined && sprint !== null && target.feet - way - (pushes && push ? rules.pushFeet : 0) <= BESIDE_FEET;
   const grabbable = grabDc === undefined ? [] : turn.grabs.filter((pid) => (reachOn(state, current.pid, pid, { reach: BESIDE_FEET })?.missing ?? 1) === 0);
@@ -367,6 +435,28 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
           {button({ label: formatMessage(t.grabNow, { name: nameOf(pid) }), icon: 'handshake', disabled: working, onClick: () => void send('grab', [{ scope: 'all', event: grabEvent(state, current.pid, pid, grabDc ?? 0, 'hold', true) }]) })}
         </div>
       ))}
+      {open.map((hurdle, index) => (
+        <PursuitHurdle
+          key={hurdle.hurdle}
+          dictionary={dictionary}
+          lang={lang}
+          open={hurdle}
+          way={wayFor(hurdle)}
+          onWay={(next) => setWays({ ...ways, [hurdle.hurdle]: next })}
+          bonusOf={(option) => bonusOf(current, option) - exhaustionPenalty(turn.exhaustion)}
+          helper={helper && index === 0 ? nameOf(helper) : null}
+          you={you}
+          idea={hurdle.hurdle === 'scene' ? idea : null}
+          onIdea={you && hurdle.hurdle === 'scene' ? askIdea : undefined}
+          busy={working}
+        />
+      ))}
+      {canRun && idea?.answer === 'free' && (
+        <p role="status" className="flex items-start gap-2 text-sm text-fg-secondary">
+          <Icon name="check" className="mt-0.5 shrink-0 text-gold" />
+          {you ? dictionary.chase.hurdle.ideaFree : dictionary.chase.hurdle.ideaFreeOther}
+        </p>
+      )}
       {!turn.ran && (
         <div className="space-y-2">
           <h4 className="font-serif text-xs text-fg-secondary">{t.run}</h4>
@@ -385,6 +475,7 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
         <div className="space-y-2">
           {!turn.acted && !turn.ran && <h4 className="font-serif text-xs text-fg-secondary">{t.instead}</h4>}
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">{actionCards}</div>
+          {chosen === 'help' && !leaving && helpable.length > 1 && <SegmentedControl label={t.helpWhom} value={helping} options={helpable.map((pid) => ({ value: pid, label: nameOf(pid) }))} onChange={setHelped} />}
           {leaveBar}
         </div>
       )}
@@ -392,11 +483,22 @@ export default function PursuitTurn({ fight, current, acts, bar, extra, finish }
       {within && !leaving && (
         <p className="flex items-start gap-2 text-sm text-fg-secondary">
           <Icon name="handshake" className="mt-0.5 shrink-0 text-gold" />
-          {formatMessage(t.grabHint, { distance: feet(BESIDE_FEET), name: nameOf(target.pid), actor: current.name, dc: grabDc })}
+          {say(t.grabHint, { name: target.pid, actor: current.pid }, { distance: feet(BESIDE_FEET), dc: grabDc })}
         </p>
       )}
       {/* Not beside the open question whether to give up */}
-      {chosen !== null && chosen !== 'tear' && !leaving && button({ label: runLabel(), icon: sprint && (dc !== null || (pushes && push)) ? 'dices' : 'footprints', disabled: working, onClick: () => void run() })}
+      {chosen !== null && chosen !== 'tear' && !leaving && act()}
+      {runsNow && !leaving && open.length > 0 && barNote && 
+        createPortal(
+          <p className="flex items-start gap-2 text-sm text-fg">
+            <Icon name="dices" className="mt-0.5 shrink-0 text-gold" />
+            <span>
+              <strong className="font-semibold text-gold">{dictionary.chase.hurdle.bar}</strong>{' '}
+              {new Intl.ListFormat(lang, { type: 'conjunction' }).format(open.map((hurdle) => wayLine(hurdle)))}
+            </span>
+          </p>,
+          barNote,
+        )}
       {turn.ran && turn.acted && grabbable.length === 0 && !(mayStrike && strikes > 0) && waiting.length === 0 && (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm text-fg-secondary">{t.done}</p>

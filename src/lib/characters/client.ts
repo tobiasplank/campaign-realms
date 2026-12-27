@@ -27,6 +27,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { LIMITS, parseCharacterCard, parseCharacterSheet, parseCharacterStory } from '../rules/srd521/parse';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../rules/srd521/parse';
 import type { Identity } from '../crypto/identity';
+import { PORTRAIT_BUCKET } from './portrait';
 import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { reducePlayState } from '../play/detach';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
@@ -370,11 +371,6 @@ export async function releaseCharacter(characterId: string): Promise<void> {
 // own key; the bucket only ever holds ciphertext (plan section 6.6).
 // ---------------------------------------------------------------------------
 
-const PORTRAIT_BUCKET = 'character-avatars';
-/** Upper bound of a decrypted portrait before it is decoded */
-export const MAX_PORTRAIT_BYTES = 512 * 1024;
-export const MAX_PORTRAIT_EDGE = 1024;
-
 /**
  * With `campaignId` (DM roles) the file belongs to the campaign, so every
  * member can fetch it (quest pictures); otherwise to the uploader.
@@ -392,27 +388,6 @@ export async function uploadPortrait(webp: Blob, campaignId?: string): Promise<{
 
 export async function deletePortrait(path: string): Promise<void> {
   await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
-}
-
-/**
- * Downloads and decrypts a portrait; returns an object URL of a WebP blob,
- * or null when the file is missing, damaged or not a reasonable image.
- */
-export async function loadPortraitUrl(portrait: { path: string; key: string }): Promise<string | null> {
-  try {
-    const response = await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
-    if (!response.ok) return null;
-    const encrypted = new Uint8Array(await response.arrayBuffer());
-    if (encrypted.length > MAX_PORTRAIT_BYTES + 64) return null;
-    const bytes = await decryptPortrait(encrypted, base64ToBytes(portrait.key));
-    const blob = new Blob([bytes.slice().buffer], { type: 'image/webp' });
-    const bitmap = await createImageBitmap(blob);
-    const fits = bitmap.width <= MAX_PORTRAIT_EDGE && bitmap.height <= MAX_PORTRAIT_EDGE;
-    bitmap.close();
-    return fits ? URL.createObjectURL(blob) : null;
-  } catch {
-    return null;
-  }
 }
 
 /** Downloads, decrypts and re-encrypts a portrait under a new key (duplicates) */

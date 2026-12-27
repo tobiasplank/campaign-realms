@@ -32,7 +32,7 @@ import {
 } from '../../../lib/srd/schema';
 import { AMMUNITION_SLUGS, averageOfDice, ITEM_FORM_KINDS, ITEM_USE_KINDS,
   ITEM_LIGHT_FUELS, itemTakesWeaponBonus, spellFactsProblem, withItemBase, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
-import { fetchSrdEntry } from '../../../lib/srd/client';
+import { srdEntry } from '../../../lib/srd/entries';
 import { parseContentData } from '../../../lib/srd/schema';
 import { showToast } from '../../../lib/ui/toast';
 import { compareLabels } from '../../../lib/ui/collate';
@@ -248,9 +248,10 @@ function ItemBaseField({ form, onChange, dictionary, bases, lang }: ItemFieldsPr
       onChange({ kept: withItemBase(form, null, null, lang).kept });
       return;
     }
-    fetchSrdEntry('item', slug)
+    // The choice goes into an encrypted draft, so no address names it ([SEC-1])
+    srdEntry('item', slug)
       .then((entry) => {
-        const data = parseContentData('item', entry.data);
+        const data = entry && parseContentData('item', entry.data);
         if (!data) throw new Error('invalid base item data');
         const next = withItemBase(form, slug, data, lang);
         onChange({ itemKind: next.itemKind, weapon: next.weapon, armor: next.armor, weight: next.weight, kept: next.kept });

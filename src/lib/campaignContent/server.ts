@@ -11,7 +11,7 @@ import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
 import { loadPeople, UUID } from '../characters/server';
 import { toCampaignContentKind, toCampaignContentVisibility, type CampaignContentKind } from '../../types/database.types';
-import { rowToEnvelope, rowToGrant, type ContentGrant, type ContentRecord, type ContentRevisionRecord } from './wire';
+import { CONTENT_TAKEN, rowToEnvelope, rowToGrant, type ContentGrant, type ContentRecord, type ContentRevisionRecord } from './wire';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
@@ -57,6 +57,10 @@ const DETAILS: Record<string, [key: string, status: number]> = {
   // Passing documents on (plan 07, phase 3)
   handover_conflict: ['documentMoved', 409],
   document_shared: ['documentShared', 403],
+  // Fog on maps (plan 20261225_plan_map_fog.md); no conflicts, trying again changes nothing
+  map_visible: ['mapVisible', 400],
+  map_fog: ['mapFog', 400],
+  map_group_gone: ['mapGroupGone', 400],
 };
 
 export function contentWriteError(error: { code?: string | null; message?: string | null; details?: string | null }, locale: Locale): Response {
@@ -64,10 +68,18 @@ export function contentWriteError(error: { code?: string | null; message?: strin
   if (limit) return limit;
   const known = error.details ? DETAILS[error.details] : undefined;
   if (known) return contentError(known[0], known[1], locale);
-  if (error.code === '40001' || error.code === '23505') return contentError('revisionConflict', 409, locale);
+  // A document on the table of a trade (plan 07); no conflict, trying again changes nothing
+  if (error.details === 'paper_on_table') return json({ success: false, error: translate(locale, 'documents.trade.errors.onTable') }, 403);
+  // The code tells a taken id from the other conflicts (fight reports, src/lib/encounters/reports.ts)
+  if (error.code === '23505') return json({ success: false, error: translate(locale, 'campaignContent.errors.revisionConflict'), code: CONTENT_TAKEN }, 409);
+  if (error.code === '40001') return contentError('revisionConflict', 409, locale);
   // Two writes that waited for each other: nothing was stored, the same request works a moment later
   if (error.code === '40P01') return contentError('busy', 409, locale);
-  if (error.code === '42501') return contentError('forbidden', 403, locale);
+  if (error.code === '42501') {
+    // Read as a plain refusal, but it may also be a grant the database lacks
+    logApiError('campaign-content', 'Refused by the database', error);
+    return contentError('forbidden', 403, locale);
+  }
   if (['23514', '23503', '22023', '22P02'].includes(error.code ?? '')) return contentError('invalidRequest', 400, locale);
   logApiError('campaign-content', 'Write failed', error);
   return contentError('saveFailed', 500, locale);

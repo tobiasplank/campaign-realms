@@ -1,7 +1,8 @@
 /**
  * Encyclopedia originals (phase E): the live text of an SRD or campaign
  * entry an encyclopedia entry is based on, and the DM's choice of it. The
- * description is loaded when shown, never copied into the entry; stat
+ * description is loaded when shown, never copied into the entry, and no
+ * address names it (lib/srd/entries.ts, [SEC-1]); stat
  * blocks are left out on purpose. SRD texts carry their CC-BY-4.0 notice.
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -16,14 +17,16 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { loadCampaignLibrary, type CampaignLibrary } from '../../lib/campaignContent/library';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
-import { localize, type LocalizedText } from '../../lib/srd/content';
+import { localize, parseContentRef, type LocalizedText } from '../../lib/srd/content';
 import { formatMessage } from '../../lib/ui/format';
 import { WIKI_SOURCE_MODES, type WikiOriginRef, type WikiSourceMode } from '../../lib/wiki/entry';
 export { takeOverText } from '../../lib/wiki/origin';
 import type { CodexLabels } from './shared';
 import { getTranslations, type Locale } from '../../i18n';
 import SrdNotice from '../content/SrdNotice';
-import { fetchSrdEntry, fetchSrdNames } from '../../lib/srd/client';
+import '../../i18n/parts/base';
+import { fetchSrdNames } from '../../lib/srd/client';
+import { srdEntry } from '../../lib/srd/entries';
 
 type Labels = CodexLabels['encyclopedia'];
 
@@ -59,25 +62,13 @@ function libraryOf(context: OriginContext): Promise<CampaignLibrary> {
   return pending;
 }
 
-const srdTexts = new Map<string, Promise<OriginText>>();
-
 /** The name and description of an original; null when the reader can't open it */
 export async function loadOrigin(ref: string, context: OriginContext): Promise<OriginText | null> {
   const text = (value: LocalizedText) => localize(value, context.lang, ['en']);
   if (ref.startsWith('srd:')) {
-    const [, kind, slug] = ref.split(':');
-    let pending = srdTexts.get(`${context.lang}:${ref}`);
-    if (!pending) {
-      pending = fetchSrdEntry(kind ?? '', slug ?? '').then((entry) => ({
-        name: text(entry.name),
-        description: text(entry.description),
-        source: 'srd' as const,
-        modified: entry.modified === true,
-      }));
-      pending.catch(() => srdTexts.delete(`${context.lang}:${ref}`));
-      srdTexts.set(`${context.lang}:${ref}`, pending);
-    }
-    return pending;
+    const parsed = parseContentRef(ref);
+    const entry = parsed?.source === 'srd' ? await srdEntry(parsed.kind, parsed.slug) : null;
+    return entry && { name: text(entry.name), description: text(entry.description), source: 'srd', modified: entry.modified === true };
   }
   const id = ref.slice('campaign:'.length);
   const library = await libraryOf(context);
@@ -87,6 +78,7 @@ export async function loadOrigin(ref: string, context: OriginContext): Promise<O
 
 export function useOrigin(ref: string | undefined, context: OriginContext | null) {
   const [state, setState] = useState<{ ref: string; text: OriginText | null; failed: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!ref || !context) return;
     let active = true;
@@ -99,16 +91,32 @@ export function useOrigin(ref: string | undefined, context: OriginContext | null
     return () => {
       active = false;
     };
-  }, [ref, context]);
-  return state && state.ref === ref ? state : null;
+  }, [ref, context, attempt]);
+  const retry = () => {
+    setState(null);
+    setAttempt((count) => count + 1);
+  };
+  return { state: state && state.ref === ref ? state : null, retry };
+}
+
+/** The original did not load: says so and offers to try again */
+function OriginFailed({ lang, onRetry, t }: { lang: Locale; onRetry: () => void; t: Labels }) {
+  return (
+    <div className="space-y-2">
+      <Alert tone="warning">{t.failed}</Alert>
+      <Button type="button" size="sm" variant="secondary" icon="rotate-ccw" onClick={onRetry}>
+        {getTranslations(lang).srdEntry.retry}
+      </Button>
+    </div>
+  );
 }
 
 /** The original's text with its notice, as part of the entry */
 export function WikiOriginBlock({ source, context, t }: { source: WikiOriginRef; context: OriginContext | null; t: Labels }) {
-  const state = useOrigin(source.ref, context);
+  const { state, retry } = useOrigin(source.ref, context);
   const [open, setOpen] = useState(false);
   if (!state) return <p className="text-sm text-fg-muted">{t.loading}</p>;
-  if (state.failed) return <Alert tone="warning">{t.failed}</Alert>;
+  if (state.failed) return context && <OriginFailed lang={context.lang} onRetry={retry} t={t} />;
   if (!state.text) return <p className="text-sm text-fg-muted">{t.hidden}</p>;
   const notice =
     state.text.source === 'srd' && context ? (
@@ -169,7 +177,7 @@ export function WikiOriginEditor(props: {
   const [options, setOptions] = useState<OriginOption[] | null>(null);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
-  const current = useOrigin(props.value?.ref, context);
+  const { state: current, retry } = useOrigin(props.value?.ref, context);
 
   useEffect(() => {
     let active = true;
@@ -213,9 +221,10 @@ export function WikiOriginEditor(props: {
         <div className="space-y-3">
           <p className="flex flex-wrap items-center gap-2 text-sm text-fg">
             <Icon name="book-open" className="text-fg-muted" />
-            {current?.text?.name ?? t.loading}
+            {current?.failed ? null : current ? (current.text?.name ?? t.hidden) : t.loading}
             <span className="text-2xs text-fg-muted">{props.value.ref.startsWith('srd:') ? t.kinds[props.value.ref.split(':')[1] as OriginOption['kind']] : t.kinds.campaign}</span>
           </p>
+          {current?.failed && <OriginFailed lang={context.lang} onRetry={retry} t={t} />}
           <SelectField<WikiSourceMode>
             label={t.mode}
             value={props.value.mode}

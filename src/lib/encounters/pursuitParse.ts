@@ -7,6 +7,7 @@
 import { isObject } from '../validate';
 import { isD20s, isExtraCost, isInt, isPid, only, parseTargets, type Unknown } from './eventParts';
 import { COMBATANTS_MAX, ROLL_MODES, type AttackMode, type MoveEvent } from './eventTypes';
+import { isTableDie, parsePast, TABLE_DIE_TEXT } from './complicationEvents';
 import { isDistance, PURSUIT_MOVES, PURSUIT_QUARRIES, type PursuitMove } from './pursuit';
 import {
   END_FATES,
@@ -34,6 +35,7 @@ import {
   type SlipEntry,
   type SlipEvent,
   type SlippedEvent,
+  type TableDieEvent,
 } from './pursuitEvents';
 import { parseRoundRules } from './pursuitRules';
 
@@ -94,13 +96,14 @@ function parseCheck(value: unknown): RunEntry['push'] | null {
 }
 
 function parseRunEntry(value: unknown): RunEntry | null {
-  if (!isObject(value) || !only(value, ['pid', 'feet', 'sprint', 'push', 'con']) || !isPid(value.pid) || !isInt(value.feet, 0, 900)) return null;
+  if (!isObject(value) || !only(value, ['pid', 'feet', 'sprint', 'push', 'con', 'past']) || !isPid(value.pid) || !isInt(value.feet, 0, 900)) return null;
   const sprint = SPRINT_COSTS.find((item) => item === value.sprint);
   const push = parseCheck(value.push);
   const con = parseCheck(value.con);
+  const past = value.past === undefined ? undefined : parsePast(value.past);
   // Only a sprint can be pushed or ask for a save
-  if (push === null || con === null || (value.sprint !== undefined && !sprint) || ((push || con) && !sprint)) return null;
-  return { pid: value.pid, feet: value.feet, ...(sprint ? { sprint } : {}), ...(push ? { push } : {}), ...(con ? { con } : {}) };
+  if (push === null || con === null || past === null || (value.sprint !== undefined && !sprint) || ((push || con) && !sprint)) return null;
+  return { pid: value.pid, feet: value.feet, ...(sprint ? { sprint } : {}), ...(push ? { push } : {}), ...(con ? { con } : {}), ...(past ? { past } : {}) };
 }
 
 export function parseRun(value: Unknown): RunEvent | null {
@@ -179,7 +182,14 @@ export function parsePlanned(value: Unknown): ({ t: 'planned' } & PlannedPursuit
 
 const isRound = (value: unknown): value is number => isInt(value, 1, 10_000);
 
-export const parseRoundEnd = (value: Unknown): RoundEndEvent | null => (only(value, ['t', 'round']) && isRound(value.round) ? { t: 'roundend', round: value.round } : null);
+export function parseRoundEnd(value: Unknown): RoundEndEvent | null {
+  if (!only(value, ['t', 'round', 'die', 'hidden']) || !isRound(value.round)) return null;
+  if (value.hidden !== undefined) return value.hidden === true && value.die === undefined ? { t: 'roundend', round: value.round, hidden: true } : null;
+  if (value.die === undefined) return { t: 'roundend', round: value.round };
+  return isTableDie(value.die) ? { t: 'roundend', round: value.round, die: value.die } : null;
+}
+
+export const parseTableDie = (value: Unknown): TableDieEvent | null => (only(value, ['t', 'round', 'die']) && isRound(value.round) && typeof value.die === 'string' && TABLE_DIE_TEXT.test(value.die) && isTableDie(Number(value.die)) ? { t: 'tabledie', round: value.round, die: value.die } : null);
 
 function parseSightEntry(value: unknown): SightEntry | null {
   if (!isObject(value) || !only(value, ['pid', 'mode', 'reason']) || !isPid(value.pid)) return null;

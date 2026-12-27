@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "character-wizard": "patch", "encounters": "patch", "srd-content": "patch", "dashboard": "patch", "players": "patch", "design-system": "patch" },
+  "summary": "Show painted portraits, classes and creature types from the picture packs, and keep wizards and previews tidy where they have little room"
+}

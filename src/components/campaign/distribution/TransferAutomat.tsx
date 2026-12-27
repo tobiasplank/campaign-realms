@@ -21,7 +21,8 @@ interface TransferAutomatProps {
   campaignId: string;
 }
 
-const LIVE_TABLES = ['campaign_inventory_entries'] as const;
+/** Keys too: what waited for one can be decided once it arrives */
+const LIVE_TABLES = ['campaign_inventory_entries', 'campaign_keys'] as const;
 const GIFT_TABLES = ['character_approvals'] as const;
 
 export default function TransferAutomat({ lang, userId, campaignId }: TransferAutomatProps) {
@@ -29,7 +30,10 @@ export default function TransferAutomat({ lang, userId, campaignId }: TransferAu
   useDmAutomat(userId, campaignId, LIVE_TABLES, (keys, identity) =>
     processTransferChecks(campaignId, keys, identity)
       .then((result) => {
-        if (result.declined > 0) showToast(formatMessage(t.autoDeclined, { count: result.declined }), 'warning');
+        const others = result.declined - result.papers - result.sides;
+        if (result.papers > 0) showToast(formatMessage(t.autoDeclinedPapers, { count: result.papers }), 'warning');
+        if (result.sides > 0) showToast(formatMessage(t.autoDeclinedSides, { count: result.sides }), 'warning');
+        if (others > 0) showToast(formatMessage(t.autoDeclined, { count: others }), 'warning');
       })
       .catch((err: unknown) => console.error('[inventory] Checking transfers failed:', err)),
   );

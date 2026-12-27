@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "content": "patch" },
+  "summary": "Tell Dungeon Masters when the report of a finished fight can't be stored, and take no conflict for a stored report"
+}

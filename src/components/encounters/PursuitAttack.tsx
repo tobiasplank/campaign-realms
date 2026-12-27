@@ -11,25 +11,27 @@ import type { Locale } from '../../i18n';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import '../../i18n/parts/encounters';
+import '../../i18n/parts/vocabulary';
 import { actionEvents } from '../../lib/encounters/actions';
-import { chaseAttacks, reachOn, rivals, wayOf, type ChaseAttack, type ChaseTurn, type Reached } from '../../lib/encounters/chaseTurn';
+import { aimOf, chaseAttacks, chaseGrabs, chosenOf, firstAim, inReach, wayOf, type ChaseAttack, type ChaseTarget, type ChaseTurn } from '../../lib/encounters/chaseTurn';
 import type { OutgoingEvent } from '../../lib/encounters/client';
 import { ATTACK_NAME_MAX, type AttackMode, type AttackOption, type GrabWay } from '../../lib/encounters/events';
 import { grabEvent } from '../../lib/encounters/grabbing';
 import { BESIDE_FEET } from '../../lib/encounters/pursuitTrack';
-import type { Combatant, EncounterState } from '../../lib/encounters/state';
+import type { EncounterState } from '../../lib/encounters/state';
+import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
-import { formatMeasure } from '../../lib/ui/units';
+import { formatMeasure, unbroken } from '../../lib/ui/units';
 import { clip } from '../../lib/validate';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Icon from '../base/Icon';
+import Icon, { type IconName } from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
 import { ActionCard } from './ActionCards';
 import { actionTexts, iconOf } from './actionTexts';
 import CombatantAvatar from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/fight.css';
-import '../../styles/chase.css';
 
 interface PursuitAttackProps {
   dictionary: TranslationDictionary;
@@ -44,58 +46,56 @@ interface PursuitAttackProps {
   busy: boolean;
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
   onBack: () => void;
+  say: Say;
   /** Shows the button that acts: in the panel, and in the bar on phones */
   action: (props: { label: string; icon: 'swords' | 'handshake' | 'swap'; disabled: boolean; onClick: () => void }) => ReactNode;
 }
 
 type Shove = Exclude<GrabWay, 'hold'>;
+type Strike = Pick<ChaseAttack, 'key' | 'targets' | 'usable'>;
 
-/** Limited uses of a stat block's attack that are left */
-const spentUse = (item: Combatant, name: string) => item.resources.some((resource) => resource.name === name && resource.spent >= resource.max);
+const GRABS = ['hold', 'shove'] as const;
 
-export default function PursuitAttack({ dictionary, lang, state, turn, options, grab, portraits, isDm, busy, onSend, onBack, action }: PursuitAttackProps) {
+export default function PursuitAttack({ dictionary, lang, state, turn, options, grab, portraits, isDm, busy, onSend, onBack, say, action }: PursuitAttackProps) {
   const t = dictionary.chase.attack;
   const g = dictionary.chase.grab;
   const play = dictionary.characters.play;
   const { item } = turn;
   const { summary } = actionTexts(dictionary);
-  const feet = (value: number) => formatMeasure(value, 'foot', lang);
+  const feet = (value: number) => unbroken(formatMeasure(value, 'foot', lang));
   const attacks = chaseAttacks(state, turn, options, (weapon) => clip(formatMessage(t.thrown, { weapon }), ATTACK_NAME_MAX));
-  const beside = rivals(state, turn)
-    .flatMap((pid) => {
-      const reached = reachOn(state, item.pid, pid, { reach: BESIDE_FEET });
-      return reached ? [{ pid, reached }] : [];
-    })
-    .sort((a, b) => a.reached.feet - b.reached.feet);
-  const grabs = grab !== undefined && beside.some(({ reached }) => reached.missing === 0);
-  const firstUsable = attacks.findIndex((attack) => attack.usable && !spentUse(item, attack.base));
+  const grabs = grab === undefined ? null : chaseGrabs(state, turn);
+  const strikes: Strike[] = [...attacks, ...(grabs ? GRABS.map((key) => ({ key, targets: grabs.targets, usable: grabs.usable })) : [])];
 
-  const [picked, setPicked] = useState<number | 'hold' | 'shove' | null>(null);
-  const [aimed, setAimed] = useState<string | null>(null);
+  // The choice belongs to the attack and the target themselves: others move while someone chooses, and nothing may take their place unasked
+  const [picked, setPicked] = useState<string | null>(() => strikes.find((strike) => strike.usable)?.key ?? null);
+  const [aimed, setAimed] = useState<string | null>(() => firstAim(strikes.find((strike) => strike.usable)?.targets ?? []));
   const [wanted, setWanted] = useState<AttackMode | null>(null);
   const [way, setWay] = useState<Shove>('prone');
 
-  const choice = picked ?? (firstUsable >= 0 ? firstUsable : grabs ? 'hold' : null);
-  const attack: ChaseAttack | null = typeof choice === 'number' ? (attacks[choice] ?? null) : null;
-  const targets = attack?.targets ?? (choice === null ? [] : beside);
-  const target = targets.find((entry) => entry.pid === aimed && entry.reached.missing === 0) ?? targets.find((entry) => entry.reached.missing === 0) ?? null;
+  const strike = chosenOf(strikes, picked);
+  const choice = strike?.key ?? null;
+  const attack: ChaseAttack | null = attacks.find((entry) => entry.key === choice) ?? null;
+  const targets = strike?.targets ?? [];
+  const target = aimOf(targets, aimed);
   const mode = wanted ?? (target && (target.reached.far || target.reached.close) ? 'disadvantage' : 'normal');
-  const choose = (next: number | 'hold' | 'shove') => {
+  const choose = (next: string) => {
     setPicked(next);
+    setAimed(firstAim(strikes.find((entry) => entry.key === next)?.targets ?? [], aimed));
     setWanted(null);
   };
 
-  const distanceText = ({ option, usable }: ChaseAttack): string | null => {
+  const distanceText = ({ option }: ChaseAttack): string | null => {
     if (option.range && option.ranged) return option.range[1] > option.range[0] ? formatMessage(t.range, { near: feet(option.range[0]), far: feet(option.range[1]) }) : formatMessage(t.rangePlain, { near: feet(option.range[0]) });
-    if (option.reach !== undefined) return formatMessage(usable ? t.reach : t.reachNone, { distance: feet(option.reach) });
+    if (option.reach !== undefined) return formatMessage(t.reach, { distance: feet(option.reach) });
     return null;
   };
-  const noteOf = ({ missing, far, close }: Reached) => (missing > 0 ? formatMessage(t.missing, { distance: feet(missing) }) : far ? t.far : close ? t.close : t.inReach);
+  const noteOf = ({ reached: { missing, far, close }, waits }: ChaseTarget) => (waits ? t.waits : missing > 0 ? formatMessage(t.missing, { distance: feet(missing) }) : far ? t.far : close ? t.close : t.inReach);
 
   const act = async () => {
     if (!target) return;
     if (!attack) {
-      if (grab !== undefined && typeof choice === 'string') await onSend([{ scope: 'all', event: grabEvent(state, item.pid, target.pid, grab, choice === 'hold' ? 'hold' : way) }]);
+      if (grab !== undefined && choice !== null) await onSend([{ scope: 'all', event: grabEvent(state, item.pid, target.pid, grab, choice === 'hold' ? 'hold' : way) }]);
       return;
     }
     const events = actionEvents(item.pid, attack.option, [target.pid], mode, undefined, undefined, undefined, true);
@@ -105,56 +105,71 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
   };
   const walk = turn.ran ? 0 : wayOf(turn, null);
 
+  /** Why nobody can be attacked; null when somebody can */
+  const shortOf = (entries: readonly ChaseTarget[]): string | null => {
+    if (entries.length === 0) return t.nobody;
+    if (entries.some(inReach)) return null;
+    const missing = Math.min(...entries.map(({ reached }) => reached.missing));
+    return missing > 0 ? formatMessage(t.tooFar, { distance: feet(missing) }) : t.waits;
+  };
+  const grabReason = !grabs || grabs.usable ? null : grabs.barred === null ? shortOf(grabs.targets) : grabs.barred === 'other' ? t.barred : dictionary.vocabulary.conditions[grabs.barred];
+  // What can be chosen stands first; the rest stays visible in grey, each with its reason, below target and button so nobody scrolls past it
+  const all: { key: string; icon: IconName; label: string; detail: string; reason: string | null }[] = [
+    ...attacks.map((entry) => ({ key: entry.key, icon: iconOf(entry.option), label: entry.option.name, detail: [summary(entry.option, false), distanceText(entry)].filter(Boolean).join(', '), reason: entry.spent ? dictionary.encounters.attack.spentUse : shortOf(entry.targets) })),
+    ...(grab === undefined
+      ? []
+      : [
+          { key: 'hold', icon: 'handshake' as const, label: g.hold, detail: formatMessage(g.holdDetail, { dc: grab }), reason: grabReason },
+          { key: 'shove', icon: 'swap' as const, label: g.shove, detail: formatMessage(g.shoveDetail, { distance: feet(BESIDE_FEET), dc: grab }), reason: grabReason },
+        ]),
+  ];
+  const possible = all.filter(({ reason }) => reason === null);
+  const impossible = all.filter(({ reason }) => reason !== null);
+  const cardOf = ({ key, icon, label, detail, reason }: (typeof all)[number]) => (
+    <ActionCard key={key} icon={icon} label={label} detail={reason === null ? detail : null} pressed={choice === key} disabled={reason !== null} reason={reason ?? undefined} onClick={() => choose(key)} />
+  );
+  const cards = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2';
+
   return (
     <>
-      <div className="space-y-2">
+      {/* Tab passes the grey cards, so the group says what can't be done and why */}
+      <div className="space-y-2" role="group" aria-labelledby="pursuit-attack-title" aria-describedby={impossible.length > 0 ? 'pursuit-attack-off-list' : undefined}>
+        {impossible.length > 0 && (
+          <span id="pursuit-attack-off-list" hidden>
+            {formatMessage(t.offList, { list: new Intl.ListFormat(lang, { type: 'conjunction' }).format(impossible.map(({ label, reason }) => formatMessage(t.offItem, { attack: label, reason: reason ?? '' }))) })}
+          </span>
+        )}
         <Button size="sm" variant="ghost" icon="arrow-left" onClick={onBack}>
           {t.back}
         </Button>
-        <h4 className="font-serif text-xs text-fg-secondary">{turn.heldBy.length > 0 || turn.ran ? t.titleHeld : t.title}</h4>
+        <h4 id="pursuit-attack-title" className="font-serif text-xs text-fg-secondary">{turn.heldBy.length > 0 || turn.ran ? t.titleHeld : t.title}</h4>
         {attacks.length === 0 && grab === undefined ? (
           <p className="text-sm text-fg-secondary">{t.none}</p>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
-            {attacks.map((entry, index) => {
-              const spent = spentUse(item, entry.base);
-              return (
-                <ActionCard
-                  key={index}
-                  icon={iconOf(entry.option)}
-                  label={entry.option.name}
-                  detail={spent ? dictionary.encounters.attack.spentUse : [entry.usable ? summary(entry.option, false) : null, distanceText(entry)].filter(Boolean).join(', ')}
-                  pressed={choice === index}
-                  disabled={!entry.usable || spent}
-                  onClick={() => choose(index)}
-                />
-              );
-            })}
-            {grab !== undefined && (
-              <>
-                <ActionCard icon="handshake" label={g.hold} detail={formatMessage(g.holdDetail, { dc: grab })} pressed={choice === 'hold'} disabled={!grabs} onClick={() => choose('hold')} />
-                <ActionCard icon="swap" label={g.shove} detail={formatMessage(g.shoveDetail, { distance: feet(BESIDE_FEET), dc: grab })} pressed={choice === 'shove'} disabled={!grabs} onClick={() => choose('shove')} />
-              </>
-            )}
-          </div>
+          <>
+            {possible.length > 0 ? <div className={cards}>{possible.map(cardOf)}</div> : <p className="text-sm text-fg-secondary">{t.noneNow}</p>}
+            {picked !== null && !strike && possible.length > 0 && <Alert tone="warning">{t.pickAgain}</Alert>}
+          </>
         )}
       </div>
       {targets.length > 0 && (
         <div className="space-y-2">
           <h4 className="font-serif text-xs text-fg-secondary">{t.target}</h4>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2" role="group" aria-label={t.target}>
-            {targets.map(({ pid, reached }) => {
-              const who = state.combatants.find((entry) => entry.pid === pid);
+            {targets.map((entry) => {
+              const { pid, reached } = entry;
+              const free = inReach(entry);
+              const who = state.combatants.find((item) => item.pid === pid);
               const chosen = target?.pid === pid;
               return (
                 who && (
-                  <button key={pid} type="button" className="realm-chase-target" aria-pressed={chosen} disabled={reached.missing > 0} onClick={() => { setAimed(pid); setWanted(null); }}>
+                  <button key={pid} type="button" className="realm-chase-target" aria-pressed={chosen} disabled={!free} onClick={() => { setAimed(pid); setWanted(null); }}>
                     <span className="realm-chase-target__face">
                       <CombatantAvatar combatant={who} portraits={portraits} size="sm" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold">{who.name}</span>
-                      <span className={`block text-2xs ${reached.missing > 0 ? 'text-warning' : 'text-fg-secondary'}`}>{`${formatMessage(t.away, { distance: feet(reached.feet) })} · ${noteOf(reached)}`}</span>
+                      <span className={`block text-2xs ${!free ? 'text-warning' : 'text-fg-secondary'}`}>{`${formatMessage(t.away, { distance: feet(reached.feet) })} · ${noteOf(entry)}`}</span>
                     </span>
                     {chosen && <Icon name="check" className="text-accent" />}
                   </button>
@@ -162,6 +177,7 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
               );
             })}
           </div>
+          {!target && <Alert tone="warning">{t.aimAgain}</Alert>}
         </div>
       )}
       {attack && target && (
@@ -187,19 +203,27 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
           onChange={setWay}
         />
       )}
-      {typeof choice === 'string' && <p className="text-xs text-fg-muted">{g.sizeHint}</p>}
+      {(choice === 'hold' || choice === 'shove') && <p className="text-xs text-fg-muted">{g.sizeHint}</p>}
       {walk > 0 && turn.heldBy.length === 0 && (
         <p className="flex items-start gap-2 text-sm text-fg-secondary">
           <Icon name="info" className="mt-0.5 shrink-0 text-gold" />
-          {formatMessage(t.afterwards, { name: item.name, distance: feet(walk) })}
+          {say(t.afterwards, { name: item.pid }, { distance: feet(walk) })}
         </p>
       )}
       {action({
         label: choice === 'hold' ? g.hold : choice === 'shove' ? g.shove : isDm ? formatMessage(t.goFor, { name: item.name }) : t.go,
         icon: choice === 'hold' ? 'handshake' : choice === 'shove' ? 'swap' : 'swords',
-        disabled: busy || !target || (attack !== null && spentUse(item, attack.base)),
+        disabled: busy || !target,
         onClick: () => void act(),
       })}
+      {impossible.length > 0 && (
+        <section className="space-y-2 pt-2" aria-labelledby="pursuit-attack-off">
+          <h4 id="pursuit-attack-off" className="font-serif text-xs text-fg-secondary">
+            {t.notNow}
+          </h4>
+          <div className={cards}>{impossible.map(cardOf)}</div>
+        </section>
+      )}
     </>
   );
 }

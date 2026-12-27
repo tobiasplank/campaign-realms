@@ -21,13 +21,15 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { fetchCampaignRecords } from '../../lib/characters/client';
 import { openGrantedSection } from '../../lib/characters/sharing';
 import type { Identity } from '../../lib/crypto/identity';
-import { deleteEncounter, encounterErrorText, handOverResult, loadBookings, loadEndedEncounter, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
+import { deleteEncounter, encounterErrorText, encounterErrorTone, handOverResult, loadBookings, loadEndedEncounter, readsWhole, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
 import { loadCharacterSheets } from '../../lib/encounters/initiative';
+import { EMPTY_FORM, handedOver, readAgain, stillSeen, type HandOverForm } from '../../lib/encounters/handOverForm';
+import { FightTooLongError } from '../../lib/encounters/handedPacking';
 import { changedFields, fightResult, resultRequest, type FightResult, type ResultField, type ResultValues } from '../../lib/encounters/result';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS } from '../../lib/play/conditions';
 import { envelopeFor } from '../../lib/play/requests';
-import { PLAY_LIMITS, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { PLAY_LIMITS, playLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import { formatMessage } from '../../lib/ui/format';
@@ -41,7 +43,7 @@ const BOOKING_TABLES = ['campaign_encounter_bookings'] as const;
 /** A character's values, or only its name when they can't be read here */
 interface Person {
   name: string;
-  values: { state: CharacterPlayState; limits: PlayLimits; key: { key: Uint8Array; keyVersion: number }; result: FightResult } | null;
+  values: { key: { key: Uint8Array; keyVersion: number }; result: FightResult } | null;
 }
 
 interface DeleteFightDialogProps {
@@ -54,6 +56,8 @@ interface DeleteFightDialogProps {
   portraits: ReadonlyMap<string, CharacterPicture>;
   fight: PastFight;
   title: string;
+  /** Only hands the values over; the fight stays */
+  handover?: true;
   onClose: () => void;
   onDeleted: () => void;
 }
@@ -73,23 +77,26 @@ async function loadPeople({ campaignId, keys, identity, sources, fight }: Pick<D
     ]);
     const name = card?.ok ? card.value.name : (fighter?.name ?? '');
     const derived = sheets.get(record.id);
-    if (!fighter || !derived || !play?.ok) {
+    // Values from a part of the fight would be wrong ones
+    if (!fighter || !derived || !play?.ok || !readsWhole(ended)) {
       people.set(record.id, { name, values: null });
       continue;
     }
     const limits = playLimits(derived.sheet, derived.content);
-    people.set(record.id, { name, values: { state: play.value, limits, key: play.handle, result: fightResult(play.value, limits, fight.id, ended.events, ended.authority, record.id) } });
+    people.set(record.id, { name, values: { key: play.handle, result: fightResult(play.value, limits, fight.id, ended.events, ended.authority, record.id) } });
   }
   return people;
 }
 
 export default function DeleteFightDialog(props: DeleteFightDialogProps) {
-  const { dictionary, lang, campaignId, portraits, fight, title, onClose, onDeleted } = props;
+  const { dictionary, lang, campaignId, portraits, fight, title, handover, onClose, onDeleted } = props;
   const t = dictionary.encounters.manage;
   const [bookings, setBookings] = useState<FightBookings | null>(null);
-  const [people, setPeople] = useState<ReadonlyMap<string, Person> | null>(null);
+  const [form, setForm] = useState<HandOverForm<Person>>(EMPTY_FORM);
+  const { people, changed, renewed } = form;
   const [failed, setFailed] = useState(false);
-  const [changed, setChanged] = useState<ReadonlyMap<string, ResultValues>>(new Map());
+  /** Changed too often in this fight for one request; their own device still takes it over */
+  const [tooLong, setTooLong] = useState<ReadonlySet<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,7 +123,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
     if (!wanted) return;
     let active = true;
     loadPeople(props, wanted.split(' '))
-      .then((result) => active && setPeople(result))
+      .then((result) => active && setForm((before) => readAgain(before, result)))
       .catch((err: unknown) => {
         console.error('[encounters] Reading the values after the fight failed:', err);
         if (active) setFailed(true);
@@ -137,15 +144,31 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
   const take = async (ids: readonly string[]) => {
     if (!bookings) return;
     setBusy(true);
+    // The sheet goes on while the dialog is open (a trap, a rest, the next fight): what the DM role saw has to be what is there
+    const fresh = await loadPeople(props, listed).catch((err: unknown) => {
+      console.error('[encounters] Reading the values again failed:', err);
+      return null;
+    });
+    if (!fresh) {
+      showToast(t.readFailed, 'danger');
+      setBusy(false);
+      return;
+    }
+    setForm((before) => readAgain(before, fresh));
     for (const id of ids) {
-      const values = people?.get(id)?.values;
-      if (!values) continue;
+      const values = fresh.get(id)?.values;
+      if (!values || !stillSeen(form, fresh, id)) continue;
       try {
-        const body = resultRequest(values.state, values.limits, fight.id, bookings.lastSeq, changed.get(id) ?? values.result.after, Date.now());
+        const body = resultRequest(values.result, fight.id, bookings.lastSeq, changed.get(id) ?? values.result.after, Date.now());
         await handOverResult(campaignId, fight.id, id, await envelopeFor(values.key.key, id, values.key.keyVersion, body));
+        setForm((before) => handedOver(before, id));
       } catch (err) {
+        if (err instanceof FightTooLongError) {
+          setTooLong((before) => new Set(before).add(id));
+          continue;
+        }
         console.error('[encounters] Handing over the values failed:', err);
-        showToast(encounterErrorText(err, formatMessage(t.takeFailed, { name: nameOf(id) })), 'danger');
+        showToast(encounterErrorText(err, formatMessage(t.takeFailed, { name: nameOf(id) })), encounterErrorTone(err));
       }
     }
     setEditing(null);
@@ -167,7 +190,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
       load();
     } catch (err) {
       console.error('[encounters] Deleting the fight failed:', err);
-      showToast(encounterErrorText(err, t.deleteFailed), 'danger');
+      showToast(encounterErrorText(err, t.deleteFailed), encounterErrorTone(err));
     } finally {
       setBusy(false);
     }
@@ -199,31 +222,31 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
     );
   }
 
-  const readable = missing.filter((id) => people?.get(id)?.values);
+  const readable = missing.filter((id) => people?.get(id)?.values && !tooLong.has(id));
   return (
     <Dialog
       open
       key="first"
-      icon="trash"
-      title={formatMessage(t.deleteTitle, { title })}
+      icon={handover ? 'heart' : 'trash'}
+      title={handover ? formatMessage(t.handover.title, { title }) : formatMessage(t.deleteTitle, { title })}
       onClose={onClose}
       closeLabel={dictionary.ui.close}
       footer={
         <>
-          {ready && (missing.length > 0 || !bookings.tracked) && (
+          {!handover && ready && (missing.length > 0 || !bookings.tracked) && (
             <Button variant="ghost" size="sm" className="mr-auto" disabled={busy} onClick={() => setAsking(true)}>
               {t.force}
             </Button>
           )}
           <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
-            {dictionary.ui.cancel}
+            {handover ? dictionary.ui.close : dictionary.ui.cancel}
           </Button>
           {readable.length > 1 && (
             <Button variant="secondary" size="sm" icon="check" busy={busy} onClick={() => void take(readable)}>
               {t.takeAll}
             </Button>
           )}
-          {bookings?.tracked !== false && (
+          {!handover && bookings?.tracked !== false && (
             <Button variant="danger" size="sm" icon="trash" busy={busy && missing.length === 0} disabled={!ready || missing.length > 0} onClick={() => void remove(false)}>
               {t.delete}
             </Button>
@@ -247,7 +270,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
           listed.length > 0 && (
             <>
               <p className="text-sm text-fg" aria-live="polite">
-                <strong>{missing.length === 0 ? t.allDone : formatMessage(missing.length === 1 ? t.missing.one : t.missing.many, { names: names(missing) })}</strong> {missing.length === 0 ? t.allDoneHint : t.missingHint}
+                <strong>{missing.length === 0 ? t.allDone : formatMessage(missing.length === 1 ? t.missing.one : t.missing.many, { names: names(missing) })}</strong> {missing.length === 0 ? (handover ? '' : t.allDoneHint) : handover ? t.handover.hint : t.missingHint}
               </p>
               <ul className="space-y-3">
                 {listed.map((id) => (
@@ -260,10 +283,12 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
                     status={stateOf(id)}
                     portraits={portraits}
                     values={changed.get(id)}
+                    renewed={renewed.has(id)}
+                    tooLong={tooLong.has(id)}
                     editing={editing === id}
                     busy={busy}
                     onEdit={() => setEditing(editing === id ? null : id)}
-                    onChange={(values) => setChanged((before) => new Map(before).set(id, values))}
+                    onChange={(values) => setForm((before) => ({ ...before, changed: new Map(before.changed).set(id, values) }))}
                     onTake={() => void take([id])}
                   />
                 ))}
@@ -271,7 +296,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
             </>
           )
         )}
-        <p className="text-sm text-fg-secondary">{t.keeps}</p>
+        {!handover && <p className="text-sm text-fg-secondary">{t.keeps}</p>}
       </div>
     </Dialog>
   );
@@ -286,6 +311,9 @@ interface PersonRowProps {
   portraits: ReadonlyMap<string, CharacterPicture>;
   /** Values the DM role changed before handing them over */
   values: ResultValues | undefined;
+  /** The sheet changed since the DM role read it */
+  renewed: boolean;
+  tooLong: boolean;
   editing: boolean;
   busy: boolean;
   onEdit: () => void;
@@ -293,7 +321,7 @@ interface PersonRowProps {
   onTake: () => void;
 }
 
-function PersonRow({ dictionary, id, name, person, status, portraits, values, editing, busy, onEdit, onChange, onTake }: PersonRowProps) {
+function PersonRow({ dictionary, id, name, person, status, portraits, values, renewed, tooLong, editing, busy, onEdit, onChange, onTake }: PersonRowProps) {
   const t = dictionary.encounters.manage;
   const conditionNames = dictionary.vocabulary.conditions;
   const result = person?.values?.result;
@@ -322,6 +350,7 @@ function PersonRow({ dictionary, id, name, person, status, portraits, values, ed
           <p className="text-xs text-fg-secondary">{formatMessage(t.unreadable, { name })}</p>
         ) : (
           <>
+            {renewed && <Alert tone="warning">{formatMessage(t.renewed, { name })}</Alert>}
             {fields.length === 0 ? (
               <p className="text-xs text-fg-secondary">{formatMessage(t.sameValues, { name })}</p>
             ) : (
@@ -340,15 +369,18 @@ function PersonRow({ dictionary, id, name, person, status, portraits, values, ed
                 ))}
               </dl>
             )}
-            {editing && <ValuesForm dictionary={dictionary} values={after} hpMax={result.hpMax} onChange={onChange} />}
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" icon="check" busy={busy} onClick={onTake}>
-                {t.take}
-              </Button>
-              <Button size="sm" variant="ghost" icon="pencil" aria-expanded={editing} disabled={busy} onClick={onEdit}>
-                {t.change}
-              </Button>
-            </div>
+            {tooLong && <Alert tone="warning">{formatMessage(t.tooLong, { name })}</Alert>}
+            {editing && !tooLong && <ValuesForm dictionary={dictionary} values={after} hpMax={result.hpMax} onChange={onChange} />}
+            {!tooLong && (
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" icon="check" busy={busy} onClick={onTake}>
+                  {t.take}
+                </Button>
+                <Button size="sm" variant="ghost" icon="pencil" aria-expanded={editing} disabled={busy} onClick={onEdit}>
+                  {t.change}
+                </Button>
+              </div>
+            )}
           </>
         ))}
     </li>

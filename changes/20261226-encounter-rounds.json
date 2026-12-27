@@ -1,0 +1,5 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Count the rounds through the whole encounter, also in a pursuit that begins in it",
+  "note": "20261227-loot-and-rounds"
+}

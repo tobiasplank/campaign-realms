@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch" },
+  "summary": "Hand things out of a party's storage only on top of its latest change, also when two people do so in the same moment"
+}

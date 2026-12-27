@@ -15,12 +15,12 @@ import '../../../i18n/parts/campaign';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { postSessionAction } from '../../../lib/campaign/sessionsClient';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
-import { appendEvents, encounterErrorText, endEncounter, fetchRunningId, loadRunningEncounter } from '../../../lib/encounters/client';
+import { encounterErrorText, endEncounter, fetchRunningId, finishEncounter, loadRunningEncounter, readsWhole } from '../../../lib/encounters/client';
 import { stateOf } from '../../../lib/encounters/openedFights';
 import { decidedResult, type EncounterState } from '../../../lib/encounters/state';
 import { formatMessage } from '../../../lib/ui/format';
 import { shownMessage } from '../../../lib/ui/serverMessage';
-import { showToast } from '../../../lib/ui/toast';
+import { showFailure } from '../../../lib/ui/toast';
 import { OPEN_SESSION_END_EVENT } from '../../../lib/ui/campaignEvents';
 
 interface Props {
@@ -34,7 +34,7 @@ interface Props {
 /** The running fight; `opened` is null while the vault is locked in this tab */
 interface RunningFight {
   id: string;
-  opened: { state: EncounterState; identity: Identity } | null;
+  opened: { state: EncounterState; whole: boolean; identity: Identity } | null;
 }
 
 async function findFight(campaignId: string, userId: string): Promise<RunningFight | null> {
@@ -44,7 +44,7 @@ async function findFight(campaignId: string, userId: string): Promise<RunningFig
     const vault = await loadIdentityState(userId);
     if (vault.state !== 'unlocked') return { id, opened: null };
     const loaded = await loadRunningEncounter(campaignId, vault.identity);
-    return loaded.encounter ? { id: loaded.encounter.id, opened: { state: stateOf(loaded), identity: vault.identity } } : null;
+    return loaded.encounter ? { id: loaded.encounter.id, opened: { state: stateOf(loaded), whole: readsWhole(loaded), identity: vault.identity } } : null;
   } catch (err) {
     console.error('[sessions] Opening the running fight failed:', err);
     return { id, opened: null };
@@ -75,7 +75,7 @@ export default function SessionEndDialog({ lang, userId, campaignId, encounters 
         else await endSession();
       } catch (err) {
         console.error('[sessions] Ending the session failed:', err);
-        showToast(shownMessage(err, t.networkError), 'danger');
+        showFailure(err, t.networkError);
       } finally {
         working.current = false;
       }
@@ -103,11 +103,10 @@ export default function SessionEndDialog({ lang, userId, campaignId, encounters 
     setError(null);
     try {
       if (fight.opened) {
-        const result = decidedResult(fight.opened.state);
+        const result = fight.opened.whole ? decidedResult(fight.opened.state) : null;
         const keys = await ensureCampaignKeys(campaignId, fight.opened.identity);
-        await appendEvents(campaignId, fight.id, keys, [{ scope: 'all', event: { t: 'end', ...(result ? { result } : {}) } }]);
-      }
-      await endEncounter(campaignId, fight.id);
+        await finishEncounter(campaignId, fight.id, keys, result ? { result } : {});
+      } else await endEncounter(campaignId, fight.id);
       await endSession();
     } catch (err) {
       console.error('[sessions] Ending the fight and the session failed:', err);

@@ -12,7 +12,7 @@ import DetailDrawer from '../base/DetailDrawer';
 import { StatFacts } from '../character/sheet/CoreStats';
 import SegmentRing from './SegmentRing';
 import { HitPointPotion, InlineNumber } from './Vitals';
-import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import { later } from '../base/Later';
@@ -55,6 +55,8 @@ import type { RulesLabels } from '../character/labels';
 import type { Roller } from './useRoller';
 import { localDice } from '../../lib/play/dice';
 import { endDay } from '../../lib/play/sustenance';
+import { useSrdPictures } from '../../lib/srd/useSrdPicture';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import '../../styles/play.css';
 
 const CorrectDeath = later(() => import('./CorrectDeath'));
@@ -514,6 +516,9 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
   const info = dictionary.characters.info;
   const [detail, setDetail] = useState<'hp' | null>(null);
   const closeDetail = useCallback(() => setDetail(null), []);
+  // What a death shows is there on every sheet: asking for it only then would tell the server ([SEC-1])
+  useSrdPictures('death');
+  useEffect(() => whenIdle(CorrectDeath.preload), []);
 
   const applyAmount = (kind: 'damage' | 'heal' | 'temp') => {
     if (!validAmount) return;

@@ -13,6 +13,7 @@ import { parseChatPayload } from '../../campaign/chat';
 import { parseInventoryChange } from '../../campaign/inventory';
 import { parseLogDetails } from '../../campaign/logs';
 import { parseRollMessage } from '../../campaign/rollStream';
+import { parseLabel } from '../../campaign/tradePapers';
 import { ALL_CONTENT } from '../../campaignContent/__tests__/allKinds';
 import { parseContentPayload } from '../../campaignContent/registry';
 import { parseCatalogIndex } from '../../catalog/model';
@@ -23,6 +24,7 @@ import { parseEventBody } from '../../encounters/events';
 import { parseRepairAnswerBody, parseRepairOfferBody } from '../../items/repairOffers';
 import { parseCockpitNotes, parseJournalPrivate } from '../../journal/entry';
 import { parsePiece } from '../../maps/drawing/pieces';
+import { parseMapView, viewJson } from '../../maps/fog/view';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../../npcs/statBlock';
 import { openPlayRequest, sealPlayRequest, type PlayRequestBody } from '../../play/requests';
 import { parseNoteContent } from '../../releases/notes';
@@ -80,6 +82,7 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
   repair_offer: parseRepairOfferBody,
   repair_answer: parseRepairAnswerBody,
   inventory_change: parseInventoryChange,
+  trade_paper: (value) => { const look = parseLabel(value); return look && { v: 1, ...look }; },
   chat_message: parseChatPayload,
   roll_message: parseRollMessage,
   log_details: parseLogDetails,
@@ -88,6 +91,11 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
   catalog_index: parseCatalogIndex,
   // The vault row stores the envelope as text
   map_piece: parsePiece,
+  // The parser unpacks the mask, `viewJson` packs it again
+  map_view_state: (value) => {
+    const view = parseMapView(value);
+    return view && viewJson(view);
+  },
   key_vault: (value) => parseVaultEnvelope(JSON.stringify(value)),
   vault_keys: parseHybridPrivateKeys,
   release_note: (value) => parseNoteContent(value),

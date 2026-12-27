@@ -28,11 +28,18 @@ export function settledFight<T extends Booked>(state: T, encounterId: string, se
   return { ...state, fights: [...others, { id: encounterId, seq }].slice(-FIGHTS_MAX) };
 }
 
-/** The play state without markers of fights that are over and taken over, or gone; its values stay. The same object when there are none */
-export function withoutClosedFights<T extends Booked>(state: T, open: ReadonlySet<string>): T {
+/** Fights that are over and taken over, or gone, whose marker the play state still keeps */
+export const closedFights = ({ encounter, fights = [] }: Booked, open: ReadonlySet<string>): string[] => [...(encounter ? [encounter.id] : []), ...fights.map((item) => item.id)].filter((id) => !open.has(id));
+
+/**
+ * The play state without the markers of these fights; its values stay. The
+ * same object when there are none. While a fight a DM role handed over still
+ * waits, its marker has to stay: it alone says what is booked already.
+ */
+export function withoutFights<T extends Booked>(state: T, ids: readonly string[]): T {
   const { encounter, fights, ...rest } = state;
-  const keep = encounter && open.has(encounter.id) ? encounter : undefined;
-  const others = fights?.filter((item) => open.has(item.id)) ?? [];
+  const keep = encounter && !ids.includes(encounter.id) ? encounter : undefined;
+  const others = fights?.filter((item) => !ids.includes(item.id)) ?? [];
   if (keep === encounter && others.length === (fights?.length ?? 0)) return state;
   // Everything but the two marker fields is unchanged
   return { ...rest, ...(keep ? { encounter: keep } : {}), ...(others.length > 0 ? { fights: others } : {}) } as unknown as T;
@@ -41,7 +48,7 @@ export function withoutClosedFights<T extends Booked>(state: T, open: ReadonlySe
 /**
  * The play state with `marker` as the fight booked last. The fight before it
  * moves to `fights` without its track: a pause starts the track again.
- * `open` are the running and paused fights; ended ones are forgotten.
+ * `open` (NPCs, which nobody hands over): the running and paused fights; ended ones are forgotten.
  */
 export function withMarker<T extends Booked>(state: T, marker: EncounterMarker, open?: ReadonlySet<string>): T {
   const { encounter, fights = [], ...rest } = state;

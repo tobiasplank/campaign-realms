@@ -1,7 +1,7 @@
 /**
  * Server side of the picture packs (picturePacks.ts): makes small WebP
  * versions of the pictures in `srd-images`, takes the default pictures
- * (defaultPictures.ts) as they are, and keeps finished packs in memory. Which pack holds a picture depends only on the entry's slug, the
+ * (defaultPictures.ts) and paintings (artPictures.ts) as they are, and keeps finished packs in memory. Which pack holds a picture depends only on the entry's slug, the
  * version only on the paths in it (a new picture has a new path) and those of the default
  * pictures, so naming
  * the addresses reads no file.
@@ -12,17 +12,18 @@ import type { createSupabaseServerClient, createSupabaseServiceClient } from '..
 import { errorCode, logApiError } from '../api/errors';
 import { allPages } from '../api/paging';
 import { SRD_IMAGE_BUCKET } from '../assets';
+import { ART_PACKS, artPictures, readArtPicture } from './artPictures';
 import { SRD_RULESET } from './content';
 import { defaultPicturesOf, readDefaultPicture } from './defaultPictures';
 import { parseSrdImage, type SrdImage } from './overrides';
-import { defaultPicturePath, isPictureKind, largeOf, PACK_KINDS, PICTURE_KINDS, type PackKind } from './pictureKinds';
+import { artPicturePath, defaultPicturePath, isPictureKind, packKindOf, PACK_KINDS, PICTURE_KINDS, type EntryPackKind, type PackKind } from './pictureKinds';
 import { PACK_COUNT, packAddress, parsePack, writePack, type PackedPicture } from './picturePacks';
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
 
 /** Edge of the part a view shows, in pixels, as the default pictures have it */
-const EDGE: Record<PackKind, number> = { item: 160, spell: 160, monster: 160, 'spell-large': 288, 'monster-large': 288, wide: 384 };
+const EDGE: Record<EntryPackKind, number> = { item: 160, spell: 192, monster: 192, option: 160, wide: 320 };
 /** Largest shorter edge of a picture of which views show only a part */
 const EDGE_MAX = 640;
 const QUALITY = 75;
@@ -49,7 +50,7 @@ type PackSources = ReadonlyMap<string, readonly Source[]>;
 const packKey = (kind: PackKind, pack: number) => `${kind}/${pack}`;
 
 /** A picture an admin gave an entry */
-const adminSource = (kind: PackKind, image: SrdImage): Source => ({
+const adminSource = (kind: EntryPackKind, image: SrdImage): Source => ({
   path: image.path,
   version: [image.path, image.crops?.avatar ?? null],
   read: async (service) => {
@@ -78,18 +79,20 @@ async function packSources(supabase: ServerClient): Promise<PackSources> {
     const parsed = parseSrdImage(image);
     if (!parsed || !isPictureKind(kind)) continue;
     given.add(`${kind}/${slug}`);
-    for (const pack of [kind, largeOf(kind), kind === 'monster' ? 'wide' : null] as const) if (pack) add(pack, slug, adminSource(pack, parsed));
+    for (const pack of [packKindOf(kind), kind === 'monster' ? 'wide' : null] as const) if (pack) add(pack, slug, adminSource(pack, parsed));
   }
   for (const kind of PICTURE_KINDS) {
-    const largeKind = largeOf(kind);
-    for (const { slug, version, large, wide } of defaultPicturesOf(kind)) {
+    for (const { slug, version, wide } of defaultPicturesOf(kind)) {
       const path = defaultPicturePath(kind, slug);
-      if (!given.has(`${kind}/${slug}`)) {
-        add(kind, slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'small') });
-        if (large && largeKind) add(largeKind, slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'large') });
-      }
+      if (!given.has(`${kind}/${slug}`)) add(packKindOf(kind), slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'square') });
       // Also beside an admin's picture: stored fights may still name the default one
       if (wide) add('wide', slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'wide') });
+    }
+  }
+  for (const kind of ART_PACKS) {
+    for (const { id, version } of artPictures(kind)) {
+      const path = artPicturePath(id);
+      add(kind, id, { path, version: [path, version], read: () => readArtPicture(kind, id) });
     }
   }
   return packs;
@@ -113,7 +116,7 @@ export async function picturePackAddresses(supabase: ServerClient): Promise<stri
 }
 
 /** The picture small enough for a pack: the part shown as avatar (the crop, else the middle square) still has the edge `EDGE` */
-export function smallPicture(bytes: Uint8Array, kind: PackKind, { width, height, crops }: SrdImage): Promise<Buffer> {
+export function smallPicture(bytes: Uint8Array, kind: EntryPackKind, { width, height, crops }: SrdImage): Promise<Buffer> {
   const { avatar } = crops ?? {};
   const shown = Math.min(width * (avatar?.width ?? 1), height * (avatar?.height ?? 1));
   const scale = Math.min(1, EDGE[kind] / shown, EDGE_MAX / Math.min(width, height));

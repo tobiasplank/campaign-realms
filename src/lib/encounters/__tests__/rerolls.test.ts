@@ -86,7 +86,7 @@ describe('re-rolls in encounters (M9)', () => {
     list.push(ev({ t: 'reroll', attack: act, target: 'bram', pid: 'bram', die: 15, keep: 'new' }, PLAYER));
     const state = deriveState(list, authority);
     expect(state.attacks[0].save).toMatchObject({ natural: 15, total: 17 });
-    const lines = describeEncounter(list, authority, en.cockpitChat.encounter, {}, {});
+    const lines = describeEncounter(list, authority, { ...en.cockpitChat.encounter, ...en.fightLines }, {}, {});
     expect(lines.some((line) => line.text === 'Bram re-rolls the d20 from 6 to 15 and keeps 15.')).toBe(true);
   });
 });

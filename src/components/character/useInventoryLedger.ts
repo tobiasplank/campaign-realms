@@ -14,6 +14,8 @@ import { mayCreateFreeText, negateLine, tradePartner, tradeSides, type CountedCh
 import type { OwedGift } from '../../lib/rules/srd521/gifts';
 import { cancelTrade, confirmTrade, EMPTY_LINE, fetchTrades, openTrade, otherSide, partnerOf, reviseTrade, sideOf, tableOf } from '../../lib/campaign/trades';
 import type { StoredTrade, TradeSide } from '../../lib/campaign/tradeWire';
+import { openTradePapers, type PaperDraft, type TablePaper } from '../../lib/campaign/tradePapers';
+import type { TradePapersAnswer } from '../../lib/campaign/tradePaperWire';
 import {
   countingChanges,
   decideCharacterTrade,
@@ -81,10 +83,10 @@ export interface InventoryLedgerView {
   decideTrade: (distributionId: string, decision: RequestDecision) => Promise<void>;
   /** Open negotiations of the character (trades both sides confirm) */
   negotiations: Negotiation[];
-  /** Starts a negotiation with `offer` (positive counts) on this character's side */
-  negotiate: (toId: string, offer: TransferLine) => Promise<void>;
-  /** Puts a new offer of this character on the table */
-  reviseOffer: (tradeId: string, offer: TransferLine) => Promise<void>;
+  /** Starts a negotiation with `offer` (positive counts) and papers on this character's side */
+  negotiate: (toId: string, offer: TransferLine, papers?: readonly PaperDraft[]) => Promise<void>;
+  /** Puts a new offer of this character on the table; without `papers` its papers stay */
+  reviseOffer: (tradeId: string, offer: TransferLine, papers?: readonly PaperDraft[]) => Promise<void>;
   confirmTrade: (tradeId: string, confirmed: boolean) => Promise<'open' | 'completed'>;
   cancelTrade: (tradeId: string) => Promise<void>;
   /** Offers and negotiations that wait for this character */
@@ -154,6 +156,9 @@ export interface Negotiation {
   /** What this character and the partner put on the table; null while the state can't be read */
   mine: TransferLine | null;
   theirs: TransferLine | null;
+  /** Papers beside the goods; what is in them the other side learns after the trade */
+  myPapers: TablePaper[];
+  theirPapers: TablePaper[];
   myConfirmed: boolean;
   theirConfirmed: boolean;
   /** The partner changed the table last, or confirmed: this side has to answer */
@@ -205,7 +210,7 @@ export function useInventoryLedger(
         loadConditionSettings(campaignId, keys, identity)
           .then((loaded) => loaded.settings)
           .catch(() => defaultConditionSettings()),
-        fetchTrades(campaignId, characterId).catch(() => [] as StoredTrade[]),
+        fetchTrades(campaignId, characterId).catch(() => ({ trades: [] as StoredTrade[], laid: { papers: [], authors: {} } as TradePapersAnswer })),
       ]);
       const npcNames = await knownNpcNames(campaignId, keys, identity).catch(() => new Map<string, { name: string; ownSide: boolean }>());
       const names = await characterNames(campaignId, records, identity).catch(() => new Map<string, string>());
@@ -238,9 +243,15 @@ export function useInventoryLedger(
           },
         ];
       });
-      const negotiations: Negotiation[] = stored.map((trade) => {
+      const ownSide = (tradeId: string) => {
+        const trade = stored.trades.find((entry) => entry.id === tradeId);
+        return trade ? sideOf(trade, characterId) : null;
+      };
+      const table = await openTradePapers(campaignId, stored.laid, identity, keys, ownSide);
+      const negotiations: Negotiation[] = stored.trades.map((trade) => {
         const side = sideOf(trade, characterId);
-        const table = tableOf(trade, entries);
+        const goods = tableOf(trade, entries);
+        const papers = table.filter((paper) => paper.tradeId === trade.id);
         const partnerId = partnerOf(trade, characterId);
         const myConfirmed = side === 'from' ? trade.fromConfirmed : trade.toConfirmed;
         const theirConfirmed = side === 'from' ? trade.toConfirmed : trade.fromConfirmed;
@@ -249,8 +260,10 @@ export function useInventoryLedger(
           partnerId,
           partnerName: names.get(partnerId) ?? '',
           side,
-          mine: table ? table[side] : null,
-          theirs: table ? table[otherSide(side)] : null,
+          mine: goods ? goods[side] : null,
+          theirs: goods ? goods[otherSide(side)] : null,
+          myPapers: papers.filter((paper) => paper.side === side),
+          theirPapers: papers.filter((paper) => paper.side !== side),
           myConfirmed,
           theirConfirmed,
           waitingForMe: !myConfirmed && (trade.changedBy !== side || theirConfirmed),
@@ -362,8 +375,8 @@ export function useInventoryLedger(
   const withdrawRepair = useCallback(
     async (distributionId: string) => {
       if (!campaignId) return;
-      await decideConditionRequest(campaignId, distributionId, 'withdrawn');
-      setRun((count) => count + 1);
+      // Also when it was decided already: the sheet then shows what came of it
+      await decideConditionRequest(campaignId, distributionId, 'withdrawn').finally(() => setRun((count) => count + 1));
     },
     [campaignId],
   );
@@ -455,10 +468,10 @@ export function useInventoryLedger(
   );
 
   const negotiate = useCallback(
-    async (toId: string, offer: TransferLine) => {
+    async (toId: string, offer: TransferLine, papers?: readonly PaperDraft[]) => {
       if (!campaignId) return;
       const keys = await ensureCampaignKeys(campaignId, identity);
-      await openTrade(campaignId, keys, identity, characterId, toId, offer);
+      await openTrade(campaignId, keys, identity, characterId, toId, offer, papers);
       setRun((count) => count + 1);
     },
     [campaignId, characterId, identity],
@@ -466,13 +479,13 @@ export function useInventoryLedger(
 
   const negotiations = state?.negotiations;
   const reviseOffer = useCallback(
-    async (tradeId: string, offer: TransferLine) => {
+    async (tradeId: string, offer: TransferLine, papers?: readonly PaperDraft[]) => {
       const item = negotiations?.find((entry) => entry.trade.id === tradeId);
       if (!campaignId || !item) return;
       const keys = await ensureCampaignKeys(campaignId, identity);
       const theirs = item.theirs ?? EMPTY_LINE;
       const table = item.side === 'from' ? { from: offer, to: theirs } : { from: theirs, to: offer };
-      await reviseTrade(campaignId, keys, identity, item.trade, table);
+      await reviseTrade(campaignId, keys, identity, item.trade, table, papers);
       setRun((count) => count + 1);
     },
     [campaignId, identity, negotiations],

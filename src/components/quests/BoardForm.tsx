@@ -82,7 +82,7 @@ export default function BoardForm(props: BoardFormProps) {
       const changed = err instanceof BoardChangedError;
       // Nothing was stored when someone else changed the board
       if (!changed) target.current.tries.push({ name, worldId, show: draft.show, shopId: shop?.id ?? null });
-      showToast(changed ? b.changedMeanwhile : err instanceof BoardNotHungError ? formatMessage(b.savedNotHung, { shop: shop?.payload.name ?? '' }) : b.saveFailed, 'danger');
+      showToast(changed ? b.changedMeanwhile : err instanceof BoardNotHungError ? formatMessage(b.savedNotHung, { shop: shop?.payload.name ?? '' }) : b.saveFailed, changed ? 'warning' : 'danger');
     } finally {
       setBusy(false);
     }

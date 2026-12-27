@@ -77,6 +77,40 @@ describe('dictionaries', () => {
   });
 });
 
+/** Every sentence with versions for its reader (`[I18N-7]`, src/lib/ui/address.ts): `other` beside keys made of role names */
+function addressedTexts(value: unknown, path = '', out: { path: string; texts: Record<string, string> }[] = []) {
+  if (!value || typeof value !== 'object') return out;
+  const entries = Object.entries(value);
+  const plural = entries.every(([key]) => ['zero', 'one', 'two', 'few', 'many', 'other'].includes(key));
+  if (typeof Object.getOwnPropertyDescriptor(value, 'other')?.value === 'string' && !plural && entries.every(([, text]) => typeof text === 'string')) out.push({ path, texts: Object.fromEntries(entries) });
+  else for (const [key, child] of entries) addressedTexts(child, path ? `${path}.${key}` : key, out);
+  return out;
+}
+
+/** The roles a key joins, in small letters: `attackerTarget`, `namesAlso` */
+const rolesOf = (key: string) => key.replace(/Also$/, '').split(/(?=[A-Z])/).map((role) => role.toLowerCase());
+
+describe('sentences for their reader', () => {
+  const all = [...addressedTexts(en), ...addressedTexts(de)];
+  it('are found', () => {
+    expect(all.length).toBeGreaterThan(100);
+  });
+  it('never name the role the reader has, except the others of a list', () => {
+    const wrong = all.flatMap(({ path, texts }) =>
+      Object.entries(texts).flatMap(([key, text]) => {
+        if (key === 'other') return [];
+        const named = placeholders(text).filter((name) => rolesOf(key).includes(name.toLowerCase()));
+        return key.endsWith('Also') === named.length > 0 ? [] : [`${path}.${key}`];
+      }),
+    );
+    expect(wrong).toEqual([]);
+  });
+  it('use no placeholder the sentence with names does not have', () => {
+    const wrong = all.flatMap(({ path, texts }) => Object.entries(texts).flatMap(([key, text]) => (placeholders(text).every((name) => texts.other.includes(`{${name}}`)) ? [] : [`${path}.${key}`])));
+    expect(wrong).toEqual([]);
+  });
+});
+
 function sourceFiles(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);

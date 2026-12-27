@@ -25,10 +25,16 @@ const row = (index: number, more: Record<string, unknown> = {}) => ({
 });
 
 /** A real client whose server answers at most `max_rows` rows, as ours does; `failAt` breaks the page starting there */
-function serverWith(rows: ReturnType<typeof row>[], failAt?: number) {
+function serverWith(rows: ReturnType<typeof row>[], failAt?: number, left: Record<string, unknown>[] = []) {
+  /** Requests for rows with keys, and for entries without any */
   const urls: URL[] = [];
+  const leftUrls: URL[] = [];
   const fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.pathname.endsWith('/campaign_inventory_entries')) {
+      leftUrls.push(url);
+      return Response.json(left);
+    }
     urls.push(url);
     const offset = Number(url.searchParams.get('offset') ?? 0);
     if (offset === failAt) return Response.json({ code: '57014', message: 'timeout' }, { status: 500 });
@@ -39,7 +45,7 @@ function serverWith(rows: ReturnType<typeof row>[], failAt?: number) {
     return Response.json(found.slice(offset, offset + limit));
   });
   const client = createServerClient<Database>('http://localhost:54321', 'anon', { cookies: { getAll: () => [], setAll: () => undefined }, global: { fetch } });
-  return { client, urls };
+  return { client, urls, leftUrls };
 }
 
 const load = (server: ReturnType<typeof serverWith>, scope: LedgerScope) => loadLedger(server.client, CAMPAIGN, ME, scope);
@@ -69,6 +75,19 @@ describe('loadLedger', () => {
     const entries = await load(server, { characterIds: [], partyIds: [party] });
     expect(entries).toHaveLength(1);
     expect(entries?.[0].readerWrappedKey).toBe('AQ==');
+  });
+
+  it('finds entries of a storage whose readers are all gone, for DM roles to share again', async () => {
+    const party = uuid(9);
+    const server = serverWith([row(1, { character_id: null, party_id: party })], undefined, [{ ...row(2).entry, party_id: party, readers: [] }]);
+    const entries = await load(server, { characterIds: [], partyIds: [party] });
+    expect(entries?.map((entry) => [entry.id, entry.partyId, entry.characterId, entry.readerWrappedKey])).toEqual([[uuid(1), party, null, null], [uuid(2), party, null, null]]);
+    expect(server.leftUrls.map((url) => [url.searchParams.get('readers'), url.searchParams.get('party_id')])).toEqual([['is.null', `in.(${party})`]]);
+    // Characters keep their rows, so nobody asks for theirs
+    await load(server, { characterIds: [uuid(1)], partyIds: [] });
+    expect(server.leftUrls).toHaveLength(1);
+    await load(server, { all: true, only: 'pending' });
+    expect([server.leftUrls[1].searchParams.get('party_id'), server.leftUrls[1].searchParams.get('status')]).toEqual(['not.is.null', 'eq.pending']);
   });
 
   it('asks for many holders in groups and for all of them', async () => {

@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch" },
+  "summary": "Show messages above open dialogs and beside the buttons of a page, so both can always be used"
+}

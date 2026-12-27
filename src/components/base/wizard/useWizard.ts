@@ -33,6 +33,8 @@ export interface WizardState<TData> {
   isFirst: boolean;
   isLast: boolean;
   error: string | null;
+  /** Rises with every refused step, also when the message stays the same */
+  refusals: number;
   clearError: () => void;
   isComplete: (key: string) => boolean;
   /** Validates the current step and advances; returns false at the last step */
@@ -53,8 +55,8 @@ function writeStepToUrl(key: string, mode: 'push' | 'replace') {
   const url = new URL(window.location.href);
   if (url.searchParams.get(URL_PARAM) === key) return;
   url.searchParams.set(URL_PARAM, key);
-  if (mode === 'push') window.history.pushState({ wizardStep: key }, '', url);
-  else window.history.replaceState({ wizardStep: key }, '', url);
+  if (mode === 'push') window.history.pushState({ ...window.history.state, wizardStep: key }, '', url);
+  else window.history.replaceState({ ...window.history.state, wizardStep: key }, '', url);
 }
 
 export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): WizardState<TData> {
@@ -78,6 +80,11 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
 
   const [currentKey, setCurrentKey] = useState<string>(() => flow[0]?.key ?? '');
   const [error, setError] = useState<string | null>(null);
+  const [refusals, setRefusals] = useState(0);
+  const refuse = useCallback((message: string) => {
+    setError(message);
+    setRefusals((count) => count + 1);
+  }, []);
 
   // Adopt the step from the URL after hydration (kept out of the initial
   // state so server and client render the same markup).
@@ -136,13 +143,13 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
         const message = flow[i].validate?.(data) ?? null;
         if (message) {
           if (flow[i].key !== currentKey) navigate(flow[i].key);
-          setError(message);
+          refuse(message);
           return false;
         }
       }
       return true;
     },
-    [flow, data, currentKey, navigate]
+    [flow, data, currentKey, navigate, refuse]
   );
 
   const goTo = useCallback(
@@ -161,13 +168,13 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
     if (flowIndex === -1) return false;
     const message = flow[flowIndex].validate?.(data) ?? null;
     if (message) {
-      setError(message);
+      refuse(message);
       return false;
     }
     if (flowIndex >= flow.length - 1) return false;
     navigate(flow[flowIndex + 1].key);
     return true;
-  }, [flow, flowIndex, data, navigate]);
+  }, [flow, flowIndex, data, navigate, refuse]);
 
   const back = useCallback(() => {
     if (flowIndex === -1) {
@@ -204,6 +211,7 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
     isFirst: flowIndex === 0,
     isLast: flowIndex === flow.length - 1,
     error,
+    refusals,
     clearError: () => setError(null),
     isComplete,
     next,

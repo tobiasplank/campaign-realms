@@ -50,7 +50,11 @@ export function dbErrorResponse(error: DbError, locale: Locale, area: string, fa
   const limit = limitErrorResponse(error, locale);
   if (limit) return limit;
   const code = error.code ?? '';
-  if (code === '42501') return apiError(locale, 'api.forbidden', 403);
+  if (code === '42501') {
+    // Read as a plain refusal, but it may also be a grant the database lacks
+    logApiError(area, 'Refused by the database', error);
+    return apiError(locale, 'api.forbidden', 403);
+  }
   if (code === '23505' || code === '40001') return apiError(locale, 'api.conflict', 409);
   if (INVALID_CODES.has(code)) return apiError(locale, 'api.invalidRequest', 400);
   logApiError(area, 'Database error', error);
@@ -61,4 +65,14 @@ export function dbErrorResponse(error: DbError, locale: Locale, area: string, fa
 export function exceptionResponse(error: unknown, locale: Locale, area: string, fallbackKey = 'api.serverError'): Response {
   logApiError(area, 'Unexpected error', error);
   return apiError(locale, fallbackKey, 500);
+}
+
+/**
+ * Runs a database write once more when it and another one waited for each other
+ * (40P01). The database took all of it back, so nothing is done twice. Only
+ * for writes nobody else can repeat for the caller, as deleting a campaign.
+ */
+export async function againAfterDeadlock<T extends { error: DbError | null }>(work: () => PromiseLike<T>): Promise<T> {
+  const first = await work();
+  return first.error?.code === '40P01' ? work() : first;
 }

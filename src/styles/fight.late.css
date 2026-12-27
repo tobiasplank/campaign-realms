@@ -29,9 +29,14 @@
   mask-image: linear-gradient(#000 48%, transparent 97%);
 }
 
-.realm-encounter-summary__picture > .realm-art {
-  width: 100%;
-  height: 100%;
+/* No painting: only room above the seal; beside a capture's words nothing */
+.realm-encounter-summary__picture[data-none] {
+  aspect-ratio: auto;
+  height: 3.25rem;
+}
+
+.realm-chase-caught .realm-encounter-summary__picture[data-none] {
+  display: none;
 }
 
 .realm-encounter-summary__picture img {
@@ -92,7 +97,7 @@
 
 @media (min-width: 48rem) {
   /* A third of the window: result, rounds and XP stand below without scrolling */
-  .realm-encounter-summary__picture {
+  .realm-encounter-summary__picture:not([data-none]) {
     aspect-ratio: auto;
     height: clamp(16rem, 33vh, 24rem);
     -webkit-mask-image: linear-gradient(#000 72%, transparent 99%);

@@ -2,13 +2,17 @@
  * Browser side of the change signals (phase F3): one EventSource per page
  * and campaign, shared by all islands. Listeners receive parsed signals;
  * after a reconnect they get a `resync` call, because signals sent while the
- * connection was down are lost. Loads that islands share (api/shared.ts)
+ * connection was down are lost. The browser reconnects by itself after a
+ * broken connection, but gives up for good on an answer that is no stream (a
+ * proxy during a deploy, 503): then the page asks again, less and less often,
+ * until the answer says that this person may not listen. Loads that islands share (api/shared.ts)
  * hear of every signal first.
  */
 import { ownBuild, parseBuildSignal, parseChangeSignal, type ChangeSignal, type RealtimeTable } from './signal';
 import { clientState, parseServerVersions } from '../versions/client';
 import { ownVersion } from '../versions/current';
 import { announceOutdated, isPageOutdated } from '../versions/outdated';
+import { apiFetch } from '../api/request';
 import { campaignChanged, setCampaignLive, sharedChanged } from '../api/shared';
 
 export interface RealtimeListener {
@@ -22,7 +26,18 @@ interface Connection {
   source: EventSource;
   listeners: Set<RealtimeListener>;
   wasOpen: boolean;
+  /** The browser gave up on a stream before this one: listeners may have missed signals even if none was ever open */
+  gap: boolean;
+  /** How often in a row the page had to ask again */
+  tries: number;
+  retry: number | null;
 }
+
+const RETRY_FIRST_MS = 5_000;
+const RETRY_MAX_MS = 300_000;
+
+/** Doubles with every try; up to half of it is chance, so pages don't all come back at once after a deploy */
+export const retryDelay = (tries: number, random: () => number = Math.random): number => Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** Math.min(tries, 16)) * (0.5 + random() / 2);
 
 const connections = new Map<string, Connection>();
 
@@ -39,16 +54,54 @@ function urlFor(campaignId: string | null): string {
   return campaignId ? `/api/events?campaign=${encodeURIComponent(campaignId)}` : '/api/events';
 }
 
-function open(key: string, campaignId: string | null): Connection {
-  const source = new EventSource(urlFor(campaignId));
-  const connection: Connection = { source, listeners: new Set(), wasOpen: false };
+/** What the server says to a new stream; an EventSource never tells the status */
+async function askStream(campaignId: string | null): Promise<'open' | 'refused' | 'later'> {
+  const stop = new AbortController();
+  try {
+    const { ok, status } = await apiFetch(urlFor(campaignId), { signal: stop.signal, headers: { Accept: 'text/event-stream' }, cache: 'no-store' });
+    if (ok) return 'open';
+    return status >= 400 && status < 500 && status !== 408 && status !== 429 ? 'refused' : 'later';
+  } catch {
+    return 'later';
+  } finally {
+    // Only the status counts, the stream itself goes to the EventSource
+    stop.abort();
+  }
+}
 
+/** Asks again after a while; ends when nobody listens any more or the person may not */
+function retryLater(key: string, campaignId: string | null, connection: Connection): void {
+  const current = () => connections.get(key) === connection;
+  connection.retry = window.setTimeout(() => {
+    connection.retry = null;
+    void askStream(campaignId).then((answer) => {
+      if (!current()) return;
+      if (answer === 'open') {
+        connection.source = new EventSource(urlFor(campaignId));
+        hear(connection.source, key, campaignId, connection);
+      } else if (answer === 'later') retryLater(key, campaignId, connection);
+      // Signed out or no longer a member: the next subscription starts anew
+      else connections.delete(key);
+    });
+  }, retryDelay(connection.tries++));
+}
+
+function open(key: string, campaignId: string | null): Connection {
+  const connection: Connection = { source: new EventSource(urlFor(campaignId)), listeners: new Set(), wasOpen: false, gap: false, tries: 0, retry: null };
+  hear(connection.source, key, campaignId, connection);
+  connections.set(key, connection);
+  return connection;
+}
+
+function hear(source: EventSource, key: string, campaignId: string | null, connection: Connection): void {
   source.addEventListener('open', () => {
     if (campaignId) setCampaignLive(campaignId, true);
     // A reopened stream may have missed signals: everyone reloads once.
-    if (connection.wasOpen) connection.listeners.forEach((listener) => listener.onChange(null));
+    if (connection.wasOpen || connection.gap) connection.listeners.forEach((listener) => listener.onChange(null));
     else connection.listeners.forEach((listener) => listener.onOpen?.());
     connection.wasOpen = true;
+    connection.gap = false;
+    connection.tries = 0;
   });
   source.addEventListener('change', (event) => {
     let signal: ChangeSignal | null;
@@ -89,12 +142,11 @@ function open(key: string, campaignId: string | null): Connection {
   });
   source.addEventListener('error', () => {
     if (campaignId) setCampaignLive(campaignId, false);
-    // 401/403/503 close the stream for good; EventSource retries otherwise.
-    if (source.readyState === EventSource.CLOSED) connections.delete(key);
+    // EventSource tries again by itself unless the answer was no stream (401, 403, 502, 503)
+    if (source.readyState !== EventSource.CLOSED || connections.get(key) !== connection) return;
+    connection.gap = true;
+    retryLater(key, campaignId, connection);
   });
-
-  connections.set(key, connection);
-  return connection;
 }
 
 /** Everything of a campaign loads again, as after a gap in the stream: what the page could not read before opens now */
@@ -117,6 +169,7 @@ export function subscribeRealtime(campaignId: string | null, listener: RealtimeL
     connection.listeners.delete(listener);
     if (connection.listeners.size === 0) {
       connection.source.close();
+      if (connection.retry !== null) window.clearTimeout(connection.retry);
       if (campaignId) setCampaignLive(campaignId, false);
       if (connections.get(key) === connection) connections.delete(key);
     }

@@ -3,29 +3,36 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
+import backgrounds from '../../../data/srd/5.2.1/backgrounds.json';
+import feats from '../../../data/srd/5.2.1/feats.json';
 import items from '../../../data/srd/5.2.1/items.json';
+import languages from '../../../data/srd/5.2.1/languages.json';
 import monsters from '../../../data/srd/5.2.1/monsters.json';
 import spells from '../../../data/srd/5.2.1/spells.json';
+import subclasses from '../../../data/srd/5.2.1/subclasses.json';
 import list from '../../../data/srd-pictures/pictures.json';
 import type { createSupabaseServerClient, createSupabaseServiceClient } from '../../supabase';
 import { parseCombatantImage } from '../../encounters/eventParts';
+import { artPictures } from '../artPictures';
 import { defaultImage, defaultPicturesOf, defaultPictureVersion, readDefaultPicture } from '../defaultPictures';
 import { parseSrdImage } from '../overrides';
-import { defaultPicturePath, isDefaultPicture, PICTURE_KINDS, type PackKind } from '../pictureKinds';
+import { artPicturePath, defaultPicturePath, isDefaultPicture, PICTURE_KINDS, type PackKind } from '../pictureKinds';
 import { parsePack } from '../picturePacks';
 import { packOf, picturePack, picturePackAddresses } from '../picturePacksServer';
 
 const folder = join(import.meta.dirname, '../../../data/srd-pictures');
-const slugs = { item: items, monster: monsters, spell: spells };
+const slugs = { item: items, monster: monsters, spell: spells, feat: feats, subclass: subclasses, background: backgrounds, language: languages };
 
 describe('delivered files', () => {
   it.each(PICTURE_KINDS)('belong to entries of the SRD and are all listed (%s)', (kind) => {
     const known = new Set(slugs[kind].map(({ slug }) => slug));
     const pictures = defaultPicturesOf(kind);
-    expect(pictures.length).toBeGreaterThan(0);
+    // Cards of one step show pictures only when every option has one
+    if (['feat', 'subclass', 'background', 'language'].includes(kind)) expect(pictures).toHaveLength(known.size);
+    else expect(pictures.length).toBeGreaterThan(0);
     expect(pictures.filter(({ slug }) => !known.has(slug))).toEqual([]);
-    const wanted = pictures.flatMap(({ slug, large, wide }) => [`${slug}.avif`, ...(large ? [`${slug}.large.avif`] : []), ...(wide ? [`${slug}.wide.avif`] : [])]);
-    expect(readdirSync(join(folder, kind)).sort()).toEqual(wanted.sort());
+    const wanted = pictures.flatMap(({ slug, wide }) => [`${slug}.avif`, ...(wide ? [`${slug}.wide.avif`] : [])]);
+    expect(existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).sort() : []).toEqual(wanted.sort());
   });
 
   it('tell their version by entry, and nothing for entries and kinds without one', () => {
@@ -39,14 +46,13 @@ describe('delivered files', () => {
     for (const picture of Object.values(list)) expect(picture).toMatchObject({ version: expect.stringMatching(/^[0-9a-f]{12}$/), sheet: expect.any(String), model: expect.any(String), painted: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
   });
 
-  it('stand with a larger one for spells and monsters and a wide one for monsters, in the sizes the views need', async () => {
-    expect(defaultPicturesOf('monster').every(({ large, wide }) => large && wide)).toBe(true);
-    expect(defaultPicturesOf('spell').every(({ large, wide }) => large && !wide)).toBe(true);
-    expect(defaultPicturesOf('item').some(({ large, wide }) => large || wide)).toBe(false);
+  it('stand with a wide one for monsters, in the sizes the views need', async () => {
+    expect(defaultPicturesOf('monster').every(({ wide }) => wide)).toBe(true);
+    expect([...defaultPicturesOf('item'), ...defaultPicturesOf('spell')].some(({ wide }) => wide)).toBe(false);
     const { slug } = defaultPicturesOf('monster')[0];
-    expect(await sharp(await readDefaultPicture('monster', slug, 'small')).metadata()).toMatchObject({ width: 160, height: 160 });
-    expect(await sharp(await readDefaultPicture('monster', slug, 'large')).metadata()).toMatchObject({ width: 288, height: 288 });
-    expect(await sharp(await readDefaultPicture('monster', slug, 'wide')).metadata()).toMatchObject({ width: 683, height: 384 });
+    expect(await sharp(await readDefaultPicture('monster', slug, 'square')).metadata()).toMatchObject({ width: 192, height: 192 });
+    expect(await sharp(await readDefaultPicture('spell', defaultPicturesOf('spell')[0].slug, 'square')).metadata()).toMatchObject({ width: 192, height: 192 });
+    expect(await sharp(await readDefaultPicture('monster', slug, 'wide')).metadata()).toMatchObject({ width: 569, height: 320 });
   });
 
   it('are not among the public files, where an address would name the entry', () => {
@@ -81,18 +87,32 @@ describe('packs with default pictures', () => {
 
   it('hold them without asking the storage, and name none in an address', async () => {
     expect(await pathsIn([], 'item', 'longsword')).toContain(defaultPicturePath('item', 'longsword'));
-    for (const kind of ['monster', 'monster-large', 'wide'] as const) expect(await pathsIn([], kind, 'goblin-warrior')).toContain(defaultPicturePath('monster', 'goblin-warrior'));
+    for (const kind of ['monster', 'wide'] as const) expect(await pathsIn([], kind, 'goblin-warrior')).toContain(defaultPicturePath('monster', 'goblin-warrior'));
     expect(download).not.toHaveBeenCalled();
     expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/longsword|goblin/);
   });
 
+  it('hold the painted portraits, classes and creature types', async () => {
+    const all = artPictures('art').map(({ id }) => id);
+    expect(all).toEqual(expect.arrayContaining(['species-dwarf-2', 'class-wizard', 'monster-undead']));
+    expect(all.some((id) => /^(event|banner|empty)-/.test(id))).toBe(false);
+    for (const id of all) expect(await pathsIn([], 'art', id)).toContain(artPicturePath(id));
+    const endings = artPictures('end').map(({ id }) => id);
+    expect([...endings].sort()).toEqual(['event-caught', 'event-defeat', 'event-ended', 'event-escape', 'event-victory']);
+    for (const id of endings) expect(await pathsIn([], 'end', id)).toContain(artPicturePath(id));
+    expect(artPictures('death').map(({ id }) => id)).toEqual(['event-death']);
+    expect(await pathsIn([], 'death', 'event-death')).toEqual([artPicturePath('event-death')]);
+    const places = artPictures('place').map(({ id }) => id);
+    expect(places).toEqual(expect.arrayContaining(['banner-city', 'banner-forest', 'banner-underdark']));
+    for (const id of places) expect(await pathsIn([], 'place', id)).toContain(artPicturePath(id));
+    expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/dwarf|wizard|undead|victory|defeat|caught|forest|banner/);
+  });
+
   it("hold an admin's picture instead, while the wide one stays for stored fights", async () => {
     const rows = [{ kind: 'monster', slug: 'goblin-warrior', image: own }];
-    for (const kind of ['monster', 'monster-large'] as const) {
-      const paths = await pathsIn(rows, kind, 'goblin-warrior');
-      expect(paths).toContain(own.path);
-      expect(paths).not.toContain(defaultPicturePath('monster', 'goblin-warrior'));
-    }
+    const squares = await pathsIn(rows, 'monster', 'goblin-warrior');
+    expect(squares).toContain(own.path);
+    expect(squares).not.toContain(defaultPicturePath('monster', 'goblin-warrior'));
     const wide = await pathsIn(rows, 'wide', 'goblin-warrior');
     expect(wide).toContain(defaultPicturePath('monster', 'goblin-warrior'));
     expect(wide).toContain(own.path);

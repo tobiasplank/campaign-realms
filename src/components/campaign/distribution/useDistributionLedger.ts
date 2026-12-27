@@ -14,9 +14,9 @@ import { openCharacterCards } from '../../../lib/campaign/characterCards';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { HeldItem, ItemChange } from '../../../lib/campaign/inventory';
-import { fetchAllInventory, openInventory, type OpenedEntry } from '../../../lib/campaign/inventoryStore';
+import { fetchAllInventory, openInventory, type OpenedEntry, type UnreadEntry } from '../../../lib/campaign/inventoryStore';
 import { loadCharacterBases, type StartingEquipment } from '../../../lib/campaign/startingEquipment';
-import { loadCampaignContext, type CampaignContext } from '../../../lib/characters/campaignCheck';
+import { loadCampaignContext, type CampaignContext } from '../../../lib/characters/campaignContext';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import { activeStages, type ConditionSettings } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
@@ -37,6 +37,9 @@ export interface DistributionLedger {
   unreadable: number;
   /** Ledger keys of the holders with unreadable entries */
   unreadableHolders: string[];
+  unread: UnreadEntry[];
+  /** Characters whose holdings can't be told because currencies, conditions or their rules content can't be read; null: nobody's can */
+  uncertain: ReadonlySet<string> | null;
   book: CurrencyBook;
   conditions: ConditionSettings | null;
   equipment: Map<string, StartingEquipment>;
@@ -62,13 +65,12 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
     let active = true;
     (async (): Promise<DistributionLedger> => {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const [response, { book }, cards, context, conditions, notes, npcs] = await Promise.all([
+      const [response, { book, unreadable: bookUnread }, cards, context, stages, notes, npcs] = await Promise.all([
         fetchAllInventory(campaignId),
         loadCurrencyBook(campaignId, keys, identity),
         openCharacterCards(campaignId, records, identity),
         loadCampaignContext(campaignId, keys, identity),
         loadConditionSettings(campaignId, keys, identity)
-          .then((loaded) => loaded.settings)
           .catch(() => null),
         loadTextNotes(campaignId, keys, identity).catch((err) => {
           console.error('[text items] Loading the notes failed:', err);
@@ -76,6 +78,7 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
         }),
         fetchNpcs(campaignId),
       ]);
+      const conditions = stages?.settings ?? null;
       const names = new Map([...cards].map(([id, card]) => [id, card.name]));
       const [opened, bases] = await Promise.all([
         openInventory(campaignId, response, { kind: 'dm', keys }),
@@ -88,12 +91,14 @@ export function useDistributionLedger(campaignId: string, identity: Identity, re
       const equipment = new Map([...bases].map(([id, base]) => [id, base.equipment]));
       const items = exchangeItems(sources, context);
       const labels = createRulesLabels(dictionary, lang, items.content);
-      const { entries, unreadable, unreadableHolders } = opened;
+      const { entries, unreadable, unreadableHolders, unread } = opened;
       return {
         keys,
         entries,
         unreadable,
         unreadableHolders,
+        unread,
+        uncertain: !keys.keys.campaign || bookUnread || !stages || stages.unreadable || context.library.unreadable.some((row) => row.reason === 'no-key') ? null : new Set([...bases].flatMap(([id, base]) => (base.incomplete ? [id] : []))),
         book,
         conditions,
         equipment,

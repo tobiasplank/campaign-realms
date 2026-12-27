@@ -28,6 +28,7 @@ import {
   LOG_SORTS,
   loadLogPage,
   logFilterParams,
+  logReader,
   logText,
   LOG_PAGE_SIZE,
   setLogNotifyLevel,
@@ -43,8 +44,9 @@ import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
-import { codexPath, loadWikiTitles } from '../../../lib/wiki/titles';
-import { encountersPath } from '../../../lib/encounters/titles';
+import { loadWikiTitles } from '../../../lib/wiki/titles';
+import { codexPath } from '../../../lib/wiki/paths';
+import { encountersPath } from '../../../lib/campaign/paths';
 import { useEncounterTitles } from '../../encounters/useEncounterTitles';
 import { loadQuestTitles, questsPath } from '../../../lib/quests';
 import { loadShopNames, shopsPath } from '../../../lib/shops';
@@ -203,7 +205,8 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
   const filtered = filter.severities.length > 0 || filter.categories.length > 0 || filter.player !== null;
   const time = new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeStyle: 'short' });
 
-  const text = (entry: LogEntry) => logText(entry, t, { people, characters: names, wikiTitles: titles, questTitles, shopNames, encounterTitles });
+  const reader = logReader(props.userId, props.isDm, props.records);
+  const text = (entry: LogEntry) => logText(entry, t, { people, characters: names, wikiTitles: titles, questTitles, shopNames, encounterTitles }, reader);
 
   return (
     <div className="space-y-6">

@@ -11,7 +11,8 @@
  *         also name their `holders`, the outside also its inside (`textId`), and go through public.save_campaign_document,
  *         which refuses when a member passed the document on meanwhile.
  * DELETE  removes the row with its history and grants (DM roles); the files of
- *         a map go right after it (trigger remove_map_files).
+ *         a map or of a view go right after it (trigger remove_map_files); a
+ *         party takes its views of maps with fog along (remove_map_views).
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../../lib/http';
@@ -64,6 +65,6 @@ export const DELETE: APIRoute = async (context) => {
   const { data, error } = await supabase.from('campaign_content').delete().eq('campaign_id', campaignId).eq('id', contentId).select('kind');
   if (error) return contentWriteError(error, locale);
   if (!data?.length) return contentError('notFound', 404, locale);
-  if (data[0].kind === 'map') startRemoval();
+  if (['map', 'map_view', 'party'].includes(data[0].kind)) startRemoval();
   return json({ success: true });
 };

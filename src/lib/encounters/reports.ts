@@ -8,9 +8,9 @@
  */
 import type { Identity } from '../crypto/identity';
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, fetchCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { ENCOUNTER_CONTENT } from './kinds';
-import { loadEndedEncounter } from './client';
+import { loadEndedEncounter, readsWhole } from './client';
 import { playerView } from './conceal';
 import { reportWithNote } from './note';
 import { loadEncounterNotes } from './notes';
@@ -35,11 +35,20 @@ export async function loadReports(campaignId: string, keys: CampaignKeys, identi
   return reports;
 }
 
-export type ReportOutcome = 'stored' | 'exists' | 'no-events';
+/**
+ * `blocked`: something else lies where the report belongs, so it can't be
+ * stored. `incomplete`: this browser lacks a key of the fight; one that has it
+ * writes the report.
+ */
+export type ReportOutcome = 'stored' | 'exists' | 'no-events' | 'blocked' | 'incomplete';
+
+/** Whether the report is there already, so nobody loads the fight's events for nothing */
+export const hasReport = async (campaignId: string, encounterId: string): Promise<boolean> => (await fetchContentOutline(campaignId, 'encounter_report')).some((row) => row.id === encounterId);
 
 /** Writes the report of an ended fight from its stored events; DM roles only (the database checks) */
 export async function storeReport(campaignId: string, encounterId: string, keys: CampaignKeys, identity: Identity): Promise<ReportOutcome> {
   const loaded = await loadEndedEncounter(campaignId, encounterId, identity);
+  if (!readsWhole(loaded)) return 'incomplete';
   if (loaded.events.length === 0) return 'no-events';
   // What players saw: opponents still hidden stay out, DM-only values never enter a report
   // The title and note the open fight had go into it (FB-5)
@@ -49,8 +58,10 @@ export async function storeReport(campaignId: string, encounterId: string, keys:
     await saveCampaignContent(ENCOUNTER_CONTENT, { campaignId, kind: 'encounter_report', visibility: 'party', payload: report, id: encounterId }, keys, identity);
     return 'stored';
   } catch (err) {
-    if (err instanceof ContentRequestError && err.status === 409) return 'exists';
-    throw err;
+    if (!(err instanceof ContentRequestError) || !err.taken) throw err;
+    // Usually another DM browser was faster; asked anew, since a member may have used the id for something else
+    const reports = await requestContentOutline(campaignId, 'encounter_report');
+    return reports.some((row) => row.id === encounterId) ? 'exists' : 'blocked';
   }
 }
 

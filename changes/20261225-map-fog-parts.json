@@ -1,0 +1,5 @@
+{
+  "parts": { "maps": "none" },
+  "summary": "Work out what each group sees of a map with fog, without a trace of what is hidden",
+  "reason": "Nothing uses it yet; tools, storage and pages follow"
+}

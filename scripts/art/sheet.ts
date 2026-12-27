@@ -44,6 +44,12 @@ const TRIM_SHARE = 0.02;
 const TRIM_MAX_SHARE = 0.05;
 /** Share of an edge that may look like the frame */
 const EDGE_SHARE = 0.01;
+/**
+ * Unbroken share of an edge in the frame's color that is a line of the frame.
+ * Flames and red cloth that a painting carries to its edge stay far below
+ * (at most a tenth on the sheets painted so far)
+ */
+const EDGE_LINE_SHARE = 0.25;
 
 const isFrame: Record<FrameColor, (r: number, g: number, b: number) => boolean> = {
   red: (r, g, b) => r > 190 && g < 80 && b < 80,
@@ -104,18 +110,18 @@ export function frameColor(sheet: Pixels): FrameColor {
 type Side = 'left' | 'top' | 'right' | 'bottom';
 const SIDES: readonly Side[] = ['left', 'top', 'right', 'bottom'];
 
-/** Share of a side's outermost pixels that still look like the frame */
-function frameAtSide(sheet: Pixels, box: Box, side: Side, color: FrameColor): number {
+/** How much of a side's outermost pixels still looks like the frame: all of them together and the longest unbroken line, as shares */
+function frameAtSide(sheet: Pixels, box: Box, side: Side, color: FrameColor): { all: number; line: number } {
   const upright = side === 'left' || side === 'right';
   const length = upright ? box.height : box.width;
-  let framed = 0;
-  for (let at = 0; at < length; at++) {
+  const framed = Array.from({ length }, (_, at) => {
     const x = upright ? (side === 'left' ? box.left : box.left + box.width - 1) : box.left + at;
     const y = upright ? box.top + at : side === 'top' ? box.top : box.top + box.height - 1;
     const pixel = (y * sheet.width + x) * 3;
-    if (isMixed[color](sheet.data[pixel], sheet.data[pixel + 1], sheet.data[pixel + 2])) framed++;
-  }
-  return framed / length;
+    return isMixed[color](sheet.data[pixel], sheet.data[pixel + 1], sheet.data[pixel + 2]);
+  });
+  const lines = runs(framed).map(([start, end]) => end - start);
+  return { all: lines.reduce((sum, line) => sum + line, 0) / length, line: Math.max(0, ...lines) / length };
 }
 
 function shrink(box: Box, side: Side, by: number): Box {
@@ -124,7 +130,11 @@ function shrink(box: Box, side: Side, by: number): Box {
   return side === 'right' ? { ...box, width: box.width - by } : { ...box, height: box.height - by };
 }
 
-/** Cuts the soft edge off every side, further where frame color remains */
+/**
+ * Cuts the soft edge off every side, further where frame color remains. Where
+ * red is still there after the deepest cut, an unbroken line is the frame and
+ * the sheet is refused; anything shorter is painted (flames, cloth) and stays.
+ */
 function trimmed(sheet: Pixels, tile: Box, color: FrameColor, name: string): Box {
   const short = Math.min(tile.width, tile.height);
   const first = Math.max(3, Math.round(short * TRIM_SHARE));
@@ -134,10 +144,13 @@ function trimmed(sheet: Pixels, tile: Box, color: FrameColor, name: string): Box
   if (color === 'white') return box;
   for (const side of SIDES) {
     let cut = first;
-    while (frameAtSide(sheet, box, side, color) > EDGE_SHARE) {
-      if (++cut > short * TRIM_MAX_SHARE) throw new SheetError(`${name}: frame color remains at the ${side} edge`);
+    let left = frameAtSide(sheet, box, side, color);
+    while (left.all > EDGE_SHARE && cut + 1 <= short * TRIM_MAX_SHARE) {
+      cut++;
       box = shrink(box, side, 1);
+      left = frameAtSide(sheet, box, side, color);
     }
+    if (left.all > EDGE_SHARE && left.line >= EDGE_LINE_SHARE) throw new SheetError(`${name}: frame color remains at the ${side} edge`);
   }
   return box;
 }

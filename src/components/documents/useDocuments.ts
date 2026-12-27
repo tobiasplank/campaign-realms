@@ -24,7 +24,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { localize } from '../../lib/srd/content';
 import { compareLabels } from '../../lib/ui/collate';
 import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
+import { showFailure, showToast } from '../../lib/ui/toast';
 import type { WikiRecipients } from '../../lib/wiki/store';
 
 const LIVE_TABLES = ['campaign_content', 'campaign_document_seals', 'campaign_document_steps', 'campaign_party_members'] as const;
@@ -52,6 +52,8 @@ export interface Giving {
   targets: string[];
   copies: boolean;
   sealed: boolean;
+  /** `w:` and the person of the world in whose name it comes */
+  from: `w:${string}` | null;
 }
 
 export function useDocuments({ lang, campaignId, identity, dictionary, isDm, records: firstRecords, members }: Input) {
@@ -132,7 +134,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
       return true;
     } catch (err) {
       console.error('[documents] Changing a document failed:', err);
-      showToast(err instanceof ContentRequestError && err.message ? err.message : failure, 'danger');
+      showFailure(err, failure, err instanceof ContentRequestError);
       return false;
     } finally {
       // Also after a failure: some of it may be stored
@@ -151,7 +153,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
     return ok ? id : null;
   };
 
-  const give = (document: OpenDocument, { targets, copies, sealed }: Giving, given: string): Promise<boolean> =>
+  const give = (document: OpenDocument, { targets, copies, sealed, from }: Giving, given: string): Promise<boolean> =>
     run(
       async (campaignKeys) => {
         const draft = draftOf(document);
@@ -179,7 +181,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
         for (const [index, id] of ids.entries()) {
           const stored = fresh.find((entry) => entry.id === id);
           if (!stored) throw new Error('document-not-open');
-          await giveDocument(campaignId, stored, targets[index], people, campaignKeys, identity);
+          await giveDocument(campaignId, stored, targets[index], people, campaignKeys, identity, from);
         }
         if (opening) {
           const given = (await loadDocuments(campaignId, campaignKeys, identity)).find((entry) => entry.id === document.id);

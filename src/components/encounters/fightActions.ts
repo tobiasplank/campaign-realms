@@ -7,10 +7,10 @@
  */
 import '../../i18n/parts/encounters';
 import { damageRoll } from '../../lib/encounters/actions';
-import { appendEvents, encounterErrorText, endEncounter, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { encounterErrorText, encounterErrorTone, finishEncounter, hasEnded, pauseEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { unveilEvent } from '../../lib/encounters/conceal';
 import { applyHpChange, healthOf, manualInitiative, outcomeAmount, rollInitiative, type AttackOutcome, type EncounterResult, type HpChange } from '../../lib/encounters/events';
-import { turnEnd } from '../../lib/encounters/escape';
+import { endTurn } from '../../lib/encounters/complications';
 import type { AttackRecord, Combatant } from '../../lib/encounters/state';
 import { rollD20 } from '../../lib/play/dice';
 import type { Ability } from '../../lib/srd/schema';
@@ -19,17 +19,17 @@ import { combatantOf, MOD_KEY, type FightState } from './useFight';
 import type { usePursuitEnd } from './usePursuitEnd';
 
 export function fightActions(fight: FightState) {
-  const { dictionary, t, campaignId, isDm, keys, loaded, full, state, mods, mine, missing, ownInFight, sheetMod, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
+  const { dictionary, t, campaignId, isDm, whole, keys, loaded, full, state, mods, mine, missing, ownInFight, sheetMod, mayAct, send, setBusy, onChanged, onLoot, countXp, pcSaves, pictureFor } = fight;
 
   /** DM roles reveal a hidden opponent whenever they like (G7, phase 8) */
   const unveil = (pid: string): OutgoingEvent[] => {
     const event = isDm ? unveilEvent(full, pid) : null;
     return event ? [{ scope: 'all', event }] : [];
   };
-  /** The next turn; a pursuit's round closes first when someone could slip away (plan 20261221/05, phase 5) */
+  /** The next turn; a pursuit's round closes first when someone could slip away or something gets in the way (plan 20261221/05, phases 4 and 5) */
   const advance = () => {
-    const event = turnEnd(full);
-    if (event) void send('turn', [{ scope: 'all', event }]);
+    const events = endTurn(full, undefined, fight.hiddenRolls);
+    if (events.length > 0) void send('turn', events.map((event) => ({ scope: 'all', event })));
   };
   const rollMissing = () =>
     missing.length > 0 &&
@@ -63,13 +63,13 @@ export function fightActions(fight: FightState) {
     if (!next) return;
     void send(`hp:${item.pid}`, [{ scope: 'gm', event: { t: 'hp', pid: item.pid, change, amount } }, ...followHp(item, next)]);
   };
-  /** Follow-up events when a monster's hit points change: the description and revealed values */
+  /** Follow-up events when a monster's hit points change: the description and revealed values; none from values this browser only knows in part */
   const followHp = (item: Combatant, hp: { hp: number; hpMax: number } | null): OutgoingEvent[] => {
-    if (!hp || item.kind === 'pc') return [];
+    if (!hp || item.kind === 'pc' || !whole) return [];
     const events: OutgoingEvent[] = [];
     const health = healthOf(hp.hp, hp.hpMax);
     if (health !== item.health) events.push({ scope: 'all', event: { t: 'health', pid: item.pid, state: health } });
-    if (item.revealed) events.push({ scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.revealed.ac, hp: hp.hp, hpMax: hp.hpMax } });
+    if (item.revealed && (item.revealed.hp !== hp.hp || item.revealed.hpMax !== hp.hpMax)) events.push({ scope: 'all', event: { t: 'reveal', pid: item.pid, ac: item.revealed.ac, hp: hp.hp, hpMax: hp.hpMax } });
     return events;
   };
   /** DM roles: sets or replaces the outcome of an attack */
@@ -88,8 +88,9 @@ export function fightActions(fight: FightState) {
       ...extra,
     ]);
   };
-  /** Rolls a target's saving throw against a save action */
+  /** What a combatant adds to a saving throw */
   const saveMod = (item: Combatant, ability: Ability) => (item.characterId ? (pcSaves.get(item.characterId)?.[ability] ?? 0) : (item.saves[ability] ?? (ability === 'con' ? item.conSave : null) ?? 0));
+  /** Rolls a target's saving throw against a save action */
   const saveEvent = (record: AttackRecord): OutgoingEvent => {
     const item = combatantOf(state, record.target)!;
     const mod = saveMod(item, record.save!.ability);
@@ -136,24 +137,28 @@ export function fightActions(fight: FightState) {
     void send(`move:${item.pid}`, [{ scope: 'all', event: { t: 'order', pids: ranked } }]);
   };
   const end = async (withLoot = false, result?: EncounterResult) => {
+    if (!mayAct()) return;
     setBusy(withLoot ? 'loot' : 'end');
     try {
       // The end screen shows the XP; without it the screen says they follow with the distribution
-      const xp = countXp
+      const xp = countXp && whole
         ? await countXp(state).catch((err: unknown) => {
             console.error('[encounters] Counting the XP failed:', err);
             return null;
           })
         : null;
-      await appendEvents(campaignId, loaded.encounter.id, keys, [{ scope: 'all', event: { t: 'end', ...(result ? { result } : {}), ...(xp !== null ? { xp } : {}) } }]);
-      await endEncounter(campaignId, loaded.encounter.id);
+      await finishEncounter(campaignId, loaded.encounter.id, keys, { ...(result ? { result } : {}), ...(xp !== null ? { xp } : {}) });
       showToast(t.ended);
-      if (withLoot && onLoot) {
-        await onLoot(state, result);
-        return;
-      }
+      // Without the distribution the end screen shows, which offers it again
+      if (withLoot && onLoot && (await onLoot(state, result))) return;
       onChanged();
     } catch (err) {
+      // Another window was faster: the encounter is over, as wanted here
+      if (await hasEnded(campaignId, loaded.encounter.id)) {
+        showToast(t.ended);
+        onChanged();
+        return;
+      }
       console.error('[encounters] Ending failed:', err);
       showToast(t.sendFailed, 'danger');
     } finally {
@@ -170,7 +175,7 @@ export function fightActions(fight: FightState) {
       onPaused();
     } catch (err) {
       console.error('[encounters] Pausing failed:', err);
-      showToast(encounterErrorText(err, dictionary.encounters.pause.failed), 'danger');
+      showToast(encounterErrorText(err, dictionary.encounters.pause.failed), encounterErrorTone(err));
     } finally {
       setBusy(null);
       onChanged();
@@ -197,7 +202,7 @@ export function fightActions(fight: FightState) {
     await send(`look:${item.pid}`, [{ scope: 'all', event: { t: 'look', pid: item.pid, image } }]);
   };
 
-  return { unveil, advance, rollMissing, rollOwn, rollOwnMissing, sendWish, setLobby, setValue, changeHp, changePcHp, changeGroupHp, followHp, resolve, saveEvent, owedSaves, owedMonsterSaves, concentrationSave, move, end, pause, rollDamage, togglePicture };
+  return { unveil, advance, rollMissing, rollOwn, rollOwnMissing, sendWish, setLobby, setValue, changeHp, changePcHp, changeGroupHp, followHp, resolve, saveEvent, owedSaves, owedMonsterSaves, saveMod, concentrationSave, move, end, pause, rollDamage, togglePicture };
 }
 
 /** The running fight with everything members do in it, as the parts of its page take it */

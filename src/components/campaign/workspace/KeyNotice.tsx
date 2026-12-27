@@ -14,8 +14,10 @@ import { keysAsked, missingKeys, onKeysArrived, onMissingKeys, setPageCampaign }
 
 const KeyNoticeText = later(() => import('./KeyNoticeText'));
 const KEY_TABLES = ['campaign_keys'] as const;
+/** DM roles hand the keys on when someone joins and change them when someone leaves, without opening another page */
+const DM_TABLES = [...KEY_TABLES, 'campaign_members'] as const;
 
-export default function KeyNotice({ lang, userId, campaignId }: { lang: Locale; userId: string; campaignId: string }) {
+export default function KeyNotice({ lang, userId, campaignId, isDm }: { lang: Locale; userId: string; campaignId: string; isDm: boolean }) {
   useEffect(() => setPageCampaign(campaignId), [campaignId]);
   useEffect(() => onKeysArrived(resyncCampaign), []);
   const lookAgain = useCallback(async () => {
@@ -26,7 +28,7 @@ export default function KeyNotice({ lang, userId, campaignId }: { lang: Locale; 
     }
   }, [userId, campaignId]);
   // Only pages that work with the keys ask again
-  useRealtime(campaignId, KEY_TABLES, () => {
+  useRealtime(campaignId, isDm ? DM_TABLES : KEY_TABLES, () => {
     if (keysAsked(campaignId)) void lookAgain();
   });
   const missing = useSyncExternalStore(onMissingKeys, () => missingKeys(), () => null);
@@ -35,5 +37,5 @@ export default function KeyNotice({ lang, userId, campaignId }: { lang: Locale; 
   useEffect(() => {
     if (lacks) void lookAgain();
   }, [lacks, lookAgain]);
-  return missing && <KeyNoticeText lang={lang} missing={missing} />;
+  return missing && <KeyNoticeText lang={lang} userId={userId} campaignId={campaignId} isDm={isDm} missing={missing} />;
 }

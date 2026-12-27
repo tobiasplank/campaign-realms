@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "encryption": "minor",
+    "players": "minor"
+  },
+  "summary": "Keep the last copy of a campaign key: a DM who alone holds it can't leave yet, removing them asks first, and a campaign whose key nobody holds any more can go on with a new one",
+  "note": "20261227-missing-keys"
+}

@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "inventory": "patch" },
+  "summary": "Keep the buttons of every wizard inside the page on phones, say only once why handing out waits, and lead to what is missing on every press"
+}

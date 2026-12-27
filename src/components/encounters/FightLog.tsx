@@ -19,10 +19,12 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import { settledBeforePause } from '../../lib/encounters/pause';
 import { naturalOf, type AttackOutcome } from '../../lib/encounters/events';
-import { fightLog, LOG_FILTERS, logActions, type LogAction, type LogFilter } from '../../lib/encounters/fightLog';
+import { fightLog, LOG_FILTERS, logCount, type LogAction, type LogFilter } from '../../lib/encounters/fightLog';
 import { factionMarkText } from '../../lib/encounters/factionState';
+import { NOBODY, type FightReader } from '../../lib/encounters/reader';
 import type { AttackRecord, Combatant, EncounterState } from '../../lib/encounters/state';
 import type { CharacterPicture } from './useCharacterPortraits';
+import { sayTo } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import CombatantAvatar from './CombatantAvatar';
 import { LOG_ICONS } from './logSymbols';
@@ -48,14 +50,13 @@ interface FightLogProps {
   /** Combatants the reader plays; without it the "Mine" filter is left out (fight history) */
   mine?: (item: Combatant) => boolean;
   portraits?: ReadonlyMap<string, CharacterPicture>;
+  /** The reader's one character of the fight: "you" instead of its name; the turns keep names */
+  you?: FightReader;
 }
-
-/** Number of actions in the log, for its heading */
-export const logCount = (state: Pick<EncounterState, 'attacks' | 'acts' | 'rolls' | 'selfEffects' | 'factionMarks' | 'chaseMarks' | 'grabs' | 'breaks'>) => logActions(state).filter((action) => action.kind !== 'pause').length;
 
 const pauseTime = (lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
 
-export default function FightLog({ dictionary, lang, state, isDm, busy, onResolve, mine, portraits = NO_PORTRAITS }: FightLogProps) {
+export default function FightLog({ dictionary, lang, state, isDm, busy, onResolve, mine, portraits = NO_PORTRAITS, you = NOBODY }: FightLogProps) {
   const t = dictionary.encounters.attack;
   const texts = t.log;
   const [filter, setFilter] = useState<LogFilter>('all');
@@ -70,8 +71,11 @@ export default function FightLog({ dictionary, lang, state, isDm, busy, onResolv
   if (logCount(state) === 0) return null;
 
   const name = (pid: string) => byPid.get(pid)?.name ?? dictionary.cockpitChat.encounter.someone;
+  /** Outside a sentence ("Guard 1, Spear, you") */
+  const called = (pid: string) => (you.has(pid) ? texts.you : name(pid));
+  const say = sayTo(you, name, lang);
   /** Who acted: a free roll without a combatant was a DM role's or someone's */
-  const actorName = (action: LogAction) => (action.pid ? name(action.pid) : action.roll?.byDm ? texts.dm : dictionary.cockpitChat.encounter.someone);
+  const actorName = (action: LogAction) => (action.pid ? called(action.pid) : action.roll?.byDm ? texts.dm : dictionary.cockpitChat.encounter.someone);
   const avatar = (pid: string) => {
     const item = byPid.get(pid);
     return item ? <CombatantAvatar combatant={item} portraits={portraits} size="xs" className="shrink-0" /> : null;
@@ -127,8 +131,9 @@ export default function FightLog({ dictionary, lang, state, isDm, busy, onResolv
                     <li key={`${action.kind}:${action.seq}:${action.pid}`} className="flex items-start gap-2 rounded-lg border border-line-subtle bg-surface px-3 py-2 text-xs">
                       {action.pid ? avatar(action.pid) : <Icon name={LOG_ICONS[action.symbol]} className="mt-0.5 shrink-0 text-gold" />}
                       <span className="min-w-0 flex-1">
-                        {action.pid && <span className="block font-semibold text-fg">{actorName(action)}</span>}
-                        <ChaseLogLine action={action} dictionary={dictionary} lang={lang} nameOf={name} />
+                        {/* The reader's own lines are whole sentences */}
+                        {action.pid && !you.has(action.pid) && <span className="block font-semibold text-fg">{actorName(action)}</span>}
+                        <ChaseLogLine action={action} dictionary={dictionary} lang={lang} say={say} />
                       </span>
                     </li>
                   );
@@ -146,7 +151,7 @@ export default function FightLog({ dictionary, lang, state, isDm, busy, onResolv
                           {targets.map((pid) => (
                             <span key={pid} className="inline-flex items-center gap-1">
                               {avatar(pid)}
-                              <span className="text-fg-secondary">{name(pid)}</span>
+                              <span className="text-fg-secondary">{called(pid)}</span>
                             </span>
                           ))}
                         </>
@@ -164,7 +169,7 @@ export default function FightLog({ dictionary, lang, state, isDm, busy, onResolv
                       </div>
                     )}
                     {action.records.map((record) => (
-                      <RecordLine key={record.target} record={record} target={byPid.get(record.target)} named={action.records.length > 1} nameOf={name} dictionary={dictionary} isDm={isDm && !settledBeforePause(state, record)} busy={busy} onResolve={onResolve} />
+                      <RecordLine key={record.target} record={record} target={byPid.get(record.target)} named={action.records.length > 1} nameOf={called} dictionary={dictionary} isDm={isDm && !settledBeforePause(state, record)} busy={busy} onResolve={onResolve} />
                     ))}
                   </li>
                 );

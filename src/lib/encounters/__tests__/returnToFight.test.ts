@@ -206,7 +206,7 @@ describe('joining the fight later', () => {
 });
 
 describe('the lines of the chat', () => {
-  const lines = (...events: PublicEvent[]) => describeEncounter(events.map((event, index): EncounterEvent => ({ seq: index + 1, authorId: DM, scope: 'all', createdAt: '2026-12-24T10:00:00Z', event })), authority, en.cockpitChat.encounter, {}, {});
+  const lines = (...events: PublicEvent[]) => describeEncounter(events.map((event, index): EncounterEvent => ({ seq: index + 1, authorId: DM, scope: 'all', createdAt: '2026-12-24T10:00:00Z', event })), authority, { ...en.cockpitChat.encounter, ...en.fightLines }, {}, {});
 
   it('tell the new initiative and the round that begins with the end of the pursuit', () => {
     const said = lines(...chase, returnToFight(state(...chase), picks(['tam', 'open']), roll)).slice(-3);
