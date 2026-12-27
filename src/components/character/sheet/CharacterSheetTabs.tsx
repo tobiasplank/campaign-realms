@@ -20,7 +20,7 @@ import { itemSpellGrants } from '../../../lib/play/spellbook';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
 import TabSwipe from '../../base/TabSwipe';
-import '../../../styles/sheet.css';
+import '../../../styles/sheet-phone.css';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
 import { useAllTranslations } from '../../../i18n/useAllTranslations';
 import '../../../i18n/parts/characters';
