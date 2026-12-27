@@ -406,53 +406,6 @@ svg.realm-crown * {
   border-color: var(--realm-border-accent);
 }
 
-/* Open points of the dashboard: icon, text and actions share a line; on phones the actions stand below, so the text keeps the row's width */
-.realm-open-points {
-  display: grid;
-  gap: 0.25rem;
-}
-
-.realm-open-point,
-.realm-open-point__row {
-  display: flex;
-  align-items: center;
-}
-
-.realm-open-point__row {
-  flex: 1;
-  min-width: 0;
-  column-gap: 0.75rem;
-}
-
-@media (width < 40rem) {
-  .realm-open-points {
-    gap: 0.75rem;
-  }
-
-  .realm-open-point,
-  .realm-open-point__row {
-    align-items: flex-start;
-  }
-
-  .realm-open-point > svg {
-    margin-top: 0.1875rem;
-  }
-
-  .realm-open-point__row {
-    flex-direction: column;
-    row-gap: 0.375rem;
-  }
-
-  /* Starts where the text does */
-  .realm-open-point__link {
-    margin-left: -0.875rem;
-  }
-
-  .realm-open-point__row .realm-details-link {
-    margin-left: -0.25rem;
-  }
-}
-
 .realm-placeholder--round {
   border-radius: 9999px;
 }
@@ -575,53 +528,6 @@ svg.realm-crown * {
   left: 50%;
   transform: translate(-50%, -60%);
   color: var(--realm-text-secondary);
-}
-
-/* Dashboard row with a "mark as read" button in place of its icon: the
-   icon shows the severity; hovering the row (or focusing the button) turns
-   it into a check */
-.realm-dashboard-item {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.realm-dashboard-item__read {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  margin-left: 0.25rem;
-  border-radius: 0.5rem;
-  border: 1px solid transparent;
-  cursor: pointer;
-  transition: background-color 150ms, border-color 150ms;
-}
-
-.realm-dashboard-item__check {
-  position: absolute;
-  opacity: 0;
-  color: var(--realm-status-success-text);
-}
-
-.realm-dashboard-item:hover .realm-dashboard-item__icon,
-.realm-dashboard-item__read:focus-visible .realm-dashboard-item__icon {
-  opacity: 0;
-}
-
-.realm-dashboard-item:hover .realm-dashboard-item__check,
-.realm-dashboard-item__read:focus-visible .realm-dashboard-item__check {
-  opacity: 1;
-}
-
-.realm-dashboard-item__read:hover,
-.realm-dashboard-item__read:focus-visible {
-  background-color: var(--realm-status-success-bg);
-  border-color: var(--realm-status-success-border);
-  outline: none;
 }
 
 .realm-ribbon[data-collapsed="true"] .realm-ribbon__badge {

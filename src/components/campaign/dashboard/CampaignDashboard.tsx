@@ -68,6 +68,7 @@ import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
 import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
 import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../../../lib/api/wire';
 import '../../../styles/campaign.css';
+import '../../../styles/dashboard.css';
 
 interface CampaignDashboardProps {
   lang: Locale;

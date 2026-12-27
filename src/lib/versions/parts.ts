@@ -114,6 +114,7 @@ export const PARTS = {
     paths: [
       'src/components/campaign/CampaignCard.astro',
       'src/components/campaign/dashboard/',
+      'src/styles/dashboard.css',
       'src/components/campaign/welcome/',
       'src/components/campaign/wizard/',
       'src/components/campaign/workspace/',
