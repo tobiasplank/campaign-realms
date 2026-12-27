@@ -136,6 +136,7 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
     const decoder = new TextDecoder();
     let buffer = '';
     let chain: Promise<unknown> = Promise.resolve();
+    let ended = false;
     void (async () => {
       for (;;) {
         const { value, done } = await reader.read();
@@ -147,7 +148,9 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
           else if (item.event === 'live') chain = chain.then(() => receive(item.data)).catch(() => undefined);
         }
       }
-    })().catch(() => undefined);
+    })()
+      .catch(() => undefined)
+      .finally(() => (ended = true));
 
     for (let waited = 0; !ready; waited += 50) {
       if (waited >= timing.ready) throw new LiveUnavailableError('The live channel of the planning did not answer.');
@@ -172,6 +175,8 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
     holding = true;
     for (const vector of joiners.values()) await send('sync', Y.encodeStateAsUpdate(doc, vector));
     joiners.clear();
+    // Whoever opens the entry now would get no answer and store over the addition
+    if (ended) throw new LiveUnavailableError('The live channel of the planning ended.');
     await input.store();
     await wait(timing.linger);
     await chain;

@@ -23,6 +23,7 @@ import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import PlanDocView from './PlanDocView';
 import type { PlanEditor } from './LivePlanText';
+import type { LiveSettled } from './usePlanLive';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
@@ -686,9 +687,15 @@ function EntryForm(props: {
   const [doc, setDoc] = useState<PlanDoc>(previous?.doc ?? emptyPlanDoc());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const sharedRef = useRef(false);
-  const onShared = useCallback((shared: boolean) => {
-    sharedRef.current = shared;
+  // Changes of others may still arrive while the form waits to save
+  const docRef = useRef(doc);
+  const changeDoc = useCallback((next: PlanDoc) => {
+    docRef.current = next;
+    setDoc(next);
+  }, []);
+  const settleRef = useRef<(() => Promise<LiveSettled>) | null>(null);
+  const onSession = useCallback((settle: (() => Promise<LiveSettled>) | null) => {
+    settleRef.current = settle;
   }, []);
   // Stored entries with the DM key are edited live (phase R)
   const live = props.entry !== null && Boolean(props.create.keys.keys.dm);
@@ -700,18 +707,24 @@ function EntryForm(props: {
     const target = props.entries.filter((entry) => entry.payload.folderId === folderId && entry.id !== props.entry?.id);
     const sort = previous && previous.folderId === folderId ? previous.sort : endSort(target);
     try {
+      const settled = (await settleRef.current?.()) ?? 'alone';
+      if (settled === 'waiting') {
+        setError(t.saveFailed);
+        setBusy(false);
+        return;
+      }
       await props.onSave({
         v: 1,
         folderId,
         sort,
         type,
         title: title.trim(),
-        doc,
+        doc: docRef.current,
         done: previous?.done ?? [],
         played: previous?.played ?? false,
         encounterId: encounterId || null,
         placeId,
-      }, entryId, sharedRef.current);
+      }, entryId, settled === 'shared');
     } catch (err) {
       console.error('[planning] Saving an entry failed:', err);
       setError(err instanceof ContentRequestError && err.status === 409 ? t.conflict : t.saveFailed);
@@ -762,9 +775,9 @@ function EntryForm(props: {
           userId={props.userId}
           editors={props.editors}
           liveLabels={t.live}
-          onShared={onShared}
+          onSession={onSession}
           initial={doc}
-          onChange={setDoc}
+          onChange={changeDoc}
           entries={props.entries}
           selfId={entryId}
           labels={t.editor}
@@ -773,7 +786,7 @@ function EntryForm(props: {
           placeholder={t.editor.placeholder}
         />
       ) : (
-        <PlanTextEditor initial={doc} onChange={setDoc} entries={props.entries} selfId={entryId} labels={t.editor} tableLabels={dictionary.ui.tables} clearLabel={t.clearSearch} placeholder={t.editor.placeholder} />
+        <PlanTextEditor initial={doc} onChange={changeDoc} entries={props.entries} selfId={entryId} labels={t.editor} tableLabels={dictionary.ui.tables} clearLabel={t.clearSearch} placeholder={t.editor.placeholder} />
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" icon="save" busy={busy}>

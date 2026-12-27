@@ -6,7 +6,7 @@
 import { useEffect, useMemo } from 'react';
 import Icon from '../base/Icon';
 import PlanTextEditor, { type PlanTextEditorProps } from './PlanTextEditor';
-import { usePlanLive } from './usePlanLive';
+import { usePlanLive, type LiveSettled } from './usePlanLive';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { collabColorIndex } from '../../lib/planning/live';
@@ -27,8 +27,8 @@ type Props = Omit<PlanTextEditorProps, 'live'> & {
   editors: readonly PlanEditor[];
   labels: PlanTextEditorProps['labels'];
   liveLabels: TranslationDictionary['planning']['live'];
-  /** Told whether the text is shared right now (saving then writes the common state) */
-  onShared: (shared: boolean) => void;
+  /** Gets what the form asks before it saves (`settle`); null once the text is gone */
+  onSession: (settle: (() => Promise<LiveSettled>) | null) => void;
 };
 
 function Avatar({ editor, slot, label }: { editor: PlanEditor | null; slot: number; label: string }) {
@@ -45,12 +45,16 @@ function Avatar({ editor, slot, label }: { editor: PlanEditor | null; slot: numb
   );
 }
 
-export default function LivePlanText({ campaignId, entryId, keys, userId, editors, liveLabels, onShared, ...editorProps }: Props) {
+export default function LivePlanText({ campaignId, entryId, keys, userId, editors, liveLabels, onSession, ...editorProps }: Props) {
   const self = editors.find((editor) => editor.id === userId);
   const user = useMemo(() => ({ name: self?.name || liveLabels.someone, slot: collabColorIndex(userId) }), [self?.name, liveLabels.someone, userId]);
   const live = usePlanLive({ campaignId, entryId, keys, user });
 
-  useEffect(() => onShared(live.status === 'live'), [live.status, onShared]);
+  const { settle } = live;
+  useEffect(() => {
+    onSession(settle);
+    return () => onSession(null);
+  }, [settle, onSession]);
 
   // One avatar per person, even with several open forms
   const people = [...new Set(live.peers.map((peer) => peer.userId))];
