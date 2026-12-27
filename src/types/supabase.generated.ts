@@ -4189,6 +4189,7 @@ export type Database = {
           p_decision?: string
           p_distribution_id?: string
           p_entry?: Json
+          p_papers?: Json
           p_rows: Json
         }
         Returns: undefined

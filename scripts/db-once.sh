@@ -673,7 +673,9 @@ rested
 both "The same paper ordered twice" "$(sell paper-1 sold-1)" "$(sell paper-2 sold-1)" "done" "40001 revision_conflict"
 expect "Sold once" "$(holds sold-1)/$(status paper-1) $(status paper-2)" "player player 1/applied pending"
 rested
-expect "Sold before, ordered again" "$(as dm "$(sell paper-2 sold-1)")" "40001 handover_conflict"
+# As a browser does it: the row that says who carries it has an id of its own each time
+again="public.save_shop_rows(once.id('camp'), $(both_rows), once.id('paper-2'), 'applied', null, jsonb_set(once.moved('sold-1', null, 'player'), '{0,place,id}', to_jsonb(gen_random_uuid())))"
+expect "Sold before, ordered again" "$(as dm "$again")" "40001 handover_conflict"
 expect "Nothing is booked without its paper" "$(holds sold-1)/$(status paper-2)" "player player 1/pending"
 both "A DM role gives the paper away, then it is ordered" "once.give_paper('sold-2', 'player2')" "$(sell paper-2 sold-2)" "done" "40001 handover_conflict"
 expect "Given first, not sold" "$(holds sold-2)/$(status paper-2)" "player2 player2 0/pending"
