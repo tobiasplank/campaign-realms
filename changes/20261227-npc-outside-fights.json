@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch" },
+  "summary": "Turn a character into an NPC while an older fight it takes no part in is still open"
+}

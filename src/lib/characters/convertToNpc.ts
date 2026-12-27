@@ -17,14 +17,21 @@ import { closedFights, withoutFights } from '../encounters/markers';
 import { emptyPlayState } from '../play/state';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../rules/srd521/parse';
 import { CharacterApiError, copyPortrait, deletePortrait, openOwnSection, recordRevision, request, wrapForCampaign, type SectionValues } from './client';
-import { toNpcBlockReason, type NpcBlocker } from './npcBlockers';
+import { toNpcBlockReason, type AbsentFight, type NpcBlocker } from './npcBlockers';
 import type { CharacterRecord } from './wire';
 
-const blockersWire = looseObject({ blockers: arr(obj({ reason: narrowed(toNpcBlockReason), refId: nullable(str) })) }) satisfies Parser<{ blockers: NpcBlocker[] }>;
+export interface NpcCheck {
+  blockers: NpcBlocker[];
+  /** Open fights from before the bookings: they block everyone until the browser has read who joined (`npcFights.ts`) */
+  untracked: string[];
+}
+
+const blockersWire = looseObject({ blockers: arr(obj({ reason: narrowed(toNpcBlockReason), refId: nullable(str) })), untracked: arr(str) }) satisfies Parser<NpcCheck>;
 
 /** What still stands in the way; empty when the character can become an NPC */
-export async function fetchNpcBlockers(characterId: string): Promise<NpcBlocker[]> {
-  return (await request(`/api/characters/${characterId}/npc`, { method: 'GET' }, blockersWire)).blockers;
+export async function fetchNpcBlockers(characterId: string): Promise<NpcCheck> {
+  const { blockers, untracked } = await request(`/api/characters/${characterId}/npc`, { method: 'GET' }, blockersWire);
+  return { blockers, untracked };
 }
 
 const emptyStory = (): CharacterStorySection => ({
@@ -61,9 +68,10 @@ async function withCampaignPortrait(card: CharacterCardSection, campaignId: stri
 
 /**
  * `record` must carry every stored section as it is now (`fetchOwnCharacter`).
+ * `absent` names open fights from before the bookings the character never joined.
  * Returns the public id, which stays the same.
  */
-export async function convertToNpc(record: CharacterRecord, identity: Identity, campaign: CampaignKeys): Promise<string> {
+export async function convertToNpc(record: CharacterRecord, identity: Identity, campaign: CampaignKeys, absent: readonly AbsentFight[] = []): Promise<string> {
   if (!record.campaignId || record.campaignId !== campaign.campaignId) throw new CharacterApiError(409, 'not assigned');
   const keyVersion = record.keyVersion + 1;
   const values = await npcSections(record, identity);
@@ -80,7 +88,7 @@ export async function convertToNpc(record: CharacterRecord, identity: Identity, 
         return { section, envelope, grant: { section, ...(await wrapForCampaign(key, record.id, section, keyVersion, 'campaign_gm', campaign)) } };
       }),
     );
-    const body = { sections: sealed.map(({ section, envelope }) => ({ section, envelope })), grants: sealed.map(({ grant }) => grant) };
+    const body = { sections: sealed.map(({ section, envelope }) => ({ section, envelope })), grants: sealed.map(({ grant }) => grant), ...(absent.length > 0 ? { absent } : {}) };
     ({ publicId } = await request(`/api/characters/${record.id}/npc`, { method: 'POST', body: JSON.stringify(body) }, looseObject({ publicId: str })));
     for (const { section, envelope } of sealed) recordRevision(record.id, section, envelope.revision);
   } catch (err) {
