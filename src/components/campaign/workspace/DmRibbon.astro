@@ -6,18 +6,20 @@
  * Groups and orders come from src/lib/campaign/navigation.ts.
  */
 import { AREA_EMBLEMS } from '../../../lib/campaign/modules';
-import { barAreas, menuGroups } from '../../../lib/campaign/navigation';
+import { barAreas, MATERIAL_TAB_KEY, menuGroups } from '../../../lib/campaign/navigation';
 import { MENU_USE_KEY, MENU_VISIT_KEY } from '../../../lib/campaign/menuUseStore';
 import Icon from '../../base/Icon.astro';
 import RibbonItem from './RibbonItem.astro';
 import type { RibbonArea } from '../../../lib/campaign/modules';
-import type { AreaLinks } from '../../../lib/campaign/navigation';
+import type { AreaLinks, MaterialTab } from '../../../lib/campaign/navigation';
 import '../../../styles/campaign.css';
 const { t } = Astro.locals;
 
 interface Props {
   /** The areas this member may open (rights and modules are decided by the layout) */
   links: AreaLinks;
+  /** Pages behind the entry "Handouts" */
+  materialTabs: Partial<Record<MaterialTab, string>>;
   /** The reader is a DM: the bar starts in another order */
   isDm: boolean;
   /** Campaign and account the browser counts opened areas for (src/lib/campaign/menuUse.ts) */
@@ -31,21 +33,19 @@ interface Props {
   countsDocuments?: boolean;
 }
 
-const { links, isDm, campaign, owner, current, playersAttention = 0, countsDocuments = false } = Astro.props;
+const { links, materialTabs, isDm, campaign, owner, current, playersAttention = 0, countsDocuments = false } = Astro.props;
 
 const tr = (key: string) => t(`campaignWorkspace.ribbon.${key}`);
-const names: Record<RibbonArea, string> = {
+const names: Partial<Record<RibbonArea, string>> = {
   overview: tr('overview'),
   players: tr('players'),
   logs: tr('logs'),
   encounters: tr('encounters'),
-  quests: tr('quests'),
   journal: tr('journal'),
-  documents: tr('handouts'),
+  materials: tr('materials'),
   shops: tr('shops'),
   planning: tr('planning'),
   world: tr('world'),
-  maps: tr('maps'),
   codex: tr('codex'),
   content: tr('content'),
   settings: tr('settings'),
@@ -54,7 +54,7 @@ const names: Record<RibbonArea, string> = {
 const item = (area: RibbonArea) => ({
   area,
   icon: AREA_EMBLEMS[area],
-  label: names[area],
+  label: names[area] ?? '',
   href: links[area] ?? '',
   current: current === area,
   ...(area === 'content' && { shortLabel: tr('contentShort') }),
@@ -64,7 +64,7 @@ const item = (area: RibbonArea) => ({
     badgeLabel: t('campaignWorkspace.ribbon.playersOpen', { count: playersAttention }),
     badgeTemplate: tr('playersOpen'),
   }),
-  ...(area === 'documents' && countsDocuments && { badgeTemplate: t('documents.unreadCount') }),
+  ...(area === 'materials' && { tabs: materialTabs, ...(countsDocuments && { badgeArea: 'documents' as const, badgeTemplate: t('documents.unreadCount') }) }),
 });
 const groups = menuGroups(links);
 ---
@@ -122,7 +122,7 @@ const groups = menuGroups(links);
 </nav>
 
 {/* What this browser remembers, applied before the first paint; the script below keeps it */}
-<script is:inline define:vars={{ useKey: MENU_USE_KEY, visitKey: MENU_VISIT_KEY }}>
+<script is:inline define:vars={{ useKey: MENU_USE_KEY, visitKey: MENU_VISIT_KEY, tabKey: MATERIAL_TAB_KEY }}>
   {
     const ribbon = document.getElementById('dm-workspace-ribbon');
     try {
@@ -136,6 +136,16 @@ const groups = menuGroups(links);
       }
     } catch {
       // Storage unavailable: everything starts open
+    }
+    try {
+      // "Handouts" opens the tab opened last on this device
+      for (const entry of ribbon.querySelectorAll('[data-ribbon-tabs]')) {
+        const tabs = JSON.parse(entry.dataset.ribbonTabs);
+        const last = localStorage.getItem(tabKey);
+        if (last && Object.hasOwn(tabs, last)) entry.href = tabs[last];
+      }
+    } catch {
+      // Storage unavailable: the first tab
     }
     const quick = document.getElementById('dm-ribbon-quick');
     const { menuKey, menuOwner } = quick.dataset;

@@ -120,6 +120,12 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'map_drawing',
   /** The head of what a group sees of a map with fog: the keys of its pictures and of its row in `campaign_map_views` (plan map fog, DM roles write) */
   'map_view',
+  /** A picture of a scene with the line below it and the DM's note (plan 07b, DM roles only) */
+  'scene_picture',
+  /** What lies on the table for everyone (plan 07b, one row, DM roles write) */
+  'stage',
+  /** The order pictures are to be shown in (plan 07b, one row, DM roles only) */
+  'stage_queue',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 
@@ -157,6 +163,8 @@ export type CampaignModules = {
   quests: boolean;
   /** Shops with merchants, prices, stock and haggling (phase H) */
   shops: boolean;
+  /** The table everyone looks at, and pictures of scenes (plan 07b) */
+  presentation: boolean;
 };
 
 

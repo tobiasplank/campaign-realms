@@ -22,7 +22,7 @@ export default function NpcPapers({ lang, userId, campaignId }: { lang: Locale; 
   const show = useCallback(() => {
     if (!arrived.current) return;
     const opened = seen();
-    window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { id: 'ribbon-documents', open: arrived.current.filter((id) => !opened.has(id)).length } }));
+    window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'documents', open: arrived.current.filter((id) => !opened.has(id)).length } }));
   }, [seen]);
   useDmAutomat(userId, campaignId, TABLES, async (keys, identity) => {
     const before = arrived.current;

@@ -1230,6 +1230,50 @@ begin
 end
 $test$;
 
+-- The table, its queue and pictures of scenes (plan 20261221_plan_next_stage/07b, step 1):
+-- everyone reads the table, DM roles alone write all three and read the rest
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_camp uuid;
+  v_insert text;
+  v_kind text;
+  v_logs bigint;
+  b32 bytea := decode(repeat('00', 32), 'hex');
+begin
+  -- An account owns only so many
+  delete from public.campaigns where owner_id = v_owner and title = 'Text notes test';
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+    values (v_owner, 'Table test', 1, b32, 1, b32, repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_owner, 'dm'), (v_camp, pg_temp.uid('player'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+  select count(*) into v_logs from public.campaign_logs where campaign_id = v_camp;
+  v_insert := $q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (gen_random_uuid(), %L, %L, %L, %L, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$;
+  foreach v_kind in array array['scene_picture', 'stage', 'stage_queue'] loop
+    begin
+      execute format(v_insert, v_camp, v_owner, v_kind, case v_kind when 'stage' then 'gm' else 'party' end);
+      raise exception '% is stored with the wrong readers', v_kind;
+    exception when check_violation then null;
+    end;
+    perform pg_temp.expect('a player writes ' || v_kind, pg_temp.try_as('player', format(v_insert, v_camp, pg_temp.uid('player'), v_kind, case v_kind when 'stage' then 'party' else 'gm' end)), '42501');
+    perform pg_temp.expect('a DM writes ' || v_kind, pg_temp.try_as('dm', format(v_insert, v_camp, v_owner, v_kind, case v_kind when 'stage' then 'party' else 'gm' end)), 'ok');
+    perform pg_temp.expect('a player reads ' || v_kind, pg_temp.try_as('player', format('select id from public.campaign_content where campaign_id = %L and kind = %L', v_camp, v_kind)), case v_kind when 'stage' then 'ok' else 'nothing' end);
+    perform pg_temp.expect('a player deletes ' || v_kind, pg_temp.try_as('player', format('delete from public.campaign_content where campaign_id = %L and kind = %L', v_camp, v_kind)), 'nothing');
+  end loop;
+  foreach v_kind in array array['stage', 'stage_queue'] loop
+    begin
+      execute format(v_insert, v_camp, v_owner, v_kind, case v_kind when 'stage' then 'party' else 'gm' end);
+      raise exception 'A campaign has two rows of %', v_kind;
+    exception when unique_violation then null;
+    end;
+  end loop;
+  perform pg_temp.expect('the log says nothing', (select count(*) - v_logs from public.campaign_logs where campaign_id = v_camp)::text, '0');
+  delete from public.campaigns where id = v_camp;
+  raise notice 'Pictures and the queue stay with DM roles, the table is for all.';
+end
+$test$;
+
 -- Drawn maps (plan 20261224_plan_map_drawing.md, step 2): DM roles alone, only in their own campaign
 do $test$
 declare

@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "minor", "quests": "minor", "documents": "minor", "maps": "minor" },
+  "summary": "Gather quests, documents and maps behind one menu entry with tabs"
+}

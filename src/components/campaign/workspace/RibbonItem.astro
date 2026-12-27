@@ -28,9 +28,13 @@ interface Props {
    * after looking in the browser (event "realm:ribbon-badge")
    */
   badgeTemplate?: string;
+  /** The area that reports the count, when it is a tab behind this entry */
+  badgeArea?: RibbonArea;
+  /** Pages behind this entry by their area; the menu opens the one opened last */
+  tabs?: Partial<Record<RibbonArea, string>>;
 }
 
-const { area, icon, label, shortLabel = label, href, badge = 0, badgeLabel, current = false, badgeTemplate } = Astro.props;
+const { area, icon, label, shortLabel = label, href, badge = 0, badgeLabel, current = false, badgeTemplate, badgeArea, tabs } = Astro.props;
 const title = badge > 0 && badgeLabel ? `${label} (${badgeLabel})` : label;
 ---
 
@@ -44,6 +48,8 @@ const title = badge > 0 && badgeLabel ? `${label} (${badgeLabel})` : label;
   data-ribbon-label={badgeTemplate ? label : undefined}
   data-badge-count={badgeTemplate ? String(badge) : undefined}
   data-badge-template={badgeTemplate}
+  data-badge-area={badgeTemplate ? (badgeArea ?? area) : undefined}
+  data-ribbon-tabs={tabs && JSON.stringify(tabs)}
 >
   <Icon name={icon} size="1.25rem" />
   <span class="realm-ribbon__label">{shortLabel}</span>
@@ -59,9 +65,9 @@ const title = badge > 0 && badgeLabel ? `${label} (${badgeLabel})` : label;
    */
   window.addEventListener('realm:ribbon-badge', (event) => {
     const { area, settled = 0, open } = (event as CustomEvent<{ area: string; settled?: number; open?: number }>).detail ?? {};
-    // The area stands in the groups and in the phone's bar
-    for (const item of document.querySelectorAll<HTMLElement>('[data-ribbon-area][data-badge-template]')) {
-      if (item.dataset.ribbonArea !== area) continue;
+    // The area stands in the groups, in the phone's bar and perhaps as a tab above the page
+    for (const item of document.querySelectorAll<HTMLElement>('[data-badge-area][data-badge-template]')) {
+      if (item.dataset.badgeArea !== area) continue;
       const count = open ?? Math.max(0, Number(item.dataset.badgeCount ?? 0) - settled);
       const label = item.dataset.ribbonLabel ?? '';
       const title = count > 0 ? `${label} (${(item.dataset.badgeTemplate ?? '').replace('{count}', String(count))})` : label;
