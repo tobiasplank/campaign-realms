@@ -12,6 +12,9 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { encounterErrorText, encounterErrorTone, readsCourse, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
 import { isFightStale } from '../../lib/encounters/liveFight';
 import { appendEvents, movesCourse } from '../../lib/encounters/sending';
+import { loadHiddenRolls } from '../../lib/encounters/settings';
+import type { EncounterState } from '../../lib/encounters/state';
+import { turnEndEvents } from '../../lib/encounters/turnEnd';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 
@@ -65,5 +68,22 @@ export function useFightSend({ dictionary, campaignId, userId, keys, loaded, sta
     }
   };
 
-  return { busy, setBusy, mayAct, course, send };
+  /** Ends the running turn; `state` is the whole one (`stateOf`), who may do it says `mayEndTurn` */
+  const endTurn = async (state: EncounterState): Promise<void> => {
+    if (!mayAct()) return;
+    setBusy('turn');
+    let events: OutgoingEvent[];
+    try {
+      events = await turnEndEvents(state, () => loadHiddenRolls(campaignId));
+    } catch (err) {
+      console.error('[encounters] Reading hidden rolls failed:', err);
+      showToast(t.sendFailed, 'danger');
+      return;
+    } finally {
+      setBusy(null);
+    }
+    if (events.length > 0) await send('turn', events);
+  };
+
+  return { busy, setBusy, mayAct, course, send, endTurn };
 }

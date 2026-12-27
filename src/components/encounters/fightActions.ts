@@ -13,7 +13,6 @@ import { finishEncounter, pauseEncounter } from '../../lib/encounters/sending';
 import { unveilEvent } from '../../lib/encounters/conceal';
 import { applyHpChange, healthOf, manualInitiative, outcomeAmount, rollInitiative, type AttackOutcome, type EncounterResult, type HpChange } from '../../lib/encounters/events';
 import type { AttackRecord, Combatant } from '../../lib/encounters/state';
-import { turnEndEvents } from '../../lib/encounters/turnEnd';
 import { rollD20 } from '../../lib/play/dice';
 import type { Ability } from '../../lib/srd/schema';
 import { showToast } from '../../lib/ui/toast';
@@ -29,10 +28,7 @@ export function fightActions(fight: FightState) {
     return event ? [{ scope: 'all', event }] : [];
   };
   /** The next turn; a pursuit's round closes first when someone could slip away or something gets in the way (plan 20261221/05, phases 4 and 5) */
-  const advance = () => {
-    const events = turnEndEvents(full, fight.hiddenRolls);
-    if (events.length > 0) void send('turn', events);
-  };
+  const advance = () => void fight.endTurn(full);
   const rollMissing = () =>
     missing.length > 0 &&
     void send('missing', [{ scope: 'all', event: { t: 'inits', rolls: missing.map((item) => ({ pid: item.pid, ...rollInitiative(sheetMod(item) ?? item.initMod, item.surprised) })) } }]);
