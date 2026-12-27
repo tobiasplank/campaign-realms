@@ -76,6 +76,8 @@ export interface EncounterRunProps extends FightSendProps {
   pictureFor?: (item: Combatant) => Promise<CombatantImage | null>;
   /** DM roles: the panel that adds participants */
   addPanel?: ReactNode;
+  /** DM roles: puts the fight on a map (plan 20261227_plan_map_figures.md, 4.1) */
+  mapButton?: ReactNode;
 }
 
 /** Fallback when the sheet can't be read: the last modifier the player entered */

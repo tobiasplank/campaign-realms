@@ -5,7 +5,7 @@
  * ("To distribution"); players only learn that it follows.
  */
 import type { CharacterPicture } from './useCharacterPortraits';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
@@ -42,6 +42,8 @@ interface EncounterSummaryProps {
   /** DM roles: when the loot was handed out last, on whichever device; null while it wasn't */
   distributedAt?: string | null;
   busy?: boolean;
+  /** DM roles: what else the end asks for, beside the loot */
+  extra?: ReactNode;
   /** A fight of the history (S1b): no loot line */
   past?: boolean;
   /** A DM role's note on the fight (plan 20261221_plan_next_stage/02, phase 3) */
@@ -52,7 +54,7 @@ interface EncounterSummaryProps {
   you: FightReader;
 }
 
-export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributedAt = null, busy = false, past = false, note, changed = false, you }: EncounterSummaryProps) {
+export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributedAt = null, busy = false, extra, past = false, note, changed = false, you }: EncounterSummaryProps) {
   const t = dictionary.encounters.run.summary;
   const summary = useMemo(() => summarize(state), [state]);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
@@ -155,6 +157,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
             {onDistribute ? t.lootDm : t.lootPlayer}
           </p>
         )}
+        {extra}
         {onDistribute &&
           (distributedAt && asking ? (
             <ConfirmBar confirm={{ key: 'loot', text: t.confirmAgain, label: t.distributeAgain, run: async () => onDistribute() }} onClose={() => setAsking(false)} cancel={dictionary.ui.cancel} />
