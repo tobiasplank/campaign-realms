@@ -69,8 +69,8 @@ export interface Taken<T = CharacterPlayState> {
 
 export type SectionKey = Pick<SectionHandle, 'key' | 'keyVersion'>;
 
-/** Seals and stores one revision of the play state; returns the new handle. `back`: all that changed since the last one takes earlier changes back */
-export type PlayStateWriter<T = CharacterPlayState> = (value: T, handle: SectionHandle, back?: boolean) => Promise<SectionHandle>;
+/** Seals and stores one revision of the play state; returns the new handle */
+export type PlayStateWriter<T = CharacterPlayState> = (value: T, handle: SectionHandle) => Promise<SectionHandle>;
 
 /** Puts what was changed here on top of what another device stored (`catchUp`, src/lib/play/rebase.ts); null when only loading the page helps */
 export type PlayStateRebase<T> = (local: LocalChanges<T>) => Promise<CaughtUp<T> | 'current' | null>;
@@ -196,8 +196,6 @@ export function usePlayState<T = CharacterPlayState>({
   /** The view is gone, but its save is still under way: the others wait for it */
   const leaving = useRef<(() => void) | null>(null);
   const pending = useRef<T | null>(null);
-  /** Whether all changes not yet stored take earlier ones back; null without any */
-  const onlyBack = useRef<boolean | null>(null);
   const running = useRef(false);
   /** Asking for the newest state; saves wait for the answer */
   const looking = useRef(false);
@@ -275,10 +273,8 @@ export function usePlayState<T = CharacterPlayState>({
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
       const show = window.setTimeout(() => setSaving(true), SHOW_SAVING_AFTER_MS);
       bus.current?.postMessage({ type: 'saving', value } satisfies ChannelMessage<T>);
-      const back = onlyBack.current;
-      onlyBack.current = null;
       try {
-        takeHandle(await writer.current(value, handle.current, back === true));
+        takeHandle(await writer.current(value, handle.current));
         base.current = value;
         unsure.current = [];
         conflicts = 0;
@@ -293,7 +289,6 @@ export function usePlayState<T = CharacterPlayState>({
       } catch (err) {
         console.error('[play] Saving the play state failed:', err);
         lastSave.current = Date.now();
-        if (back !== null) onlyBack.current = back && onlyBack.current !== false;
         if (!isRefusal(err)) unsure.current.push(value);
         else if (err.status === 409 && conflicts++ < CONFLICT_TRIES) {
           const caught = await catchUp().catch((failure: unknown) => {
@@ -340,7 +335,6 @@ export function usePlayState<T = CharacterPlayState>({
       if (typeof next === 'function' && changed === latest.current) return;
       const value = normalized(changed);
       latest.current = value;
-      onlyBack.current = back && onlyBack.current !== false;
       if (back) taken.current = { ...taken.current, state: value };
       setState(value);
       if (repeated) repeats.current = true;

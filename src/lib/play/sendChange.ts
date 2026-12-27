@@ -6,8 +6,8 @@
 import { playPatch, type PlayRequestBody } from './requests';
 import type { CharacterPlayState } from './state';
 
-/** Returns whether there was anything to send. `back`: all of it only takes earlier changes back */
-export async function sendChange(baseline: { current: CharacterPlayState | null }, value: CharacterPlayState, send: (body: PlayRequestBody) => Promise<void>, back = false, now = Date.now()): Promise<boolean> {
+/** Returns whether there was anything to send */
+export async function sendChange(baseline: { current: CharacterPlayState | null }, value: CharacterPlayState, send: (body: PlayRequestBody) => Promise<void>, now = Date.now()): Promise<boolean> {
   const before = baseline.current;
   baseline.current = value;
   if (!before) return false;
@@ -15,7 +15,7 @@ export async function sendChange(baseline: { current: CharacterPlayState | null 
   const merges = Object.keys(merge).length > 0;
   if (Object.keys(patch).length === 0 && !merges) return false;
   try {
-    await send({ kind: 'change', patch, ...(merges ? { merge } : {}), at: now, ...(back ? { back: true } : {}) });
+    await send({ kind: 'change', patch, ...(merges ? { merge } : {}), at: now });
   } catch (err) {
     // Unless the owner stored a newer state meanwhile, from which everything is measured anew
     if (baseline.current === value) baseline.current = before;

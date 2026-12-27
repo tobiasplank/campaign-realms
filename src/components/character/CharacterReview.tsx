@@ -304,9 +304,9 @@ function Review({
     }
   }, [stateOpened]);
   const dmStore = useCallback<PlayStateWriter>(
-    async (value, handle, back) => {
+    async (value, handle) => {
       if (!stateKey) return handle;
-      if (await sendChange(baseline, value, (body) => sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, body), back)) setWaiting(true);
+      if (await sendChange(baseline, value, (body) => sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, body))) setWaiting(true);
       return handle;
     },
     [stateKey, record.id],

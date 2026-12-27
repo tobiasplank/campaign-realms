@@ -67,10 +67,7 @@ const limits: PlayLimits = { maxHp: 40, conModifier: 2, slots: [4, 2, 0, 0, 0, 0
 let stored: { value: CharacterPlayState; revision: number };
 let answerLost = false;
 const closed = new Set<number>();
-/** What each save said: whether it only takes something back */
-let backs: (boolean | undefined)[] = [];
-const store = (index: number) => async (value: CharacterPlayState, handle: SectionHandle, back?: boolean): Promise<SectionHandle> => {
-  backs.push(back);
+const store = (index: number) => async (value: CharacterPlayState, handle: SectionHandle): Promise<SectionHandle> => {
   // A closed window does nothing any more
   if (closed.has(index)) await new Promise(() => undefined);
   if (handle.revision !== stored.revision) throw new CharacterApiError(409, 'changed');
@@ -135,7 +132,6 @@ beforeEach(async () => {
   vi.stubGlobal('document', fakeDocument());
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   queue = [];
-  backs = [];
   held = false;
   answerLost = false;
   late = null;
@@ -286,17 +282,6 @@ describe('the second window of a sheet', () => {
     views[0].update((now) => ({ ...now, damage: 10 }), false, true);
     await wait(200);
     expect([views[1].state.damage, views[1].taken.current.state?.damage]).toEqual([10, 10]);
-  });
-
-  it('stores as taken back only what holds nothing else', async () => {
-    const back = () => views[0].update((now) => ({ ...now, damage: now.damage + 1 }), false, true);
-    back();
-    await wait(3000);
-    back();
-    views[0].update((now) => ({ ...now, damage: now.damage + 5 }));
-    back();
-    await wait(3000);
-    expect([backs, stored.value.damage]).toEqual([[true, false], 18]);
   });
 
   it('shows what the first one holds, stored or not', async () => {

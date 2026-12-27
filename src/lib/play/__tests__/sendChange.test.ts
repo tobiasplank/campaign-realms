@@ -11,9 +11,9 @@ describe('sendChange', () => {
   it('sends only what changed since the last request, and nothing without a change', async () => {
     const baseline: { current: CharacterPlayState | null } = { current: start };
     const send = sender();
-    expect(await sendChange(baseline, { ...start, damage: 5 }, send, false, 1)).toBe(true);
-    expect(await sendChange(baseline, { ...start, damage: 5, inspiration: true }, send, false, 2)).toBe(true);
-    expect(await sendChange(baseline, { ...start, damage: 5, inspiration: true }, send, false, 3)).toBe(false);
+    expect(await sendChange(baseline, { ...start, damage: 5 }, send, 1)).toBe(true);
+    expect(await sendChange(baseline, { ...start, damage: 5, inspiration: true }, send, 2)).toBe(true);
+    expect(await sendChange(baseline, { ...start, damage: 5, inspiration: true }, send, 3)).toBe(false);
     expect(send.mock.calls.map(([body]) => body)).toEqual([
       { kind: 'change', patch: { damage: 5 }, at: 1 },
       { kind: 'change', patch: { inspiration: true }, at: 2 },
@@ -23,15 +23,9 @@ describe('sendChange', () => {
   it('takes a change that could not be sent along with the next one', async () => {
     const baseline: { current: CharacterPlayState | null } = { current: start };
     const send = sender().mockRejectedValueOnce(new Error('offline'));
-    await expect(sendChange(baseline, { ...start, damage: 5 }, send, false, 1)).rejects.toThrow('offline');
-    await sendChange(baseline, { ...start, damage: 5, inspiration: true }, send, false, 2);
+    await expect(sendChange(baseline, { ...start, damage: 5 }, send, 1)).rejects.toThrow('offline');
+    await sendChange(baseline, { ...start, damage: 5, inspiration: true }, send, 2);
     expect(send.mock.lastCall?.[0]).toEqual({ kind: 'change', patch: { damage: 5, inspiration: true }, at: 2 });
-  });
-
-  it('says when all of it only takes something back', async () => {
-    const send = sender();
-    await sendChange({ current: start }, { ...start, damage: 5 }, send, true, 1);
-    expect(send.mock.lastCall?.[0]).toEqual({ kind: 'change', patch: { damage: 5 }, at: 1, back: true });
   });
 
   it('keeps a newer state of the owner as the one to measure from', async () => {

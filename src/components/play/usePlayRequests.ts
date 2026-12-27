@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type PlayRequestBody, type RollAsk } from '../../lib/play/requests';
-import { isHurt, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
 import type { PlayStateStore } from './usePlayState';
@@ -44,7 +44,7 @@ export function useOwnerPlayRequests({
   stateKey: { key: Uint8Array; keyVersion: number } | null;
   state: CharacterPlayState;
   limits: PlayLimits;
-  update: (next: CharacterPlayState, repeated?: boolean, back?: boolean) => void;
+  update: (next: CharacterPlayState, repeated?: boolean) => void;
   /** What the page last took over from another device (`usePlayState`) */
   taken: PlayStateStore['taken'];
   enabled: boolean;
@@ -93,8 +93,6 @@ export function useOwnerPlayRequests({
       }
       let next = latest.current;
       let changed = 0;
-      // What a DM role took back brings damage back, which is no new hit; one that came along still is
-      let [back, hurt] = [false, false];
       const done: string[] = [];
       const changes: string[] = [];
       const rolls: AskedRoll[] = [];
@@ -104,8 +102,6 @@ export function useOwnerPlayRequests({
           const patched = body.result && body.fight && booking ? booking.takeOver(next, limits, body.fight, body.result) : applyPlayPatch(next, body.patch, body.merge);
           // A change that changes nothing isn't stored (no save back to the DM roles)
           if (patched && JSON.stringify(patched) !== JSON.stringify(next)) {
-            if (body.back) back = true;
-            else if (isHurt(next, patched)) hurt = true;
             next = patched;
             changed += 1;
           }
@@ -119,7 +115,7 @@ export function useOwnerPlayRequests({
       }
       if (changed > 0) {
         // Another device of the player may have applied them too
-        update(next, true, back && !hurt);
+        update(next, true);
         showToast(changedText, 'info');
       }
       if (changes.length > 0) setApplied((current) => [...current, ...changes]);

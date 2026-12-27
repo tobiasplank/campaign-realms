@@ -1,4 +1,0 @@
-{
-  "parts": { "character-sheet": "patch", "inventory": "patch" },
-  "summary": "Count no hit on the player's armor when a Dungeon Master takes a healing potion back"
-}

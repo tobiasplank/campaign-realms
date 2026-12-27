@@ -100,9 +100,9 @@ const wait = async (ms: number) => {
     render();
   }
 };
-const dmChanges = (id: string, patch: Partial<CharacterPlayState>, back = false) => {
+const dmChanges = (id: string, patch: Partial<CharacterPlayState>) => {
   server.requests.push({ id, kind: 'change', keyVersion: 1, iv: '', ciphertext: '', senderId: 'dm', createdAt: '' });
-  server.bodies.set(id, { kind: 'change', patch, at: Date.now(), ...(back ? { back: true } : {}) });
+  server.bodies.set(id, { kind: 'change', patch, at: Date.now() });
   server.signal();
 };
 
@@ -138,20 +138,6 @@ describe('what a DM role changed on an open sheet', () => {
     dmChanges('a', { damage: 5 });
     await wait(3000);
     expect([stored.value.damage, server.requests.length]).toEqual([5, 0]);
-  });
-
-  it('is no new hit when it only takes something back, unless a hit came along', async () => {
-    dmChanges('a', { damage: 5 }, true);
-    await wait(300);
-    expect([view.play.state.damage, view.play.taken.current.state?.damage]).toEqual([5, 5]);
-    await wait(3000);
-    const { signal } = server;
-    server.signal = () => undefined;
-    dmChanges('b', { damage: 6 }, true);
-    server.signal = signal;
-    dmChanges('c', { damage: 9 });
-    await wait(300);
-    expect([view.play.state.damage, view.play.taken.current.state?.damage]).toEqual([9, 5]);
   });
 
   it('waits on the server until the sheet that holds it is stored', async () => {
