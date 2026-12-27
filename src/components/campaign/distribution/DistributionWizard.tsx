@@ -584,6 +584,10 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const paperIds = plundered?.papers ?? [];
   const paperTo = Object.fromEntries(paperIds.map((id) => [id, data.papers[id] ?? (storages.length === 1 ? partyTarget(storages[0]) : '')]));
   const leaving = Object.entries(paperTo).flatMap(([id, to]) => (to && to !== STAYS ? [{ id, to }] : []));
+  /** Gets a paper and nothing else: the line of the paper says it, a card with "no change" would deny it */
+  const onlyPaper = (key: string) =>
+    leaving.some(({ to }) => to === `c:${key}` || storages.some((id) => partyHolder(id) === key && partyTarget(id) === to)) &&
+    !plan.xp[key] && !plan.items[key]?.length && Object.keys(plan.coins[key] ?? {}).length === 0;
   const chosenFirst = (ids: readonly string[], picked: readonly string[]) => [...ids.filter((id) => picked.includes(id)), ...ids.filter((id) => !picked.includes(id))];
   const papers = (choosing: boolean) =>
     plundered && paperIds.length > 0 ? (
@@ -1181,7 +1185,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           />
         )}
         <ul className="grid gap-4 xl:grid-cols-2">
-          {recipients.map((recipient) => {
+          {recipients.filter(({ key }) => !onlyPaper(key)).map((recipient) => {
             const partly = context.unread.has(recipient.key);
             const held = partly ? null : before(recipient.key);
             const xp = plan.xp[recipient.key] ?? 0;
