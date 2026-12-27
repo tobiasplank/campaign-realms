@@ -1,4 +1,5 @@
 {
   "parts": { "dashboard": "minor", "quests": "minor", "documents": "minor", "maps": "minor" },
-  "summary": "Gather quests, documents and maps behind one menu entry with tabs"
+  "summary": "Gather quests, documents and maps behind one menu entry with tabs",
+  "note": "20261227-handouts-area"
 }

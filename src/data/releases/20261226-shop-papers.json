@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "shops",
+  "title": {
+    "en": "Buy documents in shops",
+    "de": "Dokumente im Laden kaufen"
+  },
+  "points": [
+    {
+      "en": "In shops you can now buy documents too, for example a letter or a notice.",
+      "de": "In Läden kannst du jetzt auch Dokumente kaufen, zum Beispiel einen Brief oder einen Aushang."
+    },
+    {
+      "en": "If a paper has no seal, you can read it before you buy it, with the eye beside “Add”.",
+      "de": "Hat ein Papier kein Siegel, kannst du es mit dem Auge neben „Hinzufügen“ schon vor dem Kauf lesen."
+    },
+    {
+      "en": "As a DM you add an existing document under “Papers” when you edit a shop, or write a new one there.",
+      "de": "Als DM legst du beim Bearbeiten eines Ladens unter „Papiere“ ein vorhandenes Dokument hinein oder schreibst dort ein neues."
+    },
+    {
+      "en": "When a shop is plundered, you decide as a DM for each paper who gets it or whether it stays in the shop.",
+      "de": "Wird ein Laden geplündert, bestimmst du als DM für jedes Papier, wer es bekommt oder ob es im Laden bleibt."
+    }
+  ],
+  "details": {
+    "en": "After the purchase, the paper lies with your documents.\n\nOf a sealed paper you see only the outside.\n\nAs a DM you choose the price and the seal of a paper right beside it when you edit the shop.",
+    "de": "Nach dem Kauf liegt das Papier bei deinen Dokumenten.\n\nVon einem versiegelten Papier siehst du nur die Außenseite.\n\nPreis und Siegel eines Papiers wählst du als DM beim Bearbeiten des Ladens gleich neben dem Papier."
+  },
+  "image": {
+    "en": "/releases/20261226-shop-papers/shop-en.webp",
+    "de": "/releases/20261226-shop-papers/shop-de.webp"
+  },
+  "alt": {
+    "en": "A shop with a sealed letter and a notice; beside the notice stands an eye to read it",
+    "de": "Ein Laden mit einem versiegelten Brief und einem Aushang, neben dem Aushang ein Auge zum Lesen"
+  }
+}
