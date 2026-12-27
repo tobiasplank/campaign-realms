@@ -9,17 +9,25 @@
 -- Additive: the release before runs on. If it saves fog alone, the group's figures are hidden until a newer page stores
 -- them again; it can never leave a figure in sight on a covered place.
 
--- Kind list as in 20261225090000_map_fog.sql; new: 'map_board'
-alter table public.campaign_content drop constraint campaign_content_kind_check;
-alter table public.campaign_content add constraint campaign_content_kind_check check (kind in (
-  'commoner', 'creature', 'spell', 'item', 'class', 'subclass', 'species', 'background', 'feat', 'note', 'ruleset',
-  'party', 'advancements', 'currencies', 'wiki', 'wiki_fragment', 'wiki_comment', 'encounter',
-  'journal', 'journal_comment', 'world', 'calendar', 'plan_folder', 'plan_entry', 'item_conditions', 'quest', 'quest_secret',
-  'shop', 'shop_secret', 'quest_veil', 'text_fragment', 'quest_settings', 'world_secret', 'language', 'encounter_report',
-  'quest_board', 'whereabouts', 'encounter_note', 'text_item_notes',
-  'document', 'document_text', 'document_secret', 'document_place',
-  'map', 'map_secret', 'map_drawing', 'map_view', 'map_board'
-));
+-- The list of kinds as it stands, with 'map_board': other packages add kinds of their own meanwhile
+do $$
+declare
+  v_kinds text[];
+begin
+  select array_agg(m[1]) into v_kinds
+    from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') m
+   where c.conrelid = 'public.campaign_content'::regclass and c.conname = 'campaign_content_kind_check';
+  if coalesce(cardinality(v_kinds), 0) < 43 then
+    raise exception 'campaign_content_kind_check not found as expected';
+  end if;
+  if 'map_board' = any (v_kinds) then
+    return;
+  end if;
+  alter table public.campaign_content drop constraint campaign_content_kind_check;
+  execute 'alter table public.campaign_content add constraint campaign_content_kind_check check (kind in ('
+    || (select string_agg(quote_literal(k), ', ') from unnest(v_kinds || 'map_board'::text) as k) || '))';
+end;
+$$;
 alter table public.campaign_content add constraint campaign_content_map_board_gm check (kind <> 'map_board' or visibility = 'gm');
 
 create table public.campaign_map_boards (

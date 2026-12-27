@@ -122,6 +122,10 @@ jobs:
       - name: Database invariants
         run: docker exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-invariants.sql
 
+      # A migration that replaces such a list drops what another one added; git sees no conflict there
+      - name: Lists of the code and of the database
+        run: node scripts/db-lists.mjs supabase_db_supabase_campaign-realms
+
       - name: Roles and crowns
         run: docker exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
 
