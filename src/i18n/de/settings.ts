@@ -18,7 +18,7 @@ export const texts: typeof english = {
       button: "Auf allen Geräten abmelden",
       question: "Auf allen Geräten abmelden? Auch dieses Gerät ist dann abgemeldet.",
       confirm: "Überall abmelden",
-      failed: "Das hat nicht geklappt. Du bist noch angemeldet. Versuch es noch einmal.",
+      failed: "Das hat vielleicht nicht auf allen Geräten geklappt. Lade die Seite neu und versuche es noch einmal. Deinen Tresor musst du hier neu entsperren.",
     },
     storage: {
       title: "Speicher",

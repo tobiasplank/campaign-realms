@@ -16,7 +16,7 @@ export const texts = {
       button: "Sign out on all devices",
       question: "Sign out on all devices? This device is signed out too.",
       confirm: "Sign out everywhere",
-      failed: "That didn't work. You are still signed in. Try again.",
+      failed: "This may not have worked on all devices. Reload the page and try again. You need to unlock your vault here again.",
     },
     storage: {
       title: "Storage",
