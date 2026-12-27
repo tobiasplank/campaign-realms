@@ -26,7 +26,8 @@ vi.mock('../../campaign/keys', () => ({
 
 import { booksFor, loadRunningEncounter, readsAll, readsWhole } from '../client';
 import { copyOldEvents } from '../eventCopies';
-import { COPIES_PER_REQUEST } from '../copyLimits';
+import { checkCopies } from '../copyCheck';
+import { CHECKS_PER_REQUEST, COPIES_PER_REQUEST } from '../copyLimits';
 import { deriveState } from '../state';
 
 const CAMPAIGN = '01a2425b-785b-7000-8000-0000000000c2';
@@ -39,7 +40,7 @@ const at = '2026-12-01T19:00:00Z';
 type Scope = 'all' | 'gm';
 interface Row { seq: number; authorId: string; scope: Scope; keyVersion: number; createdAt: string; iv: string; ciphertext: string }
 interface CopyRow { seq: number; keyVersion: number; author: string; iv: string | null; ciphertext: string | null }
-const server = { rows: [] as Row[], copies: [] as CopyRow[], dmIds: [DM] as string[], versions: { all: 2, gm: 1 }, caller: ME, asked: 0, posts: 0, refuse: 0 };
+const server = { rows: [] as Row[], copies: [] as CopyRow[], dmIds: [DM] as string[], versions: { all: 2, gm: 1 }, caller: ME, asked: 0, posts: 0, refuse: 0, fresh: 0 };
 
 const secret = (scope: Scope, version: number) => (scope === 'all' ? keysOf.campaign : keysOf.dm)[version - 1]!;
 const add = async (event: object, { scope = 'all' as Scope, version = 1, author = DM, sealed = secret(scope, version) } = {}) => {
@@ -65,6 +66,18 @@ async function respond(input: string, init?: RequestInit): Promise<Response> {
     server.copies.push(...body.copies.map((copy) => ({ ...copy, keyVersion: body.keyVersion, author: server.caller })));
     return Response.json({ success: true, stored: body.copies.length });
   }
+  if (params.has('check')) {
+    const after = params.get('after');
+    const checks = server.copies
+      .map((copy, index) => ({ ...copy, id: String(index + 1), index }))
+      .filter((copy) => copy.index >= Number(after ?? 0) && copy.author !== server.caller && copy.ciphertext !== null)
+      .slice(0, CHECKS_PER_REQUEST)
+      .map(({ id, index, seq, author, keyVersion, iv, ciphertext }) => {
+        const row = server.rows[seq - 1]!;
+        return { id, encounterId: FIGHT, seq, scope: row.scope, author: names.get(author) ?? null, settled: index < server.copies.length - server.fresh, copy: { keyVersion, iv, ciphertext }, event: { keyVersion: row.keyVersion, iv: row.iv, ciphertext: row.ciphertext } };
+      });
+    return Response.json({ success: true, checks });
+  }
   if (params.has('old')) {
     const events = server.rows
       .filter((row) => row.seq > Number(params.get('after') ?? 0) && row.keyVersion < server.versions[row.scope])
@@ -79,23 +92,30 @@ async function respond(input: string, init?: RequestInit): Promise<Response> {
   return Response.json({ success: true, latest, copies: latest !== null && latest === params.get('known') ? null : readable.map(({ seq, keyVersion, iv, ciphertext }) => ({ seq, keyVersion, iv, ciphertext })) });
 }
 
-/** The browser of a DM role with every key copies what is old */
-const copyAs = async (caller = DM, without: string[] = []) => {
+const names = new Map([[ANN, 'Ann'], [DM, 'Dora']]);
+/** The browser of a DM role with every key */
+const actAs = async <T>(caller: string, without: string[], act: (keys: Pick<CampaignKeys, 'keys'>) => Promise<T>): Promise<T> => {
   const mine = held.older;
   held.older = new Map(['campaign:1', 'campaign:2', 'dm:1', 'dm:2'].filter((name) => !without.includes(name)).map((name) => [name, secret(name.startsWith('dm') ? 'gm' : 'all', Number(name.at(-1)))]));
   server.caller = caller;
   const keys = { campaign: { version: server.versions.all, key: secret('all', server.versions.all) }, dm: { version: server.versions.gm, key: secret('gm', server.versions.gm) } };
   try {
-    return await copyOldEvents(CAMPAIGN, { keys } as Pick<CampaignKeys, 'keys'>, identity);
+    return await act({ keys } as Pick<CampaignKeys, 'keys'>);
   } finally {
     held.older = mine;
   }
 };
+/** It copies what is old */
+const copyAs = (caller = DM, without: string[] = []) => actAs(caller, without, (keys) => copyOldEvents(CAMPAIGN, keys, identity));
+/** It compares what others have copied */
+const compareAs = (caller = DM, after: string | null = null, without: string[] = []) => actAs(caller, without, (keys) => checkCopies(CAMPAIGN, keys, identity, after));
+/** Ann's device stores something for an event */
+const annStores = async (seq: number, value: object, sealed = secret('all', 2)) => void server.copies.push({ seq, keyVersion: 2, author: ANN, ...(await encryptCampaignMessage(sealed, value)) });
 const load = () => loadRunningEncounter(CAMPAIGN, identity);
 const join = { t: 'join', combatants: [{ pid: 'a', name: 'Ada', side: 'players', kind: 'pc' }, { pid: 'b', name: 'Bandit', side: 'enemies', kind: 'monster' }] };
 
 beforeEach(async () => {
-  Object.assign(server, { rows: [], copies: [], dmIds: [DM], versions: { all: 2, gm: 1 }, caller: ME, asked: 0, posts: 0, refuse: 0 });
+  Object.assign(server, { rows: [], copies: [], dmIds: [DM], versions: { all: 2, gm: 1 }, caller: ME, asked: 0, posts: 0, refuse: 0, fresh: 0 });
   Object.assign(held, { campaign: 2, dm: 0, older: new Map() });
   vi.stubGlobal('fetch', respond);
   await add({ t: 'start', title: 'The bridge' });
@@ -250,5 +270,99 @@ describe('copying', () => {
     expect(await copyAs()).toBe(COPIES_PER_REQUEST + 22);
     expect(server.posts).toBe(2);
     expect(readsAll(await load())).toBe(true);
+  });
+});
+
+describe('comparing what others have copied', () => {
+  const truth = { v: 1, event: { t: 'start', title: 'The bridge' } };
+  const lie = { v: 1, event: { t: 'start', title: 'Another' } };
+  const mine = () => server.copies.filter((copy) => copy.author === DM);
+
+  it('names nobody for true copies and remembers how far it came', async () => {
+    await copyAs(ANN);
+    expect(await compareAs()).toEqual({ place: '2', seen: '2', differing: [] });
+    expect(await compareAs(DM, '2')).toEqual({ place: '2', seen: '2', differing: [] });
+    expect(server.posts).toBe(1);
+  });
+
+  it('names whose device stored something else, and newcomers no longer believe it', async () => {
+    await annStores(1, lie);
+    await annStores(2, { v: 1, event: join });
+    expect((await load()).events[0]?.event).toMatchObject({ title: 'Another' });
+    expect(await compareAs()).toEqual({ place: null, seen: '2', differing: [{ encounterId: FIGHT, author: 'Ann' }] });
+    expect(mine().map((copy) => copy.seq)).toEqual([1]);
+    dropAllShared();
+    const loaded = await load();
+    expect([readsAll(loaded), loaded.events.some((item) => item.seq === 1)]).toEqual([false, false]);
+    // Until the DM role has read it, it is found again; afterwards not
+    expect((await compareAs()).differing).toHaveLength(1);
+    expect((await compareAs(DM, '2')).differing).toEqual([]);
+  });
+
+  it('names nobody when the same is only written down differently', async () => {
+    await annStores(1, { event: { title: 'The bridge', t: 'start' }, v: 1 });
+    expect((await compareAs()).differing).toEqual([]);
+    expect(server.posts).toBe(0);
+  });
+
+  it('names nobody when it lacks the older key', async () => {
+    await annStores(1, lie);
+    expect(await compareAs(DM, null, ['campaign:1'])).toEqual({ place: '1', seen: '1', differing: [] });
+    expect(server.posts).toBe(0);
+  });
+
+  it('names nobody when the event itself does not open', async () => {
+    await add({ t: 'start', title: 'x' }, { author: ANN, sealed: key(99) });
+    await annStores(4, lie);
+    server.copies.push({ seq: 4, keyVersion: 2, author: ANN, iv: null, ciphertext: null });
+    expect((await compareAs()).differing).toEqual([]);
+    expect(server.posts).toBe(0);
+  });
+
+  it('puts a true copy beside one that does not open, and names nobody', async () => {
+    await annStores(1, truth, key(99));
+    await annStores(2, { v: 1, event: join });
+    expect(readsAll(await load())).toBe(false);
+    expect(await compareAs()).toEqual({ place: '2', seen: '2', differing: [] });
+    dropAllShared();
+    expect(readsAll(await load())).toBe(true);
+  });
+
+  it('names nobody once nobody reads the copy any more', async () => {
+    await annStores(1, lie);
+    // The fight has ended, or the key changes at this moment
+    for (const status of [403, 409]) {
+      server.refuse = status;
+      expect(await compareAs()).toEqual({ place: '1', seen: '1', differing: [] });
+    }
+    server.refuse = 0;
+    server.versions.all = 3;
+    expect((await compareAs()).differing).toEqual([]);
+    expect(mine()).toEqual([]);
+  });
+
+  it('says nothing yet while the storage is full: newcomers would still believe the copy', async () => {
+    await annStores(1, lie);
+    server.refuse = 413;
+    await expect(compareAs()).rejects.toMatchObject({ status: 413 });
+  });
+
+  it('looks again at copies that were only just stored', async () => {
+    await copyAs(ANN);
+    server.fresh = 1;
+    expect(await compareAs()).toEqual({ place: '1', seen: '1', differing: [] });
+    await annStores(1, lie);
+    expect(await compareAs()).toEqual({ place: '2', seen: '2', differing: [] });
+    // The true copy is there already
+    expect(mine()).toHaveLength(1);
+    server.fresh = 0;
+    expect((await compareAs(DM, '2')).differing).toEqual([{ encounterId: FIGHT, author: 'Ann' }]);
+  });
+
+  it('goes through more copies than one request brings, and names each device once', async () => {
+    for (let count = 0; count < CHECKS_PER_REQUEST; count++) await annStores(1, truth);
+    await annStores(1, lie);
+    await annStores(2, lie);
+    expect(await compareAs()).toEqual({ place: '50', seen: '52', differing: [{ encounterId: FIGHT, author: 'Ann' }] });
   });
 });

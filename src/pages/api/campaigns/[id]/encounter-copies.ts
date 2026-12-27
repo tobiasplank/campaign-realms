@@ -8,6 +8,9 @@
  *                        a newer copy `copies` is null
  *       ?old=1&fight=<id>&after=<seq>  DM roles: events that still lack a copy
  *                        under the current key, after that place
+ *       ?check=1&after=<id>  copies other DM roles made, after that one, each
+ *                        beside its event, so they can be compared; `settled`
+ *                        once no copy with a lower id can follow
  * POST  { encounterId, scope, keyVersion, copies: [{ seq, iv, ciphertext }] }
  *       DM roles: stores copies, all or none; iv and ciphertext null say that
  *       the event can't be opened
@@ -18,10 +21,12 @@ import { allPages } from '../../../../lib/api/paging';
 import { logApiError } from '../../../../lib/api/errors';
 import { base64ByteLength } from '../../../../lib/characters/wire';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
-import { COPIES_PER_REQUEST, COPY_BYTES_MAX } from '../../../../lib/encounters/copyLimits';
+import { CHECKS_PER_REQUEST, COPIES_PER_REQUEST, COPY_BYTES_MAX } from '../../../../lib/encounters/copyLimits';
 import { isInt, isUuid, objectWith } from '../../../../lib/validate';
 
 const SEQ_MAX = 1_000_000;
+/** Longer than storing copies takes */
+const SETTLED_MS = 60_000;
 
 interface Copy {
   seq: number;
@@ -42,7 +47,7 @@ function parseCopy(value: unknown): Copy | null {
 export const GET: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
-  const { supabase, locale, campaignId } = request;
+  const { supabase, userId, locale, campaignId } = request;
   const params = context.url.searchParams;
 
   if (params.has('old')) {
@@ -62,6 +67,39 @@ export const GET: APIRoute = async (context) => {
     return json({
       success: true,
       events: data.map((row) => ({ encounterId: row.encounter_id, seq: row.seq, scope: row.scope, keyVersion: row.key_version, currentVersion: row.current_version, iv: row.iv, ciphertext: row.ciphertext })),
+    });
+  }
+
+  if (params.has('check')) {
+    const after = params.get('after');
+    if (after !== null && !isUuid(after)) return contentError('invalidRequest', 400, locale);
+    let query = supabase
+      .from('campaign_encounter_event_copies')
+      .select('id, encounter_id, key_version, iv, ciphertext, created_at, author:profiles(display_name, username), event:campaign_encounter_events!inner(seq, scope, key_version, iv, ciphertext)')
+      .eq('campaign_id', campaignId)
+      .or(`author_id.is.null,author_id.neq.${userId}`)
+      .not('ciphertext', 'is', null)
+      .order('id')
+      .limit(CHECKS_PER_REQUEST);
+    if (after !== null) query = query.gt('id', after);
+    const { data, error } = await query;
+    if (error) {
+      logApiError('encounters', 'Loading copies to compare failed', error);
+      return contentError('loadFailed', 500, locale);
+    }
+    const settled = Date.now() - SETTLED_MS;
+    return json({
+      success: true,
+      checks: data.map((row) => ({
+        id: row.id,
+        encounterId: row.encounter_id,
+        seq: row.event.seq,
+        scope: row.event.scope,
+        author: row.author ? row.author.display_name || row.author.username : null,
+        settled: Date.parse(row.created_at) < settled,
+        copy: { keyVersion: row.key_version, iv: row.iv, ciphertext: row.ciphertext },
+        event: { keyVersion: row.event.key_version, iv: row.event.iv, ciphertext: row.event.ciphertext },
+      })),
     });
   }
 

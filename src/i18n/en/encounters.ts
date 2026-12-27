@@ -706,6 +706,13 @@ export const texts = {
         preparing: "This fight is being prepared for you",
         soon: "This happens by itself as soon as a Dungeon Master is online. Until then the Dungeon Master runs your character.",
         title: "You see only part of this fight",
+        differs: {
+          named: "New members see only part of the fight “{title}”. The device of {name} stored something else for them than what really happened. Nothing changes for anyone else.",
+          unnamed: "New members see only part of a fight. The device of {name} stored something else for them than what really happened. Nothing changes for anyone else.",
+          namedGone: "New members see only part of the fight “{title}”. What is stored for them is not what really happened. Nothing changes for anyone else.",
+          unnamedGone: "New members see only part of a fight. What is stored for them is not what really happened. Nothing changes for anyone else.",
+        },
+        understood: "Got it",
         watching: "It began before your device could read all of it. From the next fight on you see everything again.",
         text: "It began before your device could read all of it. That is why the buttons for your turn are locked here: the Dungeon Master runs your character, ends your turn and hands you its values afterwards. From the next fight on everything works as usual.",
       },

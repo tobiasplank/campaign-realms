@@ -27,7 +27,7 @@ export class CopyError extends Error {
   }
 }
 
-const request = <T>(campaignId: string, init: RequestInit | undefined, parser: Parser<T>, params = ''): Promise<T> =>
+export const requestCopies = <T>(campaignId: string, init: RequestInit | undefined, parser: Parser<T>, params = ''): Promise<T> =>
   fetchWire(`/api/campaigns/${campaignId}/encounter-copies${params}`, init, parser, (status) => new CopyError(status), { requireSuccess: true });
 
 const scopeWire = oneOf(['all', 'gm'] as const);
@@ -57,7 +57,7 @@ export type CopiesResult = { read: null; seen: SeenCopies } | { read: { events: 
  */
 export async function openCopies(campaignId: string, encounterId: string, locked: readonly EncounterEnvelope[], known: SeenCopies | null, asked: string, keysFor: (items: readonly Pick<EncounterEnvelope, 'scope' | 'keyVersion'>[]) => Promise<EventKeys>): Promise<CopiesResult> {
   const before = known?.asked === asked ? known : null;
-  const answer = await request(campaignId, undefined, parseCopies, `?encounter=${encounterId}${before?.latest ? `&known=${before.latest}` : ''}`);
+  const answer = await requestCopies(campaignId, undefined, parseCopies, `?encounter=${encounterId}${before?.latest ? `&known=${before.latest}` : ''}`);
   if (answer.copies === null) return { read: null, seen: before ?? { latest: null, asked, preparing: false } };
   const bySeq = Map.groupBy(answer.copies, (copy) => copy.seq);
   const keyOf = await keysFor(locked.flatMap((item) => (bySeq.get(item.seq) ?? []).map((copy) => ({ scope: item.scope, keyVersion: copy.keyVersion }))));
@@ -104,18 +104,21 @@ export async function openCopies(campaignId: string, encounterId: string, locked
   return { read: { events, damaged }, seen: null };
 }
 
-type OldEvent = ReturnType<typeof parseOld>['events'][number];
+type OldEvent = Pick<ReturnType<typeof parseOld>['events'][number], 'seq' | 'iv' | 'ciphertext'>;
 interface Copy {
   seq: number;
   iv: string | null;
   ciphertext: string | null;
 }
 
+export const storeCopies = (campaignId: string, encounterId: string, scope: EventScope, keyVersion: number, copies: readonly Copy[]) =>
+  requestCopies(campaignId, { method: 'POST', body: JSON.stringify({ encounterId, scope, keyVersion, copies }) }, looseObject({ stored: int }));
+
 /** Characters of ciphertext in one request; the route reads at most 256 KB */
 const REQUEST_CHARS = 180_000;
 
 /** Seals an event again, unchanged and unjudged: the reader's own parser decides, as it would with the event */
-async function copyOf(event: OldEvent, from: Uint8Array, to: Uint8Array): Promise<Copy> {
+export async function copyOf(event: OldEvent, from: Uint8Array, to: Uint8Array): Promise<Copy> {
   try {
     const value = await decryptCampaignMessage(from, event.ciphertext, event.iv);
     const { iv, ciphertext } = await encryptCampaignMessage(to, value as object);
@@ -136,7 +139,7 @@ export async function copyOldEvents(campaignId: string, { keys }: Pick<CampaignK
   let copied = 0;
   let place = '';
   for (;;) {
-    const { events } = await request(campaignId, undefined, parseOld, `?old=1${place}`);
+    const { events } = await requestCopies(campaignId, undefined, parseOld, `?old=1${place}`);
     const last = events.at(-1);
     if (!last) return copied;
     const older = await loadOlderCampaignKeys(campaignId, identity);
@@ -148,7 +151,7 @@ export async function copyOldEvents(campaignId: string, { keys }: Pick<CampaignK
       // Another key change meanwhile: the next run has the new key
       if (current?.version !== currentVersion) continue;
       const send = async (copies: Copy[]) => {
-        await request(campaignId, { method: 'POST', body: JSON.stringify({ encounterId, scope, keyVersion: currentVersion, copies }) }, looseObject({ stored: int }));
+        await storeCopies(campaignId, encounterId, scope, currentVersion, copies);
         copied += copies.length;
       };
       let batch: Copy[] = [];

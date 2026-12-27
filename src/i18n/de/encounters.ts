@@ -708,6 +708,13 @@ export const texts: typeof english = {
         preparing: "Der Kampf wird für dich vorbereitet",
         soon: "Das geht von selbst, sobald ein DM online ist. Bis dahin führt der DM deinen Charakter.",
         title: "Diesen Kampf siehst du nur zum Teil",
+        differs: {
+          named: "Neue Mitglieder sehen den Kampf „{title}“ nur zum Teil. Das Gerät von {name} hat für sie etwas anderes gespeichert, als wirklich passiert ist. Für alle anderen ändert sich nichts.",
+          unnamed: "Neue Mitglieder sehen einen Kampf nur zum Teil. Das Gerät von {name} hat für sie etwas anderes gespeichert, als wirklich passiert ist. Für alle anderen ändert sich nichts.",
+          namedGone: "Neue Mitglieder sehen den Kampf „{title}“ nur zum Teil. Für sie ist etwas anderes gespeichert, als wirklich passiert ist. Für alle anderen ändert sich nichts.",
+          unnamedGone: "Neue Mitglieder sehen einen Kampf nur zum Teil. Für sie ist etwas anderes gespeichert, als wirklich passiert ist. Für alle anderen ändert sich nichts.",
+        },
+        understood: "Verstanden",
         watching: "Er hat begonnen, bevor dein Gerät alles davon lesen konnte. Beim nächsten Kampf siehst du wieder alles.",
         text: "Er hat begonnen, bevor dein Gerät alles davon lesen konnte. Deshalb sind die Knöpfe für deinen Zug hier gesperrt: Der DM führt deinen Charakter, beendet deinen Zug und übergibt dir danach seine Werte. Beim nächsten Kampf bist du wieder ganz normal dabei.",
       },

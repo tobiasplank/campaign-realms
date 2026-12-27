@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Tell Dungeon Masters when the device of another one stored something else for new members than what happened in a fight, and keep new members from believing it"
+}
