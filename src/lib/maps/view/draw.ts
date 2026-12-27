@@ -72,7 +72,7 @@ export interface SheetPictures {
 }
 
 /** Of the room beside a map, the rest is the page behind it */
-const SHEET_RIM = 0.72;
+export const SHEET_RIM = 0.72;
 /** Pixels of the parchment for one CSS pixel; its grain is coarser than that */
 const PARCHMENT_FINE = 2;
 const EDGE = { length: 2304, depth: 108 } as const;
@@ -80,6 +80,13 @@ const EDGE = { length: 2304, depth: 108 } as const;
 const MELT_PX = 7;
 const STAIN_PX = 12;
 const STAIN = '58, 34, 14';
+
+/** The middle of a map that fills a box, as large as it can be, and its scale there */
+export function filledBy(size: MapSize, box: MapSize): MapSize & { x: number; y: number; scale: number } {
+  const scale = Math.max(box.width / size.width, box.height / size.height);
+  const [width, height] = [box.width / scale, box.height / scale];
+  return { x: (size.width - width) / 2, y: (size.height - height) / 2, width, height, scale };
+}
 
 export interface Rect {
   left: number;
@@ -229,8 +236,17 @@ export function drawMap(canvas: HTMLCanvasElement, size: MapSize, view: MapView,
   if (!context) return;
   context.clearRect(0, 0, width, height);
   context.imageSmoothingQuality = 'high';
+  context.save();
+  if (sheet) {
+    // Of a map shown in part (`filledBy`) nothing reaches onto the parchment
+    const { left, top, right, bottom } = mapRect(size, view, pixelRatio);
+    context.beginPath();
+    context.rect(left, top, right - left, bottom - top);
+    context.clip();
+  }
   for (const { sheet: tiles, x, y, get } of layers) {
     for (const { picture, from, to } of piecesOf(tiles, { ...view, x: view.x - x, y: view.y - y }, pixelRatio, get)) context.drawImage(picture, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
   }
+  context.restore();
   if (sheet) drawSheet(context, sheet, size, view, pixelRatio);
 }

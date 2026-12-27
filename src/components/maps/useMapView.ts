@@ -10,6 +10,7 @@ import { besidePoint, toScreen } from '../../lib/maps/view/camera';
 import { drawMap, neededTiles, type SheetPictures } from '../../lib/maps/view/draw';
 import type { FogPainter, FogPicture, FogStroke } from '../../lib/maps/view/fogPaint';
 import type { MapScene } from '../../lib/maps/view/scene';
+import { sheetPictures } from '../../lib/maps/view/sheet';
 import { openTilePictures, type TilePictures } from '../../lib/maps/view/tilePictures';
 import { useCamera, type MapControls, type MapSurface, type MapTool } from './useCamera';
 
@@ -120,11 +121,10 @@ export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs,
     // Without these pictures the map stands on the page alone. What a group sees has no sheet: it would tell where the map ends.
     let sheet: SheetPictures | null = null;
     if (!shown.current.fog) {
-      const [parchment, edge] = ['parchment', 'edge'].map((name) => Object.assign(new Image(), { src: `/maps/${name}.webp` }));
-      void Promise.all([parchment.decode(), edge.decode()]).then(
-        () => {
+      sheetPictures().then(
+        (pictures) => {
           if (closed) return;
-          sheet = { parchment, edge };
+          sheet = pictures;
           request();
         },
         () => console.error('[maps] Loading the parchment failed'),

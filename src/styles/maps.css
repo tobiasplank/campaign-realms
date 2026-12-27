@@ -24,19 +24,17 @@
 .realm-map-card__picture {
   position: relative;
   display: block;
-  width: 100%;
-  overflow: hidden;
+  margin: 0.625rem 0.625rem 0;
   aspect-ratio: 16 / 9;
-  background: var(--realm-bg-sunken);
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.45));
 }
 
-/* The map and the fog over it */
+/* The map on its parchment and the fog over it */
 .realm-map-card__picture > canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 
 .realm-map-draft {
