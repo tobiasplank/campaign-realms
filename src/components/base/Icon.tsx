@@ -2,7 +2,8 @@
  * Icon: React counterpart of Icon.astro for interactive islands.
  * Renders an icon from the local icon registry as inline SVG (currentColor, 1.25em default, min 16px).
  */
-import { ICONS, type IconName } from '../../lib/icons/registry.generated';
+import { iconOf } from '../../lib/icons/known';
+import type { IconName } from '../../lib/icons/registry.generated';
 
 export type { IconName };
 
@@ -14,7 +15,8 @@ interface IconProps {
 }
 
 export default function Icon({ name, size = '1.25em', label, className }: IconProps) {
-  const icon = ICONS[name];
+  const icon = iconOf(name);
+  if (!icon) return null;
   const dimension = typeof size === 'number' ? `${size}px` : size;
 
   return (

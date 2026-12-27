@@ -158,13 +158,17 @@ function newSecretId(campaignId: string, mapId: string, keys: CampaignKeys): Pro
   return secretIdOf(campaignId, mapId, keys.keys.dm.key);
 }
 
-/** Stores the marks of a map, each in the part it belongs to, and a new title or folder with them; true when something changed */
-export async function saveMarks(campaignId: string, open: OpenMap, marks: MapMarks, known: KnownTargets, keys: CampaignKeys, identity: Identity, details: Partial<Pick<MapPayload, 'title' | 'folder'>> = {}): Promise<boolean> {
+/** What DM roles set for a whole map */
+export type MapSettings = Pick<MapPayload, 'title' | 'folder' | 'grid' | 'cell'>;
+const settingsOf = ({ title, folder, grid, cell }: MapPayload): MapSettings => ({ title, folder, grid, cell });
+
+/** Stores the marks of a map, each in the part it belongs to, and new settings with them; true when something changed */
+export async function saveMarks(campaignId: string, open: OpenMap, marks: MapMarks, known: KnownTargets, keys: CampaignKeys, identity: Identity, details: Partial<MapSettings> = {}): Promise<boolean> {
   if (tooManyMarks(marksOf(open), marks)) throw new MapMarksError('too-many');
-  const { title, folder } = { ...open.map.payload, ...details };
-  const steps = stepsFor(open, marks, known).map((step) => ('map' in step ? { map: { ...step.map, title, folder } } : step));
-  const renamed = title !== open.map.payload.title || folder !== open.map.payload.folder;
-  if (renamed && !steps.some((step) => 'map' in step)) steps.push({ map: { ...open.map.payload, title, folder } });
+  const settings: MapSettings = { ...settingsOf(open.map.payload), ...details };
+  const steps = stepsFor(open, marks, known).map((step) => ('map' in step ? { map: { ...step.map, ...settings } } : step));
+  const changed = JSON.stringify(settings) !== JSON.stringify(settingsOf(open.map.payload));
+  if (changed && !steps.some((step) => 'map' in step)) steps.push({ map: { ...open.map.payload, ...settings } });
   // Without the DM part nobody knows what else it holds, so it is never written anew
   if (open.secret === 'locked' && steps.some((step) => 'secret' in step)) throw new MapMarksError('locked');
   const saveSecret = (payload: MapSecretPayload, target: { previous: ContentHandle; rekey: boolean } | { id: string }) =>

@@ -76,12 +76,13 @@ describe('route of the fog', () => {
   it('gives DM roles the fog of a map and tells which maps have one', async () => {
     expect(await ask(GET)).toEqual({ status: 200, body: { success: true, fogs: [{ view: VIEW, map: MAP, group: GROUP }] } });
     expect(await ask(GET, { query: `?map=${MAP}` })).toEqual({ status: 200, body: { success: true, fogs: [{ view: VIEW, group: GROUP, revision: 1, ...SEALED }] } });
-    expect((await ask(GET, { query: '?map=x' })).status).toBe(400);
+    expect(await ask(GET, { query: `?maps=${id(98)},${MAP}` })).toEqual({ status: 200, body: { success: true, fogs: [{ map: MAP, view: VIEW, group: GROUP, revision: 1, ...SEALED }] } });
+    for (const query of ['?map=x', '?maps=', '?maps=x', `?map=${MAP}&maps=${MAP}`, `?maps=${Array.from({ length: 9 }, (_, n) => id(n)).join()}`]) expect((await ask(GET, { query })).status).toBe(400);
   });
 
   it.each([['player', 403], ['guest', 403], [null, 404]] as const)('gives a %s nothing', async (role, status) => {
     database.role = role;
-    const answers = [await ask(GET), await ask(GET, { query: `?map=${MAP}` }), await ask(PUT, { body: { mapId: MAP, groups: [FOG] } }), await ask(POST, { body: { action: 'lift' } })];
+    const answers = [await ask(GET), await ask(GET, { query: `?maps=${MAP}` }), await ask(PUT, { body: { mapId: MAP, groups: [FOG] } }), await ask(POST, { body: { action: 'lift' } })];
     expect(answers.map((answer) => answer.status)).toEqual([status, status, status, status]);
     expect(database.rpc).not.toHaveBeenCalled();
   });

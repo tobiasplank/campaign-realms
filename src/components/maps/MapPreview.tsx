@@ -1,7 +1,8 @@
 /**
  * Small picture of a map for the overview: its coarsest tile, loaded once it
  * is seen. It fills its box and lies on a narrow sheet of parchment, as an open
- * map does. Of a map with fog players get what their group sees, in its fog;
+ * map does. Of a map with fog players get what their group sees, in its fog,
+ * where most of it is uncovered;
  * the sheet goes around every preview, so it tells nothing about where a map ends.
  */
 import { useEffect, useRef } from 'react';
@@ -43,7 +44,7 @@ export default function MapPreview({ scene, rim = RIM }: MapPreviewProps) {
     };
     let { box, inner } = place();
     const draw = () => {
-      const part = filledBy(size, inner);
+      const part = filledBy(size, inner, fog?.cells);
       const scale = part.scale * SMALLER;
       const view = { x: (-rim * SMALLER) / scale, y: (-rim * SMALLER) / scale, scale, width: box.width * SMALLER, height: box.height * SMALLER, rim: (rim * SMALLER) / SHEET_RIM };
       drawMap(surface, part, view, ratio / SMALLER, layers.map(({ part: { sheet: tiles, x, y }, tiles: { get } }) => ({ sheet: tiles, x: x - part.x, y: y - part.y, get })), sheet);
@@ -57,7 +58,7 @@ export default function MapPreview({ scene, rim = RIM }: MapPreviewProps) {
       if (fog) {
         const { openFogPainter } = await import('../../lib/maps/view/fogPaint');
         if (closed) return;
-        const { x, y, scale } = filledBy(size, inner);
+        const { x, y, scale } = filledBy(size, inner, fog.cells);
         const view = { x, y, scale, ...inner };
         const painter = openFogPainter(over, { as: 'player', size }, () => {
           painter.draw(view, ratio);

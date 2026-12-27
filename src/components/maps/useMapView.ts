@@ -5,10 +5,12 @@
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Point } from '../../lib/maps/grid';
+import type { MapGridSettings } from '../../lib/maps/map';
 import type { MapView } from '../../lib/maps/tiles';
 import { besidePoint, toScreen } from '../../lib/maps/view/camera';
 import { drawMap, neededTiles, type SheetPictures } from '../../lib/maps/view/draw';
 import type { FogPainter, FogPicture, FogStroke } from '../../lib/maps/view/fogPaint';
+import { drawGrid } from '../../lib/maps/view/gridLines';
 import type { MapScene } from '../../lib/maps/view/scene';
 import { sheetPictures } from '../../lib/maps/view/sheet';
 import { openTilePictures, type TilePictures } from '../../lib/maps/view/tilePictures';
@@ -39,6 +41,14 @@ interface Refs {
   veil: RefObject<HTMLCanvasElement | null>;
   /** Stands over the canvas; its variable `--scale` places what lies on the map */
   layer: RefObject<HTMLDivElement | null>;
+}
+
+/** Lies on the canvas over the picture; a new object draws anew */
+export interface MapLayers {
+  /** Under the fog */
+  grid: MapGridSettings | null;
+  /** What a tool of the page draws, such as the way being measured; over the fog */
+  over: ((context: CanvasRenderingContext2D, view: MapView, ratio: number) => void) | null;
 }
 
 /** Keeps the tiles of every part: a part that changes shows its old tiles until the new ones are there */
@@ -73,7 +83,7 @@ function openParts(options: Parameters<typeof openTilePictures>[1]) {
   };
 }
 
-export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs, onMove: (view: MapView, zoomed: boolean) => void, tool?: MapFogTool): { controls: MapControls; percent: number; loading: boolean; problem: boolean } {
+export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs, layers: MapLayers, onMove: (view: MapView, zoomed: boolean) => void, tool?: MapFogTool): { controls: MapControls; percent: number; loading: boolean; problem: boolean } {
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState(false);
   const moving = useRef(onMove);
@@ -84,6 +94,10 @@ export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs,
   const drawnFog = useRef<FogPicture | null>(null);
   const drawing = useRef(tool);
   drawing.current = tool;
+  const drawn = useRef(layers);
+  drawn.current = layers;
+  const again = useRef<() => void>(() => {});
+  useEffect(() => again.current(), [layers]);
 
   const open = (request: () => void): MapSurface | null => {
     const [surface, over, names] = [canvas.current, veil.current, layer.current];
@@ -91,6 +105,7 @@ export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs,
     setProblem(false);
     setLoading(false);
     let closed = false;
+    again.current = request;
     let watched: HTMLElement | null = null;
     const size = new ResizeObserver(request);
     const { parts, set } = openParts({ onChange: request, onLoading: setLoading, onProblem: () => setProblem(true), kept: window.matchMedia('(pointer: coarse)').matches ? TILES_KEPT.coarse : TILES_KEPT.fine });
@@ -132,11 +147,17 @@ export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs,
     }
     return {
       draw: ({ view, target, ratio, zoomed }) => {
-        const layers = [...parts.values()];
-        if (painter || !shown.current.fog) drawMap(surface, shown.current.size, view, ratio, layers.map(({ part, tiles }) => ({ sheet: part.sheet, x: part.x, y: part.y, get: tiles.get })), sheet);
+        const pictures = [...parts.values()];
+        const ready = painter !== null || !shown.current.fog;
+        const { grid, over: lines } = drawn.current;
+        if (ready) drawMap(surface, shown.current.size, view, ratio, pictures.map(({ part, tiles }) => ({ sheet: part.sheet, x: part.x, y: part.y, get: tiles.get })), sheet);
+        const context = surface.getContext('2d');
+        if (ready && context && grid) drawGrid(context, grid, shown.current.size, view, ratio);
         // While gliding, only what is needed at its end
-        for (const { part, tiles } of layers) tiles.want(neededTiles(part.sheet, { ...target, x: target.x - part.x, y: target.y - part.y }, ratio));
+        for (const { part, tiles } of pictures) tiles.want(neededTiles(part.sheet, { ...target, x: target.x - part.x, y: target.y - part.y }, ratio));
         painter?.draw(view, ratio, drawing.current?.stroke.current);
+        const top = painter ? over.getContext('2d') : context;
+        if (top) lines?.(top, view, ratio);
         names.style.transform = `translate(${-view.x * view.scale}px, ${-view.y * view.scale}px)`;
         if (zoomed) names.style.setProperty('--scale', String(view.scale));
         moving.current(view, zoomed);
@@ -157,6 +178,7 @@ export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs,
       },
       close: () => {
         closed = true;
+        again.current = () => {};
         size.disconnect();
         update.current = null;
         fogged.current = null;

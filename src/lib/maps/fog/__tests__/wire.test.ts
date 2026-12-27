@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FOG_BODY_BYTES, FOG_GROUPS_MAX, parseLiftFog, parseSealedFogs, parseViewIds, type SealedFog } from '../wire';
+import { FOG_BODY_BYTES, FOG_GROUPS_MAX, parseLiftFog, MAPS_AT_ONCE, parseMapIds, parseSealedFogs, parseViewIds, VIEWS_AT_ONCE, type SealedFog } from '../wire';
 
 const id = (value: number) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
 const base64 = (length: number) => Buffer.alloc(length, 7).toString('base64');
@@ -46,6 +46,10 @@ describe('fog on its way to the server', () => {
 
   it('reads ids of the address', () => {
     expect(parseViewIds(`${id(1)},${id(2)}`)).toEqual([id(1), id(2)]);
-    for (const wrong of ['', 'x', `${id(1)},`, Array.from({ length: 13 }, (_, index) => id(index)).join(',')]) expect(parseViewIds(wrong)).toBeNull();
+    for (const [parse, max] of [[parseViewIds, VIEWS_AT_ONCE], [parseMapIds, MAPS_AT_ONCE]] as const) {
+      const many = Array.from({ length: max + 1 }, (_, index) => id(index));
+      expect(parse(many.slice(1).join(','))).toEqual(many.slice(1));
+      for (const wrong of ['', 'x', `${id(1)},`, many.join(',')]) expect(parse(wrong)).toBeNull();
+    }
   });
 });

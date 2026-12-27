@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "design-system": "patch",
+    "dashboard": "none",
+    "accounts": "none"
+  },
+  "summary": "Load icons only where they are shown, so that every page gets a little smaller",
+  "reason": "Dashboard and accounts only take the type of an icon name from another file"
+}

@@ -1,0 +1,11 @@
+{
+  "parts": {
+    "maps": "major",
+    "design-system": "patch"
+  },
+  "summary": "Lay a grid over a map, fit it to a printed one and measure distances",
+  "note": "20261227-map-grid",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't open maps with a stretched or dashed grid or with exact diagonals"
+}

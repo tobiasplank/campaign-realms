@@ -57,7 +57,7 @@ export default defineConfig(
       'node_modules/**',
       '.astro/**',
       'src/types/supabase.generated.ts',
-      'src/lib/icons/registry.generated.ts',
+      'src/lib/icons/*.generated.ts',
       'src/data/srd/**',
     ],
   },

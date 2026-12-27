@@ -184,6 +184,99 @@
   width: min(34rem, calc(100% - 2rem));
 }
 
+.realm-map__measure {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: min(38rem, calc(100% - 2rem));
+}
+
+/* Beside the end of a measured way */
+.realm-map-length {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.realm-map-length > span {
+  position: absolute;
+  top: 0.875rem;
+  left: 0.875rem;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--realm-border-gold);
+  border-radius: 0.5rem;
+  background: var(--realm-bg-card);
+  color: var(--realm-text-primary);
+  font-size: 1rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Over printed cells (GridFrame.tsx) */
+.realm-map-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 2px solid var(--realm-map-name-active);
+  box-shadow: 0 0 0 1.5px var(--realm-map-name-rim), inset 0 0 0 1.5px var(--realm-map-name-rim);
+  pointer-events: none;
+}
+
+.realm-map-grip {
+  position: absolute;
+  top: -0.6875rem;
+  left: -0.6875rem;
+  z-index: 2;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 3px solid var(--realm-map-name-rim);
+  border-radius: 50%;
+  background: var(--realm-map-name-active);
+  cursor: move;
+  touch-action: none;
+}
+
+/* What a finger hits */
+.realm-map-grip::before {
+  content: '';
+  position: absolute;
+  inset: -0.75rem;
+}
+
+.realm-map-grip:focus-visible {
+  outline: 3px solid var(--realm-border-accent-strong);
+  outline-offset: 2px;
+}
+
+.realm-map-grid-panel {
+  top: 1rem;
+  right: 1rem;
+  display: block;
+  width: 20rem;
+  max-height: calc(100% - 6rem - var(--realm-bottom-inset));
+  padding: 0.75rem 1rem 1rem;
+  overflow-y: auto;
+}
+
+/* Below the bar with the name of the map */
+.realm-map-grid-panel[data-left] {
+  top: 4.75rem;
+  right: auto;
+  left: 1rem;
+}
+
+.realm-map:has(.realm-map-grid-panel[data-left]) .realm-map__zoom {
+  right: auto;
+  left: 1rem;
+}
+
+/* It would lie over lines and grips */
+.realm-map:has(.realm-map-grid-panel) .realm-map__compass {
+  display: none;
+}
+
 .realm-map[data-placing] .realm-map__screen {
   cursor: crosshair;
 }
@@ -286,6 +379,26 @@
 
   /* The window needs the room */
   .realm-map:has(.realm-map__below) :is(.realm-map__zoom, .realm-map__compass) {
+    display: none;
+  }
+
+  /* The bar says it already, and here the length would be cut off */
+  .realm-map-length {
+    display: none;
+  }
+
+  /* At the bottom, so that the map stays in sight above it */
+  .realm-map-grid-panel,
+  .realm-map-grid-panel[data-left] {
+    top: auto;
+    right: 0.75rem;
+    bottom: calc(0.75rem + var(--realm-bottom-inset));
+    left: 0.75rem;
+    width: auto;
+    max-height: 48dvh;
+  }
+
+  .realm-map:has(.realm-map-grid-panel) .realm-map__zoom {
     display: none;
   }
 
