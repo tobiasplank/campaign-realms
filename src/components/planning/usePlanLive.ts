@@ -21,7 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Y from 'yjs';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { presences, type LivePresence } from '../../lib/planning/livePresence';
+import { presences, reaches, stateOf, type LivePresence, type LiveReach } from '../../lib/planning/livePresence';
 import type { LiveSession } from '../../lib/planning/liveSave';
 import { createOutbox, postedAs, type Posted } from '../../lib/planning/liveOutbox';
 import { deriveLiveKey, newLiveSession, openLive, parseRelayedPacket, sealLive, type LivePacket, type LiveType } from '../../lib/planning/live';
@@ -132,6 +132,8 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
     let seed: number | null = null;
     /** The newest stored version whose text the document holds; null while a peer has not told it */
     let holds: number | null = null;
+    /** How far the text of that version went (livePresence.ts) */
+    let reached: LiveReach = {};
     /** Editors whose document was filled from another version: nothing of theirs is merged */
     const foreign = new Set<string>();
     /** Editors whose text was older than the version this page opened; one that just hears of it is asked again */
@@ -156,15 +158,24 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
     /** Tells the others what the document holds */
     const present = () => {
       if (seed === null || holds === null) return;
-      awareness.setLocalStateField('live', { session, seed, saved: holds } satisfies LivePresence);
+      awareness.setLocalStateField('live', { session, seed, saved: holds, ...reached } satisfies LivePresence);
     };
-    /** Takes in what the others tell about theirs */
-    const learn = (from?: string) => {
+    /** Takes in what the others tell about theirs; `answered`: `from` just sent its document */
+    const learn = (from?: string, answered = false) => {
       const others = presences(awareness);
       if (decided && seed === null) seed = others.find((other) => other.session === from)?.seed ?? null;
       for (const other of others) {
         if (seed !== null && other.seed !== seed) foreign.add(other.session);
-        else if (decided && seed !== null && !missing) holds = Math.max(holds ?? 0, other.saved);
+        else if (decided && seed !== null && !missing && other.saved > (holds ?? 0)) {
+          if (reaches(doc, other, answered && other.session === from)) {
+            holds = other.saved;
+            reached = { state: other.state, ...(other.cut ? { cut: other.cut } : {}) };
+          } else {
+            // A change got lost without a trace: the others answer with the document
+            missing = true;
+            askAgain();
+          }
+        }
       }
       const told = awareness.getLocalState()?.live as LivePresence | undefined;
       if (told?.saved !== holds || told?.seed !== seed) present();
@@ -278,7 +289,7 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
           } else if (packet.type === 'sync') missing = false;
           if (packet.type === 'sync') {
             decide('synced');
-            learn(packet.session);
+            learn(packet.session, true);
           }
         } else if (packet.type === 'awareness') {
           applyAwarenessUpdate(awareness, bytes, REMOTE);
@@ -383,6 +394,7 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
       saved: async (stored) => {
         // Who lacks a change of ours must not take the stored text for its own
         if (closed || seed === null || (await inTime<Posted>(outbox.settled(), ANSWER_MS, 'later')) !== 'sent') return;
+        if (stored >= knows()) reached = stateOf(doc);
         holds = Math.max(knows(), stored);
         present();
         sendAwareness(true);
