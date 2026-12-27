@@ -1,0 +1,28 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Join a running fight",
+    "de": "In einen laufenden Kampf einsteigen"
+  },
+  "points": [
+    {
+      "en": "If you join the campaign during a fight, it is prepared for you by itself. You don’t have to press anything.",
+      "de": "Kommst du mitten in einem Kampf in die Kampagne, wird er von selbst für dich vorbereitet. Du musst nichts drücken."
+    },
+    {
+      "en": "If values from the last fight are still missing on your sheet, they are added by themselves when the next fight starts.",
+      "de": "Fehlen auf deinem Bogen noch Werte aus dem letzten Kampf, werden sie beim Start des nächsten von selbst nachgetragen."
+    },
+    {
+      "en": "If a DM takes your character out of a fight, the damage it took there still counts on your sheet.",
+      "de": "Nimmt ein DM deinen Charakter aus dem Kampf, zählt der Schaden von dort trotzdem auf deinem Bogen."
+    }
+  ],
+  "details": {
+    "en": "Preparing the fight for you needs a DM who is online. Until then the DM plays your character. If your sheet was changed since the last fight, the DM is asked which values count.",
+    "de": "Damit der Kampf für dich vorbereitet wird, muss ein DM online sein. Bis dahin führt der DM deinen Charakter. Wurde dein Bogen seit dem letzten Kampf geändert, wird der DM gefragt, welche Werte gelten."
+  },
+  "art": "event-combat"
+}

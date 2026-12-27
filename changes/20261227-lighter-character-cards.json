@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "patch", "players": "patch", "character-sheet": "patch", "character-wizard": "patch" },
+  "summary": "Load the texts of the character wizard only where characters are built, not with every character card"
+}

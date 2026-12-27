@@ -19,7 +19,8 @@ vi.mock('../../campaign/keys', () => ({
 }));
 
 import { dropAllShared } from '../../api/shared';
-import { loadPausedEncounter, loadRunningEncounter, type LootHandedOut } from '../client';
+import { loadRunningEncounter, type LootHandedOut } from '../client';
+import { loadPausedEncounter } from '../pastFights';
 import { stateOf } from '../openedFights';
 
 const CAMPAIGN = '01a2425b-785b-7000-8000-0000000000c1';
@@ -42,6 +43,8 @@ let sent: number[] = [];
 
 async function respond(input: string): Promise<Response> {
   const url = new URL(input, 'http://localhost');
+  // Nobody has made copies (eventCopies.test.ts)
+  if (url.pathname.endsWith('/encounter-copies')) return Response.json({ success: true, latest: null, copies: [] });
   queries.push(url.search);
   const wanted = url.searchParams.get('encounter');
   const shown = wanted ?? (server.status === 'paused' ? null : server.fight);

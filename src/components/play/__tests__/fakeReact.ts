@@ -64,3 +64,27 @@ export function fakePage() {
     },
   };
 }
+
+/** The page as `whenBack` sees it: whether it is shown, and the field that has the focus */
+export function fakeDocument() {
+  const page = Object.assign(new EventTarget(), {
+    visibilityState: 'visible',
+    activeElement: null as { matches: () => boolean } | null,
+    querySelector: () => null,
+    /** The member leaves the page and comes back */
+    comeBack: (): void => {
+      for (const state of ['hidden', 'visible']) {
+        page.visibilityState = state;
+        page.dispatchEvent(new Event('visibilitychange'));
+      }
+    },
+    focus: (): void => {
+      page.activeElement = { matches: () => true };
+    },
+    blur: (): void => {
+      page.activeElement = null;
+      page.dispatchEvent(new Event('focusout'));
+    },
+  });
+  return page;
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COMBATANTS_MAX, EVENT_BYTES_MAX, eventBytes, eventProblem, joinChunks, newPid, statsChunks, type JoinedCombatant, type StatsEntry } from '../events';
-import { checkEvents, EventCheckError, type OutgoingEvent } from '../client';
+import { type OutgoingEvent } from '../client';
+import { checkEvents, EventCheckError } from '../sending';
 import { clip } from '../../validate';
 
 const combatant = (name: string): JoinedCombatant => ({ pid: newPid(), name, side: 'enemies', kind: 'monster' });

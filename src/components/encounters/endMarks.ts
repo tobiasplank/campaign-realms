@@ -6,12 +6,13 @@
 import { useCallback, useState } from 'react';
 
 const MARK_PREFIX = 'realm:encounter-end:';
-type EndMark = 'closed';
+/** `asked`: a DM role was asked about its open values when the next fight began, once */
+type EndMark = 'closed' | 'asked';
 
-function readMarks(encounterId: string): Set<EndMark> {
+export function readMarks(encounterId: string): Set<EndMark> {
   try {
     const value = window.localStorage.getItem(MARK_PREFIX + encounterId) ?? '';
-    return new Set(value.split(',').filter((mark): mark is EndMark => mark === 'closed'));
+    return new Set(value.split(',').filter((mark): mark is EndMark => mark === 'closed' || mark === 'asked'));
   } catch {
     return new Set();
   }

@@ -6,7 +6,7 @@
  * sheet with the rules engine and shows what changed since the last
  * approval. DM roles approve the current revision with their signature.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -20,14 +20,14 @@ import type { CampaignModules } from '../../types/database.types';
 import CoreStats from './sheet/CoreStats';
 import { useInventoryLedger } from './useInventoryLedger';
 import { useCampaignSheet } from './useCampaignSheet';
+import { useDmChanges } from './useDmChanges';
+import { useReviewRecord, type ReviewRecord } from './useReviewRecord';
 import InspirationPortrait from '../play/InspirationPortrait';
 import XpBar from '../play/XpBar';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
-import type { PlayStateWriter } from '../play/usePlayState';
 import { useAdvancement } from '../play/useAdvancement';
-import { sendPlayRequest, type RollAsk } from '../../lib/play/requests';
-import { sendChange } from '../../lib/play/sendChange';
-import type { CharacterPlayState } from '../../lib/play/state';
+import { envelopeFor, fetchPlayOutcomes, postPlayRequest, sendPlayRequest, type RollAsk } from '../../lib/play/requests';
+import type { ChangeSender } from '../../lib/play/sendChange';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import { ApprovalLine, NoApprovalNeeded } from './CampaignSharing';
 import PortraitImage from './PortraitImage';
@@ -46,7 +46,7 @@ import type { ContentKind } from '../../lib/srd/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath } from '../../lib/campaign/invites';
 import { characterCheckpointsPath, characterEditPath, characterPath } from '../../lib/characters/paths';
-import { CharacterApiError, fetchCampaignCharacter, releaseCharacter, type OpenResult } from '../../lib/characters/client';
+import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
   approvalDiff,
   approvalState,
@@ -64,7 +64,6 @@ import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
-import { useRealtime } from '../../lib/realtime/useRealtime';
 import DetailDrawer from '../base/DetailDrawer';
 import ProposalNotice from './ProposalNotice';
 import { useCreatureNames } from './sheet/useCreatureNames';
@@ -99,6 +98,7 @@ interface Opened {
   /** Play state, for DM roles once the owner granted it */
   state: Section<'state'>;
   approval: ApprovalState | null;
+  outcomes: ReviewRecord['outcomes'];
   /** null: no earlier approval or no comparable snapshot */
   changes: SheetChange[] | null;
 }
@@ -236,7 +236,10 @@ function Review({
   otherDmExists,
   ownerIsDm,
   rules,
-}: Omit<CharacterReviewProps, 'userId' | 'sources'> & { identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
+  outcomes,
+  openChanges,
+  reload,
+}: Omit<CharacterReviewProps, 'userId' | 'sources'> & Pick<ReviewRecord, 'outcomes'> & { openChanges: { current: () => string[] }; reload: () => void; identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
   const t = dictionary.characters.review;
   const target = useMemo(() => approvalTarget(record), [record]);
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -262,7 +265,7 @@ function Review({
           approval = await approvalState(target, sheet.plaintext);
           if (approval.kind === 'changed') changes = await approvalDiff(target, approval.approval, sheet.handle, sheet.value);
         }
-        if (active) setOpened({ card, sheet, story, state, approval, changes });
+        if (active) setOpened({ card, sheet, story, state, approval, outcomes, changes });
       } catch (err) {
         console.error('[characters] Opening the character failed:', err);
         if (active) setFailed(true);
@@ -271,7 +274,7 @@ function Review({
     return () => {
       active = false;
     };
-  }, [record, identity, target]);
+  }, [record, outcomes, identity, target]);
 
   const sheetValue = opened?.sheet.ok ? opened.sheet.value : null;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, sheetValue?.references), [dictionary, lang, content, sheetValue]);
@@ -279,38 +282,21 @@ function Review({
   const playable = isDm && record.status === 'complete';
   const inventory = useInventoryLedger(playable ? record.campaignId : null, record.id, identity, lang, 'dm');
   const derived = useCampaignSheet(sheetValue?.build ?? null, content, playable ? inventory : null);
-  const stateOpened = playable && opened?.state.ok ? opened.state : null;
+  const stateOpened = useMemo(() => (playable && opened?.state.ok ? { value: opened.state.value, handle: opened.state.handle, outcomes: opened.outcomes } : null), [playable, opened]);
   const stateKey = stateOpened?.handle ?? null;
   const ownerName = record.owner.name;
   // What DM roles change on the sheet goes to the owner's browser as a play request
-  // What the DM's view was last based on: the owner's stored state, plus the DM's own changes sent since
-  const baseline = useRef<CharacterPlayState | null>(null);
-  const shownRevision = useRef(0);
-  const [external, setExternal] = useState<CharacterPlayState | null>(null);
-  // Changes sent that the owner's device hasn't stored yet (S4: "waiting for the player's device")
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => {
-    if (!stateOpened) return;
-    if (baseline.current === null) {
-      baseline.current = stateOpened.value;
-      shownRevision.current = stateOpened.handle.revision;
-    } else if (stateOpened.handle.revision > shownRevision.current) {
-      // The owner stored a newer play state (applied a request or played on)
-      shownRevision.current = stateOpened.handle.revision;
-      setWaiting(false);
-      // Changes are measured against the owner's state from now on, so applying it sends nothing and a change made right after still goes out
-      baseline.current = stateOpened.value;
-      setExternal(stateOpened.value);
-    }
-  }, [stateOpened]);
-  const dmStore = useCallback<PlayStateWriter>(
-    async (value, handle) => {
-      if (!stateKey) return handle;
-      if (await sendChange(baseline, value, (body) => sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, body))) setWaiting(true);
-      return handle;
-    },
+  const sender = useMemo(
+    (): ChangeSender | null =>
+      stateKey && {
+        seal: (body, id) => envelopeFor(stateKey.key, record.id, stateKey.keyVersion, body, id),
+        post: (envelope) => postPlayRequest(record.id, 'change', envelope),
+        outcomes: (ids) => fetchPlayOutcomes(record.id, ids),
+      },
     [stateKey, record.id],
   );
+  const { external, waiting, lost, forgetLost, open, store: dmStore } = useDmChanges(stateOpened, sender, reload);
+  openChanges.current = open;
   const askRoll = useCallback(
     (roll: RollAsk) => {
       if (!stateKey) return;
@@ -387,7 +373,7 @@ function Review({
   };
 
   const portrait = (
-    <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
+    <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
   );
   // DM roles get their actions in place of the owner's; other members see the owner's greyed out
   const actions = isDm ? (
@@ -582,7 +568,7 @@ function Review({
             inventory={inventory}
             countsWear={false}
             companionAction={assign || undefined}
-            portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
+            portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />}
             head={(parts) => head(session, parts)}
             afterHead={
               <>
@@ -594,8 +580,16 @@ function Review({
           {waiting && (
             <p className="flex items-start gap-2 text-xs text-warning" role="status">
               <Icon name="hourglass" className="shrink-0 mt-0.5" />
-              {formatMessage(dictionary.characters.play.requests.waitingDevice, { name: ownerName })}
+              {waiting === 'server' ? dictionary.characters.play.requests.notSentYet : formatMessage(dictionary.characters.play.requests.waitingDevice, { name: ownerName })}
             </p>
+          )}
+          {lost && (
+            <Alert tone="warning">
+              {formatMessage(dictionary.characters.play.requests.lost[lost], { name: ownerName })}{' '}
+              <button type="button" className="realm-details-link" onClick={forgetLost}>
+                {dictionary.characters.play.requests.lost.read}
+              </button>
+            </Alert>
           )}
               </>
             }
@@ -656,30 +650,21 @@ function Review({
 /** Other members see the character's rolls, actions, spells, features and companions */
 const OTHER_MEMBER_HIDDEN_TABS = ['persona', 'inventory'] as const;
 
-const REVIEW_TABLES = ['characters', 'character_approvals', 'character_key_grants'] as const;
-
 function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterReviewProps) {
   const dictionary = getTranslations(lang);
-  const [record, setRecord] = useState(initialProps.record);
+  const { record, outcomes, open, reload } = useReviewRecord(initialProps.record, initialProps.isDm);
   const props = { ...initialProps, record };
   // Other members don't see what a character carries
   const { campaignPublicId, isDm, modules } = initialProps;
   const papers = useMemo(() => (isDm && record.campaignId ? { id: record.campaignId, publicId: campaignPublicId, modules } : null), [isDm, record.campaignId, campaignPublicId, modules]);
 
-  // The player edits, shares or the character gets approved (phase F3).
-  useRealtime(record.campaignId, REVIEW_TABLES, () => {
-    if (!record.campaignId) return;
-    fetchCampaignCharacter(record.campaignId, record.publicId)
-      .then(setRecord)
-      .catch((err) => console.error('[characters] Reloading the character failed:', err));
-  }, { throttleMs: 1500 });
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <CampaignRulesGate sources={sources} campaignId={props.record.campaignId} characterId={props.record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
             <SheetPapersProvider campaign={papers} characterId={props.record.id} identity={identity} isDm={props.isDm}>
-              <Review {...props} lang={lang} identity={identity} content={content} dictionary={dictionary} />
+              <Review {...props} outcomes={outcomes} openChanges={open} reload={reload} lang={lang} identity={identity} content={content} dictionary={dictionary} />
             </SheetPapersProvider>
           )}
         </CampaignRulesGate>

@@ -18,6 +18,7 @@ const QuestAutomat = later(() => import('../../quests/QuestAutomat'), { start: '
 const ShopAutomat = later(() => import('../../shops/ShopAutomat'), { start: 'idle' });
 const UnreadDocuments = later(() => import('../../documents/UnreadDocuments'), { start: 'idle' });
 const NpcPapers = later(() => import('../../documents/NpcPapers'), { start: 'idle' });
+const EventCopier = later(() => import('../../encounters/EventCopier'), { start: 'idle' });
 const FightPill = later(() => import('../../encounters/FightPill'), { start: 'idle' });
 const TablePill = later(() => import('../../presentation/TablePill'), { start: 'idle' });
 const ShowPicture = later(() => import('../../presentation/ShowPicture'), { start: 'event', event: SHOW_PICTURE_EVENT });
@@ -52,6 +53,7 @@ export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules
           {modules.quests && <QuestAutomat {...own} />}
           {modules.handouts && <NpcPapers {...own} />}
           {modules.presentation && <ShowPicture {...own} />}
+          {modules.encounters && <EventCopier userId={userId} campaignId={campaignId} />}
           <SessionEndDialog {...own} encounters={modules.encounters} />
         </>
       )}

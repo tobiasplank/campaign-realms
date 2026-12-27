@@ -5,6 +5,7 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonObject } from '../../../../lib/http';
 import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
+import { OUTCOMES_MAX } from '../../../../lib/play/requests';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 
 const MAX_BODY_BYTES = 24_000;
@@ -13,15 +14,25 @@ const KINDS = ['change', 'roll'] as const;
 
 /**
  * Play requests of a player character (src/lib/play/requests.ts).
- * GET: what waits for the character (the owner) or what the caller sent.
+ * GET: what waits for the character (the owner) or what the caller sent;
+ * with `?outcomes=<id>,<id>` only what became of these changes of the caller.
  * POST `{ id, kind, keyVersion, iv, ciphertext }`: a DM role sends a request.
- * DELETE `{ ids }`: the owner removes applied requests (RLS checks who may).
+ * DELETE `{ ids, applied? }`: the owner removes requests (RLS checks who may);
+ * `applied: false` when the stored play state does not hold them (unreadable).
  */
 export const GET: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, request.locale);
+  const asked = context.url.searchParams.get('outcomes');
+  if (asked !== null) {
+    const ids = asked.split(',');
+    if (ids.length > OUTCOMES_MAX || !ids.every((id) => UUID.test(id))) return errorResponse('invalidRequest', 400, request.locale);
+    const { data: known, error: unread } = await request.supabase.rpc('play_request_outcomes', { p_character_id: characterId, p_ids: ids });
+    if (unread) return characterWriteError(unread, request.locale);
+    return json({ success: true, outcomes: { ...Object.fromEntries(ids.map((id) => [id, 'unknown'])), ...Object.fromEntries(known.map((row) => [row.request_id, row.outcome])) } });
+  }
   const { data, error } = await request.supabase
     .from('character_play_requests')
     .select('id, kind, key_version, iv, ciphertext, sender_id, created_at')
@@ -77,13 +88,15 @@ export const DELETE: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, request.locale);
-  const body = await readJsonObject(context.request, ['ids'], 8_000);
+  const body = await readJsonObject(context.request, ['ids', 'applied'], 8_000);
   if (!body.ok) return errorResponse('invalidRequest', 400, request.locale);
-  const { ids } = body.value;
+  // Pages opened before a release name nothing: they remove what they stored
+  const { ids, applied = true } = body.value;
+  if (typeof applied !== 'boolean') return errorResponse('invalidRequest', 400, request.locale);
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100 || !ids.every((value) => typeof value === 'string' && UUID.test(value))) {
     return errorResponse('invalidRequest', 400, request.locale);
   }
-  const { error } = await request.supabase.from('character_play_requests').delete().eq('character_id', characterId).in('id', ids as string[]);
+  const { error } = await request.supabase.rpc('finish_play_requests', { p_character_id: characterId, p_ids: ids as string[], p_applied: applied });
   if (error) return characterWriteError(error, request.locale);
   return json({ success: true });
 };

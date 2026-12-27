@@ -16,6 +16,7 @@ import { hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
 import { noteSignIn } from '../../../../lib/auth/devices';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { errorCode } from '../../../../lib/api/errors';
+import { closeStreamsOf } from '../../../../lib/realtime/openStreams';
 import { objectWith, UUID } from '../../../../lib/validate';
 
 export const POST: APIRoute = async (context) => {
@@ -86,7 +87,11 @@ export const POST: APIRoute = async (context) => {
     return json({ error: 'serverError' }, 500);
   }
 
-  await locals.supabase.auth.signOut({ scope: 'others' });
+  // The new password ended the other sessions already; asked for once more, and tried again when that fails
+  let { error: othersError } = await locals.supabase.auth.signOut({ scope: 'others' });
+  if (othersError) ({ error: othersError } = await locals.supabase.auth.signOut({ scope: 'others' }));
+  if (othersError) console.error('[auth] Ending the other sessions after a seed reset failed:', errorCode(othersError));
+  closeStreamsOf(userId);
   await service.from('password_seed_challenges').update({ used_at: new Date().toISOString() }).eq('id', challengeId);
   if (userData.user) await noteSignIn(context, userData.user);
   return json({ success: true, userId });

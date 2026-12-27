@@ -26,6 +26,8 @@ import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterReferences } from '../../../lib/rules/srd521/references';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
 import { heal, playLimits, setEquipped, setExhaustion, setLiquids, setPacks, setStowedFuel, setAttuned, setDoses, setCondition, setSustenance, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import type { Change } from '../../play/usePlayState';
+import { undoable } from './takeBack';
 import { searchSheet } from '../../../lib/sheetSearch/search';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
@@ -85,7 +87,7 @@ interface CharacterSheetTabsProps {
   lang: string;
   userId: string;
   roller?: Roller;
-  play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: CharacterPlayState) => void };
+  play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: Change, repeated?: boolean, back?: boolean) => void };
   /** The portrait in the middle of the paper doll (inventory tab) */
   portrait?: ReactNode;
   /** Shown above the content of tabs with rolls (advantage switch) */
@@ -289,8 +291,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                     play
                       ? {
                           equipped: play.state.equipped,
-                          onChange: (equipped) => play.onChange(setEquipped(play.state, equipped)),
-                          onHeal: (amount) => play.onChange(heal(play.state, play.limits, amount)),
+                          onChange: (equipped) => undoable(play, (now) => setEquipped(now, equipped)),
+                          onHeal: (amount) => play.onChange((now) => heal(now, play.limits, amount)),
                           packs: play.state.packs,
                           onPacks: (packs) => play.onChange(setPacks(play.state, packs)),
                           sustenance: play.state.sustenance,
@@ -298,8 +300,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                           stowedFuel: play.state.stowedFuel,
                           doses: play.state.doses,
                           exhaustion: play.state.exhaustion ?? 0,
-                          onLife: (patch) => {
-                            let next = play.state;
+                          onLife: (patch) => undoable(play, (now) => {
+                            let next = now;
                             if (patch.sustenance) next = setSustenance(next, patch.sustenance);
                             if (patch.liquids) next = setLiquids(next, patch.liquids);
                             if (patch.exhaustion !== undefined) next = setExhaustion(next, patch.exhaustion);
@@ -309,12 +311,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                             if (patch.doses) next = setDoses(next, patch.doses.ref, patch.doses.left);
                             for (const condition of patch.cures ?? []) next = setCondition(next, condition, false);
                             if (patch.heal) next = heal(next, play.limits, patch.heal);
-                            play.onChange(next);
-                          },
-                          snapshot: () => {
-                            const before = play.state;
-                            return () => play.onChange(before);
-                          },
+                            return next;
+                          }),
                           attuned: play.state.attuned ?? [],
                           onAttune: (ref, attuned) => play.onChange(setAttuned(play.state, ref, attuned)),
                         }

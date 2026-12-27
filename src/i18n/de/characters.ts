@@ -289,6 +289,7 @@ export const texts: typeof english = {
     card: {
       checkpoints: "Sicherungspunkte",
       unnamed: "Unbenannter Entwurf",
+      portraitAlt: "Porträt von {name}",
       draft: "Entwurf",
       level: "Stufe {level}",
       damaged: "Dieser Charakter lässt sich nicht entschlüsseln. Er ist möglicherweise beschädigt oder wurde ohne deinen Schlüssel verändert.",
@@ -843,6 +844,12 @@ export const texts: typeof english = {
         waiting: "{name} hat diesen Charakter seit dem Update noch nicht geöffnet, daher sind Trefferpunkte, Zauberplätze und Vorräte noch nicht sichtbar.",
         dmNote: 'Änderungen gehen an den Browser von {name} und zählen, sobald er geöffnet ist. Würfe macht {name} selbst: Ein Klick bittet um den Wurf.',
         waitingDevice: 'Wartet auf das Gerät von {name}: Deine letzten Änderungen siehst du hier schon, im Bogen kommen sie an, sobald {name} den Charakter öffnet.',
+        notSentYet: 'Noch nicht gesendet: Der Server antwortet nicht. Lass die Seite offen, deine Änderung wird erneut gesendet.',
+        lost: {
+          unclear: 'Es ist unklar, ob eine deiner Änderungen bei {name} angekommen ist. Prüfe den Bogen und trag sie nur noch einmal ein, wenn sie fehlt.',
+          dropped: 'Eine deiner Änderungen wurde bei {name} nicht übernommen. Prüfe den Bogen und trag sie bei Bedarf noch einmal ein.',
+          read: 'Verstanden',
+        },
       },
       current: "Aktuell",
       hpUp: "Trefferpunkte erhöhen",
@@ -933,6 +940,7 @@ export const texts: typeof english = {
       hitDiceLeft: "{left} von {count} übrig",
       saving: "Speichert...",
       saveFailed: "Der Spielstand konnte nicht gespeichert werden. Bei der nächsten Änderung wird es erneut versucht.",
+      newerElsewhere: "Dieser Bogen wurde auf einem anderen Gerät geändert. Lade die Seite neu, um mit dem neuesten Stand weiterzumachen.",
       changedElsewhere: "Dieser Bogen wurde auf einem anderen Gerät geändert. Was du hier zuletzt geändert hast, ist nicht gespeichert.",
       stateDamaged: "Der gespeicherte Spielstand war nicht lesbar und beginnt neu.",
       rollMode: "Nächster W20-Wurf",

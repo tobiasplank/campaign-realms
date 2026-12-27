@@ -14,7 +14,7 @@ import Checkbox from '../base/Checkbox';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
 import { reportOutcome } from '../../lib/encounters/card';
-import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/client';
+import { deleteEncounter, loadBookings, type PastFight } from '../../lib/encounters/pastFights';
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
 import { NOBODY, readerAmong } from '../../lib/encounters/reader';
@@ -55,7 +55,7 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
   const t = dictionary.encounters.history;
   const m = dictionary.encounters.manage;
   const card = dictionary.encounters.card;
-  const { items, dialogs, handOver } = useFightManager(manager);
+  const { items, dialogs } = useFightManager(manager);
   // DM roles choose several fights to delete; null outside of that
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
   const [asking, setAsking] = useState(false);
@@ -94,7 +94,7 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
             <Icon name="arrow-left" />
             {t.back}
           </button>
-          <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title: pastTitle(dictionary, history.reports.get(fight.id)) })} items={items(fight, history.reports.get(fight.id))} />
+          <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title: pastTitle(dictionary, history.reports.get(fight.id)) })} items={items(fight, history.reports.get(fight.id), history.unconfirmed.has(fight.id))} />
         </div>
         {state ? (
           <>
@@ -225,7 +225,7 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
                       {text}
                       <Icon name="chevron-right" className="shrink-0 text-fg-muted" />
                     </button>
-                    <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title })} items={[...(manager.isDm && history.unconfirmed.has(item.id) ? [{ id: 'handover', label: m.handover.open, icon: 'heart' as const, onSelect: () => handOver(item, title) }] : []), ...items(item, stored)]} />
+                    <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title })} items={items(item, stored, history.unconfirmed.has(item.id))} />
                   </>
                 )}
               </li>

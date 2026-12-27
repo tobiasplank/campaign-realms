@@ -9,6 +9,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import { fieldText } from '../../lib/ui/fieldText';
 import { formatMessage } from '../../lib/ui/format';
 import { adoptRecoveredKeys } from '../../lib/crypto/identity';
 import { afterLoginPath } from '../../lib/auth/vaultOnboarding';
@@ -36,7 +37,12 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const invalid = validateNewPassword(password, confirm);
+    // Read now: the form may be gone after the first wait
+    const form = event.currentTarget;
+    const chosen = fieldText(form, 'password');
+    const repeated = fieldText(form, 'confirm');
+    const factor = needsMfa ? fieldText(form, 'code') : undefined;
+    const invalid = validateNewPassword(chosen, repeated);
     if (invalid) {
       setError(messageFor(invalid));
       return;
@@ -45,9 +51,9 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
     setError(null);
     try {
       // A challenge lives five minutes; the MFA step reuses it
-      const ready = prepared ?? (await prepareSeedReset(identifier, mnemonic));
+      const ready = prepared ?? (await prepareSeedReset(fieldText(form, 'identifier'), fieldText(form, 'seed')));
       setPrepared(ready);
-      await completeSeedReset(ready, password, confirm, needsMfa ? mfaCode : undefined);
+      await completeSeedReset(ready, chosen, repeated, factor);
       const unlocked = await adoptRecoveredKeys(ready.userId, ready.privateKeys);
       window.location.href = unlocked ? '/dashboard' : afterLoginPath('/dashboard');
     } catch (err) {
@@ -69,6 +75,7 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
       {error && <Alert tone="danger">{error}</Alert>}
       <TextField
         label={labels.identifierLabel}
+        field="identifier"
         value={identifier}
         onChange={(value) => {
           setIdentifier(value);
@@ -80,6 +87,7 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
       />
       <TextField
         label={labels.seedLabel}
+        field="seed"
         value={mnemonic}
         onChange={(value) => {
           setMnemonic(value);
@@ -94,17 +102,18 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
       <TextField
         type="password"
         label={labels.passwordLabel}
+        field="password"
         value={password}
         onChange={setPassword}
         autoComplete="new-password"
         hint={formatMessage(labels.passwordHint, { min: PASSWORD_MIN_LENGTH })}
         required
       />
-      <TextField type="password" label={labels.confirmLabel} value={confirm} onChange={setConfirm} autoComplete="new-password" required />
+      <TextField type="password" label={labels.confirmLabel} field="confirm" value={confirm} onChange={setConfirm} autoComplete="new-password" required />
       {needsMfa && (
         <>
           <Alert tone="info">{labels.mfaNotice}</Alert>
-          <TextField label={labels.mfaLabel} value={mfaCode} onChange={setMfaCode} autoComplete="one-time-code" hint={labels.mfaHint} required />
+          <TextField label={labels.mfaLabel} field="code" value={mfaCode} onChange={setMfaCode} autoComplete="one-time-code" hint={labels.mfaHint} required />
         </>
       )}
       <p className="text-2xs text-fg-muted leading-relaxed">{labels.vaultHint}</p>
