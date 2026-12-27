@@ -10,6 +10,9 @@ export const SESSION_ENDED_EVENT = 'realm:session-ended';
 
 let ended = false;
 
+/** The account this page was rendered for (BaseDocument.astro), also while its keys are locked; null when signed out */
+export const pageAccount = (): string | null => (typeof document === 'undefined' ? null : (document.documentElement?.dataset?.account ?? null));
+
 export const hasSessionEnded = (): boolean => ended;
 
 export function announceSessionEnd(): void {

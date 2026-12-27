@@ -17,8 +17,9 @@
 import { decryptJson, encryptJson } from './aes';
 import { parseHybridPrivateKeys } from './vaultWire';
 import { int, num, obj, parseWire, str } from '../api/wire';
+import { endMenuUse } from '../campaign/menuUseStore';
 import { announceAccountChange } from './accountChange';
-import { announceSessionEnd } from './sessionEnd';
+import { announceSessionEnd, pageAccount as shownAccount } from './sessionEnd';
 import { cryptoMemoryStore } from './memoryStore';
 import { notifyIdentityUnlocked } from '../realtime/events';
 import type { AesEncryptedPayload, HybridPrivateKeys, HybridPublicKeys } from './types';
@@ -130,8 +131,8 @@ function ensureChannel(): BroadcastChannel | null {
       return;
     }
     if (message?.type === 'ended') {
-      // They share the sign-in too; a reload could be held back by typed text
-      announceSessionEnd();
+      // They share the sign-in too; a reload could be held back by typed text. Pages seen signed out stay
+      if (shownAccount() !== null || cryptoMemoryStore.isUnlocked()) announceSessionEnd();
       return;
     }
     if (message?.type === 'locked' && cryptoMemoryStore.isUnlocked()) {
@@ -247,8 +248,9 @@ export async function clearIdentitySession(everywhere = true): Promise<void> {
   if (everywhere) broadcast({ type: 'locked' });
 }
 
-/** Forgets the stored identity because the sign-in has ended; every other tab of this browser leaves for the login as well (sessionEnd.ts) */
+/** Forgets the stored identity and menu counts because the sign-in has ended; every other tab of this browser leaves for the login as well (sessionEnd.ts) */
 export async function endIdentitySession(): Promise<void> {
+  endMenuUse();
   await clearIdentitySession(false);
   broadcast({ type: 'ended' });
 }

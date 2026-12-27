@@ -1,7 +1,7 @@
 /** A page whose sign-in has ended drops its keys and goes to the login; nothing unclear ends it (sessionEnd.ts, crypto/sessionEnd.ts) */
 import type { AstroCookies } from 'astro';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hasSessionCookies, keepSessionCookies } from '../../supabase';
+import { dropSessionCookies, hasSessionCookies, keepSessionCookies } from '../../supabase';
 import { ACCOUNT_HEADER } from '../accountGuard';
 import { isEndedSession, isUnclear, refusesEnded, SESSION_ENDED_HEADER } from '../sessionEnd';
 
@@ -15,6 +15,8 @@ afterEach(() => {
 const UNCLEAR = [
   { name: 'AuthRetryableFetchError', status: 0 },
   { name: 'AuthRetryableFetchError', status: 503 },
+  // Another request renews the same sign-in and the database is slow
+  { name: 'AuthApiError', status: 409, code: 'conflict' },
   { name: 'AuthApiError', status: 429, code: 'over_request_rate_limit' },
   { name: 'AuthApiError', status: 500, code: 'unexpected_failure' },
   { name: 'AuthUnknownError' },
@@ -96,6 +98,17 @@ describe('a page whose sign-in has ended', () => {
   });
 });
 
+describe('a page whose keys are locked', () => {
+  it('names the account it was rendered for and leaves as well', async () => {
+    vi.stubGlobal('document', { documentElement: { dataset: { account: ANNA } } });
+    const { heard, send, store, apiFetch } = await page(async () => new Response('{}', { status: 401, headers: { [SESSION_ENDED_HEADER]: '1' } }));
+    store.lock();
+    await apiFetch('/api/x');
+    expect(new Headers(send.mock.calls[0]?.[1]?.headers).get(ACCOUNT_HEADER)).toBe(ANNA);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the other tabs of the browser', () => {
   it('leave as well, also those that were locked', async () => {
     const channels: { onmessage: ((event: { data: unknown }) => void) | null; said: unknown[] }[] = [];
@@ -108,6 +121,17 @@ describe('the other tabs of the browser', () => {
     channels[0].onmessage?.({ data: { type: 'ended' } });
     channels[0].onmessage?.({ data: { type: 'ended' } });
     expect([store.isUnlocked(), heard.mock.calls.length]).toEqual([false, 1]);
+  });
+
+  it('stay where they are when they were opened signed out', async () => {
+    const channels: { onmessage: ((event: { data: unknown }) => void) | null }[] = [];
+    vi.stubGlobal('BroadcastChannel', class { onmessage = null; constructor() { channels.push(this); } postMessage() {} });
+    vi.stubGlobal('sessionStorage', { getItem: () => null, removeItem: () => undefined });
+    const { heard, store } = await page(async () => new Response('{}'));
+    store.lock();
+    await (await import('../../crypto/identitySession')).endIdentitySession();
+    channels[0].onmessage?.({ data: { type: 'ended' } });
+    expect(heard).not.toHaveBeenCalled();
   });
 });
 
@@ -134,14 +158,33 @@ describe('leaveEndedPage', () => {
 });
 
 describe('keepSessionCookies', () => {
-  it('puts back only the session cookies that were removed', () => {
+  const request = new Request('http://localhost/', { headers: { Cookie: 'sb-local-auth-token.0=a; sb-local-auth-token.1=b; sb-local-auth-token-code-verifier=c; preferred_locale=de' } });
+  function jar(now: Record<string, string>) {
     const set = vi.fn();
-    const left: Record<string, string> = { 'sb-local-auth-token.1': 'b' };
-    const cookies = { get: (name: string) => (left[name] ? { value: left[name] } : undefined), set } as unknown as AstroCookies;
-    const request = new Request('http://localhost/', { headers: { Cookie: 'sb-local-auth-token.0=a; sb-local-auth-token.1=b; sb-local-auth-token-code-verifier=c; preferred_locale=de' } });
-    expect([hasSessionCookies(request), hasSessionCookies(new Request('http://localhost/', { headers: { Cookie: 'preferred_locale=de; sb-local-auth-token-code-verifier=c' } }))]).toEqual([true, false]);
+    const remove = vi.fn();
+    return { set, remove, cookies: { get: (name: string) => (now[name] === undefined ? undefined : { value: now[name] }), set, delete: remove } as unknown as AstroCookies };
+  }
+
+  it('puts back only the session cookies that were removed', () => {
+    const { cookies, set } = jar({ 'sb-local-auth-token.0': '', 'sb-local-auth-token.1': 'b' });
     keepSessionCookies({ cookies, request });
     expect(set.mock.calls.map(([name, value]) => [name, value])).toEqual([['sb-local-auth-token.0', 'a']]);
     expect(set.mock.calls[0]?.[2]).toMatchObject({ path: '/', httpOnly: true, sameSite: 'lax' });
+  });
+
+  it('never mixes old cookies into a sign-in that was just renewed', () => {
+    const renewed: Record<string, string>[] = [{ 'sb-local-auth-token.0': 'new', 'sb-local-auth-token.1': '' }, { 'sb-local-auth-token': 'new' }];
+    for (const now of renewed) {
+      const { cookies, set } = jar(now);
+      keepSessionCookies({ cookies, request });
+      expect(set).not.toHaveBeenCalled();
+    }
+  });
+
+  it('knows whether a sign-in was sent, and removes nothing else', () => {
+    const { cookies, remove } = jar({});
+    dropSessionCookies({ cookies, request });
+    expect(remove.mock.calls.map(([name]) => name)).toEqual(['sb-local-auth-token.0', 'sb-local-auth-token.1']);
+    expect([hasSessionCookies(request), hasSessionCookies(new Request('http://localhost/', { headers: { Cookie: 'preferred_locale=de; sb-local-auth-token-code-verifier=c' } }))]).toEqual([true, false]);
   });
 });

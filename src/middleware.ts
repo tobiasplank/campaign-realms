@@ -6,7 +6,7 @@
  */
 import type { AstroCookies } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
-import { createSupabaseServerClient, createSupabaseServiceClient, hasSessionCookies, keepSessionCookies } from './lib/supabase';
+import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, hasSessionCookies, keepSessionCookies } from './lib/supabase';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, refusesAccount } from './lib/auth/accountGuard';
 import { isEndedSession, isUnclear, refusesEnded, SESSION_ENDED_CODE, SESSION_ENDED_HEADER } from './lib/auth/sessionEnd';
@@ -141,6 +141,7 @@ const guard = defineMiddleware(async (context, next) => {
   }
 
   context.locals.user = user;
+  context.locals.sessionEnded = ended;
 
   // The account's language choice beats the browser's (plan 20261215_plan_system_preferences.md)
   context.locals.locale = resolveLocale(context, user?.preferences.language);
@@ -172,10 +173,13 @@ const guard = defineMiddleware(async (context, next) => {
       );
     }
 
-    // Sign out user and redirect to login with banned message
+    // The login page signs out and drops the keys of this browser
+    if (pathname !== '/login') return context.redirect('/login?error=userBanned');
     await supabase.auth.signOut();
+    dropSessionCookies(context);
     context.locals.user = null;
-    return context.redirect('/login?error=userBanned');
+    context.locals.sessionEnded = true;
+    return next();
   }
 
   // A page opened for another account than the one signed in now must do nothing in its name

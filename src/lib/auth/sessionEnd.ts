@@ -23,8 +23,8 @@ const ENDED_CODES: readonly unknown[] = ['session_not_found', 'refresh_token_not
  */
 export const isEndedSession = (error: unknown, hadCookies: boolean): boolean => hadCookies && isObject(error) && (error.name === 'AuthSessionMissingError' || ENDED_CODES.includes(error.code));
 
-/** Whether the service could not answer: it restarts, is busy or out of reach */
-export const isUnclear = (error: unknown): boolean => isObject(error) && (typeof error.status !== 'number' || error.status === 0 || error.status === 429 || error.status >= 500);
+/** Whether the service could not answer: it restarts, is busy (409: another request renews the same sign-in) or out of reach */
+export const isUnclear = (error: unknown): boolean => isObject(error) && (typeof error.status !== 'number' || error.status === 0 || error.status === 409 || error.status === 429 || error.status >= 500);
 
 /** Whether the request comes from a page that still holds the keys of an account whose sign-in has ended */
 export const refusesEnded = (pathname: string, named: string | null, ended: boolean): boolean => ended && named !== null && pathname.startsWith('/api/') && !ALWAYS_OPEN.test(pathname);

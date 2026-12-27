@@ -2,7 +2,7 @@
  * The one way browser code reaches our own API (plan
  * 20261221_plan_next_stage/01_versioning.md, section 6): `fetch` plus the
  * version of the page, so the server can refuse writes of outdated pages, and
- * the bar when it did. It also names the account whose keys the page holds, so
+ * the bar when it did. It also names the account the page was opened for, so
  * nothing is done for another one that signed in meanwhile. A write ends the use of loads that islands share
  * (`shared.ts`). Answers the page's head already asked for are taken from
  * `early.ts`. ESLint refuses a bare `fetch` elsewhere.
@@ -13,7 +13,7 @@ import { ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER } from '../auth/accountGuard';
 import { SESSION_ENDED_HEADER } from '../auth/sessionEnd';
 import { announceAccountChange, hasAccountChanged } from '../crypto/accountChange';
 import { cryptoMemoryStore } from '../crypto/memoryStore';
-import { announceSessionEnd, hasSessionEnded } from '../crypto/sessionEnd';
+import { announceSessionEnd, hasSessionEnded, pageAccount } from '../crypto/sessionEnd';
 import { announceOutdated } from '../versions/outdated';
 import { takeEarly } from './early';
 import { sharedWritten } from './shared';
@@ -31,7 +31,7 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
   }
   const headers = new Headers(init.headers);
   headers.set(CLIENT_HEADER, ownVersion());
-  const account = cryptoMemoryStore.getUserId();
+  const account = cryptoMemoryStore.getUserId() ?? pageAccount();
   if (account && !headers.has(ACCOUNT_HEADER)) headers.set(ACCOUNT_HEADER, account);
   let ok = false;
   try {

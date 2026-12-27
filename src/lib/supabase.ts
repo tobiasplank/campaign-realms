@@ -91,13 +91,26 @@ export const hasSessionCookies = (request: Request): boolean => sessionCookies(r
  * Puts back the session cookies the client removed during this request (the
  * library drops them at most errors): a service that restarts or is busy says
  * nothing about a sign-in, and one that was ended is told to every page. The
- * next sign-in replaces them, signing out removes them.
+ * next sign-in replaces them, signing out removes them. Cookies renewed during
+ * this request stay.
  */
 export function keepSessionCookies(context: { cookies: AstroCookies; request: Request }): void {
-  for (const { name, value } of sessionCookies(context.request)) {
-    if (context.cookies.get(name)?.value === value) continue;
+  const sent = sessionCookies(context.request);
+  const base = sent[0]?.name.replace(/\.\d+$/, '');
+  const renewed = [base, `${base}.0`].some((name) => {
+    const now = context.cookies.get(name)?.value;
+    return !!now && !sent.some((cookie) => cookie.name === name && cookie.value === now);
+  });
+  if (renewed) return;
+  for (const { name, value } of sent) {
+    if (context.cookies.get(name)?.value) continue;
     context.cookies.set(name, value, { path: '/', sameSite: 'lax', httpOnly: true, secure: import.meta.env.PROD, maxAge: DEFAULT_COOKIE_OPTIONS.maxAge });
   }
+}
+
+/** Removes the sign-in of the request from the browser, also one the library no longer knows */
+export function dropSessionCookies(context: { cookies: AstroCookies; request: Request }): void {
+  for (const { name } of sessionCookies(context.request)) context.cookies.delete(name, { path: '/' });
 }
 
 /** Service role key of the server (never sent to the browser) */

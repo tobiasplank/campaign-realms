@@ -6,7 +6,8 @@
  * while typed text would get lost with the reload. It also stands for pages
  * of an account that is no longer the one signed in (accountChange.ts); those
  * load again by themselves unless something is typed on them. A page whose
- * sign-in has ended leaves for the login from here (sessionEnd.ts).
+ * sign-in has ended leaves for the login from here (sessionEnd.ts), and one
+ * opened after that drops what the browser still keeps.
  */
 import Button from './Button.astro';
 import Icon from './Icon.astro';
@@ -15,7 +16,7 @@ const { t } = Astro.locals;
 const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t('outdated.copyFailed'), accountReloaded: t('outdated.accountReloaded'), signedOut: t('outdated.signedOut') });
 ---
 
-<div id="realm-outdated" class="realm-outdated" data-messages={messages} aria-live="polite">
+<div id="realm-outdated" class="realm-outdated" data-messages={messages} data-ended={Astro.locals.sessionEnded ? '' : undefined} aria-live="polite">
   <div class="realm-outdated__bar" data-outdated-bar hidden>
     <span class="realm-outdated__icon"><Icon name="warning" /></span>
     <p class="realm-outdated__text">
@@ -84,12 +85,15 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
     if (hasAccountChanged()) change();
     else window.addEventListener(ACCOUNT_CHANGED_EVENT, change, { once: true });
 
+    const forget = async () => (await import('../../lib/crypto/identitySession')).endIdentitySession();
     const leave = () => {
       queueToast(messages.signedOut, 'info', 12_000);
-      void leaveEndedPage(async () => (await import('../../lib/crypto/identitySession')).endIdentitySession());
+      void leaveEndedPage(forget);
     };
     if (hasSessionEnded()) leave();
     else window.addEventListener(SESSION_ENDED_EVENT, leave, { once: true });
+    // Loaded again, or opened only after the end: the server says so from the cookies, never from the address
+    if (root.dataset.ended !== undefined) forget().catch(() => console.error('[session] Forgetting the ended sign-in failed'));
 
     part('reload')?.addEventListener('click', () => window.location.reload());
     part('copy')?.addEventListener('click', async () => {
