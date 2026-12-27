@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildWorldGraph, type WorldNode } from '../../world';
 import type { WorldType } from '../../world/node';
 import type { MapMarks } from '../marks';
-import { mapFolders, mapOfPlace, mapsAbove, personsAt, shortText, withoutPlace, withPlace } from '../overview';
+import { keepScenes, mapFolders, mapOfPlace, mapsAbove, personsAt, shortText, withoutPlace, withPlace } from '../overview';
 
 const node = (id: string, type: WorldType, parentId: string | null = null): WorldNode => ({ id, visibility: 'party', updatedAt: '', payload: { v: 1, title: id, type, parentId, summary: '', wikiId: null } });
 const graph = buildWorldGraph([node('Vale', 'region'), node('Mill', 'city', 'Vale'), node('Inn', 'building', 'Mill'), node('Mira', 'person', 'Inn'), node('Guild', 'organization', 'Mill')], 'en');
@@ -39,6 +39,17 @@ describe('maps above a map', () => {
   it('ends when maps stand on each other', () => {
     expect(mapsAbove([map('a', 'Vale', ['Mill']), map('b', 'Mill', ['Vale'])], 'a').map(({ id }) => id)).toEqual(['b']);
     expect(mapsAbove([map('a', 'Vale', ['Vale'])], 'a')).toEqual([]);
+  });
+});
+
+describe('pictures of maps', () => {
+  it('stay the same object until the picture changes', () => {
+    const before = [{ id: 'a', version: '1', scene: { of: 'a' } }, { id: 'b', version: '1', scene: { of: 'b' } }];
+    const after = [{ id: 'b', version: '2', scene: { of: 'b2' } }, { id: 'a', version: '1', scene: { of: 'a' } }];
+    const kept = keepScenes(before, after);
+    expect(kept.map(({ id }) => id)).toEqual(['b', 'a']);
+    expect(kept[0].scene).toBe(after[0].scene);
+    expect(kept[1].scene).toBe(before[0].scene);
   });
 });
 

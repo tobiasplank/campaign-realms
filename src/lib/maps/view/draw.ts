@@ -4,10 +4,13 @@
  * coarser one stands in for it, so the map never shows holes. Canvas 2D
  * (measured in phase 1); everything that knows the canvas stands here.
  */
-import { levelCount, levelFor, tileArea, tilePixels, visibleTiles, type MapSize, type MapView, type TileAt } from '../tiles';
+import { levelCount, levelFor, tileArea, tilePixels, visibleTiles, type MapSize, type MapView, type TileAt, type TileSheet } from '../tiles';
+
+/** The tiles that show all of it at once: one, for the view of a group up to four */
+export const coarsestTiles = (size: TileSheet): TileAt[] => visibleTiles(size, { x: 0, y: 0, scale: 1, width: size.width, height: size.height }, levelCount(size) - 1);
 
 /** Tiles for the screen: the coarsest one first (it stands in for all others), then what is visible from the middle outwards */
-export function neededTiles(size: MapSize, view: MapView, pixelRatio: number): TileAt[] {
+export function neededTiles(size: TileSheet, view: MapView, pixelRatio: number): TileAt[] {
   const top = levelCount(size) - 1;
   const level = levelFor(size, view.scale, pixelRatio);
   const middle = { x: view.x + view.width / view.scale / 2, y: view.y + view.height / view.scale / 2 };
@@ -16,7 +19,7 @@ export function neededTiles(size: MapSize, view: MapView, pixelRatio: number): T
     return Math.hypot(area.x + area.width / 2 - middle.x, area.y + area.height / 2 - middle.y);
   };
   const visible = visibleTiles(size, view, level).sort((a, b) => away(a) - away(b));
-  return level === top ? visible : [{ level: top, x: 0, y: 0 }, ...visible];
+  return level === top ? visible : [...coarsestTiles(size), ...visible];
 }
 
 export interface Piece<T> {
@@ -28,7 +31,7 @@ export interface Piece<T> {
 }
 
 /** What to draw for a view with the pictures that are there; neighbours share their rounded edges, so no seams show */
-export function piecesOf<T>(size: MapSize, view: MapView, pixelRatio: number, get: (tile: TileAt) => T | null): Piece<T>[] {
+export function piecesOf<T>(size: TileSheet, view: MapView, pixelRatio: number, get: (tile: TileAt) => T | null): Piece<T>[] {
   const top = levelCount(size) - 1;
   const scale = view.scale * pixelRatio;
   const pieces: Piece<T>[] = [];
@@ -69,7 +72,7 @@ export interface SheetPictures {
 }
 
 /** Of the room beside a map, the rest is the page behind it */
-const SHEET_RIM = 0.72;
+export const SHEET_RIM = 0.72;
 /** Pixels of the parchment for one CSS pixel; its grain is coarser than that */
 const PARCHMENT_FINE = 2;
 const EDGE = { length: 2304, depth: 108 } as const;
@@ -77,6 +80,13 @@ const EDGE = { length: 2304, depth: 108 } as const;
 const MELT_PX = 7;
 const STAIN_PX = 12;
 const STAIN = '58, 34, 14';
+
+/** The middle of a map that fills a box, as large as it can be, and its scale there */
+export function filledBy(size: MapSize, box: MapSize): MapSize & { x: number; y: number; scale: number } {
+  const scale = Math.max(box.width / size.width, box.height / size.height);
+  const [width, height] = [box.width / scale, box.height / scale];
+  return { x: (size.width - width) / 2, y: (size.height - height) / 2, width, height, scale };
+}
 
 export interface Rect {
   left: number;
@@ -209,7 +219,16 @@ function drawSheet(context: CanvasRenderingContext2D, { parchment, edge }: Sheet
   context.globalCompositeOperation = 'source-over';
 }
 
-export function drawMap(canvas: HTMLCanvasElement, size: MapSize, view: MapView, pixelRatio: number, get: (tile: TileAt) => ImageBitmap | null, sheet: SheetPictures | null): void {
+/** A layer of tiles: a map has one, a character in two groups sees one of each */
+export interface TileLayer {
+  sheet: TileSheet;
+  /** Where the layer lies on what is shown */
+  x: number;
+  y: number;
+  get: (tile: TileAt) => ImageBitmap | null;
+}
+
+export function drawMap(canvas: HTMLCanvasElement, size: MapSize, view: MapView, pixelRatio: number, layers: readonly TileLayer[], sheet: SheetPictures | null): void {
   const width = Math.round(view.width * pixelRatio);
   const height = Math.round(view.height * pixelRatio);
   if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
@@ -217,6 +236,17 @@ export function drawMap(canvas: HTMLCanvasElement, size: MapSize, view: MapView,
   if (!context) return;
   context.clearRect(0, 0, width, height);
   context.imageSmoothingQuality = 'high';
-  for (const { picture, from, to } of piecesOf(size, view, pixelRatio, get)) context.drawImage(picture, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
+  context.save();
+  if (sheet) {
+    // Of a map shown in part (`filledBy`) nothing reaches onto the parchment
+    const { left, top, right, bottom } = mapRect(size, view, pixelRatio);
+    context.beginPath();
+    context.rect(left, top, right - left, bottom - top);
+    context.clip();
+  }
+  for (const { sheet: tiles, x, y, get } of layers) {
+    for (const { picture, from, to } of piecesOf(tiles, { ...view, x: view.x - x, y: view.y - y }, pixelRatio, get)) context.drawImage(picture, from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height);
+  }
+  context.restore();
   if (sheet) drawSheet(context, sheet, size, view, pixelRatio);
 }

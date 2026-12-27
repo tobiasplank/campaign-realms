@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Point } from '../../lib/maps/grid';
 import type { MapSize, MapView } from '../../lib/maps/tiles';
-import { between, covered, fitView, panBy, pinch, resized, reveal, startView, toMap, zoomAt, ZOOM_STEP } from '../../lib/maps/view/camera';
+import { between, covered, fitView, holdView, panBy, pinch, resized, reveal, startView, toMap, zoomAt, ZOOM_STEP } from '../../lib/maps/view/camera';
 import { reducedMotion } from '../../lib/ui/motion';
 
 const GLIDE_MS = 260;
@@ -21,6 +21,7 @@ const CLICK_PX = 5;
 const KEY_PAN_PX = 90;
 /** Phones have three pixels for one of the page; more show nothing more */
 const PIXEL_RATIO_MAX = 3;
+const NO_START: Point = { x: 0, y: 0 };
 /** What a step of the wheel is worth when the browser counts lines or pages */
 const WHEEL_LINE_PX = 32;
 const WHEEL_PAGE_PX = 400;
@@ -75,13 +76,35 @@ export interface MapTool {
   key: (event: KeyboardEvent) => boolean;
 }
 
-/** `size` must stay the same object while the same map is shown */
-export function useCamera(size: MapSize, root: RefObject<HTMLDivElement | null>, open: (request: () => void) => MapSurface | null, tool?: RefObject<MapTool | null>): { controls: MapControls; percent: number } {
+/** What the camera moves over */
+export interface CameraField {
+  /** The camera starts anew with another one */
+  id: string | MapSize;
+  size: MapSize;
+  /** Where it starts: when a map with fog grows to the left, what is seen stays on its spot */
+  start?: Point;
+  /** Between fog the whole of it is shown first: it is mostly small, and its edge says where it ends */
+  fog?: object | null;
+}
+
+export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | null>, open: (request: () => void) => MapSurface | null, tool?: RefObject<MapTool | null>): { controls: MapControls; percent: number } {
   const [percent, setPercent] = useState(100);
   const opening = useRef(open);
   opening.current = open;
   const move = useRef<((change: (view: MapView) => MapView, glide: boolean) => void) | null>(null);
   const find = useRef<MapControls['pointAt']>(() => null);
+  const now = useRef(field);
+  const inFog = useRef(false);
+  inFog.current = Boolean(field.fog);
+  /** Runs with the field as it was before */
+  const grown = useRef<((before: CameraField) => void) | null>(null);
+  const { id, size: { width, height }, start: { x: startX, y: startY } = NO_START } = field;
+
+  useEffect(() => {
+    const before = now.current;
+    now.current = { id, size: { width, height }, start: { x: startX, y: startY } };
+    if (before.id === id) grown.current?.(before);
+  }, [id, width, height, startX, startY]);
 
   useEffect(() => {
     const box = root.current;
@@ -95,7 +118,8 @@ export function useCamera(size: MapSize, root: RefObject<HTMLDivElement | null>,
     if (!surface) return;
     const screen = () => ({ width: Math.max(1, box.clientWidth), height: Math.max(1, box.clientHeight), rim: box.clientWidth < NARROW_PX ? RIM_PX.narrow : RIM_PX.wide });
     const ratio = () => Math.min(PIXEL_RATIO_MAX, window.devicePixelRatio || 1);
-    let view = startView(size, screen());
+    let size = now.current.size;
+    let view = inFog.current ? fitView(size, screen()) : startView(size, screen());
     let glide: { from: MapView; to: MapView; start: number } | null = null;
     let scale = 0;
 
@@ -124,6 +148,14 @@ export function useCamera(size: MapSize, root: RefObject<HTMLDivElement | null>,
       request();
     };
     move.current = change;
+    grown.current = ({ size: before, start = NO_START }) => {
+      const next = now.current;
+      const [dx, dy] = [start.x - (next.start?.x ?? 0), start.y - (next.start?.y ?? 0)];
+      if (dx === 0 && dy === 0 && before.width === next.size.width && before.height === next.size.height) return;
+      size = next.size;
+      // From the target of a glide, whose start counts from the old corner
+      change((view) => holdView(size, { ...view, x: view.x + dx, y: view.y + dy }), false);
+    };
 
     const at = (event: { clientX: number; clientY: number }): Point => {
       const rect = box.getBoundingClientRect();
@@ -260,17 +292,18 @@ export function useCamera(size: MapSize, root: RefObject<HTMLDivElement | null>,
       cancelAnimationFrame(frame);
       surface.close();
       move.current = null;
+      grown.current = null;
       find.current = () => null;
     };
-  }, [size, root, tool]);
+  }, [id, root, tool]);
 
-  const zoom = useCallback((factor: number) => move.current?.((view) => zoomAt(size, view, { x: view.width / 2, y: view.height / 2 }, factor), true), [size]);
+  const zoom = useCallback((factor: number) => move.current?.((view) => zoomAt(now.current.size, view, { x: view.width / 2, y: view.height / 2 }, factor), true), []);
   const controls: MapControls = {
     zoomIn: () => zoom(ZOOM_STEP),
     zoomOut: () => zoom(1 / ZOOM_STEP),
-    fit: () => move.current?.((view) => fitView(size, view), true),
-    show: (point, room) => move.current?.((view) => reveal(size, view, point, { ...ROOM, ...room }), true),
-    cover: (below) => move.current?.((view) => covered(size, view, below), true),
+    fit: () => move.current?.((view) => fitView(now.current.size, view), true),
+    show: (point, room) => move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }), true),
+    cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
     pointAt: (at) => find.current(at),
   };
   return { controls, percent };

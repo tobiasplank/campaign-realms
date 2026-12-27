@@ -21,16 +21,20 @@ import { reconcileUnlocks } from '../../../lib/campaignContent/unlocks';
 import { reconcileWikiAudiences } from '../../../lib/wiki/store';
 import { reconcileQuestAudiences, reconcileQuestLinks } from '../../../lib/quests';
 import { reconcileShopAudiences, reconcileShopLinks } from '../../../lib/shops';
+import { fetchContentOutline } from '../../../lib/campaignContent/client';
 import { reconcileMapAudiences } from '../../../lib/maps/audience';
 import { reconcileBoardPlaces, reconcilePlaces } from '../../../lib/quests/places';
 import { reconcileFragmentAudiences } from '../../../lib/textFragments';
 import { hidingWatch } from '../../../lib/world/hidingWatch';
 import { reconcileWorldLinks } from '../../../lib/world/reconcileLinks';
 import { reconcileWhereabouts } from '../../../lib/world/reconcileWhereabouts';
+import type { CampaignKeys } from '../../../lib/campaign/keys';
+import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignModules } from '../../../types/database.types';
 import { documentsChecked } from '../../../lib/documents/checked';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { mapFollower } from './mapFollower';
+import { patiently } from './patiently';
 import { useDmAutomat } from './useDmAutomat';
 
 interface AudienceAutomatProps {
@@ -65,7 +69,27 @@ function warnOfLinks(where: Where, titles: readonly string[]): void {
 export default function AudienceAutomat({ userId, campaignId, modules }: AudienceAutomatProps) {
   useRealtime(campaignId, MOVING_TABLES, () => documentsChecked(campaignId).forget(), { enabled: modules.handouts, throttleMs: 0 });
   const [maps] = useState(() => mapFollower(campaignId));
-  useEffect(() => maps.stop, [maps]);
+  /** On its own beside the other steps: new pictures take a while, and hiding links must not wait for them */
+  const [fogs] = useState(() =>
+    patiently(async (keys, identity) => {
+      try {
+        // Its own file: most campaigns have no fog
+        if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'map_view')) return false;
+        return await (await import('./fogFollower')).followFog(campaignId, keys, identity);
+      } catch (err) {
+        console.error('[maps] Following maps with fog failed:', err instanceof Error ? err.name : 'unknown');
+        return true;
+      }
+    }),
+  );
+  const followFog = async (keys: CampaignKeys, identity: Identity) => void fogs.run(keys, identity);
+  useEffect(
+    () => () => {
+      maps.stop();
+      fogs.stop();
+    },
+    [maps, fogs],
+  );
   /** Runs one step that hides links; says so while it is still at it after a few seconds, and what is left at the end */
   const [hide] = useState(() =>
     hidingWatch<Where>({
@@ -80,6 +104,8 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
     LIVE_TABLES,
     async (keys, identity) => {
       if (!keys.keys.dm) return;
+      // At once for players who left: hiding links may wait for the server. Again below, once the places are right.
+      void followFog(keys, identity);
       // Each step runs even when an earlier one failed
       const steps: Array<[string, boolean, () => Promise<unknown>]> = [
         ['unlocked content', true, () => reconcileUnlocks(campaignId, keys, identity)],
@@ -113,6 +139,8 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['map audiences', modules.battlemaps, () => reconcileMapAudiences(campaignId, keys, identity)],
         // Last: they follow what the runs above did to places
         ['places on maps', true, () => maps.run(keys, identity)],
+        // After the places: a view shows only those that stand on the map for everyone
+        ['maps with fog', true, () => followFog(keys, identity)],
       ];
       for (const [what, on, step] of steps) {
         if (!on) continue;

@@ -136,7 +136,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
 
   // Places a DM has put, moved or taken off on the finished map
   const { follow, current, currentSettings } = drawing;
-  const onMap = map && map.open.secret !== 'locked' ? map.marks : null;
+  const onMap = map?.open && map.open.secret !== 'locked' ? map.marks : null;
   useEffect(() => {
     const { finished } = currentSettings();
     if (!onMap || !finished || stopped) return;

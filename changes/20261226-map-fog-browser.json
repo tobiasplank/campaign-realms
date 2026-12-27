@@ -1,0 +1,6 @@
+{
+  "parts": { "maps": "major", "accounts": "patch", "content": "none", "encryption": "none", "design-system": "none" },
+  "summary": "Put fog on a map and uncover it for each party on its own, while players receive only what they see; the privacy policy says what the server learns from it",
+  "reason": "The follower of audiences also keeps maps with fog in line and the fog tools have icons of their own, which nobody notices elsewhere",
+  "minClient": true
+}
