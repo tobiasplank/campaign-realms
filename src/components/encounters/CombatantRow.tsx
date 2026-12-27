@@ -188,7 +188,7 @@ export default function CombatantRow({ fight, item, correcting, edit: { editing,
             <>
               <Button size="sm" variant="ghost" icon="chevron-up" aria-label={formatMessage(t.moveUp, { name: item.name })} disabled={rankIndex <= 0 || busy !== null} onClick={() => move(item, -1)} />
               <Button size="sm" variant="ghost" icon="chevron-down" aria-label={formatMessage(t.moveDown, { name: item.name })} disabled={rankIndex === -1 || rankIndex >= ranked.length - 1 || busy !== null} onClick={() => move(item, 1)} />
-              <ConfirmButton size="sm" variant="ghost" icon="close" confirmLabel={t.confirmRemove} ariaLabel={formatMessage(t.removeNamed, { name: item.name })} onConfirm={async () => { await send(`leave:${item.pid}`, [{ scope: 'all', event: { t: 'leave', pid: item.pid } }]); }}>
+              <ConfirmButton size="sm" variant="ghost" icon="close" confirmLabel={t.confirmRemove} ariaLabel={formatMessage(t.removeNamed, { name: item.name })} onConfirm={async () => { await send(`leave:${item.pid}`, [{ scope: 'all', event: { t: 'leave', pid: item.pid, owed: true } }]); }}>
                 {t.remove}
               </ConfirmButton>
             </>

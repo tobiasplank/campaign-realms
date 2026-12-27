@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch", "inventory": "patch" },
+  "summary": "Keep what another device stored on a sheet when an action in a fight, a used item or its undo is finished after that"
+}

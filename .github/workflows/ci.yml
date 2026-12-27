@@ -82,7 +82,7 @@ jobs:
       - name: Icons up to date
         run: |
           pnpm icons
-          git diff --exit-code -- src/lib/icons/registry.generated.ts THIRD_PARTY_LICENSES.md
+          git diff --exit-code -- src/lib/icons THIRD_PARTY_LICENSES.md
 
       - name: Build
         run: pnpm build

@@ -1,0 +1,5 @@
+{
+  "parts": { "world": "minor", "maps": "patch", "design-system": "patch" },
+  "summary": "Show the world as a family tree of cards with lines that can be moved, zoomed and folded, one branch at a time on phones, beside the folders",
+  "note": "20261227-world-tree"
+}

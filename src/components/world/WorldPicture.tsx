@@ -35,7 +35,7 @@ export default function WorldPicture({ node, articles, large = false }: { node: 
   const url = useWorldPicture(node, articles, seen);
   return (
     <span ref={frame} className={`realm-world-pic ${large ? 'realm-world-pic--large' : ''}`}>
-      {url ? <img src={url} alt="" decoding="async" /> : <Icon name={worldIcon(node.payload.type)} />}
+      {url ? <img src={url} alt="" decoding="async" className="h-full w-full object-cover" /> : <Icon name={worldIcon(node.payload.type)} />}
     </span>
   );
 }

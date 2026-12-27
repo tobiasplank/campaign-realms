@@ -8,7 +8,8 @@
  * character is in it.
  */
 import type { Identity } from '../crypto/identity';
-import { joiningCharacters, loadRunningEncounter, readsWhole, type LoadedEncounter } from '../encounters/client';
+import { loadRunningEncounter, readsWhole, type LoadedEncounter } from '../encounters/client';
+import { joiningCharacters } from '../encounters/sending';
 import type { NpcCheck } from './convertToNpc';
 import type { AbsentFight, NpcBlocker } from './npcBlockers';
 

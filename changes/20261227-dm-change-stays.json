@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Keep what a Dungeon Master changed on a player's sheet when an item of that player is used up right after"
+}

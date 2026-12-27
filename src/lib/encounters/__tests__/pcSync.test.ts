@@ -45,6 +45,34 @@ describe('booking encounter changes into the play state', () => {
     expect(pcHitPoints(later.state, limits).hp).toBe(4);
   });
 
+  it('books what happened before the character was taken out of the fight, once', () => {
+    const list = [...events(), ev({ t: 'leave', pid: 'bram', owed: true })];
+    const gone = bookEncounterChanges(emptyPlayState(), limits, ENCOUNTER, list, authority, BRAM);
+    expect(gone.booked).toBe(2);
+    expect(pcHitPoints(gone.state, limits).hp).toBe(7);
+    expect(bookEncounterChanges(gone.state, limits, ENCOUNTER, list, authority, BRAM).booked).toBe(0);
+    // Back in the fight, it is another combatant of the same character
+    list.push(ev({ t: 'join', combatants: [{ pid: 'bram2', name: 'Bram', side: 'players', kind: 'pc', characterId: BRAM }] }), ev({ t: 'pchp', pid: 'bram2', change: 'damage', amount: 1 }));
+    expect(pcHitPoints(bookEncounterChanges(gone.state, limits, ENCOUNTER, list, authority, BRAM).state, limits).hp).toBe(6);
+    expect(pcHitPoints(bookEncounterChanges(emptyPlayState(), limits, ENCOUNTER, list, authority, BRAM).state, limits).hp).toBe(6);
+  });
+
+  it('adds nothing later in fights from before: the player may have entered it by hand', () => {
+    const list = [...events(), ev({ t: 'leave', pid: 'bram' })];
+    expect(bookEncounterChanges({ ...emptyPlayState(), damage: 4 }, limits, ENCOUNTER, list, authority, BRAM).booked).toBe(0);
+    // Taken out again after the update, only what came after the return counts
+    list.push(ev({ t: 'join', combatants: [{ pid: 'bram2', name: 'Bram', side: 'players', kind: 'pc', characterId: BRAM }] }), ev({ t: 'pchp', pid: 'bram2', change: 'damage', amount: 1 }), ev({ t: 'leave', pid: 'bram2', owed: true }));
+    const back = bookEncounterChanges({ ...emptyPlayState(), damage: 4 }, limits, ENCOUNTER, list, authority, BRAM);
+    expect(back.booked).toBe(1);
+    expect(back.state.damage).toBe(5);
+  });
+
+  it('books nothing again for who left when the play state lost its marker after the last report', () => {
+    const list = events();
+    list.push(ev({ t: 'pcstate', pid: 'bram', applied: 4, hp: 7, hpMax: 11, temp: 0, dying: false, dead: false, conditions: [], deathSaves: { successes: 0, failures: 0 } }, PLAYER), ev({ t: 'leave', pid: 'bram', owed: true }));
+    expect(bookEncounterChanges({ ...emptyPlayState(), damage: 4 }, limits, ENCOUNTER, list, authority, BRAM).booked).toBe(0);
+  });
+
   it('shows reported hit points and open changes to every reader', () => {
     const list = events();
     expect(deriveState(list, authority).combatants[0].pendingHp).toBe(2);

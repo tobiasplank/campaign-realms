@@ -35,11 +35,11 @@ import type { LootFight } from '../../lib/items/lootPrefill';
 import { usePartyData } from '../campaign/workspace/usePartyData';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
-import { EncounterList, EncounterRun, EncounterSummary } from './laterViews';
+import { EncounterList, EncounterRun, EncounterSummary, PausedFights } from './laterViews';
+import { addEndMark, readMarks } from './endMarks';
 import LoadFailed from './LoadFailed';
 import NoFight from './NoFight';
 import OwnCharacterLinks, { useOwnPlay } from './OwnCharacterLinks';
-import PausedFights from './PausedFights';
 import RecentFights from './RecentFights';
 import RunningFight from './RunningFight';
 import { useCharacterPortraits } from './useCharacterPortraits';
@@ -48,7 +48,7 @@ import { useEncounterNotes, useSpentNotes } from './useEncounterNotes';
 import { useEncounterStart } from './useEncounterStart';
 import { useEndedFight } from './useEndedFight';
 import { useFightLoot } from './useFightLoot';
-import { useFightManager } from './useFightManager';
+import { pastTitle, useFightManager } from './useFightManager';
 import { useReportWriter } from './useFightReports';
 import { useHiddenRolls } from './useHiddenRolls';
 import { useLootContext } from './useLootContext';
@@ -239,9 +239,27 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   // The end screen comes the moment a fight ends
   useEffect(() => whenIdle(EncounterSummary.preload), []);
   useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0 && !!running.loaded && readsWhole(running.loaded), t.history.blocked);
-  /** Somebody's values of that fight are still open; the DM can hand them over */
-  const waiting = finished && past.history?.unconfirmed.has(finished.id) ? past.history.fights.find((fight) => fight.id === finished.id) : undefined;
-  const { handOver, dialogs: handOverDialog } = useFightManager({ dictionary, lang: props.lang, campaignId: props.campaignId, keys, identity, sources: props.sources, portraits, isDm: true, onChanged: past.reload });
+  const { handOverFirst, dialogs: handOverDialog } = useFightManager({ dictionary, lang: props.lang, campaignId: props.campaignId, keys, identity, sources: props.sources, portraits, isDm: true, onChanged: past.reload });
+  /** Values of earlier fights nobody took over go to the sheets first, so nobody starts with the old ones */
+  const startFight = async (...args: Parameters<typeof start>) => {
+    if (!keys) return;
+    setBusy(true);
+    try {
+      const { handOverOpenValues } = await import('../../lib/encounters/openValues');
+      const ask = await handOverOpenValues({ campaignId: props.campaignId, keys, identity, sources: props.sources });
+      if (ask && !readMarks(ask.fight.id).has('asked')) {
+        const go = await handOverFirst(ask.fight, pastTitle(dictionary, past.history?.reports.get(ask.fight.id)));
+        if (!go) return;
+        addEndMark(ask.fight.id, 'asked');
+      }
+    } catch (err) {
+      // Never what keeps a fight from starting: the values stay in the history
+      console.error('[encounters] Handing over open values failed:', err);
+    } finally {
+      setBusy(false);
+    }
+    await start(...args);
+  };
   const [distributing, setDistributing] = useState(false);
   /** On the way to the distribution; the end screen offers it again when it could not be prepared */
   const openLoot = async (state: EncounterState, fight: LootFight, result?: EncounterResult): Promise<boolean> => {
@@ -286,14 +304,13 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         onClose={() => endMarks.add('closed')}
         onDistribute={() => void distribute(shown.state, finished.id)}
         distributedAt={handedOut?.at ?? null}
-        {...(waiting ? { onHandOver: () => handOver(waiting, shown.state.title) } : {})}
         busy={distributing}
         note={shown.note}
         changed={shown.changed}
         you={shown.you}
       />
     );
-    const pausedFights = (
+    const pausedFights = !!paused?.length && (
       <PausedFights
         dictionary={dictionary}
         lang={props.lang}
@@ -405,7 +422,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           levelsOf={levelsOf}
           busy={busy}
           cancelHref={window.location.pathname}
-          onSubmit={(payload, surprised) => void (quick ? start(payload, surprised) : save(payload))}
+          onSubmit={(payload, surprised) => void (quick ? startFight(payload, surprised) : save(payload))}
         />
         </div>
       );
@@ -443,7 +460,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           reload();
         }}
         onStartOpen={(id) => setStarting(starting === id ? null : id)}
-        onStart={(item, surprised) => void start(item.payload, surprised, item.id)}
+        onStart={(item, surprised) => void startFight(item.payload, surprised, item.id)}
       />
       <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />
       </div>

@@ -24,6 +24,7 @@ import { sceneOfMap, type MapScene } from '../../lib/maps/view/scene';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import '../../lib/icons/maps';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { isUuid } from '../../lib/validate';

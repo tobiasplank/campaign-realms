@@ -1,0 +1,4 @@
+{
+  "parts": { "world": "patch" },
+  "summary": "Keep an entry just saved in the world register when an older answer arrives late or a request fails once"
+}

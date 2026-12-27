@@ -11,7 +11,8 @@ import type { Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { appendEvents, encounterErrorText, encounterErrorTone, holdsDmKey, movesCourse, readsCourse, readsWhole, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { encounterErrorText, encounterErrorTone, holdsDmKey, readsAll, readsCourse, readsWhole, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
+import { appendEvents, movesCourse } from '../../lib/encounters/sending';
 import { playerView } from '../../lib/encounters/conceal';
 import type { AttackOption, CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import type { BodyOf } from '../../lib/encounters/escape';
@@ -194,8 +195,11 @@ export function useFightState(props: EncounterRunProps) {
   /** What someone brings to a pursuit: the sheet of a character, the stat block of a creature */
   const bodyOf: BodyOf = (item) => (item.characterId ? props.pcChase.get(item.characterId) : item.chase);
 
-  /** False while a key of the fight is missing here: nothing happens by itself then */
-  const whole = readsWhole(loaded);
+  /**
+   * False while a key of the fight is missing here: nothing happens by itself then. Players see and play a fight
+   * they read from copies; what a DM role's browser does by itself reaches NPCs and rewards, so it needs the keys
+   */
+  const whole = isDm ? readsWhole(loaded) : readsAll(loaded);
   /** This browser can read and seal what only DM roles see */
   const hasDmKey = holdsDmKey(keys);
 

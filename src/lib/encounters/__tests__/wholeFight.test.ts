@@ -27,7 +27,9 @@ vi.mock('../../campaignContent/client', async (original) => ({
   },
 }));
 
-import { finishEncounter, loadPausedEncounter, loadRunningEncounter, movesCourse, readsCourse, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../client';
+import { loadRunningEncounter, readsCourse, readsWhole, type LoadedEncounter, type PausedFight, type UnbookedFight } from '../client';
+import { loadPausedEncounter } from '../pastFights';
+import { finishEncounter, movesCourse } from '../sending';
 import { fightsToBook } from '../fightsToBook';
 import { storeReport } from '../reports';
 import { endTurn, secretRoll } from '../complications';
@@ -43,6 +45,8 @@ const at = '2026-12-01T19:00:00Z';
 const server = { damaged: false, dmIds: [] as string[], posts: [] as string[] };
 
 async function respond(input: string, init?: RequestInit): Promise<Response> {
+  // Nobody has made copies (eventCopies.test.ts)
+  if (input.includes('/encounter-copies')) return Response.json({ success: true, latest: null, copies: [] });
   if (init?.method === 'POST') {
     server.posts.push((JSON.parse(String(init.body)) as { action: string }).action);
     return Response.json({ success: true, seq: 4 });
@@ -108,10 +112,13 @@ describe('whether a browser reads the whole fight', () => {
     const paused = { id: FIGHT, startedAt: at, pausedAt: at };
     const part = await loadPausedEncounter(CAMPAIGN, paused, identity);
     expect(readsWhole(part)).toBe(false);
-    // Asked for again only with other keys
-    expect(await loadPausedEncounter(CAMPAIGN, paused, identity)).toBe(part);
+    // Copies may arrive for what is locked, so it is asked for again
+    expect(await loadPausedEncounter(CAMPAIGN, paused, identity)).not.toBe(part);
     held.dm = true;
-    expect(readsWhole(await loadPausedEncounter(CAMPAIGN, paused, identity))).toBe(true);
+    const whole = await loadPausedEncounter(CAMPAIGN, paused, identity);
+    expect(readsWhole(whole)).toBe(true);
+    // Nothing more to come
+    expect(await loadPausedEncounter(CAMPAIGN, paused, identity)).toBe(whole);
   });
 });
 
@@ -119,7 +126,7 @@ describe('what waits for the key', () => {
   const fight = (locked: number, id?: string): LoadedEncounter => ({ encounter: id ? { id, startedAt: at, startedBy: null } : null, ended: null, loot: null, paused: [], unbooked: [], events: [], authority: { dmIds: new Set(), owners: new Map() }, unreadable: locked, locked, lockedPublic: locked });
   const paused = (id: string, day: number, locked = 0): PausedFight => ({ id, startedAt: at, pausedAt: `2026-12-0${day}T20:00:00Z`, loaded: fight(locked) });
   const unbooked = (id: string, day: number, locked = 0): UnbookedFight => ({ id, characterId: 'x', startedAt: at, endedAt: `2026-12-0${day}T20:00:00Z`, lastSeq: 3, loaded: fight(locked) });
-  const ids = (input: Parameters<typeof fightsToBook>[0]) => fightsToBook(input).map((item) => item.id);
+  const ids = (input: Parameters<typeof fightsToBook>[1]) => fightsToBook('c1', input).map((item) => item.id);
 
   it('books in the order the fights stopped, the running one last', () => {
     expect(ids({ loaded: fight(0, 'running'), paused: [paused('p3', 3), paused('p1', 1)], unbooked: [unbooked('u2', 2)] })).toEqual(['p1', 'u2', 'p3', 'running']);

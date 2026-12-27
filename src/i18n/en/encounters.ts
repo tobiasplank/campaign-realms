@@ -222,7 +222,7 @@ export const texts = {
       skippedUntracked: "Will be left out: it is from before the update. Delete it on its own.",
       left: "Left out: {titles}",
       deletedCount: { one: "1 fight deleted.", many: "{count} fights deleted." },
-      handover: { open: "Hand over values", mark: "Values still open", title: "Hand over the values after “{title}”", hint: "Usually the player's device does this. You can hand the values over yourself as well.", waiting: "Not all values are handed over yet", waitingHint: "At least one character hasn't taken over hit points and conditions of this fight. If that stays open, it starts the next fight with the old values." },
+      handover: { open: "Hand over values", title: "Hand over the values after “{title}”", hint: "Usually the player's device does this. You can hand the values over yourself as well.", startHint: "The sheet has changed since. Hand the values over only if they are still right.", start: "Start the fight" },
       waitingMark: "Somebody hasn't taken over the result yet",
     },
     pill: {
@@ -703,7 +703,22 @@ export const texts = {
       hiddenRollsHint: "DM roles may roll in secret in this fight; players see that this is on.",
       partly: {
         head: "Already running",
+        preparing: "This fight is being prepared for you",
+        soon: "This happens by itself as soon as a Dungeon Master is online. Until then the Dungeon Master runs your character.",
         title: "You see only part of this fight",
+        differs: {
+          named: "New members see only part of the fight “{title}”. The device of {name} stored something else for them than what really happened. Nothing changes for anyone else.",
+          unnamed: "New members see only part of a fight. The device of {name} stored something else for them than what really happened. Nothing changes for anyone else.",
+          namedGone: "New members see only part of the fight “{title}”. What is stored for them is not what really happened. Nothing changes for anyone else.",
+          unnamedGone: "New members see only part of a fight. What is stored for them is not what really happened. Nothing changes for anyone else.",
+        },
+        differsFull: {
+          named: "New members see the fight “{title}” wrongly. The device of {name} stored something else for them than what really happened. The campaign has too little storage left to correct it.",
+          unnamed: "New members see a fight wrongly. The device of {name} stored something else for them than what really happened. The campaign has too little storage left to correct it.",
+          namedGone: "New members see the fight “{title}” wrongly. What is stored for them is not what really happened. The campaign has too little storage left to correct it.",
+          unnamedGone: "New members see a fight wrongly. What is stored for them is not what really happened. The campaign has too little storage left to correct it.",
+        },
+        understood: "Got it",
         watching: "It began before your device could read all of it. From the next fight on you see everything again.",
         text: "It began before your device could read all of it. That is why the buttons for your turn are locked here: the Dungeon Master runs your character, ends your turn and hands you its values afterwards. From the next fight on everything works as usual.",
       },

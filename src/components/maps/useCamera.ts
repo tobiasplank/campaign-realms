@@ -8,8 +8,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Point } from '../../lib/maps/grid';
-import type { MapSize, MapView } from '../../lib/maps/tiles';
-import { between, covered, fitView, holdView, panBy, pinch, resized, reveal, startView, toMap, zoomAt, ZOOM_STEP } from '../../lib/maps/view/camera';
+import type { MapView } from '../../lib/maps/tiles';
+import { between, covered, fitView, follow, holdView, panBy, pinch, resized, reveal, startView, toMap, zoomAt, ZOOM_STEP, type CameraSize } from '../../lib/maps/view/camera';
 import { reducedMotion } from '../../lib/ui/motion';
 
 const GLIDE_MS = 260;
@@ -32,8 +32,10 @@ export interface MapControls {
   zoomIn: () => void;
   zoomOut: () => void;
   fit: () => void;
-  /** Brings a point of the map into view, with room for what stands beside it */
-  show: (point: Point, room?: Partial<Room>) => void;
+  /** Brings a point of the map into view, with room for what stands beside it, and never smaller than `least` */
+  show: (point: Point, room?: Partial<Room>, least?: number) => void;
+  /** Laid out anew (the numbers in `size` changed): what stood at `from` now stands at `to` and stays on its place of the screen */
+  follow: (from: Point, to: Point) => void;
   /** A window covers this many pixels at the bottom; 0 when it is gone */
   cover: (below: number) => void;
   /** The point of the map under a point of the window; without one the middle of the view. Null beside the map. */
@@ -81,9 +83,10 @@ export interface MapTool {
 /** What the camera moves over */
 export interface CameraField {
   /** The camera starts anew with another one */
-  id: string | MapSize;
-  size: MapSize;
-  /** Where it starts: when a map with fog grows to the left, what is seen stays on its spot */
+  id: string | CameraSize;
+  /** May be one object whose numbers change (the family tree); `follow` then says so */
+  size: CameraSize;
+  /** Where its corner lies: when a map with fog grows to the left, what is seen stays on its spot */
   start?: Point;
   /** Between fog the whole of it is shown first: it is mostly small, and its edge says where it ends */
   fog?: object | null;
@@ -100,13 +103,14 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
   inFog.current = Boolean(field.fog);
   /** Runs with the field as it was before */
   const grown = useRef<((before: CameraField) => void) | null>(null);
-  const { id, size: { width, height }, start: { x: startX, y: startY } = NO_START } = field;
+  const { id, size: area, start: { x: startX, y: startY } = NO_START } = field;
 
   useEffect(() => {
     const before = now.current;
-    now.current = { id, size: { width, height }, start: { x: startX, y: startY } };
+    // The size as it came: it may bring limits of its own for the scale
+    now.current = { id, size: area, start: { x: startX, y: startY } };
     if (before.id === id) grown.current?.(before);
-  }, [id, width, height, startX, startY]);
+  }, [id, area, startX, startY]);
 
   useEffect(() => {
     const box = root.current;
@@ -158,8 +162,8 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     grown.current = ({ size: before, start = NO_START }) => {
       const next = now.current;
       const [dx, dy] = [start.x - (next.start?.x ?? 0), start.y - (next.start?.y ?? 0)];
-      if (dx === 0 && dy === 0 && before.width === next.size.width && before.height === next.size.height) return;
       size = next.size;
+      if (dx === 0 && dy === 0 && before.width === size.width && before.height === size.height) return;
       if (inFog.current && !touched && performance.now() - opened < ARRIVES_MS) return change(() => fitView(size, screen()), false);
       // From the target of a glide, whose start counts from the old corner
       change((view) => holdView(size, { ...view, x: view.x + dx, y: view.y + dy }), false);
@@ -320,7 +324,8 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       zoomIn: () => zoom(ZOOM_STEP),
       zoomOut: () => zoom(1 / ZOOM_STEP),
       fit: () => move.current?.((view) => fitView(now.current.size, view), true),
-      show: (point, room) => move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }), true),
+      show: (point, room, least) => move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }, least), true),
+      follow: (from, to) => move.current?.((view) => follow(now.current.size, view, from, to), false),
       cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
       pointAt: (at) => find.current(at),
     };
