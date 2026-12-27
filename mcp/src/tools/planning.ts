@@ -7,17 +7,26 @@
  */
 import type { Tool, ToolResult } from '../protocol';
 import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, InputError, only, optionalId, text } from '../input';
+import { ContentRequestError } from '../../../src/lib/campaignContent/client';
 import { nextAiStage, type AiStage } from '../../../src/lib/campaignContent/aiMark';
 import type { PlainObject } from '../../../src/lib/validate';
 import type { OpenCampaign } from '../session';
 import { isPlanDate, parsePlanEntry, parsePlanFolder, PLAN_ENTRY_TYPES, PLAN_LIMITS, type PlanEntryPayload, type PlanFolderPayload } from '../../../src/lib/planning/entry';
-import { ensureHeadingIds, PLAN_DOC_LIMITS } from '../../../src/lib/planning/doc';
-import { loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanFolder } from '../../../src/lib/planning/store';
+import { textOf } from '../../../src/lib/planning/liveSave';
+import { ensureHeadingIds, PLAN_DOC_LIMITS, type PlanDoc } from '../../../src/lib/planning/doc';
+import { loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanEntry, type OpenPlanFolder } from '../../../src/lib/planning/store';
 import { appendMarkdown, docToMarkdown, markdownToDoc } from '../../../src/lib/textImport/markdown';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
-import { appendWhileLive, LiveBusyError, LiveUnavailableError } from '../planLive';
+import { appendWhileLive, LiveBusyError, LiveUnavailableError, LiveUnsavedError } from '../planLive';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
+
+/** How often the text holds these blocks, one after another */
+export function countBlocks(doc: PlanDoc, blocks: PlanDoc['content']): number {
+  const have = doc.content.map(textOf);
+  const want = blocks.map(textOf);
+  return have.filter((_, start) => want.every((block, offset) => have[start + offset] === block)).length;
+}
 
 /** Next sort value after the existing ones */
 export const nextSort = (sorts: readonly number[]): number => (sorts.length ? Math.max(...sorts) + 1 : 0);
@@ -192,14 +201,28 @@ export function planningTools({ session }: ToolContext): Tool[] {
           const added = markdownToDoc(markdown).content.length;
           const dm = open.keys.keys.dm;
           if (!dm) return fail('The DM key of this campaign is not available on this device.');
+          const blocks = payload.doc.content.slice(payload.doc.content.length - added);
           const live = await appendWhileLive({
             campaignId: open.summary.id,
             entryId: entry.id,
             dm,
+            revision: entry.handle.revision,
             stored: entry.payload.doc,
-            blocks: payload.doc.content.slice(payload.doc.content.length - added),
-            store: async () => {
-              await savePlanEntry(open.summary.id, payload, entry, open.keys, open.identity);
+            blocks,
+            store: async (shared) => {
+              const save = async (next: PlanEntryPayload, previous: OpenPlanEntry) => (await savePlanEntry(open.summary.id, next, previous, open.keys, open.identity)).handle.revision;
+              try {
+                return await save(payload, entry);
+              } catch (err) {
+                if (!shared || !(err instanceof ContentRequestError) || err.status !== 409) throw err;
+                // Somebody stored in between, perhaps an editor that had the addition already
+                const fresh = (await loadPlanning(open.summary.id, open.keys, open.identity)).entries.find((item) => item.id === id);
+                if (!fresh) throw err;
+                if (countBlocks(fresh.payload.doc, blocks) > countBlocks(entry.payload.doc, blocks)) return fresh.handle.revision;
+                const again = parsePlanEntry({ ...fresh.payload, doc: { ...fresh.payload.doc, content: [...fresh.payload.doc.content, ...blocks] }, ai: nextAiStage(fresh.payload, stage) });
+                if (!again) throw err;
+                return save(again, fresh);
+              }
             },
           });
           return {
@@ -207,6 +230,7 @@ export function planningTools({ session }: ToolContext): Tool[] {
           };
         } catch (err) {
           if (err instanceof LiveBusyError) return fail('This entry is open in a browser right now and its text could not be shared. Nothing was saved; ask the user to save or close the entry there, then try again.');
+          if (err instanceof LiveUnsavedError) return fail('The addition is already in the browser that has this entry open, but it could not be stored. Do not repeat it; ask the user to save the entry there.');
           if (err instanceof LiveUnavailableError) return fail('Could not check whether this entry is open in a browser, so nothing was saved (an open editor could save over the addition). Try again in a moment.');
           return fail(explain(err));
         }

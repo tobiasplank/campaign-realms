@@ -147,7 +147,7 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
       .sort((a, b) => localize(a.name, lang).localeCompare(localize(b.name, lang), lang));
   }, [index, kind, query, onlyChanged, lang]);
 
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (failed && !index) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!index) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
   if (selected) {
@@ -355,7 +355,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
   }, [loaded, baseline, snapshot]);
   const dirty = Boolean(baseline) && (snapshot !== baseline || draftDirty);
 
-  if (failed) return <Alert tone="danger">{t.errors.loadFailed}</Alert>;
+  if (failed && !loaded) return <Alert tone="danger">{t.errors.loadFailed}</Alert>;
   if (!loaded) return <p className="text-sm text-fg-muted">{t.loading}</p>;
   const { original } = loaded;
   const displayName = names[language] || localize(original.name, lang);
