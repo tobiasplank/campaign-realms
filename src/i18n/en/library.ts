@@ -214,6 +214,7 @@ export const texts = {
     errors: {
       encounterRunning: "An encounter is already running in this campaign.",
       encounterPaused: "The fight is paused. Nothing changes until the Dungeon Master resumes it.",
+      encounterCharacterGone: "Someone you chose is no longer a player character of this campaign. Reload the page.",
       encounterNotRunning: "This fight is not running any more. Reload the page.",
       encounterNotPaused: "This fight is not paused any more. Reload the page.",
       encounterPausedLimit: "Ten fights are already paused in this campaign. End one of them first.",

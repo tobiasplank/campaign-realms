@@ -42,6 +42,9 @@
  *                                                  `deleted: false` while confirmations are missing
  */
 import type { APIRoute } from 'astro';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Locale } from '../../../../i18n';
+import type { Database } from '../../../../types/database.types';
 import { json, readJsonObject, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../lib/http';
 import { logApiError } from '../../../../lib/api/errors';
 import { base64ByteLength, base64ToBytea } from '../../../../lib/characters/wire';
@@ -271,6 +274,15 @@ export const GET: APIRoute = async (context) => {
   });
 };
 
+/** An outdated page may still name someone who left or became an NPC: nobody would take over their result */
+async function notPlayed(supabase: SupabaseClient<Database>, campaignId: string, characterIds: readonly string[], locale: Locale): Promise<Response | null> {
+  const ids = [...new Set(characterIds)];
+  if (ids.length === 0) return null;
+  const { data, error } = await supabase.from('characters').select('id').eq('campaign_id', campaignId).eq('kind', 'pc').in('id', ids);
+  if (error) return contentWriteError(error, locale);
+  return data.length === ids.length ? null : contentError('encounterCharacterGone', 409, locale);
+}
+
 export const POST: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
@@ -280,6 +292,8 @@ export const POST: APIRoute = async (context) => {
 
   if (body.action === 'start') {
     if (!isCharacterList(body.characterIds)) return contentError('invalidRequest', 400, locale);
+    const gone = await notPlayed(supabase, campaignId, body.characterIds, locale);
+    if (gone) return gone;
     const { data, error } = await supabase.rpc('start_encounter', { p_campaign_id: campaignId, p_character_ids: body.characterIds });
     if (error) return contentWriteError(error, locale);
     return json({ success: true, id: data });
@@ -335,6 +349,8 @@ export const POST: APIRoute = async (context) => {
 
   if (body.action === 'register') {
     if (!isCharacterList(body.characterIds)) return contentError('invalidRequest', 400, locale);
+    const gone = await notPlayed(supabase, campaignId, body.characterIds, locale);
+    if (gone) return gone;
     const { error } = await supabase.rpc('register_encounter_characters', { p_encounter_id: encounterId, p_character_ids: body.characterIds });
     if (error) return contentWriteError(error, locale);
     return json({ success: true });

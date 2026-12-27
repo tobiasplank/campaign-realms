@@ -216,6 +216,7 @@ export const texts: typeof english = {
     errors: {
       encounterRunning: "In dieser Kampagne läuft schon ein Encounter.",
       encounterPaused: "Der Kampf ist pausiert. Es ändert sich nichts, bis der DM ihn fortsetzt.",
+      encounterCharacterGone: "Jemand aus der Auswahl ist kein Spielercharakter dieser Kampagne mehr. Lade die Seite neu.",
       encounterNotRunning: "Dieser Kampf läuft nicht mehr. Lade die Seite neu.",
       encounterNotPaused: "Dieser Kampf ist nicht mehr pausiert. Lade die Seite neu.",
       encounterPausedLimit: "In dieser Kampagne sind schon zehn Kämpfe pausiert. Beende zuerst einen davon.",
