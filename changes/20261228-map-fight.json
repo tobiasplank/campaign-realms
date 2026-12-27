@@ -3,5 +3,5 @@
     "maps": "minor",
     "design-system": "patch"
   },
-  "summary": "Show the running fight on the figures of a map: hit points, whose turn it is, conditions and hidden opponents as unknown"
+  "summary": "Show the running fight on the figures of a map: hit points, whose turn it is, conditions and hidden opponents as unknown; put a fight on a map and take opponents off it afterwards"
 }

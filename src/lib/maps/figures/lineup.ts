@@ -98,3 +98,9 @@ export const insteadOfNpcs = (encounter: string, { asNpc }: Lineup, mark: () => 
     return { id: mark(), of, size, spot: mark(), x, y, ...(hidden ? { kept: true as const } : {}) };
   }),
 });
+
+/** Figures of the opponents of a fight, for clearing a map after it. Allies and neutral ones stay, characters anyway. */
+export function foesOn(encounter: string, { combatants }: Pick<EncounterState, 'combatants'>, figures: readonly Figure[]): string[] {
+  const staying = new Set(combatants.filter(({ camp }) => camp !== 'foe').map(({ pid }) => pid));
+  return figures.flatMap(({ id, of }) => (of.kind === 'fighter' && of.encounter === encounter && !staying.has(of.pid) ? [id] : []));
+}

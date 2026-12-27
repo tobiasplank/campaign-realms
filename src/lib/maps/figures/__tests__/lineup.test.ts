@@ -5,7 +5,7 @@ import { deriveState } from '../../../encounters/state';
 import type { HandoffStorage } from '../../../ui/handoff';
 import { changed, undoing } from '../changes';
 import type { Figure, FigureOf } from '../figure';
-import { handFight, insteadOfNpcs, lineupOn, nextToPlace, takeFight } from '../lineup';
+import { foesOn, handFight, insteadOfNpcs, lineupOn, nextToPlace, takeFight } from '../lineup';
 
 const FIGHT = '01a24f67-bae7-77a8-bb61-c224b3b185a1';
 const MAP = '01a24f67-bae7-77a8-bb61-c224b3b185a2';
@@ -83,6 +83,12 @@ describe('putting a fight on a map', () => {
     expect(lineupOn(FIGHT, state(), after).asNpc).toEqual([]);
     const back = steps.flatMap((step) => undoing(before, step, mark)).reduce(changed, after);
     expect(back.map(({ of, x }) => [of.kind, x]).sort()).toEqual([['npc', 10], ['npc', 300]]);
+  });
+
+  it('finds the opponents to take off, also those nobody knows any more', () => {
+    const of = (encounter: string, pid: string) => figure({ kind: 'fighter', encounter, pid });
+    const [g1, wolf, gone, other] = [of(FIGHT, 'g1'), of(FIGHT, 'wolf'), of(FIGHT, 'gone'), of(MAP, 'g1')];
+    expect(foesOn(FIGHT, state(), [figure({ kind: 'character', id: BRAM }), g1, wolf, gone, other])).toEqual([g1.id, gone.id]);
   });
 
   it('hands the fight to one map once, and nothing else', () => {

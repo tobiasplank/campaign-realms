@@ -83,6 +83,13 @@ export const texts: typeof english = {
       dead: "Tot",
       concentrating: "Konzentriert sich",
     },
+    takeOff: {
+      one: "Gegner von der Karte nehmen",
+      several: "Gegner von den Karten nehmen",
+      doneOne: "1 Gegner steht nicht mehr auf der Karte.",
+      doneMany: "{count} Gegner stehen nicht mehr auf der Karte.",
+      failed: "Die Gegner konnten nicht von der Karte genommen werden. Versuche es noch einmal.",
+    },
     lineup: {
       button: "Auf eine Karte stellen",
       title: "Kampf auf eine Karte stellen",

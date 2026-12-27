@@ -81,6 +81,13 @@ export const texts = {
       dead: "Dead",
       concentrating: "Concentrating",
     },
+    takeOff: {
+      one: "Take opponents off the map",
+      several: "Take opponents off the maps",
+      doneOne: "1 opponent is off the map.",
+      doneMany: "{count} opponents are off the map.",
+      failed: "The opponents could not be taken off the map. Try again.",
+    },
     lineup: {
       button: "Put on a map",
       title: "Put the fight on a map",

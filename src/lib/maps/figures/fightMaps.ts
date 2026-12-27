@@ -15,9 +15,22 @@ export interface FightMap {
 }
 
 export async function loadFightMaps(access: FogAccess): Promise<FightMap[]> {
-  const [{ maps }, boards] = await Promise.all([loadMaps(access.campaignId, access.keys, access.identity), fetchBoardList(access.campaignId)]);
-  const used = new Set(boards.map(({ map }) => map));
-  return Promise.all(
+  const [{ maps }, used] = await Promise.all([loadMaps(access.campaignId, access.keys, access.identity), mapsWithFigures(access.campaignId)]);
+  return readAll(access, maps, used);
+}
+
+/** Only maps with figures; none is opened when there are none */
+export async function loadUsedMaps(access: FogAccess): Promise<FightMap[]> {
+  const used = await mapsWithFigures(access.campaignId);
+  if (used.size === 0) return [];
+  const { maps } = await loadMaps(access.campaignId, access.keys, access.identity);
+  return readAll(access, maps.filter(({ id }) => used.has(id)), used);
+}
+
+const mapsWithFigures = async (campaignId: string): Promise<ReadonlySet<string>> => new Set((await fetchBoardList(campaignId)).map(({ map }) => map));
+
+const readAll = (access: FogAccess, maps: readonly OpenMap[], used: ReadonlySet<string>): Promise<FightMap[]> =>
+  Promise.all(
     maps.map(async (open): Promise<FightMap> => {
       if (!used.has(open.id)) return { open, figures: [] };
       try {
@@ -28,4 +41,3 @@ export async function loadFightMaps(access: FogAccess): Promise<FightMap[]> {
       }
     }),
   );
-}
