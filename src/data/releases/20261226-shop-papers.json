@@ -25,8 +25,8 @@
     }
   ],
   "details": {
-    "en": "After the purchase, the paper lies with your documents.\n\nOf a sealed paper you see only the outside.\n\nAs a DM you choose the price and the seal of a paper right beside it when you edit the shop.",
-    "de": "Nach dem Kauf liegt das Papier bei deinen Dokumenten.\n\nVon einem versiegelten Papier siehst du nur die Außenseite.\n\nPreis und Siegel eines Papiers wählst du als DM beim Bearbeiten des Ladens gleich neben dem Papier."
+    "en": "As soon as the purchase is booked, the paper lies with your documents.\n\nOf a sealed paper you see only the outside.\n\nAs a DM you choose the price and the seal of a paper right beside it when you edit the shop.",
+    "de": "Sobald der Kauf gebucht ist, liegt das Papier bei deinen Dokumenten.\n\nVon einem versiegelten Papier siehst du nur die Außenseite.\n\nPreis und Siegel eines Papiers wählst du als DM beim Bearbeiten des Ladens gleich neben dem Papier."
   },
   "image": {
     "en": "/releases/20261226-shop-papers/shop-en.webp",

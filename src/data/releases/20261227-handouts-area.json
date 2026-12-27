@@ -25,8 +25,8 @@
     }
   ],
   "details": {
-    "en": "Whoever is on another page right now gets a hint and gets there with “Look”.\n\n“Second screen” opens the picture without buttons, for example for a television.",
-    "de": "Wer gerade auf einer anderen Seite ist, bekommt einen Hinweis und kommt mit „Ansehen“ dorthin.\n\n„Zweiter Bildschirm“ öffnet das Bild ohne Knöpfe, zum Beispiel für einen Fernseher."
+    "en": "Whoever is on another page right now gets a hint and gets there with “Look”.\n\n“Second screen” opens the picture without buttons, for example for a television.\n\nWithout a running session, the pictures leave “Shown today” after 12 hours.",
+    "de": "Wer gerade auf einer anderen Seite ist, bekommt einen Hinweis und kommt mit „Ansehen“ dorthin.\n\n„Zweiter Bildschirm“ öffnet das Bild ohne Knöpfe, zum Beispiel für einen Fernseher.\n\nOhne laufende Session verschwinden die Bilder nach 12 Stunden aus „Heute gezeigt“."
   },
   "image": {
     "en": "/releases/20261227-handouts-area/table-en.webp",
