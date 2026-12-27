@@ -1,0 +1,43 @@
+---
+/**
+ * BackLink of server-rendered pages: the same small "Back to <page>" link as
+ * BackLink.tsx, at the top left of a page. The server renders the fallback,
+ * a small script puts in the page the visitor came from
+ * (src/lib/ui/backTarget.ts), so no island is needed for it.
+ */
+import Icon from './Icon.astro';
+import { formatMessage } from '../../lib/ui/format';
+
+interface Props {
+  /** Used when the origin is unknown (opened directly, from a bookmark) */
+  fallback?: string;
+  /** Name of the fallback page when it wasn't visited in this tab yet */
+  fallbackName?: string;
+}
+
+const { t } = Astro.locals;
+const { fallback = '/dashboard', fallbackName = fallback === '/dashboard' ? t('dashboard.title') : undefined } = Astro.props;
+const back = t('ui.back');
+const backTo = t('ui.backTo');
+---
+
+<div>
+  <a href={fallback} data-back-link data-name={fallbackName} data-back={back} data-back-to={backTo} class="inline-flex max-w-full items-center gap-1.5 min-h-6 text-xs text-fg-muted hover:text-fg">
+    <Icon name="arrow-left" />
+    <span class="truncate">{fallbackName ? formatMessage(backTo, { page: fallbackName }) : back}</span>
+  </a>
+</div>
+
+<script>
+  import { resolveBackTarget } from '../../lib/ui/backTarget';
+  import { formatMessage } from '../../lib/ui/format';
+
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('a[data-back-link]')) {
+    const fallback = link.getAttribute('href') ?? '/dashboard';
+    const { href, name: visited } = resolveBackTarget(fallback);
+    const name = visited ?? (href === fallback ? link.dataset.name : undefined);
+    link.setAttribute('href', href);
+    const text = link.querySelector('span');
+    if (text) text.textContent = name ? formatMessage(link.dataset.backTo ?? '', { page: name }) : (link.dataset.back ?? '');
+  }
+</script>

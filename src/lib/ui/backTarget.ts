@@ -40,7 +40,7 @@ export function rememberPageName(): void {
 
 function storedPageName(path: string): string | null {
   try {
-    return sessionStorage.getItem(`${NAME_PREFIX}${new URL(path, window.location.origin).pathname}`);
+    return sessionStorage.getItem(`${NAME_PREFIX}${pathOf(path)}`);
   } catch {
     return null;
   }
@@ -67,6 +67,17 @@ export function backPathFromReferrer(referrer: string, origin: string, currentPa
   return allowed ? path : null;
 }
 
+const pathOf = (path: string): string => new URL(path, window.location.origin).pathname;
+
+/**
+ * Whether the page the visitor just left has a back link that leads here:
+ * they came back, so this page keeps the origin it had. Otherwise two pages
+ * would send the visitor to and fro.
+ */
+function leadsBackHere(targetOfReferrer: string | null, currentPath: string): boolean {
+  return targetOfReferrer !== null && targetOfReferrer.split(/[?#]/)[0] === currentPath;
+}
+
 export interface BackTarget {
   href: string;
   /** Name of the target page, null when unknown */
@@ -80,10 +91,10 @@ export function resolveBackTarget(fallback: string): BackTarget {
   const fromReferrer = backPathFromReferrer(document.referrer, window.location.origin, window.location.pathname);
   let href = fromReferrer ?? fallback;
   try {
-    if (fromReferrer) sessionStorage.setItem(key, fromReferrer);
+    if (fromReferrer && !leadsBackHere(sessionStorage.getItem(`${STORAGE_PREFIX}${pathOf(fromReferrer)}`), window.location.pathname)) sessionStorage.setItem(key, fromReferrer);
     else {
       const stored = sessionStorage.getItem(key);
-      if (stored) href = safeRedirectPath(stored, fallback);
+      href = stored ? safeRedirectPath(stored, fallback) : fallback;
     }
   } catch {
     // sessionStorage can be blocked (privacy settings)

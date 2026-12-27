@@ -39,7 +39,6 @@ const FIGHT_PARAM = 'fight';
 interface FightHistoryProps extends FightManagerInput {
   history: History | null;
   failed: boolean;
-  listHref: string;
   /** The reader's own characters, by id; none for DM roles, who read names */
   own: ReadonlySet<string>;
 }
@@ -50,7 +49,7 @@ function fightFromUrl(): string | null {
   return value && /^[0-9a-f-]{36}$/.test(value) ? value : null;
 }
 
-export default function FightHistory({ history, failed, listHref, own, ...manager }: FightHistoryProps) {
+export default function FightHistory({ history, failed, own, ...manager }: FightHistoryProps) {
   const { dictionary, lang, portraits } = manager;
   const t = dictionary.encounters.history;
   const m = dictionary.encounters.manage;
@@ -159,17 +158,13 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <a href={listHref} className="inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
-          <Icon name="arrow-left" />
-          {dictionary.encounters.stage.toList}
-        </a>
-        {manager.isDm && history.fights.length > 1 && !selected && (
+      {manager.isDm && history.fights.length > 1 && !selected && (
+        <div className="flex justify-end">
           <Button size="sm" variant="secondary" icon="list-checks" onClick={() => setSelected(new Set())}>
             {m.select}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       {selected && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line-accent bg-surface px-4 py-2">
           <strong className="text-sm text-fg" aria-live="polite">

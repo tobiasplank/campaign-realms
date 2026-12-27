@@ -18,7 +18,6 @@ export const texts = {
     areas: { account: "Account", design: "Design", assistant: "Assistant", app: "Application" },
     page: {
       title: "Versions",
-      back: "Back to the dashboard",
       current: "You are using {version}.",
       area: "Area",
       allAreas: "All areas",

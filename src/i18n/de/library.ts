@@ -250,7 +250,6 @@ export const texts: typeof english = {
     pageTitle: "Katalog",
     heading: "Mein Katalog",
     intro: "Alles, was du in deinen Kampagnen erstellt hast, nach Herkunft gruppiert: derselbe Inhalt in mehreren Kampagnen, deine Varianten von SRD-Einträgen und worin sie sich unterscheiden. Inhalte, die deine DMs für deine Charaktere freigeschaltet haben, stehen schreibgeschützt dabei. Der Katalog ist Ende-zu-Ende-verschlüsselt.",
-    back: "Zurück zum Dashboard",
     loading: "Dein Katalog wird geöffnet...",
     syncing: "Deine Kampagnen werden auf Änderungen geprüft...",
     loadFailed: "Der Katalog konnte nicht geladen werden.",
