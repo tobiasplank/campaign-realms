@@ -120,8 +120,11 @@ async function attempt<T>(state: WikiTry, live: OpenWikiItem | null, rows: (item
   } catch (err) {
     if (err instanceof WikiChangedError) throw err;
     state.ask = true;
-    if (!(err instanceof ContentRequestError) || err.status !== 409) throw err;
-    return store(await load());
+    if (!(err instanceof ContentRequestError) || ![403, 404, 409].includes(err.status)) throw err;
+    const latest = await load();
+    // Players may write no more when the entry is gone; that answer says only that they may not
+    if (err.status !== 409 && latest) throw err;
+    return store(latest);
   }
 }
 

@@ -285,6 +285,21 @@ describe('players with write rights', () => {
     expect(text()).toContain('Mine.');
   });
 
+  it('hear that the entry is gone at the first try, but not when only their rights are', async () => {
+    const refused = new (await import('../../campaignContent/client')).ContentRequestError(403, '');
+    await form(null).save(doc('First.'));
+    const { save } = await edit();
+    h.fail = [{ at: 0, stored: false, error: refused }];
+    await expect(save('Mine.')).rejects.toBe(refused);
+    rows.clear();
+    await expect(save('Mine.')).rejects.toMatchObject({ latest: null, replaceable: false });
+    await form(null).save(doc('First.'));
+    const again = await edit();
+    // Deleted just before this save arrives, which the server answers like missing rights
+    h.fail = [{ at: 0, stored: false, get error() { rows.clear(); return refused; } }];
+    await expect(again.save('Mine.')).rejects.toMatchObject({ latest: null, replaceable: false });
+  });
+
   it('are asked when the text changed, but not about their own lost answer', async () => {
     await form(null).save(doc('First.'));
     const { save } = await edit();
