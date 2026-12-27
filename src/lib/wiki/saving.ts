@@ -13,7 +13,7 @@ import type { Identity } from '../crypto/identity';
 import type { WikiDoc } from './doc';
 import type { WikiPayload } from './entry';
 import { openPieces, showsAll } from './openText';
-import { loadWiki, newProgress, playerRow, rowText, saveWikiEntry, saveWikiText, type OpenWikiItem, type SaveWikiInput, type WikiProgress, type WikiRecipients } from './store';
+import { loadWiki, holdsAll, newProgress, playerRow, rowText, saveWikiEntry, saveWikiText, type OpenWikiItem, type SaveWikiInput, type WikiProgress, type WikiRecipients } from './store';
 
 export interface WikiTry {
   id: string;
@@ -76,11 +76,20 @@ function keepsSecrets(state: WikiTry, input: WikiFormInput, now: OpenWikiItem | 
   const reachNow = reach(now.visibility, now.stored.audience);
   const known = [base && reach(base.visibility, base.stored.audience), reach(input.visibility, input.visibility === 'selected' ? input.payload.audience : undefined)];
   if (reachNow !== 'party' && !known.includes(reachNow)) return false;
+  const ownVersion = (id: string, text: string) => progress.sent.get(id)?.has(text) === true;
+  const passage = new Map(now.fragments.map((fragment) => [fragment.id, fragment]));
+  // Text that left a passage some players read may be kept from them now
+  for (const { id, payload: before } of base?.fragments ?? []) {
+    if (before.audience === 'gm') continue;
+    const after = passage.get(id);
+    if (!ownVersion(id, after ? rowText(after.payload, after.record.visibility) : '') && !(after && holdsAll(before, after.payload))) return false;
+  }
+  for (const id of progress.sent.keys()) if (id !== state.id && !passage.has(id) && !ownVersion(id, '')) return false;
   let changed = false;
   for (const { id, payload, record } of now.fragments) {
     const before = base?.fragments.find((fragment) => fragment.id === id)?.payload;
     const text = rowText(payload, record.visibility);
-    if (progress.sent.get(id)?.has(text) || (before && rowText(before, record.visibility) === text)) continue;
+    if (ownVersion(id, text) || (before && rowText(before, record.visibility) === text)) continue;
     if ((before || progress.sent.has(id)) && (before?.audience !== payload.audience || before.veil !== payload.veil || before.hint !== payload.hint)) return false;
     changed = true;
   }
@@ -124,7 +133,7 @@ const hasSecrets = ({ doc, links, gallery }: WikiPayload): boolean => JSON.strin
 /** DM roles: stores the entry with its secret passages */
 export function saveWikiForm(state: WikiTry, input: WikiFormInput, live: OpenWikiItem | null, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
   // Passages are stored before the entry, so its row can't be the first to say that someone was faster
-  if (state.base && hasSecrets(input.payload)) state.ask = true;
+  if (state.base && (state.base.fragments.length > 0 || hasSecrets(input.payload))) state.ask = true;
   return attempt(state, live, rowsOf, (now) => keepsSecrets(state, input, now), () => storedNow(input.campaignId, state.id, keys, identity), (previous) =>
     saveWikiEntry({ ...input, previous, id: state.id, keep: state.keep, progress: state.progress }, recipients, keys, identity),
   );

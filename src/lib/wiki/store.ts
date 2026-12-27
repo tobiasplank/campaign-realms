@@ -215,13 +215,23 @@ async function showing<T>(progress: WikiProgress, payload: Parameters<typeof ope
   }
 }
 
-/** Whether a passage keeps everything it held, so storing it before the entry loses nothing */
-function gainsOnly(before: WikiFragmentPayload | undefined, now: WikiFragment): boolean {
-  if (!before) return true;
+/** Whether `longer` is `text` with something put in: at one place, or anywhere between its words */
+export function onlyAdded(text: string, longer: string): boolean {
+  let start = 0;
+  while (start < text.length && text[start] === longer[start]) start++;
+  if (longer.length >= text.length && longer.endsWith(text.slice(start))) return true;
+  const words = text.split(/\s+/).filter(Boolean);
+  let at = 0;
+  for (const word of longer.split(/\s+/)) if (at < words.length && word === words[at]) at++;
+  return at === words.length;
+}
+
+/** Whether a passage still holds everything it held before; storing it before the entry then loses nothing */
+export function holdsAll(before: WikiFragmentPayload, now: Pick<WikiFragmentPayload, 'part' | 'content' | 'relations' | 'image'>): boolean {
   if (before.part !== now.part || before.image?.path !== now.image?.path) return false;
   const text = (content: readonly WikiNode[]) => content.map(nodeText).join('\n');
   const relations = new Set(now.relations?.map(canonical));
-  return text(now.content).includes(text(before.content)) && (before.relations ?? []).every((relation) => relations.has(canonical(relation)));
+  return onlyAdded(text(before.content), text(now.content)) && (before.relations ?? []).every((relation) => relations.has(canonical(relation)));
 }
 
 /**
@@ -289,7 +299,10 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
       ...(before && target.stale ? { rekey: true } : {}),
     });
   };
-  const first = new Set(previous ? fragments.filter((fragment) => gainsOnly(existing.get(fragment.id)?.payload, fragment)) : []);
+  const first = new Set(previous ? fragments.filter((fragment) => {
+    const before = existing.get(fragment.id);
+    return !before || holdsAll(before.payload, fragment);
+  }) : []);
   for (const fragment of first) await storePassage(fragment);
 
   const handle = unchanged ? previous.handle : await showing(progress, payload, () => write(entryId, {

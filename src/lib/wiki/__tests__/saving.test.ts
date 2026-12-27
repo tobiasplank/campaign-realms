@@ -59,7 +59,7 @@ vi.mock('../../campaignContent/client', async (original) => {
   };
 });
 
-const { loadWiki } = await import('../store');
+const { loadWiki, onlyAdded } = await import('../store');
 const { replaceOthers, saveWikiForm, saveWikiTextForm, WikiChangedError, wikiTry } = await import('../saving');
 
 const ENTRY = '01a24300-0000-7000-8000-0000000000e1';
@@ -219,6 +219,40 @@ describe('text that changes between open and secret', () => {
     const refused = await refusal(save(mine));
     expect([refused instanceof WikiChangedError, refused?.replaceable]).toEqual([true, false]);
   });
+
+  it('asks when the only passage changed that this form removes', async () => {
+    const mine = await opened(doc('First.', [F1, 'One.']));
+    await form(await stored()).save(doc('First.', [F1, 'One. Two.']));
+    expect(await refusal(mine.save(doc('First.')))).toBeInstanceOf(WikiChangedError);
+    expect(text()).toContain('Two.');
+  });
+
+  it('does not offer it when text left a passage that some players read', async () => {
+    const forParty = (...secrets: [string, string, string][]): WikiDoc => ({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'First.' }, ...secrets.map(([fid, secret, audience]) => ({ type: 'text' as const, text: secret, marks: [{ type: 'secret' as const, attrs: { fid, audience, veil: 'hidden' as const } }] }))] }],
+    });
+    const PARTY = `p:${F3}`;
+    const before = forParty([F1, 'One. Two.', PARTY]);
+    const { save } = await opened(before);
+    await form(await stored()).save(forParty([F1, 'One.', PARTY], [F2, ' Two.', 'gm']));
+    expect((await refusal(save(before)))?.replaceable).toBe(false);
+  });
+
+  it('puts text into the middle of a passage before it leaves the entry', async () => {
+    const hide = await opened(doc('Open. Between. ', [F1, 'One. Two.']));
+    h.writes = [];
+    await hide.save(doc('Open. ', [F1, 'One. Between. Two.']));
+    expect(h.writes).toEqual([F1, ENTRY]);
+  });
+
+  it.each([
+    ['One. Two.', 'One. Between. Two.', true],
+    ['a b c', 'a x b y c', true],
+    ['word', 'wo-r-d', false],
+    ['One. Two.', 'One. Three.', false],
+    ['One. Two.', 'Two. One.', false],
+  ])('tells additions from anything else: %s, %s', (before, after, added) => expect(onlyAdded(before, after)).toBe(added));
 
   it('does not offer it either when the entry itself became secret', async () => {
     const { save } = await opened(doc('First.'));
