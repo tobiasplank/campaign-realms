@@ -158,7 +158,6 @@ export const ICON_MANIFEST = {
   'alert-circle': 'lucide:circle-alert',
   info: 'lucide:info',
   copy: 'lucide:copy',
-  'flip-horizontal': 'lucide:flip-horizontal-2',
   'bring-to-front': 'lucide:bring-to-front',
   'send-to-back': 'lucide:send-to-back',
   download: 'lucide:download',
