@@ -34,7 +34,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import { ATTUNEMENT_MAX, nextDose } from '../../../lib/play/state';
-import type { TakeBack } from './takeBack';
+import { canTakeBack, type TakeBack } from './takeBack';
 import type { ToggleCondition } from '../../../lib/play/conditions';
 import { localDice } from '../../../lib/play/dice';
 import { averageOfDice } from '../../../lib/rules/srd521/monsters';
@@ -361,6 +361,11 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     if (entryId && ledger) await ledger.undo(entryId);
     restore?.();
   };
+  /** Says what was used; with "Undo" where that brings all of it back. `took`: an item left the inventory */
+  const showUsed = (message: string, took: boolean, entryId: string | null, takeBack?: TakeBack, asked = false) => {
+    if (canTakeBack({ booked: took && ledger !== null, entryId, asked })) showUndoToast(message, undoWith(entryId, takeBack));
+    else showToast(message);
+  };
   // The owner takes items away (lost, sold off the books, used up in play): an own entry of kind `use`
   const removeItems = async (card: { line: WornItem | null; key: string; name: string }, count: number) => {
     if (!ledger || count <= 0) return;
@@ -396,7 +401,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         const fresh = opened === undefined ? (roller?.formula('dice', formatMessage(e.dosesRoll, { item: name }), doses)?.total ?? averageOfDice(doses) ?? 1) : 1;
         dose = nextDose(opened, fresh);
       }
-      const id = !dose || dose.usedUp ? await takeOne(line) : null;
+      const took = !dose || dose.usedUp;
+      const id = took ? await takeOne(line) : null;
       const patch: Parameters<NonNullable<typeof equipment>['onLife']>[0] = {};
       const nourish = itemUse(item).nourish;
       if (equipment && nourish) {
@@ -408,13 +414,14 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       if (dose) patch.doses = { ref: line.ref, left: dose.left };
       if (curesOf(item).length > 0) patch.cures = curesOf(item);
       const formula = healingOf(item);
+      const asked = !!formula && !!equipment && roller?.asks === true;
       if (formula && roller && equipment) {
         // Asked of the owner when a DM role uses it: their browser heals after rolling
         const entry = roller.formula('dice', formatMessage(e.healingRoll, { item: name }), formula, { then: 'heal' });
         if (entry) patch.heal = entry.total;
       }
       if (equipment && Object.keys(patch).length > 0) takeBack = equipment.onLife(patch);
-      showUndoToast(dose && !dose.usedUp ? formatMessage(e.usedDose, { item: name, count: dose.left }) : formatMessage(e.usedVerb[verb], { item: name }), undoWith(id, takeBack));
+      showUsed(dose && !dose.usedUp ? formatMessage(e.usedDose, { item: name, count: dose.left }) : formatMessage(e.usedVerb[verb], { item: name }), took, id, takeBack, asked);
     } catch (err) {
       console.error('[inventory] Using an item failed:', err);
       showToast(e.useFailed, 'danger');
@@ -449,7 +456,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     try {
       const id = await takeOne(fuel);
       const takeBack = live.current.equipment?.onChange(refuel(live.current.worn, slot, itemOf));
-      if (lamp) showUndoToast(formatMessage(e.refueled, { item: labels.entry('item', lamp.ref), fuel: labels.entry('item', fuel.ref) }), undoWith(id, takeBack));
+      if (lamp) showUsed(formatMessage(e.refueled, { item: labels.entry('item', lamp.ref), fuel: labels.entry('item', fuel.ref) }), true, id, takeBack);
     } catch (err) {
       console.error('[inventory] Refuelling failed:', err);
       showToast(e.useFailed, 'danger');

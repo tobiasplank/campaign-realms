@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "inventory": "patch" },
+  "summary": "Offer a Dungeon Master no undo that brings nothing back after using up a player's potion, food or lamp oil"
+}
