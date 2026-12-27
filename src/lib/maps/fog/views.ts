@@ -12,7 +12,6 @@ import { sceneOfViews, type MapScene } from '../view/scene';
 import { fetchViews } from './client';
 import { openView } from './seal';
 import type { MapViewPayload, ViewHead } from './view';
-import { FOG_GROUPS_MAX } from './wire';
 
 type SeenHead = Pick<ViewHead, 'first'> & { id: string; keys: readonly string[] };
 
@@ -42,17 +41,15 @@ export interface SeenMap {
 export async function openViews(campaignId: string, heads: readonly SeenHead[]): Promise<{ views: OpenedView[]; locked: number }> {
   const views: OpenedView[] = [];
   let locked = 0;
-  for (let start = 0; start < heads.length; start += FOG_GROUPS_MAX) {
-    const some = new Map(heads.slice(start, start + FOG_GROUPS_MAX).map((head) => [head.id, head]));
-    await Promise.all(
-      (await fetchViews(campaignId, [...some.keys()])).map(async (state) => {
-        const head = some.get(state.id);
-        const payload = head && (await openView(head.keys, campaignId, state.id, state));
-        if (head && payload) views.push({ ...head, version: state.iv, payload });
-        else locked += 1;
-      }),
-    );
-  }
+  const byId = new Map(heads.map((head) => [head.id, head]));
+  await Promise.all(
+    (await fetchViews(campaignId, [...byId.keys()])).map(async (state) => {
+      const head = byId.get(state.id);
+      const payload = head && (await openView(head.keys, campaignId, state.id, state));
+      if (head && payload) views.push({ ...head, version: state.iv, payload });
+      else locked += 1;
+    }),
+  );
   return { views, locked };
 }
 

@@ -23,7 +23,7 @@ import type { FogLook, MapFog, MapPayload } from '../map';
 import type { OpenMap } from '../marksStore';
 import { tileName, type TileAt } from '../tiles';
 import { MapUploadError, sendPatiently, uploadError } from '../upload';
-import { fetchFogGroups, fetchFogs, fetchViewList, fetchViews, FogRequestError, sendFogs, sendLift } from './client';
+import { fetchFogGroups, fetchFogs, fetchFogsOf, fetchViewList, fetchViews, FogRequestError, sendFogs, sendLift } from './client';
 import { filePlan } from './filePlan';
 import type { KeptFog } from './keeper';
 import { tilesNeeded, type LockedTile, type MakeInput } from './make';
@@ -119,10 +119,22 @@ async function loadHeads({ campaignId, keys, identity }: FogAccess): Promise<Map
 
 /** `locked` are groups whose fog this browser can't open: nothing can be changed there */
 export async function loadGroupFogs(access: FogAccess, { id, map }: FoggedMap): Promise<{ fogs: GroupFog[]; locked: string[] }> {
-  const { campaignId } = access;
   // The fogs first: a head without its fog is nothing, a fog without its head can't be stored
-  const rows = await fetchFogs(campaignId, id);
+  const rows = await fetchFogs(access.campaignId, id);
+  return openFogs(access, map, rows, rows.length > 0 ? await loadHeads(access) : new Map());
+}
+
+/** The fogs of several maps by the map's id, with a few requests for all; one broken map doesn't keep the others from being opened */
+export async function loadFogsOf(access: FogAccess, maps: readonly FoggedMap[]): Promise<Map<string, PromiseSettledResult<GroupFog[]>>> {
+  const rows = await fetchFogsOf(access.campaignId, maps.map(({ id }) => id));
   const heads = rows.length > 0 ? await loadHeads(access) : new Map();
+  const opened = await Promise.allSettled(maps.map(async ({ id, map }) => (await openFogs(access, map, rows.filter((row) => row.map === id), heads)).fogs));
+  return new Map(maps.map(({ id }, index) => [id, opened[index]]));
+}
+
+type FogRow = Awaited<ReturnType<typeof fetchFogs>>[number];
+
+async function openFogs({ campaignId }: FogAccess, map: FoggedMap['map'], rows: readonly FogRow[], heads: Awaited<ReturnType<typeof loadHeads>>): Promise<{ fogs: GroupFog[]; locked: string[] }> {
   const [fogs, locked]: [GroupFog[], string[]] = [[], []];
   for (const { view, group, revision, iv, ciphertext } of rows) {
     const [head, fog] = [heads.get(view), await openFog(map.payload.fog.key, campaignId, view, revision, { iv, ciphertext })];

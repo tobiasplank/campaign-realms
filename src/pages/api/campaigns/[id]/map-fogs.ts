@@ -5,6 +5,8 @@
  *
  * GET             { fogs: [{ view, map, group }] } of all maps
  * GET ?map=<id>   { fogs: [{ view, group, revision, iv, ciphertext }] }
+ * GET ?maps=<a,b> { fogs: [{ view, map, group, revision, iv, ciphertext }] } of
+ *                 up to eight maps
  * PUT  { mapId, groups }  stores one step for all groups named or for none;
  *                 409 when one was made from an older version. The files
  *                 uploaded for it can go back then (map-files.ts).
@@ -21,7 +23,7 @@ import { contentError, contentRequest, contentWriteError, type ContentRequest } 
 import { MAX_CONTENT_BODY_BYTES, toSaveArgs } from '../../../../lib/campaignContent/wire';
 import { byteaToBase64 } from '../../../../lib/characters/wire';
 import { json, readJsonBody, readJsonObject } from '../../../../lib/http';
-import { FOG_BODY_BYTES, parseLiftFog, parseSealedFogs } from '../../../../lib/maps/fog/wire';
+import { FOG_BODY_BYTES, parseLiftFog, parseMapIds, parseSealedFogs } from '../../../../lib/maps/fog/wire';
 import { refuseOthers } from '../../../../lib/maps/server';
 import { startRemoval } from '../../../../lib/storage/removals';
 import { isUuid } from '../../../../lib/validate';
@@ -33,21 +35,30 @@ async function notHere({ supabase, locale, campaignId }: ContentRequest, mapId: 
   return data ? null : contentError('notFound', 404, locale);
 }
 
+const fogOf = (row: { view_id: string; group_key: string; revision: number; iv: string; ciphertext: string }) => ({ view: row.view_id, group: row.group_key, revision: row.revision, iv: byteaToBase64(row.iv), ciphertext: byteaToBase64(row.ciphertext) });
+
 export const GET: APIRoute = async (context) => {
   const request = await contentRequest(context);
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId } = request;
   const mapId = context.url.searchParams.get('map');
-  if (mapId !== null && !isUuid(mapId)) return contentError('invalidRequest', 400, locale);
+  const several = context.url.searchParams.get('maps');
+  const mapIds = several === null ? null : parseMapIds(several);
+  if ((mapId !== null && !isUuid(mapId)) || (several !== null && (!mapIds || mapId !== null))) return contentError('invalidRequest', 400, locale);
   const refusal = await refuseOthers(request);
   if (refusal) return refusal;
+  if (mapIds) {
+    const { data, error } = await supabase.from('campaign_map_fogs').select('view_id, map_id, group_key, revision, iv, ciphertext').eq('campaign_id', campaignId).in('map_id', mapIds).order('view_id');
+    if (error) return contentError('loadFailed', 500, locale);
+    return json({ success: true, fogs: data.map((row) => ({ map: row.map_id, ...fogOf(row) })) });
+  }
   if (mapId === null) {
     const rows = await allPages('map-fogs', (from, to) => supabase.from('campaign_map_fogs').select('view_id, map_id, group_key').eq('campaign_id', campaignId).order('view_id').range(from, to));
     return rows ? json({ success: true, fogs: rows.map((row) => ({ view: row.view_id, map: row.map_id, group: row.group_key })) }) : contentError('loadFailed', 500, locale);
   }
   const { data, error } = await supabase.from('campaign_map_fogs').select('view_id, group_key, revision, iv, ciphertext').eq('campaign_id', campaignId).eq('map_id', mapId).order('view_id');
   if (error) return contentError('loadFailed', 500, locale);
-  return json({ success: true, fogs: data.map((row) => ({ view: row.view_id, group: row.group_key, revision: row.revision, iv: byteaToBase64(row.iv), ciphertext: byteaToBase64(row.ciphertext) })) });
+  return json({ success: true, fogs: data.map(fogOf) });
 };
 
 export const PUT: APIRoute = async (context) => {

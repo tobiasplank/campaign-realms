@@ -24,6 +24,10 @@ const server = vi.hoisted(() => ({
   saved: [] as { payload: unknown; visibility: string }[],
   lifted: [] as unknown[],
   loads: [] as string[],
+  /** Maps of views that lie on another than the first */
+  mapOf: new Map<string, string>(),
+  /** Which loads were asked for */
+  asked: [] as string[],
   members: [] as string[],
   maps: [] as unknown[],
   /** The map as the server has it now */
@@ -72,9 +76,10 @@ vi.mock('../client', async (original) => {
   return {
     ...actual,
     fetchFogs: async () => [...server.fogs].map(([view, fog]) => ({ view, ...fog })),
-    fetchFogGroups: async () => [...server.fogs].map(([view, { group }]) => ({ view, map: id(70), group })),
-    fetchViewList: async () => [...server.views.keys()].map((view) => ({ id: view, revision: server.revisions })),
-    fetchViews: async (_: string, ids: readonly string[]) => ids.flatMap((view) => { const state = server.views.get(view); return state ? [{ id: view, revision: server.revisions, iv: state.iv, ciphertext: state.ciphertext }] : []; }),
+    fetchFogsOf: async (_: string, maps: string[]) => (server.asked.push('fogs'), [...server.fogs].map(([view, fog]) => ({ view, map: server.mapOf.get(view) ?? maps[0], ...fog }))),
+    fetchFogGroups: async () => [...server.fogs].map(([view, { group }]) => ({ view, map: server.mapOf.get(view) ?? id(70), group })),
+    fetchViewList: async () => (server.asked.push('list'), [...server.views.keys()].map((view) => ({ id: view, revision: server.revisions }))),
+    fetchViews: async (_: string, ids: readonly string[]) => (server.asked.push('views'), ids.flatMap((view) => { const state = server.views.get(view); return state ? [{ id: view, revision: server.revisions, iv: state.iv, ciphertext: state.ciphertext }] : []; })),
     sendFogs: async (_: string, __: string, groups: readonly SealedFog[]) => {
       if (server.refuse) throw server.refuse;
       if (groups.some(({ view, revision }) => (server.fogs.get(view)?.revision ?? 0) + 1 !== revision)) throw new actual.FogRequestError(409, '');
@@ -526,6 +531,28 @@ describe('views when something fails', () => {
     server.room = Infinity;
     await refreshViews(access, memory, 600_000);
     expect((await loadGroupFogs(access, map)).fogs.map(({ behind }) => behind)).toEqual([false, false]);
+  });
+
+  it('ask once for many maps, and tell all of them', async () => {
+    const maps = [];
+    for (let n = 0; n < 6; n += 1) {
+      const map = { ...(await foggedMap()), id: id(200 + n) };
+      const { view } = await storeAll(map, `p:${n}`, all);
+      server.mapOf.set(view, map.id);
+      maps.push({ view, map: { ...(await foggedMap({ places: [places[0]] }, 2)), id: map.id } });
+    }
+    server.maps = maps.map(({ map }) => map);
+    const memory = newMemory();
+    server.asked = [];
+    await refreshViews(access, memory, 0);
+    expect(server.asked).toEqual(['list', 'fogs', 'views']);
+    for (const { view } of maps) expect((await asPlayer(view))?.payload.places).toMatchObject([{ id: id(1) }]);
+    // Once to see that all are in line, then only the list
+    await refreshViews(access, memory, 0);
+    server.asked = [];
+    await refreshViews(access, memory, 0);
+    expect(server.asked).toEqual(['list']);
+    server.mapOf.clear();
   });
 
   it('go on with the other maps', async () => {
