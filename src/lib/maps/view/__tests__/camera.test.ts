@@ -1,6 +1,6 @@
 /** The camera of a map (plan 09): what stays put and what never leaves the screen */
 import { describe, expect, it } from 'vitest';
-import { besidePoint, between, covered, fitScale, fitView, panBy, pinch, resized, reveal, SCALE_MAX, startView, toMap, toScreen, zoomAt } from '../camera';
+import { besidePoint, between, covered, fitScale, fitView, follow, panBy, pinch, resized, reveal, SCALE_MAX, startView, toMap, toScreen, zoomAt } from '../camera';
 
 const size = { width: 4000, height: 2000 };
 const screen = { width: 1000, height: 800 };
@@ -104,5 +104,36 @@ describe('camera', () => {
     expect(besidePoint(screen, { x: 500, y: 780 }, box, 40, 10).shift).toBe(-90);
     expect(besidePoint(screen, { x: 500, y: 20 }, box, 40, 10).shift).toBe(90);
     expect(besidePoint(screen, { x: 500, y: 2000 }, box, 40, 10).shift).toBe(-100);
+  });
+
+  describe('over something laid out in pixels of the page', () => {
+    const tree = { width: 3000, height: 1200, scaleMax: 1.5, fitMax: 1, opensAt: { x: 1500, y: 0 } };
+
+    it('keeps its own limits', () => {
+      expect(fitScale({ ...tree, width: 100, height: 100 }, screen)).toBe(1);
+      expect(zoomAt(tree, startView(tree, screen), { x: 0, y: 0 }, 1000).scale).toBe(1.5);
+    });
+
+    it('starts at a point at the top, large enough to read', () => {
+      const start = startView(tree, { ...screen, rim: 40 });
+      expect(start.scale).toBe(0.75);
+      close(toScreen(start, { x: 1500, y: 0 }), { x: 500, y: 40 });
+      expect(startView({ ...tree, width: 900, height: 700, opensAt: { x: 450, y: 0 } }, screen).scale).toBe(1);
+    });
+
+    it('comes nearer to a card shown too small to read', () => {
+      const margin = { left: 100, top: 100, right: 100, bottom: 100 };
+      const whole = fitView(tree, screen);
+      const shown = reveal(tree, whole, { x: 1500, y: 600 }, margin, 0.8);
+      expect(whole.scale).toBeLessThan(0.8);
+      expect(shown.scale).toBeCloseTo(0.8);
+      expect(reveal(tree, shown, { x: 1500, y: 600 }, margin, 0.5).scale).toBeCloseTo(0.8);
+    });
+
+    it('keeps a card where it is when the tree is laid out anew', () => {
+      const view = panBy(tree, startView(tree, screen), -100, -50);
+      const wider = { ...tree, width: 4000, height: 2000 };
+      close(toScreen(follow(wider, view, { x: 1500, y: 300 }, { x: 2100, y: 300 }), { x: 2100, y: 300 }), toScreen(view, { x: 1500, y: 300 }));
+    });
   });
 });

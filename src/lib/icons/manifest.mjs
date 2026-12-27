@@ -69,6 +69,7 @@ export const ICON_MANIFEST = {
   calculator: 'lucide:calculator',
   'list-ordered': 'lucide:list-ordered',
   'list-checks': 'lucide:list-checks',
+  'list-tree': 'lucide:list-tree',
   trees: 'lucide:trees',
   coins: 'lucide:coins',
   store: 'lucide:store',

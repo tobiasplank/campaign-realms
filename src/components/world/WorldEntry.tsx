@@ -53,7 +53,7 @@ function Cards({ nodes, articles, icon, title, all: allLabel, onSelect }: { node
       <h3 className="flex items-center gap-2 font-serif text-base text-gold">
         <Icon name={icon} />
         <span>
-          {title} <span className="realm-world-count">{nodes.length}</span>
+          {title} <span className="ml-0.5 text-fg-muted">{nodes.length}</span>
         </span>
       </h3>
       <ul className="realm-world-cards">

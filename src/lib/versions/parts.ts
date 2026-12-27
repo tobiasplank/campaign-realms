@@ -199,6 +199,7 @@ export const PARTS = {
       'src/lib/world/',
       'src/styles/world.css',
       'src/styles/world.late.css',
+      'src/styles/world-tree.late.css',
       `${CAMPAIGN}/world.astro`,
     ],
   },
