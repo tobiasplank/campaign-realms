@@ -17,7 +17,7 @@
 import { later } from '../../base/Later';
 import { SheetSrdNotice } from '../../content/SrdNotice';
 import { itemSpellGrants } from '../../../lib/play/spellbook';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
 import TabSwipe from '../../base/TabSwipe';
 import '../../../styles/sheet-phone.css';
@@ -109,10 +109,19 @@ interface CharacterSheetTabsProps {
   companionAction?: ReactNode;
 }
 
+/** Phones and tablets: no keyboard to name a shortcut for */
+const TOUCH = '(max-width: 39.9375rem), (pointer: coarse)';
+const watchTouch = (changed: () => void) => {
+  const media = window.matchMedia(TOUCH);
+  media.addEventListener('change', changed);
+  return () => media.removeEventListener('change', changed);
+};
+
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, inventory = null, portrait, hiddenTabs, companionAction } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.characters.search;
+  const touch = useSyncExternalStore(watchTouch, () => window.matchMedia(TOUCH).matches, () => false);
   // Spells of the character that summon a creature (only playable characters summon)
   const playable = play !== undefined;
   const summonSpells = useMemo(() => {
@@ -251,7 +260,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
               hideLabel
               value={query}
               onChange={setQuery}
-              placeholder={s.placeholder}
+              placeholder={touch ? s.placeholderTouch : s.placeholder}
               clearLabel={s.clear}
               onKeyDown={onSearchKey}
               inputRef={searchInput}
