@@ -63,7 +63,7 @@ import { boardPlaceOf, boardQuestPlace, questBoardOf } from '../../lib/quests/bo
 import { placeKeys } from '../../lib/quests/placeKeys';
 import { EMPTY_WHEREABOUTS, placeOfCharacter } from '../../lib/world/whereabouts';
 import { deleteBoard, loadPlaces, type OpenBoard, type Places } from '../../lib/quests/places';
-import { loadShops, type OpenShop } from '../../lib/shops';
+import type { OpenShop } from '../../lib/shops';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
@@ -305,7 +305,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         isDm ? fetchQuestRecipients(props.campaignId, identity).catch(() => null) : Promise.resolve(null),
         loadPlaces(props.campaignId, keys, identity).catch(() => null),
         // DM roles also need them while the module is off: a board keeps its shop
-        props.hasShops || isDm ? loadShops(props.campaignId, keys, identity).catch(() => null) : Promise.resolve(null),
+        props.hasShops || isDm ? import('../../lib/shops').then(({ loadShops }) => loadShops(props.campaignId, keys, identity)).catch(() => null) : Promise.resolve(null),
       ]);
       setBook(loaded);
       setPlaces(placesLoaded);

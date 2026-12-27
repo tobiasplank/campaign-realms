@@ -20,8 +20,8 @@
  *   the request, inverted) and restores stock and cash.
  * - Papers (plan 20261221_plan_next_stage/07): the shop shows them from
  *   outside, the secret row knows the documents. What concerns the documents
- *   themselves is in src/lib/documents/shopPapers.ts, loaded only for shops
- *   with papers; they change hands in the same step as the rows.
+ *   themselves is in paperSale.ts and src/lib/documents/shopPapers.ts, loaded
+ *   only for shops with papers; they change hands in the same step as the rows.
  */
 import { fetchWire } from '../api/client';
 import { apiFetch } from '../api/request';
@@ -70,14 +70,14 @@ import { loadCharacterBases } from '../campaign/startingEquipment';
 import { loadConditionSettings } from '../items/conditionStore';
 import { parseContentData } from '../srd/schema';
 import { srdEntries } from '../srd/entries';
-import { addJournalEvent, addPlundered, emptyShopSecret, shelfPapers, shelve, splitAdjustmentNotes, withoutDocuments, withoutPapers, type BaseStockLine, type DeclineReason, type PlunderRecord, type RepairRecord, type ShelfPaper, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
+import { addJournalEvent, emptyShopSecret, shelfPapers, splitAdjustmentNotes, withoutDocuments, withoutPapers, type BaseStockLine, type DeclineReason, type RepairRecord, type ShelfPaper, type ShopEvent, type ShopPayload, type ShopSecretPayload } from './shop';
 import { bookCash, bookStock, checkTrade, restockShop, plunderShop, itemInfoOf, orderItems, repairTargets, smithOutcome, type Customer, type ItemInfo, type PricedOrder, type ShopOrder } from './order';
 import { hiddenLinksOf, keptShopLinks, linksOfShop, mergeShopLinks, NO_SHOP_LINKS, sameShopLinks, SHOP_LINK_FIELDS, splitShopLinks, storedShop, withHiddenLinks, withShopLinks, type ShopLinks, type SplitShopLinks } from './links';
 import { contentVisibility } from '../world';
 import { stillNamed, type OnHiding, type VisibilityOf } from '../world/links';
 import { compareLabels } from '../ui/collate';
 import { isObject } from '../validate';
-import { MAX_MOVED_PAPERS, REQUEST_DECIDED, type ShopOrderDecision, type ShopRowsBody } from './rowsWire';
+import { REQUEST_DECIDED, type ShopOrderDecision, type ShopRowsBody } from './rowsWire';
 
 export type ShopVisibility = Extract<CampaignContentVisibility, 'party' | 'gm' | 'selected'>;
 
@@ -639,50 +639,13 @@ async function declineOnly(campaignId: string, distributionId: string): Promise<
   }
 }
 
-const paperModule = () => import('../documents/shopPapers');
+const paperModule = () => import('./paperSale');
 
-/** Seals papers for their new holders; the wax first, right before they are stored */
+/** Seals papers for their new holders with the save they go with */
 const moving =
   (campaignId: string, targets: readonly PaperTarget[], identity: Identity): MovePapers =>
-  async (using) => {
-    const { closeWax, sealPaper } = await paperModule();
-    const sealed = await Promise.all(targets.map((target) => sealPaper(campaignId, target, using, identity)));
-    await closeWax(campaignId, targets);
-    return sealed;
-  };
-
-/** What a look at the ordered papers brought: whoever sells them, why not, and the shelf as it should be then */
-type PaperSale = { state: 'ready'; targets: PaperTarget[] } | { state: 'waiting' } | { state: 'refused'; reason: DeclineReason; shop: ShopPayload; secret: ShopSecretPayload };
-
-/** Whether the ordered papers can go to their customer. The documents are read anew each time: somebody may have given one away. */
-async function sellPapers(campaignId: string, ids: readonly string[], characterId: string, shop: ShopPayload, secret: ShopSecretPayload, store: () => Promise<PaperStore>): Promise<PaperSale> {
-  const papers = shelfPapers(shop, secret).filter((paper) => ids.includes(paper.id));
-  const without = (gone: readonly string[]) => ({ shop: withoutPapers(shop, gone), secret: withoutDocuments(secret, gone) });
-  // Without a document behind it a paper can never be sold
-  if (papers.length < ids.length) return { state: 'refused', reason: 'paper-gone', ...without(ids.filter((id) => !papers.some((paper) => paper.id === id))) };
-  const { judgeShelf, seenAnew, targetOf } = await paperModule();
-  const known = await store();
-  const targets: PaperTarget[] = [];
-  for (const paper of papers) {
-    const found = judgeShelf(paper, known);
-    if (found.state === 'waiting') return { state: 'waiting' };
-    if (found.state === 'gone') return { state: 'refused', reason: 'paper-gone', ...without([paper.id]) };
-    if (found.state === 'changed') {
-      const { documentId, ...shown } = seenAnew(paper, found.look);
-      const left = without([paper.id]);
-      return {
-        state: 'refused',
-        reason: 'paper-changed',
-        shop: { ...shop, papers: (shop.papers ?? []).map((entry) => (entry.id === paper.id ? shown : entry)) },
-        secret: { ...left.secret, papers: { ...left.secret.papers, [shown.id]: documentId } },
-      };
-    }
-    const target = targetOf(found.document, `c:${characterId}`, known.recipients);
-    if (!target) return { state: 'waiting' };
-    targets.push(target);
-  }
-  return { state: 'ready', targets };
-}
+  async (using) =>
+    (await paperModule()).moving(campaignId, targets, identity)(using);
 
 const freshPapers = async (campaignId: string, keys: CampaignKeys, identity: Identity): Promise<PaperStore> => (await paperModule()).loadPaperStore(campaignId, keys, identity);
 
@@ -764,7 +727,7 @@ async function bookNow(
   }
   const secret = shop?.secret?.payload ?? emptyShopSecret(trade.id);
   // Last of all checks: from here on only the order itself is in the way of the paper
-  const sale = shop && priced && problems.length === 0 && priced.papers.length > 0 ? await sellPapers(campaignId, trade.order.papers ?? [], characterId, shop.payload, secret, () => freshPapers(campaignId, keys, identity)) : null;
+  const sale = shop && priced && problems.length === 0 && priced.papers.length > 0 ? await (await paperModule()).sellPapers(trade.order.papers ?? [], characterId, shop.payload, secret, () => freshPapers(campaignId, keys, identity)) : null;
   if (sale?.state === 'waiting') return 'waiting';
   if (sale?.state === 'refused') problems.push(sale.reason);
   // The shop is gone: there is nothing to book
@@ -948,7 +911,7 @@ export async function loadDecisionRequests(campaignId: string, keys: CampaignKey
   const paperStore = () => (papers ??= freshPapers(campaignId, keys, identity));
   /** Whether the ordered paper can't be handed over yet: it can't be opened here, or its customer has no key this page trusts */
   const papersWait = async (order: ShopOrder, characterId: string, shop: OpenShop | undefined) =>
-    Boolean(shop && order.papers) && (await sellPapers(campaignId, order.papers ?? [], characterId, shop!.payload, shop!.secret?.payload ?? emptyShopSecret(shop!.id), paperStore)).state === 'waiting';
+    Boolean(shop && order.papers) && (await (await paperModule()).sellPapers(order.papers ?? [], characterId, shop!.payload, shop!.secret?.payload ?? emptyShopSecret(shop!.id), paperStore)).state === 'waiting';
   for (const request of open.requests) {
     const characterId = request.entry.characterId!;
     const trade = request.change.shop!;
@@ -1010,12 +973,8 @@ export interface UndoPreview {
 export class PaperMovedError extends Error {}
 
 /** The papers of a trade on their way back; null when one of them is not with the character alone any more */
-async function returningPapers(campaignId: string, event: ShopEvent, keys: CampaignKeys, identity: Identity): Promise<PaperTarget[] | null> {
-  if (!event.papers) return [];
-  const [{ returnOf }, store] = await Promise.all([paperModule(), freshPapers(campaignId, keys, identity)]);
-  const targets = event.papers.flatMap((paper) => (paper.documentId ? (returnOf(paper.documentId, event.characterId, store) ?? []) : []));
-  return targets.length === event.papers.length ? targets : null;
-}
+const returning = async (campaignId: string, event: ShopEvent, keys: CampaignKeys, identity: Identity): Promise<PaperTarget[] | null> =>
+  event.papers ? (await paperModule()).returningPapers(event, await freshPapers(campaignId, keys, identity)) : [];
 
 /** What of the lines isn't held any more. A line without a stage is held in the default stage, as the ledger counts it. */
 export function missingFrom(held: Holdings['items'], lines: readonly UndoPreview['missingItems'][number][], defaultCondition: string | null): UndoPreview['missingItems'] {
@@ -1048,7 +1007,7 @@ export async function previewUndo(campaignId: string, keys: CampaignKeys, identi
   const missingItems = missingFrom(holdings.items, [...booked.change.items.flatMap((item) => ('ref' in item && item.quantity > 0 ? [item] : [])), ...returnedLines(event)], defaultConditionOf(conditions));
   const received = standardValue(Object.fromEntries(Object.entries(booked.change.coins).filter(([, count]) => count > 0)), book) ?? 0;
   const heldValue = standardValue(Object.fromEntries(Object.entries(holdings.coins).filter(([key]) => splitCoinKey(key)?.currencyId === STANDARD_CURRENCY)), book) ?? 0;
-  return { change: booked.change, missingItems, missingCoins: event.total < 0 && heldValue < received, papersGone: (await returningPapers(campaignId, event, keys, identity)) === null };
+  return { change: booked.change, missingItems, missingCoins: event.total < 0 && heldValue < received, papersGone: (await returning(campaignId, event, keys, identity)) === null };
 }
 
 /** Repaired items the smith gave back: an undo takes them again (the request gives back the item as it came in) */
@@ -1073,20 +1032,16 @@ export async function undoShopTrade(campaignId: string, shopId: string, event: S
       undone = current.status === 'booked';
       if (!undone) return { shop, secret };
       const items = moneyOnly ? [] : [...preview.change.items, ...returnedLines(current)].map((item) => ({ ...item, quantity: -item.quantity }));
-      const returning = moneyOnly || preview.papersGone ? [] : await returningPapers(campaignId, current, keys, identity);
-      if (!returning) throw new PaperMovedError();
-      let shelf = { shop: moneyOnly ? shop : bookStock(shop, current.bought, -1), secret };
-      if (returning.length > 0) {
-        const { shelfLook } = await paperModule();
-        // Under a new id: whoever ordered it before it was sold hasn't seen how it looks now
-        for (const { document } of returning) shelf = shelve(shelf.shop, shelf.secret, { id: uuidV7(), look: shelfLook(document), price: current.papers?.find((paper) => paper.documentId === document.id)?.base ?? 0, documentId: document.id }) ?? shelf;
-      }
+      const papers = moneyOnly || preview.papersGone ? [] : await returning(campaignId, current, keys, identity);
+      if (!papers) throw new PaperMovedError();
+      const stocked = { shop: moneyOnly ? shop : bookStock(shop, current.bought, -1), secret };
+      const shelf = papers.length > 0 ? (await paperModule()).backOnShelf(stocked, current, papers) : stocked;
       return {
         shop: shelf.shop,
         secret: addJournalEvent({ ...shelf.secret, cash: bookCash(secret.cash, current.total, -1) }, { ...current, status: 'undone' }),
         // A paper that cost nothing leaves nothing to give back
         ...(!current.papers || Object.values(coins).some((count) => count !== 0) || items.length > 0 ? { entry: { id: uuidV7(), characterId: event.characterId, coins, items, reason: '' } } : {}),
-        ...(returning.length > 0 ? { papers: moving(campaignId, returning, identity) } : {}),
+        ...(papers.length > 0 ? { papers: moving(campaignId, papers, identity) } : {}),
       };
     },
     keys,
@@ -1132,88 +1087,4 @@ export async function plunderFromShop(campaignId: string, shopId: string, keys: 
     identity,
   );
   return taken;
-}
-
-/** Texts and keys in one request, about; the server takes 3.6 MB with the rows of the shop */
-const PLUNDER_BYTES = 2_000_000;
-
-export interface PlunderedPapers {
-  /** Papers that arrived, by their id on the shelf */
-  given: string[];
-  /** Papers that were not there any more: sold or given away meanwhile */
-  gone: string[];
-  /** Papers still on the shelf: their receiver has no key yet, they can't be read, or the connection broke */
-  left: string[];
-}
-
-/**
- * DM roles: hands papers of a plundered shop to characters (`c:`) and chests
- * (`p:`). A paper leaves the shelf in the step in which it arrives, as many in
- * one step as fit; whatever breaks off, each paper is on the shelf or with its
- * receiver. When the distribution is taken back later, papers stay where they
- * are, as goods do.
- */
-export async function plunderPapers(campaignId: string, shopId: string, targets: readonly { id: string; to: string }[], keys: CampaignKeys, identity: Identity): Promise<PlunderedPapers> {
-  const result: PlunderedPapers = { given: [], gone: [], left: [] };
-  const recordId = uuidV7();
-  const at = new Date().toISOString();
-  let open = [...targets];
-  while (open.length > 0) {
-    let step: PlunderedPapers = { given: [], gone: [], left: [] };
-    try {
-      await updateShop(
-        campaignId,
-        shopId,
-        async (shop, secret) => {
-          step = { given: [], gone: [], left: [] };
-          const shelf = shelfPapers(shop, secret);
-          const [{ judgeShelf, paperBytes, targetOf }, store] = await Promise.all([paperModule(), freshPapers(campaignId, keys, identity)]);
-          const moved: PaperTarget[] = [];
-          const papers: PlunderRecord['papers'] = [];
-          let bytes = 0;
-          for (const { id, to } of open) {
-            const paper = shelf.find((entry) => entry.id === id);
-            // The Dungeon Master hands it over: how it looked on the shelf doesn't matter
-            const found = paper && judgeShelf(paper, store);
-            const current = found?.state === 'changed' ? judgeShelf({ ...paper!, look: found.look }, store) : found;
-            // One document on two places of the shelf goes once
-            if (!current || current.state === 'gone' || (current.state === 'ready' && moved.some(({ document }) => document.id === current.document.id))) {
-              step.gone.push(id);
-              continue;
-            }
-            const target = current.state === 'ready' ? targetOf(current.document, to, store.recipients) : null;
-            if (!target) {
-              step.left.push(id);
-              continue;
-            }
-            if (moved.length > 0 && (moved.length >= MAX_MOVED_PAPERS || bytes + paperBytes(target) > PLUNDER_BYTES)) break;
-            bytes += paperBytes(target);
-            moved.push(target);
-            papers.push({ id, documentId: target.document.id, to });
-            step.given.push(id);
-          }
-          const away = [...step.given, ...step.gone];
-          const left = withoutDocuments(secret, away);
-          return {
-            shop: withoutPapers(shop, away),
-            secret: papers.length > 0 ? addPlundered(left, { id: recordId, at, papers }) : left,
-            ...(moved.length > 0 ? { papers: moving(campaignId, moved, identity) } : {}),
-          };
-        },
-        keys,
-        identity,
-      );
-    } catch (err) {
-      console.error('[shops] Handing out the papers of a shop failed:', err instanceof ContentRequestError ? err.status : 'unknown');
-      step = { given: [], gone: [], left: open.map(({ id }) => id) };
-    }
-    const seen = new Set([...step.given, ...step.gone, ...step.left]);
-    // The shop is gone
-    if (seen.size === 0) step.left = open.map(({ id }) => id);
-    result.given.push(...step.given);
-    result.gone.push(...step.gone);
-    result.left.push(...step.left);
-    open = seen.size === 0 ? [] : open.filter(({ id }) => !seen.has(id));
-  }
-  return result;
 }

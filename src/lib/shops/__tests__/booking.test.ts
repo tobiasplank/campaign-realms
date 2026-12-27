@@ -110,7 +110,8 @@ vi.mock('../../srd/wizardSources', () => ({ loadWizardSources: async () => [] })
 vi.mock('../../campaign/startingEquipment', () => ({ loadCharacterBases: async () => new Map([[CHARACTER, { equipment: { items: [], coins: { [`${STANDARD_CURRENCY}:gp`]: 50 } }, gifts: [], incomplete: false }]]) }));
 vi.mock('../../campaign/inventory', async (original) => ({ ...(await original<object>()), holdingsCover: () => true, applyInventoryChanges: (base: unknown) => base }));
 
-const { decideShopOrder, loadDecisionRequests, missingFrom, plunderPapers, PaperMovedError, previewUndo, processShopRequests, undoShopTrade, updateShop } = await import('../index');
+const { decideShopOrder, loadDecisionRequests, missingFrom, PaperMovedError, previewUndo, processShopRequests, undoShopTrade, updateShop } = await import('../index');
+const { plunderPapers } = await import('../plunderPapers');
 
 const keys = { dmKeypair: {}, keys: { campaign: {}, dm: {} } } as unknown as CampaignKeys;
 const identity = {} as Identity;

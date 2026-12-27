@@ -7,7 +7,8 @@
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
 import { bookQuestParts } from '../quests';
-import { plunderFromShop, plunderPapers, type PlunderedPapers } from '../shops';
+import { plunderFromShop } from '../shops';
+import { plunderPapers, type PlunderedPapers } from '../shops/plunderPapers';
 import type { LootBooking } from './lootPrefill';
 
 /** Where a paper of a plundered shop goes: `c:<character>` or `p:<party>` for its chest */
