@@ -93,3 +93,6 @@ export function withPlace(marks: MapMarks, nodeId: string, { x, y }: { x: number
 }
 
 export const withoutPlace = (marks: MapMarks, nodeId: string): MapMarks => ({ ...marks, places: marks.places.filter((place) => place.nodeId !== nodeId) });
+
+/** The map of the address is there no longer, or was never the reader's; one that only can't be opened has a hint of its own */
+export const isMapGone = (mapId: string | null, maps: readonly { id: string }[], lockedIds: readonly string[]): boolean => mapId !== null && !maps.some(({ id }) => id === mapId) && !lockedIds.includes(mapId);

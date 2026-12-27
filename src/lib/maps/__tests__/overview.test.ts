@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildWorldGraph, type WorldNode } from '../../world';
 import type { WorldType } from '../../world/node';
 import type { MapMarks } from '../marks';
-import { keepScenes, mapFolders, mapOfPlace, mapsAbove, personsAt, shortText, withoutPlace, withPlace } from '../overview';
+import { isMapGone, keepScenes, mapFolders, mapOfPlace, mapsAbove, personsAt, shortText, withoutPlace, withPlace } from '../overview';
 
 const node = (id: string, type: WorldType, parentId: string | null = null): WorldNode => ({ id, visibility: 'party', updatedAt: '', payload: { v: 1, title: id, type, parentId, summary: '', wikiId: null } });
 const graph = buildWorldGraph([node('Vale', 'region'), node('Mill', 'city', 'Vale'), node('Inn', 'building', 'Mill'), node('Mira', 'person', 'Inn'), node('Guild', 'organization', 'Mill')], 'en');
@@ -75,5 +75,21 @@ describe('putting a place on a map', () => {
     expect(withPlace(once, 'Mill', { x: 9, y: 9 }, () => 'other').places).toEqual([{ id: 'new', nodeId: 'Mill', x: 9, y: 9 }]);
     expect(withoutPlace(once, 'Mill').places).toEqual([]);
     expect(withoutPlace(once, 'Inn').places).toHaveLength(1);
+  });
+});
+
+describe('isMapGone', () => {
+  const maps = [map('barn', null)];
+
+  it('says so of a map that is really gone, also when another one can not be opened', () => {
+    expect(isMapGone('attic', maps, [])).toBe(true);
+    expect(isMapGone('attic', maps, ['cellar'])).toBe(true);
+    expect(isMapGone('attic', [], [])).toBe(true);
+  });
+
+  it('does not say so of a map that is there but can not be opened, of an open one or without one', () => {
+    expect(isMapGone('cellar', maps, ['cellar'])).toBe(false);
+    expect(isMapGone('barn', maps, ['cellar'])).toBe(false);
+    expect(isMapGone(null, maps, ['cellar'])).toBe(false);
   });
 });

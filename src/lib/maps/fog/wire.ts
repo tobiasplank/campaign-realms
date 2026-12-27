@@ -77,9 +77,17 @@ export function parseLiftFog(value: unknown): LiftFog | null {
   return content?.kind === 'map' && content.envelope.revision > 1 ? { mapId: raw.mapId, content } : null;
 }
 
-/** Views to load, from the address */
-export function parseViewIds(value: string): string[] | null {
-  if (value.length > 37 * FOG_GROUPS_MAX) return null;
+/** Views in one answer: together 4 MB at their largest, most are far smaller */
+export const VIEWS_AT_ONCE = 48;
+/** Maps whose fogs come in one answer, every one with up to twelve groups */
+export const MAPS_AT_ONCE = 8;
+
+const idsOf = (max: number) => (value: string): string[] | null => {
+  if (value.length > 37 * max) return null;
   const ids = value.split(',');
-  return ids.length <= FOG_GROUPS_MAX && ids.every(isUuid) ? ids : null;
-}
+  return ids.length <= max && ids.every(isUuid) ? ids : null;
+};
+/** Views to load, from the address */
+export const parseViewIds = idsOf(VIEWS_AT_ONCE);
+/** Maps whose fogs to load, from the address */
+export const parseMapIds = idsOf(MAPS_AT_ONCE);

@@ -17,6 +17,9 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/encounters/EndPicture.tsx': { area: 'fight.late', by: ['components/encounters/EncounterSummary.tsx', 'components/encounters/PursuitCaught.tsx'] },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/GridFrame.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/GridPanel.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/MeasureBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/presentation/ParchmentPicture.tsx': {
     area: 'table',
     by: ['components/presentation/PictureForm.tsx', 'components/presentation/PicturesApp.tsx', 'components/presentation/QueueList.tsx', 'components/presentation/StageView.tsx', 'components/presentation/TodayDialog.tsx'],
