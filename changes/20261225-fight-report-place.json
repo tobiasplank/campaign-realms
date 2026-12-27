@@ -1,4 +1,4 @@
 {
   "parts": { "encounters": "patch", "content": "patch" },
-  "summary": "Tell Dungeon Masters when the report of a finished fight can't be stored because other content uses its id, and take no other conflict for a stored report"
+  "summary": "Tell Dungeon Masters when the report of a finished fight can't be stored, and take no conflict for a stored report"
 }

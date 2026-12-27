@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "dashboard",
+  "title": {
+    "en": "A tidier campaign menu",
+    "de": "Das Kampagnenmenü ist aufgeräumt"
+  },
+  "points": [
+    {
+      "en": "The areas of a campaign stand in four groups: Campaign, Adventure, World & lore and Manage.",
+      "de": "Die Bereiche einer Kampagne stehen in vier Gruppen: Kampagne, Abenteuer, Welt & Wissen und Verwaltung."
+    },
+    {
+      "en": "On your phone, the menu button at the bottom left opens every area as a tile with its name. The bar beside it stays.",
+      "de": "Am Handy öffnet der Menüknopf unten links alle Bereiche als Kacheln mit Namen. Die Leiste daneben bleibt."
+    },
+    {
+      "en": "Over time, this bar shows first what you open often. You can switch that off in the settings.",
+      "de": "Diese Leiste zeigt mit der Zeit zuerst, was du oft öffnest. Das lässt sich in den Einstellungen ausschalten."
+    },
+    {
+      "en": "On a computer, you can close groups you rarely need.",
+      "de": "Am Computer kannst du Gruppen zuklappen, die du selten brauchst."
+    }
+  ],
+  "details": {
+    "en": "You can swipe the bar on your phone sideways. Its order only changes between two visits. The counting happens only in your browser and is deleted when you sign out. The switch stands in the settings under “Appearance & language”.",
+    "de": "Die Leiste am Handy lässt sich zur Seite wischen. Ihre Reihenfolge ändert sich nur zwischen zwei Besuchen. Gezählt wird nur in deinem Browser, beim Abmelden werden die Zahlen gelöscht. Der Schalter heißt „Häufig genutzte Bereiche nach vorne“ und steht unter „Erscheinungsbild & Sprache“."
+  },
+  "image": {
+    "en": "/releases/20261227-campaign-menu/menu-en.webp",
+    "de": "/releases/20261227-campaign-menu/menu-de.webp"
+  },
+  "alt": {
+    "en": "On the left the menu on a phone with tiles, on the right the menu on a computer with four groups",
+    "de": "Links das Menü am Handy mit Kacheln, rechts das Menü am Computer mit vier Gruppen"
+  }
+}

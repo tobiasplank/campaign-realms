@@ -1,0 +1,31 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "world",
+  "title": {
+    "en": "Hidden places stay hidden everywhere",
+    "de": "Verborgene Orte bleiben überall verborgen"
+  },
+  "points": [
+    {
+      "en": "If a place is hidden from players, shops and quests only call it “Unknown place”.",
+      "de": "Ist ein Ort für Spieler verborgen, steht er bei Läden und Quests nur als „Unbekannter Ort“."
+    },
+    {
+      "en": "Hidden persons, such as a merchant or whoever gives a quest, are called “Unknown person” there.",
+      "de": "Verborgene Personen, etwa Händler oder Auftraggeber einer Quest, stehen dort als „Unbekannte Person“."
+    },
+    {
+      "en": "When DMs pick such a place, it says “Hidden from players” beside it.",
+      "de": "Wählen DMs einen solchen Ort aus, steht „Für Spieler verborgen“ daneben."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261227-hidden-places/shop-en.webp",
+    "de": "/releases/20261227-hidden-places/shop-de.webp"
+  },
+  "alt": {
+    "en": "A shop at a hidden place, the DM’s view on the left and the players’ view on the right",
+    "de": "Ein Laden an einem verborgenen Ort, links die Ansicht des DMs, rechts die der Spieler"
+  }
+}

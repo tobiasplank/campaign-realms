@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "encounters",
+  "title": {
+    "en": "Complications during pursuits",
+    "de": "Zwischenfälle bei Verfolgungen"
+  },
+  "points": [
+    {
+      "en": "In a pursuit, something can be in the way each round, such as a flock of sheep. Whoever is affected rolls to get past it.",
+      "de": "In einer Verfolgung kann jede Runde etwas im Weg sein, etwa eine Schafherde. Wer betroffen ist, würfelt, um vorbeizukommen."
+    },
+    {
+      "en": "DMs see the suggestion first. They can change it, roll again, write their own or leave the round free.",
+      "de": "DMs sehen den Vorschlag zuerst. Sie können ihn ändern, neu würfeln, einen eigenen schreiben oder die Runde frei lassen."
+    },
+    {
+      "en": "On your turn, you can throw something in the way or help someone with the next obstacle.",
+      "de": "In deinem Zug kannst du etwas in den Weg werfen oder jemandem beim nächsten Hindernis helfen."
+    },
+    {
+      "en": "The background of a pursuit now fits the place of the encounter, such as a village, a swamp or a market.",
+      "de": "Der Hintergrund einer Verfolgung passt jetzt zum Ort des Encounters, zum Beispiel Dorf, Sumpf oder Marktplatz."
+    }
+  ],
+  "details": {
+    "en": "Each kind of surroundings has its own table. If hidden rolls are switched on in the fight, DMs roll complications in secret too, and everyone sees that this is on. Attacks that can’t be made right now stand in grey with the reason below the others. Pursuits and complications are a house rule.",
+    "de": "Zu jeder Umgebung gehört eine eigene Tabelle. Sind im Kampf „Verdeckte Würfe“ eingeschaltet, würfeln DMs auch die Zwischenfälle verdeckt, und alle sehen, dass das eingeschaltet ist. Angriffe, die gerade nicht möglich sind, stehen grau mit dem Grund unter den anderen. Verfolgungen und Zwischenfälle sind eine Hausregel."
+  },
+  "image": {
+    "en": "/releases/20261227-pursuit-complications/complication-en.webp",
+    "de": "/releases/20261227-pursuit-complications/complication-de.webp"
+  },
+  "alt": {
+    "en": "A pursuit on a road: a flock of sheep blocks the way, below it are the checks to get past",
+    "de": "Eine Verfolgung auf einer Straße: Eine Schafherde versperrt den Weg, darunter stehen die Proben, um vorbeizukommen"
+  }
+}
