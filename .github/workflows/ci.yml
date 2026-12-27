@@ -125,6 +125,10 @@ jobs:
       - name: Roles and crowns
         run: docker exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
 
+      # Two connections at once; stores rows, so it runs after the tests above and only here
+      - name: First saves of two devices
+        run: scripts/db-first-save.sh supabase_db_supabase_campaign-realms --throwaway
+
       # Two connections at once; stores rows, so it runs last and only here
       - name: Decided once
         run: scripts/db-once.sh supabase_db_supabase_campaign-realms --throwaway

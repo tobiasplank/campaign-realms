@@ -203,6 +203,25 @@ export function envelopeToSectionColumns(envelope: SectionEnvelope) {
   };
 }
 
+/** A sealed section as the functions take it that store it together with its key */
+const sealedArgs = (characterId: string, section: CharacterSectionName, { keyVersion, iv, ct, sig }: SectionEnvelope) => ({
+  p_character_id: characterId,
+  p_section: section,
+  p_key_version: keyVersion,
+  p_iv: base64ToBytea(iv),
+  p_ciphertext: base64ToBytea(ct),
+  p_signature: base64ToBytea(sig),
+});
+
+/** The first revision with its wrapped key (public.create_character_section) */
+export const firstSectionArgs = (characterId: string, section: CharacterSectionName, envelope: SectionEnvelope, wrappedKey: string) => ({
+  ...sealedArgs(characterId, section, envelope),
+  p_wrapped_key: base64ToBytea(wrappedKey),
+});
+
+/** The next revision under a new key, whose grants come beside it (public.reseal_npc_section) */
+export const resealArgs = (characterId: string, section: CharacterSectionName, envelope: SectionEnvelope) => ({ ...sealedArgs(characterId, section, envelope), p_revision: envelope.revision });
+
 /** A section sealed for a new key version, as the rekey functions take it */
 export interface SealedSectionInput {
   section: CharacterSectionName;

@@ -1,6 +1,7 @@
 {
   "parts": {
-    "maps": "major"
+    "maps": "major",
+    "design-system": "patch"
   },
   "summary": "Lay a grid over a map, fit it to a printed one and measure distances",
   "note": "20261227-map-grid",

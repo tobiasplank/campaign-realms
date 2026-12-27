@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "world",
+  "title": {
+    "en": "The world as folders",
+    "de": "Die „Welt“ als Ordner"
+  },
+  "points": [
+    {
+      "en": "The “World” page now shows places like folders. Open a place to see what lies inside it.",
+      "de": "Die Seite „Welt“ zeigt Orte jetzt wie Ordner. Du klappst einen Ort auf und siehst, was darin liegt."
+    },
+    {
+      "en": "The persons and organizations of a place have their own folders in it. Whoever belongs nowhere is listed under “Without a place”.",
+      "de": "Personen und Organisationen eines Ortes haben darin eigene Ordner. Wer nirgends dazugehört, steht unter „Ohne Ort“."
+    },
+    {
+      "en": "When you open an entry, you see its picture and cards for everything inside it.",
+      "de": "Öffnest du einen Eintrag, siehst du sein Bild und Karten für alles, was darin liegt."
+    }
+  ],
+  "details": {
+    "en": "The filters above the folders show only places, persons or organizations. DMs see “DM roles only” on everything players don’t see.",
+    "de": "Mit den Filtern über den Ordnern zeigst du nur Orte, Personen oder Organisationen. Für DMs steht „Nur DM“ an allem, was Spieler nicht sehen."
+  },
+  "image": {
+    "en": "/releases/20261227-world-folders/world-en.webp",
+    "de": "/releases/20261227-world-folders/world-de.webp"
+  },
+  "alt": {
+    "en": "The world page: places as open folders on the left, a place with its picture and cards on the right",
+    "de": "Die Seite „Welt“: links Orte als aufgeklappte Ordner, rechts ein Ort mit Bild und Karten"
+  }
+}

@@ -18,17 +18,19 @@ export interface Drawings {
 
 const LIVE_TABLES = ['campaign_content', 'campaign_map_drawings'] as const;
 
-/** Null until they are loaded; `covered`: an open map lies over the list, so signals wait */
-export function useDrawings(campaignId: string, keys: CampaignKeys | null, identity: Identity, { enabled, covered }: { enabled: boolean; covered: boolean }): { drawings: Drawings | null; reload: () => Promise<void> } {
+/** Null until they are loaded; `reload` says whether that worked; `covered`: an open map lies over the list, so signals wait */
+export function useDrawings(campaignId: string, keys: CampaignKeys | null, identity: Identity, { enabled, covered }: { enabled: boolean; covered: boolean }): { drawings: Drawings | null; reload: () => Promise<boolean> } {
   const [drawings, setDrawings] = useState<Drawings | null>(null);
   const reload = useCallback(async () => {
-    if (!enabled || !keys) return;
+    if (!enabled || !keys) return false;
     try {
       const { loadDrafts, loadDrawings } = await import('../../../lib/maps/drawing/drawings');
       const { drawings: all, locked } = await loadDrawings(campaignId, keys, identity);
       setDrawings({ all, locked, drafts: await loadDrafts(campaignId, [...all, ...locked]) });
+      return true;
     } catch (err) {
       console.error('[maps] Loading the drawings failed:', err instanceof Error ? err.name : 'unknown');
+      return false;
     }
   }, [campaignId, keys, identity, enabled]);
   // An address that names a drawing needs the list as well
