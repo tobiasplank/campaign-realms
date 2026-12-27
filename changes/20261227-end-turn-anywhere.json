@@ -1,0 +1,5 @@
+{
+  "parts": { "encounters": "none" },
+  "summary": "End a turn through one function that the fight and a map can share",
+  "reason": "Nothing changes for members until maps show the fight"
+}

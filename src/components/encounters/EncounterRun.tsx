@@ -139,7 +139,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   // "You're next" from the full order: an opponent hidden from players still takes its turn (S7); kept here, because the head moves between lobby and stage
   const upNextText = useUpNext(full, (item) => !isDm && mine(item), dictionary, say);
   /** Phones: "End turn" waits at the bottom of the screen instead of the header (G8) */
-  const turnBar = !lobby && !chasing && !state.ended && !!state.turn && !!next && (isDm || myTurn);
+  const turnBar = fight.mayEnd;
   /** What the acting combatant did this turn, for everyone to follow */
   const turnLines = current ? state.attacks.filter((record) => record.pid === current.pid && record.seq > state.turnSeq) : [];
   /** What changed about the factions, until the next turn begins */
