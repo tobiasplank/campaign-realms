@@ -18,7 +18,7 @@ import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import { loadMaps, marksOf, type OpenMap } from '../../lib/maps/marksStore';
 import { loadSeenMaps } from '../../lib/maps/fog/views';
-import { keepScenes, type ListedMap } from '../../lib/maps/overview';
+import { isMapGone, keepScenes, type ListedMap } from '../../lib/maps/overview';
 import { sceneOfMap, type MapScene } from '../../lib/maps/view/scene';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -88,7 +88,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   const { keys, failed: keysFailed } = useCampaignKeys(campaignId, identity);
   const [loadFailed, setFailed] = useState(false);
   const failed = loadFailed || keysFailed;
-  const [loaded, setLoaded] = useState<{ items: MapItem[]; locked: number } | null>(null);
+  const [loaded, setLoaded] = useState<{ items: MapItem[]; locked: number; lockedIds: string[] } | null>(null);
   const [mapId, setMapId] = useState(() => inAddress('map'));
   /** The drawing that is open in the editor */
   const [drawingId, setDrawingId] = useState(() => (isDm ? inAddress('draw') : null));
@@ -107,7 +107,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
       // DM roles have every map whole
       const [{ maps, locked }, seen] = await Promise.all([loadMaps(campaignId, keys, identity), isDm ? { maps: [], locked: 0 } : loadSeenMaps(campaignId, keys, identity)]);
       const items = [...maps.map(wholeItem), ...seen.maps.map(({ places, ...map }): MapItem => ({ ...map, folder: '', marks: { placeId: null, places, links: [] }, open: null }))];
-      setLoaded((before) => ({ items: keepScenes(before?.items ?? [], items), locked: locked.length + seen.locked }));
+      setLoaded((before) => ({ items: keepScenes(before?.items ?? [], items), locked: locked.length + seen.locked, lockedIds: locked.map(({ id }) => id) }));
       setFailed(false);
     } catch (err) {
       console.error('[maps] Loading the maps failed:', err instanceof Error ? err.name : 'unknown');
@@ -158,7 +158,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
       </p>
     );
   }
-  const { items, locked } = loaded;
+  const { items, locked, lockedIds } = loaded;
   const access = { campaignId, keys, identity };
   const drawing = drawings?.all.find(({ id }) => id === drawingId) ?? null;
   const source = item && drawings?.all.find((one) => one.mapId === item.id);
@@ -179,7 +179,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   return (
     <div className="space-y-5">
       {failed && <Alert tone="danger">{t.loadFailed}</Alert>}
-      {mapId && !item && <Alert tone="info">{t.gone}</Alert>}
+      {isMapGone(mapId, items, lockedIds) && <Alert tone="info">{t.gone}</Alert>}
       {locked > 0 && <Alert tone="warning">{locked === 1 ? t.lockedOne : formatMessage(t.lockedMany, { count: locked })}</Alert>}
       {drawingId && drawings && !drawing && <Alert tone="info">{t.gone}</Alert>}
       <MapOverview
