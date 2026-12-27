@@ -95,7 +95,7 @@ export default function SheetFixes({ build, content, options, labels, dictionary
                     <Button variant="primary" size="sm" icon="check" busy={busy} disabled={!complete || busy} onClick={() => void apply()}>
                       {t.apply}
                     </Button>
-                    {needsApproval && <span className="text-xs text-fg-muted">{t.approvalNote}</span>}
+                    {(!complete || needsApproval) && <span className="text-xs text-fg-muted">{complete ? t.approvalNote : t.incomplete}</span>}
                   </div>
                 </>
               ) : (

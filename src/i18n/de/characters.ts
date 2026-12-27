@@ -722,6 +722,7 @@ export const texts: typeof english = {
       change: "Jetzt ändern",
       saved: "Bogen geändert.",
       savedApproval: "Bogen geändert. Dein DM gibt ihn frei.",
+      incomplete: "Wähle noch, welches Attribut +2 und welches +1 bekommt.",
       approvalNote: "Danach gibt dein DM den Bogen frei.",
       failed: "Das konnte nicht gespeichert werden. Bitte versuche es erneut.",
     },

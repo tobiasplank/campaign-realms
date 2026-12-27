@@ -166,7 +166,7 @@ export const texts = {
       },
       /** What the point means for the sheet */
       meaning: {
-        counts: "The sheet already counts it this way.",
+        counts: "The sheet counts with it for now.",
         ignored: "The sheet does not count this at the moment.",
         once: "The sheet counts it only once.",
         surplus: "The sheet does not count what is too much.",

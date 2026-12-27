@@ -27,7 +27,7 @@ describe('open points for DM roles', () => {
     expect(describeCode(acolyte({ str: 2, dex: 1 }), 'background-bonus.ability-not-allowed')).toEqual({
       title: 'Attributserhöhung',
       text: 'Der Hintergrund „Akolyth“ kann Intelligenz, Weisheit oder Charisma erhöhen. Auf dem Bogen steht die Erhöhung aber bei Stärke (+2) und Geschicklichkeit (+1).',
-      meaning: 'Auf dem Bogen zählt es schon so.',
+      meaning: 'Der Bogen rechnet zurzeit damit.',
       ask: 'Bitte verteile die Erhöhungen deines Hintergrunds neu. Möglich sind Intelligenz, Weisheit oder Charisma.',
       keepable: true,
     });

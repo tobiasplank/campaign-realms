@@ -231,9 +231,8 @@ function ProblemStep({
   const [query, setQuery] = useState('');
   const comment = item?.comment ?? '';
   const stored = session.sheet.build;
-  const [increases, setIncreases] = useState(() =>
-    item?.change.kind === 'background-bonus' ? item.change.bonus : target.kind === 'increases' ? fittingIncreases(stored.backgroundBonus, target.allowed, stored.abilities?.base ?? null) : {},
-  );
+  const fitting = () => (target.kind === 'increases' ? fittingIncreases(stored.backgroundBonus, target.allowed, stored.abilities?.base ?? null) : {});
+  const [increases, setIncreases] = useState(() => (item?.change.kind === 'background-bonus' ? item.change.bonus : fitting()));
   const differences =
     item?.change.kind === 'background-bonus'
       ? sheetDifferences(deriveCharacterSheet(stored, session.offer.content), deriveCharacterSheet(applyChange(stored, item.change), session.offer.content), labels, dictionary)
@@ -275,6 +274,8 @@ function ProblemStep({
             onChange={(bonus) => {
               setIncreases(bonus);
               if (isIncreaseChoice(bonus, target.allowed, session.sheet.build.abilities?.base ?? null)) onChange({ kind: 'background-bonus', bonus }, selected?.kind === 'background-bonus' ? comment : '');
+              // A half changed choice is none: the former one must not be sent instead
+              else if (selected?.kind === 'background-bonus') onChange(null, '');
             }}
           />
           <DifferenceTable differences={differences} t={dictionary.proposals} />
@@ -363,13 +364,19 @@ function ProblemStep({
       <section className="space-y-3">
         <h3 className="text-sm font-semibold text-fg">{target.kind === 'note' ? t.decide : t.orElse}</h3>
         <div role="radiogroup" aria-label={t.decide} className="grid gap-2 sm:grid-cols-2">
-          {about.keepable && <OptionCard title={t.keep} description={t.keepHint} icon="check" checked={kept} onSelect={() => onKeep(true)} />}
+          {about.keepable && <OptionCard title={t.keep} description={t.keepHint} icon="check" checked={kept} onSelect={() => {
+                setIncreases(fitting());
+                onKeep(true);
+              }} />}
           <OptionCard
             title={t.leaveToPlayer}
             description={t.leaveHint}
             icon="user"
             checked={selected?.kind === 'note'}
-            onSelect={() => onChange({ kind: 'note' }, comment || about.ask)}
+            onSelect={() => {
+              setIncreases(fitting());
+              onChange({ kind: 'note' }, comment || about.ask);
+            }}
           />
         </div>
       </section>
@@ -381,7 +388,11 @@ function ProblemStep({
           </a>
         )}
         {(selected || kept) && (
-          <Button variant="ghost" size="sm" icon="close" onClick={() => (kept ? onKeep(false) : onChange(null, ''))}>
+          <Button variant="ghost" size="sm" icon="close" onClick={() => {
+              setIncreases(fitting());
+              if (kept) onKeep(false);
+              else onChange(null, '');
+            }}>
             {t.clear}
           </Button>
         )}

@@ -720,6 +720,7 @@ export const texts = {
       change: "Change now",
       saved: "Sheet changed.",
       savedApproval: "Sheet changed. Your DM approves it.",
+      incomplete: "Still choose which ability gets +2 and which gets +1.",
       approvalNote: "Your DM then approves the sheet.",
       failed: "This could not be saved. Please try again.",
     },

@@ -168,7 +168,7 @@ export const texts: typeof english = {
       },
       /** What the point means for the sheet */
       meaning: {
-        counts: "Auf dem Bogen zählt es schon so.",
+        counts: "Der Bogen rechnet zurzeit damit.",
         ignored: "Auf dem Bogen zählt das zurzeit nicht.",
         once: "Auf dem Bogen zählt es nur einmal.",
         surplus: "Was zu viel ist, zählt auf dem Bogen nicht.",
