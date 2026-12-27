@@ -105,7 +105,6 @@ export const texts = {
       secretsHint: "Secret passages are not shown while editing and stay unchanged. Veiled passages show as a veil; leave it where it is.",
       saved: "Text saved.",
       saveFailed: "The text could not be saved.",
-      conflict: "Someone else changed the entry in the meantime. Reload the page and apply your change again.",
     },
     gallery: {
       title: "Images",
@@ -185,6 +184,11 @@ export const texts = {
       showOriginal: "Show original",
       close: "Close",
       noResults: "Nothing found.",
+    },
+    changed: {
+      text: "Someone else changed the entry in the meantime. Your version is not saved yet. If you save it, it replaces the other one.",
+      view: "View the other version",
+      replace: "Save my version",
     },
     editor: {
       createTitle: "New entry",

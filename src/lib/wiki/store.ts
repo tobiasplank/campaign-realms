@@ -55,6 +55,9 @@ function canonical(value: unknown): string {
   );
 }
 
+/** A row as text, to see whether two versions say the same. With an audience the visibility only follows who can receive a key. */
+export const rowText = (payload: object, visibility: string): string => canonical(['audience' in payload && payload.audience ? null : visibility, payload]);
+
 /** The entry as a reader with only these passages sees it */
 export function withFragments(item: OpenWikiItem, fragments: OpenWikiFragment[]): OpenWikiItem {
   const parts = fragments.map(toFragment);
@@ -173,8 +176,25 @@ export interface SaveWikiInput {
   id: string;
   /** Fragment ids of other entries */
   reserved: ReadonlySet<string>;
-  /** `stored` turns true as soon as a row was written or may have been: from then on the entry may name the images of the form */
-  progress?: { stored: boolean };
+  /** Passages of `previous` that stay as they are, although the text does not hold them */
+  keep?: ReadonlySet<string>;
+  progress?: WikiProgress;
+}
+
+/** What the tries of one form did so far (saving.ts) */
+export interface WikiProgress {
+  /** A row was written or may have been: from then on the entry may name the images of the form */
+  stored: boolean;
+  /** Every version of a row that was sent, as `rowText`; empty for a removed row */
+  sent: Map<string, Set<string>>;
+  note: (id: string, text: string) => void;
+  /** Files the entry used before: removed when the entry is stored and names them no longer */
+  images: Set<string>;
+}
+
+export function newProgress(): WikiProgress {
+  const sent: WikiProgress['sent'] = new Map();
+  return { stored: false, sent, note: (id, text) => void sent.set(id, (sent.get(id) ?? new Set()).add(text)), images: new Set() };
 }
 
 /**
@@ -183,8 +203,9 @@ export interface SaveWikiInput {
  * Unchanged passages are left alone; removed ones are deleted.
  */
 export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
-  const { campaignId, previous, progress = { stored: false } } = input;
-  const write = async (content: Parameters<typeof saveCampaignContent<typeof WIKI_CONTENT>>[1]): Promise<ContentHandle> => {
+  const { campaignId, previous, progress = newProgress(), keep } = input;
+  const write = async (id: string, content: Parameters<typeof saveCampaignContent<typeof WIKI_CONTENT>>[1] & { payload: WikiPayload | WikiFragmentPayload }): Promise<ContentHandle> => {
+    progress.note(id, rowText(content.payload, content.visibility));
     try {
       const saved = await saveWithRetry(() => saveCampaignContent(WIKI_CONTENT, content, keys, identity));
       progress.stored = true;
@@ -195,10 +216,12 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
     }
   };
   const entryId = previous?.id ?? input.id;
-  const ownIds = new Set(previous?.fragments.map((fragment) => fragment.id) ?? []);
+  for (const path of imagePaths(previous?.stored, previous?.fragments ?? [])) progress.images.add(path);
+  const own = previous?.fragments.filter((fragment) => !keep?.has(fragment.id)) ?? [];
+  const ownIds = new Set(own.map((fragment) => fragment.id));
   const reserved = new Set([...input.reserved].filter((id) => !ownIds.has(id)));
   const text = splitWikiDoc(input.payload.doc, () => uuidV7(), reserved);
-  const stored = previous?.fragments.map((fragment) => ({ id: fragment.id, audience: fragment.payload.audience, part: fragment.payload.part })) ?? [];
+  const stored = own.map((fragment) => ({ id: fragment.id, audience: fragment.payload.audience, part: fragment.payload.part }));
   const extras = splitWikiExtras(input.payload, stored, () => uuidV7(), reserved);
   const fragments = [...text.fragments, ...extras.fragments];
 
@@ -217,7 +240,7 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
   }
   // An entry row that would store the same again is left alone: its time of change tells readers what is new
   const unchanged = previous !== null && !previous.record.rekeyRequired && visibility === previous.record.visibility && !entryRecipients && canonical(payload) === canonical(previous.stored);
-  const handle = unchanged ? previous.handle : await write({
+  const handle = unchanged ? previous.handle : await write(entryId, {
     campaignId,
     kind: 'wiki',
     visibility,
@@ -226,7 +249,7 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
     ...(entryRecipients ? { recipients: entryRecipients } : {}),
   });
 
-  const existing = new Map(previous?.fragments.map((fragment) => [fragment.id, fragment]) ?? []);
+  const existing = new Map(own.map((fragment) => [fragment.id, fragment]));
   for (const fragment of fragments) {
     const stored = fragmentPayload(entryId, fragment);
     const before = existing.get(fragment.id) ?? null;
@@ -234,7 +257,7 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
     const target = audiencePlan(fragment.audience, recipients, before?.record ?? null);
     const changed = !before || JSON.stringify(before.payload) !== JSON.stringify(stored);
     if (!changed && !target.stale) continue;
-    await write({
+    await write(fragment.id, {
       campaignId,
       kind: 'wiki_fragment',
       visibility: target.visibility,
@@ -244,11 +267,18 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
       ...(before && target.stale ? { rekey: true } : {}),
     });
   }
-  for (const id of existing.keys()) await deleteCampaignContent(campaignId, id);
+  for (const id of existing.keys()) {
+    progress.note(id, '');
+    await deleteCampaignContent(campaignId, id).catch((err: unknown) => {
+      // Gone already
+      if (!(err instanceof ContentRequestError) || err.status !== 404) throw err;
+    });
+  }
 
   // Image files no longer in the gallery
-  const kept = imagePaths(payload, fragments.map((fragment) => ({ payload: fragmentPayload(entryId, fragment) })));
-  for (const path of imagePaths(previous?.stored, previous?.fragments ?? [])) if (!kept.has(path)) await deleteWikiImage(path);
+  const others = previous?.fragments.filter((fragment) => keep?.has(fragment.id)) ?? [];
+  const kept = imagePaths(payload, [...fragments.map((fragment) => ({ payload: fragmentPayload(entryId, fragment) })), ...others]);
+  for (const path of progress.images) if (!kept.has(path)) await deleteWikiImage(path);
   return handle;
 }
 
@@ -256,13 +286,14 @@ export async function saveWikiEntry(input: SaveWikiInput, recipients: WikiRecipi
  * Players with write rights (phase P4c): stores a new text and summary with
  * the entry's current key. Secret passages are not part of what they edit;
  * veil placeholders stay where they are, and passages whose place is lost
- * are put back at the end when the entry is read.
+ * are put back at the end when the entry is read. `sending` hears what is stored.
  */
-export async function saveWikiText(campaignId: string, item: OpenWikiItem, patch: { summary?: string; doc: WikiDoc }, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+export async function saveWikiText(campaignId: string, item: OpenWikiItem, patch: { summary?: string; doc: WikiDoc }, keys: CampaignKeys, identity: Identity, sending?: (payload: WikiPayload) => void): Promise<ContentHandle> {
   const doc = parseWikiDoc(patch.doc);
   if (!doc) throw new Error('The text holds secret passages');
   const payload = cleanWikiPayload({ ...item.stored, summary: patch.summary, doc }, item.id);
   const visibility = item.record.visibility;
+  sending?.(payload);
   return saveWithRetry(() => saveCampaignContent(WIKI_CONTENT, { campaignId, kind: 'wiki', visibility, payload, previous: item.handle }, keys, identity));
 }
 

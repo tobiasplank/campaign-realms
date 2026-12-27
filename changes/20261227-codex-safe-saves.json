@@ -1,0 +1,4 @@
+{
+  "parts": { "codex": "patch" },
+  "summary": "Save a codex entry again after a failed try without losing a part of it, and ask before a change of someone else is replaced"
+}
