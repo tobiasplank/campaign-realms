@@ -7,7 +7,7 @@
  * else, not merely not drawn. Pure.
  */
 import { playerView } from '../../encounters/conceal';
-import { trackDecided } from '../../encounters/pursuitState';
+import { mayEndTurn } from '../../encounters/turnEnd';
 import { isDown, isUnknown, nextTurn, type Authority, type Combatant, type EncounterState } from '../../encounters/state';
 import type { CombatantImage, CombatantKind, HealthState } from '../../encounters/events';
 import type { Camp } from '../../encounters/prepared';
@@ -60,8 +60,8 @@ export interface FightOnMap {
   /**
    * What the page of the fight heads it with: turns, a pursuit without them,
    * the closing step of a round on the track, in which nobody acts, or "in
-   * progress" for whoever can't read all of it. Only the first has turns here; of a fight read in part nothing is said that may be
-   * outdated.
+   * progress" for whoever can't read all of it. Only the first has turns
+   * here; of a fight read in part nothing is said that may be outdated.
    */
   course: 'turns' | 'pursuit' | 'closing' | 'partly';
   /** In the order of the fight, without those who got away */
@@ -69,7 +69,7 @@ export interface FightOnMap {
   fighters: ReadonlyMap<string, Fighter>;
   /** Whoever has the turn; null before the first one */
   current: Fighter | null;
-  /** The reader may end the turn, as on the page of the fight: not once a pursuit is decided, a DM role then says who got away */
+  /** The reader may end the turn, as on the page of the fight (`mayEndTurn`) */
   mayEnd: boolean;
 }
 
@@ -98,6 +98,7 @@ export function fightOnMap(encounter: string, state: EncounterState, { userId, a
   const course = !whole ? 'partly' : !view.ended && view.pursuit ? 'pursuit' : !view.ended && view.track?.closing ? 'closing' : 'turns';
   const turn = view.ended || course !== 'turns' ? null : view.turn;
   const next = turn === null ? null : (nextTurn(state)?.pid ?? null);
+  const owns = ({ characterId }: Combatant) => characterId !== undefined && authority.owners.get(characterId) === userId;
   const fighters = new Map<string, Fighter>();
   for (const item of view.combatants) {
     const pc = item.kind === 'pc';
@@ -122,12 +123,12 @@ export function fightOnMap(encounter: string, state: EncounterState, { userId, a
       conditions: !whole ? [] : activeConditions(item.conditions, 0, pc && item.pc?.dying === true).map(({ condition }) => condition),
       concentrating: whole && item.concentrating,
       turn: turn === null ? null : item.pid === turn ? 'now' : item.pid === next ? 'next' : null,
-      own: item.characterId !== undefined && authority.owners.get(item.characterId) === userId,
+      own: owns(item),
     });
   }
   const order = [...fighters.values()].filter(({ away }) => !away);
   const current = turn === null ? null : (fighters.get(turn) ?? null);
-  return { encounter, round: course === 'turns' || course === 'closing' ? view.round : 0, running: !view.ended, course, order, fighters, current, mayEnd: current !== null && (isDm || current.own) && trackDecided(state) === null };
+  return { encounter, round: course === 'turns' || course === 'closing' ? view.round : 0, running: !view.ended, course, order, fighters, current, mayEnd: course === 'turns' && mayEndTurn(state, { isDm, owns }) };
 }
 
 /** The fights the figures of a map belong to */

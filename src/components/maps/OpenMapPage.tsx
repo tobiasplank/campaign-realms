@@ -418,7 +418,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
             </>
           )}
         </div>
-        {figures.fight && figures.loaded && <FightBar lang={lang} access={access} isDm={isDm} fight={figures.fight} loaded={figures.loaded} faces={figures.faces} tokens={figures.tokens} href={fightPath(publicId)} onShow={showFigure} />}
+        {figures.fight && figures.loaded && <FightBar lang={lang} access={access} isDm={isDm} fight={figures.fight} loaded={figures.loaded} stale={figures.stale} onChanged={figures.reloadFight} faces={figures.faces} tokens={figures.tokens} href={fightPath(publicId)} onShow={showFigure} />}
         </div>
         {measure.active && <MeasureBar lang={lang} cell={cell} byGrid={seesGrid} measure={measure} />}
         {gridding.open && <GridPanel lang={lang} drawn={drawing !== null} fogged={fogged !== null} zoom={zoom} settings={gridding} busy={saving} onSave={() => void saveGrid()} onClose={gridding.close} />}

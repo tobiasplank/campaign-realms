@@ -15,6 +15,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { scrollBehavior } from '../../../lib/ui/motion';
 import { formatMeasure } from '../../../lib/ui/units';
 import { healthText, turnText } from './fighterTexts';
+import EndTurn from './EndTurn';
 import FigureFace from './FigureFace';
 import { useMovement } from './useMovement';
 import type { LoadedEncounter } from '../../../lib/encounters/client';
@@ -27,6 +28,10 @@ interface FightBarProps {
   isDm: boolean;
   fight: FightOnMap;
   loaded: LoadedEncounter;
+  /** The newest state could not be loaded: readable, but nobody acts on it */
+  stale: boolean;
+  /** After an own event */
+  onChanged: () => void;
   faces: Faces;
   tokens: readonly FigureToken[];
   /** Page of the fight */
@@ -35,7 +40,7 @@ interface FightBarProps {
   onShow: (key: string) => void;
 }
 
-export default function FightBar({ lang, access, isDm, fight, loaded, faces, tokens, href, onShow }: FightBarProps) {
+export default function FightBar({ lang, access, isDm, fight, loaded, stale, onChanged, faces, tokens, href, onShow }: FightBarProps) {
   const { encounters, mapFigures: { fight: t } } = getTranslations(lang);
   const { current, order, round, course } = fight;
   const movement = useMovement(access, loaded, current, isDm);
@@ -52,6 +57,7 @@ export default function FightBar({ lang, access, isDm, fight, loaded, faces, tok
       <div className="realm-fight-bar__now" aria-live="polite">
         {round > 0 && <p className="text-xs text-fg-secondary">{formatMessage(encounters.run.round, { round })}</p>}
         <p className="text-sm font-semibold text-fg">{course === 'partly' ? encounters.run.partly.head : course === 'pursuit' ? encounters.pursuit.title : course === 'closing' ? encounters.pill.closing : !current ? encounters.run.notStarted : current.own && !isDm ? encounters.pill.ownTurn : formatMessage(t.turnOf, { name: nameOf(current) })}</p>
+        {stale && fight.mayEnd && <p className="text-xs text-warning">{encounters.staleLocked}</p>}
         {movement !== null && <p className="text-xs text-fg-secondary">{formatMessage(t.movement, { distance: formatMeasure(movement, 'foot') })}</p>}
       </div>
       <ol ref={track} className="realm-fight-bar__order" aria-label={encounters.run.track.label}>
@@ -76,6 +82,7 @@ export default function FightBar({ lang, access, isDm, fight, loaded, faces, tok
         })}
       </ol>
       <div className="realm-fight-bar__buttons">
+        {fight.mayEnd && loaded.encounter && <EndTurn lang={lang} access={access} loaded={{ ...loaded, encounter: loaded.encounter }} stale={stale} onChanged={onChanged} />}
         <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
           <Icon name="arrow-right" />
           {t.toFight}

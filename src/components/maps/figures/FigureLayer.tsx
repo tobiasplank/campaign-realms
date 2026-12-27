@@ -19,6 +19,7 @@ import { cellsAlong, type CellScale } from '../../../lib/maps/measure';
 import type { MapSize } from '../../../lib/maps/tiles';
 import { formatMessage } from '../../../lib/ui/format';
 import { measured } from '../MeasureBar';
+import { useUnveiling } from '../../encounters/useUnveiling';
 import type { MapControls } from '../useCamera';
 import type { Face } from './useFaces';
 import FigureFace from './FigureFace';
@@ -229,6 +230,7 @@ function Ring({ ring }: { ring: FighterRing }) {
 
 const FigureButton = memo(function FigureButton({ lang, token, x, y, width, going, open, chosen, choosing, still, name, note }: FigureButtonProps) {
   const { fighter } = token;
+  const unveiling = useUnveiling(fighter?.hidden === true);
   const masked = getTranslations(lang).mapFigures.fight.hidden;
   const says = [note, ...(fighter ? [fighter.masked ? masked : null, turnText(lang, fighter), healthText(lang, fighter), ...stateTexts(lang, fighter)] : [])].filter(Boolean);
   return (
@@ -243,6 +245,7 @@ const FigureButton = memo(function FigureButton({ lang, token, x, y, width, goin
       data-pale={note !== '' || undefined}
       data-camp={fighter?.camp}
       data-turn={fighter?.turn === 'now' || undefined}
+      data-unveiling={unveiling || undefined}
       data-down={fighter?.down || undefined}
       data-going={going || undefined}
       data-chosen={chosen || undefined}

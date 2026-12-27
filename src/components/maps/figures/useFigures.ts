@@ -110,6 +110,9 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
     fight: fights.running,
     /** The loaded fight behind it */
     loaded: fights.loaded,
+    /** Its newest state could not be loaded */
+    stale: fights.stale,
+    reloadFight: fights.reload,
     /** All figures as DM roles store them; null until they are read, and for players */
     stored: board?.figures ?? null,
     /** Puts figures where others stood, all in one step */

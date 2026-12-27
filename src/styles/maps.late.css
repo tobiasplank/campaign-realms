@@ -601,6 +601,29 @@
   box-shadow: 0 0 0 max(2px, 5cqw) var(--realm-figure-turn), 0 0 max(10px, 30cqw) max(3px, 9cqw) color-mix(in srgb, var(--realm-figure-turn) 70%, transparent);
 }
 
+/* A DM role reveals it: the picture clears and a gold glow passes once, as in the fight */
+.realm-figure[data-unveiling] > .realm-figure-face {
+  animation: realm-figure-clear 1.6s ease-out;
+}
+
+.realm-figure[data-unveiling] > .realm-figure-ring {
+  border-radius: 50%;
+  animation: realm-figure-glow 1.6s ease-out;
+}
+
+@keyframes realm-figure-clear {
+  from {
+    filter: blur(6px) grayscale(1);
+    opacity: 0.35;
+  }
+}
+
+@keyframes realm-figure-glow {
+  40% {
+    box-shadow: 0 0 0 max(2px, 5cqw) var(--realm-gold), 0 0 max(10px, 30cqw) max(3px, 9cqw) color-mix(in srgb, var(--realm-gold) 60%, transparent);
+  }
+}
+
 .realm-figure[data-down] > .realm-figure-face {
   filter: grayscale(1) brightness(0.7);
   transform: rotate(90deg);

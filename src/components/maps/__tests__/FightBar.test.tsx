@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { LoadedEncounter } from '../../../lib/encounters/client';
 import type { EncounterEvent, PublicEvent } from '../../../lib/encounters/events';
 import { deriveState } from '../../../lib/encounters/state';
-import { fightOnMap } from '../../../lib/maps/figures/fight';
+import { fightOnMap, type FightOnMap } from '../../../lib/maps/figures/fight';
 import { copyTokens } from '../../../lib/maps/figures/token';
 import type { SeenFigure } from '../../../lib/maps/figures/figure';
 import type { MapAccess } from '../OpenMapPage';
@@ -24,8 +24,11 @@ const faces: Faces = { characters: new Map<string, Face>([[BRAM, { id: BRAM, nam
 
 /** The bar of a player whose group sees these figures */
 function bar(...figures: SeenFigure[]) {
+  return shown(fight, false, ...figures);
+}
+function shown(fight: FightOnMap, isDm: boolean, ...figures: SeenFigure[]) {
   const tokens = copyTokens(figures, { x: 0, y: 0 }, () => true, faces, { running: fight, known: new Map([['fight', fight]]) });
-  return renderToStaticMarkup(<FightBar lang="de" access={{ campaignId: 'c' } as MapAccess} isDm={false} fight={fight} loaded={{ events, authority } as unknown as LoadedEncounter} faces={faces} tokens={tokens} href="/fight" onShow={() => undefined} />);
+  return renderToStaticMarkup(<FightBar lang="de" access={{ campaignId: 'c', identity: { userId: isDm ? 'dm' : 'player' } } as MapAccess} isDm={isDm} fight={fight} stale={false} onChanged={() => undefined} loaded={{ events, authority, encounter: { id: 'fight' }, unreadable: 0 } as unknown as LoadedEncounter} faces={faces} tokens={tokens} href="/fight" onShow={() => undefined} />);
 }
 const at = (of: SeenFigure['of'], x = 0): SeenFigure => ({ of, x, y: 0, size: 'medium' });
 const [bram, goblin, hidden] = [at({ kind: 'character', id: BRAM }), at({ kind: 'fighter', encounter: 'fight', pid: 'g1' }, 50), at({ kind: 'fighter', encounter: 'fight', pid: 'x' }, 90)];
@@ -43,5 +46,16 @@ describe('the bar of the fight on a map', () => {
     expect([...bar(bram, goblin, hidden).matchAll(/<button/g)]).toHaveLength(3);
     const plain = (markup: string) => markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     expect(plain(bar(bram))).not.toMatch(/Nebel|verborgen|Karte/i);
+  });
+
+  it('ends a turn for DM roles and for whoever has it', () => {
+    const ends = (list: PublicEvent[], userId: string) => {
+      const stored = list.map((event, index): EncounterEvent => ({ seq: index + 1, authorId: 'dm', scope: 'all', createdAt: '2026-12-27T10:00:00Z', event }));
+      return shown(fightOnMap('fight', deriveState(stored, authority), { userId, authority, whole: true, unknown: () => 'Unbekannt' }), userId === 'dm', bram).includes('Zug beenden');
+    };
+    const own: PublicEvent[] = [...list, { t: 'turn', pid: 'bram', round: 3 }];
+    expect([ends(list, 'dm'), ends(list, 'player')]).toEqual([true, false]);
+    expect([ends(own, 'dm'), ends(own, 'player')]).toEqual([true, true]);
+    expect(ends([...own, { t: 'end' }], 'player')).toBe(false);
   });
 });
