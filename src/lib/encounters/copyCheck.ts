@@ -27,12 +27,16 @@ type Check = ReturnType<typeof parseChecks>['checks'][number];
 export interface FalseCopies {
   encounterId: string;
   author: string | null;
+  /** The first copy that differs, to tell a case read before from a new one */
+  copyId: string;
+  /** The storage has no room for the true copy: newcomers believe the false one until it has */
+  full: boolean;
 }
 
 export interface CheckedCopies {
   /** The next run starts after this copy; stays before one that differs until the DM role has seen it */
   place: string | null;
-  /** Where the next run starts once they have */
+  /** Where the next run starts once they have; stays before a copy that still has to be put right or compared */
   seen: string | null;
   differing: FalseCopies[];
 }
@@ -47,7 +51,8 @@ const contentOf = async (key: Uint8Array, { ciphertext, iv }: Check['copy']): Pr
 };
 
 /**
- * Compares every copy after `after`. Somebody is named only when both the
+ * Compares every copy after `after`, also past one that can't be put right
+ * for want of storage. Somebody is named only when both the
  * event and the copy open here and say different things, and newcomers would
  * read that copy now. What this browser can't open says nothing about anyone.
  */
@@ -56,18 +61,22 @@ export async function checkCopies(campaignId: string, { keys }: Pick<CampaignKey
   const found = new Map<string, FalseCopies>();
   let older: ReadonlyMap<string, Uint8Array> | null = null;
   let from = after;
+  // Of two copies stored at the same moment the later one may have the lower id: the next run looks again
   let settled = true;
+  // The next run starts before the first copy this one could not finish
+  let held = false;
 
-  /** Puts a true copy beside the other one; false when that changes nothing: the fight has ended, or the key changed again */
-  const store = async (check: Check, eventKey: Uint8Array, current: { version: number; key: Uint8Array }) => {
+  /** Puts a true copy beside the other one; 'unread' when that changes nothing: the fight has ended, or the key changed again */
+  const store = async (check: Check, eventKey: Uint8Array, current: { version: number; key: Uint8Array }): Promise<'stored' | 'unread' | 'full'> => {
     const own = await copyOf({ seq: check.seq, ...check.event }, eventKey, current.key);
     // A mark would say that the event can't be opened, and it can
-    if (own.ciphertext === null) return false;
+    if (own.ciphertext === null) return 'unread';
     try {
       await storeCopies(campaignId, check.encounterId, check.scope, current.version, [own]);
-      return true;
+      return 'stored';
     } catch (err) {
-      if (err instanceof CopyError && (err.status === 403 || err.status === 409)) return false;
+      if (err instanceof CopyError && (err.status === 403 || err.status === 409)) return 'unread';
+      if (err instanceof CopyError && err.status === 413) return 'full';
       throw err;
     }
   };
@@ -76,21 +85,28 @@ export async function checkCopies(campaignId: string, { keys }: Pick<CampaignKey
     const { checks } = await requestCopies(campaignId, undefined, parseChecks, `?check=1${from ? `&after=${from}` : ''}`);
     if (checks.length > 0) older ??= await loadOlderCampaignKeys(campaignId, identity);
     for (const check of checks) {
-      // Of two copies stored at the same moment the later one may have the lower id: the next run looks again
       settled &&= check.settled;
       const kind = check.scope === 'all' ? 'campaign' : 'dm';
       const current = keys[kind];
+      // Newer than the keys at hand: compared once they are here. An older key that is missing stays away, members only hold those of their own time
+      if (!current || check.copy.keyVersion > current.version) held = true;
       const eventKey = check.event.keyVersion === current?.version ? current.key : older?.get(`${kind}:${check.event.keyVersion}`);
       if (current && current.version === check.copy.keyVersion && eventKey) {
         await freeTurn();
         const event = await contentOf(eventKey, check.event);
         const copy = await contentOf(current.key, check.copy);
         if (event !== null && event !== copy) {
-          const read = await store(check, eventKey, current);
-          if (read && copy !== null && settled) found.set(`${check.encounterId}:${check.author}`, { encounterId: check.encounterId, author: check.author });
+          const outcome = await store(check, eventKey, current);
+          const full = outcome === 'full';
+          if (full) held = true;
+          const about = `${check.encounterId}:${check.author}`;
+          const known = found.get(about);
+          if (outcome !== 'unread' && copy !== null && settled && (!known || (full && !known.full))) {
+            found.set(about, { encounterId: check.encounterId, author: check.author, copyId: check.id, full });
+          }
         }
       }
-      if (settled) {
+      if (settled && !held) {
         result.seen = check.id;
         if (found.size === 0) result.place = check.id;
       }

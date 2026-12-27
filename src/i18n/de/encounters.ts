@@ -714,6 +714,12 @@ export const texts: typeof english = {
           namedGone: "Neue Mitglieder sehen den Kampf „{title}“ nur zum Teil. Für sie ist etwas anderes gespeichert, als wirklich passiert ist. Für alle anderen ändert sich nichts.",
           unnamedGone: "Neue Mitglieder sehen einen Kampf nur zum Teil. Für sie ist etwas anderes gespeichert, als wirklich passiert ist. Für alle anderen ändert sich nichts.",
         },
+        differsFull: {
+          named: "Neue Mitglieder sehen den Kampf „{title}“ falsch. Das Gerät von {name} hat für sie etwas anderes gespeichert, als wirklich passiert ist. Zum Berichtigen fehlt Speicherplatz in der Kampagne.",
+          unnamed: "Neue Mitglieder sehen einen Kampf falsch. Das Gerät von {name} hat für sie etwas anderes gespeichert, als wirklich passiert ist. Zum Berichtigen fehlt Speicherplatz in der Kampagne.",
+          namedGone: "Neue Mitglieder sehen den Kampf „{title}“ falsch. Für sie ist etwas anderes gespeichert, als wirklich passiert ist. Zum Berichtigen fehlt Speicherplatz in der Kampagne.",
+          unnamedGone: "Neue Mitglieder sehen einen Kampf falsch. Für sie ist etwas anderes gespeichert, als wirklich passiert ist. Zum Berichtigen fehlt Speicherplatz in der Kampagne.",
+        },
         understood: "Verstanden",
         watching: "Er hat begonnen, bevor dein Gerät alles davon lesen konnte. Beim nächsten Kampf siehst du wieder alles.",
         text: "Er hat begonnen, bevor dein Gerät alles davon lesen konnte. Deshalb sind die Knöpfe für deinen Zug hier gesperrt: Der DM führt deinen Charakter, beendet deinen Zug und übergibt dir danach seine Werte. Beim nächsten Kampf bist du wieder ganz normal dabei.",

@@ -14,8 +14,11 @@ const compare = async () => (await import('../copyNotice')).compareCopies('c', {
 
 beforeEach(() => {
   vi.resetModules();
-  const stored = new Map<string, string>();
-  vi.stubGlobal('window', { localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) } });
+  const storage = () => {
+    const stored = new Map<string, string>();
+    return { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value) };
+  };
+  vi.stubGlobal('window', { localStorage: storage(), sessionStorage: storage() });
   Object.assign(known, { asked: [], titles: new Map([['bridge', 'The bridge']]), toasts: [] });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -28,7 +31,7 @@ it('says nothing and goes on from there when all copies are true', async () => {
 });
 
 it('says each case once with what is known about it, and remembers it only once all are read', async () => {
-  known.found = { place: FIRST, seen: LAST, differing: [{ encounterId: 'bridge', author: 'Ann' }, { encounterId: 'other', author: null }] };
+  known.found = { place: FIRST, seen: LAST, differing: [{ encounterId: 'bridge', author: 'Ann', copyId: FIRST, full: false }, { encounterId: 'other', author: null, copyId: LAST, full: false }] };
   await compare();
   await compare();
   expect(known.toasts.map((item) => item.text)).toEqual(['New members see only part of the fight “The bridge”. The device of Ann stored something else for them than what really happened. Nothing changes for anyone else.']);
@@ -41,9 +44,23 @@ it('says each case once with what is known about it, and remembers it only once 
 });
 
 it('comes back with the next page when nobody pressed the button', async () => {
-  known.found = { place: null, seen: LAST, differing: [{ encounterId: 'other', author: 'Ann' }] };
+  known.found = { place: null, seen: LAST, differing: [{ encounterId: 'other', author: 'Ann', copyId: FIRST, full: false }] };
   await compare();
   vi.resetModules();
+  await compare();
+  expect(known.toasts).toHaveLength(2);
+});
+
+it('says that storage is missing, once per visit, and again when the copy could be put right', async () => {
+  const item = { encounterId: 'bridge', author: 'Ann', copyId: LAST, full: true };
+  known.found = { place: FIRST, seen: FIRST, differing: [item] };
+  await compare();
+  expect(known.toasts[0].text).toBe('New members see the fight “The bridge” wrongly. The device of Ann stored something else for them than what really happened. The campaign has too little storage left to correct it.');
+  known.toasts[0].press();
+  vi.resetModules();
+  await compare();
+  expect([known.toasts.length, known.asked]).toEqual([1, [null, FIRST]]);
+  known.found = { place: FIRST, seen: LAST, differing: [{ ...item, full: false }] };
   await compare();
   expect(known.toasts).toHaveLength(2);
 });

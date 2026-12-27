@@ -9,7 +9,7 @@
  *       ?old=1&fight=<id>&after=<seq>  DM roles: events that still lack a copy
  *                        under the current key, after that place
  *       ?check=1&after=<id>  copies other DM roles made, after that one, each
- *                        beside its event, so they can be compared; `settled`
+ *                        beside its event, so they can be compared (DM roles); `settled`
  *                        once no copy with a lower id can follow
  * POST  { encounterId, scope, keyVersion, copies: [{ seq, iv, ciphertext }] }
  *       DM roles: stores copies, all or none; iv and ciphertext null say that
@@ -22,6 +22,8 @@ import { logApiError } from '../../../../lib/api/errors';
 import { base64ByteLength } from '../../../../lib/characters/wire';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { CHECKS_PER_REQUEST, COPIES_PER_REQUEST, COPY_BYTES_MAX } from '../../../../lib/encounters/copyLimits';
+import { isCampaignDm } from '../../../../lib/rbac';
+import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { isInt, isUuid, objectWith } from '../../../../lib/validate';
 
 const SEQ_MAX = 1_000_000;
@@ -73,6 +75,12 @@ export const GET: APIRoute = async (context) => {
   if (params.has('check')) {
     const after = params.get('after');
     if (after !== null && !isUuid(after)) return contentError('invalidRequest', 400, locale);
+    const { data: member, error: memberError } = await supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle();
+    if (memberError) {
+      logApiError('encounters', 'Checking the role before comparing copies failed', memberError);
+      return contentError('loadFailed', 500, locale);
+    }
+    if (!isCampaignDm(toCampaignRole(member?.role))) return contentError('forbidden', 403, locale);
     let query = supabase
       .from('campaign_encounter_event_copies')
       .select('id, encounter_id, key_version, iv, ciphertext, created_at, author:profiles(display_name, username), event:campaign_encounter_events!inner(seq, scope, key_version, iv, ciphertext)')
