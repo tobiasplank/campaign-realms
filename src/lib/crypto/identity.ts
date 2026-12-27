@@ -10,6 +10,7 @@
 import { ACCOUNT_HEADER } from '../auth/accountGuard';
 import { apiFetch } from '../api/request';
 import { cryptoMemoryStore } from './memoryStore';
+import { noteSeedUnconfirmed } from './seedConfirmed';
 import { restoreIdentitySession, saveIdentitySession } from './identitySession';
 import {
   createNewIdentityVault,
@@ -105,18 +106,22 @@ function rethrowUnable(err: unknown): never {
   throw isKdfUnavailable(err) ? new IdentityError('device-unable') : err;
 }
 
-/** Vaults this page sent without hearing whether they were stored; their words were never shown */
+/** Words of the seed vaults this page sent without hearing whether they were stored, by `seedVaultMark`; they were never shown */
 const unanswered = new Map<string, string>();
+
+/** Names one seed vault: renewing the words keeps the keys and replaces the vault */
+const seedVaultMark = (kdfSalt: string, encryptedPrivateKey: string): string => `${kdfSalt}:${encryptedPrivateKey}`;
 
 /**
  * The vault the server already holds: from an attempt of this page whose
- * answer got lost, or from another device. An attempt's own words still
- * open it; those of another device were shown there, so there are none here.
+ * answer got lost, or from another device. An attempt's own words only count
+ * while its seed vault is the stored one: they may have been renewed since.
  */
 async function continueStored(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string | null }> {
   const state = await loadIdentityState(userId);
   if (state.state !== 'locked') throw new IdentityError('request-failed');
-  const mnemonic = unanswered.get(state.publicKeys.x25519PublicKey) ?? null;
+  const { recoveryVault } = state;
+  const mnemonic = (recoveryVault && unanswered.get(seedVaultMark(recoveryVault.kdf_salt, recoveryVault.encrypted_private_key))) ?? null;
   try {
     return { identity: await unlockIdentity(userId, password, state), mnemonic };
   } catch (err) {
@@ -128,7 +133,8 @@ async function continueStored(userId: string, password: string): Promise<{ ident
  * Creates the identity with a password vault and a recovery seed vault.
  * Returns the identity and the 12-word recovery seed, which the user must
  * write down: it is shown once and never stored in plaintext. Null when the
- * vault was made on another device, which showed the words.
+ * words that open the stored vault are not known here (made or renewed on
+ * another device).
  */
 export async function createIdentity(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string | null }> {
   const bundle = await createNewIdentityVault(password).catch(rethrowUnable);
@@ -145,7 +151,8 @@ export async function createIdentity(userId: string, password: string): Promise<
       },
     ],
   };
-  unanswered.set(publicKeys.x25519PublicKey, bundle.recoveryVault.mnemonic);
+  unanswered.set(seedVaultMark(bundle.recoveryVault.kdfSalt, bundle.recoveryVault.encryptedPrivateKey), bundle.recoveryVault.mnemonic);
+  noteSeedUnconfirmed(userId);
   try {
     await postVault(userId, upload);
   } catch (err) {

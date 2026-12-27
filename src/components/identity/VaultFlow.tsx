@@ -14,6 +14,7 @@ import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { loadIdentityState, type IdentityState } from '../../lib/crypto/identity';
 import { keepsIdentity } from '../../lib/crypto/identitySession';
+import { forgetSeedUnconfirmed, isSeedUnconfirmed } from '../../lib/crypto/seedConfirmed';
 import { onIdentityUnlocked } from '../../lib/realtime/events';
 import { forgetUnlockRedirect } from '../../lib/ui/unlockStep';
 import { VaultCreateForm, VaultSeedPanel, VaultUnlockForm, type IdentityLabels } from './VaultForms';
@@ -33,6 +34,8 @@ type View =
   | { kind: 'error' }
   | { kind: 'create' }
   | { kind: 'seed'; mnemonic: string }
+  /** The words of this vault were never confirmed as kept, or are not known here */
+  | { kind: 'no-seed' }
   | { kind: 'done' }
   | { kind: 'not-kept' }
   | { kind: 'unlock'; state: Extract<IdentityState, { state: 'locked' }> };
@@ -44,13 +47,19 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
-  const finish = useCallback(async () => {
-    if (!(await keepsIdentity(userId))) return setView({ kind: 'not-kept' });
+  const leave = useCallback(() => {
+    forgetSeedUnconfirmed(userId);
     forgetUnlockRedirect();
     if (!ownTab) return go(redirect);
     setView({ kind: 'done' });
     window.close();
   }, [userId, ownTab, redirect]);
+
+  const finish = useCallback(async () => {
+    if (!(await keepsIdentity(userId))) return setView({ kind: 'not-kept' });
+    if (isSeedUnconfirmed(userId)) return setView({ kind: 'no-seed' });
+    leave();
+  }, [userId, leave]);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,6 +109,17 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
 
   if (view.kind === 'done') return <Alert tone="success">{labels.unlockedClose}</Alert>;
 
+  if (view.kind === 'no-seed') {
+    return (
+      <div className="space-y-4">
+        <Alert tone="info">{labels.seedUnconfirmed}</Alert>
+        <Button variant="primary" size="sm" onClick={leave}>
+          {labels.continue}
+        </Button>
+      </div>
+    );
+  }
+
   if (view.kind === 'not-kept') {
     return (
       <div className="space-y-4">
@@ -117,7 +137,7 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
     return (
       <div className="space-y-3">
         {step}
-        <VaultCreateForm userId={userId} labels={labels} onCreated={(_identity, mnemonic) => (mnemonic ? setView({ kind: 'seed', mnemonic }) : void finish())} />
+        <VaultCreateForm userId={userId} labels={labels} onCreated={(_identity, mnemonic) => setView(mnemonic ? { kind: 'seed', mnemonic } : { kind: 'no-seed' })} />
       </div>
     );
   }
@@ -126,7 +146,7 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
     return (
       <div className="space-y-3">
         {step}
-        <VaultSeedPanel mnemonic={view.mnemonic} labels={labels} requireConfirm onDone={() => go(redirect)} />
+        <VaultSeedPanel mnemonic={view.mnemonic} labels={labels} requireConfirm onDone={leave} />
       </div>
     );
   }

@@ -1,6 +1,6 @@
 /** Setting up the vault again after the first answer got lost: the stored vault goes on, with the words that open it */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createIdentity, loadIdentityState, recoverIdentityWithSeed } from '../identity';
+import { createIdentity, loadIdentityState, recoverIdentityWithSeed, renewRecoverySeed, unlockIdentity } from '../identity';
 import { cryptoMemoryStore } from '../memoryStore';
 import { objectWith } from '../../validate';
 
@@ -22,7 +22,10 @@ function server() {
     const body = objectWith(JSON.parse(String(init.body)), ['publicKeys', 'vaults']);
     const keys = JSON.stringify(body?.publicKeys);
     if (state.stored && JSON.stringify(state.stored.publicKeys) !== keys) return Response.json({ success: false, error: 'exists' }, { status: 409 });
-    state.stored = body;
+    // As the database does: only the vaults that were sent are replaced
+    const sent = (body?.vaults ?? []) as { vaultType: string }[];
+    const kept = ((state.stored?.vaults ?? []) as { vaultType: string }[]).filter((vault) => !sent.some((next) => next.vaultType === vault.vaultType));
+    state.stored = body && { ...body, vaults: [...kept, ...sent] };
     if (state.loseAnswer) throw new TypeError('Failed to fetch');
     return Response.json({ success: true });
   });
@@ -48,6 +51,20 @@ it('goes on with the vault whose answer got lost, and shows the words that open 
   const locked = await loadIdentityState(USER);
   if (locked.state !== 'locked') throw new Error('expected a locked vault');
   expect((await recoverIdentityWithSeed(USER, mnemonic ?? '', 'another vault password', locked)).publicKeys).toEqual(identity.publicKeys);
+}, 60_000);
+
+it('shows no words when they were renewed elsewhere before the second attempt', async () => {
+  const state = server();
+  state.loseAnswer = true;
+  await expect(createIdentity(USER, PASSWORD)).rejects.toThrow('Failed to fetch');
+  state.loseAnswer = false;
+  // Another device unlocks the stored vault and renews the words
+  const locked = await loadIdentityState(USER);
+  if (locked.state !== 'locked') throw new Error('expected a locked vault');
+  await renewRecoverySeed(await unlockIdentity(USER, PASSWORD, locked));
+  cryptoMemoryStore.lock();
+  const { identity, mnemonic } = await createIdentity(USER, PASSWORD);
+  expect([identity.publicKeys.x25519PublicKey, mnemonic]).toEqual([locked.publicKeys.x25519PublicKey, null]);
 }, 60_000);
 
 it('says so when the stored vault has another password, and shows no words of a vault from another device', async () => {
