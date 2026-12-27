@@ -1001,7 +1001,7 @@ body:has(.realm-fight-bar) .realm-fight-pill {
   overflow-y: auto;
 }
 
-.realm-map:has(.realm-figure-panel) .realm-map__compass {
+.realm-map:has(:is(.realm-figure-panel, .realm-figure-window)) .realm-map__compass {
   display: none;
 }
 
