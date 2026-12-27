@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { getTranslations } from '../../../i18n';
 import type { MapGridSettings } from '../../../lib/maps/map';
+import '../../../lib/icons/maps';
 import GridPanel from '../GridPanel';
 import type { GridTool, useGridSettings } from '../useGridSettings';
 

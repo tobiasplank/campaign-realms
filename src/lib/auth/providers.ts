@@ -4,7 +4,7 @@
  * the dashboard), read from the public GoTrue settings endpoint and cached
  * briefly, so a provider without credentials never leads to an error page.
  */
-import type { IconName } from '../icons/registry.generated';
+import type { IconName } from '../icons/all';
 import { getSupabaseConfig } from '../supabase';
 import { isObject } from '../validate';
 

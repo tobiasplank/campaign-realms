@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "design-system": "patch"
+  },
+  "summary": "Load icons only where they are shown, so that every page gets a little smaller"
+}

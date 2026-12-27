@@ -10,7 +10,7 @@ import Layout from '../../layouts/Layout.astro';
 import Icon from '../../components/base/Icon.astro';
 import OrnamentRule from '../../components/base/OrnamentRule.astro';
 import { FRAME_SETS, THEMES } from '../../lib/appearance';
-import type { IconName } from '../../lib/icons/registry.generated';
+import type { IconName } from '../../lib/icons/all';
 
 if (!import.meta.env.DEV) {
   return new Response(null, { status: 404 });
