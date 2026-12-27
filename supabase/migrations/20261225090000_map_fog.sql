@@ -354,6 +354,7 @@ declare
   v_revision integer;
   v_before text[];
   v_files text[];
+  v_skip text := coalesce(current_setting('campaign_realms.skip_quota_check', true), '');
 begin
   if exists (select 1 from public.campaign_content c where c.id = p_map_id and c.visibility <> 'gm') then
     raise exception 'Players can still open the whole map' using errcode = '23514', detail = 'map_visible';
@@ -373,6 +374,11 @@ begin
    where c.kind = 'map_view' and c.campaign_id = v_campaign and c.id::text in (select e.value ->> 'view' from jsonb_array_elements(p_groups) e)
    order by c.id for key share;
   perform private.count_map_action(v_campaign, 'fog', jsonb_array_length(p_groups), 240);
+
+  -- These rows are counted but never refused for want of room: covering a place
+  -- must work in a full campaign too. They stay small (twelve groups a map, two
+  -- rows of at most 64 KiB each); pictures are checked when they are uploaded.
+  perform set_config('campaign_realms.skip_quota_check', 'on', true);
 
   for v_group in select value from jsonb_array_elements(p_groups) loop
     if jsonb_typeof(v_group) <> 'object'
@@ -460,6 +466,7 @@ begin
     )
     insert into public.media_removals (bucket_id, object_path) select g.bucket_id, g.object_path from gone g on conflict do nothing;
   end loop;
+  perform set_config('campaign_realms.skip_quota_check', v_skip, true);
   perform private.tell_map_fog(v_campaign, v_changed);
 end;
 $$;

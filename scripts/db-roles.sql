@@ -1778,8 +1778,16 @@ begin
   update public.campaign_content set visibility = 'gm' where id = v_map2;
   perform pg_temp.expect('a fog moves to another map', pg_temp.try_as('dm', format(v_save, v_map2, pg_temp.fog(v_a, 3))), '40001 revision_conflict');
 
-  -- Covering again
-  perform pg_temp.expect('covering', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 3, pg_temp.sees('{a1}')))), 'ok');
+  -- Covering again, in a campaign far over its room and with a row that grows; pictures are refused as before, also right after it
+  update public.campaign_map_usage set bytes = bytes + (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
+  perform pg_temp.expect('covering without room', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 3, pg_temp.sees('{a1}'), 4096))), 'ok');
+  perform pg_temp.expect('counted all the same', (select (u.bytes - (private.current_plan_limits()).campaign_map_bytes)::text from public.campaign_map_usage u where u.campaign_id = v_camp), (3 * s + 500 + 3072)::text);
+  begin
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/full.bin', 100, v_camp, v_a);
+    raise exception 'Pictures of views grow past the room';
+  exception when sqlstate 'PT413' then null;
+  end;
+  update public.campaign_map_usage set bytes = bytes - (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
   perform pg_temp.expect('covered picture', pg_temp.can('player', 'a1') || pg_temp.can('player', 'a2') || pg_temp.can('dm', 'a2'), 'truefalsefalse');
   perform pg_temp.expect('and queued', (select string_agg(r.object_path, ' ') from public.media_removals r where r.object_path in ('old', 'running', 'a1', 'a2')), 'a2');
   perform pg_temp.expect('one signal', (select count(*)::text from realtime.messages m where m.topic = 'user:' || pg_temp.uid('player') and m.payload ->> 'campaign' = v_camp::text and m.payload ->> 'table' = 'campaign_map_views'), '1');
