@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "documents",
+  "title": {
+    "en": "Share, pass on and trade documents",
+    "de": "Dokumente teilen, weitergeben und tauschen"
+  },
+  "points": [
+    {
+      "en": "With “Share with the party” you put a document into the party chest. Everyone in the party can read it there.",
+      "de": "Mit „Mit der Gruppe teilen“ legst du ein Dokument in die Gruppentruhe. Dort können es alle in der Gruppe lesen."
+    },
+    {
+      "en": "With “Give to a character” you pass a document on, also to NPCs you know.",
+      "de": "Mit „An einen Charakter geben“ gibst du ein Dokument weiter, auch an NPCs, die du kennst."
+    },
+    {
+      "en": "In a trade, you can lay documents on the table. Both see the paper from outside; the other side can read it only after the trade.",
+      "de": "Beim Tausch kannst du Dokumente auf den Tisch legen. Beide sehen das Papier von außen, lesen kann es die andere Seite erst nach dem Tausch."
+    },
+    {
+      "en": "DMs can give documents in the name of an NPC. The paper then says who it came from.",
+      "de": "DMs können Dokumente im Namen eines NPCs geben. Auf dem Papier steht dann, von wem es kommt."
+    }
+  ],
+  "details": {
+    "en": "The documents in the party chest are shown on the “Players & characters” page in the card of your party. Whoever takes one out has it alone until it is shared again. If you give a document to an NPC, the DMs receive it. You can trade documents only with player characters.",
+    "de": "Die Dokumente in der Gruppentruhe stehen auf der Seite „Spieler & Charaktere“ in der Karte deiner Gruppe. Wer eines herausnimmt, hat es allein, bis es wieder geteilt wird. Gibst du ein Dokument einem NPC, bekommen es die DMs. Tauschen kannst du Dokumente nur mit Spielercharakteren."
+  },
+  "image": {
+    "en": "/releases/20261227-share-and-trade-documents/trade-en.webp",
+    "de": "/releases/20261227-share-and-trade-documents/trade-de.webp"
+  },
+  "alt": {
+    "en": "A trade between two characters with a sealed paper on each side",
+    "de": "Ein Tausch zwischen zwei Charakteren, auf jeder Seite liegt ein versiegeltes Papier"
+  }
+}

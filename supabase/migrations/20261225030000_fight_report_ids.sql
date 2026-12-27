@@ -2,10 +2,8 @@
 -- 20261221_plan_next_stage/05_pursuits_and_factions.md; reports:
 -- 20261216120000_encounter_reports.sql).
 --
--- A fight report carries the id of its encounter, and members choose the ids
--- of what they write: whoever stored a comment under the id of a fight kept
--- its report from ever being stored. Ids are unique over all campaigns, so
--- the check looks at every campaign's fights, not only at those of the row's.
+-- Ids are unique over all campaigns, so the check looks at every campaign's
+-- fights.
 --
 -- Runs after the row passed RLS and answers like an id that is in use, so
 -- nobody learns from it that a fight exists (Postgres leaves out the detail of

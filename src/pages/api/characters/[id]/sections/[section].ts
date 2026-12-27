@@ -6,7 +6,7 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonObject } from '../../../../../lib/http';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
-import { base64ToBytea, byteaToBase64, envelopeToSectionColumns, isWrappedKey, MAX_SECTION_BODY_BYTES, sectionRowToEnvelope, toCharacterSection, type StoredSection } from '../../../../../lib/characters/wire';
+import { byteaToBase64, envelopeToSectionColumns, firstSectionArgs, isWrappedKey, MAX_SECTION_BODY_BYTES, sectionRowToEnvelope, toCharacterSection, type StoredSection } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID, type CharacterRequest } from '../../../../../lib/characters/server';
 
 /**
@@ -62,52 +62,17 @@ export const PUT: APIRoute = async (context) => {
   const envelope = parseSectionEnvelope(rawEnvelope);
   if (!envelope) return errorResponse('invalidEnvelope', 400, locale);
 
-  const columns = envelopeToSectionColumns(envelope);
-
   if (envelope.revision === 1) {
     if (!isWrappedKey(wrappedKey)) return errorResponse('invalidEnvelope', 400, locale);
-
-    const { data: existing, error: existingError } = await supabase
-      .from('character_sections')
-      .select('revision')
-      .eq('character_id', characterId)
-      .eq('section', section)
-      .maybeSingle();
-    // Without this answer nothing may be replaced below
-    if (existingError) return characterWriteError(existingError, locale);
-    if (existing) return errorResponse('revisionConflict', 409, locale);
-
-    // A grant left over from a failed first save is replaced.
-    const { error: staleGrantError } = await supabase
-      .from('character_key_grants')
-      .delete()
-      .eq('character_id', characterId)
-      .eq('section', section)
-      .eq('key_version', envelope.keyVersion)
-      .eq('recipient_kind', 'owner');
-    if (staleGrantError) return characterWriteError(staleGrantError, locale);
-
-    const { error: grantError } = await supabase.from('character_key_grants').insert({
-      character_id: characterId,
-      owner_id: userId,
-      section,
-      key_version: envelope.keyVersion,
-      recipient_kind: 'owner',
-      recipient_id: userId,
-      wrapped_key: base64ToBytea(wrappedKey),
-    });
-    if (grantError) return characterWriteError(grantError, locale);
-
-    const { error } = await supabase
-      .from('character_sections')
-      .insert({ character_id: characterId, owner_id: userId, section, ...columns });
+    // The section and its key in one step: a second device that saves at the same moment gets the conflict
+    const { error } = await supabase.rpc('create_character_section', firstSectionArgs(characterId, section, envelope, wrappedKey));
     if (error) return characterWriteError(error, locale);
     return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, section) });
   }
 
   const { data, error } = await supabase
     .from('character_sections')
-    .update(columns)
+    .update(envelopeToSectionColumns(envelope))
     .eq('character_id', characterId)
     .eq('section', section)
     .eq('revision', envelope.revision - 1)
