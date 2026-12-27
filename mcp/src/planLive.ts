@@ -15,6 +15,14 @@
  * so a joiner that seeded already merges instead of doubling) and appends.
  * It keeps answering for a moment after the store, then says `bye`.
  *
+ * Like every editor it tells which stored version its text holds
+ * (`src/lib/planning/livePresence.ts`): after the store the editors learn
+ * the new one, so their next save is no conflict.
+ *
+ * Once the addition reached somebody it is stored in any case, also when the
+ * channel ends; a second try would add it twice. Before that, everything
+ * that goes wrong stops the write.
+ *
  * Safety net: editors that are there but send no document, or a channel
  * that does not answer, stop the write (`LiveBusyError`,
  * `LiveUnavailableError`), so nothing is stored that an open editor would
@@ -22,6 +30,8 @@
  * the browser (`usePlanLive`); the server only relays ciphertext.
  */
 import * as Y from 'yjs';
+import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protocols/awareness';
+import { parsePresence, type LivePresence } from '../../src/lib/planning/livePresence';
 import { deriveLiveKey, newLiveSession, openLive, parseRelayedPacket, sealLive, type LivePacket, type LiveType } from '../../src/lib/planning/live';
 import { appendBlocks, seedDoc } from '../../src/lib/planning/liveText';
 import type { PlanDoc } from '../../src/lib/planning/doc';
@@ -34,9 +44,15 @@ const SYNC_MS = 1500;
 const SETTLE_MS = 150;
 /** How long the assistant still answers joiners after the store */
 const LINGER_MS = 2000;
+/** A packet without an answer by then may or may not have arrived */
+const POST_MS = 10_000;
 
 export class LiveBusyError extends Error {}
 export class LiveUnavailableError extends Error {}
+/** The open editors have the addition, but it could not be stored */
+export class LiveUnsavedError extends Error {}
+/** Nobody knows whether the packet arrived */
+class UnansweredError extends LiveUnavailableError {}
 
 export type LiveOutcome = 'alone' | 'appended';
 
@@ -44,11 +60,17 @@ export interface LiveAppendInput {
   campaignId: string;
   entryId: string;
   dm: { key: Uint8Array; version: number };
+  /** The stored version the addition builds on */
+  revision: number;
   /** The stored text before the addition; seeds the document when nobody edits */
   stored: PlanDoc;
   blocks: PlanDoc['content'];
-  /** Stores the extended entry while the assistant holds the live document */
-  store: () => Promise<void>;
+  /**
+   * Stores the extended entry while the assistant holds the live document and
+   * returns the new version. `shared`: editors already have the addition, so
+   * a version stored in between is no reason to give up.
+   */
+  store: (shared: boolean) => Promise<number>;
   /** Waits; tests shorten them */
   timing?: { ready: number; sync: number; settle: number; linger: number };
 }
@@ -78,6 +100,11 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
   const key = await deriveLiveKey(input.dm.key, input.campaignId, entry);
   const session = newLiveSession();
   const doc = new Y.Doc();
+  const awareness = new Awareness(doc);
+  /** The version the document was filled from; null while an editor did not tell it */
+  let seed: number | null = null;
+  /** The addition may be with an editor */
+  let shared = false;
   /** Sessions that showed an editor (cursor, update) */
   const peers = new Set<string>();
   /** Sessions that sent text changes; a joiner that did holds a document of its own */
@@ -89,15 +116,37 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
    */
   const joiners = new Map<string, Uint8Array>();
   let holding = false;
+  /** The newest stored version whose text the document holds */
+  let held = 0;
   let synced = false;
   let ready = false;
   const abort = new AbortController();
 
   const post = async (packet: LivePacket) => {
-    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet) });
+    const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet), signal: AbortSignal.timeout(POST_MS) }).catch(() => {
+      throw new UnansweredError('The live channel did not answer.');
+    });
     if (!response.ok) throw new LiveUnavailableError(`The live channel refused a packet (${response.status}).`);
   };
   const send = async (type: Exclude<LiveType, 'bye'>, bytes: Uint8Array) => post(await sealLive(key, entry, type, session, input.dm.version, bytes));
+
+  /** A packet with the addition: refused means nobody has it, no answer means somebody may */
+  const share = async (type: 'sync' | 'update', bytes: Uint8Array) => {
+    try {
+      await send(type, bytes);
+      shared = true;
+    } catch (err) {
+      if (err instanceof UnansweredError) shared = true;
+      else if (!shared) throw err;
+    }
+  };
+  /** Tells the editors whose text follows, and which stored version it holds */
+  const tell = async (saved: number) => {
+    if (seed === null) return;
+    awareness.setLocalState({ live: { session, seed, saved } satisfies LivePresence });
+    await send('awareness', encodeAwarenessUpdate(awareness, [doc.clientID]));
+  };
+  const presenceOf = (from: string) => [...awareness.getStates().values()].map((state) => parsePresence(state.live)).find((other) => other?.session === from) ?? null;
 
   const receive = async (data: string) => {
     let value: unknown;
@@ -117,15 +166,27 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
     const bytes = await openLive(key, packet);
     if (!bytes) return;
     if (packet.type === 'hello') {
-      if (holding) await send('sync', Y.encodeStateAsUpdate(doc, bytes));
-      else joiners.set(packet.session, bytes);
+      if (holding) {
+        await tell(held);
+        await share('sync', Y.encodeStateAsUpdate(doc, bytes));
+      } else joiners.set(packet.session, bytes);
       return;
     }
     peers.add(packet.session);
     if (packet.type === 'update') changed.add(packet.session);
+    if (packet.type === 'awareness') applyAwarenessUpdate(awareness, bytes, 'remote');
+    const theirs = presenceOf(packet.session);
+    // Documents filled from different versions are never mixed
+    if (theirs && seed !== null && theirs.seed !== seed) return;
     if (packet.type === 'sync' || packet.type === 'update') {
       Y.applyUpdate(doc, bytes);
-      if (packet.type === 'sync') synced = true;
+      if (packet.type === 'sync') {
+        synced = true;
+        if (theirs) {
+          seed = theirs.seed;
+          held = Math.max(held, theirs.saved);
+        }
+      }
     }
   };
 
@@ -166,18 +227,39 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
     }
     const silent = silentPeers();
     if (!synced && silent.length > 0) throw new LiveBusyError('The entry is open in a browser that did not share its text.');
-    if (synced) await send('update', appendBlocks(doc, input.blocks));
-    else {
+    // Whoever opens the entry later would get no answer; nobody has the addition yet, so another try is safe
+    const listening = () => {
+      if (ended) throw new LiveUnavailableError('The live channel of the planning ended.');
+    };
+    listening();
+    if (synced) {
+      if (held > input.revision) throw new LiveUnavailableError('The entry was stored in a browser meanwhile.');
+      await tell(held);
+      await share('update', appendBlocks(doc, input.blocks));
+    } else {
+      seed = held = input.revision;
       seedDoc(doc, input.stored);
       appendBlocks(doc, input.blocks);
     }
     // From here on every joiner gets the extended text; those that came during the wait first
     holding = true;
-    for (const vector of joiners.values()) await send('sync', Y.encodeStateAsUpdate(doc, vector));
+    if (joiners.size > 0) await tell(held).catch((err: unknown) => {
+      if (!shared) throw err;
+    });
+    for (const vector of joiners.values()) await share('sync', Y.encodeStateAsUpdate(doc, vector));
     joiners.clear();
-    // Whoever opens the entry now would get no answer and store over the addition
-    if (ended) throw new LiveUnavailableError('The live channel of the planning ended.');
-    await input.store();
+    if (!shared) listening();
+    let stored: number;
+    try {
+      stored = await input.store(shared);
+    } catch (err) {
+      throw shared ? new LiveUnsavedError('The addition is in the open editors but could not be stored.') : err;
+    }
+    // Only when the document held what was replaced: otherwise the editors' next save has to be a conflict
+    if (held === input.revision && stored === input.revision + 1) {
+      held = stored;
+      await tell(held).catch(() => undefined);
+    }
     await wait(timing.linger);
     await chain;
     return synced ? 'appended' : 'alone';
@@ -185,6 +267,7 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
     // Editors forget this session at once instead of after their timeout
     await post({ entry, type: 'bye', session, v: input.dm.version, iv: '', data: '' }).catch(() => undefined);
     abort.abort();
+    awareness.destroy();
     doc.destroy();
   }
 }

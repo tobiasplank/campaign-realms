@@ -16,6 +16,7 @@ function outbox(answers: (Posted | Error)[], whole: () => Uint8Array | null = ()
     },
     question: () => text('?'),
     whole,
+    presence: () => text('me'),
     onReachable: (value) => reachable.push(value),
   });
   return { box, sent, reachable };
@@ -39,10 +40,10 @@ describe('packets of a document edited together', () => {
       await pass(0);
       expect(sent).toEqual(['update a']);
       await pass(1000);
-      expect(sent).toEqual(['update a', 'sync all']);
+      expect(sent).toEqual(['update a', 'awareness me', 'sync all']);
       box.send('update', text('d'));
       await pass(60_000);
-      expect(sent).toEqual(['update a', 'sync all', 'update d']);
+      expect(sent).toEqual(['update a', 'awareness me', 'sync all', 'update d']);
       expect(reachable).toEqual([]);
     }
   });
@@ -75,13 +76,20 @@ describe('packets of a document edited together', () => {
     expect(await box.settled()).toBe('sent');
   });
 
+  it('sends a cursor again that the others have to get', async () => {
+    const { box, sent } = outbox(['later']);
+    box.send('awareness', text('c'), true);
+    await pass(1000);
+    expect(sent).toEqual(['awareness c', 'awareness me', 'sync all']);
+  });
+
   it('tries at once when somebody wants to save', async () => {
     const { box, sent } = outbox(['later', 'later', 'sent']);
     box.send('update', text('a'));
     await pass(0);
     expect(await box.settled()).toBe('later');
     expect(await box.settled()).toBe('sent');
-    expect(sent).toEqual(['update a', 'sync all', 'sync all']);
+    expect(sent).toEqual(['update a', 'awareness me', 'awareness me', 'sync all']);
   });
 
   it('says when the relay is down and when it is back', async () => {
@@ -102,7 +110,7 @@ describe('packets of a document edited together', () => {
     expect(await box.settled()).toBe('refused');
     box.again();
     await pass(0);
-    expect(sent).toEqual(['update a', 'sync all']);
+    expect(sent).toEqual(['update a', 'awareness me', 'sync all']);
   });
 
   it('sends nothing more once it stopped', async () => {

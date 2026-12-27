@@ -23,7 +23,7 @@ import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import PlanDocView from './PlanDocView';
 import type { PlanEditor } from './LivePlanText';
-import type { LiveSettled } from './usePlanLive';
+import { saveLive, SeenTexts, type LiveSession } from '../../lib/planning/liveSave';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
@@ -126,6 +126,18 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const loadRef = useRef(load);
   loadRef.current = load;
+  /** Stored texts of the open entry, version by version */
+  const editedId = editing?.entry?.id ?? null;
+  const seenTexts = useMemo(() => {
+    const texts = new SeenTexts();
+    if (editedId && editing?.entry) texts.note(editing.entry);
+    return texts;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new list only for another entry
+  }, [editedId]);
+  useEffect(() => {
+    const stored = load?.entries.find((entry) => entry.id === editedId);
+    if (stored) seenTexts.note(stored);
+  }, [load, editedId, seenTexts]);
 
   const reload = useCallback(async () => {
     try {
@@ -458,18 +470,23 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                 userId={props.userId}
                 editors={props.editors}
                 onCancel={() => setEditing(null)}
-                onSave={async (payload, id, shared) => {
-                  let saved: OpenPlanEntry;
-                  try {
-                    saved = await savePlanEntry(props.campaignId, payload, editing.entry, keys, identity, id);
-                  } catch (err) {
-                    // Live text: another DM saved the shared state meanwhile; the last save writes it
-                    const fresh = shared && err instanceof ContentRequestError && err.status === 409 ? (await reload())?.entries.find((entry) => entry.id === id) : undefined;
-                    if (!fresh) throw err;
-                    saved = await savePlanEntry(props.campaignId, payload, fresh, keys, identity, id);
-                  }
+                onSave={async (payload, id, live) => {
+                  const entry = editing.entry;
+                  const saved =
+                    entry && live
+                      ? await saveLive({
+                          payload,
+                          entry,
+                          live,
+                          seen: seenTexts,
+                          save: (next, previous) => savePlanEntry(props.campaignId, next, previous, keys, identity, id),
+                          fresh: async () => (await reload())?.entries.find((item) => item.id === id),
+                          isConflict: (err) => err instanceof ContentRequestError && err.status === 409,
+                        })
+                      : await savePlanEntry(props.campaignId, payload, entry, keys, identity, id);
                   // Also when the reload fails: the entry opened again must not show the text from before
                   setLoad((state) => state && { ...state, entries: [...state.entries.filter((entry) => entry.id !== saved.id), saved] });
+                  await live?.saved(saved.handle.revision);
                   await reload();
                   setEditing(null);
                   setFolderId(saved.payload.folderId);
@@ -675,7 +692,7 @@ function EntryForm(props: {
   userId: string;
   editors: PlanEditor[];
   onCancel: () => void;
-  onSave: (payload: PlanEntryPayload, id: string, shared: boolean) => Promise<void>;
+  onSave: (payload: PlanEntryPayload, id: string, live: LiveSession | null) => Promise<void>;
 }) {
   const { dictionary } = props;
   // New entries get their id now, so their text can link to their own sections
@@ -696,9 +713,9 @@ function EntryForm(props: {
     docRef.current = next;
     setDoc(next);
   }, []);
-  const settleRef = useRef<(() => Promise<LiveSettled>) | null>(null);
-  const onSession = useCallback((settle: (() => Promise<LiveSettled>) | null) => {
-    settleRef.current = settle;
+  const sessionRef = useRef<LiveSession | null>(null);
+  const onSession = useCallback((session: LiveSession | null) => {
+    sessionRef.current = session;
   }, []);
   // Stored entries with the DM key are edited live (phase R)
   const live = props.entry !== null && Boolean(props.create.keys.keys.dm);
@@ -710,8 +727,8 @@ function EntryForm(props: {
     const target = props.entries.filter((entry) => entry.payload.folderId === folderId && entry.id !== props.entry?.id);
     const sort = previous && previous.folderId === folderId ? previous.sort : endSort(target);
     try {
-      const settled = (await settleRef.current?.()) ?? 'alone';
-      if (settled === 'waiting') {
+      const session = sessionRef.current;
+      if ((await session?.settle()) === 'waiting') {
         setError(t.saveFailed);
         setBusy(false);
         return;
@@ -727,7 +744,7 @@ function EntryForm(props: {
         played: previous?.played ?? false,
         encounterId: encounterId || null,
         placeId,
-      }, entryId, settled === 'shared');
+      }, entryId, session);
     } catch (err) {
       console.error('[planning] Saving an entry failed:', err);
       setError(err instanceof ContentRequestError && err.status === 409 ? t.conflict : t.saveFailed);
@@ -778,6 +795,7 @@ function EntryForm(props: {
           userId={props.userId}
           editors={props.editors}
           liveLabels={t.live}
+          revision={props.entry?.handle.revision ?? 0}
           onSession={onSession}
           initial={doc}
           onChange={changeDoc}

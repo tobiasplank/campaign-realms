@@ -6,7 +6,8 @@
 import { useEffect, useMemo } from 'react';
 import Icon from '../base/Icon';
 import PlanTextEditor, { type PlanTextEditorProps } from './PlanTextEditor';
-import { usePlanLive, type LiveSettled } from './usePlanLive';
+import type { LiveSession } from '../../lib/planning/liveSave';
+import { usePlanLive } from './usePlanLive';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { collabColorIndex } from '../../lib/planning/live';
@@ -27,8 +28,10 @@ type Props = Omit<PlanTextEditorProps, 'live'> & {
   editors: readonly PlanEditor[];
   labels: PlanTextEditorProps['labels'];
   liveLabels: TranslationDictionary['planning']['live'];
-  /** Gets what the form asks before it saves (`settle`); null once the text is gone */
-  onSession: (settle: (() => Promise<LiveSettled>) | null) => void;
+  /** The stored version the form opened */
+  revision: number;
+  /** Gets what the form asks while it saves; null once the text is gone */
+  onSession: (session: LiveSession | null) => void;
 };
 
 function Avatar({ editor, slot, label }: { editor: PlanEditor | null; slot: number; label: string }) {
@@ -45,16 +48,16 @@ function Avatar({ editor, slot, label }: { editor: PlanEditor | null; slot: numb
   );
 }
 
-export default function LivePlanText({ campaignId, entryId, keys, userId, editors, liveLabels, onSession, ...editorProps }: Props) {
+export default function LivePlanText({ campaignId, entryId, revision, keys, userId, editors, liveLabels, onSession, ...editorProps }: Props) {
   const self = editors.find((editor) => editor.id === userId);
   const user = useMemo(() => ({ name: self?.name || liveLabels.someone, slot: collabColorIndex(userId) }), [self?.name, liveLabels.someone, userId]);
-  const live = usePlanLive({ campaignId, entryId, keys, user });
+  const live = usePlanLive({ campaignId, entryId, revision, keys, user });
 
-  const { settle } = live;
+  const { session } = live;
   useEffect(() => {
-    onSession(settle);
+    onSession(session);
     return () => onSession(null);
-  }, [settle, onSession]);
+  }, [session, onSession]);
 
   // One avatar per person, even with several open forms
   const people = [...new Set(live.peers.map((peer) => peer.userId))];

@@ -40,7 +40,7 @@ export function fakePage() {
       useRef: (value: unknown) => memo(() => ({ current: value }), []),
       useState(initial: unknown) {
         const slot = next();
-        if (!('value' in slot)) slot.value = initial;
+        if (!('value' in slot)) slot.value = typeof initial === 'function' ? initial() : initial;
         const set = memo(
           () => (to: unknown) => {
             const value: unknown = typeof to === 'function' ? to(slot.value) : to;

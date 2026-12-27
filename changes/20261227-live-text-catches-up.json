@@ -1,4 +1,4 @@
 {
   "parts": { "planning": "patch", "realtime": "patch", "assistant": "patch" },
-  "summary": "Keep everyone's changes when several Dungeon Masters write the same planning entry, also after a short gap in the connection"
+  "summary": "Keep everyone's changes when several Dungeon Masters and the assistant write the same planning entry, also after a short gap in the connection"
 }

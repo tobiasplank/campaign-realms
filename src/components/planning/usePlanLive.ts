@@ -12,15 +12,17 @@
  * instead of doubling the text.
  *
  * What did not arrive is sent again (liveOutbox.ts), and an editor that
- * notices a gap in what it got says `hello` once more. Before a form saves
- * it asks `settle` whether its text really is the common one, so it never
- * stores over changes it has not seen.
+ * notices a gap in what it got says `hello` once more. Editors tell each
+ * other which stored version their text holds (livePresence.ts), so a form
+ * never stores over a version it has not seen (liveSave.ts).
  */
 import { apiFetch } from '../../lib/api/request';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Y from 'yjs';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import type { CampaignKeys } from '../../lib/campaign/keys';
+import { presences, type LivePresence } from '../../lib/planning/livePresence';
+import type { LiveSession } from '../../lib/planning/liveSave';
 import { createOutbox, postedAs, type Posted } from '../../lib/planning/liveOutbox';
 import { deriveLiveKey, newLiveSession, openLive, parseRelayedPacket, sealLive, type LivePacket, type LiveType } from '../../lib/planning/live';
 
@@ -30,7 +32,13 @@ const SYNC_WAIT_MS = 700;
 const FLUSH_MS = 120;
 /** The caret follows the text it stands in */
 const CURSOR_MS = 300;
-/** How long the others may take to answer a `hello` that asks for missing changes */
+/** A packet without an answer by then counts as lost */
+const POST_MS = 10_000;
+/** A form that saves waits at most this long for its packets */
+const SETTLE_MS = 12_000;
+/** How long a joiner whose `hello` can't be sent waits before it seeds the document */
+const UNHEARD_MS = 3000;
+/** How long the others may take to answer a `hello` that asks for missing changes, or to tell what they stored */
 const ANSWER_MS = 1500;
 /** A page that lost its stream for good tries again when somebody works on it, at most this often */
 const WAKE_MS = 10_000;
@@ -41,13 +49,6 @@ const REMOTE = Symbol('remote');
 export type LiveStatus = 'connecting' | 'live' | 'offline';
 /** 'pending' until the document came from a peer ('synced') or is to be filled from the stored text ('seed') */
 export type LiveStart = 'pending' | 'synced' | 'seed';
-
-/**
- * Whether the text of this page is the common one. `waiting`: others have the
- * entry open and lack changes of this page, saving now would let them store
- * over these.
- */
-export type LiveSettled = 'shared' | 'alone' | 'waiting';
 
 export interface LivePeer {
   session: string;
@@ -61,8 +62,8 @@ export interface PlanLive {
   start: LiveStart;
   /** Other editors of this entry, one per open form */
   peers: LivePeer[];
-  /** Brings everyone to the same text, as far as possible right now */
-  settle: () => Promise<LiveSettled>;
+  /** What the form asks before and after it saves */
+  session: LiveSession;
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -70,19 +71,25 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 interface Options {
   campaignId: string;
   entryId: string;
+  /** The stored version the page opened */
+  revision: number;
   keys: CampaignKeys;
   /** Name and color slot shown at this editor's caret */
   user: { name: string; slot: number };
 }
 
-export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanLive {
+export function usePlanLive({ campaignId, entryId, revision, keys, user }: Options): PlanLive {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- another entry needs a new document
   const doc = useMemo(() => new Y.Doc(), [entryId]);
   const awareness = useMemo(() => new Awareness(doc), [doc]);
   const [status, setStatus] = useState<LiveStatus>('connecting');
   const [start, setStart] = useState<LiveStart>('pending');
   const [peers, setPeers] = useState<LivePeer[]>([]);
-  const settleRef = useRef<() => Promise<LiveSettled>>(async () => 'alone');
+  const revisionRef = useRef(revision);
+  revisionRef.current = revision;
+  /** Without a live document only the version the page opened counts */
+  const [alone] = useState<LiveSession>(() => ({ settle: async () => 'ready', knows: () => revisionRef.current, hears: async () => false, saved: async () => undefined }));
+  const sessionRef = useRef(alone);
   const userRef = useRef(user);
   userRef.current = user;
   const dmRef = useRef(keys.keys.dm ?? null);
@@ -121,12 +128,46 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
     let missing = false;
     let askedAt = 0;
     let askTimer: number | undefined;
+    /** The version the document was filled from; null while a peer has not told it */
+    let seed: number | null = null;
+    /** The newest stored version whose text the document holds; null while a peer has not told it */
+    let holds: number | null = null;
+    /** Editors whose document was filled from another version: nothing of theirs is merged */
+    const foreign = new Set<string>();
+    /** Editors whose text was older than the version this page opened; one that just hears of it is asked again */
+    const stale = new Set<string>();
 
     const decide = (value: Exclude<LiveStart, 'pending'>) => {
       if (decided) return;
       decided = true;
       window.clearTimeout(syncTimer);
+      if (value === 'seed') seed = holds = revisionRef.current;
+      learn();
+      // Before the first change of ours: whoever filled a document from another version must not merge it
+      if (value === 'seed') sendAwareness(true);
       setStart(value);
+      if (missing) askAgain();
+    };
+    /** While this page waits for a text: whether that editor holds an older version than the page opened */
+    const isStale = (from: string) => {
+      const saved = presences(awareness).find((other) => other.session === from)?.saved;
+      return saved !== undefined && saved < revisionRef.current;
+    };
+    /** Tells the others what the document holds */
+    const present = () => {
+      if (seed === null || holds === null) return;
+      awareness.setLocalStateField('live', { session, seed, saved: holds } satisfies LivePresence);
+    };
+    /** Takes in what the others tell about theirs */
+    const learn = (from?: string) => {
+      const others = presences(awareness);
+      if (decided && seed === null) seed = others.find((other) => other.session === from)?.seed ?? null;
+      for (const other of others) {
+        if (seed !== null && other.seed !== seed) foreign.add(other.session);
+        else if (decided && seed !== null && !missing) holds = Math.max(holds ?? 0, other.saved);
+      }
+      const told = awareness.getLocalState()?.live as LivePresence | undefined;
+      if (told?.saved !== holds || told?.seed !== seed) present();
     };
     const publishPeers = () => setPeers([...seen].map(([peerSession, peer]) => ({ session: peerSession, userId: peer.userId })));
 
@@ -134,13 +175,14 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
       if (!closed) setStatus(!reachable || asleep ? 'offline' : connected ? 'live' : 'connecting');
     };
     const post = async (packet: LivePacket, keepalive = false): Promise<Posted> => {
-      const response = await apiFetch(`/api/campaigns/${campaignId}/planning-live`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet), keepalive });
+      const response = await apiFetch(`/api/campaigns/${campaignId}/planning-live`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet), keepalive, signal: AbortSignal.timeout(POST_MS) });
       return postedAs(response.status);
     };
     const outbox = createOutbox({
       post: async (type, bytes) => (key ? post(await sealLive(key, entryId, type, session, dm.version, bytes)) : 'refused'),
       question: () => Y.encodeStateVector(doc),
       whole: () => (decided ? Y.encodeStateAsUpdate(doc) : null),
+      presence: () => encodeAwarenessUpdate(awareness, [doc.clientID]),
       onReachable: (reaches) => {
         reachable = reaches;
         showStatus();
@@ -149,10 +191,22 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
     const send = (type: Exclude<LiveType, 'bye'>, bytes: Uint8Array) => {
       if (key && !closed) outbox.send(type, bytes);
     };
+    const company = () => [...seen.keys()].some((peer) => !foreign.has(peer));
     const hello = () => {
-      askedAt = Date.now();
+      const asked = (askedAt = Date.now());
       send('hello', Y.encodeStateVector(doc));
+      // Heard by everyone and answered by nobody: nobody is there who has more
+      void outbox.settled().then(async (posted) => {
+        await wait(ANSWER_MS);
+        if (closed || posted !== 'sent' || !missing || !connected || asked !== askedAt) return;
+        const answered = [...seen].some(([peer, { at }]) => at >= asked && !foreign.has(peer));
+        if (answered || hasGap()) return askAgain();
+        missing = false;
+        learn();
+      });
     };
+    /** Yjs keeps what builds on a change that never arrived */
+    const hasGap = () => doc.store.pendingStructs !== null || doc.store.pendingDs !== null;
     /** Asks for the document again, at most every two seconds */
     const askAgain = () => {
       askTimer ??= window.setTimeout(() => {
@@ -175,13 +229,14 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
       pending.push(update);
       flushTimer ??= window.setTimeout(flush, FLUSH_MS);
     };
-    const sendAwareness = () => {
+    const sendAwareness = (must = false) => {
+      window.clearTimeout(awarenessTimer);
       awarenessTimer = undefined;
-      send('awareness', encodeAwarenessUpdate(awareness, [doc.clientID]));
+      if (key && !closed) outbox.send('awareness', encodeAwarenessUpdate(awareness, [doc.clientID]), must);
     };
     const onAwarenessUpdate = ({ added, updated, removed }: { added: number[]; updated: number[]; removed: number[] }, origin: unknown) => {
       if (origin !== 'local' || ![...added, ...updated, ...removed].includes(doc.clientID)) return;
-      awarenessTimer ??= window.setTimeout(sendAwareness, CURSOR_MS);
+      awarenessTimer ??= window.setTimeout(() => sendAwareness(), CURSOR_MS);
     };
 
     const receive = async (raw: string) => {
@@ -205,20 +260,33 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
       if (!known) publishPeers();
       try {
         if (packet.type === 'hello') {
-          // Only an editor that holds the document answers; the joiner gets our cursor too
-          if (decided) send('sync', Y.encodeStateAsUpdate(doc, bytes));
+          // Our cursor first: it tells whose text follows. Only an editor that holds the document answers
           sendAwareness();
+          if (decided && !foreign.has(packet.session)) send('sync', Y.encodeStateAsUpdate(doc, bytes));
+        } else if (packet.type !== 'awareness' && foreign.has(packet.session)) {
+          return;
+        } else if (packet.type === 'update' && !decided) {
+          // Nothing to build on yet; the sync of its sender holds it too
+          missing = true;
+        } else if (packet.type === 'sync' && !decided && isStale(packet.session)) {
+          stale.add(packet.session);
         } else if (packet.type === 'sync' || packet.type === 'update') {
           Y.applyUpdate(doc, bytes, REMOTE);
-          // Yjs keeps what builds on a change that never arrived
-          const gap = doc.store.pendingStructs !== null || doc.store.pendingDs !== null;
-          if (gap) {
+          if (hasGap()) {
             missing = true;
             askAgain();
           } else if (packet.type === 'sync') missing = false;
-          if (packet.type === 'sync') decide('synced');
+          if (packet.type === 'sync') {
+            decide('synced');
+            learn(packet.session);
+          }
         } else if (packet.type === 'awareness') {
           applyAwarenessUpdate(awareness, bytes, REMOTE);
+          learn(packet.session);
+          if (!decided && stale.has(packet.session) && !isStale(packet.session)) {
+            stale.delete(packet.session);
+            hello();
+          }
         }
       } catch (err) {
         console.warn('[planning] A live packet could not be applied:', err);
@@ -254,10 +322,19 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
         connected = true;
         // A document from before the gap lacks what the others wrote meanwhile; they answer with it
         if (decided) missing = true;
+        // Our document's version first, so nobody mixes theirs with one from another
+        if (decided) sendAwareness();
         hello();
         outbox.again();
         showStatus();
-        if (!decided) syncTimer = window.setTimeout(() => decide('seed'), SYNC_WAIT_MS);
+        if (decided) return;
+        window.clearTimeout(syncTimer);
+        syncTimer = window.setTimeout(() => decide('seed'), UNHEARD_MS);
+        void outbox.settled().then((posted) => {
+          if (closed || decided || posted !== 'sent') return;
+          window.clearTimeout(syncTimer);
+          syncTimer = window.setTimeout(() => decide('seed'), SYNC_WAIT_MS);
+        });
       });
       opened.addEventListener('live', (event) => void receive((event as MessageEvent<string>).data));
       // Too many open entries of this account: the oldest one makes room and doesn't come back by itself
@@ -290,16 +367,27 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
       decide('seed');
     });
 
-    settleRef.current = async () => {
-      if (closed || !key) return 'alone';
-      flush();
-      const posted = await outbox.settled();
-      if (posted === 'later') return seen.size > 0 ? 'waiting' : 'alone';
-      if (posted === 'sent' && connected && missing) {
-        if (Date.now() - askedAt >= ANSWER_MS) hello();
-        while (missing && connected && !closed && Date.now() - askedAt < ANSWER_MS) await wait(50);
-      }
-      return posted === 'sent' && connected && !missing ? 'shared' : 'alone';
+    const knows = () => holds ?? revisionRef.current;
+    const inTime = <T,>(work: Promise<T>, ms: number, otherwise: T) => Promise.race([work, wait(ms).then(() => otherwise)]);
+    sessionRef.current = {
+      settle: async () => {
+        if (closed || !key) return 'ready';
+        flush();
+        return (await inTime<Posted>(outbox.settled(), SETTLE_MS, 'later')) === 'later' && company() ? 'waiting' : 'ready';
+      },
+      knows,
+      hears: async (stored) => {
+        for (const until = Date.now() + ANSWER_MS; knows() < stored && connected && Date.now() < until; ) await wait(50);
+        return knows() >= stored;
+      },
+      saved: async (stored) => {
+        // Who lacks a change of ours must not take the stored text for its own
+        if (closed || seed === null || (await inTime<Posted>(outbox.settled(), ANSWER_MS, 'later')) !== 'sent') return;
+        holds = Math.max(knows(), stored);
+        present();
+        sendAwareness(true);
+        await inTime<unknown>(outbox.settled(), ANSWER_MS, null);
+      },
     };
 
     const leave = () => {
@@ -320,7 +408,7 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
       leave();
       closed = true;
       outbox.stop();
-      settleRef.current = async () => 'alone';
+      sessionRef.current = alone;
       window.removeEventListener('pagehide', leave);
       window.removeEventListener('focus', wake);
       document.removeEventListener('visibilitychange', onVisible);
@@ -332,7 +420,7 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
       awareness.off('update', onAwarenessUpdate);
       source?.close();
     };
-  }, [doc, awareness, campaignId, entryId, dmVersion]);
+  }, [doc, awareness, campaignId, entryId, dmVersion, alone]);
 
   useEffect(
     () => () => {
@@ -342,6 +430,11 @@ export function usePlanLive({ campaignId, entryId, keys, user }: Options): PlanL
     [doc, awareness],
   );
 
-  const settle = useCallback(() => settleRef.current(), []);
-  return { doc, awareness, status, start, peers, settle };
+  const [session] = useState<LiveSession>(() => ({
+    settle: () => sessionRef.current.settle(),
+    knows: () => sessionRef.current.knows(),
+    hears: (stored) => sessionRef.current.hears(stored),
+    saved: (stored) => sessionRef.current.saved(stored),
+  }));
+  return { doc, awareness, status, start, peers, session };
 }

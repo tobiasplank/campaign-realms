@@ -24,6 +24,8 @@ interface Options {
   question: () => Uint8Array;
   /** The whole document; null while the page has none yet */
   whole: () => Uint8Array | null;
+  /** Who writes here and which stored version the text holds (livePresence.ts) */
+  presence: () => Uint8Array;
   /** Whether the relay takes packets, told when it changes */
   onReachable: (reachable: boolean) => void;
 }
@@ -31,7 +33,7 @@ interface Options {
 const RETRY_FIRST_MS = 1000;
 const RETRY_MAX_MS = 15_000;
 
-export function createOutbox({ post, question, whole, onReachable }: Options) {
+export function createOutbox({ post, question, whole, presence, onReachable }: Options) {
   let chain: Promise<void> = Promise.resolve();
   /** What the last packets came to; `sent` means the others have everything */
   let state: Posted = 'sent';
@@ -62,6 +64,8 @@ export function createOutbox({ post, question, whole, onReachable }: Options) {
         ask = posted !== 'sent';
       }
       const document = whole();
+      // First, so the others know whose text follows
+      if (posted === 'sent' && document) posted = await attempt('awareness', presence());
       if (posted === 'sent' && document) posted = await attempt('sync', document);
       state = posted;
       if (state === 'sent') tries = 0;
@@ -70,14 +74,15 @@ export function createOutbox({ post, question, whole, onReachable }: Options) {
   };
 
   return {
-    send(type: Sendable, bytes: Uint8Array): void {
+    /** `must`: a cursor packet the others have to get, too */
+    send(type: Sendable, bytes: Uint8Array, must = type !== 'awareness'): void {
       chain = chain.then(async () => {
         if (stopped) return;
         // The whole document follows and holds this change too
         if (state === 'sent') {
           const posted = await attempt(type, bytes);
           // A cursor is sent again anyway
-          if (posted === 'sent' || type === 'awareness') return;
+          if (posted === 'sent' || !must) return;
           state = posted;
           schedule();
         }
