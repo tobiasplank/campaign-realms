@@ -228,11 +228,13 @@ export interface FightBookings {
   tracked: boolean;
   lastSeq: number;
   bookings: { characterId: string; state: BookingState }[];
+  /** When their play states were stored last */
+  stored: { characterId: string; at: string }[];
 }
 
 /** DM roles: who took over the result of an ended fight */
 export const loadBookings = (campaignId: string, encounterId: string): Promise<FightBookings> =>
-  request(campaignId, undefined, looseObject({ tracked: bool, lastSeq: int, bookings: arr(obj({ characterId: str, state: oneOf(BOOKING_STATES) })) }), `?bookings=${encodeURIComponent(encounterId)}`);
+  request(campaignId, undefined, looseObject({ tracked: bool, lastSeq: int, bookings: arr(obj({ characterId: str, state: oneOf(BOOKING_STATES) })), stored: arr(obj({ characterId: str, at: str })) }), `?bookings=${encodeURIComponent(encounterId)}`);
 
 /** The owner's stored play state contains the ended fight */
 export async function confirmBooking(campaignId: string, fight: UnbookedEncounter): Promise<void> {

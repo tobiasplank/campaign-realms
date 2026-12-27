@@ -26,3 +26,5 @@ export function preloadViews(view: 'list' | 'fight' | 'history', isDm: boolean):
   if (view === 'fight') EncounterRun.preload();
   else if (isDm) EncounterList.preload();
 }
+/** Only while a fight is paused */
+export const PausedFights = later(() => import('./PausedFights'));

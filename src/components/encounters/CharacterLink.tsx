@@ -1,10 +1,12 @@
 /**
  * Keeps one of the reader's own characters linked to the running encounter
- * while the encounters page is open (phase P6b): renders nothing, books
- * changes by DM roles into the play state and reports hit points. The
+ * while the encounters page is open (phase P6b): shows nothing, books
+ * changes by DM roles into the play state, also those handed over from earlier
+ * fights, and reports hit points. The
  * character page does the same through its play session.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { later } from '../base/Later';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { openOwnSection, storeSection, type SectionHandle } from '../../lib/characters/client';
@@ -14,6 +16,8 @@ import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { emptyPlayState, normalizePlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { usePlayState, type PlayStateWriter } from '../play/usePlayState';
 import { useEncounterLink } from './useEncounterLink';
+
+const HandedValues = later(() => import('./HandedValues'));
 
 interface CharacterLinkProps {
   campaignId: string;
@@ -84,11 +88,24 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     settled: play.settled,
     bookedText: dictionary.encounters.run.booked,
   });
+  const requestLink = useMemo(() => ({ campaignId, characterId: record.id }), [campaignId, record.id]);
+  const requestKey = useMemo(() => (opened.handle ? { key: opened.handle.key, keyVersion: opened.handle.keyVersion } : null), [opened.handle]);
   const { state, update } = play;
   useEffect(() => {
     if (!onPlay) return;
     onPlay(record.id, writable ? { state, limits, update } : null, writable ? undefined : opened.damaged ? 'damaged' : 'rekey');
   }, [onPlay, record.id, writable, opened.damaged, state, limits, update]);
   useEffect(() => () => onPlay?.(record.id, null), [onPlay, record.id]);
-  return null;
+  return (
+    <HandedValues
+      link={requestLink}
+      stateKey={requestKey}
+      state={state}
+      limits={limits}
+      update={update}
+      enabled={writable && play.leader}
+      settled={play.settled}
+      changedText={dictionary.encounters.run.booked}
+    />
+  );
 }

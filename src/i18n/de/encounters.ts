@@ -224,7 +224,7 @@ export const texts: typeof english = {
       skippedUntracked: "Wird ausgelassen: Der Kampf ist von vor dem Update. Lösche ihn einzeln.",
       left: "Ausgelassen: {titles}",
       deletedCount: { one: "1 Kampf gelöscht.", many: "{count} Kämpfe gelöscht." },
-      handover: { open: "Werte übergeben", mark: "Werte noch offen", title: "Werte nach „{title}“ übergeben", hint: "Das macht sonst das eigene Gerät. Du kannst die Werte auch selbst übergeben.", waiting: "Noch nicht alle Werte sind übergeben", waitingHint: "Mindestens ein Charakter hat Trefferpunkte und Zustände aus diesem Kampf noch nicht übernommen. Bleibt das offen, beginnt er den nächsten Kampf mit den alten Werten." },
+      handover: { open: "Werte übergeben", title: "Werte nach „{title}“ übergeben", hint: "Das macht sonst das eigene Gerät. Du kannst die Werte auch selbst übergeben.", startHint: "Der Bogen hat sich seitdem geändert. Übergib die Werte nur, wenn sie noch stimmen.", start: "Kampf starten" },
       waitingMark: "Jemand hat das Ergebnis noch nicht übernommen",
     },
     pill: {

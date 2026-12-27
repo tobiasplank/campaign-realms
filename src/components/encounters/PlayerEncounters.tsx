@@ -11,11 +11,10 @@ import '../../i18n/parts/encounters';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { fightHref, historyHref, type OpenEncountersProps } from './encounterPages';
-import { EncounterRun, EncounterSummary } from './laterViews';
+import { EncounterRun, EncounterSummary, PausedFights } from './laterViews';
 import LoadFailed from './LoadFailed';
 import NoFight from './NoFight';
 import OwnCharacterLinks, { useOwnPlay } from './OwnCharacterLinks';
-import PausedFights from './PausedFights';
 import RecentFights from './RecentFights';
 import { useCharacterPortraits } from './useCharacterPortraits';
 import { useCharacterSheets } from './useCharacterSheets';
@@ -60,22 +59,24 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
           {shown && (
             <EncounterSummary dictionary={dictionary} lang={props.lang} state={shown.state} endedAt={shown.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} note={shown.note} changed={shown.changed} you={shown.you} />
           )}
-          <PausedFights
-            dictionary={dictionary}
-            lang={props.lang}
-            campaignId={props.campaignId}
-            keys={keys}
-            identity={identity}
-            notes={notes}
-            onNoted={reloadNotes}
-            isDm={false}
-            fights={paused}
-            running={false}
-            portraits={portraits}
-            notice={props.view === 'fight'}
-            onResumed={running.reload}
-            onChanged={running.reload}
-          />
+          {!!paused?.length && (
+            <PausedFights
+              dictionary={dictionary}
+              lang={props.lang}
+              campaignId={props.campaignId}
+              keys={keys}
+              identity={identity}
+              notes={notes}
+              onNoted={reloadNotes}
+              isDm={false}
+              fights={paused}
+              running={false}
+              portraits={portraits}
+              notice={props.view === 'fight'}
+              onResumed={running.reload}
+              onChanged={running.reload}
+            />
+          )}
           {running.loaded.paused.length > 0 ? null : props.view === 'fight' ? <NoFight t={t} href={null} /> : <p className="text-sm text-fg-muted">{t.playerWaiting}</p>}
           {props.view === 'list' && <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />}
         </div>
