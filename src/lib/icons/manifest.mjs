@@ -10,7 +10,7 @@
  *   - realm:*       own icons (custom.mjs)        -> module areas
  *
  * After changing this file run `pnpm icons` to regenerate
- * src/lib/icons/registry.generated.ts and THIRD_PARTY_LICENSES.md.
+ * the files src/lib/icons/*.generated.ts and THIRD_PARTY_LICENSES.md.
  * Icons are embedded as inline SVG at build time; nothing is loaded from
  * an external service at runtime.
  */
@@ -236,3 +236,13 @@ export const ICON_MANIFEST = {
   calendar: 'lucide:calendar-days',
   heading: 'lucide:heading',
 };
+
+/**
+ * Every page with an island loads the icons of the registry, so what only one
+ * place shows stands in a file of its own. An icon that gets used elsewhere
+ * leaves its list (src/lib/icons/__tests__/registry.test.ts).
+ */
+/** Only on the maps page (src/components/maps/) */
+export const MAP_ICONS = ['bring-to-front', 'brush', 'door', 'eraser', 'grid-lines', 'lasso', 'pointer', 'redo', 'room', 'route', 'ruler', 'send-to-back', 'wall', 'waves'];
+/** Only in what the server renders (.astro), never in an island */
+export const SERVER_ICONS = ['emblem-map', 'emblem-shield', 'layout-dashboard', 'log-in', 'mail-check', 'palette', 'provider-github', 'provider-google'];
