@@ -5,20 +5,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
 import type { PlayRequestBody, StoredPlayRequest } from '../../../lib/play/requests';
-import { emptyPlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { emptyPlayState, heal, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { catchUp } from '../../../lib/play/rebase';
+import { castWith } from '../../../lib/play/spellbook';
+import { undoable } from '../../character/sheet/takeBack';
 import { useOwnerPlayRequests } from '../usePlayRequests';
+import { fakeDocument } from './fakeReact';
 import { usePlayState, type PlayStateRebase, type PlayStateStore } from '../usePlayState';
 
 const page = await vi.hoisted(async () => (await import('./fakeReact')).fakePage());
-const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, opening: null as Promise<void> | null, /** How often removing a request fails */ keeps: 0 }));
+const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, opening: null as Promise<void> | null, /** How often loading them fails */ fails: 0, /** How often removing a request fails */ keeps: 0 }));
 
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...page.hooks }));
 vi.mock('../../../lib/ui/toast', () => ({ showToast: () => undefined }));
 vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: (_campaign: unknown, _tables: unknown, reload: () => void) => void (server.signal = reload) }));
 vi.mock('../../../lib/play/requests', async (original) => ({
   ...(await original<object>()),
-  fetchPlayRequests: async () => [...server.requests],
+  fetchPlayRequests: async () => {
+    if (server.fails-- > 0) throw new Error('down');
+    return [...server.requests];
+  },
   openPlayRequest: async (_key: unknown, _character: unknown, _version: unknown, stored: StoredPlayRequest) => {
     await server.opening;
     return server.bodies.get(stored.id) ?? null;
@@ -41,6 +47,12 @@ let failing: Error[] = [];
 let answerLost = false;
 /** How often the page said that it can't store any more */
 let conflicts = 0;
+/** Whether the last one lost something the player changed here */
+let lost: boolean | null = null;
+let shown: ReturnType<typeof fakeDocument>;
+/** How often the page read the newest state, and how often that fails */
+let reads = 0;
+let unreachable = 0;
 let view: { play: PlayStateStore };
 let opened: { value: CharacterPlayState; handle: SectionHandle | null };
 
@@ -55,7 +67,12 @@ const store = async (value: CharacterPlayState, handle: SectionHandle): Promise<
   }
   return { ...handle, revision: stored.revision };
 };
-const rebase: PlayStateRebase<CharacterPlayState> = async (local) => catchUp(local, { value: stored.value, handle: { key, keyVersion: stored.keyVersion ?? 1, revision: stored.revision } });
+const rebase: PlayStateRebase<CharacterPlayState> = async (local) => {
+  reads++;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  if (unreachable-- > 0) throw new Error('network');
+  return catchUp(local, { value: stored.value, handle: { key, keyVersion: stored.keyVersion ?? 1, revision: stored.revision } });
+};
 /** Another device of the player stores */
 const elsewhere = (patch: Partial<CharacterPlayState>) => {
   stored = { ...stored, value: { ...stored.value, ...patch }, revision: stored.revision + 1 };
@@ -68,8 +85,8 @@ const change = (patch: Partial<CharacterPlayState>) => {
 const warns = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 const render = () =>
   page.render(() => {
-    const play = usePlayState({ keyVersion: 1, initial: opened.value, handle: opened.handle, limits, enabled: true, store, rebase, onConflict: () => void conflicts++ });
-    useOwnerPlayRequests({ link, stateKey: play.sectionKey, state: play.state, limits, update: play.update, enabled: true, settled: play.settled, changedText: '' });
+    const play = usePlayState({ keyVersion: 1, initial: opened.value, handle: opened.handle, limits, enabled: true, store, rebase, onConflict: (own) => void (conflicts++, (lost = own)) });
+    useOwnerPlayRequests({ link, stateKey: play.sectionKey, state: play.state, limits, update: play.update, taken: play.taken, enabled: true, settled: play.settled, changedText: '' });
     view = { play };
   });
 const open = () => {
@@ -92,14 +109,20 @@ const dmChanges = (id: string, patch: Partial<CharacterPlayState>) => {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+  shown = fakeDocument();
+  vi.stubGlobal('document', shown);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   server.requests = [];
   server.bodies.clear();
   server.opening = null;
   server.keeps = 0;
+  server.fails = 0;
   failing = [];
   answerLost = false;
   conflicts = 0;
+  lost = null;
+  reads = 0;
+  unreachable = 0;
   stored = { value: emptyPlayState(), revision: 3 };
   open();
 });
@@ -134,6 +157,27 @@ describe('what a DM role changed on an open sheet', () => {
     await wait(3000);
     expect([stored.value.damage, server.requests.length]).toEqual([5, 1]);
     await wait(6000);
+    expect(server.requests).toEqual([]);
+  });
+
+  it('arrives without another signal when loading it failed at first', async () => {
+    server.fails = 2;
+    dmChanges('a', { damage: 5 });
+    await wait(1000);
+    expect(view.play.state.damage).toBe(0);
+    await wait(9000);
+    expect([stored.value.damage, server.requests.length]).toEqual([5, 0]);
+  });
+
+  it('is nothing the player lost when only it meets a change of another device', async () => {
+    elsewhere({ damage: 4, tempHp: 3, tempMax: 3 });
+    dmChanges('a', { damage: 5 });
+    await wait(6000);
+    expect([conflicts, lost, server.requests.length]).toEqual([1, false, 1]);
+    // Loading the page brings both
+    open();
+    await wait(3000);
+    expect(stored.value).toMatchObject({ damage: 5, tempHp: 3 });
     expect(server.requests).toEqual([]);
   });
 
@@ -224,7 +268,7 @@ describe('a sheet another device stored first', () => {
     elsewhere({ exhaustion: 2 });
     change({ exhaustion: 1 });
     await wait(6000);
-    expect([stored.value.exhaustion, conflicts, view.play.leader]).toEqual([2, 1, false]);
+    expect([stored.value.exhaustion, conflicts, lost, view.play.leader]).toEqual([2, 1, true, false]);
     // Nothing is shown any more that would not be stored
     const shown = view.play.state;
     change({ damage: 3 });
@@ -249,5 +293,164 @@ describe('a sheet another device stored first', () => {
     change({ damage: 6 });
     await wait(3000);
     expect([stored.value.damage, view.play.failed, warns()]).toEqual([6, false, false]);
+  });
+});
+
+describe('a sheet the player comes back to', () => {
+  const later = 60_000;
+
+  it('shows what another device stored, and stores nothing itself', async () => {
+    await wait(later);
+    elsewhere({ damage: 7 });
+    shown.comeBack();
+    await wait(200);
+    expect([view.play.state.damage, view.play.settled, reads, warns()]).toEqual([7, true, 1, false]);
+    await wait(5000);
+    expect(stored.revision).toBe(4);
+    change({ damage: 9 });
+    await wait(3000);
+    expect([stored.value.damage, stored.revision, conflicts]).toEqual([9, 5, 0]);
+  });
+
+  it('keeps it when an action in the fight ends after that', async () => {
+    await wait(later);
+    elsewhere({ damage: 7 });
+    // The spell is on its way to the fight while the newest state arrives
+    const acting = view.play;
+    shown.comeBack();
+    await wait(200);
+    acting.update((now) => castWith(now, limits, { kind: 'slot', level: 1, left: 4 }));
+    await wait(3000);
+    expect([stored.value.damage, stored.value.spentSlots[0], conflicts]).toEqual([7, 1, 0]);
+  });
+
+  it('takes back only what an undone action changed', async () => {
+    change({ damage: 10 });
+    await wait(later);
+    const takeBack = undoable({ limits, onChange: view.play.update }, (now) => ({ ...heal(now, limits, 4), doses: { salve: 2 } }));
+    await wait(later);
+    elsewhere({ damage: 9, inspiration: true });
+    shown.comeBack();
+    await wait(200);
+    (await takeBack())();
+    await wait(3000);
+    expect(stored.value).toMatchObject({ damage: 13, inspiration: true });
+    expect(stored.value.doses ?? {}).toEqual({});
+    // The damage that is back is no new hit on the armor
+    expect(view.play.taken.current.state).toBe(view.play.state);
+  });
+
+  it('does not undo what was changed again elsewhere', async () => {
+    const takeBack = undoable({ limits, onChange: view.play.update }, (now) => ({ ...now, sustenance: { food: 1, water: 0, fasting: 0 } }));
+    await wait(later);
+    elsewhere({ sustenance: { food: 1, water: 1, fasting: 0 } });
+    shown.comeBack();
+    await wait(200);
+    await expect(takeBack()).rejects.toThrow();
+    expect(view.play.state.sustenance).toMatchObject({ food: 1, water: 1 });
+  });
+
+  it('does not bring back an old change of a DM role that the other device went on from', async () => {
+    await wait(later);
+    let open = () => {};
+    server.opening = new Promise((resolve) => (open = resolve));
+    dmChanges('a', { damage: 5 });
+    await wait(100);
+    // The other device has applied it, was healed and is about to remove the request
+    elsewhere({ damage: 2 });
+    shown.comeBack();
+    await wait(200);
+    open();
+    await wait(500);
+    expect(view.play.state.damage).toBe(2);
+    server.requests = [];
+    await wait(6000);
+    expect([view.play.state.damage, stored.value.damage]).toEqual([2, 2]);
+  });
+
+  it('applies a change of a DM role right after another device stored something else', async () => {
+    await wait(later);
+    elsewhere({ inspiration: true });
+    shown.comeBack();
+    await wait(200);
+    dmChanges('a', { damage: 5 });
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 5, inspiration: true });
+    expect(server.requests).toEqual([]);
+  });
+
+  it('changes nothing when nobody stored', async () => {
+    await wait(later);
+    const before = view.play.state;
+    shown.comeBack();
+    await wait(3000);
+    expect([view.play.state === before, reads, stored.revision]).toEqual([true, 1, 3]);
+  });
+
+  it('asks seldom', async () => {
+    shown.comeBack();
+    await wait(later);
+    for (let times = 0; times < 5; times++) shown.comeBack();
+    await wait(2000);
+    expect(reads).toBe(1);
+  });
+
+  it('puts what was not stored on top', async () => {
+    failing = [new CharacterApiError(500, 'down')];
+    change({ damage: 5 });
+    await wait(later);
+    elsewhere({ inspiration: true });
+    shown.comeBack();
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 5, inspiration: true });
+    expect([view.play.settled, conflicts]).toEqual([true, 0]);
+  });
+
+  it('keeps what is changed while the newest state is on its way', async () => {
+    await wait(later);
+    elsewhere({ inspiration: true });
+    shown.comeBack();
+    change({ damage: 5 });
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 5, inspiration: true });
+    expect([view.play.state, view.play.settled, conflicts]).toEqual([stored.value, true, 0]);
+  });
+
+  it('leaves a field alone until the player is done with it', async () => {
+    await wait(later);
+    elsewhere({ inspiration: true });
+    shown.focus();
+    shown.comeBack();
+    await wait(3000);
+    expect([reads, view.play.state.inspiration]).toEqual([0, false]);
+    // What the field stores goes the usual way
+    change({ damage: 5 });
+    shown.blur();
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 5, inspiration: true });
+    expect(conflicts).toBe(0);
+  });
+
+  it('asks again when the network was not back yet, but not for ever', async () => {
+    await wait(later);
+    elsewhere({ damage: 7 });
+    unreachable = 1;
+    shown.comeBack();
+    await wait(6000);
+    expect([view.play.state.damage, reads]).toEqual([7, 2]);
+    await wait(later);
+    unreachable = 99;
+    shown.comeBack();
+    await wait(later);
+    expect(reads).toBe(5);
+  });
+
+  it('says nothing when the section has a new key and nothing is lost', async () => {
+    await wait(later);
+    elsewhere({ damage: 7 });
+    stored.keyVersion = 2;
+    shown.comeBack();
+    await wait(3000);
+    expect([conflicts, view.play.leader]).toEqual([0, true]);
   });
 });

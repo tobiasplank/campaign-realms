@@ -76,6 +76,7 @@
     }
   },
   {"name": "leave", "value": {"v": 1, "event": {"t": "leave", "pid": "a1"}}},
+  {"name": "leave, what happened before still counts", "value": {"v": 1, "event": {"t": "leave", "pid": "a1", "owed": true}}},
   {
     "name": "look",
     "value": {

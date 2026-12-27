@@ -5,7 +5,7 @@
  * owners report, and the saves that follow. Changes the fold it is given.
  */
 import { naturalOf, type PublicEvent } from './events';
-import { damaged, endConcentration, find, owe, retract, setCondition, type Fold } from './fold';
+import { damaged, endConcentration, find, findEver, owe, retract, setCondition, type Fold } from './fold';
 import { undoablePcEffect } from './stateTypes';
 
 export type HitPointEvent = Extract<PublicEvent, { t: 'pchp' | 'pcset' | 'pcundo' | 'pcstate' | 'cond' | 'conc' | 'concsave' | 'deathsave' }>;
@@ -26,7 +26,12 @@ export function applyHitPoints(fold: Fold, event: HitPointEvent, seq: number): v
     return;
   }
   const item = find(fold, event.pid);
-  if (!item) return;
+  if (!item) {
+    // Taken out of the fight: only how far its owner booked still counts
+    const gone = event.t === 'pcstate' ? findEver(fold, event.pid) : undefined;
+    if (gone && event.t === 'pcstate') gone.reported = Math.max(gone.reported, event.applied ?? 0);
+    return;
+  }
   switch (event.t) {
     case 'cond':
       setCondition(fold, item, event.condition, event.on, seq);

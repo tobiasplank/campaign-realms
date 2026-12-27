@@ -36,6 +36,7 @@ import { activeConditions, speedWithConditions } from '../../lib/play/conditions
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import ConditionsBar from './ConditionsBar';
 import { showSheetConflict } from './ownPlayState';
+import { useExternal, type ExternalState } from './useExternal';
 import { usePlayState, type PlayStateRebase, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import type { EncounterLinkTarget } from '../encounters/useEncounterLink';
 import { SheetFightContext, type SheetFight } from './SheetFight';
@@ -72,6 +73,8 @@ export interface PlaySessionValue {
   conditions: RollConditions;
   /** No Dungeon Master above the reader here (DM roles, NPC pages, characters outside a campaign): it may correct a death (S0, B1) */
   correctsDeath: boolean;
+  /** Name the browser's windows share this play state under; null where they don't */
+  channel: string | null;
 }
 
 /**
@@ -109,8 +112,8 @@ export function PlaySession({
   requestLink?: PlayRequestLink | null;
   /** DM roles at a player's sheet: rolls become requests to the player instead of being rolled */
   askRoll?: (ask: RollAsk) => void;
-  /** A newer play state from elsewhere (DM roles: the owner stored one); replaces the shown one */
-  external?: CharacterPlayState | null;
+  /** A newer play state from elsewhere (DM roles: the owner stored one); changes made here since stay on top */
+  external?: ExternalState | null;
   /** In a campaign: books changes from the running encounter and reports hit points (phase P6b) */
   encounterLink?: EncounterLinkTarget | null;
   /** The character plays in a campaign: its own XP lapse (plan section 12.2) */
@@ -141,7 +144,7 @@ export function PlaySession({
     // A damaged section can't be replaced (its key grant stays); a pending rekey changes the key version
     enabled: !opened.stateDamaged && writable,
     store,
-    onConflict: () => showSheetConflict(dictionary),
+    onConflict: (own) => showSheetConflict(dictionary, own),
     ...(rebase ? { rebase } : {}),
     ...(channel ? { channel, parse: parsePlayState } : {}),
   });
@@ -219,6 +222,7 @@ export function PlaySession({
     state,
     limits,
     update,
+    taken: play.taken,
     enabled: !opened.stateDamaged && writable && leader,
     settled: play.settled,
     changedText: dictionary.characters.play.requests.changed,
@@ -230,9 +234,7 @@ export function PlaySession({
     stored.current = true;
     update(state);
   }, [requestLink, opened.state, opened.stateDamaged, writable, leader, update, state]);
-  useEffect(() => {
-    if (external) update(external);
-  }, [external, update]);
+  useExternal(external ?? null, limits, update);
   useEffect(() => {
     if (dropOwnXp && state.xp !== undefined && !opened.stateDamaged && writable) update(withoutOwnXp(state));
   }, [dropOwnXp, state, update, opened.stateDamaged, writable]);
@@ -255,7 +257,7 @@ export function PlaySession({
   }, [build, content]);
   return (
     <SheetFightContext.Provider value={fight}>
-      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions, correctsDeath: !requestLink })}
+      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions, correctsDeath: !requestLink, channel: channel ?? null })}
       {/* Automatic bookings run on the one page that stores (S2) */}
       {encounterLink && (
         <EncounterLink
@@ -269,7 +271,7 @@ export function PlaySession({
           onFighting={setFighting}
         />
       )}
-      {requestLink && requests.asks.length > 0 && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} onHeal={(amount) => update(heal(state, limits, amount))} dictionary={dictionary} />}
+      {requestLink && requests.asks.length > 0 && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} onHeal={(amount) => update((now) => heal(now, limits, amount))} dictionary={dictionary} />}
     </SheetFightContext.Provider>
   );
 }
@@ -334,7 +336,7 @@ export function PlayableSheet({
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
-  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, roller, dictionary, itemName, countsWear });
+  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, taken: play.taken, roller, dictionary, itemName, stopped: play.stopped, countsWear, channel: session.channel });
   // Repair offers between characters (phase R): this browser answers offers for the character and spends its own casts
   const latestPlay = useRef(play);
   latestPlay.current = play;

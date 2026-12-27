@@ -5,7 +5,7 @@
  * outdated event changes nothing (`[EVT-1]`).
  */
 import type { PublicEvent } from './events';
-import { find, ownedBy, type Fold } from './fold';
+import { find, findEver, ownedBy, type Fold } from './fold';
 import { damageOwed, owedSave, recordOf, rerollOpen, resolvable, withdrawable } from './foldAttacks';
 import { grabOwed, mayBreak, mayGrab } from './foldGrabs';
 import { mayClose } from './foldEscape';
@@ -97,8 +97,10 @@ function playerMayApply(fold: Fold, event: PublicEvent, authorId: string | null)
     case 'deathsave':
     case 'giveup':
     case 'move':
-    case 'pcstate':
       return own(event.pid);
+    // Also after a DM role took the character out: what happened before is booked later
+    case 'pcstate':
+      return ownedBy(fold, findEver(fold, event.pid), authorId);
     case 'dmg': {
       const record = recordOf(fold, event.attack, event.target);
       return !!record && own(record.pid);

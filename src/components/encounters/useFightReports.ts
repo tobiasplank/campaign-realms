@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { useRealtime } from '../../lib/realtime/useRealtime';
-import { loadPastFights, type PastFight } from '../../lib/encounters/client';
+import { loadPastFights, type PastFight } from '../../lib/encounters/pastFights';
 import { showToast } from '../../lib/ui/toast';
 import { hasReport, loadReports, storeReport, type OpenReport } from '../../lib/encounters/reports';
 

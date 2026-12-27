@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "minor" },
+  "summary": "Hand over the values of the last fight by itself when the next one starts, and ask only where a sheet changed since"
+}

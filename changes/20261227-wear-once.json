@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "inventory": "patch", "accounts": "patch" },
+  "summary": "Count the wear of a hit once when the same sheet is open in two windows, and none when a healing potion is taken back in the other one"
+}

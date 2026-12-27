@@ -21,7 +21,7 @@ import { roleOn } from '../../lib/encounters/trackView';
 import { exhaustionPenalty, skillBonus, type ChaseValues } from '../../lib/encounters/pursuit';
 import { BESIDE_FEET } from '../../lib/encounters/pursuitTrack';
 import type { Combatant } from '../../lib/encounters/state';
-import { setSpentUses, spentUses } from '../../lib/play/state';
+import { spendUses, spentUses } from '../../lib/play/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
 import { scrollBehavior } from '../../lib/ui/motion';
@@ -230,7 +230,7 @@ export default function PursuitTurn({ fight, current, acts, bar, barNote, extra,
     const event = runEvent(state, runs, { sprint, push: pushes && push, aim: target?.pid ?? null, past }, bodyOf, undefined, bonusOf);
     if (event.runs.length === 0) return;
     const stored = await send('run', [{ scope: 'all', event }]);
-    if (stored && quick?.use && play && (sprint === 'bonus' || sprint === 'both')) play.update(setSpentUses(play.state, play.limits, quick.use, spentUses(play.state, quick.use) + (quick.spend ?? 1)));
+    if (stored && quick?.use && play && (sprint === 'bonus' || sprint === 'both')) play.update(spendUses(play.limits, quick.use, quick.spend ?? 1));
   };
 
   const askIdea = async (text: string) => {

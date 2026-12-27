@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "assistant": "patch" },
+  "summary": "Load what sends to a fight or reads past ones only on the pages that need it"
+}

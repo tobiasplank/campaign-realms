@@ -13,6 +13,7 @@ import { markerOf } from '../../../lib/encounters/markers';
 import { fightResult, resultRequest } from '../../../lib/encounters/result';
 import type { PlayRequestBody, StoredPlayRequest } from '../../../lib/play/requests';
 import { applyDamage, currentHp, emptyPlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import type { Change } from '../../play/usePlayState';
 import { useOwnerPlayRequests } from '../../play/usePlayRequests';
 import { useEncounterLink } from '../useEncounterLink';
 
@@ -74,7 +75,7 @@ vi.mock('react', async (original) => ({ ...(await original<object>()), ...react.
 vi.mock('../../../lib/ui/toast', () => ({ showToast: () => undefined }));
 vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: () => undefined }));
 vi.mock('../../../lib/encounters/useRunningFight', () => ({ useRunningFight: () => ({ loaded: server.fight, failed: false, reload: () => undefined }) }));
-vi.mock('../../../lib/encounters/client', async (original) => ({
+vi.mock('../../../lib/encounters/pastFights', async (original) => ({
   ...(await original<object>()),
   loadPausedEncounters: async () => [],
   loadUnbookedEncounters: async () => server.unbooked,
@@ -118,16 +119,17 @@ const loaded = (unbooked: boolean): LoadedEncounter => ({
 
 /** The character's page: what it shows, and `settled` as long as nothing waits to be stored */
 const page = { state: emptyPlayState(), settled: true, asksRequests: true };
-const update = (state: CharacterPlayState) => {
-  page.state = state;
+const update = (next: Change) => {
+  page.state = typeof next === 'function' ? next(page.state) : next;
   page.settled = false;
   react.dirty = true;
 };
+const taken = { current: { state: null, at: 0 } };
 const link = { campaignId: 'campaign', characterId: BRAM, identity: {} as Identity };
 const stateKey = { key: new Uint8Array(32), keyVersion: 1 };
 const Page = () => {
   useEncounterLink({ link, state: page.state, update, limits, enabled: true, settled: page.settled, bookedText: '' });
-  useOwnerPlayRequests({ link, stateKey, state: page.state, limits, update, enabled: page.asksRequests, settled: page.settled, changedText: '' });
+  useOwnerPlayRequests({ link, stateKey, state: page.state, limits, update, taken, enabled: page.asksRequests, settled: page.settled, changedText: '' });
 };
 /** Lets everything run that waits for nothing but its turn */
 async function turns(): Promise<void> {
