@@ -67,3 +67,6 @@ export function stateOf({ events, authority }: { events: readonly EncounterEvent
   states.set(events, { authority, count: events.length, state });
   return state;
 }
+
+/** A character in the fight, also where a DM role took it out: what happened before is still booked into its sheet */
+export const everOf = ({ combatants, left }: Pick<EncounterState, 'combatants' | 'left'>, characterId: string): { pid: string; reported: number }[] => [...combatants, ...left].filter((item) => item.characterId === characterId);

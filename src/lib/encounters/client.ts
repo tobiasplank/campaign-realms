@@ -13,7 +13,7 @@ import { freeTurn } from '../crypto/turns';
 import { ensureCampaignKeys, loadOlderCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import { onForgetShared } from '../api/shared';
 import { COMBATANTS_MAX, EVENT_VERSION, eventProblem, parseEventBody, type DmEvent, type EncounterEvent, type EncounterResult, type EventScope, type PublicEvent } from './events';
-import { lastShownFight, openedFight, rememberFight, rememberShownFight, stateOf, type OpenedFight } from './openedFights';
+import { everOf, lastShownFight, openedFight, rememberFight, rememberShownFight, stateOf, type OpenedFight } from './openedFights';
 import type { EventKeys } from './eventCopies';
 import type { Authority } from './state';
 import { statusTone } from '../ui/serverMessage';
@@ -142,9 +142,9 @@ export function booksFor(loaded: LoadedEncounter, characterId: string): boolean 
   if (!readsAll(loaded)) return false;
   const { copied } = loaded;
   if (!copied?.size) return true;
-  const { combatants, pcEffects } = stateOf(loaded);
-  const pids = new Set(combatants.filter((item) => item.characterId === characterId).map((item) => item.pid));
-  return !pcEffects.some((effect) => pids.has(effect.pid) && (copied.has(effect.seq) || copied.has(effect.born) || copied.has(effect.rev)));
+  const state = stateOf(loaded);
+  const pids = new Set(everOf(state, characterId).map((item) => item.pid));
+  return !state.pcEffects.some((effect) => pids.has(effect.pid) && (copied.has(effect.seq) || copied.has(effect.born) || copied.has(effect.rev)));
 }
 
 /**

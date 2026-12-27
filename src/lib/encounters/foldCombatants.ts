@@ -109,6 +109,7 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
           startTurn(fold, next.pid, seq);
         }
       }
+      if (event.owed) state.left.push(...state.combatants.flatMap(({ pid, characterId, reported }) => (pid === event.pid && characterId ? [{ pid, characterId, reported }] : [])));
       state.combatants = state.combatants.filter((item) => item.pid !== event.pid);
       fold.fixed = fold.fixed.filter((pid) => pid !== event.pid);
       leaveTrack(fold, event.pid);

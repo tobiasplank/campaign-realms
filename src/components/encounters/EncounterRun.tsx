@@ -171,7 +171,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           busy={busy !== null}
           lang={lang}
           dictionary={dictionary}
-          onRemove={(pid) => void send(`leave:${pid}`, [{ scope: 'all', event: { t: 'leave', pid } }])}
+          onRemove={(pid) => void send(`leave:${pid}`, [{ scope: 'all', event: { t: 'leave', pid, owed: true } }])}
         />
       )}
 

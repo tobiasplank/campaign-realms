@@ -544,6 +544,8 @@ export interface EncounterState {
   /** Attacks, save actions, effects and standard actions, in order (S1: taking back the own last action) */
   actionMarks: ActionMark[];
   pcEffects: PcEffect[];
+  /** Player characters DM roles took out of the fight, where what happened to them before still counts (`leave.owed`) */
+  left: LeftCharacter[];
   /** Conditions switched on and off, in order (S4: the concentration notice offers to switch them back) */
   conditionMarks: ConditionMark[];
   /** DM roles only: changes to NPCs (their id is in the DM-only stats) */
@@ -592,4 +594,12 @@ export interface Authority extends Roles {
   pauses?: readonly EncounterPause[];
 }
 
-export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, ground: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });
+/** A player character that is no longer in the fight */
+export interface LeftCharacter {
+  pid: string;
+  characterId: string;
+  /** The last event its owner reported as booked (`Combatant.reported`) */
+  reported: number;
+}
+
+export const emptyState = (): EncounterState => ({ title: '', round: 0, turn: null, lobbyMode: null, turnSeq: 0, combatants: [], ended: false, result: null, xp: null, notes: null, planned: null, ground: null, brief: null, slides: [], reward: null, accepted: [], attacks: [], acts: [], selfEffects: [], turns: [], rolls: [], actionMarks: [], pcEffects: [], left: [], conditionMarks: [], npcEffects: [], pursuit: null, track: null, chaseMarks: [], grabs: [], holds: [], breaks: [], pauses: [], factions: [], relations: [], factionMarks: [] });
