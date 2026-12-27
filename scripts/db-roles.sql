@@ -1748,11 +1748,15 @@ begin
       insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player'), v_camp) returning id into v_second;
       execute format(v_step[2], v_hero, v_second, v_camp, pg_temp.party_of(v_b), pg_temp.party_of(v_a));
       perform pg_temp.expect(v_step[1], pg_temp.sees_a('player'), v_step[3]);
+      perform pg_temp.expect('a DM loses nothing', pg_temp.sees_a('fogdm'), '1 true 0');
       raise exception 'undone' using errcode = 'P0999';
     exception when sqlstate 'P0999' then
       v_step := '{}';
     end;
   end loop;
+  delete from public.campaign_party_members where character_id = v_hero;
+  perform pg_temp.expect('out of the party', pg_temp.sees_a('player'), '0 false 1');
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (pg_temp.party_of(v_a), v_hero, v_camp, 'active');
   perform pg_temp.expect('back in the party', pg_temp.sees_a('player'), '1 true 1');
   -- Groups of one character; a party of somebody else's is none of theirs
   perform pg_temp.expect('one character', private.plays_in_group(v_camp, pg_temp.uid('player'), 'c:' || v_hero) || ' ' || private.plays_in_group(v_camp, pg_temp.uid('player2'), 'c:' || v_hero) || ' ' || private.plays_in_group(v_far, pg_temp.uid('player'), 'c:' || v_hero)
