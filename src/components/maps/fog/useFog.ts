@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { openKeeper, type FogKeeper } from '../../../lib/maps/fog/keeper';
 import { coveredMask } from '../../../lib/maps/fog/mask';
-import { isFogConflict, loadGroupFogs, reconcileViewAudiences, storeFogs, type FoggedMap, type GroupFog } from '../../../lib/maps/fog/store';
+import { isFogConflict, loadGroupFogs, newestMap, reconcileViewAudiences, storeFogs, type FoggedMap, type GroupFog } from '../../../lib/maps/fog/store';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import type { MapAccess } from '../OpenMapPage';
 
@@ -20,7 +20,9 @@ export function useFog(access: MapAccess, map: FoggedMap): FogInHand | 'failed' 
   const [opened, setOpened] = useState<{ keeper: FogKeeper<GroupFog>; locked: readonly string[] } | 'failed' | null>(null);
   const [version, setVersion] = useState(0);
   const now = useRef({ access, map });
-  now.current = { access, map };
+  // After a conflict this page may still hold an older map than the fog was loaded for
+  const newer = now.current.map.id === map.id && now.current.map.map.handle.revision > map.map.handle.revision;
+  now.current = { access, map: newer ? now.current.map : map };
   const { id } = map;
 
   useEffect(() => {
@@ -32,7 +34,11 @@ export function useFog(access: MapAccess, map: FoggedMap): FogInHand | 'failed' 
       .then(({ fogs, locked }) => {
         if (!active) return;
         keeper = openKeeper<GroupFog>(fogs, {
-          load: async () => (await loadGroupFogs(now.current.access, now.current.map)).fogs,
+          load: async () => {
+            const newest = await newestMap(now.current.access, now.current.map);
+            if (newest) now.current = { ...now.current, map: newest };
+            return (await loadGroupFogs(now.current.access, now.current.map)).fogs;
+          },
           step: async (changes) => {
             const stored = await storeFogs(now.current.access, now.current.map, changes);
             const first = stored.filter(({ group, fog, head }) => fog.files.length > 0 && head.handle.visibility === 'gm' && !given.has(group));

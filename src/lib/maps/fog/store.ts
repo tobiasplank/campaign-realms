@@ -7,7 +7,7 @@
 import { apiFetch } from '../../api/request';
 import { MAP_BUCKET } from '../../assets';
 import type { CampaignKeys } from '../../campaign/keys';
-import { ContentRequestError, ContentSaveError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, sealCampaignContent, type ContentHandle } from '../../campaignContent/client';
+import { ContentRequestError, ContentSaveError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, requestNewestContent, saveCampaignContent, sealCampaignContent, type ContentHandle } from '../../campaignContent/client';
 import { saveWithRetry } from '../../campaignContent/library';
 import type { ContentRecord } from '../../campaignContent/wire';
 import { generateRawAesKey } from '../../crypto/aes';
@@ -83,6 +83,27 @@ export async function liftFog({ campaignId, keys, identity }: FogAccess, { id, m
     identity,
   );
   await sendLift(campaignId, { mapId: id, content: body });
+}
+
+/** The map as it is on the server now, whatever this page holds; null when it is gone, closed or without fog */
+export async function newestMap({ campaignId, keys, identity }: FogAccess, open: FoggedMap): Promise<FoggedMap | null> {
+  const record = (await requestNewestContent(campaignId, 'map')).find(({ id }) => id === open.id);
+  const result = record && (await openCampaignContent(MAP_CONTENT, record, keys, identity));
+  if (!record || !result?.ok || result.value.kind !== 'map') return null;
+  const newest = { ...open, map: { payload: result.value.payload, handle: result.handle, rekeyRequired: record.rekeyRequired, savedAt: record.updatedAt, record } };
+  return isFogged(newest) ? newest : null;
+}
+
+/**
+ * What the map says right before players are told: making pictures takes a
+ * while, and a place hidden meanwhile must not come back. Another picture or
+ * fog than the one the step was made for is a conflict.
+ */
+async function toldBy(access: FogAccess, open: FoggedMap): Promise<FoggedMap['map']['payload']> {
+  const { payload } = open.map;
+  const now = (await newestMap(access, open))?.map.payload;
+  if (!now || pictureOf(now) !== pictureOf(payload) || now.fog.key !== payload.fog.key || now.fog.sheet !== payload.fog.sheet) throw new FogRequestError(409, '');
+  return now;
 }
 
 async function loadHeads({ campaignId, keys, identity }: FogAccess): Promise<Map<string, { payload: ViewHead; handle: ContentHandle; record: ContentRecord }>> {
@@ -267,15 +288,15 @@ export interface FogChange {
   still?: boolean;
 }
 
-/** Stores the next step of all these groups together, or of none */
-export async function storeFogs(access: FogAccess, { id, map: { payload: map } }: FoggedMap, changes: readonly FogChange[]): Promise<GroupFog[]> {
+/** Stores the next step of all these groups together, or of none; players are told what the map says when it is stored */
+export async function storeFogs(access: FogAccess, open: FoggedMap, changes: readonly FogChange[]): Promise<GroupFog[]> {
+  const { id, map: { payload: map } } = open;
   const { campaignId, keys, identity } = access;
   const sent: string[] = [];
   const heads: string[] = [];
   const loadMap = fileCache(loadFile);
   try {
-    const next: { sealed: SealedFog; result: GroupFog }[] = [];
-    const waits: boolean[] = [];
+    const steps: { group: string; before: GroupFog | null; head: GroupFog['head']; told: boolean; next: NextFog }[] = [];
     // One after the other: a phone has room for the pictures of one group
     for (const { group, before, wanted, told = false, still = false } of changes) {
       let head = before?.head;
@@ -285,11 +306,17 @@ export async function storeFogs(access: FogAccess, { id, map: { payload: map } }
         heads.push(handle.id);
         head = { payload, handle };
       }
+      const next = still && before ? { fog: before.fog, changed: false, held: false } : await nextOf(access, map, { view: head.handle.id, head: head.payload, before: before?.fog ?? null, wanted }, loadMap, sent);
+      steps.push({ group, before, head, told: told || next.changed, next });
+    }
+    // One group's uncovering must not keep another's covering from being stored
+    if (steps.every(({ next: { held } }) => held)) throw new MapUploadError('full');
+    const now = steps.some(({ told }) => told) ? await toldBy(access, open) : map;
+    const next: { sealed: SealedFog; result: GroupFog }[] = [];
+    for (const { group, before, head, told, next: { fog, changed } } of steps) {
       const view = head.handle.id;
-      const { fog, changed, held } = still && before ? { fog: before.fog, changed: false, held: false } : await nextOf(access, map, { view, head: head.payload, before: before?.fog ?? null, wanted }, loadMap, sent);
-      waits.push(held);
       const revision = (before?.revision ?? 0) + 1;
-      const seen = changed || told ? viewOf(map, fog.stored, fog.files) : null;
+      const seen = told ? viewOf(now, fog.stored, fog.files) : null;
       const files = fog.files.map(({ path }) => path);
       next.push({
         sealed: {
@@ -302,8 +329,6 @@ export async function storeFogs(access: FogAccess, { id, map: { payload: map } }
         result: groupFog(map, { view, group, revision, fog, head }),
       });
     }
-    // One group's uncovering must not keep another's covering from being stored
-    if (waits.every(Boolean)) throw new MapUploadError('full');
     await sendFogs(campaignId, id, next.map(({ sealed: { view, group, revision, iv, ciphertext, seen } }) => ({ view, group, revision, iv, ciphertext, seen: seen && 'iv' in seen ? { iv: seen.iv, ciphertext: seen.ciphertext, files: seen.files } : seen })));
     return next.map(({ result }) => result);
   } catch (err) {
