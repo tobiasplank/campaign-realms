@@ -23,6 +23,8 @@ const ALLOWED = [
   /(^|\.)\w*[pP]ath$/,
   /^\w*BUCKET$|^bucket$/,
   /^(presence|type|view|provider|section|part|locale|version|pack)$/,
+  // Counters of a stored row, which the server keeps itself
+  /^(revision|keyVersion)$/,
   // Query strings built elsewhere from ids and fixed words
   /^params$/,
   // Where to go after signing in, one of our own pages
