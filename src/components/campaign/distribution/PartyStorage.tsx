@@ -219,7 +219,7 @@ export default function PartyStorage(props: PartyStorageProps) {
     reload();
   };
 
-  if (failed) return <p className="text-2xs text-warning">{t.failed}</p>;
+  if (failed && !loaded) return <p className="text-2xs text-warning">{t.failed}</p>;
   if (!loaded) {
     return (
       <p className="flex items-center gap-2 text-2xs text-fg-muted">

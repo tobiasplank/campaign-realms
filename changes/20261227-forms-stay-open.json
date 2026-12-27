@@ -1,0 +1,4 @@
+{
+  "parts": { "planning": "patch", "world": "patch", "inventory": "patch", "players": "patch", "character-sheet": "patch", "character-wizard": "patch", "encounters": "patch", "srd-content": "patch", "accounts": "patch" },
+  "summary": "Keep an open form and its text when the page can't reach the server for a moment"
+}
