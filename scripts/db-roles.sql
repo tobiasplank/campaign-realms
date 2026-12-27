@@ -5,7 +5,7 @@
 -- (06_text_items.md); documents with their seals; and passing them on, also
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
--- campaign key. Works on accounts and campaigns of its own and rolls
+-- campaign key; and fog and figures on maps. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
