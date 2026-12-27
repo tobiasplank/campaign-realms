@@ -12,6 +12,7 @@ import Icon from '../base/Icon';
 import { getTranslations } from '../../i18n';
 import '../../i18n/parts/maps';
 import '../../i18n/parts/mapFigures';
+import { mapIcon } from '../../lib/icons/maps';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { ContentRequestError, requestContentOutline } from '../../lib/campaignContent/client';
 import type { Identity } from '../../lib/crypto/identity';
@@ -392,7 +393,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
                 label={t.open.menu}
                 busy={saving}
                 items={[
-                  ...(drawing ? [{ id: 'draw', label: t.open.draw, icon: 'brush' as const, onSelect: drawing.open }] : []),
+                  ...(drawing ? [{ id: 'draw', label: t.open.draw, icon: mapIcon('brush'), onSelect: drawing.open }] : []),
                   { id: 'figures', label: figureTexts.title, icon: 'users' as const, onSelect: () => (clear(), measure.stop(), gridding.close(), setListing(true)) },
                   { id: 'place', label: t.open.placeAdd, icon: 'map-pin', onSelect: () => setDialog('place') },
                   ...(fogged
@@ -401,7 +402,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
                         { id: 'audience', label: t.open.seenBy, icon: 'eye' as const, onSelect: () => setDialog('audience') },
                         { id: 'fog', label: t.open.fogOn, icon: 'fog' as const, onSelect: () => setDialog('fog') },
                       ]),
-                  { id: 'grid', label: t.grid.title, icon: 'grid-lines' as const, onSelect: () => void openGrid() },
+                  { id: 'grid', label: t.grid.title, icon: mapIcon('grid-lines'), onSelect: () => void openGrid() },
                   { id: 'edit', label: t.open.edit, icon: 'pencil', onSelect: () => setDialog('edit') },
                 ]}
               />

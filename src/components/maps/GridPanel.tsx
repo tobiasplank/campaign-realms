@@ -11,6 +11,7 @@ import SelectField from '../base/SelectField';
 import Toggle from '../base/Toggle';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/maps';
+import { mapIcon } from '../../lib/icons/maps';
 import { CELL_LENGTHS, formatLength, sameCell } from '../../lib/maps/drawing/measures';
 import type { GridShape } from '../../lib/maps/grid';
 import { GRID_COLORS } from '../../lib/maps/map';
@@ -128,7 +129,7 @@ export default function GridPanel({ lang, drawn, fogged, zoom, settings, busy, o
                     }}
                   />
                   {own && <LengthFields lang={lang} label={t.length} value={cell} required onChange={(length) => (setTyping(true), settings.setCell(length))} />}
-                  <Button variant="secondary" size="sm" icon="ruler" fullWidth onClick={() => (setTyping(false), settings.startKnown())}>
+                  <Button variant="secondary" size="sm" icon={mapIcon('ruler')} fullWidth onClick={() => (setTyping(false), settings.startKnown())}>
                     {t.known}
                   </Button>
                 </>

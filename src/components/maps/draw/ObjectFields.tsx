@@ -7,6 +7,7 @@ import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
+import { mapIcon } from '../../../lib/icons/maps';
 import type { ToolOptions } from '../../../lib/maps/drawing/hand';
 import { AREAS, cellMetres, nameSize } from '../../../lib/maps/drawing/measures';
 import { isObjectId, naturalSize, objectOf, OBJECTS } from '../../../lib/maps/drawing/objects';
@@ -167,10 +168,10 @@ export function ThingFields({ lang, part, others, settings, onChange, onTyping, 
         <Button variant="secondary" size="sm" icon="copy" onClick={onCopy}>
           {t.copy}
         </Button>
-        <Button variant="secondary" size="sm" icon="bring-to-front" onClick={() => place(highest)}>
+        <Button variant="secondary" size="sm" icon={mapIcon('bring-to-front')} onClick={() => place(highest)}>
           {t.toFront}
         </Button>
-        <Button variant="secondary" size="sm" icon="send-to-back" onClick={() => place(lowest)}>
+        <Button variant="secondary" size="sm" icon={mapIcon('send-to-back')} onClick={() => place(lowest)}>
           {t.toBack}
         </Button>
         {lock}

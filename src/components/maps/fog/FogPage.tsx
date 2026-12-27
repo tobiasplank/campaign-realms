@@ -14,6 +14,7 @@ import Toggle from '../../base/Toggle';
 import { usePartyData } from '../../campaign/workspace/usePartyData';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFog';
+import { mapIcon } from '../../../lib/icons/maps';
 import { characterNames } from '../../../lib/campaign/characterCards';
 import { partiesOf } from '../../../lib/campaign/parties';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
@@ -49,7 +50,7 @@ export { styles };
 const FogDialog = later(() => import('./FogDialog'));
 const LiftDialog = later(() => import('./LiftDialog'));
 
-const ICONS: Record<FogTool, IconName> = { brush: 'brush', box: 'square', round: 'circle', area: 'lasso' };
+const ICONS: Record<FogTool, IconName> = { brush: mapIcon('brush'), box: 'square', round: 'circle', area: mapIcon('lasso') };
 /** Choice for all of them at once */
 const ALL = 'all';
 
