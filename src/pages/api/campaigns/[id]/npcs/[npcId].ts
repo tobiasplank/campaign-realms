@@ -5,6 +5,7 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../../lib/http';
 import { hasOnly, isObject, objectWith } from '../../../../../lib/validate';
+import { againAfterDeadlock } from '../../../../../lib/api/errors';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
 import { envelopeToSectionColumns, firstSectionArgs, isWrappedKey, MAX_SECTION_BODY_BYTES, resealArgs, toCharacterSection, toCharacterStatus } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
@@ -84,17 +85,20 @@ export const POST: APIRoute = async (context) => {
       if (!section || !envelope) return errorResponse('invalidEnvelope', 400, locale);
       if (envelope.revision === 1) {
         if (!isWrappedKey(value.dmWrappedKey) || !Number.isInteger(value.dmKeyVersion)) return errorResponse('invalidEnvelope', 400, locale);
-        const { error } = await supabase.rpc('create_character_section', { ...firstSectionArgs(npcId, section, envelope, value.dmWrappedKey), p_campaign_key_version: value.dmKeyVersion as number });
+        const first = { ...firstSectionArgs(npcId, section, envelope, value.dmWrappedKey), p_campaign_key_version: value.dmKeyVersion as number };
+        const { error } = await againAfterDeadlock(() => supabase.rpc('create_character_section', first));
         if (error) return characterWriteError(error, locale);
         return json({ success: true, revision: 1 });
       }
-      const { data, error } = await supabase
-        .from('character_sections')
-        .update(envelopeToSectionColumns(envelope))
-        .eq('character_id', npcId)
-        .eq('section', section)
-        .eq('revision', envelope.revision - 1)
-        .select('revision');
+      const { data, error } = await againAfterDeadlock(() =>
+        supabase
+          .from('character_sections')
+          .update(envelopeToSectionColumns(envelope))
+          .eq('character_id', npcId)
+          .eq('section', section)
+          .eq('revision', envelope.revision - 1)
+          .select('revision'),
+      );
       if (error) return characterWriteError(error, locale);
       if (!data?.length) return errorResponse('revisionConflict', 409, locale);
       return json({ success: true, revision: envelope.revision });
@@ -104,7 +108,7 @@ export const POST: APIRoute = async (context) => {
       const grants = readGrants(value.grants);
       if (!grants) return errorResponse('invalidRequest', 400, locale);
       // Replaced per section and recipient, all of them or none
-      const { error } = await supabase.rpc('replace_npc_grants', { p_character_id: npcId, p_grants: grants });
+      const { error } = await againAfterDeadlock(() => supabase.rpc('replace_npc_grants', { p_character_id: npcId, p_grants: grants }));
       if (error) return characterWriteError(error, locale);
       return json({ success: true });
     }
@@ -114,7 +118,7 @@ export const POST: APIRoute = async (context) => {
       const envelope = parseSectionEnvelope(value.envelope);
       const grants = readGrants(value.grants);
       if (!section || !envelope || !grants) return errorResponse('invalidEnvelope', 400, locale);
-      const { error } = await supabase.rpc('reseal_npc_section', { ...resealArgs(npcId, section, envelope), p_grants: grants });
+      const { error } = await againAfterDeadlock(() => supabase.rpc('reseal_npc_section', { ...resealArgs(npcId, section, envelope), p_grants: grants }));
       if (error) return characterWriteError(error, locale);
       return json({ success: true, revision: envelope.revision });
     }
