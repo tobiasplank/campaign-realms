@@ -147,12 +147,12 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
       {!past && (
       <footer className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
         {onDistribute && distributedAt ? (
-          <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg">
+          <p className="flex min-w-0 grow basis-60 items-center gap-2 text-sm text-fg">
             <Icon name="check" className="text-success" />
             {formatMessage(t.distributedAt, { time: times.format(new Date(distributedAt)) })}
           </p>
         ) : (
-          <p className="flex min-w-0 flex-1 items-center gap-2 text-xs text-fg-muted">
+          <p className="flex min-w-0 grow basis-60 items-center gap-2 text-xs text-fg-muted">
             <Icon name="package" />
             {onDistribute ? t.lootDm : t.lootPlayer}
           </p>

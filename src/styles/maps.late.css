@@ -941,6 +941,10 @@ body:has(.realm-fight-bar) .realm-fight-pill {
     flex: 1;
   }
 
+  .realm-map:has(.realm-fight-bar) :is(.realm-map__placing, .realm-map__measure) {
+    top: 10.25rem;
+  }
+
   .realm-map:has(.realm-fight-bar) .realm-map__zoom {
     bottom: calc(5rem + var(--realm-bottom-inset));
   }
