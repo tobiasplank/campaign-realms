@@ -4,7 +4,7 @@ import type { OpenDocument } from '../../documents';
 import type { OpenShop } from '../index';
 
 const h = vi.hoisted(() => ({
-  world: { outline: [] as { id: string; kind: string }[], shops: [] as unknown[], documents: [] as unknown[], sent: [] as { url: string; body: string }[], sealed: [] as { kind: string; visibility: string; payload: unknown; recipients?: { userId: string }[] }[], updated: [] as unknown[], answer: 200, loads: 0 },
+  world: { outline: [] as { id: string; kind: string }[], shops: [] as unknown[], documents: [] as unknown[], sent: [] as { url: string; body: string }[], sealed: [] as { kind: string; visibility: string; payload: unknown; recipients?: { userId: string }[] }[], updated: [] as unknown[], deleted: [] as string[], answer: 200, loads: 0 },
 }));
 const { world } = h;
 
@@ -13,6 +13,8 @@ vi.mock('../../campaignContent/client', async (original) => {
   return {
     ...actual,
     fetchContentOutline: async () => h.world.outline,
+    requestContentOutline: async () => h.world.outline,
+    deleteCampaignContent: async (_campaign: string, id: string) => void h.world.deleted.push(id),
     sealedStored: () => undefined,
     sealCampaignContent: async (_kinds: unknown, input: { id: string; kind: string; visibility: string; payload: unknown; recipients?: { userId: string }[] }) => {
       h.world.sealed.push(input);
@@ -75,7 +77,7 @@ const T0 = Date.UTC(2026, 11, 27);
 let run: (now?: number) => Promise<number>;
 
 beforeEach(async () => {
-  Object.assign(world, { outline: [{ id: 'shop', kind: 'shop' }], shops: [shop()], documents: [document()], sent: [], sealed: [], updated: [], answer: 200, loads: 0 });
+  Object.assign(world, { outline: [{ id: 'shop', kind: 'shop' }], shops: [shop()], documents: [document()], sent: [], sealed: [], updated: [], deleted: [], answer: 200, loads: 0 });
   vi.resetModules();
   const { reconcileShelfCopies } = await import('../shelfCopies');
   run = (now = T0) => reconcileShelfCopies('campaign', {} as never, {} as never, now);
@@ -109,6 +111,19 @@ describe('papers without a seal in a shop', () => {
     world.shops = [{ ...shop(), visibility: 'gm' }];
     expect(await run()).toBe(0);
     expect(world.loads).toBe(0);
+  });
+
+  it('that no shop has any more leave nothing to read behind', async () => {
+    const { pictureIdOf } = await import('../shelfCopy');
+    const LEFT = '01900000-0000-7000-8000-00000000001f';
+    world.outline.push(...[PAPER, pictureIdOf(PAPER), LEFT, pictureIdOf(LEFT)].map((id) => ({ id, kind: 'shop_paper' })));
+    await run();
+    expect(world.deleted).toEqual([LEFT]);
+    // Never while a shop can't be read: it may be its paper
+    world.deleted = [];
+    world.outline.push({ id: 'closed-shop', kind: 'shop' });
+    await run();
+    expect(world.deleted).toEqual([]);
   });
 
   it('are shown anew when they are sealed by now, and nothing of them is stored', async () => {

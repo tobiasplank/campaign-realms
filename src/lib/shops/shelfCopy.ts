@@ -3,10 +3,12 @@
  * 20261221_plan_next_stage/07): a copy of its writing for exactly those who
  * see the shop, content of kind 'shop_paper' under the paper's id on the
  * shelf. Hidden passages, DM notes and the document's own id and picture file
- * stay out; its picture stands in a second row. Pure: storing and loading is
+ * stay out, also that a passage without a veil is missing; its picture stands
+ * in a second row. Pure: storing and loading is
  * in shelfCopies.ts.
  */
 import { parseDocument, parseDocumentText, type DocumentPayload, type DocumentTextPayload } from '../documents/document';
+import { keptHints, withoutHiddenPlaces } from '../textFragments/fragment';
 import { hasOnly, isObject, isUuid } from '../validate';
 
 export interface ShelfCopyText {
@@ -24,8 +26,8 @@ export interface ShelfCopyPicture {
   data: string;
 }
 
-/** With text around it, a picture still fits the largest size of a row */
-export const PICTURE_BYTES_MAX = 180_000;
+/** A picture fits a row of 64 KiB (the next size is 256): writing on it stays readable, and 20 papers take little of the campaign's storage */
+export const PICTURE_BYTES_MAX = 48_000;
 const DATA_MAX = Math.ceil(PICTURE_BYTES_MAX / 3) * 4;
 
 export function parseShelfCopy(value: unknown): ShelfCopyText | ShelfCopyPicture | null {
@@ -41,9 +43,26 @@ export function parseShelfCopy(value: unknown): ShelfCopyText | ShelfCopyPicture
   return { v: 1, outside, inside, picture: { id: picture.id, ink: picture.ink } };
 }
 
+/** The row with the picture of a paper: the next id, so a page knows which rows belong together without opening them */
+export const pictureIdOf = (paperId: string): string => paperId.slice(0, -1) + ((parseInt(paperId.slice(-1), 16) + 1) % 16).toString(16);
+
+/** The pages without the places of hidden passages; a page that held nothing else goes too */
+function openPages({ pages, veils }: DocumentTextPayload): string[] {
+  const open = pages.map((page) => ({ page: withoutHiddenPlaces(page, veils), was: page }));
+  const kept = open.filter(({ page, was }) => page || !was).map(({ page }) => page);
+  return kept.length > 0 ? kept : [''];
+}
+
 /** The writing as customers get it: under the id of the paper on the shelf, so it names no document */
-export function shelfCopyOf(paperId: string, outside: DocumentPayload, inside: DocumentTextPayload, pictureId: string | null): ShelfCopyText {
+export function shelfCopyOf(paperId: string, outside: DocumentPayload, inside: DocumentTextPayload): ShelfCopyText {
   const { ai: _mark, ...cover } = outside;
-  const { ai: _written, image, ...text } = inside;
-  return { v: 1, outside: { ...cover, textId: paperId }, inside: { ...text, documentId: paperId }, ...(image && pictureId ? { picture: { id: pictureId, ink: image.ink } } : {}) };
+  const { ai: _written, image, veils: _hints, ...text } = inside;
+  const pages = openPages(inside);
+  const veils = keptHints(pages.join('\n'), inside.veils);
+  return {
+    v: 1,
+    outside: { ...cover, textId: paperId },
+    inside: { ...text, documentId: paperId, pages, ...(veils ? { veils } : {}) },
+    ...(image ? { picture: { id: pictureIdOf(paperId), ink: image.ink } } : {}),
+  };
 }

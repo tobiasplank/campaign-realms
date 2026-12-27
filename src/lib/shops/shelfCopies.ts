@@ -6,13 +6,13 @@
  * (`public.save_shop_paper`). Loaded only for shops with papers.
  */
 import { fetchWire } from '../api/client';
+import { campaignChanged } from '../api/shared';
 import { looseObject } from '../api/wire';
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, fetchContentOutline, openCampaignContent, requestContentRow, sealCampaignContent, sealedStored } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchContentOutline, openCampaignContent, requestContentOutline, requestContentRow, sealCampaignContent, sealedStored, type ContentOutline } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
 import { loadPortrait, loadPortraitUrl } from '../characters/portrait';
 import type { Identity } from '../crypto/identity';
-import { uuidV7 } from '../crypto/campaignContent';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { isUnheld, judgeShelf, loadPaperStore, type PaperStore, type ShelfState } from '../documents/shopPapers';
 import { compressImageToWebP } from '../images/compressor';
@@ -21,7 +21,7 @@ import { loadShops, updateShop, type OpenShop } from './index';
 import { renewPaper } from './paperSale';
 import type { ShopPaperCopyBody } from './rowsWire';
 import { shelfPapers, type ShelfPaper } from './shop';
-import { PICTURE_BYTES_MAX, shelfCopyOf, type ShelfCopyText } from './shelfCopy';
+import { PICTURE_BYTES_MAX, pictureIdOf, shelfCopyOf, type ShelfCopyText } from './shelfCopy';
 import { SHELF_COPY_CONTENT } from './shelfCopyKinds';
 
 /** A paper as somebody reads it who doesn't have it */
@@ -60,7 +60,7 @@ export async function readFromDocument(campaignId: string, paper: ShelfPaper, ke
   if (!document || !isUnheld(document) || document.inside.state !== 'open') return null;
   const { image } = document.inside.row.payload;
   const url = image ? await loadPortraitUrl(image) : null;
-  const { outside, inside } = shelfCopyOf(paper.id, document.payload, document.inside.row.payload, null);
+  const { outside, inside } = shelfCopyOf(paper.id, document.payload, document.inside.row.payload);
   return { id: paper.id, outside, inside, picture: image && url ? { url, ink: image.ink } : null };
 }
 
@@ -71,8 +71,10 @@ export async function readFromDocument(campaignId: string, paper: ShelfPaper, ke
 const SMALLER = [
   { maxWidth: 1024, maxHeight: 1024, quality: 0.7 },
   { maxWidth: 1024, maxHeight: 1024, quality: 0.5 },
+  { maxWidth: 896, maxHeight: 896, quality: 0.5 },
   { maxWidth: 768, maxHeight: 768, quality: 0.5 },
-  { maxWidth: 512, maxHeight: 512, quality: 0.5 },
+  { maxWidth: 640, maxHeight: 640, quality: 0.5 },
+  { maxWidth: 512, maxHeight: 512, quality: 0.4 },
 ] as const;
 
 /** The document's picture, small enough for a row; an error when it can't be loaded, so no copy goes without it */
@@ -96,10 +98,9 @@ async function storeCopy(campaignId: string, shop: OpenShop, paper: ShelfPaper, 
   if (plan && (plan.stale || plan.visibility !== 'selected')) return false;
   const { row } = document.inside;
   const { image } = row.payload;
-  const pictureId = image ? uuidV7() : null;
   const seal = (id: string, payload: unknown) =>
     sealCampaignContent(SHELF_COPY_CONTENT, { campaignId, kind: 'shop_paper', visibility: shop.visibility, payload, id, ...(plan ? { recipients: plan.recipients } : {}) }, keys, identity);
-  const sealed = [await seal(paper.id, shelfCopyOf(paper.id, document.payload, row.payload, pictureId)), ...(image && pictureId ? [await seal(pictureId, { v: 1, data: await pictureData(image) })] : [])];
+  const sealed = [await seal(paper.id, shelfCopyOf(paper.id, document.payload, row.payload)), ...(image ? [await seal(pictureIdOf(paper.id), { v: 1, data: await pictureData(image) })] : [])];
   const known = ({ id, revision }: { id: string; revision: number }) => ({ id, revision });
   const body: ShopPaperCopyBody = { shop: known(shop.handle), document: known(document.handle), text: known(row.handle), rows: sealed.map((save) => ({ id: save.handle.id, ...save.body })) };
   await saveWithRetry(() =>
@@ -114,15 +115,44 @@ const tried = new Map<string, number>();
 const AGAIN_MS = 5 * 60_000;
 
 /**
+ * Copies of papers no shop has any more: a page that stored one while another
+ * took the paper off the shelf leaves it behind. Judged by what the server
+ * has now, and only when every shop there can be read.
+ */
+async function removeLeftCopies(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const outline = await requestContentOutline(campaignId);
+  campaignChanged(campaignId);
+  const shops = await loadShops(campaignId, keys, identity);
+  if (outline.some((row) => row.kind === 'shop' && !shops.some((shop) => shop.id === row.id))) return;
+  // The server takes a picture along with its text
+  for (const id of leftCopies(outline, shops)) await deleteCampaignContent(campaignId, id);
+}
+
+/** Copies that belong to no paper on a shelf; without the pictures of others that are left */
+function leftCopies(outline: readonly ContentOutline[], shops: readonly OpenShop[]): string[] {
+  const shelf = shops.flatMap((shop) => (shop.payload.papers ?? []).flatMap(({ id }) => [id, pictureIdOf(id)]));
+  const left = outline.filter((row) => row.kind === 'shop_paper' && !shelf.includes(row.id)).map((row) => row.id);
+  return left.filter((id) => !left.some((other) => pictureIdOf(other) === id));
+}
+
+/**
  * DM roles: every paper without a seal in a shop others see gets the copy
  * they read; a paper whose outside changed is shown anew, under a new id.
- * Documents are loaded only when a copy is missing. Returns how many were stored.
+ * Copies nobody needs any more are removed. Documents are loaded only when a
+ * copy is missing. Returns how many were stored.
  */
 export async function reconcileShelfCopies(campaignId: string, keys: CampaignKeys, identity: Identity, now = Date.now()): Promise<number> {
   const outline = await fetchContentOutline(campaignId);
   if (!outline.some((row) => row.kind === 'shop')) return 0;
   const copies = new Set(outline.filter((row) => row.kind === 'shop_paper').map((row) => row.id));
-  const missing = (await loadShops(campaignId, keys, identity)).flatMap((shop) =>
+  const shops = await loadShops(campaignId, keys, identity);
+  if (leftCopies(outline, shops).length > 0) {
+    await removeLeftCopies(campaignId, keys, identity).catch((err: unknown) => {
+      // Gone already: another page of a Dungeon Master was faster
+      if (!(err instanceof ContentRequestError) || err.status !== 404) console.error('[shops] Removing what customers may no longer read failed:', err instanceof ContentRequestError ? err.status : 'unknown');
+    });
+  }
+  const missing = shops.flatMap((shop) =>
     shop.visibility === 'gm' || !shop.secret ? [] : shelfPapers(shop.payload, shop.secret.payload).flatMap((paper) => (paper.look.sealed || copies.has(paper.id) || now - (tried.get(paper.id) ?? 0) < AGAIN_MS ? [] : [{ shop, paper }])),
   );
   if (missing.length === 0) return 0;

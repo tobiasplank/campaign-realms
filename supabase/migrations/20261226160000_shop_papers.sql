@@ -6,8 +6,8 @@
 -- order, never what it says or what it cost.
 --
 -- Order of locks, as in 20261225110000_storage_counts.sql: campaign,
--- characters, rows of shop and documents by id, places, order, entries,
--- storage usage, log. The characters come first now for every call.
+-- characters, rows of shop and documents by id, places, what customers read
+-- of the papers, order, entries, storage usage, log. The characters come first now for every call.
 --
 -- Not to be rolled back to a release that can't read shops with papers; the
 -- call itself stays as it was for those that name none.
@@ -85,6 +85,30 @@ $$;
 revoke all on function private.save_sealed_row(uuid, jsonb) from public, anon;
 grant execute on function private.save_sealed_row(uuid, jsonb) to authenticated;
 
+-- What customers read of papers that change hands (the table stands below).
+-- They go before anything is stored: a sale works also in a full storage, and
+-- somebody who takes one off the shelf in the same moment holds it before the
+-- storage counter, as here.
+create function private.close_sold_papers(p_campaign_id uuid, p_papers jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not private.has_campaign_role(p_campaign_id, array['owner', 'co_owner', 'dm']) then
+    raise exception 'Only DM roles keep shops' using errcode = '42501';
+  end if;
+  delete from public.campaign_content c
+   where c.campaign_id = p_campaign_id
+     and c.id in (
+       select s.paper_id from private.shop_papers s
+         join jsonb_array_elements(p_papers) p on s.document_id = (p -> 'outside' ->> 'id')::uuid or s.text_id = (p -> 'inside' ->> 'id')::uuid);
+end;
+$$;
+revoke all on function private.close_sold_papers(uuid, jsonb) from public, anon;
+grant execute on function private.close_sold_papers(uuid, jsonb) to authenticated;
+
 -- The new parameter has a default, so calls without papers go on as they do today.
 -- p_papers: [{ outside, inside, place?, drop: [<rows that said who carried it>] }, ...]
 drop function public.save_shop_rows(uuid, jsonb, uuid, text, jsonb);
@@ -158,6 +182,7 @@ begin
         and c.id in (select d::uuid from jsonb_array_elements(p_papers) p cross join lateral jsonb_array_elements_text(p -> 'drop') d)
       order by c.id
         for update;
+    perform private.close_sold_papers(p_campaign_id, p_papers);
   end if;
 
   if p_distribution_id is not null then
@@ -244,7 +269,9 @@ create index shop_papers_text_idx on private.shop_papers (text_id);
 alter table private.shop_papers enable row level security;
 revoke all on private.shop_papers from public, anon, authenticated;
 
--- Removes the copies that belong to a row. Deleting one takes its picture along.
+-- Removes the copies that belong to a row: always the text first, whose
+-- removal takes the picture along, so two removals never cross. The names of
+-- the triggers let them run before those that charge the storage.
 create function private.close_shop_papers()
 returns trigger
 language plpgsql
@@ -264,26 +291,27 @@ begin
   delete from public.campaign_content c
    where c.id in (
      select p.row_id from private.shop_papers p
-      where v_id in (p.shop_id, p.document_id, p.text_id, p.paper_id) and p.row_id <> v_id);
+      where (p.row_id = p.paper_id and v_id in (p.shop_id, p.document_id, p.text_id))
+         or (p.paper_id = v_id and p.row_id <> v_id));
   return null;
 end;
 $$;
 revoke all on function private.close_shop_papers() from public, anon, authenticated;
 
-create trigger close_shop_papers_of_document
+create trigger a_close_shop_papers_of_document
   after update on public.campaign_content
   for each row when (new.kind in ('document', 'document_text') and (new.revision <> old.revision or new.visibility <> old.visibility))
   execute function private.close_shop_papers();
 -- Others see the shop now, or somebody who saw it left
-create trigger close_shop_papers_of_shop
+create trigger a_close_shop_papers_of_shop
   after update on public.campaign_content
   for each row when (new.kind = 'shop' and (new.visibility <> old.visibility or new.key_version <> old.key_version or (new.rekey_required and not old.rekey_required)))
   execute function private.close_shop_papers();
-create trigger close_shop_papers_removed
+create trigger a_close_shop_papers_removed
   after delete on public.campaign_content
   for each row when (old.kind in ('shop', 'document', 'document_text', 'shop_paper'))
   execute function private.close_shop_papers();
-create trigger close_shop_papers_sealed
+create trigger a_close_shop_papers_sealed
   after insert or update on public.campaign_document_seals
   for each row when (new.broken_at is null)
   execute function private.close_shop_papers();
