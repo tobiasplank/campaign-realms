@@ -15,12 +15,14 @@ import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
+import StorageNotice from '../components/campaign/workspace/StorageNotice.astro';
 import KeyNotice from '../components/campaign/workspace/KeyNotice';
 import WorkspaceParts from '../components/campaign/workspace/WorkspaceParts';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
 import { campaignKeysUrl, campaignPath } from '../lib/campaign/invites';
 import { countPlayerAttention } from '../lib/campaign/players';
+import { storageNotice, type StorageNotice as StorageNoticeData } from '../lib/storage/quota';
 import { ownDocumentIds } from '../lib/documents/server';
 import { createSupabaseServerClient } from '../lib/supabase';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
@@ -111,6 +113,8 @@ let runningSession: RunningSession | null = null;
 let units: UnitSystem | undefined;
 // The assistant's symbol asks for the agreements only where it is switched on
 let assistantOn = false;
+// DM roles hear when the room for texts runs out
+let storage: StorageNoticeData | null = null;
 // What guests see on the invite, for the preview in the invite dialog
 let inviteCover: InviteCoverData = { src: null, crop: null, banner: null };
 // Requests for the gold crown wait only for the owner
@@ -119,10 +123,15 @@ if (campaign.id) {
   // Every page of a campaign starts by opening its keys; platform admins hold none
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
   const db = createSupabaseServerClient(Astro);
-  const [{ data }, { data: settings }] = await Promise.all([
+  const isDm = isCampaignDm(userRole);
+  const [{ data }, { data: settings }, usage, limits] = await Promise.all([
     db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
     db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
+    isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
+    isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
   ]);
+  // Without both numbers there is no notice; the page works without it
+  if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');
   if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
   units = campaignUnitSystem(settings?.module_settings);
   assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
@@ -222,6 +231,7 @@ if (campaign.id) {
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
         {campaign.id && user?.id && <KeyNotice client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} isDm={isCampaignDm(userRole)} />}
+        {storage && campaign.public_id && settingsHref && <StorageNotice notice={storage} campaign={campaign.public_id} settingsHref={settingsHref} />}
         <slot />
       </main>
 

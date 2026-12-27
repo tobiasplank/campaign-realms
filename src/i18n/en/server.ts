@@ -347,6 +347,12 @@ export const texts = {
     },
   },
   campaignWorkspace: {
+    storage: {
+      near: "The room for texts in this campaign is {percent} full.",
+      full: "The room for texts in this campaign is {percent} full. Once it is full, nothing new can be saved. Reading and deleting always work.",
+      open: "View storage",
+      hide: "Hide this hint",
+    },
     topBar: {
       backToDashboard: "Dashboard",
       statusSuspended: "Suspended",
