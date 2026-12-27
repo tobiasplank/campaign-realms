@@ -1,7 +1,7 @@
 /* Character sheet on phones: search and tabs stay in view, swiping moves between the tabs.
    A file of its own, so that pages which only borrow from sheet.css do not load it. */
-/* Phones: search and tab bar of the sheet stay below the app navbar */
-@media (max-width: 39.9375rem) {
+/* Search and tab bar stay below the app navbar; low screens (sideways, large text) need the room */
+@media (max-width: 39.9375rem) and (min-height: 30rem) {
   .realm-sheet-bar {
     position: sticky;
     top: calc(4rem + var(--realm-top-inset));
@@ -11,11 +11,18 @@
     background: linear-gradient(var(--color-surface), var(--color-surface)), var(--realm-bg-canvas);
   }
 
+  /* Campaign pages scroll in a box of their own, which starts below the navbar */
+  .realm-workspace .realm-sheet-bar {
+    top: 0;
+  }
+
   /* The island above a checkpoint keeps that place */
   :root:has(.realm-checkpoint-island) .realm-sheet-bar {
     position: static;
   }
+}
 
+@media (max-width: 39.9375rem) {
   /* Sideways movement belongs to TabSwipe.tsx; what scrolls sideways inside keeps its own */
   .realm-swipe-area {
     touch-action: pan-y pinch-zoom;
@@ -107,7 +114,7 @@
   }
 }
 
-/* Phones: search and tabs already stay in view, a second bar would leave no room for the spells */
+/* Search and tabs already stay in view, a second bar would leave no room for the spells */
 @media (max-width: 39.9375rem) {
   .realm-spellbook .realm-spellbook__bar {
     position: static;

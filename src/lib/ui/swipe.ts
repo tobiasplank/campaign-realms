@@ -25,10 +25,10 @@ export function swipeSteps(dx: number, width: number, elapsed: number): number {
   return dx < 0 ? steps : -steps;
 }
 
-/** The tab a swipe leads to, at most the first or last one; null when it leads nowhere */
-export function swipeTarget<T>(tabs: readonly T[], active: T, dx: number, width: number, elapsed: number): T | null {
+/** The tab a swipe leads to, at most the first or last one; null when it leads nowhere or went further up or down than sideways */
+export function swipeTarget<T>(tabs: readonly T[], active: T, dx: number, dy: number, width: number, elapsed: number): T | null {
   const from = tabs.indexOf(active);
-  if (from < 0) return null;
+  if (from < 0 || Math.abs(dy) > Math.abs(dx)) return null;
   const to = Math.min(Math.max(from + swipeSteps(dx, width, elapsed), 0), tabs.length - 1);
   return to === from ? null : tabs[to];
 }

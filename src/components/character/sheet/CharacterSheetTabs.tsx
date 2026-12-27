@@ -19,6 +19,7 @@ import { SheetSrdNotice } from '../../content/SrdNotice';
 import { itemSpellGrants } from '../../../lib/play/spellbook';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
+import { scrollerOf } from '../../../lib/ui/scroller';
 import TabSwipe from '../../base/TabSwipe';
 import '../../../styles/sheet-phone.css';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
@@ -169,11 +170,14 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
 
   const select = (tab: SheetTab) => {
     before.current = null;
+    // A swipe takes no focus away: fields that store on leaving would lose what was typed
+    const typed = document.activeElement;
+    if (typed instanceof HTMLElement && panels.current?.contains(typed)) typed.blur();
     // Search and tabs stay at the top of a phone: the next tab starts below them, not where the last one was left
     const bar = head.current;
     const start = panels.current;
     const hidden = bar && start && getComputedStyle(bar).position === 'sticky' ? start.getBoundingClientRect().top - bar.getBoundingClientRect().bottom : 0;
-    if (hidden < 0) window.scrollBy({ top: hidden, behavior: 'instant' });
+    if (bar && hidden < 0) scrollerOf(bar).scrollBy({ top: hidden, behavior: 'instant' });
     show(tab);
   };
 

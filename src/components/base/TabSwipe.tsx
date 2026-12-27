@@ -62,7 +62,7 @@ export default function TabSwipe<T extends string>({ area, tabs, value, onChange
         box.setPointerCapture(event.pointerId);
       }
       const open = latest.current.tabs.filter((tab) => !tab.disabled).map((tab) => tab.id);
-      show(swipeTarget(open, latest.current.value, dx, window.innerWidth, event.timeStamp - finger.at));
+      show(swipeTarget(open, latest.current.value, dx, event.clientY - finger.y, window.innerWidth, event.timeStamp - finger.at));
     };
     const up = (event: PointerEvent) => {
       if (finger?.id !== event.pointerId) return;

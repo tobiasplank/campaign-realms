@@ -25,14 +25,19 @@ describe('swipeSteps', () => {
 
 describe('swipeTarget', () => {
   it('stops at the first and the last tab', () => {
-    expect(swipeTarget(TABS, 'd', -340, 390, SLOW)).toBe('e');
-    expect(swipeTarget(TABS, 'b', 340, 390, SLOW)).toBe('a');
-    expect(swipeTarget(TABS, 'e', -100, 390, SLOW)).toBeNull();
-    expect(swipeTarget(TABS, 'a', 100, 390, SLOW)).toBeNull();
+    expect(swipeTarget(TABS, 'd', -340, 0, 390, SLOW)).toBe('e');
+    expect(swipeTarget(TABS, 'b', 340, 0, 390, SLOW)).toBe('a');
+    expect(swipeTarget(TABS, 'e', -100, 0, 390, SLOW)).toBeNull();
+    expect(swipeTarget(TABS, 'a', 100, 0, 390, SLOW)).toBeNull();
+  });
+
+  it('leads nowhere when the finger went further up or down than sideways', () => {
+    expect(swipeTarget(TABS, 'b', -55, 270, 390, SLOW)).toBeNull();
+    expect(swipeTarget(TABS, 'b', -120, 60, 390, SLOW)).toBe('c');
   });
 
   it('leads nowhere from a tab that is not there', () => {
-    expect(swipeTarget(TABS, 'x', -100, 390, SLOW)).toBeNull();
+    expect(swipeTarget(TABS, 'x', -100, 0, 390, SLOW)).toBeNull();
   });
 });
 
