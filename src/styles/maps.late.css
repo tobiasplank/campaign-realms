@@ -260,6 +260,23 @@
   overflow-y: auto;
 }
 
+/* Below the bar with the name of the map */
+.realm-map-grid-panel[data-left] {
+  top: 4.75rem;
+  right: auto;
+  left: 1rem;
+}
+
+.realm-map:has(.realm-map-grid-panel[data-left]) .realm-map__zoom {
+  right: auto;
+  left: 1rem;
+}
+
+/* It would lie over lines and grips */
+.realm-map:has(.realm-map-grid-panel) .realm-map__compass {
+  display: none;
+}
+
 .realm-map[data-placing] .realm-map__screen {
   cursor: crosshair;
 }
@@ -371,7 +388,8 @@
   }
 
   /* At the bottom, so that the map stays in sight above it */
-  .realm-map-grid-panel {
+  .realm-map-grid-panel,
+  .realm-map-grid-panel[data-left] {
     top: auto;
     right: 0.75rem;
     bottom: calc(0.75rem + var(--realm-bottom-inset));
@@ -380,7 +398,7 @@
     max-height: 48dvh;
   }
 
-  .realm-map:has(.realm-map-grid-panel) :is(.realm-map__zoom, .realm-map__compass) {
+  .realm-map:has(.realm-map-grid-panel) .realm-map__zoom {
     display: none;
   }
 

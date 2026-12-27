@@ -27,6 +27,8 @@ export default function GridPanel({ lang, drawn, settings, busy, onSave, onClose
   const { grid, cell, tool, ready } = settings;
   const squares = grid?.shape === 'square';
   const listed = cell ? CELL_LENGTHS.findIndex((length) => sameCell(length, cell)) : -1;
+  /** The far end lies where the panel stands: it moves to the other side */
+  const farRight = tool?.kind === 'end' && tool.from.x > tool.base.originX;
   /** The DM types the length of a cell */
   const [typing, setTyping] = useState(false);
   const own = typing || (cell !== null && listed < 0);
@@ -37,7 +39,7 @@ export default function GridPanel({ lang, drawn, settings, busy, onSave, onClose
     </div>
   );
   return (
-    <section className="realm-map-grid-panel realm-map-panel" aria-label={t.title} data-map-panel="">
+    <section className="realm-map-grid-panel realm-map-panel" aria-label={t.title} data-map-panel="" data-left={farRight ? '' : undefined}>
       <header className="flex items-center justify-between gap-2">
         <h3 className="font-serif text-base font-bold text-heading">{tool ? (tool.kind === 'known' ? t.known : t.fitTitle) : t.title}</h3>
         <Button variant="ghost" size="sm" aria-label={t.close} title={t.close} onClick={onClose}>
@@ -56,7 +58,7 @@ export default function GridPanel({ lang, drawn, settings, busy, onSave, onClose
           )}
           {tool.kind === 'known' && <LengthFields lang={lang} label={t.distance} value={tool.length} onChange={(length) => settings.setTool({ ...tool, length })} />}
           <p className="text-xs text-fg-muted" role="status">
-            {tool.kind === 'known' ? (ready && cell ? formatMessage(t.knownCell, { length: formatLength(1, cell, lang, 2) }) : t.knownHint) : ready ? t.fitHint : tool.kind === 'end' ? t.endFar : t.fitNone}
+            {tool.kind === 'known' ? (ready && cell ? formatMessage(t.knownCell, { length: formatLength(1, cell, lang, 2) }) : t.knownHint) : tool.kind === 'end' ? (ready ? t.endHint : t.endFar) : ready ? t.fitHint : t.fitNone}
           </p>
           {tool.kind === 'fit' && (
             <Button variant="secondary" size="sm" icon="crosshair" fullWidth disabled={!ready} onClick={settings.startEnd}>

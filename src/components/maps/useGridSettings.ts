@@ -22,7 +22,7 @@ export type GridTool =
 /** A new grid has about this many cells across */
 const CELLS_ACROSS = 30;
 const LOOK = { color: 'light', opacity: 40, shown: true } as const;
-const FIT_CELLS = 5;
+const FIT_CELLS = 4;
 /** While fitting, its lines have to be told from the printed ones */
 const FIT_OPACITY = 80;
 
@@ -49,7 +49,8 @@ export function useGridSettings(size: MapSize) {
   const setGrid = (next: MapGridSettings | null) => setDraft((before) => before && { ...before, grid: next });
   const setCell = (cell: MapPayload['cell']) => setDraft((before) => before && { ...before, cell });
   const middle = { x: size.width / 2, y: size.height / 2 };
-  const half = Math.min(size.width, size.height) / 8;
+  // Small enough to stand whole above the panel of a phone
+  const half = Math.min(size.width, size.height) / 12;
   return {
     open: draft !== null,
     grid,

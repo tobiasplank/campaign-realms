@@ -195,6 +195,7 @@ export const texts = {
       end: "Adjust at the other end",
       endSquares: "This is the other end of the map. Drag the dot onto the nearest corner of a printed cell, so that the grid fits everywhere.",
       endHexes: "This is the other end of the map. Drag the dot onto the middle of the nearest printed hexagon, so that the grid fits everywhere.",
+      endHint: "The arrow keys move the dot in small steps.",
       endFar: "That is too far away. Take the nearest spot, otherwise the number of cells no longer fits.",
       gripFar: "Dot at the other end",
       known: "Enter a known distance",

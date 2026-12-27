@@ -10,6 +10,7 @@ import '../../i18n/parts/maps';
 import type { Point } from '../../lib/maps/grid';
 import type { MapControls } from './useCamera';
 import type { GridTool } from './useGridSettings';
+import { useWide } from './useWide';
 
 interface GridFrameProps {
   lang: Locale;
@@ -23,21 +24,36 @@ interface GridFrameProps {
 const at = ({ x, y }: Point): CSSProperties => ({ transform: `translate(calc(${x}px * var(--scale)), calc(${y}px * var(--scale)))` });
 const KEYS: Partial<Record<string, Point>> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 
-/** Room kept free around the far corner: the panel on the right, the bars above and below */
-const FREE = { top: 120, right: 380, bottom: 120, left: 120 } as const;
+/** Pixels between a grip and the panel or the rim of a phone */
+const GRIP_ROOM = 32;
 
 export default function GridFrame({ lang, tool, squares, controls, onChange }: GridFrameProps) {
   const t = getTranslations(lang).maps.grid;
   const held = useRef<Point | null>(null);
   const { kind, from, to } = tool;
-  const show = useRef(controls.show);
-  show.current = controls.show;
-  // The far end mostly lies outside the screen
-  const start = useRef(to);
-  start.current = to;
+  const wide = useWide();
+  const now = useRef({ controls, from, to });
+  now.current = { controls, from, to };
+  // What lies on the map comes into view: the far end mostly lies outside it, and on phones the panel covers the lower half
   useEffect(() => {
-    if (kind === 'end') show.current(start.current, FREE);
-  }, [kind]);
+    const reveal = (below: number) => {
+      const { controls: view, from: start, to: end } = now.current;
+      for (const point of [start, end]) view.show(point, below > 0 ? { left: GRIP_ROOM, right: GRIP_ROOM, bottom: below + GRIP_ROOM } : {});
+    };
+    const panel = wide ? null : document.querySelector('.realm-map-grid-panel');
+    if (!panel) return reveal(0);
+    const watch = new ResizeObserver(() => {
+      const box = panel.getBoundingClientRect();
+      const covers = Math.max(0, (panel.parentElement?.getBoundingClientRect().bottom ?? box.bottom) - box.top);
+      now.current.controls.cover(covers);
+      reveal(covers);
+    });
+    watch.observe(panel);
+    return () => {
+      watch.disconnect();
+      now.current.controls.cover(0);
+    };
+  }, [kind, wide]);
   const grip = (point: Point, label: string, move: (next: Point) => void) => (
     <button
       type="button"

@@ -197,6 +197,7 @@ export const texts: typeof english = {
       end: "Am anderen Ende nachstellen",
       endSquares: "Hier ist das andere Ende der Karte. Zieh den Punkt auf die nächste Ecke eines gedruckten Feldes, damit das Raster überall passt.",
       endHexes: "Hier ist das andere Ende der Karte. Zieh den Punkt auf die Mitte des nächsten gedruckten Sechsecks, damit das Raster überall passt.",
+      endHint: "Die Pfeiltasten verschieben den Punkt in kleinen Schritten.",
       endFar: "Das ist zu weit weg. Nimm die nächste Stelle, sonst passt die Zahl der Felder nicht mehr.",
       gripFar: "Punkt am anderen Ende",
       known: "Bekannte Entfernung angeben",
