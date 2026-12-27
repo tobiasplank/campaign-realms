@@ -58,7 +58,7 @@ export default function GridPanel({ lang, drawn, fogged, zoom, settings, busy, o
           {t.zoomIn}
         </p>
       )}
-      {tool && grid ? (
+      {tool && grid && !drawn ? (
         <div className="space-y-4">
           <p className="text-sm text-fg-secondary">{tool.kind === 'known' ? t.knownText : tool.kind === 'end' ? (squares ? t.endSquares : t.endHexes) : squares ? t.fitSquares : t.fitHexes}</p>
           {tool.kind === 'fit' && (

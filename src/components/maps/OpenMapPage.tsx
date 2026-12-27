@@ -64,12 +64,14 @@ interface OpenMapPageProps extends MapsAppProps {
   onAdd: (placeId: string) => void;
   /** The drawing the map was made from, for DM roles */
   drawing: { open: () => void; remove: () => Promise<void> } | null;
+  /** Waits until it is certain whether there is one; false: that can't be told now */
+  knowsDrawing: () => Promise<boolean>;
 }
 
 const LIVE_TABLES = ['campaign_content'] as const;
 type Dialog = 'edit' | 'audience' | 'fog' | 'place';
 
-export default function OpenMapPage({ access, item, items, graph, reloadGraph, reload, onOpen, onAdd, drawing, isDm, lang, records, codex, quests, shops }: OpenMapPageProps) {
+export default function OpenMapPage({ access, item, items, graph, reloadGraph, reload, onOpen, onAdd, drawing, knowsDrawing, isDm, lang, records, codex, quests, shops }: OpenMapPageProps) {
   const { maps: t } = getTranslations(lang);
   const root = useRef<HTMLDivElement>(null);
   /** World node whose window is open: marks change their id when they are shown */
@@ -170,6 +172,14 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
   const last = measure.points.at(-1);
   const known = gridding.tool?.kind === 'known' ? gridding.tool : null;
   const knownWay = useMemo(() => known && drawWay([known.from, known.to]), [known]);
+  const openGrid = async () => {
+    // Taken for an uploaded picture, a drawn map would offer what only its drawing decides
+    if (!(await knowsDrawing())) return showToast(t.grid.openFailed, 'danger');
+    setOpenNode(null);
+    setPlacing(null);
+    measure.stop();
+    gridding.begin(item);
+  };
   const saveGrid = async () => {
     // A grid that wasn't stored stays open, so that nothing set by hand is lost
     if (await change(item.marks, t.grid.saved, { grid: gridding.grid, cell: gridding.grid && gridding.cell })) gridding.close();
@@ -291,7 +301,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
                         { id: 'audience', label: t.open.seenBy, icon: 'eye' as const, onSelect: () => setDialog('audience') },
                         { id: 'fog', label: t.open.fogOn, icon: 'fog' as const, onSelect: () => setDialog('fog') },
                       ]),
-                  { id: 'grid', label: t.grid.title, icon: 'grid-lines' as const, onSelect: () => (setOpenNode(null), setPlacing(null), measure.stop(), gridding.begin(item)) },
+                  { id: 'grid', label: t.grid.title, icon: 'grid-lines' as const, onSelect: () => void openGrid() },
                   { id: 'edit', label: t.open.edit, icon: 'pencil', onSelect: () => setDialog('edit') },
                 ]}
               />
