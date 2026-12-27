@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
 import { catchUp } from '../../../lib/play/rebase';
 import { emptyPlayState, parsePlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { fakeDocument } from './fakeReact';
 import { usePlayState, type PlayStateStore } from '../usePlayState';
 
 type Page = ReturnType<(typeof import('./fakeReact'))['fakePage']>;
@@ -82,6 +83,7 @@ const gone = new Set<number>();
 let opened: CharacterPlayState;
 /** The revision the page loads with */
 let revision = 3;
+let shown: ReturnType<typeof fakeDocument>;
 /** What the windows heard about lost changes */
 const lost: (boolean | null)[] = [null, null];
 const draw = (index: number) => {
@@ -125,6 +127,7 @@ beforeEach(async () => {
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
   vi.stubGlobal('BroadcastChannel', FakeChannel);
   vi.stubGlobal('navigator', { locks });
+  vi.stubGlobal('document', fakeDocument());
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   queue = [];
   held = false;
@@ -138,6 +141,9 @@ beforeEach(async () => {
   lost.fill(null);
   stored = { value: opened, revision: 3 };
   draw(0);
+  // The second window has a page of its own
+  shown = fakeDocument();
+  vi.stubGlobal('document', shown);
   await wait(100);
   expect(views.map((view) => view.leader)).toEqual([true, false]);
 });
@@ -230,6 +236,17 @@ describe('the second window of a sheet', () => {
     late = null;
     waiting.forEach((deliver) => deliver());
     expect(lost).toEqual([false, true]);
+  });
+
+  it('lets the first one look for the newest state when the member comes back to it', async () => {
+    await wait(60_000);
+    elsewhere({ damage: 25 });
+    shown.comeBack();
+    await wait(500);
+    expect(views.map((view) => [view.state.damage, view.settled])).toEqual([[25, true], [25, true]]);
+    close(0);
+    await wait(4000);
+    expect([views[1].leader, stored.revision]).toEqual([true, 4]);
   });
 
   it('shows what the first one holds, stored or not', async () => {

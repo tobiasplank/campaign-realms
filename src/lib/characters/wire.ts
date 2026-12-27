@@ -278,6 +278,9 @@ export const characterPersonWire: Parser<CharacterPerson> = obj({
   signingKeys: nullable(signingKeysWire),
 });
 
+/** A section with the key wrapped for its owner */
+export const storedSectionWire: Parser<StoredSection> = obj({ envelope: envelopeWire, wrappedKey: nullable(str) });
+
 export const characterRecordWire: Parser<CharacterRecord> = obj(
   {
     id: str,
@@ -288,7 +291,7 @@ export const characterRecordWire: Parser<CharacterRecord> = obj(
     rekeyRequired: bool,
     ruleset: str,
     updatedAt: str,
-    sections: sectionMap(obj({ envelope: envelopeWire, wrappedKey: nullable(str) })),
+    sections: sectionMap(storedSectionWire),
     shares: arr(obj({ section: oneOf(CHARACTER_SECTIONS), recipientKind: oneOf(CAMPAIGN_RECIPIENT_KINDS) })),
   },
   { reserveCampaignId: str, handoverFrom: characterPersonWire },

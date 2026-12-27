@@ -8,6 +8,7 @@ import type { PlayRequestBody, StoredPlayRequest } from '../../../lib/play/reque
 import { emptyPlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { catchUp } from '../../../lib/play/rebase';
 import { useOwnerPlayRequests } from '../usePlayRequests';
+import { fakeDocument } from './fakeReact';
 import { usePlayState, type PlayStateRebase, type PlayStateStore } from '../usePlayState';
 
 const page = await vi.hoisted(async () => (await import('./fakeReact')).fakePage());
@@ -46,6 +47,10 @@ let answerLost = false;
 let conflicts = 0;
 /** Whether the last one lost something the player changed here */
 let lost: boolean | null = null;
+let shown: ReturnType<typeof fakeDocument>;
+/** How often the page read the newest state, and how often that fails */
+let reads = 0;
+let unreachable = 0;
 let view: { play: PlayStateStore };
 let opened: { value: CharacterPlayState; handle: SectionHandle | null };
 
@@ -60,7 +65,12 @@ const store = async (value: CharacterPlayState, handle: SectionHandle): Promise<
   }
   return { ...handle, revision: stored.revision };
 };
-const rebase: PlayStateRebase<CharacterPlayState> = async (local) => catchUp(local, { value: stored.value, handle: { key, keyVersion: stored.keyVersion ?? 1, revision: stored.revision } });
+const rebase: PlayStateRebase<CharacterPlayState> = async (local) => {
+  reads++;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  if (unreachable-- > 0) throw new Error('network');
+  return catchUp(local, { value: stored.value, handle: { key, keyVersion: stored.keyVersion ?? 1, revision: stored.revision } });
+};
 /** Another device of the player stores */
 const elsewhere = (patch: Partial<CharacterPlayState>) => {
   stored = { ...stored, value: { ...stored.value, ...patch }, revision: stored.revision + 1 };
@@ -97,6 +107,8 @@ const dmChanges = (id: string, patch: Partial<CharacterPlayState>) => {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+  shown = fakeDocument();
+  vi.stubGlobal('document', shown);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   server.requests = [];
   server.bodies.clear();
@@ -107,6 +119,8 @@ beforeEach(() => {
   answerLost = false;
   conflicts = 0;
   lost = null;
+  reads = 0;
+  unreachable = 0;
   stored = { value: emptyPlayState(), revision: 3 };
   open();
 });
@@ -277,5 +291,97 @@ describe('a sheet another device stored first', () => {
     change({ damage: 6 });
     await wait(3000);
     expect([stored.value.damage, view.play.failed, warns()]).toEqual([6, false, false]);
+  });
+});
+
+describe('a sheet the player comes back to', () => {
+  const later = 60_000;
+
+  it('shows what another device stored, and stores nothing itself', async () => {
+    await wait(later);
+    elsewhere({ damage: 7 });
+    shown.comeBack();
+    await wait(200);
+    expect([view.play.state.damage, view.play.settled, reads, warns()]).toEqual([7, true, 1, false]);
+    await wait(5000);
+    expect(stored.revision).toBe(4);
+    change({ damage: 9 });
+    await wait(3000);
+    expect([stored.value.damage, stored.revision, conflicts]).toEqual([9, 5, 0]);
+  });
+
+  it('changes nothing when nobody stored', async () => {
+    await wait(later);
+    const before = view.play.state;
+    shown.comeBack();
+    await wait(3000);
+    expect([view.play.state === before, reads, stored.revision]).toEqual([true, 1, 3]);
+  });
+
+  it('asks seldom', async () => {
+    shown.comeBack();
+    await wait(later);
+    for (let times = 0; times < 5; times++) shown.comeBack();
+    await wait(2000);
+    expect(reads).toBe(1);
+  });
+
+  it('puts what was not stored on top', async () => {
+    failing = [new CharacterApiError(500, 'down')];
+    change({ damage: 5 });
+    await wait(later);
+    elsewhere({ inspiration: true });
+    shown.comeBack();
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 5, inspiration: true });
+    expect([view.play.settled, conflicts]).toEqual([true, 0]);
+  });
+
+  it('keeps what is changed while the newest state is on its way', async () => {
+    await wait(later);
+    elsewhere({ inspiration: true });
+    shown.comeBack();
+    change({ damage: 5 });
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 5, inspiration: true });
+    expect([view.play.state, view.play.settled, conflicts]).toEqual([stored.value, true, 0]);
+  });
+
+  it('leaves a field alone until the player is done with it', async () => {
+    await wait(later);
+    elsewhere({ inspiration: true });
+    shown.focus();
+    shown.comeBack();
+    await wait(3000);
+    expect([reads, view.play.state.inspiration]).toEqual([0, false]);
+    // What the field stores goes the usual way
+    change({ damage: 5 });
+    shown.blur();
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 5, inspiration: true });
+    expect(conflicts).toBe(0);
+  });
+
+  it('asks again when the network was not back yet, but not for ever', async () => {
+    await wait(later);
+    elsewhere({ damage: 7 });
+    unreachable = 1;
+    shown.comeBack();
+    await wait(6000);
+    expect([view.play.state.damage, reads]).toEqual([7, 2]);
+    await wait(later);
+    unreachable = 99;
+    shown.comeBack();
+    await wait(later);
+    expect(reads).toBe(5);
+  });
+
+  it('says nothing when the section has a new key and nothing is lost', async () => {
+    await wait(later);
+    elsewhere({ damage: 7 });
+    stored.keyVersion = 2;
+    shown.comeBack();
+    await wait(3000);
+    expect([conflicts, view.play.leader]).toEqual([0, true]);
   });
 });

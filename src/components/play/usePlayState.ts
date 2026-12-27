@@ -14,13 +14,16 @@
  * When another device stored first, the server refuses the save. With
  * `rebase` the changes made here go on top of what the other device stored
  * (src/lib/play/rebase.ts); where that can't be told, the page stops storing
- * and says so (`onConflict`), because only loading it again helps.
+ * and says so (`onConflict`), because only loading it again helps. A page
+ * the member comes back to asks for the newest state the same way
+ * (`whenBack.ts`), so it does not show what is long past.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CharacterApiError, newSectionHandle, type SectionHandle } from '../../lib/characters/client';
 import type { CaughtUp, LocalChanges } from '../../lib/play/rebase';
 import { normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { isInt, isObject } from '../../lib/validate';
+import { isEditing, whenBack } from './whenBack';
 
 const SAVE_DELAY_MS = 1200;
 /**
@@ -70,6 +73,8 @@ type ChannelMessage<T> =
   /** A save starts; its answer may never come */
   | { type: 'saving'; value: T }
   | { type: 'hello' }
+  /** The member came back to a page that does not store: the one that does looks for the newest state */
+  | { type: 'look' }
   | { type: 'conflict'; own: boolean };
 
 function parseHandle(value: unknown): SectionHandle | null {
@@ -79,7 +84,7 @@ function parseHandle(value: unknown): SectionHandle | null {
 
 function parseMessage<T>(value: unknown, parse: (value: unknown) => T | null): ChannelMessage<T> | null {
   if (!isObject(value)) return null;
-  if (value.type === 'hello') return { type: 'hello' };
+  if (value.type === 'hello' || value.type === 'look') return { type: value.type };
   if (value.type === 'conflict') return { type: 'conflict', own: value.own !== false };
   if (value.type === 'saved') {
     const handle = parseHandle(value.handle);
@@ -174,6 +179,8 @@ export function usePlayState<T = CharacterPlayState>({
   const leaving = useRef<(() => void) | null>(null);
   const pending = useRef<T | null>(null);
   const running = useRef(false);
+  /** Asking for the newest state; saves wait for the answer */
+  const looking = useRef(false);
   const timer = useRef<number | null>(null);
   const lastSave = useRef(0);
 
@@ -196,9 +203,10 @@ export function usePlayState<T = CharacterPlayState>({
   /**
    * Another device stored first: what was changed here goes on top of it.
    * Returns false when the refusal had another reason and the next change may
-   * try again.
+   * try again. `quiet`: nothing was refused, so an answer that does not fit is
+   * left to the next save.
    */
-  const catchUp = useCallback(async (): Promise<boolean> => {
+  const catchUp = useCallback(async (quiet = false): Promise<boolean> => {
     if (!rebaseRef.current) {
       stop(true);
       return false;
@@ -206,7 +214,7 @@ export function usePlayState<T = CharacterPlayState>({
     const caught = await rebaseRef.current({ base: base.current, unsure: unsure.current, repeated: () => repeats.current, handle: handle.current, mine: () => latest.current, normalize: normalizedRef.current });
     if (caught === 'current') return false;
     if (!caught) {
-      stop(true);
+      if (!quiet) stop(true);
       return false;
     }
     const { value, theirs, stored } = caught;
@@ -217,9 +225,9 @@ export function usePlayState<T = CharacterPlayState>({
     if (stored) repeats.current = own.current = false;
     latest.current = value;
     setState(value);
-    // The other pages measure from here, too: one of them may have to store what is left
-    bus.current?.postMessage({ type: 'saved', handle: caught.handle, value: theirs, open: !stored } satisfies ChannelMessage<T>);
-    bus.current?.postMessage({ type: 'state', value, own: own.current } satisfies ChannelMessage<T>);
+    // The other pages measure from here, too: one of them may have to store what is left. A state counts as not stored until `saved` follows
+    const [saved, now] = [{ type: 'saved', handle: caught.handle, value: theirs, open: !stored }, { type: 'state', value, own: own.current }] satisfies ChannelMessage<T>[];
+    for (const message of stored ? [now, saved] : [saved, now]) bus.current?.postMessage(message);
     pending.current = stored ? null : value;
     if (stored) {
       dirty.current = false;
@@ -234,7 +242,7 @@ export function usePlayState<T = CharacterPlayState>({
 
   const flush = useCallback(async () => {
     timer.current = null;
-    if (running.current || !pending.current) return;
+    if (running.current || looking.current || !pending.current) return;
     running.current = true;
     let conflicts = 0;
     while (pending.current) {
@@ -315,6 +323,43 @@ export function usePlayState<T = CharacterPlayState>({
     [enabled, normalized, schedule],
   );
 
+  /** The member is back: whether another device stored meanwhile. False when the server was not reached */
+  const look = useRef<() => Promise<boolean>>(async () => true);
+  look.current = async () => {
+    if (!enabled || conflict.current || !rebaseRef.current || running.current || looking.current || handle.current.revision === 0) return true;
+    if (!leading.current) {
+      bus.current?.postMessage({ type: 'look' } satisfies ChannelMessage<T>);
+      return true;
+    }
+    // Saving what is left brings both together
+    if (dirty.current) {
+      schedule(latest.current);
+      return true;
+    }
+    looking.current = true;
+    try {
+      await catchUp(true);
+      return true;
+    } catch (err) {
+      console.error('[play] Looking for a newer play state failed:', err);
+      return false;
+    } finally {
+      looking.current = false;
+      if (pending.current && here.current) void flush();
+    }
+  };
+  const here = useRef(true);
+  const follows = !!rebase;
+  useEffect(() => {
+    if (!follows) return;
+    here.current = true;
+    const end = whenBack(() => look.current());
+    return () => {
+      here.current = false;
+      end();
+    };
+  }, [follows]);
+
   // Pages of the same play state follow each other; one of them stores (S2)
   const scheduleRef = useRef(schedule);
   scheduleRef.current = schedule;
@@ -338,6 +383,10 @@ export function usePlayState<T = CharacterPlayState>({
           for (const value of unsure.current) channelBus.postMessage({ type: 'saving', value } satisfies ChannelMessage<T>);
           if (dirty.current) channelBus.postMessage(now);
         }
+        return;
+      }
+      if (message.type === 'look') {
+        if (leading.current && !isEditing()) void look.current();
         return;
       }
       if (message.type === 'conflict') {
