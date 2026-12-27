@@ -114,6 +114,15 @@ export const toRulesOptions = (rules: CampaignCharacterRules): RulesOptions => (
 });
 
 /**
+ * Options for checking a sheet in its campaign. The starting level holds
+ * until the first approval; levels gained by playing are no open point.
+ */
+export const toCheckOptions = (rules: CampaignCharacterRules, joined: boolean): RulesOptions => ({
+  ...toRulesOptions(rules),
+  ...(joined ? { maxStartingLevel: undefined } : {}),
+});
+
+/**
  * Rules the alignment checks (rules/srd521/conform.ts). `joining`: a
  * character entering the campaign is held to the starting level; one that
  * already plays in it keeps the levels it gained.

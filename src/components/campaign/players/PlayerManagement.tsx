@@ -106,14 +106,16 @@ async function openRows(
       let status: Status = 'draft';
       let problems: CharacterRow['problems'] = null;
       if (sheet.ok) {
+        let joined = false;
         if (record.status === 'complete') {
           // Characters of DM roles need no approval
           const ownerIsDm = isCampaignDm(props.members.find((member) => member.id === record.owner.id)?.role);
           status = ownerIsDm ? 'approved' : (await approvalState(approvalTarget(record), sheet.plaintext)).kind;
+          joined = status !== 'pending';
         }
         const value: CharacterSheetSection = sheet.value;
         const content = contentForCharacter(props.sources, context, record.id);
-        const { problems: list, issues, resolved } = checkCharacter(value.build, content, props.rules);
+        const { problems: list, issues, resolved } = checkCharacter(value.build, content, props.rules, joined);
         const labels = createRulesLabels(dictionary, props.lang, content, value.references);
         problems = { list, messages: list.map((problem) => describeProblem(problem.issue, issues, resolved, labels, dictionary, props.lang).text) };
       }

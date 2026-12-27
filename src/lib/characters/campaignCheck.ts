@@ -14,7 +14,7 @@ import { createRulesContent, type ContentSource, type RulesContent } from '../ru
 import { resolveBuild, type ResolvedBuild } from '../rules/srd521/choices';
 import { validateCharacterBuild } from '../rules/srd521/validate';
 import { characterProblems, type Problem } from '../rules/srd521/problems';
-import { toRulesOptions, type CampaignCharacterRules } from '../campaign/rules';
+import { toCheckOptions, type CampaignCharacterRules } from '../campaign/rules';
 import { partiesOf } from '../campaign/parties';
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
@@ -29,8 +29,9 @@ export interface CharacterCheck {
   problems: Problem[];
 }
 
-export function checkCharacter(build: CharacterBuild, content: RulesContent, rules: CampaignCharacterRules): CharacterCheck {
-  const issues = validateCharacterBuild(build, content, toRulesOptions(rules));
+/** `joined`: a DM approved the character before, so the starting level no longer counts */
+export function checkCharacter(build: CharacterBuild, content: RulesContent, rules: CampaignCharacterRules, joined: boolean): CharacterCheck {
+  const issues = validateCharacterBuild(build, content, toCheckOptions(rules, joined));
   const resolved = resolveBuild(build, content);
   return { resolved, issues, problems: characterProblems(resolved, issues) };
 }

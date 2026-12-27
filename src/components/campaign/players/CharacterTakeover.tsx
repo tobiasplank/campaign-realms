@@ -32,7 +32,7 @@ import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
-import { openGrantedSection } from '../../../lib/characters/sharing';
+import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import DifferenceTable from '../../character/DifferenceTable';
 import IncreasePicker from '../../character/IncreasePicker';
 import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
@@ -116,7 +116,8 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, t:
   if (!sheet.ok) return { kind: 'failed', message: t.sheetLocked };
   const context = await loadCampaignContext(props.campaignId, keys, identity);
   const content = contentForCharacter(props.sources, context, record.id);
-  const { problems, issues } = checkCharacter(sheet.value.build, content, props.rules);
+  const joined = (await approvalState(approvalTarget(record), sheet.plaintext)).kind !== 'pending';
+  const { problems, issues } = checkCharacter(sheet.value.build, content, props.rules, joined);
   const offered = takeoverContent(props.sources, context, record.id);
   const ctx = { characterId: record.id, campaignId: props.campaignId };
   const response = await fetchProposal(props.campaignId, record.id);

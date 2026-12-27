@@ -63,7 +63,7 @@ import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterConte
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
-import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
+import { toCheckOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import DetailDrawer from '../base/DetailDrawer';
 import ProposalNotice from './ProposalNotice';
@@ -320,7 +320,8 @@ function Review({
     level: sheetValue?.build.level ?? null,
   });
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
-  const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
+  const joined = ownerIsDm || (opened?.approval != null && opened.approval.kind !== 'pending');
+  const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toCheckOptions(rules, joined)) : []), [sheetValue, content, rules, joined]);
   const issues = checked.filter((issue) => issue.severity === 'error');
   // No violation, but the Dungeon Master should know that nobody rolled or bought these scores
   const manualScores = checked.find((issue) => issue.code === 'abilities.manual');

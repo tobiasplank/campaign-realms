@@ -5,6 +5,7 @@ import {
   parseCharacterRules,
   parseCharacterRulesInput,
   playerAdvancementsFor,
+  toCheckOptions,
   toRulesOptions,
   wizardRulesOptions,
 } from '../rules';
@@ -70,5 +71,11 @@ describe('campaign character rules', () => {
     expect(toRulesOptions(rules).multiclass).toBe(true);
     expect(wizardRulesOptions(rules).multiclass).toBe(true);
     expect(toRulesOptions(DEFAULT_CHARACTER_RULES).multiclass).toBe(false);
+  });
+  it('holds a character to the starting level only until its first approval', () => {
+    const rules = parseCharacterRules({ ...stored, maxStartingLevel: 1 });
+    expect(toCheckOptions(rules, false)).toEqual(toRulesOptions(rules));
+    expect(toCheckOptions(rules, true).maxStartingLevel).toBeUndefined();
+    expect(toCheckOptions(rules, true).abilityMethods).toEqual(rules.abilityMethods);
   });
 });
