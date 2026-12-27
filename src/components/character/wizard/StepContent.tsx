@@ -604,7 +604,7 @@ export function StepSpecies(props: StepProps) {
               disabled={upload.uploading}
             >
               {data.portrait ? (
-                <PortraitImage portrait={data.portrait} alt={formatMessage(t.detailsStep.portraitAlt, { name: data.name })} className="w-full h-full border-0 rounded-none" />
+                <PortraitImage portrait={data.portrait} alt={formatMessage(props.dictionary.characters.card.portraitAlt, { name: data.name })} className="w-full h-full border-0 rounded-none" />
               ) : (
                 <>
                   <Icon name={upload.uploading ? 'loader' : 'upload'} size={28} className={upload.uploading ? 'animate-spin' : undefined} />
