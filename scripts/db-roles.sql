@@ -344,6 +344,9 @@ declare
   v_sections jsonb;
   v_grants jsonb;
   v_convert text;
+  v_old uuid;
+  v_absent text;
+  v_before text;
 begin
   insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
   values (pg_temp.uid('dm'), 'Conversion test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=')
@@ -383,6 +386,24 @@ begin
   update public.campaign_encounter_bookings set booked_seq = 5 where encounter_id = v_fight;
   perform pg_temp.expect('the result is taken over', pg_temp.try_as('dm', format('select * from public.npc_conversion_blockers(%L)', v_char)), 'nothing');
 
+  -- A fight from before the bookings: the browser says who never joined, the database checks what it can
+  insert into public.campaign_encounters (campaign_id, status, started_by, tracks_bookings, last_seq, paused_at) values (v_camp, 'paused', pg_temp.uid('dm'), false, 7, now()) returning id into v_old;
+  v_absent := replace(v_convert, ')', format(', %L::jsonb)', jsonb_build_array(jsonb_build_object('id', v_old, 'seq', 7))));
+  perform pg_temp.expect('an old fight holds back everyone', pg_temp.try_as('dm', v_convert), '40001 conversion_blocked');
+  perform pg_temp.expect('the list counts only for who may convert', pg_temp.try_as('player', v_absent), '42501');
+  perform pg_temp.expect('the fight went on since', pg_temp.try_as('dm', replace(v_absent, '"seq": 7', '"seq": 6')), '40001 conversion_blocked');
+  perform pg_temp.expect('another fight', pg_temp.try_as('dm', replace(v_absent, v_old::text, v_fight::text)), '40001 conversion_blocked');
+  perform pg_temp.expect('no list', pg_temp.try_as('dm', replace(v_convert, ')', ', ''{}''::jsonb)')), '22023');
+  insert into public.campaign_encounter_bookings (encounter_id, character_id, campaign_id) values (v_old, v_char, v_camp);
+  perform pg_temp.expect('registered there later', pg_temp.try_as('dm', v_absent), '40001 conversion_blocked');
+  delete from public.campaign_encounter_bookings where encounter_id = v_old;
+  update public.campaign_encounters set tracks_bookings = true where id = v_old;
+  insert into public.campaign_encounter_bookings (encounter_id, character_id, campaign_id) values (v_old, v_char, v_camp);
+  perform pg_temp.expect('a fight with bookings goes by them alone', pg_temp.try_as('dm', v_absent), '40001 conversion_blocked');
+  delete from public.campaign_encounter_bookings where encounter_id = v_old;
+  update public.campaign_encounters set tracks_bookings = false where id = v_old;
+  select e::text into v_before from public.campaign_encounters e where e.id = v_old;
+
   -- The conversion keeps the party and an appointed leadership, and ends the rest
   insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
   select v_party, v_camp, pg_temp.uid('dm'), 'party', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01';
@@ -393,7 +414,8 @@ begin
   set local session_replication_role = replica;
   update public.character_sections set updated_at = now() - interval '1 minute' where character_id = v_char;
   set local session_replication_role = origin;
-  perform pg_temp.expect('the conversion', pg_temp.try_as('dm', v_convert), 'ok');
+  perform pg_temp.expect('the conversion', pg_temp.try_as('dm', v_absent), 'ok');
+  perform pg_temp.expect('the old fight stays as it was', (select e::text from public.campaign_encounters e where e.id = v_old), v_before);
   perform pg_temp.expect('an NPC with class levels, hidden', (select c.kind || ' ' || n.combat || ' ' || n.revealed from public.characters c join public.campaign_npcs n on n.character_id = c.id where c.id = v_char), 'npc build false');
   perform pg_temp.expect('keys only for the DM key', (select string_agg(distinct g.recipient_kind || g.key_version, ',') || count(*) from public.character_key_grants g where g.character_id = v_char), 'campaign_gm24');
   perform pg_temp.expect('sealed by the DM', (select count(*)::text from public.character_sections s where s.character_id = v_char and s.signed_by = pg_temp.uid('dm') and s.key_version = 2), '4');
