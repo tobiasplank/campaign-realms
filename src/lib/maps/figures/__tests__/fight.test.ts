@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { concealOpponents } from '../../../encounters/conceal';
+import { concealOpponents, playerView } from '../../../encounters/conceal';
 import type { DmEvent, EncounterEvent, JoinedCombatant, PublicEvent, StatsEntry } from '../../../encounters/events';
 import { deriveState } from '../../../encounters/state';
 import { fighterOf, fightOnMap, type FightsOnMap } from '../fight';
@@ -35,7 +35,7 @@ function events(): EncounterEvent[] {
 }
 const unknown = (kind: string | null) => (kind ? `Unbekannt (${kind})` : 'Unbekannt');
 /** What a browser holds: events of DM scope only in those of DM roles */
-const seenBy = (userId: string, list = events()) => fightOnMap('fight', deriveState(userId === DM ? list : list.filter(({ scope }) => scope === 'all'), authority), { userId, authority, unknown });
+const seenBy = (userId: string, list = events()) => fightOnMap('fight', deriveState(userId === DM ? list : list.filter(({ scope }) => scope === 'all'), authority), { userId, authority, whole: true, unknown });
 
 describe('a fight on a map', () => {
   it('gives the order, whose turn it is and who comes next', () => {
@@ -46,12 +46,44 @@ describe('a fight on a map', () => {
 
   it('tells players nothing of a hidden opponent, not even when the state still holds it', () => {
     expect(seenBy(DM).fighters.get('graf')).toMatchObject({ name: SECRET, hidden: true, image: { srd: PICTURE }, ring: { hp: 77, hpMax: 77 } });
-    const held = fightOnMap('fight', deriveState(events(), authority), { userId: PLAYER, authority, unknown });
+    const held = fightOnMap('fight', deriveState(events(), authority), { userId: PLAYER, authority, whole: true, unknown });
     for (const fight of [seenBy(PLAYER), held]) {
       expect(fight.fighters.get('graf')).toMatchObject({ name: 'Unbekannt', hidden: true, image: null, ring: { parts: 4 } });
       const all = JSON.stringify([fight.order, [...fight.fighters], fight.current]);
       for (const secret of [SECRET, PICTURE, 'hpMax']) expect(all).not.toContain(secret);
     }
+  });
+
+  it('says of a hidden opponent only what the page of the fight shows the same player', () => {
+    // Everything only DM roles know differs, everything public is the same
+    const withSecrets = (name: string, hpMax: number, dealt: number) => {
+      const hidden = concealOpponents([{ ...count, name }], [{ ...stats[1], hpMax }]);
+      seq = 0;
+      return [
+        ev({ t: 'start', title: 'Zollfeste' }),
+        ev({ t: 'join', combatants: [...people, ...hidden.combatants] }),
+        ev({ t: 'stats', entries: [stats[0], ...hidden.stats] }, DM, 'gm'),
+        ev({ t: 'inits', rolls: [{ pid: 'bram', value: 18, dice: [17], mod: 1 }, { pid: 'graf', value: 14, dice: [13], mod: 1 }] }),
+        ev({ t: 'turn', pid: 'bram', round: 1 }),
+        ev({ t: 'hp', pid: 'graf', change: 'damage', amount: dealt }, DM, 'gm'),
+        ev({ t: 'health', pid: 'graf', state: 'scratched' }),
+        ev({ t: 'cond', pid: 'graf', condition: 'prone', on: true }),
+      ];
+    };
+    const [one, other] = [withSecrets(SECRET, 77, 20), withSecrets('Ein Drache', 300, 5)];
+    const shown = (list: EncounterEvent[]) => fightOnMap('fight', deriveState(list, authority), { userId: PLAYER, authority, whole: true, unknown });
+    // The events of DM roles are in there on purpose: even then nothing gets through
+    expect(shown(one)).toEqual(shown(other));
+    const page = playerView(deriveState(one.filter(({ scope }) => scope === 'all'), authority), unknown);
+    expect(shown(one).order.map(({ pid, name, health }) => [pid, name, health])).toEqual(page.combatants.map(({ pid, name, health, kind }) => [pid, name, kind === 'pc' ? null : health]));
+    expect(shown(one).fighters.get('graf')).toMatchObject({ name: 'Unbekannt', ring: { parts: 3 }, conditions: ['prone'], masked: false });
+  });
+
+  it('says nothing about the course to whoever can read the fight only in part, as its page does', () => {
+    const state = deriveState([...events(), ev({ t: 'health', pid: 'g1', state: 'defeated' })], authority);
+    const fight = fightOnMap('fight', state, { userId: PLAYER, authority, whole: false, unknown });
+    expect(fight).toMatchObject({ course: 'partly', round: 0, current: null, mayEnd: false });
+    expect(fight.fighters.get('g1')).toMatchObject({ name: 'Goblin 1', ring: null, health: null, down: false, turn: null, conditions: [] });
   });
 
   it('keeps the fog picture of a kind players may know', () => {

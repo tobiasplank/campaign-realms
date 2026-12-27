@@ -76,7 +76,7 @@ export default function FigureWindow({ lang, token, dm, onClose }: FigureWindowP
         <div className="min-w-0 flex-1 self-center">
           <h3 className="font-serif text-lg font-bold break-words text-heading">{name}</h3>
           <p className="text-sm text-fg-secondary">
-            {own ? t.who.own : kind === 'fighter' && fighter ? t.fight.camps[fighter.camp] : t.who[kind]}
+            {own ? t.who.own : kind === 'fighter' && fighter ? (fighter.sideless ? t.unknown : t.fight.camps[fighter.camp]) : t.who[kind]}
             {card?.line ? ` · ${card.line}` : ''}
           </p>
         </div>

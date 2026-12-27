@@ -37,7 +37,7 @@ interface FightBarProps {
 
 export default function FightBar({ lang, access, isDm, fight, loaded, faces, tokens, href, onShow }: FightBarProps) {
   const { encounters, mapFigures: { fight: t } } = getTranslations(lang);
-  const { current, order, round } = fight;
+  const { current, order, round, course } = fight;
   const movement = useMovement(access, loaded, current, isDm);
   const track = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -51,7 +51,7 @@ export default function FightBar({ lang, access, isDm, fight, loaded, faces, tok
       <Icon name="swords" className="shrink-0 text-accent" />
       <div className="realm-fight-bar__now" aria-live="polite">
         {round > 0 && <p className="text-xs text-fg-secondary">{formatMessage(encounters.run.round, { round })}</p>}
-        <p className="text-sm font-semibold text-fg">{!current ? encounters.run.notStarted : current.own && !isDm ? encounters.pill.ownTurn : formatMessage(t.turnOf, { name: nameOf(current) })}</p>
+        <p className="text-sm font-semibold text-fg">{course === 'partly' ? encounters.run.partly.head : course === 'pursuit' ? encounters.pursuit.title : !current ? encounters.run.notStarted : current.own && !isDm ? encounters.pill.ownTurn : formatMessage(t.turnOf, { name: nameOf(current) })}</p>
         {movement !== null && <p className="text-xs text-fg-secondary">{formatMessage(t.movement, { distance: formatMeasure(movement, 'foot') })}</p>}
       </div>
       <ol ref={track} className="realm-fight-bar__order" aria-label={encounters.run.track.label}>

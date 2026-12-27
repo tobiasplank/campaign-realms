@@ -7,7 +7,7 @@
  * else, not merely not drawn. Pure.
  */
 import { playerView } from '../../encounters/conceal';
-import { isDown, nextTurn, type Authority, type Combatant, type EncounterState } from '../../encounters/state';
+import { isDown, isUnknown, nextTurn, type Authority, type Combatant, type EncounterState } from '../../encounters/state';
 import type { CombatantImage, CombatantKind, HealthState } from '../../encounters/events';
 import type { Camp } from '../../encounters/prepared';
 import { activeConditions, type ActiveCondition } from '../../play/conditions';
@@ -27,6 +27,8 @@ export interface Fighter {
   characterId: string | null;
   image: CombatantImage | null;
   camp: Camp;
+  /** Nobody told the reader which side it is on, so `camp` is not to be named */
+  sideless: boolean;
   /** Players don't know who it is */
   hidden: boolean;
   /** The reader does, and is told that players don't */
@@ -54,6 +56,13 @@ export interface FightOnMap {
   round: number;
   /** Still running, so that turns and buttons mean something */
   running: boolean;
+  /**
+   * What the page of the fight heads it with: turns of a fight, a pursuit
+   * without them, or "in progress" for whoever can't read all of it. Only the
+   * first has turns here; of a fight read in part nothing is said that may be
+   * outdated.
+   */
+  course: 'turns' | 'pursuit' | 'partly';
   /** In the order of the fight, without those who got away */
   order: readonly Fighter[];
   fighters: ReadonlyMap<string, Fighter>;
@@ -66,6 +75,8 @@ export interface FightOnMap {
 export interface FightReader {
   userId: string;
   authority: Authority;
+  /** The reader has everything that decides about turns, hit points and conditions */
+  whole: boolean;
   /** What a hidden opponent is called for players, by its kind if they know that */
   unknown: (creatureType: CreatureType | null) => string;
 }
@@ -76,10 +87,12 @@ function ringOf(item: Combatant, isDm: boolean): FighterRing | null {
 }
 
 /** `state` as `stateOf` gives it; who may know what is settled here, never by the caller */
-export function fightOnMap(encounter: string, state: EncounterState, { userId, authority, unknown }: FightReader): FightOnMap {
+export function fightOnMap(encounter: string, state: EncounterState, { userId, authority, whole, unknown }: FightReader): FightOnMap {
   const isDm = authority.dmIds.has(userId);
   const view = isDm ? state : playerView(state, unknown);
-  const next = view.ended || view.turn === null ? null : (nextTurn(state)?.pid ?? null);
+  const course = !whole ? 'partly' : !view.ended && view.pursuit ? 'pursuit' : 'turns';
+  const turn = view.ended || course !== 'turns' ? null : view.turn;
+  const next = turn === null ? null : (nextTurn(state)?.pid ?? null);
   const fighters = new Map<string, Fighter>();
   for (const item of view.combatants) {
     const pc = item.kind === 'pc';
@@ -92,23 +105,24 @@ export function fightOnMap(encounter: string, state: EncounterState, { userId, a
       characterId: item.characterId ?? null,
       image: pc ? null : image,
       camp: item.camp,
+      sideless: isUnknown(item),
       hidden: item.hidden,
       masked: isDm && item.hidden,
-      ring: ringOf(item, isDm),
-      health: pc ? null : item.health,
-      dying: item.pc?.dying === true,
-      dead: item.pc?.dead === true,
-      down: isDown(item),
+      ring: whole ? ringOf(item, isDm) : null,
+      health: pc || !whole ? null : item.health,
+      dying: whole && item.pc?.dying === true,
+      dead: whole && item.pc?.dead === true,
+      down: whole && isDown(item),
       away: item.away,
-      conditions: activeConditions(item.conditions, 0, pc && item.pc?.dying === true).map(({ condition }) => condition),
-      concentrating: item.concentrating,
-      turn: view.ended ? null : item.pid === view.turn ? 'now' : item.pid === next ? 'next' : null,
+      conditions: !whole ? [] : activeConditions(item.conditions, 0, pc && item.pc?.dying === true).map(({ condition }) => condition),
+      concentrating: whole && item.concentrating,
+      turn: turn === null ? null : item.pid === turn ? 'now' : item.pid === next ? 'next' : null,
       own: item.characterId !== undefined && authority.owners.get(item.characterId) === userId,
     });
   }
   const order = [...fighters.values()].filter(({ away }) => !away);
-  const current = view.ended || view.turn === null ? null : (fighters.get(view.turn) ?? null);
-  return { encounter, round: view.round, running: !view.ended, order, fighters, current, mayEnd: current !== null && (isDm || current.own) };
+  const current = turn === null ? null : (fighters.get(turn) ?? null);
+  return { encounter, round: course === 'turns' ? view.round : 0, running: !view.ended, course, order, fighters, current, mayEnd: current !== null && (isDm || current.own) };
 }
 
 /** The fights the figures of a map belong to */

@@ -74,7 +74,7 @@ export default function FigurePanel({ lang, access, isDm, faces, tokens, placing
           <ul>
             {others.map((token) => (
               <li key={token.key}>
-                <Row kind={token.kind} face={token.card} fighter={token.fighter} name={nameOf(token)} line={token.kept ? t.kept : token.unseen ? t.inFog : token.own ? t.who.own : token.fighter && token.kind === 'fighter' ? t.fight.camps[token.fighter.camp] : t.who[token.kind]} icon={token.kept ? 'eye-off' : undefined} label={formatMessage(t.panel.show, { name: nameOf(token) })} onClick={() => onShow(token.key)} />
+                <Row kind={token.kind} face={token.card} fighter={token.fighter} name={nameOf(token)} line={token.kept ? t.kept : token.unseen ? t.inFog : token.own ? t.who.own : token.fighter && token.kind === 'fighter' ? (token.fighter.sideless ? t.unknown : t.fight.camps[token.fighter.camp]) : t.who[token.kind]} icon={token.kept ? 'eye-off' : undefined} label={formatMessage(t.panel.show, { name: nameOf(token) })} onClick={() => onShow(token.key)} />
               </li>
             ))}
           </ul>

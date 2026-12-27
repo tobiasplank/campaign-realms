@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/encounters';
-import type { LoadedEncounter } from '../../../lib/encounters/client';
+import { readsAll, readsCourse, type LoadedEncounter } from '../../../lib/encounters/client';
 import { stateOf } from '../../../lib/encounters/openedFights';
 import { useRunningFight } from '../../../lib/encounters/useRunningFight';
 import type { FigureOf, SeenOf } from '../../../lib/maps/figures/figure';
@@ -45,7 +45,7 @@ export function useFights(lang: Locale, { campaignId, identity }: MapAccess, use
   const here = characters.join(' ');
   const fighting = named.join(' ');
   return useMemo(() => {
-    const read = (id: string, from: LoadedEncounter): FightOnMap => fightOnMap(id, stateOf(from), { userId, authority: from.authority, unknown: (type) => (type ? t.unknownKinds[type] : t.unknownCreature) });
+    const read = (id: string, from: LoadedEncounter): FightOnMap => fightOnMap(id, stateOf(from), { userId, authority: from.authority, whole: from.authority.dmIds.has(userId) ? readsCourse(from) : readsAll(from), unknown: (type) => (type ? t.unknownKinds[type] : t.unknownCreature) });
     const known = new Map([...older].map(([id, from]) => [id, read(id, from)]));
     const newest = running ?? last;
     if (loaded && newest) known.set(newest, read(newest, loaded));
