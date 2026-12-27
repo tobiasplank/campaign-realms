@@ -617,6 +617,122 @@ sql -c "select once.placed('look-6')" > /dev/null
 meets "The trade is confirmed amid a key for the paper's old place" dm2 "once.key_of_place('look-6')" dm "$(hand look-6)" "done / true"
 expect "After the key, everything is booked" "$(paper look-6)" "player2 sealed confirmed"
 
+# --- A paper on the shelf of a shop (save_shop_rows with p_papers) ---
+# It changes hands with the order or not at all; two customers, two shops or a
+# DM role who gives it to somebody else in the same moment: the first gets it.
+sql > /dev/null <<'SQL'
+-- A document only the DM roles have
+create function once.shelf_paper(p_name text) returns void language plpgsql as $$
+begin
+  insert into once.ids (name) values (p_name || '-outside'), (p_name || '-inside'), (p_name || '-place');
+  insert into public.campaign_content (id, campaign_id, author_id, creator_id, kind, visibility, key_version, revision, iv, ciphertext, signature, updated_at)
+  select once.id(p_name || part), once.id('camp'), once.id('dm'), once.id('dm'), kind, 'gm', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 64), 'hex'), now() - interval '1 minute'
+    from (values ('-outside', 'document'), ('-inside', 'document_text')) v (part, kind);
+  insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, campaign_key_version, wrapped_key)
+  select once.id(p_name || part), once.id('camp'), 1, 'campaign_gm', once.id('camp'), 1, decode(repeat('00', 32), 'hex') from (values ('-outside'), ('-inside')) v (part);
+end $$;
+-- What a page sends for it: from p_from (null: nobody) to p_to (null: back to the DM roles)
+create function once.moved(p_name text, p_from text, p_to text, p_version integer default 2) returns jsonb language sql stable as $$
+  select jsonb_build_array(jsonb_strip_nulls(jsonb_build_object(
+      'outside', r.outside || jsonb_build_object('textId', once.id(p_name || '-inside')), 'inside', r.inside, 'place', case when p_to is not null then r.place end))
+      || jsonb_build_object('drop', case when p_to is null then jsonb_build_array(once.id(p_name || '-place')) else '[]'::jsonb end))
+    from (
+      select (array_agg(row) filter (where part = '-outside'))[1] as outside, (array_agg(row) filter (where part = '-inside'))[1] as inside, (array_agg(row) filter (where part = '-place'))[1] as place
+        from (
+          select part, jsonb_strip_nulls(jsonb_build_object('id', once.id(p_name || part), 'kind', kind, 'visibility', case when p_to is null then 'gm' else 'selected' end,
+                   'keyVersion', version, 'revision', version, 'iv', once.b64(12), 'ciphertext', once.b64(1024), 'signature', once.b64(64),
+                   'holders', case when kind <> 'document_place' then to_jsonb(array_remove(array[once.id(p_from)], null)) end,
+                   'grants', jsonb_build_array(jsonb_build_object('recipientKind', 'campaign_gm', 'recipientId', once.id('camp'), 'campaignKeyVersion', 1, 'wrappedKey', once.b64(32)))
+                     || case when p_to is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object('recipientKind', 'user', 'recipientId', once.id(p_to), 'wrappedKey', once.b64(32))) end)) as row
+            from (values ('-outside', 'document', p_version), ('-inside', 'document_text', p_version), ('-place', 'document_place', 1)) v (part, kind, version)
+        ) parts
+    ) r
+$$;
+-- Who holds outside and inside, and how many rows say where it is
+create function once.shelved(p_name text) returns text language sql stable security definer as $$
+  select coalesce((select string_agg(i.name, ',') from unnest(private.content_holders(once.id(p_name || '-outside'))) h join once.ids i on i.id = h), 'nobody')
+      || ' ' || coalesce((select string_agg(i.name, ',') from unnest(private.content_holders(once.id(p_name || '-inside'))) h join once.ids i on i.id = h), 'nobody')
+      || ' ' || (select count(*) from public.campaign_content where id = once.id(p_name || '-place'))
+$$;
+create function once.give_paper(p_name text, p_to text) returns text language plpgsql as $$
+declare v_row jsonb;
+begin
+  foreach v_row in array array[once.moved(p_name, null, p_to) -> 0 -> 'inside', once.moved(p_name, null, p_to) -> 0 -> 'outside'] loop
+    perform public.save_campaign_document(once.id('camp'), (v_row ->> 'id')::uuid, v_row ->> 'kind', 'selected', 2, 2, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), decode(repeat('00', 64), 'hex'), '{}', v_row -> 'grants');
+  end loop;
+  return '';
+end $$;
+select once.shelf_paper('sold-' || n) from generate_series(1, 6) n;
+select once.ask('paper-' || n, false, true) from generate_series(1, 6) n;
+SQL
+holds() { sql -c "select once.shelved('$1')"; }
+status() { sql -c "select status from public.campaign_inventory_entries where distribution_id = once.id('$1')"; }
+both_rows() { sql -c "select 'once.rows(' || (select revision + 1 from public.campaign_content where id = once.id('shop')) || ', ' || (select revision + 1 from public.campaign_content where id = once.id('secret')) || ')'"; }
+sell() { echo "public.save_shop_rows(once.id('camp'), $(both_rows), once.id('$1'), '${4:-applied}', null, once.moved('$2', null, '${3:-player}'))"; }
+rested
+both "The same paper ordered twice" "$(sell paper-1 sold-1)" "$(sell paper-2 sold-1)" "done" "40001 revision_conflict"
+expect "Sold once" "$(holds sold-1)/$(status paper-1) $(status paper-2)" "player player 1/applied pending"
+rested
+# As a browser does it: the row that says who carries it has an id of its own each time
+again="public.save_shop_rows(once.id('camp'), $(both_rows), once.id('paper-2'), 'applied', null, jsonb_set(once.moved('sold-1', null, 'player'), '{0,place,id}', to_jsonb(gen_random_uuid())))"
+expect "Sold before, ordered again" "$(as dm "$again")" "40001 handover_conflict"
+expect "Nothing is booked without its paper" "$(holds sold-1)/$(status paper-2)" "player player 1/pending"
+both "A DM role gives the paper away, then it is ordered" "once.give_paper('sold-2', 'player2')" "$(sell paper-2 sold-2)" "done" "40001 handover_conflict"
+expect "Given first, not sold" "$(holds sold-2)/$(status paper-2)" "player2 player2 0/pending"
+both "It is ordered, then a DM role gives it away" "$(sell paper-3 sold-3)" "once.give_paper('sold-3', 'player2')" "done" "40001 handover_conflict"
+expect "Sold first, not given" "$(holds sold-3)/$(status paper-3)" "player player 1/applied"
+rested
+expect "A paper for somebody else than the customer" "$(as dm "$(sell paper-4 sold-4 player2)")" "40001 handover_conflict"
+expect "A paper with a declined order" "$(as dm "$(sell paper-4 sold-4 player declined)")" "22023"
+expect "A player sells to themselves" "$(as player "$(sell paper-4 sold-4)")" "42501"
+expect "Refused sales change nothing" "$(holds sold-4)/$(status paper-4)" "nobody nobody 0/pending"
+back="public.save_shop_rows(once.id('camp'), $(both_rows), null, null, once.entry('character'), once.moved('sold-3', 'player', null, 3))"
+both "The same undo of a paper on two devices" "$back" "$back" "done" "40001 revision_conflict"
+expect "Back on the shelf, no row says where it was" "$(holds sold-3)" "nobody nobody 0"
+rested
+expect "A paper without the secret row" "$(as dm "public.save_shop_rows(once.id('camp'), jsonb_build_array($(both_rows) -> 0), null, null, null, once.moved('sold-4', null, 'player'))")" "$(as dm "public.save_shop_rows(once.id('camp'), '[]'::jsonb)")"
+expect "Plundered: handed over without an order" "$(as dm "public.save_shop_rows(once.id('camp'), $(both_rows), null, null, null, once.moved('sold-4', null, 'player2') || once.moved('sold-5', null, 'player'))")" "done"
+expect "Two papers in one step" "$(holds sold-4)/$(holds sold-5)" "player2 player2 1/player player 1"
+rested
+# Whoever leaves holds the character first, and only then what belongs to them
+sql > /dev/null <<'SQL'
+create function once.leave_with_papers() returns text language plpgsql security definer as $$
+begin
+  perform 1 from public.characters where id = once.id('character') for update;
+  perform once.hold();
+  update public.characters set updated_at = now() where id = once.id('character');
+  update public.campaign_content set updated_at = now() - interval '1 minute' where id = once.id('sold-6-outside');
+  return '';
+end $$;
+SQL
+both "A character changes amid the sale of a paper" "once.leave_with_papers()" "$(sell paper-6 sold-6)" "done" "done"
+expect "Sold after the wait" "$(holds sold-6)/$(status paper-6)" "player player 1/applied"
+
+# What customers may read of a paper without a seal (save_shop_paper): sealed, sold or given
+# away in the same moment, it is never left lying there
+sql > /dev/null <<'SQL'
+create function once.known(p_name text) returns jsonb language sql stable security definer as $$ select jsonb_build_object('id', id, 'revision', revision) from public.campaign_content where id = once.id(p_name) $$;
+create function once.lay_out(p_name text, p_revision integer default 1) returns text language sql as $$
+  select public.save_shop_paper(once.id('camp'), once.known('shop'), jsonb_build_object('id', once.id(p_name || '-outside'), 'revision', p_revision), jsonb_build_object('id', once.id(p_name || '-inside'), 'revision', p_revision),
+    jsonb_build_array(jsonb_build_object('id', once.id(p_name || '-copy'), 'kind', 'shop_paper', 'visibility', 'party', 'keyVersion', 1, 'revision', 1, 'iv', once.b64(12), 'ciphertext', once.b64(1024), 'signature', once.b64(64),
+      'grants', jsonb_build_array(jsonb_build_object('recipientKind', 'campaign', 'recipientId', once.id('camp'), 'campaignKeyVersion', 1, 'wrappedKey', once.b64(32)))))) :: text
+$$;
+select once.shelf_paper('read-' || n) from generate_series(1, 4) n;
+insert into once.ids (name) select 'read-' || n || '-copy' from generate_series(1, 4) n;
+select once.ask('paper-read', false, true);
+SQL
+copies() { sql -c "select count(*) from public.campaign_content where id = once.id('$1-copy')"; }
+rested
+both "Laid out, then sealed" "once.lay_out('read-1')" "(public.seal_campaign_document(once.id('camp'), once.id('read-1-inside')) is not null)::text" "done" "true"
+expect "Sealed, nothing to read" "$(copies read-1)" 0
+both "Sealed, then laid out" "(public.seal_campaign_document(once.id('camp'), once.id('read-2-inside')) is not null)::text" "once.lay_out('read-2')" "true" "40001 paper_changed"
+expect "Nothing of a sealed paper" "$(copies read-2)" 0
+both "Laid out, then sold" "once.lay_out('read-3')" "$(sell paper-read read-3)" "done" "done"
+expect "Sold, nothing to read for others" "$(copies read-3)/$(holds read-3)/$(status paper-read)" "0/player player 1/applied"
+rested
+both "Given away, then laid out" "once.give_paper('read-4', 'player2')" "once.lay_out('read-4')" "done" "40001 paper_changed"
+expect "Nothing of a paper somebody has" "$(copies read-4)" 0
+
 # Last, because the party is gone afterwards
 sql -c "select once.withdrawal('gone-1'), once.withdrawal('gone-2')" > /dev/null
 both "An approval, then its party is deleted" "$(approve_seen gone-1 "$(seen party)")" "once.delete_party('party')" "done" "done"

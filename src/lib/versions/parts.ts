@@ -110,7 +110,7 @@ export const PARTS = {
   shops: {
     group: 'modules',
     nameKey: 'versions.parts.shops',
-    paths: ['src/components/shops/', 'src/lib/shops/', `${CAMPAIGN}/shops.astro`, `${CAMPAIGN_API}/shop-event.ts`, `${CAMPAIGN_API}/shop-rows.ts`],
+    paths: ['src/components/shops/', 'src/lib/shops/', `${CAMPAIGN}/shops.astro`, `${CAMPAIGN_API}/shop-event.ts`, `${CAMPAIGN_API}/shop-rows.ts`, `${CAMPAIGN_API}/shop-papers.ts`],
   },
   dashboard: {
     group: 'areas',
@@ -330,6 +330,7 @@ export const PARTS = {
       'src/lib/campaign/startingEquipment.ts',
       'src/lib/campaign/tradeWire.ts',
       'src/lib/campaign/tradePaperWire.ts',
+      'src/lib/campaign/paperLook.ts',
       'src/lib/campaign/tradePapers.ts',
       'src/lib/campaign/trades.ts',
       'src/lib/campaign/transferChecks.ts',

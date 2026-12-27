@@ -42,7 +42,8 @@ export interface LootFight {
 /** Booked only when the distribution is confirmed, so a cancelled wizard changes nothing */
 export type LootBooking =
   | { kind: 'quest'; questId: string; parts: string[]; status?: QuestEnding | 'active'; endNote?: string }
-  | { kind: 'shop'; shopId: string };
+  /** `papers`: ids on the shelf, handed out one by one; `papersOnly`: there is nothing else, so the shop isn't emptied */
+  | { kind: 'shop'; shopId: string; papers?: string[]; papersOnly?: true };
 
 /**
  * What a confirmed distribution books at its source. Taking something away

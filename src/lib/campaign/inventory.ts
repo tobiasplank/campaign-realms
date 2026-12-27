@@ -329,8 +329,9 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (!Object.keys(value).every((key) => V2_KEYS.includes(key))) return null;
   if (kind !== undefined && !(CHANGE_KINDS as readonly unknown[]).includes(kind)) return null;
   const purse = parsePurse(coins, true);
-  // An answer may give nothing, and so may the table of a trade: papers lie beside it (tradePapers.ts)
-  if (!purse || (Object.keys(purse).length === 0 && list.length === 0 && kind !== 'answer' && !(kind === 'trade' && value.offers !== undefined))) return null;
+  // An answer may give nothing, and so may the table of a trade: papers lie beside it (tradePapers.ts). So does the order of a paper that costs nothing
+  const paperOrder = kind === 'shop' && isObject(value.shop) && isObject(value.shop.order) && value.shop.order.papers !== undefined;
+  if (!purse || (Object.keys(purse).length === 0 && list.length === 0 && kind !== 'answer' && !paperOrder && !(kind === 'trade' && value.offers !== undefined))) return null;
   if (kind === 'exchange' && (list.length > 0 || 'partyId' in holder)) return null;
   if (kind === 'use' && 'partyId' in holder) return null;
   if (kind === 'text' && ('partyId' in holder || Object.keys(purse).length > 0 || !list.every((item) => 'name' in item && item.condition === undefined))) return null;

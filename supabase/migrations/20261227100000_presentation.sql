@@ -9,7 +9,7 @@
 --
 -- The server learns that somebody shows something and when, never what.
 
--- The list as in 20261225090000_map_fog.sql; new: the last line
+-- The list as in 20261226160000_shop_papers.sql; new: the last line
 alter table public.campaign_content drop constraint campaign_content_kind_check;
 alter table public.campaign_content add constraint campaign_content_kind_check check (kind in (
   'commoner', 'creature', 'spell', 'item', 'class', 'subclass', 'species', 'background', 'feat', 'note', 'ruleset',
@@ -19,6 +19,7 @@ alter table public.campaign_content add constraint campaign_content_kind_check c
   'quest_board', 'whereabouts', 'encounter_note', 'text_item_notes',
   'document', 'document_text', 'document_secret', 'document_place',
   'map', 'map_secret', 'map_drawing', 'map_view',
+  'shop_paper',
   'scene_picture', 'stage', 'stage_queue'
 ));
 

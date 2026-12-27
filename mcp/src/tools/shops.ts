@@ -12,7 +12,7 @@ import { AI_PROPERTY, aiArg, CAMPAIGN_PROPERTY, campaignArg, choice, count, flag
 import { nextAiStage, type AiStage } from '../../../src/lib/campaignContent/aiMark';
 import { isObject, type PlainObject } from '../../../src/lib/validate';
 import type { OpenCampaign } from '../session';
-import { baseStockKey, emptyShop, parseShop, SHOP_LIMITS, SHOP_TYPES, withTypeServices, type BaseStockLine, type ShopCategory, type ShopPayload, type ShopType, type StockLine } from '../../../src/lib/shops/shop';
+import { baseStockKey, emptyShop, parseShop, SHOP_LIMITS, SHOP_TYPES, withTypeServices, type BaseStockLine, type ShopCategory, type ShopPayload, type ShopSecretPayload, type ShopType, type StockLine } from '../../../src/lib/shops/shop';
 import { fetchShopRecipients, loadShops, restockFromBase, saveShop, updateShop } from '../../../src/lib/shops';
 import { itemInfoOf } from '../../../src/lib/shops/order';
 import { loadWorldNodes, matchesKind, type WorldNode } from '../../../src/lib/world';
@@ -143,6 +143,12 @@ export function mergeBase(base: readonly BaseStockLine[], added: readonly BaseSt
   for (const line of added) byKey.set(baseStockKey(line), line);
   return [...byKey.values()];
 }
+
+/** A shop with goods added; everything else in both rows stays, papers on the shelf included */
+export const withGoods = (shop: ShopPayload, secret: ShopSecretPayload, lines: readonly StockLine[], base: readonly BaseStockLine[], stage: AiStage) => ({
+  shop: { ...shop, stock: mergeStock(shop.stock, lines), ai: nextAiStage(shop, stage) },
+  secret: base.length ? { ...secret, baseStock: mergeBase(secret.baseStock ?? [], base) } : secret,
+});
 
 /** SRD items and the campaign's own items the reader can open */
 async function stockItems(open: OpenCampaign): Promise<StockItem[]> {
@@ -298,10 +304,7 @@ export function shopTools({ session }: ToolContext): Tool[] {
           await updateShop(
             open.summary.id,
             shop.id,
-            (current, secret) => ({
-              shop: { ...current, stock: mergeStock(current.stock, lines), ai: nextAiStage(current, stage) },
-              secret: base.length ? { ...secret, baseStock: mergeBase(secret.baseStock ?? [], base) } : secret,
-            }),
+            (current, secret) => withGoods(current, secret, lines, base, stage),
             open.keys,
             open.identity,
           );

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { findItem, goodsLines, mergeBase, mergeStock, newShopPayload, parseGoods, parseShopArgs, type StockItem } from '../tools/shops';
+import { findItem, goodsLines, mergeBase, mergeStock, newShopPayload, parseGoods, parseShopArgs, withGoods, type StockItem } from '../tools/shops';
 import { InputError } from '../input';
-import { parseShop } from '../../../src/lib/shops/shop';
+import { emptyShop, emptyShopSecret, parseShop, parseShopSecret, shelfPapers } from '../../../src/lib/shops/shop';
 import type { WorldNode } from '../../../src/lib/world';
 
 const PLACE = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -57,6 +57,18 @@ describe('shop tools (plan MCP server, shops as drafts)', () => {
     ]);
     expect(stock[0].quantity).toBe(3);
     expect(mergeBase([{ ref: 'srd:item:rope', quantity: 3 }], [{ ref: 'srd:item:rope', quantity: 8 }])).toEqual([{ ref: 'srd:item:rope', quantity: 8 }]);
+  });
+
+  it('keeps the papers on the shelf when goods are added', () => {
+    const paper = newId();
+    const shop = { ...emptyShop('Reed & Rope'), papers: [{ id: paper, look: { kind: 'letter' as const, cover: 'To Reeve' }, price: 2000 }] };
+    const secret = { ...emptyShopSecret(newId()), papers: { [paper]: newId() } };
+    const next = withGoods(shop, secret, [{ id: newId(), ref: 'srd:item:rope', quantity: 2 }], [{ ref: 'srd:item:rope', quantity: 5 }], 'assisted');
+    expect(next.shop.stock).toHaveLength(1);
+    expect(shelfPapers(next.shop, next.secret)).toEqual(shelfPapers(shop, secret));
+    expect(shelfPapers(shop, secret)).toHaveLength(1);
+    expect(parseShop(next.shop)).toEqual(next.shop);
+    expect(parseShopSecret(next.secret)).toEqual(next.secret);
   });
 
   it('creates a shop that the shop parser reads, hidden by default and marked as generated', () => {

@@ -8,7 +8,8 @@
  * trade with papers.
  */
 import type { CampaignKeys } from '../campaign/keys';
-import { sameLook, type TablePaper } from '../campaign/tradePapers';
+import { sameLook } from '../campaign/paperLook';
+import type { TablePaper } from '../campaign/tradePapers';
 import type { Identity } from '../crypto/identity';
 import { fetchWikiRecipients } from '../wiki/store';
 import type { PaperStep } from './handover';
