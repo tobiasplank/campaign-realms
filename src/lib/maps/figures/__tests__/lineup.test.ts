@@ -5,7 +5,7 @@ import { deriveState } from '../../../encounters/state';
 import type { HandoffStorage } from '../../../ui/handoff';
 import { changed, undoing } from '../changes';
 import type { Figure, FigureOf } from '../figure';
-import { foesOn, handFight, insteadOfNpcs, lineupOn, nextToPlace, takeFight } from '../lineup';
+import { clearedBy, clearing, handFight, insteadOfNpcs, isPlaced, lineupOn, nextToPlace, takeFight, toLink, uncleared } from '../lineup';
 
 const FIGHT = '01a24f67-bae7-77a8-bb61-c224b3b185a1';
 const MAP = '01a24f67-bae7-77a8-bb61-c224b3b185a2';
@@ -74,9 +74,9 @@ describe('putting a fight on a map', () => {
     const before = [figure({ kind: 'npc', id: GRAF }, { x: 300, y: 400, size: 'large' }), figure({ kind: 'npc', id: GRAF })];
     const lineup = lineupOn(FIGHT, state(), before);
     expect(pids(lineup.foes)).toEqual(['g1', 'g2']);
-    const { drop, figures } = insteadOfNpcs(FIGHT, lineup, mark);
+    const { drop, figures } = insteadOfNpcs(FIGHT, lineup.asNpc, mark);
     // Hidden in the fight: players must not see the known figure change into an unknown one
-    expect(figures).toMatchObject([{ of: { kind: 'fighter', encounter: FIGHT, pid: 'graf' }, x: 300, y: 400, size: 'large', kept: true }]);
+    expect(figures).toMatchObject([{ of: { kind: 'fighter', encounter: FIGHT, pid: 'graf' }, x: 300, y: 400, size: 'large', kept: true, npc: GRAF }]);
     const steps = [{ do: 'drop', ids: drop }, { do: 'place', figures }] as const;
     const after = steps.reduce(changed, before);
     expect(after.map(({ of }) => of.kind)).toEqual(['npc', 'fighter']);
@@ -85,10 +85,76 @@ describe('putting a fight on a map', () => {
     expect(back.map(({ of, x }) => [of.kind, x]).sort()).toEqual([['npc', 10], ['npc', 300]]);
   });
 
-  it('finds the opponents to take off, also those nobody knows any more', () => {
-    const of = (encounter: string, pid: string) => figure({ kind: 'fighter', encounter, pid });
-    const [g1, wolf, gone, other] = [of(FIGHT, 'g1'), of(FIGHT, 'wolf'), of(FIGHT, 'gone'), of(MAP, 'g1')];
-    expect(foesOn(FIGHT, state(), [figure({ kind: 'character', id: BRAM }), g1, wolf, gone, other])).toEqual([g1.id, gone.id]);
+  it('joins every NPC once, and waits for none a DM role turned back', () => {
+    const npc = figure({ kind: 'npc', id: GRAF });
+    const others = [...people.filter(({ kind }) => kind !== 'pc').map(({ pid }) => figure({ kind: 'fighter', encounter: FIGHT, pid })), figure({ kind: 'character', id: BRAM })];
+    const linked = new Set<string>();
+    // Comes onto the map only while the others are being placed
+    expect(toLink(lineupOn(FIGHT, state(), []), linked)).toEqual([]);
+    const lineup = lineupOn(FIGHT, state(), [...others, npc]);
+    expect([toLink(lineup, linked).map(({ who }) => who.pid), isPlaced(lineup, linked)]).toEqual([['graf'], false]);
+    linked.add('graf');
+    expect([toLink(lineup, linked), isPlaced(lineup, linked)]).toEqual([[], true]);
+    expect(isPlaced(lineupOn(FIGHT, state(), [npc]), linked)).toBe(false);
+  });
+
+  const fighter = (pid: string, more: Partial<Figure> = {}, encounter = FIGHT) => figure({ kind: 'fighter', encounter, pid }, more);
+  const apply = (figures: readonly Figure[], changes: ReturnType<typeof clearedBy>) => changes.reduce(changed, figures);
+
+  it('clears a map of the opponents, also those nobody knows any more', () => {
+    const [bram, g1, wolf, gone, other] = [figure({ kind: 'character', id: BRAM }), fighter('g1'), fighter('wolf'), fighter('gone'), fighter('g1', {}, MAP)];
+    const all = [bram, g1, wolf, gone, other];
+    const cleared = clearing(FIGHT, state(), all, mark);
+    expect(cleared).toEqual({ off: [g1, gone], back: [] });
+    expect(apply(all, clearedBy(cleared))).toEqual([bram, wolf, other]);
+  });
+
+  it('makes an NPC who stood there before one again, where it stands now', () => {
+    const known = state({ t: 'unveil', pid: 'graf', name: 'Graf' });
+    const placed = fighter('graf', { x: 90 });
+    const stood = fighter('graf', { x: 70, y: 80, size: 'large', npc: GRAF });
+    expect(clearing(FIGHT, known, [placed], mark).off).toEqual([placed]);
+    const after = apply([stood], clearedBy(clearing(FIGHT, known, [stood], mark)));
+    expect(after).toEqual([{ id: expect.any(String), spot: expect.any(String), of: { kind: 'npc', id: GRAF }, size: 'large', x: 70, y: 80 }]);
+    // On the side of the party as well
+    expect(clearing(FIGHT, known, [fighter('wolf', { npc: GRAF })], mark).back).toHaveLength(1);
+  });
+
+  it('never shows whom players do not see or know', () => {
+    // Stands there as "Unknown": as an NPC it would show its name
+    const unknown = fighter('graf', { npc: GRAF });
+    const cleared = clearing(FIGHT, state(), [unknown], mark);
+    const after = apply([unknown], clearedBy(cleared));
+    expect(after[0].kept).toBe(true);
+    expect(apply(after, uncleared(cleared, after, mark))).toMatchObject([{ of: unknown.of, npc: GRAF }]);
+    expect(clearing(FIGHT, state(), [fighter('gone', { npc: GRAF })], mark).back[0].npc.kept).toBe(true);
+    // Hidden by a DM role: comes back hidden, taken off and as an NPC
+    const known = state({ t: 'unveil', pid: 'graf', name: 'Graf' });
+    const hidden = [fighter('g1', { kept: true }), fighter('graf', { kept: true, npc: GRAF })];
+    const gone = clearing(FIGHT, known, hidden, mark);
+    const cleaned = apply(hidden, clearedBy(gone));
+    expect(cleaned.map(({ of, kept }) => [of.kind, kept])).toEqual([['npc', true]]);
+    expect(apply(cleaned, uncleared(gone, cleaned, mark)).map(({ kept }) => kept)).toEqual([true, true]);
+    // Hidden only after clearing: that stays as well
+    const shown = [fighter('graf', { npc: GRAF })];
+    const open = clearing(FIGHT, known, shown, mark);
+    const later = apply(shown, clearedBy(open)).map((one) => ({ ...one, kept: true as const }));
+    expect(apply(later, uncleared(open, later, mark))[0].kept).toBe(true);
+  });
+
+  it('takes clearing back without undoing what others did since', () => {
+    const known = state({ t: 'unveil', pid: 'graf', name: 'Graf' });
+    const all = [fighter('g1', { x: 1 }), fighter('g2', { x: 2 }), fighter('graf', { x: 3, npc: GRAF })];
+    const cleared = clearing(FIGHT, known, all, mark);
+    const after = apply(all, clearedBy(cleared));
+    const back = apply(after, uncleared(cleared, after, mark));
+    expect(back.map(({ of, x, npc }) => [of.kind === 'fighter' && of.pid, x, npc])).toEqual([['g1', 1, undefined], ['g2', 2, undefined], ['graf', 3, GRAF]]);
+    // Players must not recognise them by their old marks
+    expect(back.some(({ id, spot }) => all.some((one) => one.id === id || one.spot === spot))).toBe(false);
+    // Moved by somebody else, placed again, removed
+    const moved = [...after.map((one) => ({ ...one, x: 40 })), fighter('g2', { x: 50 })];
+    expect(apply(moved, uncleared(cleared, moved, mark)).map(({ of, x }) => [of.kind === 'fighter' && of.pid, x])).toEqual([['g2', 50], ['g1', 1], ['graf', 40]]);
+    expect(apply([], uncleared(cleared, [], mark)).map(({ of }) => of.kind === 'fighter' && of.pid)).toEqual(['g1', 'g2']);
   });
 
   it('hands the fight to one map once, and nothing else', () => {

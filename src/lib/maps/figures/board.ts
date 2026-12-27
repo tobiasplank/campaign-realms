@@ -51,13 +51,14 @@ function parseOf(value: unknown): FigureOf | null {
 }
 
 function parseFigure(value: unknown, sheets: readonly string[]): Figure | null {
-  const raw = objectWith(value, ['id', 'of', 'size', 'spot', 'kept', 'x', 'y', 'lost']);
+  const raw = objectWith(value, ['id', 'of', 'size', 'spot', 'kept', 'npc', 'x', 'y', 'lost']);
   const of = raw && parseOf(raw.of);
   if (!raw || !of || !isMark(raw.id) || !isMark(raw.spot) || !isOneOf(SIZES, raw.size) || !isAt(raw.x) || !isAt(raw.y) || !(raw.kept === undefined || raw.kept === true)) return null;
+  if (raw.npc !== undefined && (of.kind !== 'fighter' || !isUuid(raw.npc))) return null;
   const counts: unknown = raw.lost ?? [];
   if (!Array.isArray(counts) || counts.length > sheets.length || !counts.every((count) => isInt(count, 0, LOST_MAX))) return null;
   const lost = Object.fromEntries(counts.flatMap((count: number, index) => (count > 0 ? [[sheets[index], count]] : [])));
-  return { id: raw.id, of, size: raw.size, spot: raw.spot, x: raw.x, y: raw.y, ...(raw.kept ? { kept: true } : {}), ...(Object.keys(lost).length > 0 ? { lost } : {}) };
+  return { id: raw.id, of, size: raw.size, spot: raw.spot, x: raw.x, y: raw.y, ...(raw.kept ? { kept: true } : {}), ...(isUuid(raw.npc) ? { npc: raw.npc.toLowerCase() } : {}), ...(Object.keys(lost).length > 0 ? { lost } : {}) };
 }
 
 export function parseBoard(value: unknown): Board | null {

@@ -88,6 +88,11 @@ export const texts: typeof english = {
       several: "Gegner von den Karten nehmen",
       doneOne: "1 Gegner steht nicht mehr auf der Karte.",
       doneMany: "{count} Gegner stehen nicht mehr auf der Karte.",
+      npcs: "Kampffiguren wieder zu NPCs machen",
+      doneOneNpcs: "1 Gegner steht nicht mehr auf der Karte. NPCs, die schon vorher dort waren, bleiben stehen.",
+      doneManyNpcs: "{count} Gegner stehen nicht mehr auf der Karte. NPCs, die schon vorher dort waren, bleiben stehen.",
+      doneNpcs: "Die Figuren sind wieder normale NPCs.",
+      none: "Kein Gegner aus diesem Kampf steht noch auf einer Karte.",
       failed: "Die Gegner konnten nicht von der Karte genommen werden. Versuche es noch einmal.",
     },
     lineup: {

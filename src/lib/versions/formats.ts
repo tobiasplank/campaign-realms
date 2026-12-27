@@ -287,7 +287,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   map_view_state: { part: 'maps', file: 'src/lib/maps/fog/view.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-grid' }, optional: { 'places[].ownMap': true, 'grid.stretch': true, 'grid.dashed': true, 'grid.exact': true } },
   map_board: { part: 'maps', file: 'src/lib/maps/figures/head.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: {} },
   // All figures of a map, in campaign_map_boards
-  map_figures: { part: 'maps', file: 'src/lib/maps/figures/board.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: { 'figures[].kept': true, 'figures[].lost': true } },
+  map_figures: { part: 'maps', file: 'src/lib/maps/figures/board.ts', writes: 1, reads: [1], changed: { entry: '20261228-map-fight' }, optional: { 'figures[].kept': true, 'figures[].lost': true, 'figures[].npc': true } },
   // What a group's players see of them, in campaign_map_figures
   map_figures_seen: { part: 'maps', file: 'src/lib/maps/figures/copy.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: { 'figures[].tag': true, 'figures[].spot': true } },
   // A player's own move, in campaign_map_moves

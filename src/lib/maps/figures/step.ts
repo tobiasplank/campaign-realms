@@ -28,6 +28,10 @@ import { openBoard, openCopy, openMove, sealBoard, sealCopy, tagsOf } from './se
 import { groupSees, lostSight, sameSeen, seenFigures, withBeginning, type GroupFog, type KnownNpcs } from './seen';
 import { TAKEN_MAX, type SaveFigures, type SealedCopy } from './wire';
 
+/** Changes, or what makes them from the newest figures: called again for every try, so nothing rests on what a page read earlier */
+export type FigureChanges = readonly FigureChange[] | ((figures: readonly Figure[]) => readonly FigureChange[]);
+const changesFor = (changes: FigureChanges, figures: readonly Figure[]): readonly FigureChange[] => (typeof changes === 'function' ? changes(figures) : changes);
+
 export interface FigureAccess {
   campaignId: string;
   keys: CampaignKeys;
@@ -155,7 +159,7 @@ interface StepInput {
   /** Of the head */
   id: string;
   fogs: readonly StoredFog[];
-  changes: readonly FigureChange[];
+  changes: FigureChanges;
   /** A stroke of the fog that is stored with it; `fogs` stand as after it */
   stroke: SealedFog[] | null;
   dropMoves: boolean;
@@ -215,7 +219,7 @@ async function nextStep(access: FigureAccess, { open, state, head, id, fogs, cha
   const groups = await movesOn(campaignId, open, sheets, people, rows);
   const { figures: moved, taken } = takenOver(before.figures, groups);
   let figures = moved;
-  for (const change of changes) {
+  for (const change of changesFor(changes, moved)) {
     if (isFull(figures, change)) throw new FiguresFullError();
     figures = changed(figures, change);
   }
@@ -274,12 +278,13 @@ const pause = (tries: number): Promise<void> => new Promise((resolve) => setTime
  * moves in line. Answers the figures as stored. A map without figures stays
  * without a board until one is placed.
  */
-export async function storeFigures(access: FigureAccess, source: FigureSource, changes: readonly FigureChange[]): Promise<Board> {
+export async function storeFigures(access: FigureAccess, source: FigureSource, changes: FigureChanges): Promise<Board> {
   const { campaignId, keys, identity } = access;
   const { mapId } = source;
   for (let tries = 1; ; tries += 1) {
     const state = await fetchBoard(campaignId, mapId);
-    if (!state.board && !changes.some((change) => change.do === 'place')) return EMPTY_BOARD;
+    const first = state.board ? [] : changesFor(changes, []);
+    if (!state.board && !first.some((change) => change.do === 'place')) return EMPTY_BOARD;
     const open = await source.map();
     if (!open) throw new FogRequestError(404, '');
     const { fogs, locked } = await source.groups(open);
@@ -289,7 +294,7 @@ export async function storeFigures(access: FigureAccess, source: FigureSource, c
       let [id, head] = [state.board?.id, state.board && (await headOf(access, state.board.id, mapId))];
       if (!id || !head) {
         const payload = newBoardHead(mapId);
-        if (changes.some((change) => isFull([], change))) throw new FiguresFullError();
+        if (first.some((change) => isFull([], change))) throw new FiguresFullError();
         made = (await saveWithRetry(() => saveCampaignContent(BOARD_CONTENT, { campaignId, kind: 'map_board', visibility: 'gm', payload }, keys, identity))).id;
         [id, head] = [made, payload];
       }

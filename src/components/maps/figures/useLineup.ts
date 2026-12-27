@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFigures';
 import { stateOf } from '../../../lib/encounters/openedFights';
-import { insteadOfNpcs, lineupOn, nextToPlace, type FightToPlace } from '../../../lib/maps/figures/lineup';
+import { insteadOfNpcs, isPlaced, lineupOn, nextToPlace, toLink, type FightToPlace } from '../../../lib/maps/figures/lineup';
 import { newMark } from '../../../lib/maps/figures/seal';
 import type { Size } from '../../../lib/srd/vocabulary';
 import { formatMessage } from '../../../lib/ui/format';
@@ -45,7 +45,9 @@ export function useLineup(lang: Locale, { campaignId, keys, identity }: MapAcces
     };
   }, [campaignId, keys, identity, asked]);
 
-  const isDone = lineup !== null && lineup.foes.length + lineup.party.length + lineup.asNpc.length === 0;
+  /** NPCs that were joined once: whoever undid that is not asked again, and nothing waits for them */
+  const linked = useRef(new Set<string>());
+  const isDone = lineup !== null && isPlaced(lineup, linked.current);
   const act = useRef({ exchange, onDone });
   act.current = { exchange, onDone };
   useEffect(() => {
@@ -53,11 +55,11 @@ export function useLineup(lang: Locale, { campaignId, keys, identity }: MapAcces
     if (over || isDone) act.current.onDone();
   }, [over, isDone, t]);
   // NPCs have a spot already, nobody has to click for them
-  const linked = useRef(false);
   useEffect(() => {
-    if (!fight || !lineup || lineup.asNpc.length === 0 || linked.current) return;
-    linked.current = true;
-    const { drop, figures } = insteadOfNpcs(fight.encounter, lineup, newMark);
+    const joining = lineup ? toLink(lineup, linked.current) : [];
+    if (!fight || joining.length === 0) return;
+    for (const { who } of joining) linked.current.add(who.pid);
+    const { drop, figures } = insteadOfNpcs(fight.encounter, joining, newMark);
     act.current.exchange(drop, figures, t.joined);
   }, [fight, lineup, t]);
 

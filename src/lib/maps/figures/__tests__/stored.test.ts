@@ -25,6 +25,14 @@ describe('the stored board', () => {
     expect(parseBoard(JSON.parse(JSON.stringify(json)))).toEqual({ figures: [figure(1, { lost: { [B]: 3 } }), figure(2, { kept: true }), figure(3)], begun: { [A]: 1, [B]: 4 } });
   });
 
+  it('remembers which NPC a fighter was, and tells no player', () => {
+    const graf = figure(4, { of: { kind: 'fighter', encounter: id(1), pid: 'graf' }, npc: id(5) });
+    expect(parseBoard(JSON.parse(JSON.stringify(boardJson({ figures: [graf], begun: {} }, []))))?.figures).toEqual([graf]);
+    const seen = seenFigures([graf], null, new Set(), new Map(), () => mark(9));
+    expect(seen).toHaveLength(1);
+    expect(JSON.stringify(copyJson(seen ?? []))).not.toContain(id(5));
+  });
+
   it('always fits, however often twelve groups lost sight of 200 figures', async () => {
     const views = Array.from({ length: 13 }, (_, n) => id(100 + n));
     const [begun, lost] = [Object.fromEntries(views.map((view) => [view, 999_999_999])), Object.fromEntries(views.map((view) => [view, LOST_MAX]))];
@@ -53,7 +61,7 @@ describe('the stored board', () => {
     const mira = { ...one, of: { kind: 'character', id: id(5) } };
     for (const bad of [
       null, [], { ...good, v: 2 }, { ...good, more: 1 }, { ...good, sheets: [[A, 1], [A, 1]] }, { ...good, sheets: [[A, 0]] }, { ...good, sheets: [[A, 1, 1]] }, { ...good, sheets: [['x', 1]] },
-      ...[{ ...one, id: 'short' }, { ...one, spot: `${mark(1)}!` }, { ...one, size: 'big' }, { ...one, x: -1 }, { ...one, y: 8193 }, { ...one, x: '1' }, { ...one, kept: false }, { ...one, lost: [1, 1, 1] }, { ...one, lost: [-1] }, { ...one, lost: [LOST_MAX + 1] }, { ...one, more: 1 },
+      ...[{ ...one, id: 'short' }, { ...one, spot: `${mark(1)}!` }, { ...one, size: 'big' }, { ...one, x: -1 }, { ...one, y: 8193 }, { ...one, x: '1' }, { ...one, kept: false }, { ...one, npc: id(5) }, { ...one, of: { kind: 'fighter', encounter: id(1), pid: 'a' }, npc: 'x' }, { ...one, lost: [1, 1, 1] }, { ...one, lost: [-1] }, { ...one, lost: [LOST_MAX + 1] }, { ...one, more: 1 },
         { ...one, of: { kind: 'marker', name: '' } }, { ...one, of: { kind: 'marker', name: 'n', id: id(1) } }, { ...one, of: { kind: 'npc', id: 'x' } }, { ...one, of: { kind: 'fighter', encounter: id(1) } }, { ...one, of: { kind: 'unknown' } }].map((figure) => ({ ...good, figures: [figure] })),
       { ...good, figures: [one, one] }, { ...good, figures: [mira, { ...mira, id: mark(77) }] }, { ...good, figures: Array.from({ length: FIGURES_MAX + 1 }, (_, n) => figure(n)) },
     ]) expect(parseBoard(bad)).toBeNull();

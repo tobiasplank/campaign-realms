@@ -28,7 +28,7 @@ function placed(figures: readonly Figure[], added: readonly Figure[]): Figure[] 
     if (next.some(({ id }) => id === figure.id)) continue;
     // Another DM role placed the same character a moment ago: it moves, there are never two of it
     const there = next.findIndex((other) => sameOne(other.of, figure.of));
-    if (there >= 0) next[there] = { ...figure, id: next[there].id, ...(next[there].lost ? { lost: next[there].lost } : {}), ...(next[there].kept ? { kept: true } : {}) };
+    if (there >= 0) next[there] = { ...figure, id: next[there].id, ...(next[there].lost ? { lost: next[there].lost } : {}), ...(next[there].kept ? { kept: true } : {}), ...(next[there].npc ? { npc: next[there].npc } : {}) };
     else next.push(figure);
   }
   return next;

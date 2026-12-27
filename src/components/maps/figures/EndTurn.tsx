@@ -24,22 +24,19 @@ export default function EndTurn({ lang, access: { campaignId, keys, identity }, 
   const t = dictionary.encounters.run;
   const { busy, setBusy, course, send } = useFightSend({ dictionary, campaignId, userId: identity.userId, keys, loaded, stale, onChanged });
   const end = async () => {
-    const state = stateOf(loaded);
-    let hidden = false;
-    if (state.track) {
+    setBusy('turn');
+    try {
+      const state = stateOf(loaded);
       // The end of a round in a pursuit may roll: asked now, so that a roll meant to be hidden never shows
-      setBusy('turn');
-      try {
-        hidden = await loadHiddenRolls(campaignId);
-      } catch (err) {
-        console.error('[maps] Reading hidden rolls failed:', err instanceof Error ? err.name : 'unknown');
-        showToast(t.sendFailed, 'danger');
-        return setBusy(null);
-      }
+      const events = turnEndEvents(state, state.track ? await loadHiddenRolls(campaignId) : false);
+      if (events.length > 0) await send('turn', events);
+    } catch (err) {
+      console.error('[maps] Reading hidden rolls failed:', err instanceof Error ? err.name : 'unknown');
+      showToast(t.sendFailed, 'danger');
+    } finally {
+      // `send` gives up without a word to the button when the newest state got lost meanwhile
+      setBusy(null);
     }
-    const events = turnEndEvents(state, hidden);
-    if (events.length > 0) await send('turn', events);
-    else setBusy(null);
   };
   return (
     <Button variant="primary" size="sm" icon="chevron-right" busy={busy === 'turn'} disabled={!course || busy !== null} onClick={() => void end()}>

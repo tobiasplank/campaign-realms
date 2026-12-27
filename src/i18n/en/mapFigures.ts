@@ -86,6 +86,11 @@ export const texts = {
       several: "Take opponents off the maps",
       doneOne: "1 opponent is off the map.",
       doneMany: "{count} opponents are off the map.",
+      npcs: "Turn fight figures back into NPCs",
+      doneOneNpcs: "1 opponent is off the map. NPCs who were there before stay.",
+      doneManyNpcs: "{count} opponents are off the map. NPCs who were there before stay.",
+      doneNpcs: "The figures are plain NPCs again.",
+      none: "No opponent of this fight is on a map any more.",
       failed: "The opponents could not be taken off the map. Try again.",
     },
     lineup: {

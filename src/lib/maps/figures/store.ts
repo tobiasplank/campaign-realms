@@ -6,16 +6,15 @@
 import { figureSource, type FogAccess } from '../fog/store';
 import type { Point } from '../grid';
 import type { OpenMap } from '../marksStore';
-import type { FigureChange } from './changes';
 import { fetchCopies, sendMove } from './client';
 import type { Board, SeenFigure } from './figure';
 import type { PlayerMove } from './moves';
 import { openCopy, openMove, sealMove } from './seal';
 import type { GroupCopy } from './seen';
-import { readFigures, storeFigures, type ReadBoard } from './step';
+import { readFigures, storeFigures, type FigureChanges, type ReadBoard } from './step';
 
 /** Stores changes of a DM role; without any it takes players' moves over and brings all copies in line */
-export const saveFigures = (access: FogAccess, open: OpenMap, changes: readonly FigureChange[]): Promise<Board> => storeFigures(access, figureSource(access, open), changes);
+export const saveFigures = (access: FogAccess, open: OpenMap, changes: FigureChanges): Promise<Board> => storeFigures(access, figureSource(access, open), changes);
 
 /** All figures of a map for a DM role, with players' moves in them; null when the map is gone */
 export const loadFigures = (access: FogAccess, open: OpenMap): Promise<ReadBoard | null> => readFigures(access, figureSource(access, open));

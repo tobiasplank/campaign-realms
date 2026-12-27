@@ -8,7 +8,8 @@ import { isDown, type Combatant, type EncounterState } from '../../encounters/st
 import { hasOnly, isObject, isUuid } from '../../validate';
 import { storeHandoff, takeHandoff, type HandoffStorage } from '../../ui/handoff';
 import type { Size } from '../../srd/vocabulary';
-import type { Figure, FigureOf } from './figure';
+import type { FigureChange } from './changes';
+import { sameOne, type Figure, type FigureOf } from './figure';
 
 /** What the page of the fight hands to the map */
 export interface FightToPlace {
@@ -91,16 +92,61 @@ export function nextToPlace({ encounter, hidden }: FightToPlace, { foes, party }
 }
 
 /** The figures that take the place of NPCs, each where its NPC stands */
-export const insteadOfNpcs = (encounter: string, { asNpc }: Lineup, mark: () => string): { drop: string[]; figures: Figure[] } => ({
+export const insteadOfNpcs = (encounter: string, asNpc: Lineup['asNpc'], mark: () => string): { drop: string[]; figures: Figure[] } => ({
   drop: asNpc.map(({ figure }) => figure.id),
-  figures: asNpc.map(({ who, figure: { x, y, size, kept } }) => {
+  figures: asNpc.map(({ who, figure: { of: npc, x, y, size, kept } }) => {
     const { of, hidden } = standingOf(encounter, who, size, kept === true);
-    return { id: mark(), of, size, spot: mark(), x, y, ...(hidden ? { kept: true as const } : {}) };
+    return { id: mark(), of, size, spot: mark(), x, y, ...(hidden ? { kept: true as const } : {}), ...(npc.kind === 'npc' && of.kind === 'fighter' ? { npc: npc.id } : {}) };
   }),
 });
 
-/** Figures of the opponents of a fight, for clearing a map after it. Allies and neutral ones stay, characters anyway. */
-export function foesOn(encounter: string, { combatants }: Pick<EncounterState, 'combatants'>, figures: readonly Figure[]): string[] {
-  const staying = new Set(combatants.filter(({ camp }) => camp !== 'foe').map(({ pid }) => pid));
-  return figures.flatMap(({ id, of }) => (of.kind === 'fighter' && of.encounter === encounter && !staying.has(of.pid) ? [id] : []));
+/** NPCs on the map nobody asked about yet. `linked`: pids of those that were joined once; whoever took that back wants the NPC to stay one. */
+export const toLink = ({ asNpc }: Lineup, linked: ReadonlySet<string>): Lineup['asNpc'] => asNpc.filter(({ who }) => !linked.has(who.pid));
+
+/** Nobody is missing any more */
+export const isPlaced = (lineup: Lineup, linked: ReadonlySet<string>): boolean => lineup.foes.length + lineup.party.length + toLink(lineup, linked).length === 0;
+
+/** What clearing a map after a fight does to its figures, and what it takes to undo that */
+export interface Cleared {
+  /** Opponents put there for the fight, as they stood */
+  off: readonly Figure[];
+  /** Fighters whose NPC stood there before: as they stood, and the NPC in their place */
+  back: readonly { was: Figure; npc: Figure }[];
+}
+
+/**
+ * Clearing a map after a fight: opponents put there for it go, NPCs who stood
+ * there before are NPCs again where they stand now, on whichever side they
+ * fought. Allies, neutral ones and characters stay. An NPC players still don't
+ * know is kept back, as an NPC it would show its name.
+ */
+export function clearing(encounter: string, { combatants }: Pick<EncounterState, 'combatants'>, figures: readonly Figure[], mark: () => string): Cleared {
+  const known = new Map(combatants.map((who) => [who.pid, who]));
+  const off: Figure[] = [];
+  const back: Cleared['back'][number][] = [];
+  for (const figure of figures) {
+    const { of, npc, size, x, y, kept } = figure;
+    if (of.kind !== 'fighter' || of.encounter !== encounter) continue;
+    const who = known.get(of.pid);
+    if (npc) back.push({ was: figure, npc: { id: mark(), of: { kind: 'npc', id: npc }, size, spot: mark(), x, y, ...(kept || !who || who.hidden ? { kept: true as const } : {}) } });
+    else if (!who || who.camp === 'foe') off.push(figure);
+  }
+  return { off, back };
+}
+
+const replacing = (drop: readonly string[], figures: readonly Figure[]): FigureChange[] => [...(drop.length > 0 ? [{ do: 'drop', ids: drop } as const] : []), ...(figures.length > 0 ? [{ do: 'place', figures } as const] : [])];
+
+export const clearedBy = ({ off, back }: Cleared): FigureChange[] => replacing([...off, ...back.map(({ was }) => was)].map(({ id }) => id), back.map(({ npc }) => npc));
+
+/** Takes it back on the figures as they are now: whom somebody else moved, hid, removed or placed since stays that way */
+export function uncleared({ off, back }: Cleared, figures: readonly Figure[], mark: () => string): FigureChange[] {
+  const now = new Map(figures.map((figure) => [figure.id, figure]));
+  const anew = ({ of, npc }: Figure, { x, y, size }: Figure, kept: boolean): Figure => ({ id: mark(), of, size, spot: mark(), x, y, ...(kept ? { kept: true as const } : {}), ...(npc ? { npc } : {}) });
+  const again = off.filter(({ of }) => !figures.some((other) => sameOne(other.of, of))).map((was) => anew(was, was, was.kept === true));
+  const fighters = back.flatMap(({ was, npc }) => {
+    const there = now.get(npc.id);
+    // Kept back only by clearing: the fight hides the name again
+    return there ? [{ drop: there.id, figure: anew(was, there, there.kept === true && !(npc.kept && !was.kept)) }] : [];
+  });
+  return replacing(fighters.map(({ drop }) => drop), [...again, ...fighters.map(({ figure }) => figure)]);
 }

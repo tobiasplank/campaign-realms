@@ -35,6 +35,8 @@ export interface Figure extends Point {
   spot: string;
   /** Players don't see it, wherever it stands */
   kept?: true;
+  /** Only fighters: the NPC whose figure stood here before the fight, and stands here again after it */
+  npc?: string;
 }
 
 /** All figures of a map, as DM roles store them */

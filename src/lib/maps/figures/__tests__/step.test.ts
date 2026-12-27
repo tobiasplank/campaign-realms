@@ -5,6 +5,7 @@ import type { Identity } from '../../../crypto/identity';
 import type { OpenMap } from '../../marksStore';
 import type { GroupFog } from '../../fog/store';
 import type { SealedFog } from '../../fog/wire';
+import type { FigureChange } from '../changes';
 import type { Figure } from '../figure';
 import type { SaveFigures } from '../wire';
 
@@ -112,7 +113,7 @@ const fogOf = (view: string, revision: number, upTo: number): GroupFog => {
 };
 const openMap = () => ({ id: MAP, map: { payload: { picture, ...(world.fogged ? { fog: { shift } } : {}) } } }) as unknown as OpenMap;
 const source = { mapId: MAP, map: async () => openMap(), groups: async () => ({ fogs: world.fogs, locked: world.locked }) };
-const save = (...changes: Parameters<typeof storeFigures>[2]) => storeFigures(access, source, changes);
+const save = (...changes: FigureChange[]) => storeFigures(access, source, changes);
 /** What the page of the fog does with one step for these groups */
 async function stroke(...after: GroupFog[]): Promise<void> {
   world.fogged = true;
@@ -169,6 +170,18 @@ describe('figures on a map without fog', () => {
     server.before.push(() => save(to('fire', 400, 'other')));
     const board = await save(to('tent', 200));
     expect(board.figures.map(({ x }) => x).sort()).toEqual([200, 400]);
+  });
+
+  it('makes changes from the figures as they are, again for every try', async () => {
+    await save(place(figure('goblin', 300), figure('ogre', 500)));
+    server.before.push(() => save({ do: 'drop', ids: [mark('goblin')] }, { do: 'keep', ids: [mark('ogre')] }));
+    const read: string[][] = [];
+    await storeFigures(access, source, (figures) => {
+      read.push(figures.map(({ id: own, kept }) => own + (kept ? ' kept' : '')));
+      return [{ do: 'drop', ids: figures.map(({ id: own }) => own) }];
+    });
+    expect(read).toEqual([[mark('goblin'), mark('ogre')], [`${mark('ogre')} kept`]]);
+    expect(await names(MAP)).toBeNull();
   });
 
   it('refuses more than a map holds and leaves nothing behind', async () => {

@@ -1,8 +1,10 @@
 /**
  * "Take opponents off the map" for the window after a fight (plan
  * 20261227_plan_map_figures.md, section 4.1), for DM roles: nothing goes by
- * itself, and the toast brings them back. Stands only while opponents of this
- * fight are on a map. Load it with `later`: it brings everything of figures.
+ * itself, and the toast brings them back. NPCs who stood there before the
+ * fight are plain NPCs again. Both work on the figures as they are at that
+ * moment, not as this page read them. Stands only while the fight has such
+ * figures on a map. Load it with `later`: it brings everything of figures.
  */
 import { useCallback, useEffect, useState } from 'react';
 import Button from '../../base/Button';
@@ -11,9 +13,8 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFigures';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { EncounterState } from '../../../lib/encounters/state';
-import { undoing, type FigureChange } from '../../../lib/maps/figures/changes';
 import { loadUsedMaps, type FightMap } from '../../../lib/maps/figures/fightMaps';
-import { foesOn } from '../../../lib/maps/figures/lineup';
+import { clearedBy, clearing, uncleared, type Cleared } from '../../../lib/maps/figures/lineup';
 import { newMark } from '../../../lib/maps/figures/seal';
 import { saveFigures } from '../../../lib/maps/figures/store';
 import { formatMessage } from '../../../lib/ui/format';
@@ -28,12 +29,12 @@ interface TakeFoesOffProps {
   state: EncounterState;
 }
 
-/** One map with the opponents on it */
-interface Standing {
+/** One map with something to clear */
+interface Standing extends Cleared {
   open: FightMap['open'];
-  figures: NonNullable<FightMap['figures']>;
-  ids: string[];
 }
+const NOTHING: Cleared = { off: [], back: [] };
+const isNothing = ({ off, back }: Cleared) => off.length + back.length === 0;
 
 export default function TakeFoesOff({ lang, campaignId, identity, encounter, state }: TakeFoesOffProps) {
   const t = getTranslations(lang).mapFigures.takeOff;
@@ -43,10 +44,7 @@ export default function TakeFoesOff({ lang, campaignId, identity, encounter, sta
   const look = useCallback(async (): Promise<Standing[]> => {
     if (!keys) return [];
     const found = await loadUsedMaps({ campaignId, keys, identity });
-    return found.flatMap(({ open, figures }) => {
-      const ids = figures ? foesOn(encounter, state, figures) : [];
-      return figures && ids.length > 0 ? [{ open, figures, ids }] : [];
-    });
+    return found.map(({ open, figures }) => ({ open, ...(figures ? clearing(encounter, state, figures, newMark) : NOTHING) })).filter((map) => !isNothing(map));
   }, [campaignId, keys, identity, encounter, state]);
   useEffect(() => {
     let active = true;
@@ -60,34 +58,42 @@ export default function TakeFoesOff({ lang, campaignId, identity, encounter, sta
   if (!keys || maps.length === 0) return null;
 
   const access = { campaignId, keys, identity };
+  /** The button follows what stands there now; when that can't be read it stays as it is */
+  const lookAgain = () =>
+    look()
+      .then(setMaps)
+      .catch((err: unknown) => console.error('[maps] Looking for opponents on maps failed:', err instanceof Error ? err.name : 'unknown'));
   const takeOff = async () => {
     setBusy(true);
-    const backs: { open: FightMap['open']; changes: FigureChange[] }[] = [];
-    let count = 0;
+    const done: Standing[] = [];
+    let failed = false;
     try {
       // One after the other, so that what is done can be taken back when a later one fails
-      for (const { open, figures, ids } of maps) {
-        const change: FigureChange = { do: 'drop', ids };
-        await saveFigures(access, open, [change]);
-        backs.push({ open, changes: undoing(figures, change, newMark) });
-        count += ids.length;
+      for (const { open } of await look()) {
+        let cleared = NOTHING;
+        await saveFigures(access, open, (figures) => clearedBy((cleared = clearing(encounter, state, figures, newMark))));
+        if (!isNothing(cleared)) done.push({ open, ...cleared });
       }
     } catch (err) {
+      failed = true;
       console.error('[maps] Taking opponents off a map failed:', err instanceof Error ? err.name : 'unknown');
       showToast(t.failed, 'danger');
     }
-    if (count > 0) {
-      showUndoToast(count === 1 ? t.doneOne : formatMessage(t.doneMany, { count }), async () => {
-        for (const { open, changes } of backs) await saveFigures(access, open, changes);
-        setMaps(await look());
+    const count = done.reduce((sum, { off }) => sum + off.length, 0);
+    const npcs = done.some(({ back }) => back.length > 0);
+    if (done.length > 0) {
+      const says = count === 0 ? t.doneNpcs : count === 1 ? (npcs ? t.doneOneNpcs : t.doneOne) : formatMessage(npcs ? t.doneManyNpcs : t.doneMany, { count });
+      showUndoToast(says, async () => {
+        for (const { open, ...cleared } of done) await saveFigures(access, open, (figures) => uncleared(cleared, figures, newMark));
+        await lookAgain();
       });
-    }
-    setMaps(maps.slice(backs.length));
+    } else if (!failed) showToast(t.none, 'info');
+    await lookAgain();
     setBusy(false);
   };
   return (
     <Button variant="secondary" icon="map" busy={busy} onClick={() => void takeOff()}>
-      {maps.length === 1 ? t.one : t.several}
+      {maps.every(({ off }) => off.length === 0) ? t.npcs : maps.length === 1 ? t.one : t.several}
     </Button>
   );
 }
