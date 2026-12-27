@@ -310,6 +310,10 @@
   gap: 0.5rem;
 }
 
+.realm-tree-loose .realm-tree-tile {
+  scroll-margin-block: 5rem;
+}
+
 @media (min-width: 64rem) {
   .realm-tree[data-loose='true'] {
     grid-template-columns: minmax(0, 1fr) 17rem;

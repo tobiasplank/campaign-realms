@@ -19,6 +19,7 @@ import '../../i18n/parts/world';
 import type { Point } from '../../lib/maps/grid';
 import type { CameraSize } from '../../lib/maps/view/camera';
 import { formatMessage } from '../../lib/ui/format';
+import { scrollBehavior } from '../../lib/ui/motion';
 import { worldIcon, type WorldGraph, type WorldNode, type WorldTreeNode } from '../../lib/world';
 import { foldersTo } from '../../lib/world/folders';
 import { CARD, layoutTree, pointOf, treeRoots, type BundleCard, type EntryCard, type TreeLayout } from '../../lib/world/treeLayout';
@@ -198,15 +199,21 @@ function Stage({ tree, graph, folders, articles, dictionary, found, last, onOpen
     if (!box) return;
     const stage = { width: box.clientWidth, height: box.clientHeight };
     const next = { x: Math.max(0, (stage.width - layout.width) / 2), y: 0 };
-    const at = (from: TreeLayout | null, moved: Point): Point | null => {
-      const id = folding.current ?? found ?? last;
-      const point = from && ((id && pointOf(from, id)) || (roots[0] && pointOf(from, roots[0].node.id)));
-      return point ? { x: point.x + moved.x, y: point.y + moved.y } : null;
+    const at = (from: TreeLayout, moved: Point, id: string): Point | null => {
+      const point = pointOf(from, id);
+      return point && { x: point.x + moved.x, y: point.y + moved.y };
     };
-    const [before, after] = [at(shown.current, offset.current), at(layout, next)];
+    // The same card in both layouts, as near as possible to where the reader looks
+    const near = [found, last].flatMap((id) => (id ? [id, ...foldersTo(graph, id).reverse()] : []));
+    let [before, after]: (Point | null)[] = [null, null];
+    for (const id of [...(folding.current ? [folding.current] : []), ...near, ...roots.map((entry) => entry.node.id)]) {
+      before = shown.current && at(shown.current, offset.current, id);
+      after = at(layout, next, id);
+      if (after && (before || !shown.current)) break;
+    }
     size.width = Math.max(stage.width, layout.width);
     size.height = Math.max(stage.height, layout.height);
-    if (!shown.current && after) size.start = { x: after.x, y: Math.max(0, after.y - CARD.height / 2 - (last ? stage.height / 3 : 0)) };
+    if (!shown.current && after) size.start = { x: after.x, y: Math.max(0, after.y - CARD.height / 2 - (last && pointOf(layout, last) ? stage.height / 3 : 0)) };
     offset.current = next;
     shown.current = layout;
     const folded = folding.current;
@@ -220,16 +227,30 @@ function Stage({ tree, graph, folders, articles, dictionary, found, last, onOpen
 
   // The way to what was found opens first, then the camera goes there; once, so the reader can look elsewhere
   const led = useRef<string | null>(null);
+  const looseList = useRef<HTMLUListElement>(null);
+  const looseRow = (id: string) => looseList.current?.querySelector(`[data-entry="${id}"]`);
   useEffect(() => {
     if (!found) led.current = null;
-    const point = found && led.current !== found ? pointOf(layout, found) : null;
-    if (!point) return;
+    if (!found || led.current === found) return;
+    const point = pointOf(layout, found);
+    if (!point) {
+      const row = looseRow(found);
+      if (row) led.current = found;
+      row?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+      return;
+    }
     led.current = found;
     // What it lies in first, so both are seen where the stage has room for them
-    const parent = graph.byId.get(found ?? '')?.payload.parentId;
+    const parent = graph.byId.get(found)?.payload.parentId;
     for (const place of [parent ? pointOf(layout, parent) : null, point]) if (place) controls.show({ x: place.x + offset.current.x, y: place.y + offset.current.y }, ROOM, FOUND_SCALE);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
   }, [found, layout]);
+
+  // Back from an entry without a place: its row is where the reader left
+  useEffect(() => {
+    if (last && !found) looseRow(last)?.scrollIntoView({ block: 'nearest' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the tree opens
+  }, []);
 
   const show = (id: string) => {
     const point = pointOf(layout, id);
@@ -266,7 +287,7 @@ function Stage({ tree, graph, folders, articles, dictionary, found, last, onOpen
             <Icon name="map-pin" className="text-gold" />
             {t.loose} <span className="text-fg-muted">{loose.length}</span>
           </h2>
-          <ul>
+          <ul ref={looseList}>
             {loose.map(({ node }) => (
               <li key={node.id}>
                 <button type="button" className="realm-tree-tile" data-entry={node.id} data-found={node.id === found || undefined} onClick={() => onOpen(node.id)}>

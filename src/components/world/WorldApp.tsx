@@ -113,7 +113,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   /** Found in the family tree by the search */
-  const [found, setFound] = useState<string | null>(null);
+  const [foundId, setFound] = useState<string | null>(null);
   /** An entry or form opened from the family tree: back leads there again */
   const [fromTree, setFromTree] = useState(false);
   /** The entry opened last, where the family tree starts */
@@ -126,6 +126,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const [tab, setTab] = useState<'register' | 'calendar' | 'whereabouts'>(() => (props.isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'whereabouts' ? 'whereabouts' : 'register'));
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const graph = world.graph;
+  /** Someone else may delete or hide it meanwhile */
+  const found = foundId && graph?.byId.has(foundId) ? foundId : null;
   const links = usePersonLinks(props.campaignId, keys, identity, props.lang, props.isDm);
 
   // Entries show the picture of their article; DM roles link the two and take the codex over
@@ -209,6 +211,30 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const node = selected && graph ? graph.byId.get(selected) ?? null : null;
   const folders = useFolders(tree, graph, kind, selected ?? found);
 
+  const choose = (id: string | null) => {
+    if (id) setLast(id);
+    setSelected(id);
+    setEditing(null);
+  };
+  const back = () => {
+    choose(null);
+    if (fromTree) setPicked('tree');
+    setFromTree(false);
+  };
+
+  // What was found or open is gone: the search starts anew, and the reader goes back to where the entry was opened
+  const foundGone = !!foundId && !!graph && !found;
+  useEffect(() => {
+    if (!foundGone) return;
+    setFound(null);
+    setQuery('');
+  }, [foundGone]);
+  const openGone = !!selected && !!graph && !node && !editing;
+  useEffect(() => {
+    if (openGone) back();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the entry goes; `back` is new with every render
+  }, [openGone]);
+
   // On its way before the first entry is chosen: the page scrolls to one that is there
   const anyEntry = !!graph && graph.nodes.length > 0;
   useEffect(() => (anyEntry ? whenIdle(WorldEntry.preload) : undefined), [anyEntry]);
@@ -260,22 +286,12 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
 
   if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
 
-  const choose = (id: string | null) => {
-    if (id) setLast(id);
-    setSelected(id);
-    setEditing(null);
-  };
   const openFromTree = (id: string) => {
     setQuery('');
     setFound(null);
     setPicked('folders');
     setFromTree(true);
     choose(id);
-  };
-  const back = () => {
-    choose(null);
-    if (fromTree) setPicked('tree');
-    setFromTree(false);
   };
   const pickView = (next: WorldView) => {
     setPicked(next);
@@ -449,8 +465,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                       return false;
                     }));
                 await world.reload();
-                setEditing(null);
-                setSelected(id);
+                choose(id);
                 if (offMaps) showToast(t.saved, 'success');
                 else showToast(formatMessage(t.stillOnMaps, { name: input.title }), 'warning');
               }}
@@ -489,7 +504,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                   await deleteWorldNode(props.campaignId, node);
                   const secret = links?.secrets.get(node.id);
                   if (secret && keys) await saveWorldSecret(props.campaignId, node.id, NO_PERSON_LINKS, secret, keys, identity).catch(() => undefined);
-                  setSelected(node.payload.parentId);
+                  // Without one the reader goes back once the entry is gone
+                  if (node.payload.parentId) choose(node.payload.parentId);
                   await world.reload();
                   showToast(t.deleted, 'success');
                 } catch (err) {
