@@ -66,7 +66,8 @@ const wholeItem = (open: OpenMap): MapItem => {
   return { id: open.id, title, folder, marks: marksOf(open), open, scene: sceneOfMap(picture), version: picture.key, north };
 };
 
-const LIVE_TABLES = ['campaign_content', 'campaign_map_views'] as const;
+/** Whoever leaves a party loses its views at once, before any key changes */
+const LIVE_TABLES = ['campaign_content', 'campaign_map_views', 'campaign_party_members'] as const;
 
 function inAddress(name: 'map' | 'draw'): string | null {
   const id = new URLSearchParams(window.location.search).get(name);

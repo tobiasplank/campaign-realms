@@ -1,0 +1,4 @@
+{
+  "parts": { "maps": "patch" },
+  "summary": "Close the view of a map with fog for whoever leaves its group at once, also while no Dungeon Master is online"
+}
