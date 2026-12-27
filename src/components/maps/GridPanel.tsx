@@ -14,6 +14,7 @@ import '../../i18n/parts/maps';
 import { CELL_LENGTHS, formatLength, sameCell } from '../../lib/maps/drawing/measures';
 import type { GridShape } from '../../lib/maps/grid';
 import { GRID_COLORS } from '../../lib/maps/map';
+import { hexStrength } from '../../lib/maps/view/gridLines';
 import { formatMessage } from '../../lib/ui/format';
 import Slider from './draw/Slider';
 import LengthFields from './LengthFields';
@@ -21,8 +22,10 @@ import type { useGridSettings } from './useGridSettings';
 
 const STRENGTHS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
 const FIT_MAX = 50;
+/** So little of its strength is left that a grid can hardly be seen */
+const FAINT = 0.2;
 
-export default function GridPanel({ lang, drawn, fogged, settings, busy, onSave, onClose }: { lang: Locale; /** Shape, spot and scale come from its drawing */ drawn: boolean; fogged: boolean; settings: ReturnType<typeof useGridSettings>; busy: boolean; onSave: () => void; onClose: () => void }) {
+export default function GridPanel({ lang, drawn, fogged, zoom, settings, busy, onSave, onClose }: { lang: Locale; /** Shape, spot and scale come from its drawing */ drawn: boolean; fogged: boolean; /** Percent, as the map shows it */ zoom: number; settings: ReturnType<typeof useGridSettings>; busy: boolean; onSave: () => void; onClose: () => void }) {
   const t = getTranslations(lang).maps.grid;
   const { grid, cell, tool, ready } = settings;
   const squares = grid?.shape === 'square';
@@ -32,6 +35,8 @@ export default function GridPanel({ lang, drawn, fogged, settings, busy, onSave,
   /** The DM types the length of a cell */
   const [typing, setTyping] = useState(false);
   const own = typing || (cell !== null && listed < 0);
+  /** Small hexagons aren't drawn (`hexStrength`): without a word the grid would seem lost */
+  const tooFar = grid !== null && !squares && hexStrength(grid.size, zoom / 100) < FAINT;
   const lengthMissing = grid !== null && !drawn && own && cell === null;
   const stepper = (label: string, value: number, onChange: (value: number) => void) => (
     <div className="flex items-center justify-between gap-2">
@@ -47,6 +52,12 @@ export default function GridPanel({ lang, drawn, fogged, settings, busy, onSave,
           <Icon name="close" />
         </Button>
       </header>
+      {tooFar && (
+        <p className="mb-3 flex items-center gap-2 text-sm text-fg-secondary" role="status">
+          <Icon name="search" className="text-gold" />
+          {t.zoomIn}
+        </p>
+      )}
       {tool && grid ? (
         <div className="space-y-4">
           <p className="text-sm text-fg-secondary">{tool.kind === 'known' ? t.knownText : tool.kind === 'end' ? (squares ? t.endSquares : t.endHexes) : squares ? t.fitSquares : t.fitHexes}</p>

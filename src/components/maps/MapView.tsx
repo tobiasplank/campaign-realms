@@ -58,6 +58,8 @@ interface MapViewProps {
   over?: MapLayers['over'];
   /** What lies on the map and can be moved, such as the frame over printed cells */
   onMap?: (controls: MapControls) => ReactNode;
+  /** Tells the zoom in percent, at the start and after every change */
+  onZoom?: (percent: number) => void;
   /** Starts measuring; missing where nothing can be measured */
   onMeasure?: () => void;
   /** Bars over the map */
@@ -76,7 +78,7 @@ const NAME_TOP = 14;
 /** Position on the map; the layer's scale turns it into pixels of the screen */
 const placed = ({ x, y }: Point): CSSProperties => ({ transform: `translate(calc(${x}px * var(--scale)), calc(${y}px * var(--scale)))` });
 
-export default function MapView({ lang, title, scene, fog, north, places, openPlace, onPlace, onEmpty, window: placeWindow, onPoint, keysText, grid = null, over = null, onMap, onMeasure, children }: MapViewProps) {
+export default function MapView({ lang, title, scene, fog, north, places, openPlace, onPlace, onEmpty, window: placeWindow, onPoint, keysText, grid = null, over = null, onMap, onZoom, onMeasure, children }: MapViewProps) {
   const t = getTranslations(lang).maps.view;
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
@@ -108,6 +110,8 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
     },
     fog,
   );
+
+  useEffect(() => onZoom?.(percent), [onZoom, percent]);
 
   const slow = useDelayedFlag(loading);
 

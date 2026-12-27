@@ -162,6 +162,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
   };
 
   const gridding = useGridSettings(item.scene.size);
+  const [zoom, setZoom] = useState(100);
   const { grid, cell } = gridding.open ? gridding : item;
   // Players see lines only when a DM shows them; a way along them would tell them otherwise
   const seesGrid = grid !== null && (isDm || grid.shown);
@@ -206,6 +207,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
         onPoint={measure.active ? measure.add : placing === null ? undefined : put}
         grid={seesGrid ? grid : null}
         over={measure.over ?? knownWay}
+        onZoom={setZoom}
         onMeasure={grid && (cell || seesGrid) && !measure.active && !gridding.open ? () => (setOpenNode(null), setPlacing(null), measure.start()) : undefined}
         onMap={(controls) => (
           <>
@@ -297,7 +299,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
           )}
         </div>
         {measure.active && <MeasureBar lang={lang} cell={cell} byGrid={seesGrid} measure={measure} />}
-        {gridding.open && <GridPanel lang={lang} drawn={drawing !== null} fogged={fogged !== null} settings={gridding} busy={saving} onSave={() => void saveGrid()} onClose={gridding.close} />}
+        {gridding.open && <GridPanel lang={lang} drawn={drawing !== null} fogged={fogged !== null} zoom={zoom} settings={gridding} busy={saving} onSave={() => void saveGrid()} onClose={gridding.close} />}
         {placing !== null && (
           <div className="realm-map__placing realm-map-panel" role="status">
             <p className="min-w-0 flex-1 px-2 text-sm text-fg">

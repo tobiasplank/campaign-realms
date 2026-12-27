@@ -209,6 +209,7 @@ export const texts = {
       gripTo: "End of the way",
       ownLength: "Own length",
       lengthHint: "Enter a length above 0, at most {most}.",
+      zoomIn: "Zoom in to see the grid.",
       length: "Length",
       dashed: "Dashed lines",
       exact: "Measure diagonals exactly",

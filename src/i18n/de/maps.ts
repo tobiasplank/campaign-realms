@@ -211,6 +211,7 @@ export const texts: typeof english = {
       gripTo: "Ende der Strecke",
       ownLength: "Eigene Länge",
       lengthHint: "Gib eine Länge über 0 ein, höchstens {most}.",
+      zoomIn: "Zoome heran, um das Raster zu sehen.",
       length: "Länge",
       dashed: "Gestrichelte Linien",
       exact: "Diagonalen genau messen",
