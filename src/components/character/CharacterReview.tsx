@@ -373,7 +373,7 @@ function Review({
   };
 
   const portrait = (
-    <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
+    <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-24 h-24 shrink-0" />
   );
   // DM roles get their actions in place of the owner's; other members see the owner's greyed out
   const actions = isDm ? (
@@ -568,7 +568,7 @@ function Review({
             inventory={inventory}
             countsWear={false}
             companionAction={assign || undefined}
-            portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="realm-doll__image" tall />}
+            portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />}
             head={(parts) => head(session, parts)}
             afterHead={
               <>
