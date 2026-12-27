@@ -141,7 +141,7 @@ export function PlaySession({
     // A damaged section can't be replaced (its key grant stays); a pending rekey changes the key version
     enabled: !opened.stateDamaged && writable,
     store,
-    onConflict: () => showSheetConflict(dictionary),
+    onConflict: (own) => showSheetConflict(dictionary, own),
     ...(rebase ? { rebase } : {}),
     ...(channel ? { channel, parse: parsePlayState } : {}),
   });

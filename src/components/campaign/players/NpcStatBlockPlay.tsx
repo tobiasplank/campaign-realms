@@ -84,7 +84,7 @@ export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDama
   const s = dictionary.npcs.statBlock;
   const data = sheet.statBlock;
   const enabled = writable && !stateDamaged;
-  const play = usePlayState<PlayState>({ keyVersion, initial: opened?.value ?? emptyStatBlockPlay(), handle: opened?.handle ?? null, enabled, store, onConflict: () => showSheetConflict(dictionary) });
+  const play = usePlayState<PlayState>({ keyVersion, initial: opened?.value ?? emptyStatBlockPlay(), handle: opened?.handle ?? null, enabled, store, onConflict: (own) => showSheetConflict(dictionary, own) });
   const state = play.state;
   const update = play.update;
   const [amount, setAmount] = useState('');

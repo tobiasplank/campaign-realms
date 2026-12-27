@@ -23,9 +23,9 @@ export interface AskedRoll {
   roll: RollAsk;
 }
 
-/** Removing what is stored is tried again after this, then after twice as long, up to the second */
-const REMOVE_AGAIN_MS = 2_000;
-const REMOVE_AGAIN_MAX_MS = 120_000;
+/** What failed (loading requests, removing what is stored) is tried again after this, then after twice as long, up to the second */
+const AGAIN_MS = 2_000;
+const AGAIN_MAX_MS = 120_000;
 
 export function useOwnerPlayRequests({
   link,
@@ -61,6 +61,8 @@ export function useOwnerPlayRequests({
   // One pass at a time; a signal during a pass runs another one afterwards
   const running = useRef(false);
   const again = useRef(false);
+  /** A request may be all there is: no other signal would load it once the network is back */
+  const retry = useRef<{ timer: number | null; wait: number }>({ timer: null, wait: AGAIN_MS });
   const pass = useRef<() => Promise<void>>(async () => {});
   pass.current = async () => {
     if (!active || !link || !stateKey) return;
@@ -69,6 +71,8 @@ export function useOwnerPlayRequests({
       return;
     }
     running.current = true;
+    if (retry.current.timer !== null) window.clearTimeout(retry.current.timer);
+    retry.current.timer = null;
     try {
       const stored = (await fetchPlayRequests(link.characterId)).filter((item) => !seen.current.has(item.id));
       // All are opened first: from the state now to the changed one nothing may come between
@@ -104,8 +108,11 @@ export function useOwnerPlayRequests({
       if (changes.length > 0) setTaken((current) => [...current, ...changes]);
       if (rolls.length > 0) setAsks((current) => [...current, ...rolls]);
       await deletePlayRequests(link.characterId, done);
+      retry.current.wait = AGAIN_MS;
     } catch (err) {
       console.error('[play] Loading play requests failed:', err);
+      const { wait } = retry.current;
+      if (wait <= AGAIN_MAX_MS) retry.current = { timer: window.setTimeout(() => void pass.current(), wait), wait: wait * 2 };
     } finally {
       running.current = false;
       if (again.current) {
@@ -116,8 +123,17 @@ export function useOwnerPlayRequests({
   };
 
   useEffect(() => {
+    // A signal means the server is there again
+    retry.current.wait = AGAIN_MS;
     void pass.current();
   }, [active, run]);
+  useEffect(
+    () => () => {
+      if (retry.current.timer !== null) window.clearTimeout(retry.current.timer);
+      retry.current = { timer: null, wait: Infinity };
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!settled || taken.length === 0 || !link) return;
@@ -126,9 +142,9 @@ export function useOwnerPlayRequests({
     const remove = (wait: number) =>
       deletePlayRequests(link.characterId, taken).catch((err) => {
         console.error('[play] Removing changes that are stored failed:', err);
-        if (wait <= REMOVE_AGAIN_MAX_MS) window.setTimeout(() => void remove(wait * 2), wait);
+        if (wait <= AGAIN_MAX_MS) window.setTimeout(() => void remove(wait * 2), wait);
       });
-    void remove(REMOVE_AGAIN_MS);
+    void remove(AGAIN_MS);
   }, [settled, taken, link]);
 
   const dismiss = useCallback(

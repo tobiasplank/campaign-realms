@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch", "players": "patch" },
+  "summary": "Say that a member lost a change only when they made one, and load what a Dungeon Master changed again after the network failed"
+}

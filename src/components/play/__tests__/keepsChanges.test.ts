@@ -11,14 +11,17 @@ import { useOwnerPlayRequests } from '../usePlayRequests';
 import { usePlayState, type PlayStateRebase, type PlayStateStore } from '../usePlayState';
 
 const page = await vi.hoisted(async () => (await import('./fakeReact')).fakePage());
-const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, opening: null as Promise<void> | null, /** How often removing a request fails */ keeps: 0 }));
+const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, opening: null as Promise<void> | null, /** How often loading them fails */ fails: 0, /** How often removing a request fails */ keeps: 0 }));
 
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...page.hooks }));
 vi.mock('../../../lib/ui/toast', () => ({ showToast: () => undefined }));
 vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: (_campaign: unknown, _tables: unknown, reload: () => void) => void (server.signal = reload) }));
 vi.mock('../../../lib/play/requests', async (original) => ({
   ...(await original<object>()),
-  fetchPlayRequests: async () => [...server.requests],
+  fetchPlayRequests: async () => {
+    if (server.fails-- > 0) throw new Error('down');
+    return [...server.requests];
+  },
   openPlayRequest: async (_key: unknown, _character: unknown, _version: unknown, stored: StoredPlayRequest) => {
     await server.opening;
     return server.bodies.get(stored.id) ?? null;
@@ -41,6 +44,8 @@ let failing: Error[] = [];
 let answerLost = false;
 /** How often the page said that it can't store any more */
 let conflicts = 0;
+/** Whether the last one lost something the player changed here */
+let lost: boolean | null = null;
 let view: { play: PlayStateStore };
 let opened: { value: CharacterPlayState; handle: SectionHandle | null };
 
@@ -68,7 +73,7 @@ const change = (patch: Partial<CharacterPlayState>) => {
 const warns = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
 const render = () =>
   page.render(() => {
-    const play = usePlayState({ keyVersion: 1, initial: opened.value, handle: opened.handle, limits, enabled: true, store, rebase, onConflict: () => void conflicts++ });
+    const play = usePlayState({ keyVersion: 1, initial: opened.value, handle: opened.handle, limits, enabled: true, store, rebase, onConflict: (own) => void (conflicts++, (lost = own)) });
     useOwnerPlayRequests({ link, stateKey: play.sectionKey, state: play.state, update: play.update, enabled: true, settled: play.settled, changedText: '' });
     view = { play };
   });
@@ -97,9 +102,11 @@ beforeEach(() => {
   server.bodies.clear();
   server.opening = null;
   server.keeps = 0;
+  server.fails = 0;
   failing = [];
   answerLost = false;
   conflicts = 0;
+  lost = null;
   stored = { value: emptyPlayState(), revision: 3 };
   open();
 });
@@ -134,6 +141,27 @@ describe('what a DM role changed on an open sheet', () => {
     await wait(3000);
     expect([stored.value.damage, server.requests.length]).toEqual([5, 1]);
     await wait(6000);
+    expect(server.requests).toEqual([]);
+  });
+
+  it('arrives without another signal when loading it failed at first', async () => {
+    server.fails = 2;
+    dmChanges('a', { damage: 5 });
+    await wait(1000);
+    expect(view.play.state.damage).toBe(0);
+    await wait(9000);
+    expect([stored.value.damage, server.requests.length]).toEqual([5, 0]);
+  });
+
+  it('is nothing the player lost when only it meets a change of another device', async () => {
+    elsewhere({ damage: 4, tempHp: 3, tempMax: 3 });
+    dmChanges('a', { damage: 5 });
+    await wait(6000);
+    expect([conflicts, lost, server.requests.length]).toEqual([1, false, 1]);
+    // Loading the page brings both
+    open();
+    await wait(3000);
+    expect(stored.value).toMatchObject({ damage: 5, tempHp: 3 });
     expect(server.requests).toEqual([]);
   });
 
@@ -224,7 +252,7 @@ describe('a sheet another device stored first', () => {
     elsewhere({ exhaustion: 2 });
     change({ exhaustion: 1 });
     await wait(6000);
-    expect([stored.value.exhaustion, conflicts, view.play.leader]).toEqual([2, 1, false]);
+    expect([stored.value.exhaustion, conflicts, lost, view.play.leader]).toEqual([2, 1, true, false]);
     // Nothing is shown any more that would not be stored
     const shown = view.play.state;
     change({ damage: 3 });

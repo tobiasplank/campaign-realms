@@ -76,13 +76,16 @@ const gone = new Set<number>();
 let opened: CharacterPlayState;
 /** The revision the page loads with */
 let revision = 3;
+/** What the windows heard about lost changes */
+const lost: (boolean | null)[] = [null, null];
 const draw = (index: number) => {
   react.now.page = react.pages[index] as Page;
   react.now.page.render(() => {
     views[index] = usePlayState({
       keyVersion: 1,
       initial: opened,
-      handle: { key, keyVersion: 1, revision },
+      handle: revision > 0 ? { key, keyVersion: 1, revision } : null,
+      onConflict: (own) => void (lost[index] = own),
       limits,
       enabled: true,
       store: stores[index],
@@ -125,6 +128,7 @@ beforeEach(async () => {
   FakeChannel.open.clear();
   opened = { ...emptyPlayState(), damage: 10 };
   revision = 3;
+  lost.fill(null);
   stored = { value: opened, revision: 3 };
   draw(0);
   await wait(100);
@@ -184,6 +188,26 @@ describe('the second window of a sheet', () => {
     views[1].update({ ...views[1].state, inspiration: true });
     await wait(6000);
     expect([stored.value.damage, stored.value.inspiration, views[1].state.damage]).toEqual([25, true, 25]);
+  });
+
+  it('takes over a key only once it is stored', async () => {
+    [0, 1].forEach(leave);
+    [opened, revision, stored] = [emptyPlayState(), 0, { value: emptyPlayState(), revision: 0 }];
+    gone.clear();
+    draw(0);
+    await wait(300);
+    expect(views.map((view) => view.sectionKey)).toEqual([null, null]);
+    views[0].update({ ...views[0].state, damage: 3 });
+    await wait(2000);
+    expect([views[0].sectionKey?.key, stored.value.damage]).toEqual([views[1].sectionKey?.key, 3]);
+    expect(views[1].sectionKey).not.toBeNull();
+  });
+
+  it('tells both whether the member lost a change', async () => {
+    elsewhere({ exhaustion: 2 });
+    views[1].update({ ...views[1].state, exhaustion: 1 });
+    await wait(4000);
+    expect(lost).toEqual([true, true]);
   });
 
   it('shows what the first one holds, stored or not', async () => {

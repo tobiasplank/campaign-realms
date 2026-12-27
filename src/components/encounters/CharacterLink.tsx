@@ -74,7 +74,7 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     enabled: writable,
     store,
     rebase,
-    onConflict: () => showSheetConflict(dictionary),
+    onConflict: (own) => showSheetConflict(dictionary, own),
     channel: `character:${record.id}`,
     parse: parsePlayState,
   });
