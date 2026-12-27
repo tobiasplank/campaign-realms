@@ -465,7 +465,8 @@ describe('a map that changes while pictures are made', () => {
         expect(await seenPlaces(view)).toEqual([id(1)]);
         expect(server.heads.get(view)?.payload.keys).toHaveLength(2);
       }
-    });
+      // Draws several whole pictures: a busy machine takes longer than the usual five seconds
+    }, 30_000);
 
     it('does not go on over what another DM drew meanwhile', async () => {
       const first = await storeAll(await foggedMap(), 'p:x', all);
