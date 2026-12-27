@@ -6,9 +6,10 @@
  */
 import type { AstroCookies } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
-import { createSupabaseServerClient, createSupabaseServiceClient } from './lib/supabase';
+import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, keepSessionCookies, refusedByService } from './lib/supabase';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, refusesAccount } from './lib/auth/accountGuard';
+import { isEndedSession, isUnclear, refusesEnded, SESSION_ENDED_CODE, SESSION_ENDED_HEADER } from './lib/auth/sessionEnd';
 import { hasMfaFactor, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from './lib/auth/mfaGate';
 import { getSystemSettings } from './lib/settings';
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, resolveLocale, translator } from './i18n';
@@ -18,7 +19,7 @@ import { isStaticPath } from './lib/staticPaths';
 import { keepRemoving } from './lib/storage/removals';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
-import { withSecurityHeaders } from './lib/securityHeaders';
+import { neverStored, withSecurityHeaders } from './lib/securityHeaders';
 import { readUserPreferences, type UserPreferences } from './lib/preferences';
 import { loadReleaseNotes } from './lib/releases/store';
 import { readSeenReleases, unseenNotes } from './lib/releases/notes';
@@ -68,6 +69,8 @@ const guard = defineMiddleware(async (context, next) => {
 
   // The sign-in service refuses the session of a suspended account by itself
   let refusedAsBanned = false;
+  // Only a clear answer counts, never a broken connection or a busy server
+  let ended = false;
 
   try {
     const {
@@ -75,6 +78,9 @@ const guard = defineMiddleware(async (context, next) => {
       error,
     } = await supabase.auth.getUser();
     refusedAsBanned = error?.code === 'user_banned';
+    ended = isEndedSession(error, refusedByService(context));
+    // Unclear: the next request may work. Ended: every open page has to hear it, also after a request that names no account
+    if (ended || (error && isUnclear(error))) keepSessionCookies(context);
 
     if (!error && authUser) {
       let username = authUser.user_metadata?.username || authUser.user_metadata?.user_name;
@@ -135,11 +141,19 @@ const guard = defineMiddleware(async (context, next) => {
   }
 
   context.locals.user = user;
+  context.locals.sessionEnded = ended;
 
   // The account's language choice beats the browser's (plan 20261215_plan_system_preferences.md)
   context.locals.locale = resolveLocale(context, user?.preferences.language);
   context.locals.t = translator(context.locals.locale);
   syncLocaleCookie(context.cookies, user?.preferences.language);
+
+  // A page that still holds keys drops them; the account may have signed out this device from another one
+  if (refusesEnded(pathname, context.request.headers.get(ACCOUNT_HEADER), ended || user?.isBanned === true)) {
+    const refusal = json({ success: false, code: SESSION_ENDED_CODE, error: context.locals.t('api.unauthenticated') }, 401);
+    refusal.headers.set(SESSION_ENDED_HEADER, '1');
+    return refusal;
+  }
 
   // 1. Check if user is banned
   if (user?.isBanned || refusedAsBanned) {
@@ -159,10 +173,13 @@ const guard = defineMiddleware(async (context, next) => {
       );
     }
 
-    // Sign out user and redirect to login with banned message
+    // The login page signs out and drops the keys of this browser
+    if (pathname !== '/login') return context.redirect('/login?error=userBanned');
     await supabase.auth.signOut();
+    dropSessionCookies(context);
     context.locals.user = null;
-    return context.redirect('/login?error=userBanned');
+    context.locals.sessionEnded = true;
+    return next();
   }
 
   // A page opened for another account than the one signed in now must do nothing in its name
@@ -346,6 +363,10 @@ const guard = defineMiddleware(async (context, next) => {
 });
 
 /** Security headers on every answer, redirects and errors of the guard included (SEC-11) */
-const headers = defineMiddleware(async (_context, next) => withSecurityHeaders(await next(), import.meta.env.DEV));
+const headers = defineMiddleware(async (context, next) => {
+  const response = withSecurityHeaders(await next(), import.meta.env.DEV);
+  // It tells the browser to forget a sign-in, which is wrong once there is a new one
+  return context.locals.sessionEnded ? neverStored(response) : response;
+});
 
 export const onRequest = sequence(headers, guard);

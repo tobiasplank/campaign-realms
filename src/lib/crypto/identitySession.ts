@@ -17,7 +17,9 @@
 import { decryptJson, encryptJson } from './aes';
 import { parseHybridPrivateKeys } from './vaultWire';
 import { int, num, obj, parseWire, str } from '../api/wire';
+import { endMenuUse } from '../campaign/menuUseStore';
 import { announceAccountChange } from './accountChange';
+import { announceSessionEnd, pageAccount as shownAccount } from './sessionEnd';
 import { cryptoMemoryStore } from './memoryStore';
 import { notifyIdentityUnlocked } from '../realtime/events';
 import type { AesEncryptedPayload, HybridPrivateKeys, HybridPublicKeys } from './types';
@@ -47,7 +49,7 @@ export function isSessionUsable(stored: Pick<StoredIdentity, 'unlockedAt' | 'las
   return now - stored.unlockedAt < SESSION_MAX_AGE_MS && now - stored.lastActiveAt < SESSION_IDLE_MS && stored.unlockedAt <= now;
 }
 
-type ChannelMessage = { type: 'locked' } | { type: 'unlocked'; userId: string };
+type ChannelMessage = { type: 'locked' } | { type: 'ended' } | { type: 'unlocked'; userId: string };
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -126,6 +128,11 @@ function ensureChannel(): BroadcastChannel | null {
     if (message?.type === 'unlocked' && pageAccount !== null && message.userId !== pageAccount) {
       // All tabs share one sign-in, which is the other account's now
       announceAccountChange(true);
+      return;
+    }
+    if (message?.type === 'ended') {
+      // They share the sign-in too; a reload could be held back by typed text. Pages seen signed out stay
+      if (shownAccount() !== null || cryptoMemoryStore.isUnlocked()) announceSessionEnd();
       return;
     }
     if (message?.type === 'locked' && cryptoMemoryStore.isUnlocked()) {
@@ -239,4 +246,11 @@ export async function clearIdentitySession(everywhere = true): Promise<void> {
     // nothing stored
   }
   if (everywhere) broadcast({ type: 'locked' });
+}
+
+/** Forgets the stored identity and menu counts because the sign-in has ended; every other tab of this browser leaves for the login as well (sessionEnd.ts) */
+export async function endIdentitySession(): Promise<void> {
+  endMenuUse();
+  await clearIdentitySession(false);
+  broadcast({ type: 'ended' });
 }

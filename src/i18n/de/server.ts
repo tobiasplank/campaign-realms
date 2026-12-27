@@ -48,6 +48,7 @@ export const texts: typeof english = {
     accountTitle: "In diesem Browser ist jetzt ein anderes Konto angemeldet.",
     accountRead: "Lade die Seite neu, um mit diesem Konto weiterzumachen.",
     accountReloaded: "In diesem Browser ist jetzt ein anderes Konto angemeldet. Die Seite wurde deshalb neu geladen.",
+    signedOut: "Dieses Gerät wurde abgemeldet. Melde dich erneut an, um weiterzumachen.",
     copy: "Text kopieren",
     copied: "Text kopiert.",
     copyFailed: "Der Text konnte nicht kopiert werden. Markiere ihn auf der Seite und kopiere ihn von Hand.",

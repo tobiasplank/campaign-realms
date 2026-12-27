@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "Go to the login at once when the sign-in of an open page has ended"
+}
