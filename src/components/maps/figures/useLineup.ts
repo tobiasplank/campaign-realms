@@ -65,9 +65,10 @@ export function useLineup(lang: Locale, { campaignId, keys, identity }: MapAcces
     if (!fight || !lineup || sizes?.of !== asked) return null;
     const next = nextToPlace(fight, lineup, ({ pid }) => sizes.by.get(pid) ?? 'medium');
     if (!next) return null;
-    const names = lineup.party.map(({ characterId, name }) => (characterId && faces.characters?.get(characterId)?.name) || name);
+    const missing = next.side === 'foes' ? lineup.foes : lineup.party;
+    const names = missing.map(({ characterId, name }) => (characterId && faces.characters?.get(characterId)?.name) || name);
     const say = next.side === 'foes' ? t.placeFoes : formatMessage(names.length === 1 ? t.placeOne : t.placeParty, { names: new Intl.ListFormat(lang).format(names) });
-    return { who: next.who.map(({ of }) => of), each: next.who, name: '', hidden: false, say };
+    return { who: next.who.map(({ of }) => of), each: next.who, name: names.length === 1 ? names[0] : '', hidden: false, say };
   }, [fight, lineup, sizes, asked, faces.characters, lang, t]);
   return { placing, waiting: useDelayedFlag(fight !== null && placing === null && !over && !isDone) };
 }

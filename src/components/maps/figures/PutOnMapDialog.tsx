@@ -127,23 +127,25 @@ export default function PutOnMapDialog({ lang, campaignId, publicId, userId, ide
         <p className="text-sm text-fg-secondary">{t.noMaps}</p>
       ) : (
         <div className="space-y-5">
-          <fieldset className="space-y-2">
+          <fieldset className="min-w-0">
             <legend className="mb-2 text-sm font-semibold text-fg-secondary">{t.map}</legend>
-            {choices.map((map) => (
-              <label key={map.open.id} className="realm-map-choice" data-disabled={map.figures ? undefined : ''}>
-                <input type="radio" name="fight-map" className="sr-only" checked={chosen?.open.id === map.open.id} disabled={!map.figures} onChange={() => setPicked(map.open.id)} />
-                <MapPreview scene={map.scene} rim={2} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-fg">{map.title}</span>
-                  <span className="block text-xs text-fg-secondary">{lineOf(map)}</span>
-                </span>
-                {chosen?.open.id === map.open.id && <Icon name="check" className="shrink-0 text-accent" />}
-              </label>
-            ))}
+            <div className="realm-map-choices">
+              {choices.map((map) => (
+                <label key={map.open.id} className="realm-map-choice" data-disabled={map.figures ? undefined : ''}>
+                  <input type="radio" name="fight-map" className="sr-only" checked={chosen?.open.id === map.open.id} disabled={!map.figures} onChange={() => setPicked(map.open.id)} />
+                  <MapPreview scene={map.scene} rim={2} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-fg">{map.title}</span>
+                    <span className="block text-xs text-fg-secondary">{lineOf(map)}</span>
+                  </span>
+                  {chosen?.open.id === map.open.id && <Icon name="check" className="shrink-0 text-accent" />}
+                </label>
+              ))}
+            </div>
           </fieldset>
           {chosen && (
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-fg-secondary">{t.who}</h3>
+              <p className="text-sm font-semibold text-fg-secondary">{t.who}</p>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {joining.length > 0 && (
                   <ul className="realm-fight-faces">

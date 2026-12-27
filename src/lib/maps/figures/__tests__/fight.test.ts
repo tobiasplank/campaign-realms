@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { concealOpponents, playerView } from '../../../encounters/conceal';
 import type { DmEvent, EncounterEvent, JoinedCombatant, PublicEvent, StatsEntry } from '../../../encounters/events';
+import { DEFAULT_PURSUIT_RULES, roundRules } from '../../../encounters/pursuitRules';
+import { trackDecided } from '../../../encounters/pursuitState';
 import { deriveState } from '../../../encounters/state';
 import { fighterOf, fightOnMap, type FightsOnMap } from '../fight';
 import { boardTokens, copyTokens } from '../token';
@@ -77,6 +79,33 @@ describe('a fight on a map', () => {
     const page = playerView(deriveState(one.filter(({ scope }) => scope === 'all'), authority), unknown);
     expect(shown(one).order.map(({ pid, name, health }) => [pid, name, health])).toEqual(page.combatants.map(({ pid, name, health, kind }) => [pid, name, kind === 'pc' ? null : health]));
     expect(shown(one).fighters.get('graf')).toMatchObject({ name: 'Unbekannt', ring: { parts: 3 }, conditions: ['prone'], masked: false });
+  });
+
+  it('offers no end of a turn where the page of the fight offers none in a pursuit', () => {
+    const runner = (pid: string, at: number) => ({ pid, at, speed: 30, breath: 2 });
+    const running = [...events().filter(({ event }) => event.t !== 'turn'), ev({ t: 'pursuit', id: 'h1', quarry: ['g1'], pursuers: ['bram', 'mira'], runners: [runner('g1', 60), runner('bram', 0), runner('mira', 10)], rules: roundRules(DEFAULT_PURSUIT_RULES) }), ev({ t: 'turn', pid: 'bram', round: 1 })];
+    expect([DM, PLAYER].map((userId) => seenBy(userId, running).mayEnd)).toEqual([true, true]);
+    // The closing step: nobody acts, a DM role says who may get away
+    const closing = [...running, ev({ t: 'turn', pid: 'mira', round: 1 }), ev({ t: 'roundend', round: 1, die: 5 })];
+    expect(deriveState(closing, authority).track?.closing).toBeTruthy();
+    for (const userId of [DM, OTHER]) {
+      expect(seenBy(userId, closing)).toMatchObject({ course: 'closing', round: 1, current: null, mayEnd: false });
+      expect(seenBy(userId, closing).order.every(({ turn }) => turn === null)).toBe(true);
+    }
+    const decided = [...running, ev({ t: 'health', pid: 'g1', state: 'defeated' })];
+    expect(trackDecided(deriveState(decided, authority))).not.toBeNull();
+    expect([DM, PLAYER].map((userId) => seenBy(userId, decided).mayEnd)).toEqual([false, false]);
+  });
+
+  it('shows values a DM role revealed to everyone', () => {
+    const list = [...events(), ev({ t: 'reveal', pid: 'g1', ac: 15, hp: 7, hpMax: 10 })];
+    expect(seenBy(PLAYER, list).fighters.get('g1')?.ring).toEqual({ hp: 7, hpMax: 10, temp: 0 });
+    expect(seenBy(PLAYER, [...list, ev({ t: 'hide', pid: 'g1' })]).fighters.get('g1')?.ring).toEqual({ parts: 4 });
+  });
+
+  it('calls a hidden one unknown for a DM role without the DM key too', () => {
+    const list = events().filter(({ scope }) => scope === 'all');
+    expect(fightOnMap('fight', deriveState(list, authority), { userId: DM, authority, whole: true, unknown }).fighters.get('graf')).toMatchObject({ name: 'Unbekannt', masked: true });
   });
 
   it('says nothing about the course to whoever can read the fight only in part, as its page does', () => {

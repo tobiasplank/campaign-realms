@@ -800,6 +800,18 @@
   border-radius: 50%;
 }
 
+/* Many maps scroll in here, so that who joins stays in sight below */
+.realm-map-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  max-height: 17.5rem;
+  /* Room for the outline of the focus */
+  margin: -0.3125rem;
+  padding: 0.3125rem;
+  overflow-y: auto;
+}
+
 .realm-map-choice {
   display: flex;
   align-items: center;
@@ -869,6 +881,11 @@
   display: flex;
   flex-shrink: 0;
   gap: 0.5rem;
+}
+
+/* The bar says the same and leads to the same page */
+body:has(.realm-fight-bar) .realm-fight-pill {
+  display: none;
 }
 
 .realm-map:has(.realm-fight-bar) :is(.realm-map__placing, .realm-map__measure) {

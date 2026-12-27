@@ -7,6 +7,7 @@
  * else, not merely not drawn. Pure.
  */
 import { playerView } from '../../encounters/conceal';
+import { trackDecided } from '../../encounters/pursuitState';
 import { isDown, isUnknown, nextTurn, type Authority, type Combatant, type EncounterState } from '../../encounters/state';
 import type { CombatantImage, CombatantKind, HealthState } from '../../encounters/events';
 import type { Camp } from '../../encounters/prepared';
@@ -57,18 +58,18 @@ export interface FightOnMap {
   /** Still running, so that turns and buttons mean something */
   running: boolean;
   /**
-   * What the page of the fight heads it with: turns of a fight, a pursuit
-   * without them, or "in progress" for whoever can't read all of it. Only the
-   * first has turns here; of a fight read in part nothing is said that may be
+   * What the page of the fight heads it with: turns, a pursuit without them,
+   * the closing step of a round on the track, in which nobody acts, or "in
+   * progress" for whoever can't read all of it. Only the first has turns here; of a fight read in part nothing is said that may be
    * outdated.
    */
-  course: 'turns' | 'pursuit' | 'partly';
+  course: 'turns' | 'pursuit' | 'closing' | 'partly';
   /** In the order of the fight, without those who got away */
   order: readonly Fighter[];
   fighters: ReadonlyMap<string, Fighter>;
   /** Whoever has the turn; null before the first one */
   current: Fighter | null;
-  /** The reader may end the turn, as on the page of the fight */
+  /** The reader may end the turn, as on the page of the fight: not once a pursuit is decided, a DM role then says who got away */
   mayEnd: boolean;
 }
 
@@ -83,6 +84,8 @@ export interface FightReader {
 
 function ringOf(item: Combatant, isDm: boolean): FighterRing | null {
   if (item.kind === 'pc') return item.pc ? { hp: item.pc.hp, hpMax: item.pc.hpMax, temp: item.pc.temp } : null;
+  // Revealed values are for everyone; DM roles have the ones they track
+  if (!isDm && item.revealed) return { hp: item.revealed.hp, hpMax: item.revealed.hpMax, temp: 0 };
   return isDm && item.hp ? { hp: item.hp.hp, hpMax: item.hp.hpMax, temp: item.hp.temp } : { parts: PARTS[item.health] };
 }
 
@@ -90,7 +93,9 @@ function ringOf(item: Combatant, isDm: boolean): FighterRing | null {
 export function fightOnMap(encounter: string, state: EncounterState, { userId, authority, whole, unknown }: FightReader): FightOnMap {
   const isDm = authority.dmIds.has(userId);
   const view = isDm ? state : playerView(state, unknown);
-  const course = !whole ? 'partly' : !view.ended && view.pursuit ? 'pursuit' : 'turns';
+  // Without the DM key a DM role doesn't know the hidden ones either
+  const nameless = isDm && state.combatants.some(({ hidden, name }) => hidden && !name) ? new Map(playerView(state, unknown).combatants.map(({ pid, name }) => [pid, name])) : null;
+  const course = !whole ? 'partly' : !view.ended && view.pursuit ? 'pursuit' : !view.ended && view.track?.closing ? 'closing' : 'turns';
   const turn = view.ended || course !== 'turns' ? null : view.turn;
   const next = turn === null ? null : (nextTurn(state)?.pid ?? null);
   const fighters = new Map<string, Fighter>();
@@ -100,7 +105,7 @@ export function fightOnMap(encounter: string, state: EncounterState, { userId, a
     const image = !isDm && item.hidden && item.image && !('art' in item.image) ? null : item.image;
     fighters.set(item.pid, {
       pid: item.pid,
-      name: item.name,
+      name: item.name || (nameless?.get(item.pid) ?? ''),
       kind: item.kind,
       characterId: item.characterId ?? null,
       image: pc ? null : image,
@@ -122,7 +127,7 @@ export function fightOnMap(encounter: string, state: EncounterState, { userId, a
   }
   const order = [...fighters.values()].filter(({ away }) => !away);
   const current = turn === null ? null : (fighters.get(turn) ?? null);
-  return { encounter, round: course === 'turns' ? view.round : 0, running: !view.ended, course, order, fighters, current, mayEnd: current !== null && (isDm || current.own) };
+  return { encounter, round: course === 'turns' || course === 'closing' ? view.round : 0, running: !view.ended, course, order, fighters, current, mayEnd: current !== null && (isDm || current.own) && trackDecided(state) === null };
 }
 
 /** The fights the figures of a map belong to */
