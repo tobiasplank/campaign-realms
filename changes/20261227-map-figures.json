@@ -2,9 +2,11 @@
   "parts": {
     "maps": "major",
     "content": "minor",
-    "realtime": "minor"
+    "realtime": "minor",
+    "encryption": "none"
   },
   "summary": "Place characters, NPCs and markers as figures on maps and move them live for everyone who may see them",
+  "reason": "Encryption itself stays as it is, its background work only keeps the figures of each group up to date too",
   "note": "20261227-map-figures",
   "minClient": true,
   "rollback": false,
