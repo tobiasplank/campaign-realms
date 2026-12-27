@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { concealOpponents } from '../../../encounters/conceal';
 import type { DmEvent, EncounterEvent, JoinedCombatant, PublicEvent, StatsEntry } from '../../../encounters/events';
 import { deriveState } from '../../../encounters/state';
-import { fighterOf, fightOnMap } from '../fight';
+import { fighterOf, fightOnMap, type FightsOnMap } from '../fight';
+import { boardTokens, copyTokens } from '../token';
 
 const [DM, PLAYER, OTHER] = ['dm-user', 'player-user', 'other-user'];
 const BRAM = '01a24f67-bae7-77a8-bb61-c224b3b185b8';
@@ -85,5 +86,20 @@ describe('a fight on a map', () => {
     expect(fighterOf(fight, MIRA)).toBeNull();
     // Opponents keep their names where they lie
     expect(fight.fighters.get('g1')?.name).toBe('Goblin 1');
+  });
+
+  it('gives figures what their fight says, characters only while it runs', () => {
+    const cards = { characters: new Map([[MIRA, { id: MIRA, name: 'Mira', own: false }]]), npcs: null };
+    const [mira, graf, lost] = [{ kind: 'character', id: MIRA }, { kind: 'fighter', encounter: 'fight', pid: 'graf' }, { kind: 'fighter', encounter: 'deleted', pid: 'graf' }] as const;
+    const at = { size: 'medium', x: 0, y: 0 } as const;
+    const fights = (userId: string, runs = true): FightsOnMap => {
+      const fight = seenBy(userId);
+      return { running: runs ? fight : null, known: new Map([['fight', fight]]) };
+    };
+    const board = boardTokens([mira, graf, lost].map((of, index) => ({ id: `${index}`, spot: 's', of, ...at })), () => true, cards, fights(DM));
+    expect(board.map(({ kind, name, fighter }) => [kind, name, fighter?.pid ?? null, fighter?.masked ?? null])).toEqual([['character', 'Mira', 'mira', false], ['fighter', SECRET, 'graf', true], ['fighter', '', null, null]]);
+    const copy = (runs: boolean) => copyTokens([mira, graf].map((of) => ({ of, ...at })), { x: 0, y: 0 }, () => true, cards, fights(OTHER, runs)).map(({ name, fighter, movable }) => [name, fighter?.pid ?? null, fighter?.masked ?? null, movable]);
+    expect(copy(true)).toEqual([['Mira', 'mira', false, false], ['Unbekannt', 'graf', false, false]]);
+    expect(copy(false)).toEqual([['Mira', null, null, false], ['Unbekannt', 'graf', false, false]]);
   });
 });

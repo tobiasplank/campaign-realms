@@ -135,6 +135,9 @@ export const ICON_MANIFEST = {
   'arrow-down': 'lucide:arrow-down',
   'level-up': 'lucide:circle-arrow-up',
   skull: 'lucide:skull',
+  // A figure whose fighter players don't know yet
+  mask: 'lucide:venetian-mask',
+  prone: 'realm:prone',
   package: 'lucide:package',
   settings: 'lucide:settings',
   bell: 'lucide:bell',
@@ -244,6 +247,6 @@ export const ICON_MANIFEST = {
  * leaves its list (src/lib/icons/__tests__/registry.test.ts).
  */
 /** Only on the maps page (src/components/maps/) */
-export const MAP_ICONS = ['bring-to-front', 'brush', 'door', 'eraser', 'grid-lines', 'lasso', 'pointer', 'redo', 'room', 'route', 'ruler', 'send-to-back', 'wall', 'waves'];
+export const MAP_ICONS = ['bring-to-front', 'brush', 'door', 'eraser', 'grid-lines', 'lasso', 'mask', 'pointer', 'prone', 'redo', 'room', 'route', 'ruler', 'send-to-back', 'wall', 'waves'];
 /** Only in what the server renders (.astro), never in an island */
 export const SERVER_ICONS = ['emblem-map', 'emblem-shield', 'layout-dashboard', 'log-in', 'mail-check', 'palette', 'provider-github', 'provider-google'];

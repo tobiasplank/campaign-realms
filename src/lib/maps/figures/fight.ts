@@ -27,13 +27,16 @@ export interface Fighter {
   characterId: string | null;
   image: CombatantImage | null;
   camp: Camp;
-  /** Players don't know who it is; for DM roles a reminder of that */
+  /** Players don't know who it is */
   hidden: boolean;
+  /** The reader does, and is told that players don't */
+  masked: boolean;
   /** Null while the owner of a character hasn't reported its hit points yet */
   ring: FighterRing | null;
   /** The word for opponents; null for player characters, who have hit points */
   health: HealthState | null;
   dying: boolean;
+  dead: boolean;
   /** Defeated, dead or dying: grey */
   down: boolean;
   /** Got away, no longer in the fight */
@@ -90,9 +93,11 @@ export function fightOnMap(encounter: string, state: EncounterState, { userId, a
       image: pc ? null : image,
       camp: item.camp,
       hidden: item.hidden,
+      masked: isDm && item.hidden,
       ring: ringOf(item, isDm),
       health: pc ? null : item.health,
       dying: item.pc?.dying === true,
+      dead: item.pc?.dead === true,
       down: isDown(item),
       away: item.away,
       conditions: activeConditions(item.conditions, 0, pc && item.pc?.dying === true).map(({ condition }) => condition),
@@ -105,6 +110,15 @@ export function fightOnMap(encounter: string, state: EncounterState, { userId, a
   const current = view.ended || view.turn === null ? null : (fighters.get(view.turn) ?? null);
   return { encounter, round: view.round, running: !view.ended, order, fighters, current, mayEnd: current !== null && (isDm || current.own) };
 }
+
+/** The fights the figures of a map belong to */
+export interface FightsOnMap {
+  /** The one that runs now, when somebody on this map takes part in it */
+  running: FightOnMap | null;
+  /** By encounter, also those that have ended or are paused */
+  known: ReadonlyMap<string, FightOnMap>;
+}
+export const NO_FIGHTS: FightsOnMap = { running: null, known: new Map() };
 
 /** The fighter a character's figure stands for, while a fight runs with it */
 export const fighterOf = ({ running, fighters }: FightOnMap, characterId: string): Fighter | null => (running ? [...fighters.values()].find((fighter) => fighter.characterId === characterId) : undefined) ?? null;

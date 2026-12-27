@@ -335,6 +335,8 @@
     --realm-figure-npc: #8fb4d9;
     --realm-figure-marker: #d8cf96;
     --realm-figure-unknown: #a9adb3;
+    --realm-figure-foe: #e0675a;
+    --realm-figure-turn: #f2cf73;
 
     /* Coins (currency.ts tones): metal colors of the built-in coin icons.
        Gold follows the theme's gold; the others are metals and stay

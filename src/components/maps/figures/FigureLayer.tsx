@@ -13,6 +13,8 @@ import { figureWidth, landing } from '../../../lib/maps/figures/spots';
 import { calledIn, type Token } from '../../../lib/maps/figures/token';
 import { cellHeight, type Point } from '../../../lib/maps/grid';
 import type { MapGridSettings } from '../../../lib/maps/map';
+import { mapIcon } from '../../../lib/icons/maps';
+import type { FighterRing } from '../../../lib/maps/figures/fight';
 import { cellsAlong, type CellScale } from '../../../lib/maps/measure';
 import type { MapSize } from '../../../lib/maps/tiles';
 import { formatMessage } from '../../../lib/ui/format';
@@ -20,6 +22,7 @@ import { measured } from '../MeasureBar';
 import type { MapControls } from '../useCamera';
 import type { Face } from './useFaces';
 import FigureFace from './FigureFace';
+import { healthText, stateTexts, turnText } from './fighterTexts';
 
 export type FigureToken = Token<Face>;
 
@@ -174,7 +177,7 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
       )}
       {ordered.map((token) => {
         const at = under.get(token.key) ?? drawn.get(token) ?? token;
-        return <FigureButton key={token.key} token={token} x={at.x} y={at.y} width={widthOf(token)} going={under.has(token.key)} open={open === token.key} chosen={chosen.has(token.key)} choosing={choosing} still={!onOpen} name={calledIn(t, token)} note={token.kept ? t.kept : token.unseen ? t.inFog : ''} />;
+        return <FigureButton key={token.key} lang={lang} token={token} x={at.x} y={at.y} width={widthOf(token)} going={under.has(token.key)} open={open === token.key} chosen={chosen.has(token.key)} choosing={choosing} still={!onOpen} name={calledIn(t, token)} note={token.kept ? t.kept : token.unseen ? t.inFog : ''} />;
       })}
       {going && lead && length && (
         <span className="realm-figure-length" style={place(going.to, widthOf(lead))}>
@@ -192,6 +195,7 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
 });
 
 interface FigureButtonProps {
+  lang: Locale;
   token: FigureToken;
   x: number;
   y: number;
@@ -206,7 +210,27 @@ interface FigureButtonProps {
   note: string;
 }
 
-const FigureButton = memo(function FigureButton({ token, x, y, width, going, open, chosen, choosing, still, name, note }: FigureButtonProps) {
+/** Length of the ring in its own units; four parts leave gaps between them */
+const ROUND = 100;
+const GAP = 3;
+
+/** Hit points around the picture: what is left, from the top to the right */
+function Ring({ ring }: { ring: FighterRing }) {
+  const left = 'parts' in ring ? 0 : (Math.max(0, Math.min(ring.hp, ring.hpMax)) / Math.max(1, ring.hpMax)) * ROUND;
+  return (
+    <svg className="realm-figure-ring" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="47" pathLength={ROUND} className="realm-figure-ring__lost" />
+      {'parts' in ring
+        ? Array.from({ length: ring.parts }, (_, part) => <circle key={part} cx="50" cy="50" r="47" pathLength={ROUND} strokeDasharray={`${ROUND / 4 - GAP} ${ROUND}`} strokeDashoffset={-(part * ROUND) / 4 - GAP / 2} />)
+        : left > 0 && <circle cx="50" cy="50" r="47" pathLength={ROUND} strokeDasharray={`${left} ${ROUND}`} />}
+    </svg>
+  );
+}
+
+const FigureButton = memo(function FigureButton({ lang, token, x, y, width, going, open, chosen, choosing, still, name, note }: FigureButtonProps) {
+  const { fighter } = token;
+  const masked = getTranslations(lang).mapFigures.fight.hidden;
+  const says = [note, ...(fighter ? [fighter.masked ? masked : null, turnText(lang, fighter), healthText(lang, fighter), ...stateTexts(lang, fighter)] : [])].filter(Boolean);
   return (
     <button
       type="button"
@@ -217,6 +241,9 @@ const FigureButton = memo(function FigureButton({ token, x, y, width, going, ope
       data-nameless={(token.name === '' && token.kind !== 'unknown') || undefined}
       data-own={token.own || undefined}
       data-pale={note !== '' || undefined}
+      data-camp={fighter?.camp}
+      data-turn={fighter?.turn === 'now' || undefined}
+      data-down={fighter?.down || undefined}
       data-going={going || undefined}
       data-chosen={chosen || undefined}
       // Where a drag belongs to the figure and not to the map: always with the mouse, with a finger after a tap
@@ -226,12 +253,14 @@ const FigureButton = memo(function FigureButton({ token, x, y, width, going, ope
       aria-pressed={choosing ? chosen : undefined}
       aria-describedby={token.movable ? 'realm-figure-keys' : undefined}
     >
-      <FigureFace kind={token.kind} face={token.card} />
+      <FigureFace kind={token.kind} face={token.card} image={fighter?.image} hidden={fighter?.hidden && !fighter.image} />
+      {fighter?.ring && <Ring ring={fighter.ring} />}
       <span className="realm-figure__name">
         {name}
-        {note && <span className="sr-only">. {note}</span>}
+        {says.length > 0 && <span className="sr-only">. {says.join('. ')}</span>}
       </span>
-      {token.kept && <Icon name="eye-off" className="realm-figure__kept" />}
+      {token.kept ? <Icon name="eye-off" className="realm-figure__kept" /> : fighter?.masked && <Icon name={mapIcon('mask')} className="realm-figure__kept" />}
+      {!chosen && fighter && !fighter.down && fighter.conditions.length > 0 && <Icon name={fighter.conditions.includes('prone') ? mapIcon('prone') : 'shield-alert'} className="realm-figure__state" />}
       {chosen && <Icon name="check" className="realm-figure__chosen" />}
     </button>
   );

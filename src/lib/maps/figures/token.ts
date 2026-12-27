@@ -5,10 +5,11 @@
  */
 import type { Size } from '../../srd/vocabulary';
 import type { Point } from '../grid';
-import type { Figure, SeenFigure } from './figure';
+import { fighterOf, NO_FIGHTS, type Fighter, type FightsOnMap } from './fight';
+import type { Figure, FigureOf, SeenFigure, SeenOf } from './figure';
 import { seenKey } from './seen';
 
-export type TokenKind = 'character' | 'npc' | 'marker' | 'unknown';
+export type TokenKind = 'character' | 'npc' | 'marker' | 'fighter' | 'unknown';
 
 /** What a token takes from a card */
 export interface TokenCard {
@@ -27,6 +28,8 @@ export interface Token<C extends TokenCard = TokenCard> extends Point {
   /** Empty while its card isn't there or for somebody unknown */
   name: string;
   card: C | null;
+  /** What the fight says of it: a fighter always, a character while its fight runs */
+  fighter: Fighter | null;
   size: Size;
   own: boolean;
   /** The reader may move it */
@@ -45,26 +48,30 @@ interface Cards<C> {
 
 const cardOf = <C extends TokenCard>(kind: TokenKind, id: string, cards: Cards<C>): C | null => (kind === 'character' ? cards.characters?.get(id) : kind === 'npc' ? cards.npcs?.get(id) : null) ?? null;
 
-export function boardTokens<C extends TokenCard>(figures: readonly Figure[], seen: (figure: Figure) => boolean, cards: Cards<C>): Token<C>[] {
+const inFight = (of: FigureOf | SeenOf, { running, known }: FightsOnMap): Fighter | null =>
+  of.kind === 'fighter' ? (known.get(of.encounter)?.fighters.get(of.pid) ?? null) : of.kind === 'character' && running ? fighterOf(running, of.id) : null;
+
+export function boardTokens<C extends TokenCard>(figures: readonly Figure[], seen: (figure: Figure) => boolean, cards: Cards<C>, fights: FightsOnMap = NO_FIGHTS): Token<C>[] {
   return figures.map((figure) => {
     const { id, of, x, y, size, kept } = figure;
-    // Figures of fights come with a later version (plan, step 4)
-    const kind = of.kind === 'character' || of.kind === 'npc' || of.kind === 'marker' ? of.kind : 'unknown';
+    const kind = of.kind === 'planned' ? 'fighter' : of.kind;
+    const fighter = inFight(of, fights);
     const card = of.kind === 'character' || of.kind === 'npc' ? cardOf(of.kind, of.id, cards) : null;
-    return { key: id, kind, name: of.kind === 'marker' || of.kind === 'planned' ? of.name : (card?.name ?? ''), card, size, x, y, own: card?.own ?? false, movable: true, kept: kept === true, unseen: !seen(figure) };
+    return { key: id, kind, name: of.kind === 'marker' || of.kind === 'planned' ? of.name : (card?.name ?? fighter?.name ?? ''), card, fighter, size, x, y, own: card?.own ?? false, movable: true, kept: kept === true, unseen: !seen(figure) };
   });
 }
 
 /** `start`: where the picture begins in the way copies count (`MapScene.start`) */
-export function copyTokens<C extends TokenCard>(figures: readonly SeenFigure[], start: Point, movable: (character: string) => boolean, cards: Cards<C>): Token<C>[] {
+export function copyTokens<C extends TokenCard>(figures: readonly SeenFigure[], start: Point, movable: (character: string) => boolean, cards: Cards<C>, fights: FightsOnMap = NO_FIGHTS): Token<C>[] {
   // A copy names an NPC and nothing else. Its picture shows when exactly one NPC the reader knows is called that.
   const byName = new Map<string, C | null>();
   for (const card of cards.npcs?.values() ?? []) byName.set(card.name, byName.has(card.name) ? null : card);
   return figures.map((figure) => {
     const { of, size } = figure;
     const card = of.kind === 'character' ? cardOf('character', of.id, cards) : of.kind === 'named' ? (byName.get(of.name) ?? null) : null;
-    const kind = of.kind === 'character' ? 'character' : of.kind === 'named' ? (card ? 'npc' : 'marker') : 'unknown';
+    const fighter = inFight(of, fights);
+    const kind = of.kind === 'character' || of.kind === 'fighter' ? of.kind : of.kind === 'named' ? (card ? 'npc' : 'marker') : 'unknown';
     const own = of.kind === 'character' && (card?.own ?? false);
-    return { key: seenKey(figure), kind, name: of.kind === 'named' ? of.name : (card?.name ?? ''), card, size, x: figure.x - start.x, y: figure.y - start.y, own, movable: own && of.kind === 'character' && movable(of.id), kept: false, unseen: false };
+    return { key: seenKey(figure), kind, name: of.kind === 'named' ? of.name : (card?.name ?? fighter?.name ?? ''), card, fighter, size, x: figure.x - start.x, y: figure.y - start.y, own, movable: own && of.kind === 'character' && movable(of.id), kept: false, unseen: false };
   });
 }

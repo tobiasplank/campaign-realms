@@ -15,6 +15,7 @@ export const texts: typeof english = {
       character: "Charakter",
       npc: "NPC",
       marker: "Marker",
+      fighter: "Kampfteilnehmer",
       unknown: "Unbekannte Figur",
     },
     panel: {
@@ -63,6 +64,20 @@ export const texts: typeof english = {
       drop: "Von der Karte nehmen",
       sheet: "Bogen öffnen",
       npc: "NPC öffnen",
+    },
+    fight: {
+      camps: { foe: "Gegner", friend: "Verbündet", neutral: "Neutral" },
+      now: "Ist am Zug",
+      next: "Als Nächstes am Zug",
+      hidden: "Im Kampf verborgen, Spieler lesen „Unbekannt“",
+      away: "Entkommen",
+      state: "Zustand",
+      hitPoints: "Trefferpunkte",
+      hpValue: "{hp} von {hpMax}",
+      hpTemp: "+{temp} temporär",
+      dying: "Liegt im Sterben",
+      dead: "Tot",
+      concentrating: "Konzentriert sich",
     },
     sizes: {
       tiny: "Winzig (halbes Feld)",

@@ -109,7 +109,7 @@ describe('figures on the page', () => {
   });
 
   it('calls only an NPC players don\'t know yet unknown, not one whose name is missing', () => {
-    const texts = { unknown: 'Unknown', who: { character: 'Character', npc: 'NPC', marker: 'Marker', unknown: 'Unknown figure' } };
+    const texts = { unknown: 'Unknown', who: { character: 'Character', npc: 'NPC', marker: 'Marker', fighter: 'Combatant', unknown: 'Unknown figure' } };
     const whose = { ...cards, npcs: null };
     const names = (from: Parameters<typeof boardTokens>[2]) => boardTokens([figure('1', 0, { of: { kind: 'character', id: 'm' } }), figure('2', 0, { of: { kind: 'npc', id: 'n' } })], () => true, from).map((token) => calledIn(texts, token));
     expect(names({ characters: null, npcs: null })).toEqual(['Character', 'NPC']);

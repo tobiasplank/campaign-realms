@@ -481,6 +481,19 @@
   --ring: var(--realm-figure-marker);
 }
 
+/* In a fight: what is left of the hit points lies around the picture, in the color of its camp */
+.realm-figure[data-camp='friend'] {
+  --ring: var(--realm-figure-character);
+}
+
+.realm-figure[data-camp='foe'] {
+  --ring: var(--realm-figure-foe);
+}
+
+.realm-figure[data-camp='neutral'] {
+  --ring: var(--realm-figure-unknown);
+}
+
 .realm-figure[data-own] {
   --ring: var(--realm-map-name-active);
 }
@@ -533,6 +546,88 @@
   outline: max(2px, 5cqw) dashed var(--ring);
 }
 
+.realm-figure-ring {
+  position: absolute;
+  /* Its line lies where the plain ring of the picture does */
+  inset: -1.5%;
+  overflow: visible;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 6;
+  pointer-events: none;
+}
+
+.realm-figure-ring__lost {
+  stroke: var(--realm-figure-ground);
+}
+
+.realm-figure:has(> .realm-figure-ring) > .realm-figure-face {
+  outline: 0;
+  box-shadow: 0 0 0 calc(max(2px, 5cqw) + 1.5px) var(--realm-map-name-rim);
+}
+
+.realm-figure[data-pale] > .realm-figure-ring {
+  opacity: 0.6;
+}
+
+/* Glows as whoever has the turn does on the page of the fight */
+.realm-figure[data-turn] {
+  z-index: 1;
+}
+
+.realm-figure[data-turn] > .realm-figure-ring,
+.realm-figure[data-turn]:not(:has(> .realm-figure-ring)) > .realm-figure-face {
+  border-radius: 50%;
+  box-shadow: 0 0 0 max(2px, 5cqw) var(--realm-figure-turn), 0 0 max(10px, 30cqw) max(3px, 9cqw) color-mix(in srgb, var(--realm-figure-turn) 70%, transparent);
+}
+
+.realm-figure[data-down] > .realm-figure-face {
+  filter: grayscale(1) brightness(0.7);
+  transform: rotate(90deg);
+}
+
+.realm-figure[data-down] > .realm-figure__name {
+  opacity: 0.8;
+}
+
+.realm-figure-health {
+  display: flex;
+  gap: 0.25rem;
+  height: 0.4375rem;
+}
+
+.realm-figure-health:not([data-parts]) {
+  overflow: hidden;
+  border-radius: 0.25rem;
+  background: var(--realm-border-default);
+}
+
+.realm-figure-health > span {
+  border-radius: 0.25rem;
+  background: var(--realm-text-muted);
+}
+
+.realm-figure-health[data-parts] > span {
+  flex: 1;
+}
+
+.realm-figure-health[data-camp='foe'] > span {
+  background: var(--realm-side-foe);
+}
+
+.realm-figure-health[data-camp='friend'] > span {
+  background: var(--realm-side-friend);
+}
+
+.realm-figure-health[data-camp='neutral'] > span {
+  background: var(--realm-text-muted);
+}
+
+.realm-figure-health > span[data-lost] {
+  background: var(--realm-border-default);
+}
+
 .realm-figure:is(:hover, :focus-visible, [aria-expanded='true'], [aria-pressed='true']) {
   z-index: 1;
 }
@@ -583,6 +678,7 @@
 }
 
 .realm-figure__kept,
+.realm-figure__state,
 .realm-figure__chosen {
   position: absolute;
   top: -18%;
@@ -594,6 +690,12 @@
   border-radius: 50%;
   background: var(--realm-figure-ground);
   color: var(--realm-map-name);
+}
+
+.realm-figure__state {
+  right: auto;
+  left: -18%;
+  color: var(--realm-figure-turn);
 }
 
 .realm-figure__chosen {
@@ -616,6 +718,8 @@
   }
 
   .realm-figure-face > *,
+  .realm-figure-ring,
+  .realm-figure__state,
   .realm-figure__kept {
     display: none;
   }

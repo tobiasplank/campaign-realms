@@ -13,6 +13,7 @@ export const texts = {
       character: "Character",
       npc: "NPC",
       marker: "Marker",
+      fighter: "Combatant",
       unknown: "Unknown figure",
     },
     panel: {
@@ -61,6 +62,20 @@ export const texts = {
       drop: "Take off the map",
       sheet: "Open sheet",
       npc: "Open NPC",
+    },
+    fight: {
+      camps: { foe: "Opponent", friend: "Ally", neutral: "Neutral" },
+      now: "Acting now",
+      next: "Acts next",
+      hidden: 'Hidden in the fight, players read "Unknown"',
+      away: "Got away",
+      state: "Health",
+      hitPoints: "Hit points",
+      hpValue: "{hp} of {hpMax}",
+      hpTemp: "+{temp} temporary",
+      dying: "Dying",
+      dead: "Dead",
+      concentrating: "Concentrating",
     },
     sizes: {
       tiny: "Tiny (half a cell)",

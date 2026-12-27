@@ -18,6 +18,7 @@ import { calledIn } from '../../../lib/maps/figures/token';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import type { MapAccess } from '../OpenMapPage';
+import type { Fighter } from '../../../lib/maps/figures/fight';
 import FigureFace from './FigureFace';
 import type { FigureToken } from './FigureLayer';
 import type { Face, Faces } from './useFaces';
@@ -68,7 +69,7 @@ export default function FigurePanel({ lang, access, isDm, faces, tokens, placing
           <ul>
             {others.map((token) => (
               <li key={token.key}>
-                <Row kind={token.kind} face={token.card} name={nameOf(token)} line={token.kept ? t.kept : token.unseen ? t.inFog : token.own ? t.who.own : t.who[token.kind]} icon={token.kept ? 'eye-off' : undefined} label={formatMessage(t.panel.show, { name: nameOf(token) })} onClick={() => onShow(token.key)} />
+                <Row kind={token.kind} face={token.card} fighter={token.fighter} name={nameOf(token)} line={token.kept ? t.kept : token.unseen ? t.inFog : token.own ? t.who.own : token.fighter && token.kind === 'fighter' ? t.fight.camps[token.fighter.camp] : t.who[token.kind]} icon={token.kept ? 'eye-off' : undefined} label={formatMessage(t.panel.show, { name: nameOf(token) })} onClick={() => onShow(token.key)} />
               </li>
             ))}
           </ul>
@@ -82,6 +83,7 @@ export default function FigurePanel({ lang, access, isDm, faces, tokens, placing
 interface RowProps {
   kind: FigureToken['kind'];
   face: Face | null;
+  fighter?: Fighter | null;
   name: string;
   line: string;
   icon?: IconName;
@@ -90,10 +92,10 @@ interface RowProps {
   onClick: () => void;
 }
 
-const Row = ({ kind, face, name, line, icon, label, pressed, onClick }: RowProps) => (
+const Row = ({ kind, face, fighter, name, line, icon, label, pressed, onClick }: RowProps) => (
   <button type="button" className="realm-figure-row" aria-pressed={pressed} title={label} onClick={onClick}>
     <span className="realm-figure-row__face">
-      <FigureFace kind={kind} face={face} />
+      <FigureFace kind={kind} face={face} image={fighter?.image} hidden={fighter?.hidden && !fighter.image} />
     </span>
     <span className="min-w-0 flex-1">
       <span className="block truncate text-sm font-semibold text-fg">{name}</span>

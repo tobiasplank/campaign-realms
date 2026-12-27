@@ -26,6 +26,7 @@ import type { Placing } from './FigurePanel';
 import { useBoard } from './useBoard';
 import { useCopies } from './useCopies';
 import { useFaces } from './useFaces';
+import { useFights } from './useFights';
 
 const NO_START: Point = { x: 0, y: 0 };
 
@@ -58,10 +59,12 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
   const board = useMemo(() => (hand ? { figures: hand.figures(), seen: hand.loaded().seen } : null), [hand, version]); // eslint-disable-line react-hooks/exhaustive-deps -- the hand stays the same object, `version` tells of changes
   const some = (board?.figures.length ?? 0) + copies.figures.length > 0;
   const faces = useFaces(access, userId, publicId, needed || some);
+  const standing = useMemo(() => (board?.figures ?? copies.figures).map(({ of }) => of), [board, copies.figures]);
+  const fights = useFights(lang, access, userId, standing);
   const start = scene.start ?? NO_START;
   const { figures: seen, canMove } = copies;
   useEffect(() => onSpots?.(seen.filter(({ of }) => of.kind === 'character').map(({ x, y }) => ({ x, y }))), [seen, onSpots]);
-  const tokens = useMemo((): FigureToken[] => (board ? boardTokens(board.figures, board.seen, faces) : copyTokens(seen, start, canMove, faces)), [board, seen, start.x, start.y, faces]); // eslint-disable-line react-hooks/exhaustive-deps -- `canMove` follows from the copies, `start` from its numbers
+  const tokens = useMemo((): FigureToken[] => (board ? boardTokens(board.figures, board.seen, faces, fights) : copyTokens(seen, start, canMove, faces, fights)), [board, seen, start.x, start.y, faces, fights]); // eslint-disable-line react-hooks/exhaustive-deps -- `canMove` follows from the copies, `start` from its numbers
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const here = useMemo(() => new Set(tokens.flatMap(({ key }) => (chosen.has(key) ? [key] : []))), [tokens, chosen]);
 
@@ -101,6 +104,8 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
   return {
     tokens,
     faces,
+    /** The running fight, when somebody on this map takes part in it */
+    fight: fights.running,
     chosen: here,
     bare,
     /** Null for players; what is not stored yet */
