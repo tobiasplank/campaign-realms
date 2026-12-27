@@ -217,9 +217,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
     stopChoosing();
   };
   const putFigures = (point: Point) => {
-    if (!placingFigures) return;
-    setPlacingFigures(null);
-    figures.place(placingFigures, point);
+    if (placingFigures && figures.place(placingFigures, point)) setPlacingFigures(null);
   };
   const openGrid = async () => {
     // Taken for an uploaded picture, a drawn map would offer what only its drawing decides

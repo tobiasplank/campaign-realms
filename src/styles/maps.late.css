@@ -567,6 +567,19 @@
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* It may cover the figure below, which then takes the click */
+  pointer-events: none;
+}
+
+/* The word for its kind stands in only when its name stays away, not while it loads */
+.realm-figure[data-nameless] > .realm-figure__name {
+  animation: realm-figure-name 0.2s 1.5s backwards;
+}
+
+@keyframes realm-figure-name {
+  from {
+    opacity: 0;
+  }
 }
 
 .realm-figure__kept,

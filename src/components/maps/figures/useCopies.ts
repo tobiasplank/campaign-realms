@@ -17,6 +17,8 @@ export interface CopiesInHand {
   canMove: (character: string) => boolean;
   /** Puts an own figure somewhere; it stands there at once and goes back when that isn't possible */
   move: (character: string, to: Point) => Promise<MoveResult>;
+  /** Whether a group of an own character can see a place, so that it could stand there */
+  sees: (character: string, at: Point) => boolean;
   failed: boolean;
 }
 
@@ -26,6 +28,9 @@ export function useCopies(campaignId: string, sources: readonly CopySource[] | n
   const [failed, setFailed] = useState(false);
   /** Own figures on their way to the server */
   const [ahead, setAhead] = useState<ReadonlyMap<string, Point>>(new Map());
+  /** For moves that are taken back later */
+  const now = useRef(copies);
+  now.current = copies;
   const runs = useRef(0);
   const load = useCallback(async () => {
     if (!sources) return;
@@ -54,9 +59,10 @@ export function useCopies(campaignId: string, sources: readonly CopySource[] | n
     [copies, ahead],
   );
   const canMove = (character: string) => copies.some((copy) => ownFigure(copy, character) !== null);
+  // Of somebody in two groups, the one that can see the place
+  const copyAt = (character: string, at: Point) => now.current.find((copy) => ownFigure(copy, character) !== null && copy.isOpen(at));
   const move = async (character: string, to: Point): Promise<MoveResult> => {
-    // Of somebody in two groups, the one that can see the place
-    const copy = copies.find((one) => ownFigure(one, character) !== null && one.isOpen(to));
+    const copy = copyAt(character, to);
     if (!copy) return 'unseen';
     setAhead((before) => new Map(before).set(character, to));
     let result: MoveResult = 'moved';
@@ -71,5 +77,5 @@ export function useCopies(campaignId: string, sources: readonly CopySource[] | n
     setAhead((before) => (before.get(character) === to ? new Map([...before].filter(([id]) => id !== character)) : before));
     return result;
   };
-  return { figures, canMove, move, failed };
+  return { figures, canMove, move, sees: (character, at) => copyAt(character, at) !== undefined, failed };
 }

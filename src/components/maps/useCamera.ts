@@ -38,8 +38,8 @@ export interface MapControls {
   follow: (from: Point, to: Point) => void;
   /** A window covers this many pixels at the bottom; 0 when it is gone */
   cover: (below: number) => void;
-  /** The point of the map under a point of the window; without one the middle of the view. Null beside the map. */
-  pointAt: (at?: { clientX: number; clientY: number }) => Point | null;
+  /** The point of the map under a point of the window; without one the middle of the view. Beside the map it is null, unless `beside` asks for it too. */
+  pointAt: (at?: { clientX: number; clientY: number }, beside?: boolean) => Point | null;
 }
 
 interface Room {
@@ -173,9 +173,9 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       const rect = box.getBoundingClientRect();
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
-    find.current = (pointer) => {
+    find.current = (pointer, beside = false) => {
       const point = toMap(view, pointer ? at(pointer) : { x: view.width / 2, y: view.height / 2 });
-      return point.x >= 0 && point.y >= 0 && point.x <= size.width && point.y <= size.height ? point : null;
+      return beside || (point.x >= 0 && point.y >= 0 && point.x <= size.width && point.y <= size.height) ? point : null;
     };
     const fingers = new Map<number, Point>();
     let dragged = false;
@@ -327,7 +327,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       show: (point, room, least) => move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }, least), true),
       follow: (from, to) => move.current?.((view) => follow(now.current.size, view, from, to), false),
       cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
-      pointAt: (at) => find.current(at),
+      pointAt: (at, beside) => find.current(at, beside),
     };
   }, []);
   return { controls, percent };

@@ -12,8 +12,8 @@
       "de": "Als DM stellst du Charaktere, NPCs und Marker mit einem Klick auf eine Karte, auch eine ganze Gruppe auf einmal, und ziehst sie weiter."
     },
     {
-      "en": "Players drag the figures of their own characters. Everyone who sees the map sees the move, and while dragging you see how far it is.",
-      "de": "Spieler ziehen die Figuren ihrer eigenen Charaktere. Alle, die die Karte sehen, sehen den Zug, und beim Ziehen siehst du, wie weit er ist."
+      "en": "Players drag the figures of their own characters. If the map has a grid, you see how far the move is while dragging.",
+      "de": "Spieler ziehen die Figuren ihrer eigenen Charaktere. Hat die Karte ein Raster, siehst du beim Ziehen, wie weit der Zug ist."
     },
     {
       "en": "On maps with fog players only see figures where their party sees the map, and always the characters of their own party.",

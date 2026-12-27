@@ -18,6 +18,7 @@ export const texts = {
     panel: {
       open: "Figures on the map",
       noCharacters: "There are no characters in this campaign yet.",
+      namesFailed: "Some names could not be loaded. Reload the page and try again.",
       noParty: "Without a party",
       placed: "On the map",
       place: "Place {name}",
@@ -85,6 +86,7 @@ export const texts = {
     full: "The map is full: it holds at most {max} figures. Take some off first.",
     notSaved: "The last change to the figures could not be saved. Players still see them as they were.",
     unreadable: "Some of the figures or their names can't be opened here, so nothing can be saved. Ask another DM to open this map.",
+    notYet: "The figures are still loading. Click on the map again in a moment.",
     loadFailed: "The figures could not be loaded. Reload the page to try again.",
     retry: "Try again",
     discard: "Discard the change",

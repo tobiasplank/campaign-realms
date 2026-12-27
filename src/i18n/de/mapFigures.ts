@@ -20,6 +20,7 @@ export const texts: typeof english = {
     panel: {
       open: "Figuren auf der Karte",
       noCharacters: "In dieser Kampagne gibt es noch keine Charaktere.",
+      namesFailed: "Einige Namen konnten nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
       noParty: "Ohne Gruppe",
       placed: "Steht auf der Karte",
       place: "{name} aufstellen",
@@ -87,6 +88,7 @@ export const texts: typeof english = {
     full: "Die Karte ist voll: Sie fasst höchstens {max} Figuren. Nimm zuerst welche herunter.",
     notSaved: "Die letzte Änderung an den Figuren konnte nicht gespeichert werden. Spieler sehen sie noch wie vorher.",
     unreadable: "Einige Figuren oder ihre Namen lassen sich hier nicht öffnen, deshalb kann nichts gespeichert werden. Bitte eine andere DM-Rolle, diese Karte zu öffnen.",
+    notYet: "Die Figuren werden noch geladen. Klicke gleich noch einmal auf die Karte.",
     loadFailed: "Die Figuren konnten nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
     retry: "Noch einmal versuchen",
     discard: "Änderung verwerfen",

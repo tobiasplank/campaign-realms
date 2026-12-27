@@ -6,6 +6,7 @@ import SelectField from '../../base/SelectField';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFigures';
 import { SIZES, type Size } from '../../../lib/srd/vocabulary';
+import { calledIn } from '../../../lib/maps/figures/token';
 import FigureFace from './FigureFace';
 import type { FigureToken } from './FigureLayer';
 
@@ -21,15 +22,16 @@ export default function FigureWindow({ lang, token, dm, onClose }: FigureWindowP
   const t = getTranslations(lang).mapFigures;
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus({ preventScroll: true }), [token.key]);
-  const { kind, card, own, kept, unseen, name } = token;
+  const { kind, card, own, kept, unseen } = token;
+  const name = calledIn(t, token);
   return (
-    <div ref={root} className="realm-map-window realm-figure-window" role="group" aria-label={name || t.unknown} tabIndex={-1} data-map-panel="">
+    <div ref={root} className="realm-map-window realm-figure-window" role="group" aria-label={name} tabIndex={-1} data-map-panel="">
       <div className="flex items-start gap-3">
         <span className="realm-figure-window__face">
           <FigureFace kind={kind} face={card} />
         </span>
         <div className="min-w-0 flex-1 self-center">
-          <h3 className="font-serif text-lg font-bold break-words text-heading">{name || t.unknown}</h3>
+          <h3 className="font-serif text-lg font-bold break-words text-heading">{name}</h3>
           <p className="text-sm text-fg-secondary">
             {own ? t.who.own : t.who[kind]}
             {card?.line ? ` · ${card.line}` : ''}

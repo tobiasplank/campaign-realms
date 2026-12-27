@@ -14,6 +14,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFigures';
 import { membersOf } from '../../../lib/campaign/parties';
 import type { FigureOf } from '../../../lib/maps/figures/figure';
+import { calledIn } from '../../../lib/maps/figures/token';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import type { MapAccess } from '../OpenMapPage';
@@ -33,7 +34,7 @@ interface FigurePanelProps {
   lang: Locale;
   access: MapAccess;
   isDm: boolean;
-  faces: Faces | null;
+  faces: Faces;
   tokens: readonly FigureToken[];
   placing: Placing | null;
   onPlace: (placing: Placing | null) => void;
@@ -50,7 +51,7 @@ const MARKER_NAME_MAX = 60;
 
 export default function FigurePanel({ lang, access, isDm, faces, tokens, placing, onPlace, onShow, choosing, onChoosing, onClose }: FigurePanelProps) {
   const t = getTranslations(lang).mapFigures;
-  const nameOf = (token: FigureToken) => token.name || t.unknown;
+  const nameOf = (token: FigureToken) => calledIn(t, token);
   const placed = useMemo(() => new Map(tokens.flatMap((token) => (token.kind === 'character' && token.card ? [[token.card.id, token] as const] : []))), [tokens]);
   const others = tokens.filter((token) => !isDm || !token.card || token.kind !== 'character').sort((one, other) => compareLabels(nameOf(one), nameOf(other), lang));
   return (
@@ -115,7 +116,7 @@ function Placer({ lang, access, faces, placed, placing, onPlace, onShow }: Place
   const [query, setQuery] = useState('');
   const [marker, setMarker] = useState('');
   const groups = useMemo(() => {
-    const all = [...(faces?.characters.values() ?? [])].sort((one, other) => compareLabels(one.name, other.name, lang));
+    const all = [...(faces.characters?.values() ?? [])].sort((one, other) => compareLabels(one.name, other.name, lang));
     const shown = parties
       .filter(({ cast }) => cast === 'pc')
       .map((party) => ({ id: party.id, name: nameOf(party.name), members: all.filter(({ id }) => membersOf(party.id, memberships).has(id)) }))
@@ -125,14 +126,15 @@ function Placer({ lang, access, faces, placed, placing, onPlace, onShow }: Place
     return [...shown, ...(alone.length > 0 ? [{ id: '', name: t.panel.noParty, members: alone }] : [])];
   }, [faces, parties, memberships, nameOf, lang, t]);
   const wanted = query.trim().toLocaleLowerCase(lang);
-  const npcs = useMemo(() => [...(faces?.npcs.values() ?? [])].sort((one, other) => compareLabels(one.name, other.name, lang)), [faces, lang]);
+  const npcs = useMemo(() => [...(faces.npcs?.values() ?? [])].sort((one, other) => compareLabels(one.name, other.name, lang)), [faces, lang]);
   const found = npcs.filter(({ name }) => name.toLocaleLowerCase(lang).includes(wanted));
 
   const isChosen = (kind: 'character' | 'npc', id: string) => placing?.who.some((of) => of.kind === kind && of.id === id) ?? false;
   const choose = (who: FigureOf[], name: string) => onPlace({ who, name, hidden });
   return (
     <>
-      {faces && groups.length === 0 && <p className="text-sm text-fg-muted">{t.panel.noCharacters}</p>}
+      {faces.failed && <p className="text-sm text-warning">{t.panel.namesFailed}</p>}
+      {faces.characters && groups.length === 0 && <p className="text-sm text-fg-muted">{t.panel.noCharacters}</p>}
       {groups.map(({ id, name, members }) => (
         <div key={id} className="space-y-1">
           <h3 className="text-sm font-semibold text-fg-secondary">{name}</h3>
@@ -174,7 +176,7 @@ function Placer({ lang, access, faces, placed, placing, onPlace, onShow }: Place
       {more === 'npc' && (
         <div className="space-y-2">
           {npcs.length > NPCS_SHOWN && <SearchField label={t.panel.findNpc} placeholder={t.panel.findNpc} hideLabel clearLabel={t.panel.clearSearch} value={query} onChange={setQuery} />}
-          {found.length === 0 && <p className="text-sm text-fg-muted">{npcs.length === 0 ? t.panel.noNpcs : t.panel.noNpc}</p>}
+          {faces.npcs && found.length === 0 && <p className="text-sm text-fg-muted">{npcs.length === 0 ? t.panel.noNpcs : t.panel.noNpc}</p>}
           <ul>
             {found.slice(0, NPCS_SHOWN).map((face) => {
               const chosen = isChosen('npc', face.id);

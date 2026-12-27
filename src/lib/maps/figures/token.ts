@@ -17,6 +17,9 @@ export interface TokenCard {
   own: boolean;
 }
 
+/** What a figure is called; one without a name keeps the word for its kind, since "unknown" means an NPC players don't know yet */
+export const calledIn = (texts: { who: Record<TokenKind, string>; unknown: string }, { name, kind }: { name: string; kind: TokenKind }): string => name || (kind === 'unknown' ? texts.unknown : texts.who[kind]);
+
 export interface Token<C extends TokenCard = TokenCard> extends Point {
   /** The same as long as it is the same figure, so that it glides */
   key: string;
@@ -35,13 +38,14 @@ export interface Token<C extends TokenCard = TokenCard> extends Point {
 }
 
 interface Cards<C> {
-  characters: ReadonlyMap<string, C>;
-  npcs: ReadonlyMap<string, C>;
+  /** Null until they are loaded */
+  characters: ReadonlyMap<string, C> | null;
+  npcs: ReadonlyMap<string, C> | null;
 }
 
-const cardOf = <C extends TokenCard>(kind: TokenKind, id: string, cards: Cards<C> | null): C | null => (kind === 'character' ? cards?.characters.get(id) : kind === 'npc' ? cards?.npcs.get(id) : null) ?? null;
+const cardOf = <C extends TokenCard>(kind: TokenKind, id: string, cards: Cards<C>): C | null => (kind === 'character' ? cards.characters?.get(id) : kind === 'npc' ? cards.npcs?.get(id) : null) ?? null;
 
-export function boardTokens<C extends TokenCard>(figures: readonly Figure[], seen: (figure: Figure) => boolean, cards: Cards<C> | null): Token<C>[] {
+export function boardTokens<C extends TokenCard>(figures: readonly Figure[], seen: (figure: Figure) => boolean, cards: Cards<C>): Token<C>[] {
   return figures.map((figure) => {
     const { id, of, x, y, size, kept } = figure;
     // Figures of fights come with a later version (plan, step 4)
@@ -52,10 +56,10 @@ export function boardTokens<C extends TokenCard>(figures: readonly Figure[], see
 }
 
 /** `start`: where the picture begins in the way copies count (`MapScene.start`) */
-export function copyTokens<C extends TokenCard>(figures: readonly SeenFigure[], start: Point, movable: (character: string) => boolean, cards: Cards<C> | null): Token<C>[] {
+export function copyTokens<C extends TokenCard>(figures: readonly SeenFigure[], start: Point, movable: (character: string) => boolean, cards: Cards<C>): Token<C>[] {
   // A copy names an NPC and nothing else. Its picture shows when exactly one NPC the reader knows is called that.
   const byName = new Map<string, C | null>();
-  for (const card of cards?.npcs.values() ?? []) byName.set(card.name, byName.has(card.name) ? null : card);
+  for (const card of cards.npcs?.values() ?? []) byName.set(card.name, byName.has(card.name) ? null : card);
   return figures.map((figure) => {
     const { of, size } = figure;
     const card = of.kind === 'character' ? cardOf('character', of.id, cards) : of.kind === 'named' ? (byName.get(of.name) ?? null) : null;

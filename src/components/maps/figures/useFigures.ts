@@ -12,12 +12,13 @@ import { FIGURES_MAX, type Figure } from '../../../lib/maps/figures/figure';
 import { bareCell, sourcesOfMap, sourcesOfViews } from '../../../lib/maps/figures/look';
 import { newMark } from '../../../lib/maps/figures/seal';
 import { landing, spotsAround } from '../../../lib/maps/figures/spots';
-import { boardTokens, copyTokens } from '../../../lib/maps/figures/token';
+import { boardTokens, calledIn, copyTokens } from '../../../lib/maps/figures/token';
 import type { Point } from '../../../lib/maps/grid';
 import type { MapGridSettings } from '../../../lib/maps/map';
 import type { Size } from '../../../lib/srd/vocabulary';
 import { formatMessage } from '../../../lib/ui/format';
-import { showToast, showUndoToast } from '../../../lib/ui/toast';
+import { ServerMessageError } from '../../../lib/ui/serverMessage';
+import { dismissToast, showToast, showUndoToast } from '../../../lib/ui/toast';
 import type { MapItem } from '../MapsApp';
 import type { MapAccess } from '../OpenMapPage';
 import type { FigureMove, FigureToken } from './FigureLayer';
@@ -66,7 +67,6 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
 
   const bare = bareCell(scene.size);
   const within = ({ x, y }: Point): Point => ({ x: Math.min(scene.size.width, Math.max(0, x)), y: Math.min(scene.size.height, Math.max(0, y)) });
-  const nameOf = (token: FigureToken) => token.name || t.unknown;
   /** Changes that belong together, with one way back; no text: it shows by itself */
   const change = (changes: FigureChange[], done?: string) => {
     if (!hand) return;
@@ -75,13 +75,27 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
     hand.change(changes);
     if (done && back.length > 0) showUndoToast(done, () => hand.change(back), 'success', undefined, TOPIC);
   };
-  const told = (some: readonly FigureToken[], one: string, many: string) => (some.length === 1 ? formatMessage(one, { name: nameOf(some[0]) }) : formatMessage(many, { count: some.length }));
+  const told = (some: readonly FigureToken[], one: string, many: string) => (some.length === 1 ? formatMessage(one, { name: calledIn(t, some[0]) }) : formatMessage(many, { count: some.length }));
 
-  const moveOwn = async ({ token, to }: FigureMove, back: Point | null) => {
-    if (!token.card) return;
-    const result = await copies.move(token.card.id, { x: to.x + start.x, y: to.y + start.y });
-    if (result !== 'moved') return showToast(result === 'unseen' ? t.cantSee : t.notMoved, 'warning');
-    if (back) showUndoToast(t.done.movedOwn, () => moveOwn({ token, to: back }, null), 'success', undefined, TOPIC);
+  const moveOwn = async (character: string, from: Point, to: Point) => {
+    const inCopy = ({ x, y }: Point): Point => ({ x: x + start.x, y: y + start.y });
+    /** Null, or why it stays where it is */
+    const put = async (at: Point): Promise<string | null> => {
+      const result = await copies.move(character, inCopy(at));
+      return result === 'moved' ? null : result === 'unseen' ? t.cantSee : t.notMoved;
+    };
+    const problem = await put(to);
+    if (problem) return showToast(problem, 'warning');
+    if (copies.sees(character, inCopy(from))) {
+      const back = async () => {
+        const refused = await put(from);
+        if (refused) throw new ServerMessageError(refused);
+      };
+      return showUndoToast(t.done.movedOwn, back, 'success', undefined, TOPIC);
+    }
+    // Out of the fog there is no way back, nor to a move before
+    dismissToast(TOPIC);
+    showToast(t.done.movedOwn, 'success');
   };
 
   return {
@@ -99,14 +113,20 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
     chooseNone: () => setChosen(new Set()),
     move: (moves: FigureMove[]) => {
       if (isDm) change([{ do: 'move', spot: newMark(), to: moves.map(({ token, to }) => ({ id: token.key, x: to.x, y: to.y })) }], told(moves.map(({ token }) => token), t.done.moved, t.done.movedMany));
-      else for (const move of moves) void moveOwn(move, { x: move.token.x, y: move.token.y });
+      else for (const { token, to } of moves) if (token.card) void moveOwn(token.card.id, { x: token.x, y: token.y }, to);
     },
-    place: ({ who, name, hidden }: Placing, at: Point) => {
+    /** False while the figures aren't there yet: whom to place stays chosen */
+    place: ({ who, name, hidden }: Placing, at: Point): boolean => {
+      if (!hand) {
+        showToast(boardFailed ? t.loadFailed : t.notYet, 'info');
+        return false;
+      }
       const sizes = who.map((): Size => 'medium');
       const taken = tokens.map(({ x, y, size }) => ({ x, y, size }));
       const spots = who.length === 1 ? [landing(grid, sizes[0], at)] : spotsAround(grid, bare, scene.size, at, sizes, taken);
       const figures = who.map((of, index): Figure => ({ id: newMark(), of, size: sizes[index], spot: newMark(), ...within(spots[index]), ...(hidden ? { kept: true } : {}) }));
       change([{ do: 'place', figures }], figures.length === 1 ? formatMessage(t.done.placed, { name }) : formatMessage(t.done.placedMany, { count: figures.length }));
+      return true;
     },
     resize: (token: FigureToken, size: Size) => {
       const spot = within(landing(grid, size, token));

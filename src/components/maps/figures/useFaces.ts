@@ -28,20 +28,30 @@ export interface Face {
 }
 
 export interface Faces {
-  characters: ReadonlyMap<string, Face>;
-  npcs: ReadonlyMap<string, Face>;
+  /** Null until they are loaded */
+  characters: ReadonlyMap<string, Face> | null;
+  npcs: ReadonlyMap<string, Face> | null;
+  /** One of them couldn't be loaded the last time; names from before stay */
+  failed: boolean;
 }
+
+const NOBODY: Faces = { characters: null, npcs: null, failed: false };
 
 const LIVE_TABLES = ['characters', 'campaign_npcs'] as const;
 
-async function loadFaces({ campaignId, keys, identity }: MapAccess, userId: string, publicId: string): Promise<Faces> {
-  const [records, list] = await Promise.all([fetchCampaignRecords(campaignId), fetchNpcs(campaignId)]);
+async function loadCharacters({ campaignId, identity }: MapAccess, userId: string, publicId: string): Promise<ReadonlyMap<string, Face>> {
+  const records = await fetchCampaignRecords(campaignId);
   const [cards, hrefs] = [await openCharacterCards(campaignId, records, identity), sheetHrefs(records, userId, publicId)];
   const characters = new Map<string, Face>();
   for (const { id, owner } of records) {
     const card = cards.get(id);
     if (card) characters.set(id, { id, name: card.name, portrait: card.portrait, ...(card.art ? { art: card.art } : {}), line: card.classLabel, href: hrefs.get(id) ?? '', own: owner.id === userId });
   }
+  return characters;
+}
+
+async function loadNpcs({ campaignId, keys, identity }: MapAccess, publicId: string): Promise<ReadonlyMap<string, Face>> {
+  const list = await fetchNpcs(campaignId);
   const npcs = new Map<string, Face>();
   await Promise.all(
     list.records.map(async (record) => {
@@ -51,12 +61,11 @@ async function loadFaces({ campaignId, keys, identity }: MapAccess, userId: stri
       npcs.set(record.id, { id: record.id, name, portrait: portrait ?? null, ...(art ? { art } : {}), line: classLabel, href: npcPath(publicId, record.publicId), own: false });
     }),
   );
-  return { characters, npcs };
+  return npcs;
 }
 
-/** Null until they are there */
-export function useFaces(access: MapAccess, userId: string, publicId: string, enabled: boolean): Faces | null {
-  const [faces, setFaces] = useState<Faces | null>(null);
+export function useFaces(access: MapAccess, userId: string, publicId: string, enabled: boolean): Faces {
+  const [faces, setFaces] = useState(NOBODY);
   const [run, setRun] = useState(0);
   const { campaignId, keys, identity } = access;
   // Every save of a sheet signals the same as another name or picture
@@ -64,9 +73,13 @@ export function useFaces(access: MapAccess, userId: string, publicId: string, en
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    loadFaces({ campaignId, keys, identity }, userId, publicId)
-      .then((loaded) => active && setFaces(loaded))
-      .catch((err: unknown) => console.error('[maps] Loading names and pictures of figures failed:', err instanceof Error ? err.name : 'unknown'));
+    const here: MapAccess = { campaignId, keys, identity };
+    // Each for itself: without the list of NPCs characters still have their names
+    void Promise.allSettled([loadCharacters(here, userId, publicId), loadNpcs(here, publicId)]).then((both) => {
+      for (const one of both) if (one.status === 'rejected') console.error('[maps] Loading names and pictures of figures failed:', one.reason instanceof Error ? one.reason.name : 'unknown');
+      const [characters, npcs] = both.map((one) => (one.status === 'fulfilled' ? one.value : null));
+      if (active) setFaces((before) => ({ characters: characters ?? before.characters, npcs: npcs ?? before.npcs, failed: !characters || !npcs }));
+    });
     return () => {
       active = false;
     };

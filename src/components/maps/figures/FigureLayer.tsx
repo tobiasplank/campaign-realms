@@ -10,7 +10,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFigures';
 import { apart } from '../../../lib/maps/figures/look';
 import { figureWidth, landing } from '../../../lib/maps/figures/spots';
-import type { Token } from '../../../lib/maps/figures/token';
+import { calledIn, type Token } from '../../../lib/maps/figures/token';
 import { cellHeight, type Point } from '../../../lib/maps/grid';
 import type { MapGridSettings } from '../../../lib/maps/map';
 import { cellsAlong, type CellScale } from '../../../lib/maps/measure';
@@ -105,7 +105,7 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
     const token = tokenOf(event.target);
     // A finger moves the map until the figure under it was tapped
     if (!token?.movable || !onMove || event.button !== 0 || !(event.target instanceof Element) || (event.pointerType === 'touch' && open !== token.key && !chosen.has(token.key))) return;
-    const at = controls.pointAt(event);
+    const at = controls.pointAt(event, true);
     if (!at) return;
     // Taken where the pointer lies, so the figure doesn't jump under it
     held.current = { token, offset: { x: token.x - at.x, y: token.y - at.y }, at: { x: event.clientX, y: event.clientY }, moved: false };
@@ -115,7 +115,8 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
     const drag = held.current;
     if (!drag || (!drag.moved && Math.hypot(event.clientX - drag.at.x, event.clientY - drag.at.y) < CLICK_PX)) return;
     drag.moved = true;
-    const at = controls.pointAt(event);
+    // Also beside the map, where a figure at the edge reaches; `lands` keeps it inside
+    const at = controls.pointAt(event, true);
     if (!at) return;
     const to = lands(drag.token, { x: at.x + drag.offset.x, y: at.y + drag.offset.y });
     if (going?.by === 'pointer' && going.to.x === to.x && going.to.y === to.y) return;
@@ -173,7 +174,7 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
       )}
       {ordered.map((token) => {
         const at = under.get(token.key) ?? drawn.get(token) ?? token;
-        return <FigureButton key={token.key} token={token} x={at.x} y={at.y} width={widthOf(token)} going={under.has(token.key)} open={open === token.key} chosen={chosen.has(token.key)} choosing={choosing} still={!onOpen} name={token.name || t.unknown} note={token.kept ? t.kept : token.unseen ? t.inFog : ''} />;
+        return <FigureButton key={token.key} token={token} x={at.x} y={at.y} width={widthOf(token)} going={under.has(token.key)} open={open === token.key} chosen={chosen.has(token.key)} choosing={choosing} still={!onOpen} name={calledIn(t, token)} note={token.kept ? t.kept : token.unseen ? t.inFog : ''} />;
       })}
       {going && lead && length && (
         <span className="realm-figure-length" style={place(going.to, widthOf(lead))}>
@@ -184,7 +185,7 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
         {t.keys}
       </p>
       <p className="sr-only" role="status">
-        {going?.by === 'keyboard' && lead && length ? formatMessage(t.way, { name: lead.name || t.unknown, length }) : ''}
+        {going?.by === 'keyboard' && lead && length ? formatMessage(t.way, { name: calledIn(t, lead), length }) : ''}
       </p>
     </div>
   );
@@ -213,6 +214,7 @@ const FigureButton = memo(function FigureButton({ token, x, y, width, going, ope
       style={place({ x, y }, width)}
       data-figure={token.key}
       data-kind={token.kind}
+      data-nameless={(token.name === '' && token.kind !== 'unknown') || undefined}
       data-own={token.own || undefined}
       data-pale={note !== '' || undefined}
       data-going={going || undefined}

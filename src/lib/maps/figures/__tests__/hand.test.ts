@@ -4,7 +4,7 @@ import { changed, type FigureChange } from '../changes';
 import type { Figure } from '../figure';
 import { openHand } from '../hand';
 import { apart, inView } from '../look';
-import { boardTokens, copyTokens } from '../token';
+import { boardTokens, calledIn, copyTokens } from '../token';
 
 const figure = (id: string, x: number, more: Partial<Figure> = {}): Figure => ({ id, of: { kind: 'marker', name: id }, size: 'medium', spot: `s-${id}`, x, y: 0, ...more });
 const move = (id: string, x: number): FigureChange => ({ do: 'move', spot: `to-${x}`, to: [{ id, x, y: 0 }] });
@@ -106,6 +106,15 @@ describe('figures on the page', () => {
   it('names figures of a board from their cards', () => {
     const tokens = boardTokens([figure('1', 0, { of: { kind: 'character', id: 'm' } }), figure('2', 0, { of: { kind: 'npc', id: 'x' }, kept: true }), figure('3', 0)], ({ kept }) => !kept, cards);
     expect(tokens.map(({ kind, name, own, kept, unseen, movable }) => [kind, name, own, kept, unseen, movable])).toEqual([['character', 'Mira', true, false, false, true], ['npc', '', false, true, true, true], ['marker', '3', false, false, false, true]]);
+  });
+
+  it('calls only an NPC players don\'t know yet unknown, not one whose name is missing', () => {
+    const texts = { unknown: 'Unknown', who: { character: 'Character', npc: 'NPC', marker: 'Marker', unknown: 'Unknown figure' } };
+    const whose = { ...cards, npcs: null };
+    const names = (from: Parameters<typeof boardTokens>[2]) => boardTokens([figure('1', 0, { of: { kind: 'character', id: 'm' } }), figure('2', 0, { of: { kind: 'npc', id: 'n' } })], () => true, from).map((token) => calledIn(texts, token));
+    expect(names({ characters: null, npcs: null })).toEqual(['Character', 'NPC']);
+    expect(names(whose)).toEqual(['Mira', 'NPC']);
+    expect(copyTokens([{ of: { kind: 'unknown' }, size: 'medium', x: 0, y: 0 }], { x: 0, y: 0 }, () => false, cards).map((token) => calledIn(texts, token))).toEqual(['Unknown']);
   });
 
   it('shows players a picture only where a name says for certain whose it is, and lets them move their own', () => {
