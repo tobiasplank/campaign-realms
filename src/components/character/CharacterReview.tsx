@@ -6,7 +6,7 @@
  * sheet with the rules engine and shows what changed since the last
  * approval. DM roles approve the current revision with their signature.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -20,14 +20,12 @@ import type { CampaignModules } from '../../types/database.types';
 import CoreStats from './sheet/CoreStats';
 import { useInventoryLedger } from './useInventoryLedger';
 import { useCampaignSheet } from './useCampaignSheet';
+import { useDmChanges } from './useDmChanges';
 import InspirationPortrait from '../play/InspirationPortrait';
 import XpBar from '../play/XpBar';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
-import type { PlayStateWriter } from '../play/usePlayState';
 import { useAdvancement } from '../play/useAdvancement';
-import { sendPlayRequest, type RollAsk } from '../../lib/play/requests';
-import { sendChange } from '../../lib/play/sendChange';
-import type { CharacterPlayState } from '../../lib/play/state';
+import { sendPlayRequest, type PlayRequestBody, type RollAsk } from '../../lib/play/requests';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
 import { ApprovalLine, NoApprovalNeeded } from './CampaignSharing';
 import PortraitImage from './PortraitImage';
@@ -283,34 +281,8 @@ function Review({
   const stateKey = stateOpened?.handle ?? null;
   const ownerName = record.owner.name;
   // What DM roles change on the sheet goes to the owner's browser as a play request
-  // What the DM's view was last based on: the owner's stored state, plus the DM's own changes sent since
-  const baseline = useRef<CharacterPlayState | null>(null);
-  const shownRevision = useRef(0);
-  const [external, setExternal] = useState<CharacterPlayState | null>(null);
-  // Changes sent that the owner's device hasn't stored yet (S4: "waiting for the player's device")
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => {
-    if (!stateOpened) return;
-    if (baseline.current === null) {
-      baseline.current = stateOpened.value;
-      shownRevision.current = stateOpened.handle.revision;
-    } else if (stateOpened.handle.revision > shownRevision.current) {
-      // The owner stored a newer play state (applied a request or played on)
-      shownRevision.current = stateOpened.handle.revision;
-      setWaiting(false);
-      // Changes are measured against the owner's state from now on, so applying it sends nothing and a change made right after still goes out
-      baseline.current = stateOpened.value;
-      setExternal(stateOpened.value);
-    }
-  }, [stateOpened]);
-  const dmStore = useCallback<PlayStateWriter>(
-    async (value, handle) => {
-      if (!stateKey) return handle;
-      if (await sendChange(baseline, value, (body) => sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, body))) setWaiting(true);
-      return handle;
-    },
-    [stateKey, record.id],
-  );
+  const sendRequest = useMemo(() => stateKey && ((body: PlayRequestBody) => sendPlayRequest(stateKey.key, record.id, stateKey.keyVersion, body)), [stateKey, record.id]);
+  const { external, waiting, store: dmStore } = useDmChanges(stateOpened, sendRequest);
   const askRoll = useCallback(
     (roll: RollAsk) => {
       if (!stateKey) return;

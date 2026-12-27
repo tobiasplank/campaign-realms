@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Keep what a Dungeon Master changed on a player's sheet when the player's device stores something at the same moment, and give no spent charges back while the inventory loads"
+}

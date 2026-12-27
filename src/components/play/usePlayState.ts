@@ -266,11 +266,12 @@ export function usePlayState<T = CharacterPlayState>({
     running.current = true;
     let conflicts = 0;
     while (pending.current) {
-      const value = pending.current;
-      pending.current = null;
-      // One save per section and second on the server
+      // One save per section and second on the server; what changes until then goes along
       const wait = lastSave.current + 1100 - Date.now();
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      const value = pending.current;
+      if (!value) break;
+      pending.current = null;
       const show = window.setTimeout(() => setSaving(true), SHOW_SAVING_AFTER_MS);
       bus.current?.postMessage({ type: 'saving', value } satisfies ChannelMessage<T>);
       try {

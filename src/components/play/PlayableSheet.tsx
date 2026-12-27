@@ -36,7 +36,7 @@ import { activeConditions, speedWithConditions } from '../../lib/play/conditions
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import ConditionsBar from './ConditionsBar';
 import { showSheetConflict } from './ownPlayState';
-import { useExternal } from './useExternal';
+import { useExternal, type ExternalState } from './useExternal';
 import { usePlayState, type PlayStateRebase, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import type { EncounterLinkTarget } from '../encounters/useEncounterLink';
 import { SheetFightContext, type SheetFight } from './SheetFight';
@@ -112,8 +112,8 @@ export function PlaySession({
   requestLink?: PlayRequestLink | null;
   /** DM roles at a player's sheet: rolls become requests to the player instead of being rolled */
   askRoll?: (ask: RollAsk) => void;
-  /** A newer play state from elsewhere (DM roles: the owner stored one); replaces the shown one */
-  external?: CharacterPlayState | null;
+  /** A newer play state from elsewhere (DM roles: the owner stored one); changes made here since stay on top */
+  external?: ExternalState | null;
   /** In a campaign: books changes from the running encounter and reports hit points (phase P6b) */
   encounterLink?: EncounterLinkTarget | null;
   /** The character plays in a campaign: its own XP lapse (plan section 12.2) */
@@ -234,7 +234,7 @@ export function PlaySession({
     stored.current = true;
     update(state);
   }, [requestLink, opened.state, opened.stateDamaged, writable, leader, update, state]);
-  useExternal(external ?? null, update);
+  useExternal(external ?? null, limits, update);
   useEffect(() => {
     if (dropOwnXp && state.xp !== undefined && !opened.stateDamaged && writable) update(withoutOwnXp(state));
   }, [dropOwnXp, state, update, opened.stateDamaged, writable]);

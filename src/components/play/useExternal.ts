@@ -1,16 +1,26 @@
 /**
- * A newer play state from elsewhere takes the place of the shown one (DM
- * roles at a player's sheet: the player's device stored one). Each counts
- * once: when the sheet itself changes (an item was used up), the one known
- * already must not come back over what was changed here since.
+ * A play state that comes from elsewhere: a DM role at a player's sheet shows
+ * what the player's device stored (src/components/character/useDmChanges.ts).
+ * It is taken when a newer one arrives and again when the limits of the sheet
+ * change (the inventory loaded, a level up), because what they cut before may
+ * fit now. `external` gets the state shown so far, so changes made here since
+ * then stay.
  */
 import { useEffect, useRef } from 'react';
+import { normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import type { Change } from './usePlayState';
 
-export function useExternal<T>(external: T | null, update: (next: T) => void): void {
-  const taken = useRef<T | null>(null);
+/** `now`: the state shown, null at the first one; null back: nothing to take */
+export type ExternalState = (now: CharacterPlayState | null, normalize: (state: CharacterPlayState) => CharacterPlayState) => CharacterPlayState | null;
+
+export function useExternal(external: ExternalState | null, limits: PlayLimits, update: (next: Change) => void): void {
+  const shows = useRef(false);
   useEffect(() => {
-    if (external === null || external === taken.current) return;
-    taken.current = external;
-    update(external);
-  }, [external, update]);
+    if (!external) return;
+    update((now) => {
+      const next = external(shows.current ? now : null, (state) => normalizePlayState(state, limits));
+      shows.current = true;
+      return next && JSON.stringify(next) !== JSON.stringify(now) ? next : now;
+    });
+  }, [external, limits, update]);
 }
