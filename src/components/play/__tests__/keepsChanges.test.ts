@@ -336,6 +336,8 @@ describe('a sheet the player comes back to', () => {
     await wait(3000);
     expect(stored.value).toMatchObject({ damage: 13, inspiration: true });
     expect(stored.value.doses ?? {}).toEqual({});
+    // The damage that is back is no new hit on the armor
+    expect(view.play.taken.current.state).toBe(view.play.state);
   });
 
   it('does not undo what was changed again elsewhere', async () => {

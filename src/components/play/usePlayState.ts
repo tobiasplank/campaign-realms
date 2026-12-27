@@ -40,10 +40,10 @@ export interface PlayStateStore<T = CharacterPlayState> {
   /**
    * Whoever waited for something since the state was shown passes a function: it gets the state as it is now, which
    * another device may have changed meanwhile. `repeated`: a change another device of the member may make as well
-   * (what a DM role sent)
+   * (what a DM role sent). `back`: takes an earlier change back, so damage that returns is no new hit
    */
-  update: (next: Change<T>, repeated?: boolean) => void;
-  /** What this page last took over from another device, and when it did so itself */
+  update: (next: Change<T>, repeated?: boolean, back?: boolean) => void;
+  /** What this page last took over from another device or put back as it was, and when it last took over a state */
   taken: { readonly current: Taken<T> };
   /** This page stores the play state; others in the browser follow it (S2). Automatic bookings run only here */
   leader: boolean;
@@ -321,7 +321,7 @@ export function usePlayState<T = CharacterPlayState>({
   );
 
   const update = useCallback(
-    (next: Change<T>, repeated = false) => {
+    (next: Change<T>, repeated = false, back = false) => {
       // Shown but not stored would be a promise nobody keeps
       if (conflict.current) {
         conflictRef.current?.(own.current || !repeated);
@@ -331,6 +331,7 @@ export function usePlayState<T = CharacterPlayState>({
       if (typeof next === 'function' && changed === latest.current) return;
       const value = normalized(changed);
       latest.current = value;
+      if (back) taken.current = { ...taken.current, state: value };
       setState(value);
       if (repeated) repeats.current = true;
       else own.current = true;

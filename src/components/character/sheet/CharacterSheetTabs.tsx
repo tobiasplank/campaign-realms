@@ -87,7 +87,7 @@ interface CharacterSheetTabsProps {
   lang: string;
   userId: string;
   roller?: Roller;
-  play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: Change) => void };
+  play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: Change, repeated?: boolean, back?: boolean) => void };
   /** The portrait in the middle of the paper doll (inventory tab) */
   portrait?: ReactNode;
   /** Shown above the content of tabs with rolls (advantage switch) */

@@ -60,7 +60,7 @@ export interface ItemCareInput {
   ledger: InventoryLedgerView | null;
   state: CharacterPlayState;
   update: PlayStateStore['update'];
-  /** What came from another device, which counted the wear for it */
+  /** What came from another device, which counted the wear for it, or took something back */
   taken: PlayStateStore['taken'];
   roller: Roller | null;
   dictionary: TranslationDictionary;
@@ -88,13 +88,14 @@ export function useItemCare({ sheet, content, ledger, state, update, taken, roll
       const current = stageOf(stages, condition);
       if (!durability || !current) return;
       const key = wearKey(ref, current.id);
-      const counted = addWear(latest.current, key, points, durability);
-      if (!counted.worn) {
-        update(counted.state);
-        return;
-      }
-      const next = worseStage(stages, current.id);
-      update(clearWear(counted.state, key));
+      // Armor and shield wear with the same hit, one after the other
+      let worn = false;
+      update((now) => {
+        const counted = addWear(now, key, points, durability);
+        worn = counted.worn;
+        return worn ? clearWear(counted.state, key) : counted.state;
+      });
+      const next = worn ? worseStage(stages, current.id) : null;
       if (!next) return;
       void ledger
         .changeCondition(stageShift(ref, current.id, next.id), {}, 'wear', '')

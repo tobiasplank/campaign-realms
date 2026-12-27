@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "inventory": "patch" },
+  "summary": "Wear both armor and shield with a hit when wear counts by itself, not only the shield, and count no hit when a healing potion is taken back"
+}

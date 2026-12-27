@@ -9,7 +9,7 @@ import type { Change } from '../../play/usePlayState';
 /** Loads what it needs and answers with what takes the change back; throws where nobody can tell any more how to */
 export type TakeBack = () => Promise<() => void>;
 
-export function undoable(play: { limits: PlayLimits; onChange: (next: Change) => void }, change: (now: CharacterPlayState) => CharacterPlayState): TakeBack {
+export function undoable(play: { limits: PlayLimits; onChange: (next: Change, repeated?: boolean, back?: boolean) => void }, change: (now: CharacterPlayState) => CharacterPlayState): TakeBack {
   let done: { before: CharacterPlayState; after: CharacterPlayState } | null = null;
   play.onChange((before) => {
     const after = change(before);
@@ -25,6 +25,6 @@ export function undoable(play: { limits: PlayLimits; onChange: (next: Change) =>
       return now;
     });
     if (!possible) throw new Error('changed since');
-    return () => play.onChange((now) => without(now) ?? now);
+    return () => play.onChange((now) => without(now) ?? now, false, true);
   };
 }
