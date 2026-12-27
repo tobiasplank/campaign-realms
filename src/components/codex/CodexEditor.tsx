@@ -124,7 +124,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
   // What this form sent so far, and the entry it started from
   const [tries] = useState(() => wikiTry(id, current));
   /** The entry as someone else stored it in the meantime */
-  const [changed, setChanged] = useState<{ latest: OpenWikiItem | null } | null>(null);
+  const [changed, setChanged] = useState<WikiChangedError | null>(null);
 
   const save = async (replace = false) => {
     if (!draft.title.trim()) {
@@ -150,7 +150,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
       navigate({ page: 'entry', code: wikiCode(id) }, true);
     } catch (err) {
       if (err instanceof WikiChangedError) {
-        setChanged({ latest: err.latest });
+        setChanged(err);
         return;
       }
       console.error('[codex] Saving the entry failed:', err);
@@ -366,7 +366,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
         />
       </section>
 
-      {changed && <ChangedNotice t={t} latest={changed.latest} busy={busy} onReplace={() => void save(true)} />}
+      {changed && <ChangedNotice t={t} latest={changed.latest} replaceable={changed.replaceable} busy={busy} onReplace={() => void save(true)} />}
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-4">
         <div className="flex flex-wrap gap-2">

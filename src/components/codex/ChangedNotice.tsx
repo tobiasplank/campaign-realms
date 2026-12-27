@@ -12,23 +12,27 @@ interface ChangedNoticeProps {
   t: CodexLabels;
   /** The entry as it is stored now; null when it is gone */
   latest: OpenWikiItem | null;
+  /** Whether the own version may take its place */
+  replaceable: boolean;
   busy: boolean;
   onReplace: () => void;
 }
 
-export default function ChangedNotice({ t, latest, busy, onReplace }: ChangedNoticeProps) {
+export default function ChangedNotice({ t, latest, replaceable, busy, onReplace }: ChangedNoticeProps) {
   return (
     <div className="space-y-3">
-      <Alert tone="warning">{t.changed.text}</Alert>
+      <Alert tone="warning">{replaceable ? t.changed.text : latest ? t.changed.carryOver : t.changed.gone}</Alert>
       <div className="flex flex-wrap gap-2">
         {latest && (
           <a className="realm-btn realm-btn--secondary realm-btn--sm" href={routeQuery({ page: 'entry', code: latest.code })} target="_blank" rel="noopener">
             {t.changed.view}
           </a>
         )}
-        <Button type="button" size="sm" icon="save" onClick={onReplace} disabled={busy}>
-          {t.changed.replace}
-        </Button>
+        {replaceable && (
+          <Button type="button" size="sm" icon="save" onClick={onReplace} disabled={busy}>
+            {t.changed.replace}
+          </Button>
+        )}
       </div>
     </div>
   );

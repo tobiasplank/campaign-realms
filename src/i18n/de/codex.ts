@@ -189,6 +189,8 @@ export const texts: typeof english = {
     },
     changed: {
       text: "Jemand anderes hat den Eintrag inzwischen geändert. Deine Fassung ist noch nicht gespeichert. Speicherst du sie, ersetzt sie die andere.",
+      carryOver: "Jemand anderes hat den Eintrag inzwischen geändert. Deine Fassung ist noch nicht gespeichert. Öffne die andere Fassung und trag deine Änderungen dort ein.",
+      gone: "Den Eintrag gibt es hier nicht mehr. Kopier deinen Text, wenn du ihn behalten willst.",
       view: "Andere Fassung ansehen",
       replace: "Meine Fassung speichern",
     },

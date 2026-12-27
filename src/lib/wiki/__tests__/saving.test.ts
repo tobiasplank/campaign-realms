@@ -177,6 +177,64 @@ describe('when someone else changed the entry', () => {
   });
 });
 
+describe('text that changes between open and secret', () => {
+  const opened = async (first: WikiDoc) => {
+    await form(null).save(first);
+    return form(await stored());
+  };
+  const refusal = (save: Promise<unknown>) => save.then(() => null, (err: InstanceType<typeof WikiChangedError>) => err);
+
+  it('is stored in its new place before it leaves the old one', async () => {
+    const hide = await opened(doc('Open. Mark me.'));
+    h.writes = [];
+    h.fail = [{ at: 1, stored: false, error: LOST }];
+    await expect(hide.save(doc('Open. ', [F1, 'Mark me.']))).rejects.toBe(LOST);
+    expect(h.writes).toEqual([F1]);
+    expect(JSON.stringify(rows.get(ENTRY)?.payload)).toContain('Mark me.');
+    await hide.save(doc('Open. ', [F1, 'Mark me.']));
+    expect(h.writes).toEqual([F1, ENTRY]);
+  });
+
+  it('leaves a passage only after the entry holds it', async () => {
+    const show = await opened(doc('Open. ', [F1, 'One. Two.']));
+    h.writes = [];
+    await show.save(doc('Open. One. ', [F1, 'Two.']));
+    expect(h.writes).toEqual([ENTRY, F1]);
+  });
+
+  it('writes no passage when someone was faster', async () => {
+    const mine = await opened(doc('First.'));
+    await form(await stored()).save(doc('Theirs.'));
+    h.writes = [];
+    expect((await refusal(mine.save(doc('First.', [F1, 'Secret.']))))?.replaceable).toBe(true);
+    expect(h.writes).toEqual([]);
+  });
+
+  it.each([
+    ['text became secret', doc('First. Mark me.'), doc('First. ', [F1, 'Mark me.']), doc('First. Mark me, please.')],
+    ['a passage took in more', doc('First. ', [F1, 'One.']), doc('Fir', [F1, 'st. One.']), doc('First. ', [F1, 'One.'])],
+  ])('never offers to replace the entry when %s', async (_what, before, theirs, mine) => {
+    const { save } = await opened(before);
+    await form(await stored()).save(theirs);
+    const refused = await refusal(save(mine));
+    expect([refused instanceof WikiChangedError, refused?.replaceable]).toEqual([true, false]);
+  });
+
+  it('does not offer it either when the entry itself became secret', async () => {
+    const { save } = await opened(doc('First.'));
+    rows.set(ENTRY, { ...rows.get(ENTRY)!, visibility: 'gm', revision: 2 });
+    expect((await refusal(save(doc('Mine.'))))?.replaceable).toBe(false);
+  });
+
+  it('knows text from an own version whose answer was lost', async () => {
+    const { save } = await opened(doc('First.'));
+    h.fail = [{ at: 0, stored: true, error: LOST }];
+    await expect(save(doc('First. More.'))).rejects.toBe(LOST);
+    await form(await stored()).save(doc('First.', [F1, ' More.']));
+    expect((await refusal(save(doc('First. More.'))))?.replaceable).toBe(false);
+  });
+});
+
 describe('players with write rights', () => {
   const edit = async () => {
     const live = (await stored())!;
@@ -202,5 +260,19 @@ describe('players with write rights', () => {
     expect(text()).toContain('Mine, longer.');
     await form(await stored()).save(doc('Theirs.'));
     await expect(save('Mine again.')).rejects.toBeInstanceOf(WikiChangedError);
+  });
+
+  it('may replace additions, never bring back what is no longer there, deleted or not', async () => {
+    const line = (body: string) => doc(body).content[0];
+    const two = (...bodies: string[]): WikiDoc => ({ type: 'doc', content: bodies.map(line) });
+    await form(null).save(two('One.', 'Two.'));
+    const { save } = await edit();
+    await form(await stored()).save(two('One.', 'Between.', 'Two.'));
+    await expect(save('Mine.')).rejects.toMatchObject({ replaceable: true });
+    await form(await stored()).save(two('One.', 'Between.'));
+    await expect(save('Mine.')).rejects.toMatchObject({ replaceable: false });
+    rows.clear();
+    h.fail = [];
+    await expect(save('Mine.')).rejects.toMatchObject({ replaceable: false });
   });
 });

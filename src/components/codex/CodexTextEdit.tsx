@@ -40,7 +40,7 @@ export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tries] = useState(() => wikiTry(item.id, item));
-  const [changed, setChanged] = useState<{ latest: OpenWikiItem | null } | null>(null);
+  const [changed, setChanged] = useState<WikiChangedError | null>(null);
   const back = () => navigate({ page: 'entry', code: item.code });
   const hasSecrets = item.fragments.length > 0;
 
@@ -56,7 +56,7 @@ export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, 
       back();
     } catch (err) {
       if (err instanceof WikiChangedError) {
-        setChanged({ latest: err.latest });
+        setChanged(err);
         return;
       }
       console.error('[codex] Saving the text failed:', err);
@@ -85,7 +85,7 @@ export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, 
         />
       </section>
       {error && <Alert tone="danger">{error}</Alert>}
-      {changed && <ChangedNotice t={t} latest={changed.latest} busy={busy} onReplace={() => void save(true)} />}
+      {changed && <ChangedNotice t={t} latest={changed.latest} replaceable={changed.replaceable} busy={busy} onReplace={() => void save(true)} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={back} disabled={busy}>
           {e.cancel}

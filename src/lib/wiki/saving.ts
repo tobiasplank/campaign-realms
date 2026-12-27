@@ -11,7 +11,9 @@ import { campaignChanged } from '../api/shared';
 import { ContentRequestError, type ContentHandle } from '../campaignContent/client';
 import type { Identity } from '../crypto/identity';
 import type { WikiDoc } from './doc';
-import { loadWiki, newProgress, rowText, saveWikiEntry, saveWikiText, type OpenWikiItem, type SaveWikiInput, type WikiProgress, type WikiRecipients } from './store';
+import type { WikiPayload } from './entry';
+import { openPieces, showsAll } from './openText';
+import { loadWiki, newProgress, playerRow, rowText, saveWikiEntry, saveWikiText, type OpenWikiItem, type SaveWikiInput, type WikiProgress, type WikiRecipients } from './store';
 
 export interface WikiTry {
   id: string;
@@ -26,9 +28,16 @@ export interface WikiTry {
 
 export const wikiTry = (id: string, base: OpenWikiItem | null): WikiTry => ({ id, base, progress: newProgress(), keep: new Set(), ask: false });
 
-/** Someone else changed the entry; `latest` is how it is stored now, null when it is gone */
+/**
+ * Someone else changed the entry; `latest` is how it is stored now, null when
+ * it is gone. `replaceable` tells whether the member may store the own version
+ * over it.
+ */
 export class WikiChangedError extends Error {
-  constructor(readonly latest: OpenWikiItem | null) {
+  constructor(
+    readonly latest: OpenWikiItem | null,
+    readonly replaceable: boolean,
+  ) {
     super('The entry was changed by someone else');
   }
 }
@@ -42,7 +51,7 @@ function rowsOf(item: OpenWikiItem | null): Rows {
 }
 
 /** What a player with write rights edits; everything else is taken from the newest entry */
-const textRow = (item: OpenWikiItem | null): Rows => (item ? new Map([[item.id, rowText({ summary: item.stored.summary, doc: item.stored.doc }, '')]]) : new Map());
+const textRow = (item: OpenWikiItem | null): Rows => (item ? new Map([[item.id, playerRow(item.stored)]]) : new Map());
 
 /** Whether a row differs from the one the form knows and was not sent by the form itself; a row that is gone counts as empty text */
 export function changedByOthers(known: Rows, now: Rows, sent: WikiProgress['sent']): boolean {
@@ -50,6 +59,32 @@ export function changedByOthers(known: Rows, now: Rows, sent: WikiProgress['sent
     const text = now.get(id) ?? '';
     return text !== (known.get(id) ?? '') && !sent.get(id)?.has(text);
   });
+}
+
+/** Whether `now` still shows everything this form may put back: the entry it was opened with and all it sent */
+const showsKnown = (state: WikiTry, now: OpenWikiItem): boolean => {
+  const pieces = openPieces(now.stored);
+  return [...(state.base ? [openPieces(state.base.stored)] : []), ...state.progress.shown].every((before) => showsAll(before, pieces));
+};
+
+const reach = (visibility: string, audience: string | undefined) => (audience ? `selected ${audience}` : visibility);
+
+/** DM roles: whether the own version can take the place of `now` without showing anyone what it keeps from them */
+function keepsSecrets(state: WikiTry, input: WikiFormInput, now: OpenWikiItem | null): boolean {
+  if (!now) return true;
+  const { base, progress } = state;
+  const reachNow = reach(now.visibility, now.stored.audience);
+  const known = [base && reach(base.visibility, base.stored.audience), reach(input.visibility, input.visibility === 'selected' ? input.payload.audience : undefined)];
+  if (reachNow !== 'party' && !known.includes(reachNow)) return false;
+  let changed = false;
+  for (const { id, payload, record } of now.fragments) {
+    const before = base?.fragments.find((fragment) => fragment.id === id)?.payload;
+    const text = rowText(payload, record.visibility);
+    if (progress.sent.get(id)?.has(text) || (before && rowText(before, record.visibility) === text)) continue;
+    if ((before || progress.sent.has(id)) && (before?.audience !== payload.audience || before.veil !== payload.veil || before.hint !== payload.hint)) return false;
+    changed = true;
+  }
+  return !changed || showsKnown(state, now);
 }
 
 /** The entry as it is on the server now */
@@ -65,9 +100,9 @@ async function storedNow(campaignId: string, id: string, keys: CampaignKeys, ide
  * version is looked at once: when that version is the form's own, or only
  * its keys changed, the save goes on.
  */
-async function attempt<T>(state: WikiTry, live: OpenWikiItem | null, rows: (item: OpenWikiItem | null) => Rows, load: () => Promise<OpenWikiItem | null>, save: (now: OpenWikiItem | null) => Promise<T>): Promise<T> {
+async function attempt<T>(state: WikiTry, live: OpenWikiItem | null, rows: (item: OpenWikiItem | null) => Rows, mayReplace: (now: OpenWikiItem | null) => boolean, load: () => Promise<OpenWikiItem | null>, save: (now: OpenWikiItem | null) => Promise<T>): Promise<T> {
   const store = (now: OpenWikiItem | null) => {
-    if (changedByOthers(rows(state.base), rows(now), state.progress.sent)) throw new WikiChangedError(now);
+    if (changedByOthers(rows(state.base), rows(now), state.progress.sent)) throw new WikiChangedError(now, mayReplace(now));
     return save(now);
   };
   const now = state.ask ? await load() : live;
@@ -83,17 +118,26 @@ async function attempt<T>(state: WikiTry, live: OpenWikiItem | null, rows: (item
 
 export type WikiFormInput = Pick<SaveWikiInput, 'campaignId' | 'payload' | 'visibility' | 'reserved'>;
 
+/** Whether anything in it is meant for some readers only */
+const hasSecrets = ({ doc, links, gallery }: WikiPayload): boolean => JSON.stringify([doc, links.relations, gallery]).includes('"audience"');
+
 /** DM roles: stores the entry with its secret passages */
-export const saveWikiForm = (state: WikiTry, input: WikiFormInput, live: OpenWikiItem | null, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> =>
-  attempt(state, live, rowsOf, () => storedNow(input.campaignId, state.id, keys, identity), (previous) =>
+export function saveWikiForm(state: WikiTry, input: WikiFormInput, live: OpenWikiItem | null, recipients: WikiRecipients, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+  // Passages are stored before the entry, so its row can't be the first to say that someone was faster
+  if (state.base && hasSecrets(input.payload)) state.ask = true;
+  return attempt(state, live, rowsOf, (now) => keepsSecrets(state, input, now), () => storedNow(input.campaignId, state.id, keys, identity), (previous) =>
     saveWikiEntry({ ...input, previous, id: state.id, keep: state.keep, progress: state.progress }, recipients, keys, identity),
   );
+}
 
-/** Players with write rights: stores summary and text */
+/**
+ * Players with write rights: stores summary and text. They can't tell deleted
+ * text from text they no longer see, so their version never brings any back.
+ */
 export const saveWikiTextForm = (state: WikiTry, campaignId: string, patch: { summary?: string; doc: WikiDoc }, live: OpenWikiItem, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> =>
-  attempt(state, live, textRow, () => storedNow(campaignId, state.id, keys, identity), async (now) => {
-    if (!now) throw new WikiChangedError(null);
-    return saveWikiText(campaignId, now, patch, keys, identity, (stored) => state.progress.note(state.id, rowText({ summary: stored.summary, doc: stored.doc }, '')));
+  attempt(state, live, textRow, (now) => now !== null && showsKnown(state, now), () => storedNow(campaignId, state.id, keys, identity), async (now) => {
+    if (!now) throw new WikiChangedError(null, false);
+    return saveWikiText(campaignId, now, patch, keys, identity, state.progress);
   });
 
 /** The member wants the own version although someone else changed the entry: the next try replaces `latest` */
