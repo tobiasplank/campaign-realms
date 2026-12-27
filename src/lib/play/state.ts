@@ -422,6 +422,12 @@ export function refundPaid(state: CharacterPlayState, limits: PlayLimits, paid: 
   return setSpentUses(state, limits, paid.key, (state.spentUses[paid.key] ?? 0) - paid.count);
 }
 
+/** Spends uses of whatever state holds once an action in a fight is stored */
+export const spendUses =
+  (limits: PlayLimits, key: string, count: number) =>
+  (state: CharacterPlayState): CharacterPlayState =>
+    setSpentUses(state, limits, key, spentUses(state, key) + count);
+
 // ---------------------------------------------------------------------------
 // Rests (SRD 5.2.1, "Short Rest" and "Long Rest")
 // ---------------------------------------------------------------------------

@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch" },
+  "summary": "Show what another device stored on a sheet when the member comes back to its page"
+}

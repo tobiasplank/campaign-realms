@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
 import { catchUp } from '../../../lib/play/rebase';
 import { emptyPlayState, parsePlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { fakeDocument } from './fakeReact';
 import { usePlayState, type PlayStateStore } from '../usePlayState';
 
 type Page = ReturnType<(typeof import('./fakeReact'))['fakePage']>;
@@ -20,7 +21,8 @@ const react = await vi.hoisted(async () => {
 });
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...react.hooks }));
 
-/** Messages reach the other window at once */
+/** Messages reach the other window at once, or wait here while they are held back */
+let late: (() => void)[] | null = null;
 class FakeChannel {
   static open = new Set<FakeChannel>();
   onmessage: ((event: { data: unknown }) => void) | null = null;
@@ -28,7 +30,12 @@ class FakeChannel {
     FakeChannel.open.add(this);
   }
   postMessage(data: unknown) {
-    for (const other of FakeChannel.open) if (other !== this) other.onmessage?.({ data: structuredClone(data) });
+    for (const other of FakeChannel.open) {
+      if (other === this) continue;
+      const deliver = () => other.onmessage?.({ data: structuredClone(data) });
+      if (late) late.push(deliver);
+      else deliver();
+    }
   }
   close() {
     FakeChannel.open.delete(this);
@@ -76,13 +83,19 @@ const gone = new Set<number>();
 let opened: CharacterPlayState;
 /** The revision the page loads with */
 let revision = 3;
+let shown: ReturnType<typeof fakeDocument>;
+/** The page of the first window */
+let hidden: ReturnType<typeof fakeDocument>;
+/** What the windows heard about lost changes */
+const lost: (boolean | null)[] = [null, null];
 const draw = (index: number) => {
   react.now.page = react.pages[index] as Page;
   react.now.page.render(() => {
     views[index] = usePlayState({
       keyVersion: 1,
       initial: opened,
-      handle: { key, keyVersion: 1, revision },
+      handle: revision > 0 ? { key, keyVersion: 1, revision } : null,
+      onConflict: (own) => void (lost[index] = own),
       limits,
       enabled: true,
       store: stores[index],
@@ -116,17 +129,25 @@ beforeEach(async () => {
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
   vi.stubGlobal('BroadcastChannel', FakeChannel);
   vi.stubGlobal('navigator', { locks });
+  vi.stubGlobal('document', fakeDocument());
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   queue = [];
   held = false;
   answerLost = false;
+  late = null;
   closed.clear();
   gone.clear();
   FakeChannel.open.clear();
   opened = { ...emptyPlayState(), damage: 10 };
   revision = 3;
+  lost.fill(null);
   stored = { value: opened, revision: 3 };
+  hidden = fakeDocument();
+  vi.stubGlobal('document', hidden);
   draw(0);
+  // The second window has a page of its own
+  shown = fakeDocument();
+  vi.stubGlobal('document', shown);
   await wait(100);
   expect(views.map((view) => view.leader)).toEqual([true, false]);
 });
@@ -184,6 +205,72 @@ describe('the second window of a sheet', () => {
     views[1].update({ ...views[1].state, inspiration: true });
     await wait(6000);
     expect([stored.value.damage, stored.value.inspiration, views[1].state.damage]).toEqual([25, true, 25]);
+  });
+
+  it('takes over a key only once it is stored', async () => {
+    [0, 1].forEach(leave);
+    [opened, revision, stored] = [emptyPlayState(), 0, { value: emptyPlayState(), revision: 0 }];
+    gone.clear();
+    draw(0);
+    await wait(300);
+    expect(views.map((view) => view.sectionKey)).toEqual([null, null]);
+    views[0].update({ ...views[0].state, damage: 3 });
+    await wait(2000);
+    expect([views[0].sectionKey?.key, stored.value.damage]).toEqual([views[1].sectionKey?.key, 3]);
+    expect(views[1].sectionKey).not.toBeNull();
+  });
+
+  it('tells both whether the member lost a change', async () => {
+    elsewhere({ exhaustion: 2 });
+    views[1].update({ ...views[1].state, exhaustion: 1 });
+    await wait(4000);
+    expect(lost).toEqual([true, true]);
+  });
+
+  it('tells the second one that its change is lost when that crossed the message', async () => {
+    elsewhere({ exhaustion: 2 });
+    // Only a DM role changed something in the first window
+    views[0].update({ ...views[0].state, exhaustion: 1 }, true);
+    await wait(1000);
+    late = [];
+    await wait(500);
+    expect(lost).toEqual([false, null]);
+    views[1].update({ ...views[1].state, damage: 12 });
+    const waiting = late;
+    late = null;
+    waiting.forEach((deliver) => deliver());
+    expect(lost).toEqual([false, true]);
+  });
+
+  it('lets the first one look for the newest state when the member comes back to it', async () => {
+    await wait(60_000);
+    elsewhere({ damage: 25 });
+    shown.comeBack();
+    await wait(500);
+    expect(views.map((view) => [view.state.damage, view.settled])).toEqual([[25, true], [25, true]]);
+    close(0);
+    await wait(4000);
+    expect([views[1].leader, stored.revision]).toEqual([true, 4]);
+  });
+
+  it('has it look also when a field was left focused in a window nobody sees, and later while one is filled in', async () => {
+    await wait(60_000);
+    hidden.focus();
+    hidden.visibilityState = 'hidden';
+    elsewhere({ damage: 25 });
+    shown.comeBack();
+    await wait(500);
+    expect(views.map((view) => view.state.damage)).toEqual([25, 25]);
+    // Side by side, the first one waits until its field is left
+    hidden.visibilityState = 'visible';
+    await wait(60_000);
+    elsewhere({ damage: 26 });
+    shown.comeBack();
+    await wait(5000);
+    expect(views[1].state.damage).toBe(25);
+    hidden.blur();
+    await wait(500);
+    expect(views.map((view) => view.state.damage)).toEqual([26, 26]);
   });
 
   it('shows what the first one holds, stored or not', async () => {

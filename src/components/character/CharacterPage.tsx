@@ -50,6 +50,7 @@ import {
   deleteCharacter,
   duplicateCharacter,
   fetchApprovals,
+  fetchOwnCharacter,
   openOwnSection,
   saveSectionWithLog,
   storeSection,
@@ -221,11 +222,17 @@ function View({
     void ensureCampaignKeys(requestLink.campaignId, identity)
       .then((keys) => shareSection(liveRecord, PLAY_STATE_SHARE, keys, identity))
       .then(() => setLiveRecord((current) => ({ ...current, shares: [...current.shares, PLAY_STATE_SHARE] })))
-      .catch((err) => {
-        sharing.current = false;
+      .catch(async (err: unknown) => {
         console.error('[characters] Sharing the play state with the DM roles failed:', err);
+        if (!(err instanceof CharacterApiError && err.status === 409)) {
+          sharing.current = false;
+          return;
+        }
+        // Refused for good: mostly another device shared it first, and re-encrypting needs to know that
+        const shares = (await fetchOwnCharacter(record.id).catch(() => null))?.shares;
+        if (shares) setLiveRecord((current) => ({ ...current, shares }));
       });
-  }, [requestLink, stateShared, liveRecord, identity]);
+  }, [requestLink, stateShared, liveRecord, identity, record.id]);
 
   if (!opened) {
     return (

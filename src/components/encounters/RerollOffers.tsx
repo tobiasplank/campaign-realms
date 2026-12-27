@@ -84,10 +84,9 @@ export default function RerollOffers({ dictionary, lang, records, combatants, mi
 
   const finish = async (offer: Offer, choice: RerollChoice, die: number, keep: 'new' | 'old') => {
     const play = ownPlay.get(offer.characterId);
-    const spent = play ? spendReroll(play.state, play.limits, choice.trait) : null;
-    if (!play || !spent) return;
+    if (!play || !spendReroll(play.state, play.limits, choice.trait)) return;
     const stored = await onSend({ t: 'reroll', attack: offer.record.seq, target: offer.record.target, pid: offer.pid, die, keep });
-    if (stored) play.update(spent);
+    if (stored) play.update((now) => spendReroll(now, play.limits, choice.trait) ?? now);
     setPicking(null);
   };
   const reroll = (offer: Offer, choice: RerollChoice) => {

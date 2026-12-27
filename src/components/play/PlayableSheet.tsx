@@ -141,7 +141,7 @@ export function PlaySession({
     // A damaged section can't be replaced (its key grant stays); a pending rekey changes the key version
     enabled: !opened.stateDamaged && writable,
     store,
-    onConflict: () => showSheetConflict(dictionary),
+    onConflict: (own) => showSheetConflict(dictionary, own),
     ...(rebase ? { rebase } : {}),
     ...(channel ? { channel, parse: parsePlayState } : {}),
   });
@@ -219,6 +219,7 @@ export function PlaySession({
     state,
     limits,
     update,
+    taken: play.taken,
     enabled: !opened.stateDamaged && writable && leader,
     settled: play.settled,
     changedText: dictionary.characters.play.requests.changed,
@@ -269,7 +270,7 @@ export function PlaySession({
           onFighting={setFighting}
         />
       )}
-      {requestLink && requests.asks.length > 0 && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} onHeal={(amount) => update(heal(state, limits, amount))} dictionary={dictionary} />}
+      {requestLink && requests.asks.length > 0 && <RollAskDialog asks={requests.asks} roller={ownRoller} onDone={requests.dismiss} onHeal={(amount) => update((now) => heal(now, limits, amount))} dictionary={dictionary} />}
     </SheetFightContext.Provider>
   );
 }
@@ -334,7 +335,7 @@ export function PlayableSheet({
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
-  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, roller, dictionary, itemName, countsWear });
+  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, taken: play.taken, roller, dictionary, itemName, countsWear });
   // Repair offers between characters (phase R): this browser answers offers for the character and spends its own casts
   const latestPlay = useRef(play);
   latestPlay.current = play;

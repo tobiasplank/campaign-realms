@@ -1,11 +1,12 @@
 /**
- * PUT /api/characters/<id>/sections/<section>: saves one sealed section with
+ * GET/PUT /api/characters/<id>/sections/<section>: one own section when it is
+ * newer than the one the page holds, and saving a sealed section with
  * revision check, grants and the campaign log entry.
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonObject } from '../../../../../lib/http';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
-import { base64ToBytea, envelopeToSectionColumns, isWrappedKey, MAX_SECTION_BODY_BYTES, toCharacterSection } from '../../../../../lib/characters/wire';
+import { base64ToBytea, byteaToBase64, envelopeToSectionColumns, isWrappedKey, MAX_SECTION_BODY_BYTES, sectionRowToEnvelope, toCharacterSection, type StoredSection } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID, type CharacterRequest } from '../../../../../lib/characters/server';
 
 /**
@@ -114,4 +115,54 @@ export const PUT: APIRoute = async (context) => {
   if (error) return characterWriteError(error, locale);
   if (!data?.length) return errorResponse('revisionConflict', 409, locale);
   return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, section) });
+};
+
+/**
+ * The caller's own section as stored now. Query: `keyVersion` and `revision`
+ * the page holds; `stored` is null when these are still the newest, so asking
+ * costs next to nothing.
+ */
+export const GET: APIRoute = async (context) => {
+  const request = await characterRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, userId, locale } = request;
+
+  const characterId = context.params.id ?? '';
+  const section = toCharacterSection(context.params.section);
+  const [keyVersion, revision] = ['keyVersion', 'revision'].map((name) => context.url.searchParams.get(name) ?? '');
+  if (!UUID.test(characterId) || !section || !/^\d{1,15}$/.test(keyVersion) || !/^\d{1,15}$/.test(revision)) return errorResponse('invalidRequest', 400, locale);
+
+  const { data: held, error: heldError } = await supabase
+    .from('character_sections')
+    .select('key_version, revision')
+    .eq('character_id', characterId)
+    .eq('owner_id', userId)
+    .eq('section', section)
+    .maybeSingle();
+  if (heldError) return characterWriteError(heldError, locale);
+  if (!held) return errorResponse('notFound', 404, locale);
+  if (held.key_version === Number(keyVersion) && held.revision === Number(revision)) return json({ success: true, stored: null });
+
+  const { data: row, error } = await supabase
+    .from('character_sections')
+    .select('section, key_version, revision, iv, ciphertext, owner_signature')
+    .eq('character_id', characterId)
+    .eq('owner_id', userId)
+    .eq('section', section)
+    .maybeSingle();
+  if (error) return characterWriteError(error, locale);
+  const envelope = row && sectionRowToEnvelope(row);
+  if (!row || !envelope) return errorResponse('notFound', 404, locale);
+  const { data: grant, error: grantError } = await supabase
+    .from('character_key_grants')
+    .select('wrapped_key')
+    .eq('character_id', characterId)
+    .eq('owner_id', userId)
+    .eq('section', section)
+    .eq('key_version', row.key_version)
+    .eq('recipient_kind', 'owner')
+    .eq('recipient_id', userId)
+    .maybeSingle();
+  if (grantError) return characterWriteError(grantError, locale);
+  return json({ success: true, stored: { envelope, wrappedKey: grant ? byteaToBase64(grant.wrapped_key) : null } satisfies StoredSection });
 };

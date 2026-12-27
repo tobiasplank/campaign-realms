@@ -23,6 +23,8 @@ export const ownRebase =
     return code && code.onNewest(characterId, identity, onStored, local);
   };
 
-export function showSheetConflict(dictionary: Pick<TranslationDictionary, 'characters' | 'ui'>): void {
-  showLastingToast(dictionary.characters.play.changedElsewhere, { label: dictionary.ui.reload, run: reloadPage }, 'warning', 'sheet-conflict');
+/** `own`: something the member changed here is not stored; what a DM role changed is applied again once the page is loaded */
+export function showSheetConflict(dictionary: Pick<TranslationDictionary, 'characters' | 'ui'>, own: boolean): void {
+  const { changedElsewhere, newerElsewhere } = dictionary.characters.play;
+  showLastingToast(own ? changedElsewhere : newerElsewhere, { label: dictionary.ui.reload, run: reloadPage }, 'warning', 'sheet-conflict');
 }
