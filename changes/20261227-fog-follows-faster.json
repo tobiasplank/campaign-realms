@@ -1,0 +1,4 @@
+{
+  "parts": { "maps": "patch" },
+  "summary": "Follow many maps with fog with a few requests, hide a place on several of them at once, and show in the small previews where most is uncovered"
+}

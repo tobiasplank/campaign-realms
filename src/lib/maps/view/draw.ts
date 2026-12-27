@@ -4,6 +4,7 @@
  * coarser one stands in for it, so the map never shows holes. Canvas 2D
  * (measured in phase 1); everything that knows the canvas stands here.
  */
+import type { FogCells } from './scene';
 import { levelCount, levelFor, tileArea, tilePixels, visibleTiles, type MapSize, type MapView, type TileAt, type TileSheet } from '../tiles';
 
 /** The tiles that show all of it at once: one, for the view of a group up to four */
@@ -81,11 +82,43 @@ const MELT_PX = 7;
 const STAIN_PX = 12;
 const STAIN = '58, 34, 14';
 
-/** The middle of a map that fills a box, as large as it can be, and its scale there */
-export function filledBy(size: MapSize, box: MapSize): MapSize & { x: number; y: number; scale: number } {
+/** Where a stretch of `length` cells sees the most; of equal ones the one nearest to the middle */
+function fullest(counts: readonly number[], length: number): number {
+  const [last, middle] = [counts.length - length, (counts.length - length) / 2];
+  let sum = counts.slice(0, length).reduce((all, count) => all + count, 0);
+  let best = { at: 0, sum };
+  for (let at = 1; at <= last; at += 1) {
+    sum += counts[at + length - 1] - counts[at - 1];
+    if (sum > best.sum || (sum === best.sum && Math.abs(at - middle) < Math.abs(best.at - middle))) best = { at, sum };
+  }
+  return best.at;
+}
+
+/**
+ * The part of a map that fills a box, as large as it can be, and its scale
+ * there: the middle, or in fog the part where most is uncovered. `cells` are
+ * those of what a group sees, so the choice tells nothing else.
+ */
+export function filledBy(size: MapSize, box: MapSize, cells: FogCells | null = null): MapSize & { x: number; y: number; scale: number } {
   const scale = Math.max(box.width / size.width, box.height / size.height);
   const [width, height] = [box.width / scale, box.height / scale];
-  return { x: (size.width - width) / 2, y: (size.height - height) / 2, width, height, scale };
+  let [x, y] = [(size.width - width) / 2, (size.height - height) / 2];
+  if (cells) {
+    const { columns, rows, open } = cells;
+    // Only one side is longer than the box
+    const wide = size.width - width > size.height - height;
+    const counts = new Array<number>(wide ? columns : rows).fill(0);
+    open.forEach((seen, index) => {
+      counts[wide ? index % columns : Math.floor(index / columns)] += seen;
+    });
+    const cell = (wide ? size.width : size.height) / counts.length;
+    const length = Math.max(1, Math.min(counts.length, Math.floor((wide ? width : height) / cell)));
+    // The box may see part of a cell more than counted, half of it on either side
+    const start = (seen: number, middle: number, end: number) => Math.min(end, Math.max(0, length === counts.length ? middle : (fullest(counts, length) + length / 2) * cell - seen / 2));
+    if (wide) x = start(width, x, size.width - width);
+    else y = start(height, y, size.height - height);
+  }
+  return { x, y, width, height, scale };
 }
 
 export interface Rect {
