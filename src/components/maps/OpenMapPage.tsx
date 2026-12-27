@@ -297,7 +297,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
           )}
         </div>
         {measure.active && <MeasureBar lang={lang} cell={cell} byGrid={seesGrid} measure={measure} />}
-        {gridding.open && <GridPanel lang={lang} drawn={drawing !== null} settings={gridding} busy={saving} onSave={() => void saveGrid()} onClose={gridding.close} />}
+        {gridding.open && <GridPanel lang={lang} drawn={drawing !== null} fogged={fogged !== null} settings={gridding} busy={saving} onSave={() => void saveGrid()} onClose={gridding.close} />}
         {placing !== null && (
           <div className="realm-map__placing realm-map-panel" role="status">
             <p className="min-w-0 flex-1 px-2 text-sm text-fg">

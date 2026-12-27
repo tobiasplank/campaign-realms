@@ -22,7 +22,7 @@ import type { useGridSettings } from './useGridSettings';
 const STRENGTHS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
 const FIT_MAX = 50;
 
-export default function GridPanel({ lang, drawn, settings, busy, onSave, onClose }: { lang: Locale; /** Shape, spot and scale come from its drawing */ drawn: boolean; settings: ReturnType<typeof useGridSettings>; busy: boolean; onSave: () => void; onClose: () => void }) {
+export default function GridPanel({ lang, drawn, fogged, settings, busy, onSave, onClose }: { lang: Locale; /** Shape, spot and scale come from its drawing */ drawn: boolean; fogged: boolean; settings: ReturnType<typeof useGridSettings>; busy: boolean; onSave: () => void; onClose: () => void }) {
   const t = getTranslations(lang).maps.grid;
   const { grid, cell, tool, ready } = settings;
   const squares = grid?.shape === 'square';
@@ -32,6 +32,7 @@ export default function GridPanel({ lang, drawn, settings, busy, onSave, onClose
   /** The DM types the length of a cell */
   const [typing, setTyping] = useState(false);
   const own = typing || (cell !== null && listed < 0);
+  const lengthMissing = grid !== null && !drawn && own && cell === null;
   const stepper = (label: string, value: number, onChange: (value: number) => void) => (
     <div className="flex items-center justify-between gap-2">
       <span className="text-sm font-semibold text-fg-secondary">{label}</span>
@@ -58,7 +59,7 @@ export default function GridPanel({ lang, drawn, settings, busy, onSave, onClose
           )}
           {tool.kind === 'known' && <LengthFields lang={lang} label={t.distance} value={tool.length} onChange={(length) => settings.setTool({ ...tool, length })} />}
           <p className="text-xs text-fg-muted" role="status">
-            {tool.kind === 'known' ? (ready && cell ? formatMessage(t.knownCell, { length: formatLength(1, cell, lang, 2) }) : t.knownHint) : tool.kind === 'end' ? (ready ? t.endHint : t.endFar) : ready ? t.fitHint : t.fitNone}
+            {tool.kind === 'known' ? (ready && cell ? formatMessage(t.knownCell, { length: formatLength(1, cell, lang, 2) }) : t.knownHint) : tool.kind === 'end' ? (ready ? t.endHint : t.endFar) : ready ? (squares ? t.fitHint : t.fitHintHexes) : t.fitNone}
           </p>
           {tool.kind === 'fit' && (
             <Button variant="secondary" size="sm" icon="crosshair" fullWidth disabled={!ready} onClick={settings.startEnd}>
@@ -115,7 +116,7 @@ export default function GridPanel({ lang, drawn, settings, busy, onSave, onClose
                       if (choice !== 'own') settings.setCell(CELL_LENGTHS[Number(choice)] ?? null);
                     }}
                   />
-                  {own && <LengthFields lang={lang} label={t.length} value={cell} onChange={settings.setCell} />}
+                  {own && <LengthFields lang={lang} label={t.length} value={cell} required onChange={(length) => (setTyping(true), settings.setCell(length))} />}
                   <Button variant="secondary" size="sm" icon="ruler" fullWidth onClick={() => (setTyping(false), settings.startKnown())}>
                     {t.known}
                   </Button>
@@ -128,14 +129,14 @@ export default function GridPanel({ lang, drawn, settings, busy, onSave, onClose
               <Slider label={t.strength} steps={STRENGTHS} value={grid.opacity} text={(percent) => formatMessage(t.percent, { percent })} onChange={(opacity) => settings.change({ opacity })} />
               <Toggle label={t.dashed} checked={grid.dashed === true} onChange={(on) => settings.change({ dashed: on || undefined })} />
               {squares && <Toggle label={t.exact} description={t.exactHint} checked={grid.exact === true} onChange={(on) => settings.change({ exact: on || undefined })} />}
-              <Toggle label={t.shown} description={t.shownHint} checked={grid.shown} onChange={(shown) => settings.change({ shown })} />
+              <Toggle label={t.shown} description={fogged ? t.shownHintFog : t.shownHint} checked={grid.shown} onChange={(shown) => settings.change({ shown })} />
             </>
           )}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={onClose}>
               {t.cancel}
             </Button>
-            <Button variant="primary" size="sm" busy={busy} onClick={onSave}>
+            <Button variant="primary" size="sm" busy={busy} disabled={lengthMissing} onClick={onSave}>
               {t.save}
             </Button>
           </div>

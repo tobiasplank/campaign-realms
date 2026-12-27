@@ -3,5 +3,7 @@
     "maps": "major"
   },
   "summary": "Lay a grid over a map, fit it to a printed one and measure distances",
-  "minClient": true
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't open maps with a stretched or dashed grid or with exact diagonals"
 }

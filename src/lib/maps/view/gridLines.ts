@@ -12,8 +12,10 @@ import type { MapSize, MapView } from '../tiles';
 const LEAST = 12;
 /** Pixels of the page of a dash with its gap, about */
 const DASH = 8;
-/** Hexagons are gone at this size and full at `LEAST` */
-const GONE = 6;
+/** Pixels of the page across a hexagon: gone at the first, full at the second. Thousands of small ones would make every picture slow */
+const HEX_FADE = [16, 26] as const;
+/** Hexagons of one stroke: many short paths are drawn faster than a long one */
+const HEX_CHUNK = 200;
 const COLORS: Record<MapGridSettings['color'], string> = { light: '255 250 235', dark: '24 18 10', gold: '242 207 115' };
 
 /** Every how many cells a line of squares is drawn; 0 for none */
@@ -28,7 +30,7 @@ export function dashes(side: number, about: number): { pattern: [number, number]
 }
 
 /** How much of its strength a hexagon grid keeps */
-export const hexStrength = (size: number, scale: number): number => Math.max(0, Math.min(1, (size * scale - GONE) / (LEAST - GONE)));
+export const hexStrength = (size: number, scale: number): number => Math.max(0, Math.min(1, (size * scale - HEX_FADE[0]) / (HEX_FADE[1] - HEX_FADE[0])));
 
 /** The columns and rows of hexagons that reach into a part of the map */
 export function cellsIn(grid: MapGrid, left: number, top: number, right: number, bottom: number): { a: [number, number]; b: [number, number] } {
@@ -93,7 +95,10 @@ export function drawGrid(context: CanvasRenderingContext2D, grid: MapGridSetting
       context.beginPath();
       context.rect(x(left), y(top), x(right) - x(left), y(bottom) - y(top));
       context.clip();
+      context.strokeStyle = `rgb(${COLORS[grid.color]} / ${strength})`;
+      dash(grid.size / Math.sqrt(3));
       context.beginPath();
+      let cells = 0;
       const { a, b } = cellsIn(grid, left, top, right, bottom);
       for (let column = a[0]; column <= a[1]; column += 1) {
         for (let row = b[0]; row <= b[1]; row += 1) {
@@ -101,10 +106,12 @@ export function drawGrid(context: CanvasRenderingContext2D, grid: MapGridSetting
           if (corners.every((corner) => corner.x < left) || corners.every((corner) => corner.x > right) || corners.every((corner) => corner.y < top) || corners.every((corner) => corner.y > bottom)) continue;
           // Three sides of every cell: its neighbours draw the others
           for (const corner of corners.slice(0, 4)) context[corner === corners[0] ? 'moveTo' : 'lineTo'](x(corner.x), y(corner.y));
+          cells += 1;
+          if (cells % HEX_CHUNK > 0) continue;
+          context.stroke();
+          context.beginPath();
         }
       }
-      context.strokeStyle = `rgb(${COLORS[grid.color]} / ${strength})`;
-      dash(grid.size / Math.sqrt(3));
       context.stroke();
     }
   }

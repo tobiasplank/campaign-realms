@@ -4,10 +4,13 @@ import NumberField from '../base/NumberField';
 import SegmentedControl from '../base/SegmentedControl';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/maps';
+import { formatLength } from '../../lib/maps/drawing/measures';
+import { CELL_MAX } from '../../lib/maps/map';
 import { lengthFrom, typedLength, type CellScale } from '../../lib/maps/measure';
+import { formatMessage } from '../../lib/ui/format';
 import { unitSystemFor } from '../../lib/ui/units';
 
-export default function LengthFields({ lang, label, value, onChange }: { lang: Locale; label: string; value: CellScale | null; onChange: (value: CellScale | null) => void }) {
+export default function LengthFields({ lang, label, value, required = false, onChange }: { lang: Locale; label: string; /** An empty field gets the hint too */ required?: boolean; value: CellScale | null; onChange: (value: CellScale | null) => void }) {
   const t = getTranslations(lang).maps.grid;
   const [{ typed, far }, setTyped] = useState<{ typed: number | null; far: boolean }>(() => (value ? typedLength(value, lang) : { typed: null, far: false }));
   const metric = unitSystemFor(lang) === 'metric';
@@ -27,6 +30,11 @@ export default function LengthFields({ lang, label, value, onChange }: { lang: L
           { value: 'far', label: metric ? t.kilometres : t.miles },
         ]}
       />
+      {value === null && (required || typed !== null) && (
+        <p className="w-full text-xs text-fg-muted" role="status">
+          {formatMessage(t.lengthHint, { most: formatLength(1, { value: CELL_MAX, unit: far ? 'mi' : 'ft' }, lang) })}
+        </p>
+      )}
     </div>
   );
 }

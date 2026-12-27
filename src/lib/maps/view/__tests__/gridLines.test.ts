@@ -1,16 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { cellAt, type MapGrid } from '../../grid';
-import { cellsIn, dashes, hexStrength, squareStep } from '../gridLines';
+import { cellsIn, dashes, drawGrid, hexStrength, squareStep } from '../gridLines';
 
 describe('lines of the grid', () => {
   it('shows every fifth or tenth line of squares when cells get small', () => {
     expect([1, 0.2, 0.1, 0.05, 0.02, 0.01].map((scale) => squareStep(70, scale))).toEqual([1, 1, 5, 5, 10, 0]);
   });
 
-  it('fades hexagons instead', () => {
+  it('fades hexagons instead, before so many are seen that drawing gets slow', () => {
     expect(hexStrength(70, 1)).toBe(1);
-    expect(hexStrength(90, 0.1)).toBeCloseTo(0.5);
-    expect(hexStrength(70, 0.05)).toBe(0);
+    expect(hexStrength(70, 0.3)).toBeCloseTo(0.5);
+    expect(hexStrength(70, 0.2)).toBe(0);
+  });
+
+  it('draws many hexagons in several strokes and leaves none of them out', () => {
+    const strokes: number[] = [];
+    let cells = 0;
+    const context = {
+      save() {}, restore() {}, clip() {}, rect() {}, lineTo() {},
+      beginPath: () => void (cells = 0),
+      moveTo: () => void (cells += 1),
+      stroke: () => void strokes.push(cells),
+    } as unknown as CanvasRenderingContext2D;
+    drawGrid(context, { shape: 'hex_point', size: 40, originX: 0, originY: 0, color: 'light', opacity: 40, shown: true }, { width: 2000, height: 1200 }, { x: 0, y: 0, scale: 1, width: 2000, height: 1200 }, 1);
+    expect(Math.max(...strokes)).toBeLessThanOrEqual(200);
+    // An area of 2000 to 1200 holds 1732 whole hexagons of this size
+    expect(strokes.reduce((sum, count) => sum + count, 0)).toBeGreaterThan(1732);
   });
 
   it('fills a side evenly with dashes', () => {
