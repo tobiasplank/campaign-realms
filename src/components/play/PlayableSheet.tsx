@@ -72,6 +72,8 @@ export interface PlaySessionValue {
   conditions: RollConditions;
   /** No Dungeon Master above the reader here (DM roles, NPC pages, characters outside a campaign): it may correct a death (S0, B1) */
   correctsDeath: boolean;
+  /** Name the browser's windows share this play state under; null where they don't */
+  channel: string | null;
 }
 
 /**
@@ -256,7 +258,7 @@ export function PlaySession({
   }, [build, content]);
   return (
     <SheetFightContext.Provider value={fight}>
-      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions, correctsDeath: !requestLink })}
+      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions, correctsDeath: !requestLink, channel: channel ?? null })}
       {/* Automatic bookings run on the one page that stores (S2) */}
       {encounterLink && (
         <EncounterLink
@@ -335,7 +337,7 @@ export function PlayableSheet({
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
-  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, taken: play.taken, roller, dictionary, itemName, countsWear });
+  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, taken: play.taken, roller, dictionary, itemName, countsWear, channel: session.channel });
   // Repair offers between characters (phase R): this browser answers offers for the character and spends its own casts
   const latestPlay = useRef(play);
   latestPlay.current = play;

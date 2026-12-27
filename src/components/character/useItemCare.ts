@@ -29,6 +29,7 @@ import { showToast } from '../../lib/ui/toast';
 import type { PlayStateStore } from '../play/usePlayState';
 import type { Roller } from '../play/useRoller';
 import type { InventoryLedgerView } from './useInventoryLedger';
+import { useOneWindow } from './useOneWindow';
 
 export interface ItemCare {
   /** Stages in force (empty while conditions are off) */
@@ -67,9 +68,11 @@ export interface ItemCareInput {
   itemName: (ref: string) => string;
   /** False where another browser counts the wear (the DM view of a player's character) */
   countsWear: boolean;
+  /** Name the browser's windows share the play state under: a hit reaches all of them, and one counts it; null where they don't */
+  channel: string | null;
 }
 
-export function useItemCare({ sheet, content, ledger, state, update, taken, roller, dictionary, itemName, countsWear }: ItemCareInput): ItemCare | null {
+export function useItemCare({ sheet, content, ledger, state, update, taken, roller, dictionary, itemName, countsWear, channel }: ItemCareInput): ItemCare | null {
   const t = dictionary.itemConditions;
   const settings = ledger?.conditions ?? null;
   const stages = useMemo(() => activeStages(settings), [settings]);
@@ -105,6 +108,7 @@ export function useItemCare({ sheet, content, ledger, state, update, taken, roll
     [ledger, automatic, countsWear, stages, content, update, itemName, nameOf, t.wornDown],
   );
 
+  const counting = useOneWindow(channel && `realm-wear:${channel}`);
   // Hits taken: lost hit points or temporary hit points wear the armor and shield
   const lastHp = useRef<{ damage: number; tempHp: number } | null>(null);
   const lastTaken = useRef<CharacterPlayState | null>(null);
@@ -112,13 +116,13 @@ export function useItemCare({ sheet, content, ledger, state, update, taken, roll
     const previous = taken.current.state !== lastTaken.current ? taken.current.state : lastHp.current;
     lastTaken.current = taken.current.state;
     lastHp.current = { damage: state.damage, tempHp: state.tempHp };
-    if (!previous || !automatic) return;
+    if (!previous || !automatic || !counting.current) return;
     if (state.damage > previous.damage || state.tempHp < previous.tempHp) {
       const ac = sheet.armorClass;
       if (ac.armor) wearLine(ac.armor, ac.armorCondition, wearPoints(false));
       if (ac.shield) wearLine(ac.shield, ac.shieldCondition, wearPoints(false));
     }
-  }, [state.damage, state.tempHp, automatic, sheet.armorClass, wearLine, taken]);
+  }, [state.damage, state.tempHp, automatic, sheet.armorClass, wearLine, taken, counting]);
 
   const weaponUsed = useCallback((ref: string, condition: string | undefined, fumble: boolean) => wearLine(ref, condition, wearPoints(fumble)), [wearLine]);
 

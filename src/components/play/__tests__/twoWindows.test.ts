@@ -273,6 +273,15 @@ describe('the second window of a sheet', () => {
     expect(views.map((view) => view.state.damage)).toEqual([26, 26]);
   });
 
+  it('hears that damage only came back when a potion is taken back', async () => {
+    views[0].update({ ...views[0].state, damage: 4 });
+    await wait(200);
+    expect(views[1].taken.current.state).toBeNull();
+    views[0].update((now) => ({ ...now, damage: 10 }), false, true);
+    await wait(200);
+    expect([views[1].state.damage, views[1].taken.current.state?.damage]).toEqual([10, 10]);
+  });
+
   it('shows what the first one holds, stored or not', async () => {
     views[0].update({ ...views[0].state, damage: 12 });
     await wait(200);

@@ -80,7 +80,7 @@ const isRefusal = (err: unknown): err is CharacterApiError => err instanceof Cha
 
 /** Messages between pages of one browser; a page reads them only through `parseMessage` */
 type ChannelMessage<T> =
-  /** `own`: the member changed something here that is not stored; `taken`: it comes from another device */
+  /** `own`: the member changed something here that is not stored; `taken`: it comes from another device or takes a change back, so it is no new hit */
   | { type: 'state'; value: T; repeated?: boolean; own?: boolean; taken?: boolean }
   /** `open`: a change after it still waits to be stored */
   | { type: 'saved'; handle: SectionHandle; value?: T; open?: boolean }
@@ -336,7 +336,7 @@ export function usePlayState<T = CharacterPlayState>({
       if (repeated) repeats.current = true;
       else own.current = true;
       if (!enabled) return;
-      bus.current?.postMessage({ type: 'state', value, repeated, own: !repeated } satisfies ChannelMessage<T>);
+      bus.current?.postMessage({ type: 'state', value, repeated, own: !repeated, taken: back } satisfies ChannelMessage<T>);
       schedule(value);
     },
     [enabled, normalized, schedule],
