@@ -15,9 +15,12 @@ import SegmentedControl from '../base/SegmentedControl';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
+import '../../i18n/parts/characterWizard';
+import '../../i18n/parts/players';
 import type { Identity } from '../../lib/crypto/identity';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
 import { fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
+import { describeProblem } from '../campaign/players/problemText';
 import { issueTarget } from '../../lib/characters/wizardChecklist';
 import { reportSheetSave } from './logReport';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
@@ -28,9 +31,14 @@ import { pruneChoices, resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import { isEmptyProfile, SECTION_VERSION, STORY_FIELDS, type CharacterSheetSection, type CharacterStorySection, type StoryField } from '../../lib/rules/srd521/parse';
+import { fittingIncreases, isIncreaseChoice, type Increases } from '../../lib/rules/srd521/increases';
+import { characterProblems, isAsked } from '../../lib/rules/srd521/problems';
+import { validateResolved, type RulesOptions } from '../../lib/rules/srd521/validate';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
+import AskedPoint from './AskedPoint';
 import DifferenceTable from './DifferenceTable';
+import IncreaseChoice from './IncreaseChoice';
 import type { RulesLabels } from './labels';
 import { profileFact } from './sheet/profileFacts';
 import { changeTitle, describeChange, profilePatchFacts, proposalSteps, sheetDifferences, stepBuilds, type Difference, type ItemStep } from './proposalText';
@@ -45,6 +53,12 @@ interface ProposalPanelProps {
   lang: string;
   /** Where the player changes the sheet, for points the DM leaves to them */
   editHref: string;
+  /** Limits of the campaign the sheet is checked with */
+  options: RulesOptions;
+  /** In a campaign the DM approves the changed sheet */
+  needsApproval: boolean;
+  /** Names the points an open proposal shows (`code|path`), so the sheet doesn't show them twice */
+  onPoints: (keys: ReadonlySet<string>) => void;
   /** Called after the accepted points were written */
   onApplied: () => void;
 }
@@ -78,12 +92,14 @@ async function loadOwnSection<S extends 'sheet' | 'card' | 'story'>(characterId:
   return opened.ok ? opened : null;
 }
 
-export default function ProposalPanel({ characterId, campaignId, identity, content, labels, dictionary, lang, editHref, onApplied }: ProposalPanelProps) {
+export default function ProposalPanel({ characterId, campaignId, identity, content, labels, dictionary, lang, editHref, options, needsApproval, onPoints, onApplied }: ProposalPanelProps) {
   const t = dictionary.proposals;
   const ctx = useMemo(() => ({ characterId, campaignId }), [characterId, campaignId]);
   const [opened, setOpened] = useState<OpenProposal | null>(null);
   const [sheet, setSheet] = useState<CharacterSheetSection | null>(null);
   const [story, setStory] = useState<CharacterStorySection | null>(null);
+  /** Increases chosen for a point the DM left to the player */
+  const [chosen, setChosen] = useState<Increases | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   /** The build before and after this page wrote its answers: sending again after a failure starts from the former one */
   const written = useRef<{ before: CharacterBuild; after: string } | null>(null);
@@ -96,6 +112,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       const response = await fetchProposal(campaignId, characterId);
       const next = response.proposal?.status === 'sent' ? await openProposalAsOwner(response, ctx, identity) : null;
       setOpened(next);
+      onPoints(new Set((next?.proposal.items ?? []).flatMap((item) => (item.key ? [item.key] : []))));
       if (next) {
         const previous = new Map((next.answers?.answers ?? []).map((answer) => [answer.id, answer]));
         setAnswers(Object.fromEntries(next.proposal.items.map((item) => [item.id, { accepted: previous.get(item.id)?.accepted ?? null, comment: previous.get(item.id)?.comment ?? '' }])));
@@ -103,8 +120,9 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     } catch (err) {
       console.error('[proposals] Loading the proposal failed:', err);
       setOpened(null);
+      onPoints(new Set());
     }
-  }, [campaignId, characterId, ctx, identity]);
+  }, [campaignId, characterId, ctx, identity, onPoints]);
 
   useEffect(() => {
     void load();
@@ -136,9 +154,34 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     return new Map(base && items ? proposalSteps(base, items, (id) => out.has(id)).map((step) => [step.item.id, step]) : []);
   }, [base, items, declined]);
   const texts = { dictionary, labels, creatureName };
+  const checked = useMemo(() => {
+    if (!base) return null;
+    const resolved = resolveBuild(base, content);
+    const issues = validateResolved(resolved, content, options);
+    return { resolved, issues, problems: characterProblems(resolved, issues) };
+  }, [base, content, options]);
 
   if (!opened) return null;
-  const allDecided = opened.proposal.items.every((item) => answers[item.id]?.accepted !== null && answers[item.id]?.accepted !== undefined);
+  const allowed = checked?.resolved.background?.data.abilityScores ?? [];
+  const scores = base?.abilities?.base ?? null;
+  const increases = chosen ?? fittingIncreases(base?.backgroundBonus ?? {}, allowed, scores);
+  /** A point of the check the DM left to the player */
+  const asksFor = (item: ProposalItem): string | null => (item.change.kind === 'note' && item.key?.includes('|') ? item.key : null);
+  const problemOf = (key: string) => checked?.problems.find((problem) => isAsked(problem, [key])) ?? null;
+  const asksIncreases = (item: ProposalItem) => asksFor(item)?.endsWith('|backgroundBonus') === true;
+  /** Solving a point is its answer; other points take the player's choice */
+  const decisionOf = (item: ProposalItem): boolean | null => {
+    const answer = answers[item.id]?.accepted ?? null;
+    const key = asksFor(item);
+    if (key === null || answer === false) return answer;
+    if (!checked) return null;
+    return !problemOf(key) || (asksIncreases(item) && isIncreaseChoice(increases, allowed, scores)) || null;
+  };
+  const { items: points } = opened.proposal;
+  const allDecided = points.every((item) => decisionOf(item) !== null);
+  const onlyAsked = points.every((item) => asksFor(item) !== null);
+  // The increases the player chose here, once that point is answered
+  const solution = points.some((item) => asksIncreases(item) && decisionOf(item) === true && problemOf(item.key ?? '')) ? increases : null;
 
   /** Opens the step of the wizard where the point is changed */
   const editLink = (item: ProposalItem, step: ItemStep | undefined): string => {
@@ -165,12 +208,12 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     setBusy(true);
     setError(null);
     try {
-      const accepted = new Set(Object.entries(answers).flatMap(([id, answer]) => (answer.accepted ? [id] : [])));
+      const accepted = new Set(points.flatMap((item) => (decisionOf(item) ? [item.id] : [])));
       const storyTexts = acceptedStory(opened.proposal, accepted);
       const facts = acceptedProfile(opened.proposal, accepted);
       if (Object.keys(storyTexts).length + Object.keys(facts).length > 0) await saveStoryTexts(characterId, storyTexts, facts, identity);
       const changes = opened.proposal.items.flatMap((item) => (accepted.has(item.id) ? [item.change] : []));
-      if (changes.some((change) => changesBuild(change) || change.kind === 'companion')) {
+      if (solution || changes.some((change) => changesBuild(change) || change.kind === 'companion')) {
         // The latest stored revision, in case the player edited meanwhile
         const current = await loadOwnSection(characterId, 'sheet', identity);
         if (!current) throw new CharacterApiError(422, t.applyFailed);
@@ -178,7 +221,10 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
         const start = written.current && written.current.after === JSON.stringify(stored) ? written.current.before : stored;
         const applied = applyAccepted(start, opened.proposal, accepted);
         // What a replaced class, species, background or choice had opened goes with it, as in the wizard
-        const build = changes.some((change) => change.kind === 'field' || change.kind === 'choice') ? pruneChoices(applied, content) : applied;
+        const pruned = changes.some((change) => change.kind === 'field' || change.kind === 'choice') ? pruneChoices(applied, content) : applied;
+        const build = solution ? { ...pruned, backgroundBonus: solution } : pruned;
+        // Another tab or an accepted point may have changed the background since the choice
+        if (solution && !isIncreaseChoice(solution, resolveBuild(build, content).background?.data.abilityScores ?? [], build.abilities?.base ?? null)) throw new CharacterApiError(422, t.applyFailed);
         const references = collectReferences(build, content, current.value.references);
         const { references: _previous, companions: previousCompanions, ...rest } = current.value;
         // Companions the DM assigned join the list; the item id becomes the companion id
@@ -221,7 +267,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       await answerProposal(
         ctx,
         opened,
-        { version: PROPOSAL_VERSION, answers: opened.proposal.items.map((item) => ({ id: item.id, accepted: answers[item.id]?.accepted === true, comment: answers[item.id]?.comment ?? '' })) },
+        { version: PROPOSAL_VERSION, answers: opened.proposal.items.map((item) => ({ id: item.id, accepted: decisionOf(item) === true, comment: answers[item.id]?.comment ?? '' })) },
         identity,
       );
       showToast(t.answered);
@@ -239,10 +285,10 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     <section className="space-y-4 p-5 rounded-xl border border-line-gold realm-surface" aria-labelledby="proposal-heading">
       <div className="space-y-1">
         <h2 id="proposal-heading" className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
-          <Icon name="message-square" className="text-gold" />
-          {t.heading}
+          <Icon name={onlyAsked ? 'alert-circle' : 'message-square'} className={onlyAsked ? 'text-warning' : 'text-gold'} />
+          {onlyAsked ? dictionary.characters.fixes.title : t.heading}
         </h2>
-        <p className="text-sm text-fg-secondary">{t.text}</p>
+        <p className="text-sm text-fg-secondary">{onlyAsked ? t.asked : t.text}</p>
       </div>
       {opened.proposal.message && <p className="text-sm text-fg whitespace-pre-line rounded-lg bg-surface-sunken p-3">{opened.proposal.message}</p>}
       {error && <Alert tone="danger">{error}</Alert>}
@@ -252,6 +298,28 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           const step = steps.get(item.id);
           const differences = differencesOf(step);
           const { change } = item;
+          const key = asksFor(item);
+          if (key !== null) {
+            const problem = problemOf(key);
+            const about = problem && checked ? describeProblem(problem.issue, checked.issues, checked.resolved, labels, dictionary, lang) : null;
+            return (
+              <AskedPoint
+                key={item.id}
+                title={about?.title ?? t.noChange}
+                text={about ? [about.text, about.meaning].filter(Boolean).join(' ') : item.label}
+                ask={item.comment}
+                solved={checked !== null && problem === null}
+                declined={answer.accepted === false}
+                comment={answer.comment}
+                editHref={asksIncreases(item) ? null : editLink(item, step)}
+                t={t}
+                onDecline={(next) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: next ? false : null } }))}
+                onComment={(comment) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, comment } }))}
+              >
+                {asksIncreases(item) && checked && <IncreaseChoice resolved={checked.resolved} content={content} value={increases} labels={labels} dictionary={dictionary} onChange={setChosen} />}
+              </AskedPoint>
+            );
+          }
           return (
             <li key={item.id} className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-3">
               <div className="space-y-1">
@@ -259,7 +327,8 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
                 <p className="text-sm font-semibold text-fg">{describeChange(change, step ? stepBuilds(step, content) : [], texts)}</p>
                 {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
                 {change.kind === 'note' && (
-                  <a className="realm-details-link" href={editLink(item, step)}>
+                  <a className="realm-btn realm-btn--secondary realm-btn--sm" href={editLink(item, step)}>
+                    <Icon name="arrow-right" />
                     {t.editSheet}
                   </a>
                 )}
@@ -300,18 +369,19 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           );
         })}
       </ol>
-      <div className="flex flex-wrap justify-end gap-3">
-        {opened.proposal.items.length > 1 && (
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {onlyAsked && solution && needsApproval && <span className="text-xs text-fg-muted">{dictionary.characters.fixes.approvalNote}</span>}
+        {points.some((item) => asksFor(item) === null) && points.length > 1 && (
           <Button
             variant="secondary"
             disabled={busy}
-            onClick={() => setAnswers((current) => Object.fromEntries(opened.proposal.items.map((item) => [item.id, { accepted: true, comment: current[item.id]?.comment ?? '' }])))}
+            onClick={() => setAnswers((current) => Object.fromEntries(points.map((item) => [item.id, { accepted: asksFor(item) === null ? true : (current[item.id]?.accepted ?? null), comment: current[item.id]?.comment ?? '' }])))}
           >
             {t.acceptAll}
           </Button>
         )}
         <Button variant="primary" icon="check" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
-          {t.submit}
+          {points.length === 1 && solution ? dictionary.characters.fixes.apply : t.submit}
         </Button>
       </div>
     </section>

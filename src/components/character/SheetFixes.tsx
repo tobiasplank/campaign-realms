@@ -15,15 +15,12 @@ import { describeProblem } from '../campaign/players/problemText';
 import { issueTarget } from '../../lib/characters/wizardChecklist';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
-import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { fittingIncreases, isIncreaseChoice } from '../../lib/rules/srd521/increases';
-import { characterProblems } from '../../lib/rules/srd521/problems';
+import { characterProblems, isAsked } from '../../lib/rules/srd521/problems';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import { validateResolved, type RulesOptions } from '../../lib/rules/srd521/validate';
-import DifferenceTable from './DifferenceTable';
-import IncreasePicker from './IncreasePicker';
+import IncreaseChoice from './IncreaseChoice';
 import type { RulesLabels } from './labels';
-import { sheetDifferences } from './proposalText';
 
 interface SheetFixesProps {
   build: CharacterBuild;
@@ -35,11 +32,13 @@ interface SheetFixesProps {
   editHref: string;
   /** In a campaign the DM approves the changed sheet */
   needsApproval: boolean;
+  /** Points the DM's proposal shows with its answer; they stand there only */
+  handled: ReadonlySet<string>;
   /** Stores the changed build and shows the message */
   save: (next: CharacterBuild, message: string) => Promise<void>;
 }
 
-export default function SheetFixes({ build, content, options, labels, dictionary, lang, editHref, needsApproval, save }: SheetFixesProps) {
+export default function SheetFixes({ build, content, options, labels, dictionary, lang, editHref, needsApproval, handled, save }: SheetFixesProps) {
   const t = dictionary.characters.fixes;
   const { resolved, issues, problems } = useMemo(() => {
     const resolved = resolveBuild(build, content);
@@ -51,16 +50,13 @@ export default function SheetFixes({ build, content, options, labels, dictionary
   const [increases, setIncreases] = useState(() => fittingIncreases(build.backgroundBonus, allowed, base));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (problems.length === 0) return null;
 
   const complete = isIncreaseChoice(increases, allowed, base);
-  const next = { ...build, backgroundBonus: increases };
-  const differences = complete ? sheetDifferences(deriveCharacterSheet(build, content), deriveCharacterSheet(next, content), labels, dictionary) : [];
   const apply = async () => {
     setBusy(true);
     setFailed(false);
     try {
-      await save(next, needsApproval ? t.savedApproval : t.saved);
+      await save({ ...build, backgroundBonus: increases }, needsApproval ? t.savedApproval : t.saved);
     } catch (err) {
       console.error('[characters] Saving a fixed sheet failed:', err);
       setFailed(true);
@@ -68,8 +64,10 @@ export default function SheetFixes({ build, content, options, labels, dictionary
     }
   };
   // Several issues of the increases are one choice
-  const increaseProblem = problems.find((problem) => problem.issue.path === 'backgroundBonus');
-  const points = problems.filter((problem) => problem.issue.path !== 'backgroundBonus' || problem === increaseProblem);
+  const open = problems.filter((problem) => !isAsked(problem, handled));
+  const increaseProblem = open.find((problem) => problem.issue.path === 'backgroundBonus');
+  const points = open.filter((problem) => problem.issue.path !== 'backgroundBonus' || problem === increaseProblem);
+  if (points.length === 0) return null;
 
   return (
     <section className="space-y-4 rounded-xl border border-warning-line realm-surface p-5" aria-labelledby="sheet-fixes-title">
@@ -88,8 +86,7 @@ export default function SheetFixes({ build, content, options, labels, dictionary
               </div>
               {problem === increaseProblem ? (
                 <>
-                  <IncreasePicker allowed={allowed} value={increases} base={base} labels={labels} t={dictionary.characterWizard.abilitiesStep} onChange={setIncreases} />
-                  <DifferenceTable differences={differences} t={dictionary.proposals} />
+                  <IncreaseChoice resolved={resolved} content={content} value={increases} labels={labels} dictionary={dictionary} onChange={setIncreases} />
                   {failed && <p className="text-sm text-danger">{t.failed}</p>}
                   <div className="flex flex-wrap items-center gap-3">
                     <Button variant="primary" size="sm" icon="check" busy={busy} disabled={!complete || busy} onClick={() => void apply()}>

@@ -92,6 +92,8 @@ interface CharacterPageProps {
   approvals: ApprovalRecord[];
 }
 
+const NOTHING_ASKED: ReadonlySet<string> = new Set();
+
 interface Opened {
   card: SectionValues['card'] | null;
   sheet: SectionValues['sheet'] | null;
@@ -152,6 +154,8 @@ function View({
   const [busy, setBusy] = useState<'duplicate' | 'delete' | null>(null);
   // The record with the latest play state envelope: rekey and reshare re-encrypt every section
   const [liveRecord, setLiveRecord] = useState(record);
+  // Points an open proposal of the DM shows; null until that is known, so no point appears twice or jumps
+  const [asked, setAsked] = useState<ReadonlySet<string> | null>(null);
   // The owner grant of the play state comes with its first revision and is kept afterwards
   const stateKey = useRef<string | null>(record.sections.state?.wrappedKey ?? null);
   const storeState = useCallback<PlayStateWriter>(
@@ -340,6 +344,8 @@ function View({
   // Sharing toggles are a step of the edit wizard; the header shows the approval
   // The level a character reached by playing is no open point
   const fixOptions = { ...(inCampaign && campaign ? toRulesOptions(campaign.rules) : {}), maxStartingLevel: undefined, maxLevel: earned ?? build?.level };
+  const handled = record.campaignId && !record.rekeyRequired ? asked : NOTHING_ASKED;
+  const needsApproval = inCampaign && campaign?.ownerIsDm !== true;
   const showApproval = inCampaign && !record.rekeyRequired && record.status === 'complete';
   const canLevelUp = playable && build !== null && !record.rekeyRequired && !needsConform && earned !== null && levelUpAvailable(build, earned);
 
@@ -449,7 +455,7 @@ function View({
           </span>
         </Alert>
       )}
-      {spellbookEdit && !needsConform && (
+      {spellbookEdit && !needsConform && handled && (
         <SheetFixes
           build={spellbookEdit.build}
           content={content}
@@ -458,7 +464,8 @@ function View({
           dictionary={dictionary}
           lang={lang}
           editHref={characterEditPath(record.publicId)}
-          needsApproval={inCampaign && campaign?.ownerIsDm !== true}
+          needsApproval={needsApproval}
+          handled={handled}
           save={spellbookEdit.save}
         />
       )}
@@ -473,6 +480,9 @@ function View({
           dictionary={dictionary}
           lang={lang}
           editHref={characterEditPath(record.publicId)}
+          options={fixOptions}
+          needsApproval={needsApproval}
+          onPoints={setAsked}
           onApplied={() => window.location.reload()}
         />
       )}

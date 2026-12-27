@@ -38,6 +38,16 @@ function stageOf(issue: Issue, slot: ChoiceSlot | null): ProblemStage {
   return 'other';
 }
 
+/**
+ * Whether one of the keys (`code|path`, as proposals name their points)
+ * means this problem. The increases of the background are one choice,
+ * whatever does not fit about them.
+ */
+export function isAsked(problem: Problem, keys: Iterable<string>): boolean {
+  const { code, path = '' } = problem.issue;
+  return [...keys].some((key) => key === `${code}|${path}` || (path === 'backgroundBonus' && key.endsWith(`|${path}`)));
+}
+
 /** Open issues (errors and incomplete choices), one per place and code, in dependency order */
 export function characterProblems(resolved: ResolvedBuild, issues: readonly Issue[]): Problem[] {
   const seen = new Set<string>();
