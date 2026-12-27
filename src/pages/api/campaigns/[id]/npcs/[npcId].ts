@@ -6,7 +6,7 @@ import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../../lib/http';
 import { hasOnly, isObject, objectWith } from '../../../../../lib/validate';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
-import { base64ToBytea, envelopeToSectionColumns, isWrappedKey, MAX_SECTION_BODY_BYTES, toCharacterSection, toCharacterStatus } from '../../../../../lib/characters/wire';
+import { envelopeToSectionColumns, firstSectionArgs, isWrappedKey, MAX_SECTION_BODY_BYTES, resealArgs, toCharacterSection, toCharacterStatus } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
 import { toNpcCombat, toNpcRecipientKind } from '../../../../../lib/npcs/wire';
 
@@ -18,6 +18,7 @@ import { toNpcCombat, toNpcRecipientKind } from '../../../../../lib/npcs/wire';
  * - `section`  next revision of a section; the first revision brings the
  *              section key wrapped for the DM key (`dmWrappedKey`, `dmKeyVersion`).
  * - `grants`   grants of the current key version (campaign, DM key, controller).
+ * - `reseal`   next revision of a section under a new key, with all its grants.
  * - `reveal`   reveal to the members or hide again.
  * - `controller` assign to a member (or nobody), optionally with play permission.
  * - `combat`   kind of combat sheet.
@@ -36,16 +37,33 @@ async function npcOf(supabase: Awaited<ReturnType<typeof characterRequest>>, cam
 const ACTION_KEYS = new Map<string, readonly string[]>([
   ['section', ['section', 'envelope', 'dmWrappedKey', 'dmKeyVersion']],
   ['grants', ['grants']],
+  ['reseal', ['section', 'envelope', 'grants']],
   ['reveal', ['revealed']],
   ['controller', ['userId', 'canPlay']],
   ['combat', ['combat']],
   ['status', ['status']],
 ]);
 
+/** The grants of a body as the database functions take them, null when one of them is malformed */
+function readGrants(value: unknown) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_GRANTS) return null;
+  const grants = [];
+  for (const entry of value) {
+    const raw = objectWith(entry, ['section', 'recipientKind', 'campaignKeyVersion', 'wrappedKey']);
+    const section = toCharacterSection(raw?.section);
+    const recipientKind = toNpcRecipientKind(raw?.recipientKind);
+    if (!raw || !section || !recipientKind || !isWrappedKey(raw.wrappedKey)) return null;
+    const campaignKeyVersion = recipientKind === 'controller' ? null : raw.campaignKeyVersion;
+    if (campaignKeyVersion !== null && (typeof campaignKeyVersion !== 'number' || !Number.isInteger(campaignKeyVersion))) return null;
+    grants.push({ section, recipientKind, campaignKeyVersion, wrappedKey: raw.wrappedKey });
+  }
+  return grants;
+}
+
 export const POST: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
-  const { supabase, userId, locale } = request;
+  const { supabase, locale } = request;
   const campaignId = context.params.id ?? '';
   const npcId = context.params.npcId ?? '';
   if (!UUID.test(campaignId) || !UUID.test(npcId)) return errorResponse('invalidRequest', 400, locale);
@@ -64,36 +82,15 @@ export const POST: APIRoute = async (context) => {
       const section = toCharacterSection(value.section);
       const envelope = parseSectionEnvelope(value.envelope);
       if (!section || !envelope) return errorResponse('invalidEnvelope', 400, locale);
-      const columns = envelopeToSectionColumns(envelope);
       if (envelope.revision === 1) {
         if (!isWrappedKey(value.dmWrappedKey) || !Number.isInteger(value.dmKeyVersion)) return errorResponse('invalidEnvelope', 400, locale);
-        // A grant left over from a failed first save is replaced
-        const { error: staleGrantError } = await supabase
-          .from('character_key_grants')
-          .delete()
-          .eq('character_id', npcId)
-          .eq('section', section)
-          .eq('key_version', envelope.keyVersion)
-          .eq('recipient_kind', 'campaign_gm');
-        if (staleGrantError) return characterWriteError(staleGrantError, locale);
-        const { error: grantError } = await supabase.from('character_key_grants').insert({
-          character_id: npcId,
-          owner_id: userId,
-          section,
-          key_version: envelope.keyVersion,
-          recipient_kind: 'campaign_gm',
-          recipient_id: campaignId,
-          campaign_key_version: value.dmKeyVersion as number,
-          wrapped_key: base64ToBytea(value.dmWrappedKey),
-        });
-        if (grantError) return characterWriteError(grantError, locale);
-        const { error } = await supabase.from('character_sections').insert({ character_id: npcId, owner_id: userId, section, ...columns });
+        const { error } = await supabase.rpc('create_character_section', { ...firstSectionArgs(npcId, section, envelope, value.dmWrappedKey), p_campaign_key_version: value.dmKeyVersion as number });
         if (error) return characterWriteError(error, locale);
         return json({ success: true, revision: 1 });
       }
       const { data, error } = await supabase
         .from('character_sections')
-        .update(columns)
+        .update(envelopeToSectionColumns(envelope))
         .eq('character_id', npcId)
         .eq('section', section)
         .eq('revision', envelope.revision - 1)
@@ -104,42 +101,22 @@ export const POST: APIRoute = async (context) => {
     }
 
     case 'grants': {
-      if (!Array.isArray(value.grants) || value.grants.length === 0 || value.grants.length > MAX_GRANTS) return errorResponse('invalidRequest', 400, locale);
-      const { data: settings } = await supabase.from('campaign_npcs').select('controller_id').eq('character_id', npcId).maybeSingle();
-      const rows = [];
-      for (const entry of value.grants) {
-        const raw = objectWith(entry, ['section', 'recipientKind', 'campaignKeyVersion', 'wrappedKey']);
-        if (!raw) return errorResponse('invalidRequest', 400, locale);
-        const section = toCharacterSection(raw.section);
-        const recipientKind = toNpcRecipientKind(raw.recipientKind);
-        if (!section || !recipientKind || !isWrappedKey(raw.wrappedKey)) return errorResponse('invalidRequest', 400, locale);
-        const controller = recipientKind === 'controller';
-        if (controller ? !settings?.controller_id : !Number.isInteger(raw.campaignKeyVersion)) return errorResponse('invalidRequest', 400, locale);
-        rows.push({
-          character_id: npcId,
-          owner_id: userId,
-          section,
-          key_version: npc.key_version,
-          recipient_kind: recipientKind,
-          recipient_id: controller ? (settings?.controller_id as string) : campaignId,
-          campaign_key_version: controller ? null : (raw.campaignKeyVersion as number),
-          wrapped_key: base64ToBytea(raw.wrappedKey),
-        });
-      }
-      // Replaced as a whole per section and recipient
-      for (const row of rows) {
-        const { error: staleGrantError } = await supabase
-          .from('character_key_grants')
-          .delete()
-          .eq('character_id', npcId)
-          .eq('section', row.section)
-          .eq('key_version', row.key_version)
-          .eq('recipient_kind', row.recipient_kind);
-        if (staleGrantError) return characterWriteError(staleGrantError, locale);
-      }
-      const { error } = await supabase.from('character_key_grants').insert(rows);
+      const grants = readGrants(value.grants);
+      if (!grants) return errorResponse('invalidRequest', 400, locale);
+      // Replaced per section and recipient, all of them or none
+      const { error } = await supabase.rpc('replace_npc_grants', { p_character_id: npcId, p_grants: grants });
       if (error) return characterWriteError(error, locale);
       return json({ success: true });
+    }
+
+    case 'reseal': {
+      const section = toCharacterSection(value.section);
+      const envelope = parseSectionEnvelope(value.envelope);
+      const grants = readGrants(value.grants);
+      if (!section || !envelope || !grants) return errorResponse('invalidEnvelope', 400, locale);
+      const { error } = await supabase.rpc('reseal_npc_section', { ...resealArgs(npcId, section, envelope), p_grants: grants });
+      if (error) return characterWriteError(error, locale);
+      return json({ success: true, revision: envelope.revision });
     }
 
     case 'reveal': {
