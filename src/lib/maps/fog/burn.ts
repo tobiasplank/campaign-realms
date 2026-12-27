@@ -18,7 +18,7 @@ export interface TilePixels {
 }
 
 /** Empties everything of a level 0 tile (`tile` as the map counts it) that `shown` doesn't show */
-export function burnt({ width, height, data }: TilePixels, { size, columns }: FogMask, shown: Uint8Array, tile: Pick<TileAt, 'x' | 'y'>): TilePixels {
+export function burnt({ width, height, data }: TilePixels, { size, columns }: Pick<FogMask, 'size' | 'columns'>, shown: Uint8Array, tile: Pick<TileAt, 'x' | 'y'>): TilePixels {
   const area = tileArea(size, { level: 0, x: tile.x, y: tile.y });
   if (area.width !== width || area.height !== height || data.length !== width * height * RGBA) throw new Error('tile of another size');
   const left = new Uint8ClampedArray(data.length);

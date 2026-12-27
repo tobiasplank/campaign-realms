@@ -89,6 +89,29 @@ export function dropAllShared(): void {
   for (const clear of forgetters) clear();
 }
 
+export interface ChangeWatch {
+  /** Whether something may have changed since the last question; without a live stream always */
+  changed: () => boolean;
+  stop: () => void;
+}
+
+let watches = 0;
+
+/** For long work that has to notice changes on the way: ends like a shared load would, and asks nobody */
+export function watchChanges(options: ShareOptions): ChangeWatch {
+  const key = `watch:${(watches += 1)}`;
+  const start = () => void share(key, options, Promise.resolve());
+  start();
+  return {
+    changed: () => {
+      if (peekShared(key)) return false;
+      start();
+      return true;
+    },
+    stop: () => dropShared(key),
+  };
+}
+
 /** The live stream of a campaign opened or was lost. After a gap everything loads again. */
 export function setCampaignLive(campaignId: string, open: boolean): void {
   if (open) {

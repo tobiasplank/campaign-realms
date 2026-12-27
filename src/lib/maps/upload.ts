@@ -96,7 +96,7 @@ const RETRY_AFTER_MS = [1000, 3000, 9000];
 /** The status of an answer that won't change when asked again; null for a broken line or a busy server */
 const finalStatus = (err: unknown): number | null => (err instanceof SendError && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429 ? err.status : null);
 
-const uploadError = (err: unknown): MapUploadError => {
+export const uploadError = (err: unknown): MapUploadError => {
   if (err instanceof MapUploadError) return err;
   const status = finalStatus(err);
   const message = err instanceof SendError ? err.message : '';
@@ -108,6 +108,19 @@ export interface MapUploadOptions {
   signal?: AbortSignal;
   /** Called with the size once it is known and after every stored file */
   onProgress?: (state: { stored: number; files: number; bytes: number; size: MapSize }) => void;
+}
+
+/** Sends one file, again when the line broke or the server is busy */
+export async function sendPatiently(target: UploadTarget, bytes: Uint8Array, { signal, stopped }: { signal?: AbortSignal; stopped: () => boolean }, parts: Pick<MapUploadParts, 'send' | 'wait'> = UPLOAD_PARTS): Promise<string> {
+  for (let tries = 0; ; tries += 1) {
+    try {
+      return await parts.send(target, bytes, signal);
+    } catch (err) {
+      if (stopped() || finalStatus(err) !== null || tries >= RETRY_AFTER_MS.length) throw err;
+      await parts.wait(RETRY_AFTER_MS[tries]);
+      if (stopped()) throw err;
+    }
+  }
 }
 
 /** Cuts, locks and stores a picture; the result goes into the map's payload */
@@ -127,17 +140,6 @@ export async function uploadMapPicture(target: UploadTarget, picture: MapSource,
     if (signal?.aborted) failure ??= new MapUploadError('stopped');
     return failure !== null;
   };
-  const store = async (cut: CutFile): Promise<string> => {
-    for (let tries = 0; ; tries += 1) {
-      try {
-        return await parts.send(target, cut.bytes, signal);
-      } catch (err) {
-        if (stopped() || finalStatus(err) !== null || tries >= RETRY_AFTER_MS.length) throw err;
-        await parts.wait(RETRY_AFTER_MS[tries]);
-        if (stopped()) throw err;
-      }
-    }
-  };
   // The cutter works on one file at a time, so the others wait for their turn
   let cutting: Promise<unknown> = Promise.resolve();
   const cutNext = (index: number): Promise<CutFile> => {
@@ -153,7 +155,7 @@ export async function uploadMapPicture(target: UploadTarget, picture: MapSource,
         const cut = await cutNext(index);
         if (cut.lengths.some((length) => length > MAP_LIMITS.tileBytes)) throw new MapUploadError('too-large');
         if (stopped()) return;
-        files[index] = { path: await store(cut), lengths: cut.lengths };
+        files[index] = { path: await sendPatiently(target, cut.bytes, { signal, stopped }, parts), lengths: cut.lengths };
         bytes += cut.bytes.length;
         onProgress?.({ stored: files.filter((file) => file !== null).length, files: count, bytes, size });
       } catch (err) {
