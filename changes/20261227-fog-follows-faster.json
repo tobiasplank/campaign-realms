@@ -1,4 +1,4 @@
 {
   "parts": { "maps": "patch" },
-  "summary": "Follow many maps with fog with a few requests, hide a place on several of them at once, and show in the small previews where most is uncovered, and no longer call a map gone that only can't be opened"
+  "summary": "Follow many maps with fog with a few requests, hide a place on several of them at once, close them when a character changes its owner or becomes an NPC, show in the small previews where most is uncovered, and no longer call a map gone that only can't be opened"
 }

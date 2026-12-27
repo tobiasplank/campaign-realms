@@ -68,6 +68,8 @@ const wholeItem = (open: OpenMap): MapItem => {
 
 /** Whoever leaves a party loses its views at once, before any key changes */
 const LIVE_TABLES = ['campaign_content', 'campaign_map_views', 'campaign_party_members'] as const;
+/** A character that goes to somebody else or becomes an NPC takes its views along; every save of a sheet signals the same, so this one waits longer */
+const CHARACTER_TABLES = ['characters'] as const;
 
 function inAddress(name: 'map' | 'draw'): string | null {
   const id = new URLSearchParams(window.location.search).get(name);
@@ -116,6 +118,9 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   }, [campaignId, keys, identity, isDm]);
   useEffect(() => void reload(), [reload]);
   useRealtime(campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
+  // Only players' views of maps with fog have nothing to open
+  const seesViews = loaded?.items.some(({ open }) => open === null) ?? false;
+  useRealtime(campaignId, CHARACTER_TABLES, () => void reload(), { enabled: keys !== null && seesViews, throttleMs: 5000 });
 
   useEffect(() => {
     const back = () => {
