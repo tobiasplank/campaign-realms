@@ -1671,6 +1671,7 @@ declare
   v_save text := 'select public.save_map_fog(%L, %L)';
   v_lift text := $q$select public.lift_map_fog(%L, %L, 'party', 2, %s, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01', %L)$q$;
   v_grants text;
+  v_hero uuid; v_second uuid; v_step text[] := '{}';
   v_who text; v_what text; v_json jsonb; v_seen text; v_n integer;
   s constant bigint := 1024 + 12;
 begin
@@ -1728,6 +1729,10 @@ begin
   perform pg_temp.expect('a view for everyone', left(pg_temp.try_as('dm', format(v_head, gen_random_uuid(), v_camp, v_owner, 'party')), 5), '23514');
 
   perform pg_temp.party(v_a, v_camp), pg_temp.party(v_b, v_camp);
+  -- The player's character is in the party of a
+  insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player'), v_camp) returning id into v_hero;
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (pg_temp.party_of(v_a), v_hero, v_camp, 'active');
+  delete from realtime.messages where payload ->> 'campaign' = v_camp::text and topic = 'user:' || pg_temp.uid('player') and payload ->> 'table' = 'characters';
   v_seen := pg_temp.fog_view('player2', v_camp) || pg_temp.fog_view('guest', v_camp) || pg_temp.fog_view('stranger', v_camp);
   perform pg_temp.expect('a view shown at once', pg_temp.try_as('dm', format(v_head, v_a, v_camp, v_owner, 'selected')), '23514 map_view_empty');
   perform pg_temp.expect('view a', pg_temp.try_as('dm', format(v_head, v_a, v_camp, v_owner, 'gm')), 'ok');
@@ -1783,6 +1788,47 @@ begin
     perform pg_temp.expect(v_who || ' opens files', pg_temp.can(v_who, 'a1') || pg_temp.can(v_who, 'whole') || pg_temp.can(v_who, 'b1') || pg_temp.can(v_who, 'running'), case v_who when 'player' then 'true' else 'false' end || 'falsefalsefalse');
   end loop;
   perform pg_temp.expect('a DM opens files', pg_temp.can('fogdm', 'a1') || pg_temp.can('fogdm', 'whole'), 'truetrue');
+
+  -- The group is asked again at every reading, whatever keys are left: view, picture, keys
+  create function pg_temp.sees_a(p_name text) returns text language sql as $f$
+    select split_part(pg_temp.fog_view(p_name, (select f.campaign_id from public.campaign_map_fogs f, public.media_objects m where m.object_path = 'a1' and f.view_id = m.content_id)), ' ', 3) || ' ' || pg_temp.can(p_name, 'a1')
+      || ' ' || (select count(*) from public.campaign_content_key_grants g, public.media_objects m where m.object_path = 'a1' and g.content_id = m.content_id and g.recipient_id = pg_temp.uid(p_name))
+  $f$;
+  foreach v_what in array array[
+    'complete', $q$update public.characters set status = 'complete' where id = %1$L$q$, '1 true 1',
+    'draft', $q$update public.characters set status = 'draft' where id = %1$L$q$, '1 true 1',
+    'set inactive', $q$insert into public.campaign_inactive_characters (character_id, campaign_id) values (%1$L, %3$L)$q$, '1 true 1',
+    'the whole party inactive', $q$insert into public.campaign_party_settings (party_id, campaign_id, inactive_since) values (%5$L, %3$L, now()) on conflict (party_id) do update set inactive_since = now()$q$, '1 true 1',
+    'a second character in another party', $q$insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (%4$L, %2$L, %3$L, 'active')$q$, '1 true 1',
+    'moved to another party', $q$with gone as (delete from public.campaign_party_members where character_id = %1$L) insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (%4$L, %1$L, %3$L, 'active')$q$, '0 false 1',
+    'left the party', $q$delete from public.campaign_party_members where character_id = %1$L$q$, '0 false 1',
+    'left with one of two', $q$with gone as (delete from public.campaign_party_members where character_id = %1$L) insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (%5$L, %2$L, %3$L, 'active')$q$, '1 true 1',
+    'only asked to join', $q$with gone as (delete from public.campaign_party_members where character_id = %1$L) insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (%5$L, %2$L, %3$L, 'requested')$q$, '0 false 1',
+    'the character left the campaign', $q$update public.characters set campaign_id = null where id = %1$L$q$, '0 false 1',
+    'the character is gone', $q$delete from public.characters where id = %1$L$q$, '0 false 1',
+    'the character became an NPC', $q$update public.characters set kind = 'npc' where id = %1$L$q$, '0 false 1'
+  ] loop
+    -- Three texts each: what, how, and what is read then
+    v_step := v_step || v_what;
+    continue when cardinality(v_step) < 3;
+    begin
+      insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player'), v_camp) returning id into v_second;
+      execute format(v_step[2], v_hero, v_second, v_camp, pg_temp.party_of(v_b), pg_temp.party_of(v_a));
+      perform pg_temp.expect(v_step[1], pg_temp.sees_a('player'), v_step[3]);
+      perform pg_temp.expect('a DM loses nothing', pg_temp.sees_a('fogdm'), '1 true 0');
+      raise exception 'undone' using errcode = 'P0999';
+    exception when sqlstate 'P0999' then
+      v_step := '{}';
+    end;
+  end loop;
+  delete from public.campaign_party_members where character_id = v_hero;
+  perform pg_temp.expect('out of the party', pg_temp.sees_a('player'), '0 false 1');
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (pg_temp.party_of(v_a), v_hero, v_camp, 'active');
+  perform pg_temp.expect('back in the party', pg_temp.sees_a('player'), '1 true 1');
+  -- Groups of one character; a party of somebody else's is none of theirs
+  perform pg_temp.expect('one character', private.plays_in_group(v_camp, pg_temp.uid('player'), 'c:' || v_hero) || ' ' || private.plays_in_group(v_camp, pg_temp.uid('player2'), 'c:' || v_hero) || ' ' || private.plays_in_group(v_far, pg_temp.uid('player'), 'c:' || v_hero)
+    || ' ' || private.plays_in_group(v_camp, pg_temp.uid('player2'), 'p:' || pg_temp.party_of(v_a)) || ' ' || private.plays_in_group(v_camp, pg_temp.uid('player'), 'p:' || pg_temp.party_of(v_b)), 'true false false false false');
+  perform pg_temp.expect('nobody asks for others', pg_temp.try_as('player', format('select private.plays_in_group(%L, %L, %L)', v_camp, pg_temp.uid('player2'), 'c:' || v_hero)), '42501');
 
   -- Two DMs, and all or nothing
   v_new := gen_random_uuid();
@@ -1886,6 +1932,9 @@ begin
   insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('player'), 'player') on conflict do nothing;
   insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key)
     values (v_a, v_camp, 2, 'user', pg_temp.uid('player'), decode(repeat('00', 1200), 'hex')) on conflict do nothing;
+  perform pg_temp.expect('back in the campaign, not yet in the party', pg_temp.can('player', 'running'), 'false');
+  insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player'), v_camp) returning id into v_hero;
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (pg_temp.party_of(v_a), v_hero, v_camp, 'active');
   perform pg_temp.expect('before', pg_temp.can('player', 'running'), 'true');
   foreach v_who in array array['player', 'guest', 'stranger'] loop
     perform pg_temp.expect(v_who || ' deletes a party', pg_temp.try_as(v_who, format('delete from public.campaign_content where id = %L', pg_temp.party_of(v_a))), 'nothing');
