@@ -276,7 +276,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
         onPoint={measure.active ? measure.add : placing !== null ? put : placingFigures ? putFigures : undefined}
         grid={seesGrid ? grid : null}
         over={measure.over ?? knownWay}
-        onZoom={setZoom}
+        onZoom={gridding.open ? setZoom : undefined}
         onMeasure={grid && (cell || seesGrid) && !measure.active && !gridding.open ? () => (clear(), measure.start()) : undefined}
         onMap={(controls) => (
           <>

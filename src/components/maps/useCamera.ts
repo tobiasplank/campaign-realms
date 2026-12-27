@@ -6,7 +6,7 @@
  * finger, the pen or the left button belong to its tool; two fingers, the
  * middle button and the space key move the map.
  */
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Point } from '../../lib/maps/grid';
 import type { MapSize, MapView } from '../../lib/maps/tiles';
 import { between, covered, fitView, holdView, panBy, pinch, resized, reveal, startView, toMap, zoomAt, ZOOM_STEP } from '../../lib/maps/view/camera';
@@ -313,14 +313,17 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     };
   }, [id, root, tool]);
 
-  const zoom = useCallback((factor: number) => move.current?.((view) => zoomAt(now.current.size, view, { x: view.width / 2, y: view.height / 2 }, factor), true), []);
-  const controls: MapControls = {
-    zoomIn: () => zoom(ZOOM_STEP),
-    zoomOut: () => zoom(1 / ZOOM_STEP),
-    fit: () => move.current?.((view) => fitView(now.current.size, view), true),
-    show: (point, room) => move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }), true),
-    cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
-    pointAt: (at) => find.current(at),
-  };
+  // The same object for good, so that what stands on the map isn't rendered with every step of the zoom
+  const controls = useMemo((): MapControls => {
+    const zoom = (factor: number) => move.current?.((view) => zoomAt(now.current.size, view, { x: view.width / 2, y: view.height / 2 }, factor), true);
+    return {
+      zoomIn: () => zoom(ZOOM_STEP),
+      zoomOut: () => zoom(1 / ZOOM_STEP),
+      fit: () => move.current?.((view) => fitView(now.current.size, view), true),
+      show: (point, room) => move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }), true),
+      cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
+      pointAt: (at) => find.current(at),
+    };
+  }, []);
   return { controls, percent };
 }

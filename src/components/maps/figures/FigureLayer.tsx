@@ -66,7 +66,8 @@ interface Going {
 
 const place = ({ x, y }: Point, width: number) => ({ '--x': x, '--y': y, '--w': width }) as CSSProperties;
 
-export default function FigureLayer({ lang, tokens, size, grid, cell, bare, sized, controls, open, chosen, choosing, onOpen, onChoose, onMove }: FigureLayerProps) {
+/** Memoized: the map renders with every step of the zoom */
+export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare, sized, controls, open, chosen, choosing, onOpen, onChoose, onMove }: FigureLayerProps) {
   const t = getTranslations(lang).mapFigures;
   const [going, setGoing] = useState<Going | null>(null);
   const held = useRef<{ token: FigureToken; offset: Point; at: Point; moved: boolean } | null>(null);
@@ -187,7 +188,7 @@ export default function FigureLayer({ lang, tokens, size, grid, cell, bare, size
       </p>
     </div>
   );
-}
+});
 
 interface FigureButtonProps {
   token: FigureToken;
