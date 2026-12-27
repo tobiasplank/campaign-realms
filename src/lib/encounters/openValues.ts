@@ -14,7 +14,7 @@ import { playLimits } from '../play/state';
 import type { ContentSource } from '../rules/srd521/content';
 import { handOverResult, loadBookings, loadEndedEncounter, loadPastFights, readsWhole, type PastFight } from './client';
 import { loadCharacterSheets } from './initiative';
-import { stateOf } from './openedFights';
+import { everOf, stateOf } from './openedFights';
 import { changedFields, fightResult, resultRequest, type FightResult } from './result';
 
 export interface ValuesInput {
@@ -34,11 +34,11 @@ export interface Person {
 export async function loadPeople({ campaignId, keys, identity, sources }: ValuesInput, fight: Pick<PastFight, 'id'>, characterIds: readonly string[]): Promise<Map<string, Person>> {
   const [ended, all] = await Promise.all([loadEndedEncounter(campaignId, fight.id, identity), fetchCampaignRecords(campaignId)]);
   const records = all.filter((record) => characterIds.includes(record.id));
-  const fighters = stateOf(ended).combatants;
+  const state = stateOf(ended);
   const sheets = await loadCharacterSheets({ campaignId, keys, identity, sources, own: [], shared: records });
   const people = new Map<string, Person>();
   for (const record of records) {
-    const fighter = fighters.find((item) => item.characterId === record.id);
+    const fighter = everOf(state, record.id)[0];
     const [card, play] = await Promise.all([
       openGrantedSection(record.id, 'card', record.sections.card, record.owner.signingKeys, keys).catch(() => null),
       openGrantedSection(record.id, 'state', record.sections.state, record.owner.signingKeys, keys).catch(() => null),

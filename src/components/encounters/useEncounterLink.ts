@@ -23,7 +23,7 @@ import { appendEvents, booksFor, confirmBooking, loadPausedEncounters, loadUnboo
 import { fightsToBook } from '../../lib/encounters/fightsToBook';
 import { bookEncounterChanges, bookedThrough, pcHitPoints, sameHitPoints } from '../../lib/encounters/pcSync';
 import { closedFights, withoutFights } from '../../lib/encounters/markers';
-import { stateOf } from '../../lib/encounters/openedFights';
+import { everOf, stateOf } from '../../lib/encounters/openedFights';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { showToast } from '../../lib/ui/toast';
@@ -146,6 +146,8 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
     const own = derived.combatants.filter((item) => item.characterId === characterId);
     const snapshot = pcHitPoints(state, limits);
     const stale = own.filter((item) => !sameHitPoints(item.pc, snapshot) || item.awaiting || item.pendingHp > 0 || item.setPending !== null);
+    // Taken out of the fight: says once how far it is booked, so nothing counts again when the play state loses its marker
+    if (own.length === 0) stale.push(...everOf(derived, characterId).slice(-1).filter((item) => item.reported < bookedThrough(state, encounter.id)));
     if (stale.length === 0) return;
     // Open changes are booked first; the report follows the booked state
     const unbooked = bookEncounterChanges(state, limits, encounter.id, loaded.events, loaded.authority, characterId).booked > 0;

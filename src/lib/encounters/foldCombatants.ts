@@ -8,6 +8,7 @@ import type { PublicEvent } from './events';
 import { applyFactions, isFactionEvent } from './foldFactions';
 import { campOf } from './sides';
 import { find, reorder, startTurn, type Fold } from './fold';
+import { release } from './foldGrabs';
 import { applyPursuit } from './foldPursuit';
 import { beginTurn, closeRound, giveUpRun, leaveTrack } from './foldTrack';
 import { nextTurn } from './turns';
@@ -109,7 +110,11 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
           startTurn(fold, next.pid, seq);
         }
       }
-      if (event.owed) state.left.push(...state.combatants.flatMap(({ pid, characterId, reported }) => (pid === event.pid && characterId ? [{ pid, characterId, reported }] : [])));
+      if (event.owed) {
+        // Nobody holds it any more, and its sheet has to know while it is still in the fight
+        release(fold, (hold) => hold.target === event.pid, seq);
+        state.left.push(...state.combatants.filter((item) => item.pid === event.pid && item.kind === 'pc' && item.characterId));
+      }
       state.combatants = state.combatants.filter((item) => item.pid !== event.pid);
       fold.fixed = fold.fixed.filter((pid) => pid !== event.pid);
       leaveTrack(fold, event.pid);

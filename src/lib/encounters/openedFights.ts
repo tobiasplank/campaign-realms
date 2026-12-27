@@ -11,7 +11,7 @@ import { onForgetShared } from '../api/shared';
 import type { EncounterEnvelope } from './client';
 import type { SeenCopies } from './eventCopies';
 import type { EncounterEvent } from './events';
-import { deriveState, type Authority, type EncounterState } from './state';
+import { deriveState, type Authority, type Combatant, type EncounterState } from './state';
 
 export interface OpenedFight {
   events: readonly EncounterEvent[];
@@ -69,4 +69,4 @@ export function stateOf({ events, authority }: { events: readonly EncounterEvent
 }
 
 /** A character in the fight, also where a DM role took it out: what happened before is still booked into its sheet */
-export const everOf = ({ combatants, left }: Pick<EncounterState, 'combatants' | 'left'>, characterId: string): { pid: string; reported: number }[] => [...combatants, ...left].filter((item) => item.characterId === characterId);
+export const everOf = ({ combatants, left }: Pick<EncounterState, 'combatants' | 'left'>, characterId: string): Combatant[] => [...combatants, ...left].filter((item) => item.characterId === characterId);
