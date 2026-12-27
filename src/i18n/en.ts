@@ -35,6 +35,7 @@ import { texts as mapDrawing } from './en/mapDrawing';
 import { texts as mapFog } from './en/mapFog';
 import { texts as quests } from './en/quests';
 import { texts as documents } from './en/documents';
+import { texts as presentation } from './en/presentation';
 import { texts as shops } from './en/shops';
 import { texts as itemRequests } from './en/itemRequests';
 import { texts as journal } from './en/journal';
@@ -77,6 +78,7 @@ export const en = {
   ...mapFog,
   ...quests,
   ...documents,
+  ...presentation,
   ...shops,
   ...itemRequests,
   ...journal,

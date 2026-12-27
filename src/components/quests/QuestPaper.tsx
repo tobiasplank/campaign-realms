@@ -53,6 +53,13 @@ export function paperHash(id: string): number {
 // Decrypted pictures, kept for the page so boards and bag share them
 const imageCache = new Map<string, Promise<string | null>>();
 
+/** A picture that is no file of its own (a paper in a shop): keeps its object URL and answers the reference that shows it */
+export function keepPicture(id: string, url: string): { path: string; key: string } {
+  const path = `kept:${id}`;
+  imageCache.set(path, Promise.resolve(url));
+  return { path, key: 'kept' };
+}
+
 /** Object URL of a quest picture (uploads are encrypted like portraits) */
 export function useQuestImage(image: QuestImage | null | undefined): string | null {
   const path = image?.source === 'upload' ? image.path : null;

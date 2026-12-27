@@ -16,6 +16,7 @@ import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import EmptyArt from '../../base/EmptyArt';
 import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import NumberField from '../../base/NumberField';
 import NumberStepper from '../../base/NumberStepper';
 import SearchField from '../../base/SearchField';
@@ -144,6 +145,8 @@ interface DistributionData {
   coinPercents: Record<string, number | null>;
   coinIndividual: Record<string, Record<string, number | null>>;
   items: ItemRow[];
+  /** Where the papers of a plundered shop go, by their id on the shelf */
+  papers: Record<string, string>;
   reason: string;
 }
 
@@ -162,6 +165,7 @@ const INITIAL: DistributionData = {
   coinPercents: {},
   coinIndividual: {},
   items: [],
+  papers: {},
   reason: '',
 };
 
@@ -233,6 +237,12 @@ const withStorages = (known: InventoryResponse, response: InventoryResponse): In
   members: { ...known.members, ...response.members },
   storageChanges: { ...known.storageChanges, ...response.storageChanges },
 });
+
+// Only a plundered shop has papers
+const PlunderPapers = later(() => import('./PlunderPapers'), { spinner: true });
+/** As in PlunderPapers.tsx, which is loaded late */
+const STAYS = 'stay';
+const partyTarget = (partyId: string) => `p:${partyId}`;
 
 const LEDGER_TABLES = ['campaign_inventory_entries', 'campaign_keys'] as const;
 
@@ -569,6 +579,33 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const currency = currencyOf(book, data.currencyId) ?? book.currencies[0];
   const xpUsed = isDm && rules.advancement === 'xp';
 
+  // Papers of a plundered shop: each goes to one place, on its own when a single chest was chosen
+  const plundered = loot?.booking?.kind === 'shop' ? loot.booking : null;
+  const paperIds = plundered?.papers ?? [];
+  const paperTo = Object.fromEntries(paperIds.map((id) => [id, data.papers[id] ?? (storages.length === 1 ? partyTarget(storages[0]) : '')]));
+  const leaving = Object.entries(paperTo).flatMap(([id, to]) => (to && to !== STAYS ? [{ id, to }] : []));
+  /** Gets a paper and nothing else: the line of the paper says it, a card with "no change" would deny it */
+  const onlyPaper = (key: string) =>
+    leaving.some(({ to }) => to === `c:${key}` || storages.some((id) => partyHolder(id) === key && partyTarget(id) === to)) &&
+    !plan.xp[key] && !plan.items[key]?.length && Object.keys(plan.coins[key] ?? {}).length === 0;
+  const chosenFirst = (ids: readonly string[], picked: readonly string[]) => [...ids.filter((id) => picked.includes(id)), ...ids.filter((id) => !picked.includes(id))];
+  const papers = (choosing: boolean) =>
+    plundered && paperIds.length > 0 ? (
+      <PlunderPapers
+        campaignId={campaignId}
+        identity={identity}
+        shopId={plundered.shopId}
+        paperIds={paperIds}
+        targets={[
+          ...chosenFirst(parties.parties.filter((party) => !inactive.has(party.id) && hasMembers(party.id)).map((party) => party.id), storages).map((id) => ({ value: partyTarget(id), label: storageName(id) })),
+          ...chosenFirst(pickable.filter((entry) => !inactive.has(entry.id)).map((entry) => entry.id), characters).map((id) => ({ value: `c:${id}`, label: nameOf(id) })),
+        ]}
+        chosen={paperTo}
+        onChoose={choosing ? (next) => setData((current) => ({ ...current, papers: { ...current.papers, ...next } })) : null}
+        dictionary={dictionary}
+      />
+    ) : null;
+
   // Holders whose holdings aren't complete here: their numbers would be wrong, and taking from them waits
   const givers = leaderPartyId ? [{ key: partyHolder(leaderPartyId), name: storageName(leaderPartyId) }] : direction === 'take' ? recipients : [];
   const unread = [...recipients, ...givers.filter((giver) => !recipients.some((recipient) => recipient.key === giver.key))].filter((holder) => context.unread.has(holder.key));
@@ -669,7 +706,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const stepRecipients: WizardStep<DistributionData> = {
     key: 'recipients',
     label: t.steps.recipients,
-    validate: () => (recipients.length === 0 ? t.chooseRecipients : locked ? lockedText : null),
+    validate: () => (recipients.length === 0 && !plundered?.papersOnly ? t.chooseRecipients : locked ? lockedText : null),
     render: () => (
       <div className="space-y-6">
         <WizardStepHeader title={t.steps.recipients} description={t.recipientsIntro} />
@@ -917,6 +954,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const stepItems: WizardStep<DistributionData> = {
     key: 'items',
     label: t.steps.items,
+    validate: () => (Object.values(paperTo).some((to) => to === '') ? t.papers.undecided : null),
     render: () => (
       <div className="space-y-5">
         <WizardStepHeader title={t.steps.items} description={t.itemsIntro} />
@@ -1092,6 +1130,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
             })}
           </ul>
         )}
+        {papers(true)}
         <TextField label={t.reason} value={data.reason} onChange={(reason) => update({ reason })} placeholder={t.reasonPlaceholder} maxLength={INVENTORY_LIMITS.reason} />
       </div>
     ),
@@ -1107,13 +1146,18 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     Object.values(plan.xp).every((amount) => amount === 0) &&
     Object.values(plan.coins).every((purse) => Object.keys(purse).length === 0) &&
     Object.values(plan.items).every((list) => list.length === 0) &&
-    plan.short.length === 0;
+    plan.short.length === 0 &&
+    leaving.length === 0;
+  // Only papers find their way without recipients
+  const unaddressed = recipients.length === 0 && (data.items.length > 0 || Object.keys(positive(data.coins)).length > 0 || (data.xp ?? 0) > 0);
 
   const stepReview: WizardStep<DistributionData> = {
     key: 'review',
     label: t.steps.review,
     validate: () =>
-      nothing
+      unaddressed
+        ? t.chooseRecipients
+        : nothing
         ? t.nothing
         : plan.short.length > 0
           ? formatMessage(t.notEnough, { characters: plan.short.join(', ') })
@@ -1141,7 +1185,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           />
         )}
         <ul className="grid gap-4 xl:grid-cols-2">
-          {recipients.map((recipient) => {
+          {recipients.filter(({ key }) => !onlyPaper(key)).map((recipient) => {
             const partly = context.unread.has(recipient.key);
             const held = partly ? null : before(recipient.key);
             const xp = plan.xp[recipient.key] ?? 0;
@@ -1164,6 +1208,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
             );
           })}
         </ul>
+        {papers(false)}
         {data.reason.trim() && (
           <p className="text-xs text-fg-secondary">
             {t.reason}: {data.reason.trim()}
@@ -1272,7 +1317,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         try {
           // Only loot needs the writers of quests and shops
           const { bookLoot } = await import('../../../lib/items/lootBooking');
-          await bookLoot(campaignId, source, keys, identity);
+          const moved = await bookLoot(campaignId, source, leaving, keys, identity);
+          if (moved && moved.given.length < leaving.length) queueToast(formatMessage(moved.unsure.length > 0 ? t.papers.unsure : moved.left.length > 0 ? t.papers.left : t.papers.gone, { given: moved.given.length, total: leaving.length }), 'warning');
         } catch (err) {
           console.error('[distribution] Booking the source failed:', err);
           queueToast(source.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');

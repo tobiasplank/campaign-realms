@@ -6,7 +6,7 @@
  * the styles of the papers.
  */
 import WaxSeal from '../base/WaxSeal';
-import type { PaperLook } from '../../lib/campaign/tradePapers';
+import type { PaperLook } from '../../lib/campaign/paperLook';
 import styles from '../../styles/documents.late.css?url';
 
 export { styles };

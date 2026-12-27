@@ -148,7 +148,7 @@ export function edgeParts({ from, to }: Pick<Side, 'from' | 'to'>, scale: number
 }
 
 /** Lays the sheet under the drawn map: the map's border melts into it, and the sheet's own edge is worn */
-function drawSheet(context: CanvasRenderingContext2D, { parchment, edge }: SheetPictures, size: MapSize, view: MapView, pixelRatio: number): void {
+export function drawSheet(context: CanvasRenderingContext2D, { parchment, edge }: SheetPictures, size: MapSize, view: MapView, pixelRatio: number): void {
   const { width, height } = context.canvas;
   const map = mapRect(size, view, pixelRatio);
   const rim = Math.round((view.rim ?? 0) * SHEET_RIM * pixelRatio);

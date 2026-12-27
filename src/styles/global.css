@@ -139,6 +139,9 @@
     --realm-dropdown-bg: rgb(13, 19, 27);
     --realm-overlay-backdrop: rgba(2, 4, 8, 0.6);
     --realm-qr-bg: #ffffff;
+    /* The table on a screen of its own: dark in every theme and mode */
+    --realm-screen-bg: #0b0a09;
+    --realm-screen-text: #efe6d2;
     --realm-dropdown-border: rgba(51, 65, 85, 0.8);
     --realm-dropdown-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.85);
     --realm-dropdown-trigger-bg: rgba(15, 23, 34, 0.75);
@@ -2485,9 +2488,13 @@
 
 /* Floating action button (FloatingActionButton.tsx): a border ring drawn
    by the outer clip, the face by an inner clip one pixel smaller. The shape
-   modifier sets the size and the polygon (--realm-fab-clip). */
+   comes from the polygon --realm-fab-clip. */
 .realm-fab {
+  /* Regular hexagon with points at the top and bottom (height = width * 2 / sqrt(3)) */
+  --realm-fab-clip: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
   position: relative;
+  width: 3.5rem;
+  height: 4.0415rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2497,21 +2504,6 @@
   cursor: pointer;
   clip-path: var(--realm-fab-clip);
   transition: transform 150ms, background 150ms;
-}
-
-/* Square octagon */
-.realm-fab--octagon {
-  --realm-fab-clip: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
-  width: 3.5rem;
-  height: 3.5rem;
-}
-
-/* Regular hexagon with points at the top and bottom
-   (height = width * 2 / sqrt(3)) */
-.realm-fab--hexagon {
-  --realm-fab-clip: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-  width: 3.5rem;
-  height: 4.0415rem;
 }
 
 .realm-fab::before {

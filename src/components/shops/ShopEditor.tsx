@@ -10,6 +10,7 @@ import { useMemo, useState, type SubmitEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
+import { later } from '../base/Later';
 import NumberField from '../base/NumberField';
 import SegmentedControl from '../base/SegmentedControl';
 import ComboboxField from '../base/ComboboxField';
@@ -28,8 +29,9 @@ import type { Identity } from '../../lib/crypto/identity';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import { defaultStage, stageName } from '../../lib/items/conditions';
 import Tag from '../base/Tag';
+import type { SealColor } from '../../lib/documents/document';
 import type { WorldGraph } from '../../lib/world';
-import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, DEFAULT_SMITH, REPAIRABLE_CATEGORIES, SERVICE_CATEGORIES, SMITH_MODES, type SmithMode, type SmithSettings, SHOP_CATEGORIES, SHOP_LIMITS, SHOP_TYPES, servicesOfType, withTypeServices, type ServiceCategory, type ShopServices, type ShopType, type AdjustmentTarget, type ShopCategory, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
+import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, DEFAULT_SMITH, REPAIRABLE_CATEGORIES, SERVICE_CATEGORIES, SMITH_MODES, type SmithMode, type SmithSettings, SHOP_CATEGORIES, SHOP_LIMITS, SHOP_TYPES, servicesOfType, withTypeServices, type ServiceCategory, type ShopServices, type ShopType, type AdjustmentTarget, type ShopCategory, type ShelfPaper, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
 import type { OpenShop, ShopVisibility } from '../../lib/shops';
 
 /** Who sees the shop; 'place' for the characters at its place, kept up to date by `reconcilePlaces` */
@@ -41,7 +43,13 @@ export interface ShopDraft {
   cash: number | null;
   notes: string;
   baseStock: BaseStockLine[];
+  /** Missing: the papers stay as they are */
+  papers?: ShelfPaper[];
+  /** Documents whose wax changes with the save */
+  seals?: ReadonlyMap<string, SealColor | null>;
 }
+
+const ShopPapersField = later(() => import('./ShopPapersField'), { spinner: true });
 
 interface ShopEditorProps {
   dictionary: TranslationDictionary;
@@ -51,6 +59,10 @@ interface ShopEditorProps {
   graph: WorldGraph | null;
   reloadGraph: () => Promise<void>;
   shop: OpenShop | null;
+  /** Null without the documents module */
+  documentsHref: string | null;
+  /** Documents on the shelves of other shops */
+  taken: ReadonlySet<string>;
   busy: boolean;
   onCancel: () => void;
   onSave: (draft: ShopDraft) => void;
@@ -154,6 +166,7 @@ export default function ShopEditor(props: ShopEditorProps) {
   const [cashUnlimited, setCashUnlimited] = useState(secret ? secret.cash === null : true);
   const [cashGp, setCashGp] = useState<number | null>(toGp(secret?.cash ?? null));
   const [notes, setNotes] = useState(secret?.notes ?? '');
+  const [papers, setPapers] = useState<{ papers: ShelfPaper[]; seals: ReadonlyMap<string, SealColor | null> } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const worldCreate = useMemo(() => ({ campaignId: props.campaignId, keys: context.keys, identity: props.identity, onCreated: props.reloadGraph }), [props.campaignId, context.keys, props.identity, props.reloadGraph]);
@@ -230,7 +243,7 @@ export default function ShopEditor(props: ShopEditorProps) {
       ...(visibility === 'selected' ? { audience } : {}),
     };
     setError(null);
-    props.onSave({ payload, visibility, cash: cashUnlimited ? null : Math.max(0, toCopper(cashGp) ?? 0), notes, baseStock });
+    props.onSave({ payload, visibility, cash: cashUnlimited ? null : Math.max(0, toCopper(cashGp) ?? 0), notes, baseStock, ...papers });
   };
 
   return (
@@ -376,6 +389,12 @@ export default function ShopEditor(props: ShopEditorProps) {
           </Button>
         )}
       </Fieldset>
+
+      {props.documentsHref && (
+        <Fieldset legend={t.papers.heading} hint={t.papers.hint}>
+          <ShopPapersField shop={shop} taken={props.taken} documentsHref={props.documentsHref} onChange={(next, seals) => setPapers({ papers: next, seals })} campaignId={props.campaignId} keys={context.keys} identity={props.identity} dictionary={dictionary} />
+        </Fieldset>
+      )}
 
       <Fieldset legend={f.secret} hint={f.secretHint}>
         <Checkbox label={t.cashUnlimited} checked={cashUnlimited} onChange={setCashUnlimited} />

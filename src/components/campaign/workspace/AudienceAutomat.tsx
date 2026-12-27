@@ -125,6 +125,8 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
         ['places', modules.quests || modules.shops, () => reconcilePlaces(campaignId, keys, identity)],
         ['quest audiences', modules.quests, () => reconcileQuestAudiences(campaignId, keys, identity)],
         ['shop audiences', modules.shops, () => reconcileShopAudiences(campaignId, keys, identity)],
+        // After the shops, whose readers they follow
+        ['papers in shops', modules.shops && modules.handouts, async () => (await import('../../../lib/shops/shelfCopies')).reconcileShelfCopies(campaignId, keys, identity)],
         // Its own file: every page of DM roles would load the module otherwise
         ['document keys', modules.handouts, async () => (await import('../../../lib/documents')).reconcileDocumentKeys(campaignId, keys, identity)],
         [

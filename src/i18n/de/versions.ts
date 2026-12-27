@@ -109,6 +109,7 @@ export const texts: typeof english = {
       journal: "Journal",
       planning: "Planung",
       documents: "Dokumente",
+      presentation: "Auf dem Tisch",
       quests: "Quests",
       shops: "Läden",
       dashboard: "Kampagnenübersicht",

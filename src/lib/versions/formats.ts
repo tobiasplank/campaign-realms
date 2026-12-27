@@ -25,7 +25,7 @@ import type { ChangeKind, InventoryChange, ItemChange } from '../campaign/invent
 import type { LogDetails } from '../campaign/logs';
 import type { PartyPayload, PartyPicture } from '../campaign/party';
 import type { CastRepair, RollMessage, RollOccasion } from '../campaign/rollStream';
-import type { PaperLook } from '../campaign/tradePapers';
+import type { PaperLook } from '../campaign/paperLook';
 import type { CharacterOptionRule, EntryKind, EntryPayload, NotePayload, RulesetManifest } from '../campaignContent/payload';
 import type { CalendarPayload } from '../calendar/index';
 import type { CatalogIndex } from '../catalog/model';
@@ -64,6 +64,8 @@ import type { OwnChange } from '../play/encounterTrack';
 import type { Pack } from '../play/packs';
 import type { PlayRequestBody, RollAsk } from '../play/requests';
 import type { CharacterPlayState, EncounterMarker } from '../play/state';
+import type { ScenePicturePayload, StagePiece } from '../presentation/piece';
+import type { StagePayload, StageQueuePayload } from '../presentation/stage';
 import type { QuestBoardPayload } from '../quests/board';
 import type { BoardPlacePayload } from '../quests/boardPlace';
 import type { QuestObjective, QuestPayload, QuestReward, QuestSecretPayload, QuestSettingsPayload, QuestVeilPayload } from '../quests/quest';
@@ -72,6 +74,7 @@ import type { BuildChange, DmProposal, PlayerAnswers, ProposalItem } from '../ru
 import type { CharacterBuild } from '../rules/srd521/types';
 import type { NoteContent } from '../releases/notes';
 import type { ShopOrder } from '../shops/order';
+import type { ShelfCopyPicture, ShelfCopyText } from '../shops/shelfCopy';
 import type { RepairRecord, ShopEvent, ShopPayload, ShopSecretPayload, StockLine, TradeLine } from '../shops/shop';
 import type { CommonerData, ContentDataByKind, ItemUse } from '../srd/schema';
 import type { TextFragmentPayload } from '../textFragments/fragment';
@@ -152,7 +155,11 @@ interface OptionalFields {
   document_text: OptionalKeys<DocumentTextPayload>;
   document_secret: OptionalKeys<DocumentSecretPayload>;
   document_place: OptionalKeys<DocumentPlacePayload>;
+  scene_picture: OptionalKeys<ScenePicturePayload>;
+  stage: OptionalKeys<StagePayload> | Inside<'shown', StagePiece> | Inside<'today[]', StagePiece>;
+  stage_queue: OptionalKeys<StageQueuePayload>;
   shop: OptionalKeys<ShopPayload> | Inside<'stock[]', StockLine> | Inside<'adjustments[]', ShopPayload['adjustments'][number]>;
+  shop_paper: OptionalKeys<ShelfCopyText | ShelfCopyPicture>;
   shop_secret: OptionalKeys<ShopSecretPayload> | Inside<'journal[]', ShopEvent> | Inside<'journal[].sold[]', TradeLine> | Inside<'journal[].repaired[]', RepairRecord>;
   text_fragment: OptionalKeys<TextFragmentPayload>;
 
@@ -286,6 +293,11 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   document_secret: { part: 'documents', file: 'src/lib/documents/document.ts', writes: 1, reads: [1], changed: { entry: '20261224-documents' }, optional: { template: true } },
   document_place: { part: 'documents', file: 'src/lib/documents/place.ts', writes: 1, reads: [1], changed: { entry: '20261225-give-to-npcs' }, optional: {} },
 
+  // The table and the pictures of scenes
+  scene_picture: { part: 'presentation', file: 'src/lib/presentation/piece.ts', writes: 1, reads: [1], changed: { entry: '20261227-table' }, optional: { line: true, note: true } },
+  stage: { part: 'presentation', file: 'src/lib/presentation/stage.ts', writes: 1, reads: [1], changed: { entry: '20261227-table' }, optional: { 'shown.line': true, 'today[].line': true } },
+  stage_queue: { part: 'presentation', file: 'src/lib/presentation/stage.ts', writes: 1, reads: [1], changed: { entry: '20261227-table' }, optional: {} },
+
   // Characters: sections, NPC stat blocks and what Dungeon Masters and players send each other
   character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), optional: { art: true, 'portrait.crop': true, 'portrait.cropTall': true } },
   character_sheet: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-gaps' }, optional: { references: true, companions: true, 'build.training': true, 'build.multiclass': true, 'build.levelOrder': true, 'build.abilities.rolls': true, 'build.abilities.final': true } },
@@ -317,10 +329,11 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   plan_entry: { ...v1('planning', 'src/lib/planning/entry.ts', '0.29.0-alpha'), changed: { entry: '20261223-planning-tables' }, optional: { ai: true } },
 
   // Shops and inventory
-  shop: { ...v1('shops', 'src/lib/shops/shop.ts', '0.30.0-alpha'), optional: { ai: true, type: true, audience: true, show: true, services: true, smith: true, 'stock[].name': true, 'stock[].category': true, 'stock[].condition': true, 'stock[].price': true, 'adjustments[].note': true } },
-  shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), changed: { entry: '20261225-hidden-shop-places' }, optional: { baseStock: true, adjustmentNotes: true, boards: true, links: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
+  shop: { ...v1('shops', 'src/lib/shops/shop.ts', '0.30.0-alpha'), changed: { entry: '20261226-shop-papers' }, optional: { papers: true, ai: true, type: true, audience: true, show: true, services: true, smith: true, 'stock[].name': true, 'stock[].category': true, 'stock[].condition': true, 'stock[].price': true, 'adjustments[].note': true } },
+  shop_secret: { ...v1('shops', 'src/lib/shops/shop.ts', '0.27.0-alpha'), changed: { entry: '20261226-shop-papers' }, optional: { papers: true, plundered: true, 'journal[].papers': true, baseStock: true, adjustmentNotes: true, boards: true, links: true, 'journal[].reason': true, 'journal[].repaired': true, 'journal[].returnId': true, 'journal[].returned': true, 'journal[].sold[].condition': true, 'journal[].sold[].stockId': true, 'journal[].repaired[].roll': true, 'journal[].repaired[].from': true, 'journal[].repaired[].to': true } },
+  shop_paper: { part: 'shops', file: 'src/lib/shops/shelfCopy.ts', writes: 1, reads: [1], changed: { entry: '20261226-shop-papers' }, optional: { picture: true } },
   // Version 1 counted coins as one copper value
-  inventory_change: { part: 'inventory', file: 'src/lib/campaign/inventory.ts', writes: 2, reads: [1, 2], changed: { entry: '20261226-trade-papers' }, optional: { from: true, request: true, kind: true, characterId: true, transfer: true, offers: true, shop: true, gift: true, partyId: true, 'items[].condition': true, 'items[].text': true, 'items[].image': true, 'items[].mark': true, 'shop.order.repair': true } },
+  inventory_change: { part: 'inventory', file: 'src/lib/campaign/inventory.ts', writes: 2, reads: [1, 2], changed: { entry: '20261226-shop-papers' }, optional: { from: true, request: true, kind: true, characterId: true, transfer: true, offers: true, shop: true, gift: true, partyId: true, 'items[].condition': true, 'items[].text': true, 'items[].image': true, 'items[].mark': true, 'shop.order.repair': true, 'shop.order.papers': true } },
   trade_paper: { part: 'inventory', file: 'src/lib/campaign/tradePapers.ts', writes: 1, reads: [1], changed: { entry: '20261226-trade-papers' }, optional: { seal: true, sealed: true } },
 
   // Streams, log, catalog and keys
