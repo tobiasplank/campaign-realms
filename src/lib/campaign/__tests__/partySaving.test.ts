@@ -95,6 +95,21 @@ describe('saving a party with its picture', () => {
     expect(removed).not.toHaveBeenCalled();
   });
 
+  it('keeps the file when the first save arrives after the server was asked', async () => {
+    const state = partyTry(old);
+    saved.mockRejectedValueOnce(lost());
+    await expect(attempt(state)).rejects.toThrow();
+    // Asked too early: the old party is still there, then the first save lands and the second one conflicts
+    holds('old');
+    saved.mockRejectedValueOnce(new ContentRequestError(409, ''));
+    await expect(attempt(state)).rejects.toThrow();
+    expect(removed).not.toHaveBeenCalled();
+    holds('new1');
+    await attempt(state);
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(removed.mock.calls).toEqual([['old']]);
+  });
+
   it('removes a file chosen before when another one is stored in the end', async () => {
     const state = partyTry(old);
     saved.mockRejectedValueOnce(lost());

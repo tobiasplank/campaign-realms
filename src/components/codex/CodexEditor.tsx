@@ -182,7 +182,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-serif text-2xl font-bold text-heading">{current ? formatMessage(e.editTitle, { title: current.payload.title }) : e.createTitle}</h2>
-        <Button type="button" variant="ghost" size="sm" icon="arrow-left" onClick={cancel}>
+        <Button type="button" variant="ghost" size="sm" icon="arrow-left" onClick={cancel} disabled={busy}>
           {e.cancel}
         </Button>
       </header>

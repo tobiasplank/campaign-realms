@@ -27,11 +27,15 @@ export interface PartyTry {
   id: string;
   /** The party as stored; null while it is new, or while nobody knows */
   previous: OpenParty | null;
-  /** The file uploaded last, so the same one is never uploaded twice */
-  uploaded: { file: File; picture: PartyPicture } | null;
+  /**
+   * The file uploaded last, so the same one is never uploaded twice. `unsure`:
+   * a save with it got no answer. It may still arrive, even after the server
+   * was asked, so the file is never deleted after a refusal.
+   */
+  uploaded: { file: File; picture: PartyPicture; unsure: boolean } | null;
   /** Files this form may leave without a party that names them */
   loose: Set<string>;
-  /** The answer to a save got lost */
+  /** The next try asks the server first: the answer to a save got lost, or it arrived late */
   unsure: boolean;
 }
 
@@ -41,7 +45,7 @@ export const partyTry = (party: OpenParty | null): PartyTry => ({ id: party?.id 
 export async function uploadPartyPicture(campaignId: string, draft: PictureDraft, state: PartyTry): Promise<PartyPicture | null> {
   if (draft.file && state.uploaded?.file !== draft.file) {
     const { path, key, width, height } = await uploadWikiImage(campaignId, draft.file);
-    state.uploaded = { file: draft.file, picture: { path, key, width, height } };
+    state.uploaded = { file: draft.file, picture: { path, key, width, height }, unsure: false };
     state.loose.add(path);
   }
   const picture = draft.file ? state.uploaded?.picture : draft.stored;
@@ -71,9 +75,13 @@ export async function savePartyTry(campaignId: string, input: PartyInput, state:
   try {
     await saveParty(campaignId, { ...input, id: state.id, previous: state.previous }, keys, identity);
   } catch (err) {
-    if (!surelyNotStored(err) || (err instanceof ContentRequestError && err.taken)) state.unsure = true;
-    else if (!state.unsure && state.uploaded && state.uploaded.picture.path !== state.previous?.picture?.path) {
-      const { path } = state.uploaded.picture;
+    const { uploaded } = state;
+    if (!surelyNotStored(err) || (err instanceof ContentRequestError && err.taken)) {
+      state.unsure = true;
+      if (uploaded) uploaded.unsure = true;
+    } else if (uploaded?.unsure) state.unsure = true;
+    else if (uploaded && uploaded.picture.path !== state.previous?.picture?.path) {
+      const { path } = uploaded.picture;
       state.uploaded = null;
       state.loose.delete(path);
       void deleteWikiImage(path);
