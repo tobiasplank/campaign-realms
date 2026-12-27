@@ -24,7 +24,7 @@ class FakeSource extends EventTarget {
 }
 
 /** What the server answers when the page asks */
-let answers: (number | 'offline')[] = [];
+let answers: (number | 'offline' | 'no member')[] = [];
 const asked = vi.fn();
 vi.mock('../../api/request', () => ({
   apiFetch: async (url: string, init: RequestInit) => {
@@ -32,12 +32,14 @@ vi.mock('../../api/request', () => ({
     const answer = answers.length > 1 ? answers.shift() : answers[0];
     if (answer === 'offline' || answer === undefined) throw new TypeError('offline');
     signals.push(init.signal);
-    return new Response(null, { status: answer });
+    return answer === 'no member' ? new Response(null, { status: 403, headers: { 'X-Realm-No-Member': '1' } }) : new Response(null, { status: answer });
   },
 }));
 let signals: (AbortSignal | null | undefined)[] = [];
 
 const { retryDelay, subscribeRealtime } = await import('../client');
+const { watchAccess } = await import('../watchAccess');
+const { givingUpAccess } = await import('../access');
 const last = () => FakeSource.all[FakeSource.all.length - 1];
 const listener = () => ({ tables: ['campaigns'] as const, onChange: vi.fn(), onOpen: vi.fn() });
 let stop: () => void = () => undefined;
@@ -120,5 +122,63 @@ describe('a live stream the browser gave up on', () => {
   it('waits 5 seconds at first and 5 minutes at most', () => {
     expect([0, 1, 2, 40].map((tries) => retryDelay(tries, () => 1))).toEqual([5_000, 10_000, 20_000, 300_000]);
     expect(retryDelay(0, () => 0)).toBe(2_500);
+  });
+});
+
+describe('a page whose reader may not read it any more', () => {
+  const says = (event: string, data: unknown) => last().dispatchEvent(Object.assign(new Event(event), { data: JSON.stringify(data) }));
+  const watch = (role: 'owner' | 'dm' | 'player') => {
+    const lost = vi.fn();
+    stop = watchAccess('c', role, lost);
+    last().opens();
+    return lost;
+  };
+
+  it('hears it once when the membership ends, also with nothing else on the page', () => {
+    const lost = watch('player');
+    expect(last().url).toBe('/api/events?campaign=c');
+    says('revoked', { campaign: 'c' });
+    says('revoked', { campaign: 'c' });
+    expect(lost.mock.calls).toEqual([['revoked']]);
+  });
+
+  it('hears it after a gap in which it happened', async () => {
+    answers = ['no member'];
+    const lost = watch('dm');
+    last().breaks(2);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(lost.mock.calls).toEqual([['revoked']]);
+  });
+
+  it('stays when the server refuses for another reason or is away', async () => {
+    answers = [503, 401];
+    const lost = watch('dm');
+    last().breaks(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(lost).not.toHaveBeenCalled();
+  });
+
+  it('hears that the DM role is gone, and nothing about roles that take nothing away', () => {
+    const lost = watch('owner');
+    for (const role of ['owner', 'dm', 'chief', null]) says('role', { role });
+    says('role', { role: 'player', more: 1 });
+    expect(lost).not.toHaveBeenCalled();
+    says('role', { role: 'guest' });
+    expect(lost.mock.calls).toEqual([['role']]);
+    stop();
+
+    const player = watch('player');
+    for (const role of ['dm', 'player', 'guest']) says('role', { role });
+    expect(player).not.toHaveBeenCalled();
+  });
+
+  it('leaves the word to the page that gave the access up itself, unless that failed', async () => {
+    const lost = watch('dm');
+    await expect(givingUpAccess(() => Promise.reject(new Error('refused')))).rejects.toThrow();
+    await givingUpAccess(async () => says('revoked', { campaign: 'c' }));
+    expect(lost).not.toHaveBeenCalled();
+    await givingUpAccess(() => Promise.reject(new Error('refused'))).catch(() => undefined);
+    says('revoked', { campaign: 'c' });
+    expect(lost).toHaveBeenCalledTimes(1);
   });
 });

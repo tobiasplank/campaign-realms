@@ -25,7 +25,7 @@ import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
-import { changeMemberRole, fetchCrowns, removeMember, setDeputy, type Crowns } from '../../../lib/campaign/crowns';
+import { changeMemberRole, fetchCrowns, leaveCampaign, removeMember, setDeputy, type Crowns } from '../../../lib/campaign/crowns';
 import { fetchOnlyKeys } from '../../../lib/campaign/onlyKeys';
 import { CAMPAIGN_ROLE_ICONS, shownRole } from '../../../lib/campaign/roles';
 import { ASSIGNABLE_ROLES, assignableRoles, mayLeaveCampaign, mayRemoveMember, roleChangeEffect, type AssignableRole } from '../../../lib/campaign/memberRoles';
@@ -175,7 +175,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
   const leave = async () => {
     setBusy(true);
     try {
-      await removeMember(campaignId, userId);
+      await leaveCampaign(campaignId, userId);
       queueToast(t.left);
       window.location.assign('/dashboard');
     } catch (err) {

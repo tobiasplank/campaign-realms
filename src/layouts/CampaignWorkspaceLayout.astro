@@ -15,6 +15,7 @@ import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
+import AccessLost from '../components/campaign/workspace/AccessLost.astro';
 import KeyNotice from '../components/campaign/workspace/KeyNotice';
 import WorkspaceParts from '../components/campaign/workspace/WorkspaceParts';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
@@ -234,6 +235,7 @@ if (campaign.id) {
 
     <!-- Presence: being on any campaign page counts as online for "since your last visit" -->
     {campaign.id && user && <span hidden data-campaign-presence={campaign.id} />}
+    {campaign.id && user && <AccessLost campaignId={campaign.id} role={userRole} />}
 
     <script>
     import { apiFetch } from '../lib/api/request';

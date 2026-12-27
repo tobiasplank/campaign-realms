@@ -5,7 +5,7 @@
  * when the heading is renamed, so links `plan:<entry>#<section>` keep
  * working. The document is checked with `parsePlanDoc` before it is stored.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import Collaboration from '@tiptap/extension-collaboration';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import type * as Y from 'yjs';
@@ -19,7 +19,8 @@ import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { safeHref } from '../../lib/wiki/doc';
 import { parsePlanDoc, planHeadings, type PlanDoc } from '../../lib/planning/doc';
-import { HEADINGS, LIVE_FIELD, planExtensions, seedDoc } from '../../lib/planning/liveText';
+import { HEADINGS, LIVE_FIELD, othersWrote, planExtensions, seedDoc } from '../../lib/planning/liveText';
+import { sharedField } from '../../lib/ui/unsavedText';
 import type { OpenPlanEntry } from '../../lib/planning/store';
 import type { LiveStart } from './usePlanLive';
 import '../../styles/writing.css';
@@ -50,7 +51,8 @@ function renderCaret(user: Record<string, unknown>): HTMLElement {
   caret.classList.add('realm-collab-caret', `realm-collab-slot-${slot}`);
   const label = document.createElement('span');
   label.classList.add('realm-collab-caret__label');
-  label.textContent = typeof user.name === 'string' ? user.name.slice(0, 60) : '';
+  // Drawn by the stylesheet: as text it would be copied with what stands around it
+  label.dataset.name = typeof user.name === 'string' ? user.name.slice(0, 60) : '';
   caret.append(label);
   return caret;
 }
@@ -172,11 +174,19 @@ export default function PlanTextEditor({ initial, live, onChange, entries, selfI
     },
   });
 
+  const shared = live?.doc;
+  const area = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (element && shared) sharedField(element, () => othersWrote(shared));
+    },
+    [shared],
+  );
+
   if (!editor) return <div className="realm-wiki-editor min-h-64 rounded-lg border border-line bg-surface-sunken" />;
 
   return (
     <div className="space-y-2">
-      <div className="rounded-lg border border-line bg-surface-sunken">
+      <div ref={area} className="rounded-lg border border-line bg-surface-sunken">
         <div className="space-y-1.5 border-b border-line-subtle px-2 py-1.5">
           <Toolbar editor={editor} labels={labels} tableLabels={tableLabels} onPlanLink={() => setPicker('plan')} onLink={() => setPicker('link')} />
           <TableTools editor={editor} labels={tableLabels} />

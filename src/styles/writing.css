@@ -340,6 +340,9 @@
   white-space: nowrap;
   user-select: none;
 }
+.realm-collab-caret__label::before {
+  content: attr(data-name);
+}
 .realm-collab-selection {
   background-color: color-mix(in srgb, var(--realm-collab-current) 25%, transparent);
 }

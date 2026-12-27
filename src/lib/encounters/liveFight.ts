@@ -7,7 +7,8 @@
  */
 import type { Identity } from '../crypto/identity';
 import { waitsEarly } from '../api/early';
-import { REVOKED_EVENT, subscribeRealtime } from '../realtime/client';
+import { REVOKED_EVENT } from '../realtime/access';
+import { subscribeRealtime } from '../realtime/client';
 import type { RealtimeTable } from '../realtime/signal';
 import { EncounterError, loadRunningEncounter, type LoadedEncounter } from './client';
 import { runningFightPath } from '../campaign/paths';

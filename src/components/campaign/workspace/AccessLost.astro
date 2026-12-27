@@ -1,0 +1,78 @@
+---
+/**
+ * Takes the content away from an open page at once when its reader is no
+ * member of the campaign any more or lost the DM role (realtime/access.ts).
+ * The pages of the campaign workspace stand with it (CampaignWorkspaceLayout),
+ * not the welcome page, which shows no more than an invite, nor the pages of
+ * the reader's own characters. The server then decides where the reader may
+ * go. Who stays in the campaign and was typing can copy the own text first;
+ * nothing else of the page is left beside it, nor text of fields that held
+ * something before or that others wrote in, which may be for DM roles only.
+ * Who is removed is not offered the text.
+ */
+import Button from '../../base/Button.astro';
+import Icon from '../../base/Icon.astro';
+import { messagesAttribute } from '../../../lib/ui/pageMessages';
+import type { CampaignRole } from '../../../types/database.types';
+const { t } = Astro.locals;
+
+interface Props {
+  campaignId: string;
+  /** The role this page was made for */
+  role: CampaignRole;
+}
+const { campaignId, role } = Astro.props;
+const messages = messagesAttribute({ revoked: t('access.revoked'), role: t('access.role'), copied: t('outdated.copied') });
+---
+
+<section id="realm-access" hidden data-campaign={campaignId} data-role={role} data-messages={messages} class="m-auto w-full max-w-xl space-y-4 p-6 select-text">
+  <h1 class="font-serif text-xl font-bold text-heading">{t('access.keptTitle')}</h1>
+  <p class="text-sm text-fg-secondary">{t('access.kept')}</p>
+  <textarea readonly rows="10" aria-label={t('access.text')} class="realm-input w-full"></textarea>
+  <div class="flex flex-wrap items-center gap-3">
+    <Button variant="secondary" size="sm" shape="rounded" data-access-copy><Icon name="copy" /> {t('outdated.copy')}</Button>
+    <Button size="sm" shape="rounded" data-access-continue>{t('access.continue')}</Button>
+    <span class="text-xs text-fg-secondary" role="status" data-access-status></span>
+  </div>
+</section>
+
+<script>
+  import { toCampaignRole } from '../../../lib/campaign/roles';
+  import { watchAccess } from '../../../lib/realtime/watchAccess';
+  import { pageMessages } from '../../../lib/ui/pageMessages';
+  import { queueToast } from '../../../lib/ui/toast';
+  import { ownTypedText } from '../../../lib/ui/unsavedText';
+
+  const kept = document.getElementById('realm-access');
+  const shown = toCampaignRole(kept?.dataset.role);
+  if (kept?.dataset.campaign && shown) {
+    const messages = pageMessages('realm-access');
+    watchAccess(kept.dataset.campaign, shown, (reason) => {
+      const typed = reason === 'role' ? ownTypedText() : '';
+      // Nothing may hold the page back: it can't save any more
+      window.addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), { capture: true });
+      document.body.replaceChildren();
+      if (!typed) {
+        queueToast(messages[reason] ?? '', 'info', 12_000);
+        window.location.reload();
+        return;
+      }
+      const field = kept.querySelector('textarea');
+      if (field) field.value = typed;
+      kept.hidden = false;
+      document.body.append(kept);
+      kept.querySelector('[data-access-continue]')?.addEventListener('click', () => window.location.reload());
+      kept.querySelector('[data-access-copy]')?.addEventListener('click', async () => {
+        const status = kept.querySelector('[data-access-status]');
+        try {
+          await navigator.clipboard.writeText(typed);
+          if (status) status.textContent = messages.copied ?? '';
+        } catch {
+          // Selected, so the keyboard or the phone's menu copies it
+          field?.select();
+        }
+      });
+      field?.focus();
+    });
+  }
+</script>

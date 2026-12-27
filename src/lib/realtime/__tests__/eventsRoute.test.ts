@@ -1,4 +1,4 @@
-/** The stream tells its reader that the membership is gone, and never uses up the page's sign-in for it (src/pages/api/events.ts) */
+/** The stream tells its reader that the membership or the role is gone, also when the signal got lost (src/pages/api/events.ts) */
 import type { APIContext } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChangeSignal } from '../signal';
@@ -49,7 +49,7 @@ async function open() {
     const read = async (): Promise<void> => {
       const { done, value } = await reader.read();
       if (done) return void (ended = true);
-      const [, event, data] = /^event: (revoked)\ndata: (.*)\n\n$/.exec(new TextDecoder().decode(value)) ?? [];
+      const [, event, data] = /^event: (role|revoked)\ndata: (.*)\n\n$/.exec(new TextDecoder().decode(value)) ?? [];
       if (event) said.push(`${event} ${data}`);
       return read();
     };
@@ -76,27 +76,55 @@ afterEach(() => {
 });
 
 describe('the campaign stream and its reader', () => {
+  it('says the role first, then every other one', async () => {
+    const { said } = await open();
+    await signal('UPDATE');
+    db.member = 'player';
+    await signal('UPDATE', OTHER);
+    expect(said).toEqual(['role {"role":"dm"}']);
+    await signal('UPDATE');
+    expect(said).toEqual(['role {"role":"dm"}', 'role {"role":"player"}']);
+  });
+
   it('ends for someone who is no member any more', async () => {
     const { said } = await open();
     db.member = null;
     await signal('DELETE');
-    expect(said).toEqual([REVOKED]);
+    expect(said).toEqual(['role {"role":"dm"}', REVOKED]);
     expect(topics.has(`campaign:${CAMPAIGN}`)).toBe(false);
+  });
+
+  it('notices it by itself when no signal came', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const { said } = await open();
+    await vi.advanceTimersByTimeAsync(30_000);
+    db.member = null;
+    await vi.advanceTimersByTimeAsync(240_000);
+    expect(said).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(said).toEqual(['role {"role":"dm"}', REVOKED]);
   });
 
   it('takes no answer of the database for an end: the browser asks again', async () => {
     const { said, ended } = await open();
     db.down = true;
     await signal('DELETE');
-    expect([said.length, ended()]).toEqual([0, true]);
+    expect([said.length, ended()]).toEqual([1, true]);
+    vi.spyOn(console, 'error').mockReturnValue();
     const refused = (await open()).response;
-    expect(refused.status).toBe(503);
+    expect([refused.status, refused.headers.has('X-Realm-No-Member')]).toEqual([503, false]);
+  });
+
+  it('names the reason when it refuses someone who is no member', async () => {
+    db.readable = false;
+    const { response } = await open();
+    expect([response.status, response.headers.has('X-Realm-No-Member')]).toEqual([403, true]);
   });
 
   it("asks with the page's sign-in only before it opens: that one runs out", async () => {
     await open();
     db.asked = [];
-    await signal('DELETE');
+    await signal('UPDATE');
     await vi.advanceTimersByTimeAsync(600_000);
     expect(new Set(db.asked)).toEqual(new Set(['service']));
   });

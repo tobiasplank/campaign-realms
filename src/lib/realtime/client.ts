@@ -13,6 +13,7 @@ import { clientState, parseServerVersions } from '../versions/client';
 import { ownVersion } from '../versions/current';
 import { announceOutdated, isPageOutdated } from '../versions/outdated';
 import { apiFetch } from '../api/request';
+import { NO_MEMBER_HEADER, parseRoleSignal, REVOKED_EVENT, ROLE_EVENT } from './access';
 import { campaignChanged, setCampaignLive, sharedChanged } from '../api/shared';
 
 export interface RealtimeListener {
@@ -41,9 +42,6 @@ export const retryDelay = (tries: number, random: () => number = Math.random): n
 
 const connections = new Map<string, Connection>();
 
-/** Window event fired when the membership of a watched campaign ended. */
-export const REVOKED_EVENT = 'realm:campaign-revoked';
-
 /** Window event fired once per new server build (S0b); the Toaster offers a reload */
 export const NEW_BUILD_EVENT = 'realm:new-build';
 
@@ -55,11 +53,12 @@ function urlFor(campaignId: string | null): string {
 }
 
 /** What the server says to a new stream; an EventSource never tells the status */
-async function askStream(campaignId: string | null): Promise<'open' | 'refused' | 'later'> {
+async function askStream(campaignId: string | null): Promise<'open' | 'refused' | 'no-member' | 'later'> {
   const stop = new AbortController();
   try {
-    const { ok, status } = await apiFetch(urlFor(campaignId), { signal: stop.signal, headers: { Accept: 'text/event-stream' }, cache: 'no-store' });
+    const { ok, status, headers } = await apiFetch(urlFor(campaignId), { signal: stop.signal, headers: { Accept: 'text/event-stream' }, cache: 'no-store' });
     if (ok) return 'open';
+    if (headers.has(NO_MEMBER_HEADER)) return 'no-member';
     return status >= 400 && status < 500 && status !== 408 && status !== 429 ? 'refused' : 'later';
   } catch {
     return 'later';
@@ -81,7 +80,10 @@ function retryLater(key: string, campaignId: string | null, connection: Connecti
         hear(connection.source, key, campaignId, connection);
       } else if (answer === 'later') retryLater(key, campaignId, connection);
       // Signed out or no longer a member: the next subscription starts anew
-      else connections.delete(key);
+      else {
+        connections.delete(key);
+        if (answer === 'no-member') window.dispatchEvent(new CustomEvent(REVOKED_EVENT, { detail: { campaign: campaignId } }));
+      }
     });
   }, retryDelay(connection.tries++));
 }
@@ -136,6 +138,15 @@ function hear(source: EventSource, key: string, campaignId: string | null, conne
     // The bar for outdated pages says it already
     if (isPageOutdated()) return;
     window.dispatchEvent(new CustomEvent(NEW_BUILD_EVENT));
+  });
+  source.addEventListener('role', (event) => {
+    let role: ReturnType<typeof parseRoleSignal>;
+    try {
+      role = parseRoleSignal(JSON.parse((event as MessageEvent<string>).data));
+    } catch {
+      return;
+    }
+    if (role) window.dispatchEvent(new CustomEvent(ROLE_EVENT, { detail: { campaign: campaignId, role } }));
   });
   source.addEventListener('revoked', () => {
     window.dispatchEvent(new CustomEvent(REVOKED_EVENT, { detail: { campaign: campaignId } }));
