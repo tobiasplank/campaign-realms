@@ -107,7 +107,6 @@ export const texts: typeof english = {
       secretsHint: "Geheime Passagen werden beim Bearbeiten nicht angezeigt und bleiben unverändert. Verschleierte Passagen erscheinen als Schleier; lass ihn an seiner Stelle.",
       saved: "Text gespeichert.",
       saveFailed: "Der Text konnte nicht gespeichert werden.",
-      conflict: "Jemand anderes hat den Eintrag inzwischen geändert. Lade die Seite neu und übernimm deine Änderung erneut.",
     },
     gallery: {
       title: "Bilder",
@@ -187,6 +186,13 @@ export const texts: typeof english = {
       showOriginal: "Original anzeigen",
       close: "Schließen",
       noResults: "Nichts gefunden.",
+    },
+    changed: {
+      text: "Jemand anderes hat den Eintrag inzwischen geändert. Deine Fassung ist noch nicht gespeichert. Speicherst du sie, ersetzt sie die andere.",
+      carryOver: "Jemand anderes hat den Eintrag inzwischen geändert. Deine Fassung ist noch nicht gespeichert. Öffne die andere Fassung und trag deine Änderungen dort ein.",
+      gone: "Den Eintrag gibt es hier nicht mehr. Kopier deinen Text, wenn du ihn behalten willst.",
+      view: "Andere Fassung ansehen",
+      replace: "Meine Fassung speichern",
     },
     editor: {
       createTitle: "Neuer Eintrag",

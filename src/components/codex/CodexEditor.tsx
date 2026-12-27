@@ -4,7 +4,7 @@
  * connections and the text with secret passages (phase P4). Everything is
  * encrypted in the browser before it is stored.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ComboboxField, { type ComboboxOption } from '../base/ComboboxField';
@@ -31,7 +31,9 @@ import SecretScope from './SecretScope';
 import { deleteWikiImage } from '../../lib/wiki/images';
 import { cleanWikiPayload, ENCYCLOPEDIA_TYPES, newWikiPayload, WIKI_LIMITS, WIKI_RELATIONS, WIKI_STATUSES, WIKI_TYPES, type WikiPayload, type WikiRelationKind, type WikiType } from '../../lib/wiki/entry';
 import { wikiCode, type WikiGraph } from '../../lib/wiki/graph';
-import { deleteWikiEntry, fetchWikiRecipients, saveWikiEntry, type OpenWikiItem, type WikiVisibility } from '../../lib/wiki/store';
+import { deleteWikiEntry, fetchWikiRecipients, type OpenWikiItem, type WikiVisibility } from '../../lib/wiki/store';
+import { replaceOthers, saveWikiForm, WikiChangedError, wikiTry } from '../../lib/wiki/saving';
+import ChangedNotice from './ChangedNotice';
 import WikiTextEditor from './WikiTextEditor';
 import { WikiOriginEditor, takeOverText } from './WikiOrigin';
 import { takenOrigin } from '../../lib/wiki/origin';
@@ -119,20 +121,24 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
   const setRelation = (index: number, patch: Partial<{ kind: WikiRelationKind; label: string; audience: string | undefined }>) =>
     updateLinks({ relations: relations.map((relation, at) => (at === index ? { ...relation, ...patch } : relation)) });
 
-  // A save that failed halfway or got no answer: the entry may name the new images already
-  const progress = useRef({ stored: false });
+  // What this form sent so far, and the entry it started from
+  const [tries] = useState(() => wikiTry(id, current));
+  /** The entry as someone else stored it in the meantime */
+  const [changed, setChanged] = useState<WikiChangedError | null>(null);
 
-  const save = async () => {
+  const save = async (replace = false) => {
     if (!draft.title.trim()) {
       setError(e.titleMissing);
       return;
     }
     setError(null);
+    if (changed && replace) replaceOthers(tries, changed.latest);
+    setChanged(null);
     setBusy(true);
     try {
       const payload = cleanWikiPayload({ ...draft, aliases: aliases.split('\n'), audience: visibility === 'selected' ? audience : undefined }, id);
       const recipients = await fetchWikiRecipients(campaignId, identity);
-      await saveWikiEntry({ campaignId, payload, visibility, previous: current, id, reserved, progress: progress.current }, recipients, keys, identity);
+      await saveWikiForm(tries, { campaignId, payload, visibility, reserved }, current, recipients, keys, identity);
       if (editors !== audienceKey(initialEditors)) {
         await saveWikiEditors(campaignId, id, parseAudience(editors)).catch((err: unknown) => {
           console.error('[codex] Saving the write rights failed:', err);
@@ -143,6 +149,10 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
       showToast(e.saved);
       navigate({ page: 'entry', code: wikiCode(id) }, true);
     } catch (err) {
+      if (err instanceof WikiChangedError) {
+        setChanged(err);
+        return;
+      }
       console.error('[codex] Saving the entry failed:', err);
       showToast(e.failed, 'danger');
     } finally {
@@ -168,7 +178,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
   const cancel = () => {
     // Images uploaded in this session and surely not saved are removed again
     const stored = new Set((current?.payload.gallery ?? []).flatMap((slot) => (slot.kind === 'image' ? [slot.image.path] : [])));
-    for (const slot of draft.gallery ?? []) if (!progress.current.stored && slot.kind === 'image' && !stored.has(slot.image.path)) void deleteWikiImage(slot.image.path);
+    for (const slot of draft.gallery ?? []) if (!tries.progress.stored && slot.kind === 'image' && !stored.has(slot.image.path)) void deleteWikiImage(slot.image.path);
     navigate(current ? { page: 'entry', code: current.code } : { page: 'home', view: 'list' });
   };
 
@@ -355,6 +365,8 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
           secrets={{ options: secretView.options, labelOf: secretView.labelOf, newId: () => uuidV7(), t }}
         />
       </section>
+
+      {changed && <ChangedNotice t={t} latest={changed.latest} replaceable={changed.replaceable} busy={busy} onReplace={() => void save(true)} />}
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line-subtle pt-4">
         <div className="flex flex-wrap gap-2">

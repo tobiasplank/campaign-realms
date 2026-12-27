@@ -9,7 +9,7 @@ vi.mock('../../campaignContent/client', async (original) => ({
   ...(await original<typeof import('../../campaignContent/client')>()),
   saveCampaignContent: (_kinds: unknown, input: unknown) => saved(input),
 }));
-const { saveWikiEntry } = await import('../store');
+const { newProgress, saveWikiEntry } = await import('../store');
 const { ContentRequestError } = await import('../../campaignContent/client');
 
 const ENTRY = '01a24300-0000-7000-8000-0000000000e1';
@@ -18,7 +18,7 @@ const secret: WikiDoc = {
   content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Secret.', marks: [{ type: 'secret', attrs: { fid: '01a24300-0000-7000-8000-000000000001', audience: 'gm', veil: 'hidden' } }] }] }],
 };
 const progressAfter = async (): Promise<boolean> => {
-  const progress = { stored: false };
+  const progress = newProgress();
   const recipients = { characters: [], memberships: [], publicKeys: [] };
   await saveWikiEntry({ campaignId: 'c1', payload: { ...newWikiPayload(ENTRY, 'Edda'), doc: secret }, visibility: 'party', previous: null, id: ENTRY, reserved: new Set(), progress }, recipients, {} as CampaignKeys, {} as Identity).catch(() => undefined);
   return progress.stored;
