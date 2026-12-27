@@ -8,6 +8,7 @@
  * row stays the same, so inventory, parties, quests and the log keep
  * pointing at it.
  */
+import { wasRefused } from '../api/refused';
 import { arr, looseObject, narrowed, nullable, obj, str, type Parser } from '../api/wire';
 import { generateRawAesKey } from '../crypto/aes';
 import { CHARACTER_SECTIONS, sealSection, type CharacterSectionName } from '../crypto/characterSections';
@@ -16,7 +17,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { closedFights, withoutFights } from '../encounters/markers';
 import { emptyPlayState } from '../play/state';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../rules/srd521/parse';
-import { CharacterApiError, copyPortrait, deletePortrait, openOwnSection, recordRevision, request, wrapForCampaign, type SectionValues } from './client';
+import { CharacterApiError, copyPortraitOrRetry, deletePortrait, openOwnSection, recordRevision, request, wrapForCampaign, type SectionValues } from './client';
 import { toNpcBlockReason, type AbsentFight, type NpcBlocker } from './npcBlockers';
 import type { CharacterRecord } from './wire';
 
@@ -59,10 +60,10 @@ async function npcSections(record: CharacterRecord, identity: Identity): Promise
   };
 }
 
-/** The portrait as a file of the campaign, so members see it once the NPC is revealed; a failed copy keeps the old file */
+/** The portrait as a file of the campaign, so members see it once the NPC is revealed; where no copy is possible the old file stays, which only its owner sees */
 async function withCampaignPortrait(card: CharacterCardSection, campaignId: string): Promise<{ card: CharacterCardSection; copied: string | null }> {
   if (!card.portrait) return { card, copied: null };
-  const copy = await copyPortrait(card.portrait, campaignId);
+  const copy = await copyPortraitOrRetry(card.portrait, campaignId);
   return copy ? { card: { ...card, portrait: { ...card.portrait, ...copy } }, copied: copy.path } : { card, copied: null };
 }
 
@@ -92,7 +93,8 @@ export async function convertToNpc(record: CharacterRecord, identity: Identity, 
     ({ publicId } = await request(`/api/characters/${record.id}/npc`, { method: 'POST', body: JSON.stringify(body) }, looseObject({ publicId: str })));
     for (const { section, envelope } of sealed) recordRevision(record.id, section, envelope.revision);
   } catch (err) {
-    if (copied) await deletePortrait(copied);
+    // Without a clear no the NPC may be stored and name the copy
+    if (copied && wasRefused(err)) await deletePortrait(copied);
     throw err;
   }
   if (copied && oldPortrait) await deletePortrait(oldPortrait);

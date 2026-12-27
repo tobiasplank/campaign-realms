@@ -13,6 +13,9 @@ import { resolveLocale, translate } from '../../../../i18n';
 import { deleteMedia, mediaUnavailableResponse, mediaWithPreview } from '../../../../lib/storage/media';
 import { readUserPreferences } from '../../../../lib/preferences';
 
+/** The storage says so with the status 404, or with 400 and the code 404 in its answer */
+const isMissingFile = (error: object): boolean => ('status' in error && error.status === 404) || ('statusCode' in error && String(error.statusCode) === '404');
+
 /**
  * Authenticated Asset Proxy endpoint.
  * Intercepts requests to /api/assets/[bucket]/[...path] and strictly enforces
@@ -116,11 +119,13 @@ export const GET: APIRoute = async (context) => {
     if (!serviceClient) return mediaUnavailableResponse(context.locals.locale);
     const storageClient = serviceClient;
 
-    const { data: allowed } = await serviceClient.rpc('can_read_media', {
+    const { data: allowed, error: accessError } = await serviceClient.rpc('can_read_media', {
       p_user_id: user.id,
       p_bucket_id: bucket,
       p_object_path: normalizedPath,
     });
+    // "Not found" only where it is true: callers give up a file for good then
+    if (accessError) throw accessError;
     if (!allowed) {
       return new Response(
         JSON.stringify({
@@ -134,6 +139,7 @@ export const GET: APIRoute = async (context) => {
     const { data: blob, error: downloadError } = await storageClient.storage
       .from(bucket)
       .download(normalizedPath);
+    if (downloadError && !isMissingFile(downloadError)) throw downloadError;
 
     if (downloadError || !blob) {
       return new Response(

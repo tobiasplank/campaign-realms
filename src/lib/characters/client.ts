@@ -34,6 +34,7 @@ import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/refere
 import type { OwnerCheckpointReason } from './checkpoints';
 import { approvalRecordWire, campaignCharacterRecordWire, characterRecordWire, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
+import { wasRefused } from '../api/refused';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, raw, record, str, type Parser } from '../api/wire';
 import { toCampaignRole } from '../campaign/roles';
 import type { CampaignCharacterLists, CampaignPlayer } from './server';
@@ -386,20 +387,33 @@ export async function uploadPortrait(webp: Blob, campaignId?: string): Promise<{
   return { path, key: bytesToBase64(key) };
 }
 
+/** Also while the page is left (`keepalive`) */
 export async function deletePortrait(path: string): Promise<void> {
-  await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
+  await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${path}`, { method: 'DELETE', keepalive: true }).catch(() => undefined);
 }
 
-/** Downloads, decrypts and re-encrypts a portrait under a new key (duplicates) */
-export async function copyPortrait(portrait: { path: string; key: string }, campaignId?: string): Promise<{ path: string; key: string } | null> {
-  try {
-    const response = await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
-    if (!response.ok) return null;
-    const bytes = await decryptPortrait(new Uint8Array(await response.arrayBuffer()), base64ToBytes(portrait.key));
-    return await uploadPortrait(new Blob([bytes.slice().buffer], { type: 'image/webp' }), campaignId);
-  } catch {
-    return null;
-  }
+/** Downloads, decrypts and re-encrypts a portrait under a new key; null when that fails (duplicates) */
+export const copyPortrait = (portrait: { path: string; key: string }, campaignId?: string): Promise<{ path: string; key: string } | null> => copyPortraitNow(portrait, campaignId).catch(() => null);
+
+/**
+ * The copy for a character that changes hands: null when there can't be one
+ * (the file is gone or damaged, the storage is full). Fails when another try
+ * may work, so the caller stops before anything names a file it can't use.
+ */
+export const copyPortraitOrRetry = (portrait: { path: string; key: string }, campaignId?: string): Promise<{ path: string; key: string } | null> =>
+  copyPortraitNow(portrait, campaignId).catch((err: unknown) => {
+    if (wasRefused(err) && err.status !== 429) return null;
+    throw err;
+  });
+
+async function copyPortraitNow(portrait: { path: string; key: string }, campaignId?: string): Promise<{ path: string; key: string }> {
+  const response = await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
+  if (!response.ok) throw new CharacterApiError(response.status, 'portrait');
+  const stored = new Uint8Array(await response.arrayBuffer());
+  const bytes = await decryptPortrait(stored, base64ToBytes(portrait.key)).catch(() => {
+    throw new CharacterApiError(422, 'damaged');
+  });
+  return uploadPortrait(new Blob([bytes.slice().buffer], { type: 'image/webp' }), campaignId);
 }
 
 /**

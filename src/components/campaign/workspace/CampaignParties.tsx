@@ -33,6 +33,7 @@ import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
 import { fetchCampaignContent, openCampaignContent } from '../../../lib/campaignContent/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import { wasRefused } from '../../../lib/api/refused';
 import { deleteWikiImage, WikiImageError } from '../../../lib/wiki/images';
 import PartyPictureField, { pictureDraft, storePartyPicture, type PictureDraft } from './PartyPictureField';
 import type { PartyData } from './usePartyData';
@@ -147,7 +148,8 @@ export function PartyForm({
       data.reload();
       onDone();
     } catch (err) {
-      if (stored.uploaded) void deleteWikiImage(stored.uploaded);
+      // Without a clear no the party may be stored and name the picture
+      if (stored.uploaded && wasRefused(err)) void deleteWikiImage(stored.uploaded);
       console.error('[parties] Saving a party failed:', err);
       showToast(labels.failed, 'danger');
     } finally {
