@@ -76,15 +76,27 @@ describe('refusedByService', () => {
 });
 
 describe('forgetIfEnded', () => {
-  it('leaves the keys of a new sign-in alone, and keeps them when nobody can tell', async () => {
+  async function run(answers: (() => Response)[]) {
     const { forgetIfEnded } = await import('../../crypto/sessionEnd');
-    const run = async (answer: Response) => {
-      const forget = vi.fn(async () => undefined);
-      await forgetIfEnded(async () => answer, forget);
-      return forget.mock.calls.length;
-    };
-    expect(await run(Response.json({ state: 'none' }))).toBe(1);
-    for (const answer of [Response.json({ state: 'signedIn' }), Response.json({ state: 'unknown' }), Response.json({ state: 'none' }, { status: 503 }), Response.json(null)]) expect(await run(answer)).toBe(0);
+    const forget = vi.fn(async () => undefined);
+    const ask = vi.fn(async () => (answers.length > 1 ? answers.shift()! : answers[0])());
+    await forgetIfEnded(ask, forget, async () => undefined);
+    return [ask.mock.calls.length, forget.mock.calls.length];
+  }
+  const says = (state: string, status = 200) => () => Response.json({ state }, { status });
+  const broken = () => {
+    throw new TypeError('Failed to fetch');
+  };
+
+  it('removes the keys when nobody is signed in, and leaves those of a new sign-in alone', async () => {
+    expect(await run([says('none')])).toEqual([1, 1]);
+    expect(await run([says('signedIn')])).toEqual([1, 0]);
+  });
+
+  it('asks again while the question fails, and believes only a clear answer', async () => {
+    expect(await run([broken, says('unknown'), says('none', 503), says('none')])).toEqual([4, 1]);
+    expect(await run([broken, says('signedIn')])).toEqual([2, 0]);
+    for (const never of [broken, says('unknown'), () => Response.json(null)]) expect(await run([never])).toEqual([5, 0]);
   });
 });
 
