@@ -1,4 +1,5 @@
 {
   "parts": { "encryption": "patch" },
-  "summary": "Hand on the keys of a campaign also when its storage is full, keep it open when that fails for another reason, and tell the DM"
+  "summary": "Hand on the keys of a campaign also when its storage is full, keep it open when that fails for another reason, and tell the DM",
+  "note": "20261227-missing-keys"
 }

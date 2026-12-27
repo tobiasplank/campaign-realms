@@ -1,0 +1,24 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "Your character sheet on two devices",
+    "de": "Charakterbogen auf zwei Geräten"
+  },
+  "points": [
+    {
+      "en": "You can keep your sheet open on your phone and your computer. Changes from both are brought together.",
+      "de": "Du kannst deinen Bogen am Handy und am Computer zugleich offen haben. Änderungen von beiden werden zusammengeführt."
+    },
+    {
+      "en": "What DMs change on your sheet is no longer lost when saving fails once.",
+      "de": "Was DMs an deinem Bogen ändern, geht nicht mehr verloren, wenn das Speichern einmal scheitert."
+    }
+  ],
+  "details": {
+    "en": "If two changes don’t go together, the one from the other device counts, and the sheet tells you that yours was not saved.",
+    "de": "Passen zwei Änderungen nicht zusammen, gilt die vom anderen Gerät, und der Bogen sagt dir, was nicht gespeichert ist."
+  },
+  "art": "empty-characters"
+}

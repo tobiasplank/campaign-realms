@@ -1,0 +1,24 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "account",
+  "title": {
+    "en": "Campaigns stay readable when someone leaves",
+    "de": "Kampagnen bleiben lesbar, wenn jemand geht"
+  },
+  "points": [
+    {
+      "en": "If only one DM holds the key to the DM content, they can leave only once another DM has it too.",
+      "de": "Hat nur ein DM den Schlüssel für die DM-Inhalte, kann er erst gehen, wenn ein anderer DM ihn auch hat."
+    },
+    {
+      "en": "If you want to remove someone who alone holds a key, the page warns you first.",
+      "de": "Willst du jemanden entfernen, der als Einziger einen Schlüssel hat, warnt dich die Seite vorher."
+    },
+    {
+      "en": "If nobody has the key any more, you can go on with a new one. Old content then stays closed.",
+      "de": "Hat niemand mehr den Schlüssel, könnt ihr mit einem neuen weitermachen. Alte Inhalte bleiben dann verschlossen."
+    }
+  ],
+  "art": "auth-gate"
+}
