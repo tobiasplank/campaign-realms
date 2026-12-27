@@ -42,6 +42,8 @@ let sent: number[] = [];
 
 async function respond(input: string): Promise<Response> {
   const url = new URL(input, 'http://localhost');
+  // Nobody has made copies (eventCopies.test.ts)
+  if (url.pathname.endsWith('/encounter-copies')) return Response.json({ success: true, latest: null, copies: [] });
   queries.push(url.search);
   const wanted = url.searchParams.get('encounter');
   const shown = wanted ?? (server.status === 'paused' ? null : server.fight);

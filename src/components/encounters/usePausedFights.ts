@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { Identity } from '../../lib/crypto/identity';
-import { loadPausedEncounter, readsWhole, type LoadedEncounter, type PausedEncounter } from '../../lib/encounters/client';
+import { loadPausedEncounter, readsAll, type LoadedEncounter, type PausedEncounter } from '../../lib/encounters/client';
 
 export interface OpenPausedFight extends PausedEncounter {
   loaded: LoadedEncounter | null;
@@ -19,7 +19,7 @@ export function usePausedFights(campaignId: string, identity: Identity, loaded: 
   const paused = loaded?.paused ?? null;
   const key = paused?.map((item) => `${item.id}@${item.pausedAt}`).join(' ') ?? null;
   // One that did not open, or not whole for lack of a key, is tried again with every load
-  const again = fights?.some((fight) => !fight.loaded || !readsWhole(fight.loaded)) ? loaded : null;
+  const again = fights?.some((fight) => !fight.loaded || !readsAll(fight.loaded)) ? loaded : null;
   useEffect(() => {
     if (!paused) return;
     let active = true;

@@ -18,18 +18,15 @@ import '../../i18n/parts/encounters';
 import '../../i18n/parts/vocabulary';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { fetchCampaignRecords } from '../../lib/characters/client';
-import { openGrantedSection } from '../../lib/characters/sharing';
 import type { Identity } from '../../lib/crypto/identity';
-import { deleteEncounter, encounterErrorText, encounterErrorTone, handOverResult, loadBookings, loadEndedEncounter, readsWhole, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
-import { loadCharacterSheets } from '../../lib/encounters/initiative';
+import { deleteEncounter, encounterErrorText, encounterErrorTone, handOverResult, loadBookings, type BookingState, type FightBookings, type PastFight } from '../../lib/encounters/client';
+import { loadPeople, type Person } from '../../lib/encounters/openValues';
 import { EMPTY_FORM, handedOver, readAgain, stillSeen, type HandOverForm } from '../../lib/encounters/handOverForm';
 import { FightTooLongError } from '../../lib/encounters/handedPacking';
-import { changedFields, fightResult, resultRequest, type FightResult, type ResultField, type ResultValues } from '../../lib/encounters/result';
-import { stateOf } from '../../lib/encounters/openedFights';
+import { changedFields, resultRequest, type ResultField, type ResultValues } from '../../lib/encounters/result';
 import { EXHAUSTION_MAX, TOGGLE_CONDITIONS } from '../../lib/play/conditions';
 import { envelopeFor } from '../../lib/play/requests';
-import { PLAY_LIMITS, playLimits } from '../../lib/play/state';
+import { PLAY_LIMITS } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { ContentSource } from '../../lib/rules/srd521/content';
 import { formatMessage } from '../../lib/ui/format';
@@ -39,12 +36,6 @@ import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/play.css';
 
 const BOOKING_TABLES = ['campaign_encounter_bookings'] as const;
-
-/** A character's values, or only its name when they can't be read here */
-interface Person {
-  name: string;
-  values: { key: { key: Uint8Array; keyVersion: number }; result: FightResult } | null;
-}
 
 interface DeleteFightDialogProps {
   dictionary: TranslationDictionary;
@@ -58,38 +49,14 @@ interface DeleteFightDialogProps {
   title: string;
   /** Only hands the values over; the fight stays */
   handover?: true;
+  /** The next fight waits for these values: starts it, handed over or not; closing doesn't */
+  onStart?: () => void;
   onClose: () => void;
   onDeleted: () => void;
 }
 
-/** The values of everyone in the fight, as their own devices would book them */
-async function loadPeople({ campaignId, keys, identity, sources, fight }: Pick<DeleteFightDialogProps, 'campaignId' | 'keys' | 'identity' | 'sources' | 'fight'>, characterIds: readonly string[]): Promise<Map<string, Person>> {
-  const [ended, all] = await Promise.all([loadEndedEncounter(campaignId, fight.id, identity), fetchCampaignRecords(campaignId)]);
-  const records = all.filter((record) => characterIds.includes(record.id));
-  const fighters = stateOf(ended).combatants;
-  const sheets = await loadCharacterSheets({ campaignId, keys, identity, sources, own: [], shared: records });
-  const people = new Map<string, Person>();
-  for (const record of records) {
-    const fighter = fighters.find((item) => item.characterId === record.id);
-    const [card, play] = await Promise.all([
-      openGrantedSection(record.id, 'card', record.sections.card, record.owner.signingKeys, keys).catch(() => null),
-      openGrantedSection(record.id, 'state', record.sections.state, record.owner.signingKeys, keys).catch(() => null),
-    ]);
-    const name = card?.ok ? card.value.name : (fighter?.name ?? '');
-    const derived = sheets.get(record.id);
-    // Values from a part of the fight would be wrong ones
-    if (!fighter || !derived || !play?.ok || !readsWhole(ended)) {
-      people.set(record.id, { name, values: null });
-      continue;
-    }
-    const limits = playLimits(derived.sheet, derived.content);
-    people.set(record.id, { name, values: { key: play.handle, result: fightResult(play.value, limits, fight.id, ended.events, ended.authority, record.id) } });
-  }
-  return people;
-}
-
 export default function DeleteFightDialog(props: DeleteFightDialogProps) {
-  const { dictionary, lang, campaignId, portraits, fight, title, handover, onClose, onDeleted } = props;
+  const { dictionary, lang, campaignId, portraits, fight, title, handover, onStart, onClose, onDeleted } = props;
   const t = dictionary.encounters.manage;
   const [bookings, setBookings] = useState<FightBookings | null>(null);
   const [form, setForm] = useState<HandOverForm<Person>>(EMPTY_FORM);
@@ -122,7 +89,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
   useEffect(() => {
     if (!wanted) return;
     let active = true;
-    loadPeople(props, wanted.split(' '))
+    loadPeople(props, fight, wanted.split(' '))
       .then((result) => active && setForm((before) => readAgain(before, result)))
       .catch((err: unknown) => {
         console.error('[encounters] Reading the values after the fight failed:', err);
@@ -145,7 +112,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
     if (!bookings) return;
     setBusy(true);
     // The sheet goes on while the dialog is open (a trap, a rest, the next fight): what the DM role saw has to be what is there
-    const fresh = await loadPeople(props, listed).catch((err: unknown) => {
+    const fresh = await loadPeople(props, fight, listed).catch((err: unknown) => {
       console.error('[encounters] Reading the values again failed:', err);
       return null;
     });
@@ -239,11 +206,16 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
             </Button>
           )}
           <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
-            {handover ? dictionary.ui.close : dictionary.ui.cancel}
+            {handover && !onStart ? dictionary.ui.close : dictionary.ui.cancel}
           </Button>
           {readable.length > 1 && (
             <Button variant="secondary" size="sm" icon="check" busy={busy} onClick={() => void take(readable)}>
               {t.takeAll}
+            </Button>
+          )}
+          {onStart && (
+            <Button variant="primary" size="sm" icon="swords" disabled={busy} onClick={onStart}>
+              {t.handover.start}
             </Button>
           )}
           {!handover && bookings?.tracked !== false && (
@@ -270,7 +242,7 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
           listed.length > 0 && (
             <>
               <p className="text-sm text-fg" aria-live="polite">
-                <strong>{missing.length === 0 ? t.allDone : formatMessage(missing.length === 1 ? t.missing.one : t.missing.many, { names: names(missing) })}</strong> {missing.length === 0 ? (handover ? '' : t.allDoneHint) : handover ? t.handover.hint : t.missingHint}
+                <strong>{missing.length === 0 ? t.allDone : formatMessage(missing.length === 1 ? t.missing.one : t.missing.many, { names: names(missing) })}</strong> {missing.length === 0 ? (handover ? '' : t.allDoneHint) : onStart ? (readable.length > 0 ? t.handover.startHint : '') : handover ? t.handover.hint : t.missingHint}
               </p>
               <ul className="space-y-3">
                 {listed.map((id) => (

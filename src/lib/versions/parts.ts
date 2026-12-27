@@ -54,6 +54,7 @@ export const PARTS = {
       `${CAMPAIGN}/encounters.astro`,
       `${CAMPAIGN}/encounters/`,
       `${CAMPAIGN}/fight.astro`,
+      `${CAMPAIGN_API}/encounter-copies.ts`,
       `${CAMPAIGN_API}/encounter-settings.ts`,
       `${CAMPAIGN_API}/encounters.ts`,
     ],

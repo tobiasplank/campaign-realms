@@ -624,4 +624,26 @@ expect "Approved before its party was deleted" "$(sides gone-1)" "applied applie
 expect "An approval after its party was deleted" "$(as dm "$(approve_seen gone-2 null)")" "P0002 request_not_found"
 both "A chest is deleted, then something should come into it" "once.delete_party('chest-2')" "$(give null "$two")" "done" "23514 party_not_in_campaign"
 
+# --- Copies of fight events while the key changes ---
+# A copy under a key that has just been replaced would never be read, and one
+# made while the fight goes on must not hold it up for long.
+sql > /dev/null <<'SQL'
+insert into once.ids (name) values ('copied');
+insert into public.campaign_encounters (id, campaign_id, status, started_by, paused_at, last_seq) values (once.id('copied'), once.id('camp'), 'paused', once.id('dm'), now(), 2);
+create function once.rotate() returns text language plpgsql security definer as $$
+begin update public.campaigns set campaign_key_version = campaign_key_version + 1 where id = once.id('camp'); return ''; end $$;
+select once.rotate();
+insert into public.campaign_encounter_events (encounter_id, campaign_id, seq, author_id, scope, key_version, iv, ciphertext)
+select once.id('copied'), once.id('camp'), seq, once.id('dm'), 'all', 1, 'AAAAAAAAAAAAAAAA', 'AAAAAAAAAAAAAAAAAAAAAAAA' from generate_series(1, 2) seq;
+SQL
+copy() { echo "public.copy_encounter_events(once.id('copied'), 'all', $2, jsonb_build_array(jsonb_build_object('seq', $1, 'iv', 'AAAAAAAAAAAAAAAA', 'ciphertext', 'AAAAAAAAAAAAAAAAAAAAAAAA')))"; }
+copies() { sql -c "select string_agg(x.seq || ':' || k.key_version, ' ' order by x.seq, k.key_version, k.author_id) from public.campaign_encounter_event_copies k join public.campaign_encounter_events x on x.id = k.event_id where k.encounter_id = once.id('copied')"; }
+both "Two DMs copy the same event" "$(copy 1 2)" "$(copy 1 2)" "1" "1"
+expect "Two DMs copy the same event, one copy each" "$(copies)" "1:2 1:2"
+both "The key changes, then a copy under the old one" "once.rotate()" "$(copy 2 2)" "done" "40001 key_version_conflict"
+both "A copy, then the key changes" "$(copy 2 3)" "once.rotate()" "1" "done"
+expect "The copy is there, old by now" "$(copies)" "1:2 1:2 2:3"
+expect "Copies for the new key" "$(as dm "$(copy 1 4)") $(as dm "$(copy 2 4)")" "1 1"
+expect "They replace the older ones" "$(copies)" "1:4 2:4"
+
 exit "$failed"

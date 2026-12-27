@@ -25,7 +25,8 @@
  *                        option `history`): ids, start and end (S1b); for DM
  *                        roles also those the clean-up keeps because somebody
  *                        hasn't taken over the result (`unconfirmed`)
- *       ?bookings=<id>   DM roles: who took over the result of that encounter
+ *       ?bookings=<id>   DM roles: who took over the result of that encounter,
+ *                        and when their play states were stored last (`stored`)
  * POST  { action: 'start', characterIds }          DM roles: start one with these player characters
  *       { action: 'register', encounterId, characterIds }  DM roles: characters about to join
  *       { action: 'pause', encounterId }           DM roles: pause it
@@ -42,6 +43,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonObject, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../lib/http';
+import { logApiError } from '../../../../lib/api/errors';
 import { base64ByteLength, base64ToBytea } from '../../../../lib/characters/wire';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
@@ -153,6 +155,12 @@ export const GET: APIRoute = async (context) => {
     }
     if (!fight) return contentError('notFound', 404, locale);
     const here = new Set((present ?? []).map((row) => row.id));
+    const counted = (rows ?? []).filter((row) => here.has(row.character_id));
+    const { data: sheets, error: sheetsError } = await supabase.from('character_sections').select('character_id, updated_at').eq('section', 'state').in('character_id', counted.map((row) => row.character_id));
+    if (sheetsError) {
+      logApiError('encounters', 'Loading when sheets were stored failed', sheetsError);
+      return contentError('loadFailed', 500, locale);
+    }
     const stateOf = (row: { booked_seq: number; handed_over_at: string | null; request_id: string | null }): BookingState =>
       row.booked_seq >= fight.last_seq ? 'booked' : row.handed_over_at === null ? 'missing' : row.request_id === null ? 'applied' : 'waiting';
     return json({
@@ -160,7 +168,8 @@ export const GET: APIRoute = async (context) => {
       tracked: fight.tracks_bookings,
       lastSeq: fight.last_seq,
       // Characters that left the campaign don't count
-      bookings: (rows ?? []).filter((row) => here.has(row.character_id)).map((row) => ({ characterId: row.character_id, state: stateOf(row) })),
+      bookings: counted.map((row) => ({ characterId: row.character_id, state: stateOf(row) })),
+      stored: sheets.map((row) => ({ characterId: row.character_id, at: row.updated_at })),
     });
   }
 

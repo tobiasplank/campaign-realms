@@ -9,6 +9,7 @@
  */
 import { onForgetShared } from '../api/shared';
 import type { EncounterEnvelope } from './client';
+import type { SeenCopies } from './eventCopies';
 import type { EncounterEvent } from './events';
 import { deriveState, type Authority, type EncounterState } from './state';
 
@@ -20,6 +21,10 @@ export interface OpenedFight {
   locked: readonly EncounterEnvelope[];
   /** Events that don't open or parse and never will */
   damaged: number;
+  /** Numbers of events read from a copy (eventCopies.ts) */
+  copied?: ReadonlySet<number>;
+  /** What was found of the copies while some were missing */
+  copies?: SeenCopies;
   /** DM roles get more events than players: a change of the role asks for all again */
   asDm: boolean;
   authority: Authority;
