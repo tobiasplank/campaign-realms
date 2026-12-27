@@ -43,6 +43,7 @@ export const texts: typeof english = {
     recovering: "Wird wiederhergestellt...",
     wrongSeed: "Diese Wörter passen nicht zu deinen Schlüsseln.",
     seedOutdated: "Dieser Wiederherstellungsschlüssel ist älter als deine Signaturschlüssel und kann sie nicht wiederherstellen. Entsperre stattdessen mit deinem Tresor-Passwort.",
+    vaultExists: "Dein Tresor ist schon angelegt, aber mit einem anderen Passwort. Versuche es mit diesem, oder lade die Seite neu und entsperre ihn.",
     deviceUnable: "Dieses Gerät kann den Tresor nicht öffnen: Für die Verschlüsselung ist nicht genug Speicher frei. Schließe andere Tabs und Apps und versuche es erneut, oder nimm ein anderes Gerät.",
     noRecoveryVault: "Für deine Schlüssel gibt es keinen Tresor für die Wiederherstellungsphrase.",
     backToUnlock: "Zurück zum Tresor-Passwort",

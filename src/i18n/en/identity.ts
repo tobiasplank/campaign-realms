@@ -41,6 +41,7 @@ export const texts = {
     recovering: "Restoring...",
     wrongSeed: "These words don't match your keys.",
     seedOutdated: "This recovery seed is older than your signing keys and can't restore them. Unlock with your vault password instead.",
+    vaultExists: "Your vault has already been set up, but with another password. Try that one, or load the page again and unlock it.",
     deviceUnable: "This device can't open the vault: it doesn't have enough free memory for the encryption. Close other tabs and apps and try again, or use another device.",
     noRecoveryVault: "Your keys have no recovery seed vault.",
     backToUnlock: "Back to the vault password",

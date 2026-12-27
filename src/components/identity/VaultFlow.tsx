@@ -117,7 +117,7 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
     return (
       <div className="space-y-3">
         {step}
-        <VaultCreateForm userId={userId} labels={labels} onCreated={(_identity, mnemonic) => setView({ kind: 'seed', mnemonic })} />
+        <VaultCreateForm userId={userId} labels={labels} onCreated={(_identity, mnemonic) => (mnemonic ? setView({ kind: 'seed', mnemonic }) : void finish())} />
       </div>
     );
   }

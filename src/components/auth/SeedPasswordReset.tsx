@@ -37,8 +37,11 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const chosen = fieldText(event.currentTarget, 'password');
-    const repeated = fieldText(event.currentTarget, 'confirm');
+    // Read now: the form may be gone after the first wait
+    const form = event.currentTarget;
+    const chosen = fieldText(form, 'password');
+    const repeated = fieldText(form, 'confirm');
+    const factor = needsMfa ? fieldText(form, 'code') : undefined;
     const invalid = validateNewPassword(chosen, repeated);
     if (invalid) {
       setError(messageFor(invalid));
@@ -48,9 +51,9 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
     setError(null);
     try {
       // A challenge lives five minutes; the MFA step reuses it
-      const ready = prepared ?? (await prepareSeedReset(identifier, mnemonic));
+      const ready = prepared ?? (await prepareSeedReset(fieldText(form, 'identifier'), fieldText(form, 'seed')));
       setPrepared(ready);
-      await completeSeedReset(ready, chosen, repeated, needsMfa ? mfaCode : undefined);
+      await completeSeedReset(ready, chosen, repeated, factor);
       const unlocked = await adoptRecoveredKeys(ready.userId, ready.privateKeys);
       window.location.href = unlocked ? '/dashboard' : afterLoginPath('/dashboard');
     } catch (err) {
@@ -72,6 +75,7 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
       {error && <Alert tone="danger">{error}</Alert>}
       <TextField
         label={labels.identifierLabel}
+        field="identifier"
         value={identifier}
         onChange={(value) => {
           setIdentifier(value);
@@ -83,6 +87,7 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
       />
       <TextField
         label={labels.seedLabel}
+        field="seed"
         value={mnemonic}
         onChange={(value) => {
           setMnemonic(value);
@@ -108,7 +113,7 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
       {needsMfa && (
         <>
           <Alert tone="info">{labels.mfaNotice}</Alert>
-          <TextField label={labels.mfaLabel} value={mfaCode} onChange={setMfaCode} autoComplete="one-time-code" hint={labels.mfaHint} required />
+          <TextField label={labels.mfaLabel} field="code" value={mfaCode} onChange={setMfaCode} autoComplete="one-time-code" hint={labels.mfaHint} required />
         </>
       )}
       <p className="text-2xs text-fg-muted leading-relaxed">{labels.vaultHint}</p>

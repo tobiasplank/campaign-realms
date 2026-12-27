@@ -39,6 +39,8 @@ function errorFor(labels: IdentityLabels, err: unknown): string {
       return labels.noRecoveryVault;
     case 'seed-outdated':
       return labels.seedOutdated;
+    case 'vault-exists':
+      return labels.vaultExists;
     case 'device-unable':
       return labels.deviceUnable;
     default:
@@ -70,7 +72,8 @@ export function VaultCreateForm({
 }: {
   userId: string;
   labels: IdentityLabels;
-  onCreated: (identity: Identity, mnemonic: string) => void;
+  /** Without words when the vault was made on another device, which showed them */
+  onCreated: (identity: Identity, mnemonic: string | null) => void;
 }) {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');

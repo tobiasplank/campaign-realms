@@ -41,9 +41,13 @@ export interface Identity {
 }
 
 export class IdentityError extends Error {
-  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault' | 'seed-outdated' | 'device-unable';
+  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault' | 'seed-outdated' | 'device-unable' | 'vault-exists';
 
-  constructor(code: IdentityError['code']) {
+  constructor(
+    code: IdentityError['code'],
+    /** The server's answer, where there was one */
+    readonly status?: number,
+  ) {
     super(`Identity: ${code}`);
     this.code = code;
   }
@@ -71,7 +75,7 @@ async function postVault(userId: string, body: unknown): Promise<void> {
     headers: { 'Content-Type': 'application/json', [ACCOUNT_HEADER]: userId },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new IdentityError('request-failed');
+  if (!response.ok) throw new IdentityError('request-failed', response.status);
 }
 
 /** Memory, then the tab session, then the server */
@@ -101,15 +105,35 @@ function rethrowUnable(err: unknown): never {
   throw isKdfUnavailable(err) ? new IdentityError('device-unable') : err;
 }
 
+/** Vaults this page sent without hearing whether they were stored; their words were never shown */
+const unanswered = new Map<string, string>();
+
+/**
+ * The vault the server already holds: from an attempt of this page whose
+ * answer got lost, or from another device. An attempt's own words still
+ * open it; those of another device were shown there, so there are none here.
+ */
+async function continueStored(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string | null }> {
+  const state = await loadIdentityState(userId);
+  if (state.state !== 'locked') throw new IdentityError('request-failed');
+  const mnemonic = unanswered.get(state.publicKeys.x25519PublicKey) ?? null;
+  try {
+    return { identity: await unlockIdentity(userId, password, state), mnemonic };
+  } catch (err) {
+    throw err instanceof IdentityError && err.code === 'wrong-password' ? new IdentityError('vault-exists') : err;
+  }
+}
+
 /**
  * Creates the identity with a password vault and a recovery seed vault.
  * Returns the identity and the 12-word recovery seed, which the user must
- * write down: it is shown once and never stored in plaintext.
+ * write down: it is shown once and never stored in plaintext. Null when the
+ * vault was made on another device, which showed the words.
  */
-export async function createIdentity(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string }> {
+export async function createIdentity(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string | null }> {
   const bundle = await createNewIdentityVault(password).catch(rethrowUnable);
   const publicKeys = { ...bundle.publicKeys, keyVersion: 1 };
-  await postVault(userId, {
+  const upload = {
     publicKeys,
     vaults: [
       { vaultType: PASSWORD_VAULT, ...bundle.passwordVault },
@@ -120,12 +144,22 @@ export async function createIdentity(userId: string, password: string): Promise<
         iterations: bundle.recoveryVault.iterations,
       },
     ],
-  });
+  };
+  unanswered.set(publicKeys.x25519PublicKey, bundle.recoveryVault.mnemonic);
+  try {
+    await postVault(userId, upload);
+  } catch (err) {
+    if (!(err instanceof IdentityError) || err.status !== 409) throw err;
+    const stored = await continueStored(userId, password);
+    unanswered.clear();
+    return stored;
+  }
   // The private keys are in the password vault; decrypting it once proves the upload is usable.
   const { privateKeys } = await unlockVaultWithPassword(userId, password, bundle.passwordVault, publicKeys);
   await saveIdentitySession(userId, privateKeys, publicKeys);
   const identity = currentIdentity(userId);
   if (!identity) throw new IdentityError('request-failed');
+  unanswered.clear();
   return { identity, mnemonic: bundle.recoveryVault.mnemonic };
 }
 
