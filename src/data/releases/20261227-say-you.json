@@ -1,0 +1,27 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Fights and the log speak to you",
+    "de": "Kampf und Protokoll sprechen dich an"
+  },
+  "points": [
+    {
+      "en": "Fights and the log now say “you” when it is about your character, for example “It’s your turn”.",
+      "de": "Im Kampf und im Protokoll steht jetzt „Du“, wenn es um deinen Charakter geht, zum Beispiel „Du bist am Zug“."
+    },
+    {
+      "en": "If several of your characters take part in the same thing, their names are still shown.",
+      "de": "Sind mehrere deiner Charaktere an derselben Sache beteiligt, stehen dort weiter ihre Namen."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261227-say-you/cockpit-en.webp",
+    "de": "/releases/20261227-say-you/cockpit-de.webp"
+  },
+  "alt": {
+    "en": "Lines of a fight in the session cockpit saying that it is your turn",
+    "de": "Zeilen eines Kampfes im Session-Cockpit mit „Du bist am Zug“"
+  }
+}

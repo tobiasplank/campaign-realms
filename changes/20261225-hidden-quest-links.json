@@ -4,9 +4,10 @@
     "content": "none",
     "assistant": "patch"
   },
-  "summary": "Keep the origin of a quest and who is involved from players while only Dungeon Masters may know of them",
+  "summary": "Store links of a quest to hidden places and persons with its notes for Dungeon Masters",
   "minClient": true,
   "reason": "The content store only shares a helper that writes over a damaged row",
   "rollback": false,
-  "rollbackReason": "Older releases can't read the notes and hidden objectives of a quest once its hidden links stand beside them"
+  "rollbackReason": "Older releases can't read the notes and hidden objectives of a quest once its hidden links stand beside them",
+  "note": "20261227-hidden-places"
 }

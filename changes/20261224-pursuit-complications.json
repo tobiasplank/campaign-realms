@@ -3,5 +3,6 @@
   "summary": "Meet complications during a pursuit: a table for each surroundings, checks to get past them, own ideas and things thrown in the way",
   "minClient": true,
   "rollback": false,
-  "rollbackReason": "Older releases can't read encounters with complications or runs that got past one"
+  "rollbackReason": "Older releases can't read encounters with complications or runs that got past one",
+  "note": "20261227-pursuit-complications"
 }

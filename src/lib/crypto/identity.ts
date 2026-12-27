@@ -10,6 +10,7 @@
 import { ACCOUNT_HEADER } from '../auth/accountGuard';
 import { apiFetch } from '../api/request';
 import { cryptoMemoryStore } from './memoryStore';
+import { noteSeedUnconfirmed } from './seedConfirmed';
 import { restoreIdentitySession, saveIdentitySession } from './identitySession';
 import {
   createNewIdentityVault,
@@ -41,9 +42,13 @@ export interface Identity {
 }
 
 export class IdentityError extends Error {
-  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault' | 'seed-outdated' | 'device-unable';
+  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault' | 'seed-outdated' | 'device-unable' | 'vault-exists';
 
-  constructor(code: IdentityError['code']) {
+  constructor(
+    code: IdentityError['code'],
+    /** The server's answer, where there was one */
+    readonly status?: number,
+  ) {
     super(`Identity: ${code}`);
     this.code = code;
   }
@@ -71,7 +76,7 @@ async function postVault(userId: string, body: unknown): Promise<void> {
     headers: { 'Content-Type': 'application/json', [ACCOUNT_HEADER]: userId },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new IdentityError('request-failed');
+  if (!response.ok) throw new IdentityError('request-failed', response.status);
 }
 
 /** Memory, then the tab session, then the server */
@@ -101,15 +106,40 @@ function rethrowUnable(err: unknown): never {
   throw isKdfUnavailable(err) ? new IdentityError('device-unable') : err;
 }
 
+/** Words of the seed vaults this page sent without hearing whether they were stored, by `seedVaultMark`; they were never shown */
+const unanswered = new Map<string, string>();
+
+/** Names one seed vault: renewing the words keeps the keys and replaces the vault */
+const seedVaultMark = (kdfSalt: string, encryptedPrivateKey: string): string => `${kdfSalt}:${encryptedPrivateKey}`;
+
+/**
+ * The vault the server already holds: from an attempt of this page whose
+ * answer got lost, or from another device. An attempt's own words only count
+ * while its seed vault is the stored one: they may have been renewed since.
+ */
+async function continueStored(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string | null }> {
+  const state = await loadIdentityState(userId);
+  if (state.state !== 'locked') throw new IdentityError('request-failed');
+  const { recoveryVault } = state;
+  const mnemonic = (recoveryVault && unanswered.get(seedVaultMark(recoveryVault.kdf_salt, recoveryVault.encrypted_private_key))) ?? null;
+  try {
+    return { identity: await unlockIdentity(userId, password, state), mnemonic };
+  } catch (err) {
+    throw err instanceof IdentityError && err.code === 'wrong-password' ? new IdentityError('vault-exists') : err;
+  }
+}
+
 /**
  * Creates the identity with a password vault and a recovery seed vault.
  * Returns the identity and the 12-word recovery seed, which the user must
- * write down: it is shown once and never stored in plaintext.
+ * write down: it is shown once and never stored in plaintext. Null when the
+ * words that open the stored vault are not known here (made or renewed on
+ * another device).
  */
-export async function createIdentity(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string }> {
+export async function createIdentity(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string | null }> {
   const bundle = await createNewIdentityVault(password).catch(rethrowUnable);
   const publicKeys = { ...bundle.publicKeys, keyVersion: 1 };
-  await postVault(userId, {
+  const upload = {
     publicKeys,
     vaults: [
       { vaultType: PASSWORD_VAULT, ...bundle.passwordVault },
@@ -120,12 +150,23 @@ export async function createIdentity(userId: string, password: string): Promise<
         iterations: bundle.recoveryVault.iterations,
       },
     ],
-  });
+  };
+  unanswered.set(seedVaultMark(bundle.recoveryVault.kdfSalt, bundle.recoveryVault.encryptedPrivateKey), bundle.recoveryVault.mnemonic);
+  noteSeedUnconfirmed(userId);
+  try {
+    await postVault(userId, upload);
+  } catch (err) {
+    if (!(err instanceof IdentityError) || err.status !== 409) throw err;
+    const stored = await continueStored(userId, password);
+    unanswered.clear();
+    return stored;
+  }
   // The private keys are in the password vault; decrypting it once proves the upload is usable.
   const { privateKeys } = await unlockVaultWithPassword(userId, password, bundle.passwordVault, publicKeys);
   await saveIdentitySession(userId, privateKeys, publicKeys);
   const identity = currentIdentity(userId);
   if (!identity) throw new IdentityError('request-failed');
+  unanswered.clear();
   return { identity, mnemonic: bundle.recoveryVault.mnemonic };
 }
 
@@ -243,7 +284,7 @@ export async function renewRecoverySeed(identity: Identity): Promise<string> {
   const { generateRecoveryMnemonic } = await import('./recoverySeed');
   const mnemonic = generateRecoveryMnemonic(128);
   const recoveryVault = await reencryptRecoveryVault(mnemonic, identity.privateKeys);
-  await postVault(identity.userId, { vaults: [{ vaultType: RECOVERY_VAULT, ...recoveryVault }] });
+  await postVault(identity.userId, { publicKeys: identity.publicKeys, vaults: [{ vaultType: RECOVERY_VAULT, ...recoveryVault }] });
   return mnemonic;
 }
 

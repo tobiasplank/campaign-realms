@@ -1,4 +1,4 @@
 {
   "parts": { "encounters": "patch" },
-  "summary": "Keep the id of a fight free for its report, so nobody can stop the report from being stored"
+  "summary": "Store the report of a fight reliably"
 }

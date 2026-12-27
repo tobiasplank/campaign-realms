@@ -1,19 +1,32 @@
 /**
  * The user's key vaults and public keys (E2EE identity, audit WP-04):
  * GET returns the public keys and the two encrypted vaults, POST stores
- * public keys once and replaces vaults. Bodies are size-limited and parsed
- * strictly (`vaultWire.ts`); the database repeats the limits.
+ * public keys once and replaces vaults, all of it or nothing
+ * (`store_key_vaults`). Bodies are size-limited and parsed strictly
+ * (`vaultWire.ts`); the database repeats the limits.
  */
 import type { APIRoute } from 'astro';
 import { resolveLocale, type Locale, translate } from '../../../i18n';
 import { json, readJsonBody } from '../../../lib/http';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
-import { updateProfileAsServer } from '../../../lib/auth/profileFlags';
 import { sendSecurityMail } from '../../../lib/mail/security';
-import { parseVaultUpload, RECOVERY_VAULT, VAULT_BODY_MAX_BYTES, type VaultPublicKeys } from '../../../lib/crypto/vaultWire';
+import { parseVaultUpload, PASSWORD_VAULT, RECOVERY_VAULT, VAULT_BODY_MAX_BYTES, type VaultPublicKeys, type VaultType } from '../../../lib/crypto/vaultWire';
 
 const vaultError = (key: string, status: number, locale: Locale): Response =>
   json({ success: false, error: translate(locale, `identity.server.${key}`) }, status);
+
+/**
+ * The stored vaults an upload replaces and the account is told about. An
+ * account from before the signing keys gets them once: unlocking then stores
+ * the password vault again (no mail), a recovery with the seed stores both
+ * (the mail about the password says it).
+ */
+function vaultMails(before: readonly string[], uploaded: readonly VaultType[], addsSigningKeys: boolean): VaultType[] {
+  const replaced = uploaded.filter((type) => before.includes(type));
+  if (!addsSigningKeys || !uploaded.includes(PASSWORD_VAULT)) return replaced;
+  if (uploaded.length === 1) return [];
+  return replaced.includes(PASSWORD_VAULT) ? [PASSWORD_VAULT] : replaced;
+}
 
 export const GET: APIRoute = async (context) => {
   const locale = context.locals.locale || resolveLocale(context);
@@ -58,60 +71,37 @@ export const POST: APIRoute = async (context) => {
   const upload = parseVaultUpload(body.value);
   if (!upload) return vaultError('invalidRequest', 400, locale);
 
-  if (upload.publicKeys) {
-    // Replacing an existing identity would make every character and grant
-    // wrapped for it unreadable; only adding signing keys is allowed.
-    const { data: current, error } = await supabase
-      .from('profiles')
-      .select('public_key_x25519, public_key_mlkem, public_key_ed25519')
-      .eq('id', user.id)
-      .maybeSingle();
-    if (error) {
-      console.error('[vault] Reading public keys failed:', error.code);
-      return vaultError('saveFailed', 500, locale);
-    }
-    const keys = upload.publicKeys;
-    const replacesKem = current?.public_key_x25519 && (current.public_key_x25519 !== keys.x25519PublicKey || current.public_key_mlkem !== keys.mlkemPublicKey);
-    const replacesSigning = current?.public_key_ed25519 && keys.ed25519PublicKey && current.public_key_ed25519 !== keys.ed25519PublicKey;
-    if (replacesKem || replacesSigning) return vaultError('identityExists', 409, locale);
-
-    // Public keys are platform columns: only the service role writes them,
-    // after the identity check above (WP-01).
-    const updated = await updateProfileAsServer(createSupabaseServiceClient(), user.id, {
-      public_key_x25519: keys.x25519PublicKey,
-      public_key_mlkem: keys.mlkemPublicKey,
-      key_version: keys.keyVersion,
-      ...(keys.ed25519PublicKey && keys.mldsaPublicKey ? { public_key_ed25519: keys.ed25519PublicKey, public_key_mldsa: keys.mldsaPublicKey } : {}),
-    });
-    if (!updated) return vaultError('saveFailed', 500, locale);
+  // Vaults and public keys are platform data: only the server writes them, in
+  // one step, and what the database held decides what this upload is
+  const service = createSupabaseServiceClient();
+  if (!service) {
+    console.error('[vault] Saving needs the service client');
+    return vaultError('saveFailed', 500, locale);
   }
-
-  // Without public keys an upload replaces a vault on the member's wish: a new
-  // vault password or recovery seed. With them it sets the identity up.
-  const { data: earlier } = upload.publicKeys ? { data: null } : await supabase.from('user_key_vaults').select('vault_type').eq('user_id', user.id);
-
-  for (const vault of upload.vaults) {
-    const { error } = await supabase.from('user_key_vaults').upsert(
-      {
-        user_id: user.id,
-        vault_type: vault.vaultType,
-        encrypted_private_key: vault.encryptedPrivateKey,
-        kdf_salt: vault.kdfSalt,
-        kdf_iterations: vault.iterations,
-        updated_at: new Date().toISOString(),
+  const keys = upload.publicKeys;
+  const { data, error } = await service
+    .rpc('store_key_vaults', {
+      p_user_id: user.id,
+      p_keys: keys && {
+        x25519: keys.x25519PublicKey,
+        mlkem: keys.mlkemPublicKey,
+        version: keys.keyVersion,
+        ...(keys.ed25519PublicKey && keys.mldsaPublicKey ? { ed25519: keys.ed25519PublicKey, mldsa: keys.mldsaPublicKey } : {}),
       },
-      { onConflict: 'user_id,vault_type' },
-    );
-    if (error) {
-      if (error.code === '23514' || error.code === '22P02') return vaultError('invalidRequest', 400, locale);
-      if (error.code === '42501') return vaultError('forbidden', 403, locale);
-      console.error('[vault] Saving a vault failed:', error.code);
-      return vaultError('saveFailed', 500, locale);
-    }
-    if (earlier?.some((row) => row.vault_type === vault.vaultType)) {
-      void sendSecurityMail(user, vault.vaultType === RECOVERY_VAULT ? 'recoverySeed' : 'vaultPassword', { origin: context.url.origin });
-    }
+      p_vaults: upload.vaults.map((vault) => ({ type: vault.vaultType, envelope: vault.encryptedPrivateKey, salt: vault.kdfSalt, iterations: vault.iterations })),
+    })
+    .single();
+  if (error) {
+    // Replacing an existing identity would make every character and grant wrapped for it unreadable
+    if (error.details === 'identity_exists') return vaultError('identityExists', 409, locale);
+    if (error.code === '23514' || error.code === '22P02') return vaultError('invalidRequest', 400, locale);
+    if (error.code === '42501') return vaultError('forbidden', 403, locale);
+    console.error('[vault] Saving failed:', error.code);
+    return vaultError('saveFailed', 500, locale);
   }
 
+  for (const type of vaultMails(data.replaced, upload.vaults.map((vault) => vault.vaultType), data.added_signing_keys)) {
+    void sendSecurityMail(user, type === RECOVERY_VAULT ? 'recoverySeed' : 'vaultPassword', { origin: context.url.origin });
+  }
   return json({ success: true });
 };

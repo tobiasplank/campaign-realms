@@ -23,6 +23,8 @@ interface TextFieldProps {
   autoComplete?: string;
   /** Single-line inputs only */
   type?: 'text' | 'password';
+  /** What `fieldText` finds it by at submit; no `name`, so the browser never puts the value into an address */
+  field?: string;
   /** Keeps the label for screen readers only (table cells with a column header) */
   hideLabel?: boolean;
   className?: string;
@@ -42,6 +44,7 @@ export default function TextField({
   disabled = false,
   autoComplete,
   type = 'text',
+  field,
   hideLabel = false,
   className,
 }: TextFieldProps) {
@@ -57,6 +60,7 @@ export default function TextField({
     maxLength,
     disabled,
     autoComplete,
+    'data-field': field,
     className: 'realm-input',
     'aria-invalid': error ? true : undefined,
     'aria-describedby': describedBy,
