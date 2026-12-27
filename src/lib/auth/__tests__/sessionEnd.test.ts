@@ -96,6 +96,21 @@ describe('a page whose sign-in has ended', () => {
   });
 });
 
+describe('the other tabs of the browser', () => {
+  it('leave as well, also those that were locked', async () => {
+    const channels: { onmessage: ((event: { data: unknown }) => void) | null; said: unknown[] }[] = [];
+    vi.stubGlobal('BroadcastChannel', class { onmessage = null; said: unknown[] = []; constructor() { channels.push(this); } postMessage(message: unknown) { this.said.push(message); } });
+    vi.stubGlobal('sessionStorage', { getItem: () => null, removeItem: () => undefined });
+    const { heard, store } = await page(async () => new Response('{}'));
+    const { endIdentitySession } = await import('../../crypto/identitySession');
+    await endIdentitySession();
+    expect(channels[0].said).toEqual([{ type: 'ended' }]);
+    channels[0].onmessage?.({ data: { type: 'ended' } });
+    channels[0].onmessage?.({ data: { type: 'ended' } });
+    expect([store.isUnlocked(), heard.mock.calls.length]).toEqual([false, 1]);
+  });
+});
+
 describe('leaveEndedPage', () => {
   async function leaving(forget: () => Promise<void>, wait?: () => Promise<void>) {
     const steps: string[] = [];

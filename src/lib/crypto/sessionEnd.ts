@@ -23,7 +23,7 @@ export function announceSessionEnd(): void {
 const FORGET_MS = 2_000;
 
 /**
- * Takes the content away, removes the stored keys here and in the other tabs,
+ * Takes the content away, removes the stored keys (and tells the other tabs),
  * and goes to the login with the way back to this page. Nothing on the page
  * may hold it back: what was typed can't be saved any more.
  */

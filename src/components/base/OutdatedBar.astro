@@ -86,7 +86,7 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
 
     const leave = () => {
       queueToast(messages.signedOut, 'info', 12_000);
-      void leaveEndedPage(async () => (await import('../../lib/crypto/identitySession')).clearIdentitySession());
+      void leaveEndedPage(async () => (await import('../../lib/crypto/identitySession')).endIdentitySession());
     };
     if (hasSessionEnded()) leave();
     else window.addEventListener(SESSION_ENDED_EVENT, leave, { once: true });
