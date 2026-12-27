@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "players": "patch" },
+  "summary": "Save a character section or the keys of an NPC once more when another save got in the way"
+}

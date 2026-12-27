@@ -11,9 +11,14 @@ import { HYBRID_SIGNATURE_BYTES } from '../../crypto/signing';
 import { base64ToBytea } from '../wire';
 
 const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
-const db = vi.hoisted(() => ({ error: null as { code: string; details?: string } | null, calls: [] as [string, Record<string, unknown>][], writes: [] as string[] }));
+const db = vi.hoisted(() => ({ error: null as { code: string; details?: string } | null, deadlocks: 0, calls: [] as [string, Record<string, unknown>][], writes: [] as string[] }));
 
 vi.mock('../../supabase', () => {
+  const answer = (data: unknown) => {
+    const error = db.deadlocks > 0 ? { code: '40P01' } : db.error;
+    db.deadlocks -= 1;
+    return { data: error ? null : data, error };
+  };
   const query = (name: string) => {
     const chain: Record<string, unknown> = {};
     for (const step of ['select', 'eq', 'gt', 'order', 'limit']) chain[step] = () => chain;
@@ -23,12 +28,14 @@ vi.mock('../../supabase', () => {
         return chain;
       };
     }
+    // A section saved again answers its new revision
+    chain.then = (done: (answer: unknown) => unknown) => Promise.resolve(answer([{ revision: 2 }])).then(done);
     chain.maybeSingle = async () => ({ data: name === 'characters' ? { id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', key_version: 1, campaign_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' } : null, error: null });
     return chain;
   };
   const rpc = async (name: string, args: Record<string, unknown>) => {
     db.calls.push([name, args]);
-    return { data: null, error: db.error };
+    return answer(null);
   };
   return { createSupabaseServerClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) }, from: query, rpc }) };
 });
@@ -46,7 +53,7 @@ async function call(route: APIRoute, method: string, body: object) {
 const own = () => call(section, 'PUT', { envelope, wrappedKey: wrapped });
 const ofNpc = () => call(npc, 'POST', { action: 'section', section: 'sheet', envelope, dmWrappedKey: wrapped, dmKeyVersion: 2 });
 
-beforeEach(() => Object.assign(db, { error: null, calls: [], writes: [] }));
+beforeEach(() => Object.assign(db, { error: null, deadlocks: 0, calls: [], writes: [] }));
 
 describe('the first revision of a section', () => {
   it('goes with its key in one call, for player characters and NPCs', async () => {
@@ -93,4 +100,24 @@ it('a section of an NPC gets a new key and all its grants in one call', async ()
   expect((await reseal({ grants: [] })).status).toBe(400);
   db.error = { code: '40001', details: 'revision_conflict' };
   expect((await reseal({})).status).toBe(409);
+});
+
+describe('two writes that waited for each other', () => {
+  const later = { ...envelope, revision: 2 };
+  const grants = [{ section: 'card', recipientKind: 'campaign', campaignKeyVersion: 3, wrappedKey: wrapped }];
+  it.each([
+    ['the first revision', own],
+    ['a later revision', () => call(section, 'PUT', { envelope: later })],
+    ['the first revision of an NPC', ofNpc],
+    ['a later revision of an NPC', () => call(npc, 'POST', { action: 'section', section: 'sheet', envelope: later })],
+    ['the grants of an NPC', () => call(npc, 'POST', { action: 'grants', grants })],
+    ['a new key of an NPC', () => call(npc, 'POST', { action: 'reseal', section: 'card', envelope: later, grants })],
+  ])('%s is saved with the second try, and there is no third', async (_what, save) => {
+    db.deadlocks = 1;
+    expect((await save()).status).toBe(200);
+    expect(db.calls.length + db.writes.length).toBe(2);
+    Object.assign(db, { deadlocks: 2, calls: [], writes: [] });
+    expect((await save()).status).toBe(500);
+    expect(db.calls.length + db.writes.length).toBe(2);
+  });
 });
