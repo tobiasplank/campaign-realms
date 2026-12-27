@@ -113,7 +113,7 @@ vi.mock('../../../campaignContent/client', async (original) => {
     ...(await original<object>()),
     fetchContentOutline: async () => [...server.heads.keys()].map((view) => ({ id: view, kind: 'map_view' })),
     fetchCampaignContent: async () => [...server.heads].map(([view, head]) => ({ id: view, ...head })),
-    requestNewestContent: async () => (server.newest ? [{ id: server.newest.id, kind: 'map', open: server.newest.map }] : []),
+    requestContentRow: async () => server.newest && { id: server.newest.id, kind: 'map', open: server.newest.map },
     openCampaignContent: async (_: unknown, record: Head & { id: string; open?: { payload: unknown; handle: unknown } }) => record.open ? { ok: true, value: { kind: 'map', payload: record.open.payload }, handle: record.open.handle } : ({ ok: true, value: { payload: record.payload }, handle: handleOf(record.id, record) }),
     saveCampaignContent: save,
     sealCampaignContent: async (_: unknown, input: unknown) => ({ body: input, handle: {} }),
@@ -419,6 +419,73 @@ describe('a map that changes while pictures are made', () => {
     await refreshViews(access, newMemory(), 0);
     expect(told).toEqual([[id(1)]]);
     expect(await seenPlaces(view)).toEqual([id(1)]);
+  });
+
+  describe('for longer', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+      return () => void vi.useRealTimers();
+    });
+    /** Time goes by while pictures are made, until `done` */
+    async function until(done: () => Promise<boolean>) {
+      for (let turn = 0; turn < 200; turn += 1) {
+        if (await done()) return true;
+        await vi.advanceTimersByTimeAsync(100);
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      return false;
+    }
+
+    it('hides a place and locks out who left before the pictures are done, and makes them only once', async () => {
+      server.members = ['anna', 'ben'];
+      const [one, two] = [await storeAll(await foggedMap(), 'p:x', all), await storeAll(await foggedMap(), 'p:y', all)];
+      await reconcileViewAudiences(access);
+      server.maps = [await anew({}, 2)];
+      const old = server.views.get(one.view)?.files;
+      let made = 0;
+      const inTime: boolean[] = [];
+      server.during = [
+        async () => {
+          made += 1;
+          server.maps = [await anew({ places: [places[0]] }, 3)];
+          server.members = ['anna'];
+          const hidden = async (view: string) => (await seenPlaces(view))?.join() === id(1) && server.heads.get(view)?.holders.join() === 'anna';
+          inTime.push(await until(async () => (await hidden(one.view)) && (await hidden(two.view))));
+          // Still the old pictures
+          expect(server.views.get(one.view)?.files).toEqual(old);
+        },
+        async () => void (made += 1),
+        async () => void (made += 1),
+      ];
+      await refreshViews(access, newMemory(), 0);
+      expect([inTime, made, server.takenBack]).toEqual([[true], 2, []]);
+      const { fogs } = await loadGroupFogs(access, (server.maps as Map[])[0]);
+      expect(fogs.map(({ behind }) => behind)).toEqual([false, false]);
+      for (const { view } of [one, two]) {
+        expect(await seenPlaces(view)).toEqual([id(1)]);
+        expect(server.heads.get(view)?.payload.keys).toHaveLength(2);
+      }
+    });
+
+    it('does not go on over what another DM drew meanwhile', async () => {
+      const first = await storeAll(await foggedMap(), 'p:x', all);
+      const map = await anew({}, 2);
+      server.maps = [map];
+      const wanted = withShape(all, box(600, 100, 700, 200), false);
+      server.during = [
+        async () => {
+          const [before] = (await loadGroupFogs(access, map)).fogs;
+          await storeFogs(access, map, [{ group: 'p:x', before, wanted }]);
+          await vi.advanceTimersByTimeAsync(2_000);
+          for (let turn = 0; turn < 50; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+        },
+      ];
+      await refreshViews(access, newMemory(), 0);
+      const [fog] = (await loadGroupFogs(access, map)).fogs;
+      expect([fog.view, fog.behind, fog.revision]).toEqual([first.view, false, 2]);
+      expect(fog.wanted).toEqual(wanted);
+      expect(pixelAt((await asPlayer(fog.view))?.tiles[at(1, 0)] ?? tileOf(0), 130, 150)[3]).toBe(0);
+    });
   });
 
   it('gives a stroke the places of now, and starts over for another picture', async () => {
