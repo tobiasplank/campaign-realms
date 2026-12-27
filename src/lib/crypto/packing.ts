@@ -1,7 +1,8 @@
 /**
  * Text packed with deflate before it is sealed, where it would not fit
- * otherwise: map drawings (plan 20261224_plan_map_drawing.md, section 3) and
- * long fights a DM role hands over. The packed length says something about
+ * otherwise: map drawings (plan 20261224_plan_map_drawing.md, section 3),
+ * the fog on maps (20261225_plan_map_fog.md) and long fights a DM role hands
+ * over. The packed length says something about
  * the content, so what is packed is padded afterwards (`padding.ts`).
  */
 async function through(bytes: Uint8Array<ArrayBuffer>, stream: CompressionStream | DecompressionStream, max = Infinity): Promise<Uint8Array | null> {

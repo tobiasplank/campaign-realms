@@ -5,6 +5,7 @@ import { bytesToBase64 } from '../../../crypto/encoding';
 import type { MapPicture } from '../../map';
 import { lockTile, tileKey } from '../../tileKeys';
 import { packPlan, type TileAt } from '../../tiles';
+import { sourceOfMap } from '../scene';
 import { openTilePictures, type TileParts } from '../tilePictures';
 
 const size = { width: 5000, height: 1300 };
@@ -37,7 +38,7 @@ function setUp(kept = 100, load: TileParts['load'] = async (path) => files[Numbe
     decode: async (bytes) => ({ width: bytes[0], height: 1, close: closed }),
     wait: async () => undefined,
   };
-  return { loads, closed, onProblem, onLoading, pictures: openTilePictures(picture, { onChange: () => undefined, onLoading, onProblem, kept }, parts) };
+  return { loads, closed, onProblem, onLoading, pictures: openTilePictures(sourceOfMap(picture), { onChange: () => undefined, onLoading, onProblem, kept }, parts) };
 }
 
 const first = plan[0];
@@ -99,6 +100,22 @@ describe('openTilePictures', () => {
     expect(onLoading).toHaveBeenLastCalledWith(true);
     await vi.waitFor(() => expect(onLoading).toHaveBeenLastCalledWith(false));
     expect(onLoading).toHaveBeenCalledTimes(4);
+  });
+
+  it('loads a tile anew when it moved to another file, and shows the old one until then', async () => {
+    const { pictures, loads, onProblem } = setUp();
+    const [tile] = first;
+    pictures.want([tile]);
+    await there(pictures, [tile]);
+    const old = pictures.get(tile);
+    const second = new Uint8Array(32).fill(9);
+    const locked = await lockTile(await tileKey(second, tile), tile, new Uint8Array([99]));
+    files.push({ bytes: new Uint8Array(locked), lengths: [locked.length] });
+    pictures.change({ keys: [bytesToBase64(second)], place: (other) => (other.level === tile.level && other.x === tile.x && other.y === tile.y ? { path: String(files.length - 1), start: 0, end: locked.length, key: 0 } : null) });
+    expect(pictures.get(tile)).toBe(old);
+    await vi.waitFor(() => expect(pictures.get(tile)?.width).toBe(99));
+    expect(loads).toHaveLength(2);
+    expect(onProblem).not.toHaveBeenCalled();
   });
 
   it('ends when the vault is locked', async () => {

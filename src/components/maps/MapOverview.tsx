@@ -7,6 +7,7 @@ import SearchField from '../base/SearchField';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/maps';
 import { audienceOf } from '../../lib/maps/audience';
+import { isFogged } from '../../lib/maps/fog/store';
 import { mapFolders } from '../../lib/maps/overview';
 import { formatMessage } from '../../lib/ui/format';
 import type { WorldGraph } from '../../lib/world';
@@ -41,7 +42,7 @@ export default function MapOverview({ lang, items, graph, isDm, covered, onOpen,
   );
   if (items.length === 0 && !drafts) {
     return (
-      <KeyEmpty rows={['map']} size="stage" art="empty-world" title={isDm ? t.empty.title : t.empty.playerTitle} action={isDm && add}>
+      <KeyEmpty rows={isDm ? ['map', 'map_drawing'] : ['map', 'map_view']} size="stage" art="empty-world" title={isDm ? t.empty.title : t.empty.playerTitle} action={isDm && add}>
         {isDm ? t.empty.text : t.empty.playerText}
       </KeyEmpty>
     );
@@ -60,11 +61,11 @@ export default function MapOverview({ lang, items, graph, isDm, covered, onOpen,
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
             {folder.maps.map((map) => {
               const place = map.marks.placeId === null ? null : graph?.byId.get(map.marks.placeId);
-              const { shownTo } = audienceOf(map.open);
+              const shownTo = map.open && (isFogged(map.open) ? 'fog' : audienceOf(map.open).shownTo);
               return (
                 <li key={map.id}>
                   <button type="button" className="realm-map-card" data-map={map.id} aria-label={formatMessage(t.openMap, { title: map.title })} onClick={() => onOpen(map.id)}>
-                    <MapPreview picture={map.open.map.payload.picture} />
+                    <MapPreview scene={map.scene} />
                     <span className="block space-y-0.5 px-4 py-3">
                       <span className="block font-serif text-base font-bold text-heading wrap-anywhere">{map.title}</span>
                       {place && (
@@ -73,9 +74,9 @@ export default function MapOverview({ lang, items, graph, isDm, covered, onOpen,
                           <span className="truncate">{place.payload.title}</span>
                         </span>
                       )}
-                      {isDm && (
+                      {isDm && shownTo && (
                         <span className="flex items-center gap-1 text-xs text-fg-muted">
-                          <Icon name={shownTo === 'gm' ? 'eye-off' : 'eye'} />
+                          <Icon name={shownTo === 'fog' ? 'fog' : shownTo === 'gm' ? 'eye-off' : 'eye'} />
                           {open[shownTo]}
                         </span>
                       )}
