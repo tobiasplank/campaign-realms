@@ -64,6 +64,10 @@ export const texts = {
       npc: "Open NPC",
     },
     fight: {
+      bar: "Running fight",
+      turnOf: "{name} is acting",
+      movement: "Movement {distance}",
+      toFight: "To the fight",
       camps: { foe: "Opponent", friend: "Ally", neutral: "Neutral" },
       now: "Acting now",
       next: "Acts next",

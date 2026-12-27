@@ -106,6 +106,8 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
     faces,
     /** The running fight, when somebody on this map takes part in it */
     fight: fights.running,
+    /** The loaded fight behind it */
+    loaded: fights.loaded,
     chosen: here,
     bare,
     /** Null for players; what is not stored yet */

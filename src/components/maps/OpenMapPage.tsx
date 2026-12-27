@@ -13,6 +13,7 @@ import { getTranslations } from '../../i18n';
 import '../../i18n/parts/maps';
 import '../../i18n/parts/mapFigures';
 import { mapIcon } from '../../lib/icons/maps';
+import { fightPath } from '../../lib/campaign/invites';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { ContentRequestError, requestContentOutline } from '../../lib/campaignContent/client';
 import type { Identity } from '../../lib/crypto/identity';
@@ -47,6 +48,7 @@ export { styles };
 
 const FigureChosen = later(() => import('./figures/FigureChosen'));
 const FigurePanel = later(() => import('./figures/FigurePanel'));
+const FightBar = later(() => import('./figures/FightBar'));
 const FigureWindow = later(() => import('./figures/FigureWindow'));
 const GridPanel = later(() => import('./GridPanel'));
 const EditMapDialog = later(() => import('./EditMapDialog'));
@@ -353,6 +355,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
           ))
         }
       >
+        <div className="realm-map__top">
         <div className="realm-map__head realm-map-panel">
           <Button variant="ghost" size="sm" data-map-back="" aria-label={formatMessage(t.open.back, { title: parent?.title ?? t.open.all })} title={formatMessage(t.open.back, { title: parent?.title ?? t.open.all })} onClick={() => onOpen(parent?.id ?? null)}>
             <Icon name="arrow-left" />
@@ -406,6 +409,8 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
               />
             </>
           )}
+        </div>
+        {figures.fight && figures.loaded && <FightBar lang={lang} access={access} isDm={isDm} fight={figures.fight} loaded={figures.loaded} faces={figures.faces} tokens={figures.tokens} href={fightPath(publicId)} onShow={showFigure} />}
         </div>
         {measure.active && <MeasureBar lang={lang} cell={cell} byGrid={seesGrid} measure={measure} />}
         {gridding.open && <GridPanel lang={lang} drawn={drawing !== null} fogged={fogged !== null} zoom={zoom} settings={gridding} busy={saving} onSave={() => void saveGrid()} onClose={gridding.close} />}

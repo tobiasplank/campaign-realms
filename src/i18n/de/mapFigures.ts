@@ -66,6 +66,10 @@ export const texts: typeof english = {
       npc: "NPC öffnen",
     },
     fight: {
+      bar: "Laufender Kampf",
+      turnOf: "{name} ist am Zug",
+      movement: "Bewegung {distance}",
+      toFight: "Zum Kampf",
       camps: { foe: "Gegner", friend: "Verbündet", neutral: "Neutral" },
       now: "Ist am Zug",
       next: "Als Nächstes am Zug",
