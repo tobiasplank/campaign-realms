@@ -47,7 +47,8 @@ const KEEP_EMPTY: readonly PlayMapKey[] = ['spentHitDice', 'spentUses', 'equippe
 /** Changed entries of map keys; null removes an entry */
 export type PlayMerge = Partial<Record<PlayMapKey, Record<string, unknown>>>;
 
-export type PlayRequestBody = { kind: 'change'; patch: PlayPatch; merge?: PlayMerge; at: number; fight?: string; result?: HandedOver } | { kind: 'roll'; roll: RollAsk; at: number };
+/** `back`: only takes an earlier change back, so damage that returns is no new hit */
+export type PlayRequestBody = { kind: 'change'; patch: PlayPatch; merge?: PlayMerge; at: number; back?: true; fight?: string; result?: HandedOver } | { kind: 'roll'; roll: RollAsk; at: number };
 
 /** A sealed request before it is sent */
 export interface PlayRequestEnvelope {
@@ -81,6 +82,13 @@ const FORMULA = /^[0-9d+\- ]{1,40}$/i;
 
 const aad = (characterId: string, keyVersion: number, kind: PlayRequestKind, id: string) =>
   utf8ToBytes(`campaign-realms/play-request/v1|${characterId}|${keyVersion}|${kind}|${id}`);
+
+/**
+ * How `back` travels: as a key of the patch that is taken away. Pages from
+ * before it was there refuse a request with an unknown key of its own and
+ * would delete it, but take away a key the play state doesn't have.
+ */
+const BACK_KEY = 'takenBack';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -176,10 +184,12 @@ async function parseBody(kind: PlayRequestKind, value: unknown): Promise<PlayReq
   // Values are checked when the patch is applied (`parsePlayState`); here only the shape
   if (!isMap(v.patch) || (v.merge !== undefined && (!isMap(v.merge) || !Object.entries(v.merge).every(([key, entries]) => isMapKey(key) && isMap(entries))))) return null;
   if (v.fight !== undefined && !isUuid(v.fight)) return null;
+  const { [BACK_KEY]: back, ...patch } = v.patch;
+  if (back !== undefined && back !== null) return null;
   // Rare, so its parser loads only for one
   const result = v.result === undefined ? undefined : (await import('../encounters/handedEffects')).parseHandedOver(v.result);
   if (result === null || (result && v.fight === undefined)) return null;
-  return { kind, patch: v.patch, ...(v.merge !== undefined ? { merge: v.merge } : {}), at: v.at, ...(v.fight !== undefined ? { fight: v.fight } : {}), ...(result ? { result } : {}) };
+  return { kind, patch, ...(v.merge !== undefined ? { merge: v.merge } : {}), at: v.at, ...(back === null ? { back: true as const } : {}), ...(v.fight !== undefined ? { fight: v.fight } : {}), ...(result ? { result } : {}) };
 }
 
 export async function sealPlayRequest(
@@ -192,6 +202,10 @@ export async function sealPlayRequest(
   const context = aad(characterId, keyVersion, body.kind, id);
   // A fight is packed and padded; its parts load only where one is handed over
   if (body.kind === 'change' && body.result) return encryptPadded(key, await (await import('../encounters/handedPacking')).packHandedOver(body), context);
+  if (body.kind === 'change' && body.back) {
+    const { back: _back, ...rest } = body;
+    return encryptJson(key, { ...rest, patch: { ...rest.patch, [BACK_KEY]: null } }, context);
+  }
   return encryptJson(key, body, context);
 }
 

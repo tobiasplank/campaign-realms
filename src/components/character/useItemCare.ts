@@ -23,7 +23,7 @@ import { applyInventoryChanges, copperToCoins, type ItemChange } from '../../lib
 import type { HeldMaterial } from '../../lib/items/materials';
 import { takeFromPurse } from '../../lib/campaign/currency';
 import { defaultConditionOf } from '../../lib/items/carried';
-import { addRepair, addWear, clearWear, wearKey, type CharacterPlayState } from '../../lib/play/state';
+import { addRepair, addWear, clearWear, isHurt, wearKey, type CharacterPlayState } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { PlayStateStore } from '../play/usePlayState';
@@ -117,7 +117,7 @@ export function useItemCare({ sheet, content, ledger, state, update, taken, roll
     lastTaken.current = taken.current.state;
     lastHp.current = { damage: state.damage, tempHp: state.tempHp };
     if (!previous || !automatic || !counting.current) return;
-    if (state.damage > previous.damage || state.tempHp < previous.tempHp) {
+    if (isHurt(previous, { damage: state.damage, tempHp: state.tempHp })) {
       const ac = sheet.armorClass;
       if (ac.armor) wearLine(ac.armor, ac.armorCondition, wearPoints(false));
       if (ac.shield) wearLine(ac.shield, ac.shieldCondition, wearPoints(false));

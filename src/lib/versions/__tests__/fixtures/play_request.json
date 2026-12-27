@@ -20,6 +20,7 @@
       "at": 1797724800000
     }
   },
+  {"name": "change taken back", "value": {"kind": "change", "patch": {"damage": 8}, "at": 1797724800000, "back": true}},
   {
     "name": "values after a fight",
     "value": {

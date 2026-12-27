@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { generateRawAesKey } from '../../crypto/aes';
-import { applyPlayPatch, openPlayRequest, parseRollAsk, playPatch, sealPlayRequest, PLAY_REQUEST_MAX_AGE_MS, type StoredPlayRequest } from '../requests';
+import { decryptAesGcm, generateRawAesKey } from '../../crypto/aes';
+import { bytesToUtf8, utf8ToBytes } from '../../crypto/encoding';
+import { applyPlayPatch, openPlayRequest, parseRollAsk, playPatch, sealPlayRequest, PLAY_REQUEST_MAX_AGE_MS, type PlayPatch, type StoredPlayRequest } from '../requests';
 import { emptyPlayState } from '../state';
 
 const CHARACTER = '0190a000-0000-7000-8000-000000000001';
@@ -72,6 +73,17 @@ describe('sealed requests', () => {
     expect(await openPlayRequest(key, CHARACTER, 1, await stored(key, body, { id: '0190a000-0000-7000-8000-0000000000bb' }))).toBeNull();
     expect(await openPlayRequest(key, '0190a000-0000-7000-8000-000000000002', 1, await stored(key, body))).toBeNull();
     expect(await openPlayRequest(generateRawAesKey(), CHARACTER, 1, await stored(key, body))).toBeNull();
+  });
+
+  it('say that a change is only taken back, in a way older pages can still apply', async () => {
+    const key = generateRawAesKey();
+    const body = { kind: 'change' as const, patch: { damage: 5 }, at: Date.now(), back: true as const };
+    const request = await stored(key, body);
+    expect(await openPlayRequest(key, CHARACTER, 1, request)).toEqual(body);
+    // Older pages know `kind`, `patch`, `merge`, `at`, `fight` and `result`, and apply the patch as it is
+    const sealed = JSON.parse(bytesToUtf8(await decryptAesGcm(key, request, utf8ToBytes(`campaign-realms/play-request/v1|${CHARACTER}|1|change|${ID}`)))) as { patch: PlayPatch };
+    expect(Object.keys(sealed).sort()).toEqual(['at', 'kind', 'patch']);
+    expect(applyPlayPatch(emptyPlayState(), sealed.patch)).toEqual({ ...emptyPlayState(), damage: 5 });
   });
 
   it('drops requests that are too old', async () => {

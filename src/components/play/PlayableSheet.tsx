@@ -234,7 +234,8 @@ export function PlaySession({
     update(state);
   }, [requestLink, opened.state, opened.stateDamaged, writable, leader, update, state]);
   useEffect(() => {
-    if (external) update(external);
+    // The owner's own state is no change made here: a potion taken back right after it still counts as only that
+    if (external) update(external, false, true);
   }, [external, update]);
   useEffect(() => {
     if (dropOwnXp && state.xp !== undefined && !opened.stateDamaged && writable) update(withoutOwnXp(state));
