@@ -511,6 +511,8 @@
   justify-content: center;
   overflow: hidden;
   border-radius: 50%;
+  /* The browser would drag the picture instead of the figure */
+  pointer-events: none;
   background: var(--realm-figure-ground);
   color: var(--realm-map-name);
 }

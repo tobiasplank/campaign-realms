@@ -40,6 +40,7 @@ import type { MapAccess } from '../OpenMapPage';
 import type { MapControls, MapTool } from '../useCamera';
 import FigureLayer from '../figures/FigureLayer';
 import { useFigures, type FiguresInHand } from '../figures/useFigures';
+import { useRoomyItem } from '../figures/useRoomyItem';
 import { useFog, type FogInHand } from './useFog';
 
 /** By address (src/lib/ui/lateStyles.ts) */
@@ -261,17 +262,20 @@ function Fog({ userId, publicId, lang, access, item, open, graph, places, reload
       active = false;
     };
   }, [viewed, settled, keeper, access.campaignId]);
-  const seenPlaces = useMemo(() => {
-    if (seen === null || seen === 'nothing') return [];
-    return seen.places.flatMap(({ id, x, y, nodeId }): ShownPlace[] => {
-      const node = graph?.byId.get(nodeId);
-      return node ? [{ id, x, y, name: node.payload.title }] : [];
-    });
-  }, [seen, graph]);
   // Figures only show here: all of them over the fog, and in the players' view those its group gets
   const figures = useFigures({ lang, access, item, userId, publicId, isDm: true, grid, needed: false });
-  const seenItem = useMemo((): MapItem => (seen === null || seen === 'nothing' ? { ...item, open: null, views: null } : { ...item, ...seen, open: null }), [seen, item]);
-  const theirs = useFigures({ lang, access, item: seenItem, userId, publicId, isDm: false, grid: seenItem.grid, needed: false });
+  const { item: seenItem, onSpots } = useRoomyItem(
+    useMemo((): MapItem => (seen === null || seen === 'nothing' ? { ...item, open: null, views: null } : { ...item, ...seen, marks: { ...item.marks, places: seen.places }, open: null }), [seen, item]),
+  );
+  const theirs = useFigures({ lang, access, item: seenItem, userId, publicId, isDm: false, grid: seenItem.grid, needed: false, onSpots });
+  const seenPlaces = useMemo(
+    () =>
+      seenItem.marks.places.flatMap(({ id, x, y, nodeId }): ShownPlace[] => {
+        const node = graph?.byId.get(nodeId);
+        return node ? [{ id, x, y, name: node.payload.title }] : [];
+      }),
+    [seenItem, graph],
+  );
   const still = (from: FiguresInHand, on: MapItem) => (controls: MapControls) => <FigureLayer lang={lang} tokens={from.tokens} size={on.scene.size} grid={on.grid} sized={on.grid} cell={on.cell} bare={from.bare} controls={controls} open={null} chosen={NOBODY} choosing={false} />;
   const nameOf = (key: string) => [...groups.parties, ...groups.characters].find((group) => group.key === key)?.name ?? '';
   const looking = viewed !== null;
@@ -356,7 +360,7 @@ function Fog({ userId, publicId, lang, access, item, open, graph, places, reload
         );
         if (looking && seen !== null && seen !== 'nothing') {
           return (
-            <MapView key="seen" lang={lang} title={seen.title} scene={seen.scene} north={seen.north} grid={seen.grid?.shown ? seen.grid : null} places={seenPlaces} openPlace={null} onPlace={() => undefined} onMap={still(theirs, seenItem)}>
+            <MapView key="seen" lang={lang} title={seen.title} scene={seenItem.scene} north={seen.north} grid={seenItem.grid?.shown ? seenItem.grid : null} places={seenPlaces} openPlace={null} onPlace={() => undefined} onMap={still(theirs, seenItem)}>
               {bars}
             </MapView>
           );

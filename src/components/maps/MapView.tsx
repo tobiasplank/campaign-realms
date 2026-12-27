@@ -99,7 +99,7 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
     const name = layer.current?.querySelector<HTMLElement>('.realm-map-place[aria-expanded="true"] .realm-map-name');
     const size = scale.current * ink;
     // A figure's name stands below it in its own size
-    const reach = figure ? { half: Math.min(width / 4, figure.offsetWidth / 2), height: Math.min(height / 4, figure.offsetHeight / 2 + FIGURE_NAME) } : { half: Math.min(width / 4, ((name?.offsetWidth ?? 0) / 2) * size), height: Math.min(height / 4, ((name?.offsetHeight ?? 0) + NAME_TOP) * size) };
+    const reach = figure ? { half: Math.min(width / 4, Math.max(figure.offsetWidth, figure.querySelector<HTMLElement>('.realm-figure__name')?.offsetWidth ?? 0) / 2), height: Math.min(height / 4, figure.offsetHeight / 2 + FIGURE_NAME) } : { half: Math.min(width / 4, ((name?.offsetWidth ?? 0) / 2) * size), height: Math.min(height / 4, ((name?.offsetHeight ?? 0) + NAME_TOP) * size) };
     // The window beside an open place starts behind its name
     const beside = layer.current?.querySelector<HTMLElement>('.realm-map__beside');
     if (beside) beside.dataset.half = String(reach.half);

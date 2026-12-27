@@ -36,6 +36,7 @@ import FigureLayer from './figures/FigureLayer';
 import type { Placing } from './figures/FigurePanel';
 import FiguresNote from './figures/FiguresNote';
 import { useFigures } from './figures/useFigures';
+import { useRoomyItem } from './figures/useRoomyItem';
 import GridFrame from './GridFrame';
 import { useGridSettings } from './useGridSettings';
 import { drawWay, useMeasure } from './useMeasure';
@@ -79,8 +80,9 @@ interface OpenMapPageProps extends MapsAppProps {
 const LIVE_TABLES = ['campaign_content'] as const;
 type Dialog = 'edit' | 'audience' | 'fog' | 'place';
 
-export default function OpenMapPage({ access, item, items, graph, reloadGraph, reload, onOpen, onAdd, drawing, knowsDrawing, isDm, userId, publicId, lang, records, codex, quests, shops }: OpenMapPageProps) {
+export default function OpenMapPage({ access, item: asStored, items, graph, reloadGraph, reload, onOpen, onAdd, drawing, knowsDrawing, isDm, userId, publicId, lang, records, codex, quests, shops }: OpenMapPageProps) {
   const { maps: t, mapFigures: figureTexts } = getTranslations(lang);
+  const { item, onSpots } = useRoomyItem(asStored);
   const root = useRef<HTMLDivElement>(null);
   /** World node whose window is open: marks change their id when they are shown */
   const [openNode, setOpenNode] = useState<string | null>(null);
@@ -187,7 +189,7 @@ export default function OpenMapPage({ access, item, items, graph, reloadGraph, r
   const [placingFigures, setPlacingFigures] = useState<Placing | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [openFigure, setOpenFigure] = useState<string | null>(null);
-  const figures = useFigures({ lang, access, item, userId, publicId, isDm, grid: seesGrid ? grid : null, needed: listing });
+  const figures = useFigures({ lang, access, item, userId, publicId, isDm, grid: seesGrid ? grid : null, needed: listing, onSpots });
   const shownFigure = openFigure === null ? undefined : figures.tokens.find(({ key }) => key === openFigure);
   const showFigure = (key: string) => {
     setOpenNode(null);

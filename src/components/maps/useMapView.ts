@@ -108,6 +108,9 @@ export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs,
     again.current = request;
     let watched: HTMLElement | null = null;
     const size = new ResizeObserver(request);
+    // The window of a figure may load after it was opened
+    const come = new MutationObserver(request);
+    come.observe(names, { childList: true, subtree: true });
     const { parts, set } = openParts({ onChange: request, onLoading: setLoading, onProblem: () => setProblem(true), kept: window.matchMedia('(pointer: coarse)').matches ? TILES_KEPT.coarse : TILES_KEPT.fine });
     set(shown.current);
     let painter: FogPainter | null = null;
@@ -180,6 +183,7 @@ export function useMapView(scene: MapScene, { root, canvas, veil, layer }: Refs,
         closed = true;
         again.current = () => {};
         size.disconnect();
+        come.disconnect();
         update.current = null;
         fogged.current = null;
         painter?.close();

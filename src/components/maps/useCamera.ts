@@ -16,6 +16,8 @@ const GLIDE_MS = 260;
 /** Room beside the map for its sheet of parchment (`SHEET_RIM`, draw.ts), on wide and on narrow screens */
 const RIM_PX = { wide: 40, narrow: 12 } as const;
 const NARROW_PX = 640;
+/** Figures in the fog arrive after the map and may make it larger; until then and before anybody moved it, the whole of it is shown again */
+const ARRIVES_MS = 4000;
 /** A pointer that moved less still clicks */
 const CLICK_PX = 5;
 const KEY_PAN_PX = 90;
@@ -122,6 +124,8 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     let view = inFog.current ? fitView(size, screen()) : startView(size, screen());
     let glide: { from: MapView; to: MapView; start: number } | null = null;
     let scale = 0;
+    const opened = performance.now();
+    let touched = false;
 
     const draw = (now: number) => {
       frame = 0;
@@ -147,12 +151,16 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       }
       request();
     };
-    move.current = change;
+    move.current = (next, smooth) => {
+      touched = true;
+      change(next, smooth);
+    };
     grown.current = ({ size: before, start = NO_START }) => {
       const next = now.current;
       const [dx, dy] = [start.x - (next.start?.x ?? 0), start.y - (next.start?.y ?? 0)];
       if (dx === 0 && dy === 0 && before.width === next.size.width && before.height === next.size.height) return;
       size = next.size;
+      if (inFog.current && !touched && performance.now() - opened < ARRIVES_MS) return change(() => fitView(size, screen()), false);
       // From the target of a glide, whose start counts from the old corner
       change((view) => holdView(size, { ...view, x: view.x + dx, y: view.y + dy }), false);
     };
@@ -182,6 +190,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       if ((event.button !== 0 && !middle) || onPanel(event) || (!middle && onHeld(event))) return;
       // The middle button would scroll the page
       if (middle) event.preventDefault();
+      touched = true;
       if (glide) change(() => view, false);
       fingers.set(event.pointerId, at(event));
       if (fingers.size === 1) {
@@ -241,6 +250,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     const wheel = (event: WheelEvent) => {
       if (onPanel(event)) return;
       event.preventDefault();
+      touched = true;
       const px = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? WHEEL_PAGE_PX : 1);
       // Two fingers on a touchpad arrive as a wheel with Ctrl and in small steps
       const factor = Math.exp(-Math.max(-300, Math.min(300, px)) * (event.ctrlKey ? 0.01 : 0.0016));
@@ -270,6 +280,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       const run = keys[event.key];
       if (!run) return;
       event.preventDefault();
+      touched = true;
       run();
     };
     // Focusing a name outside the screen must not scroll the box away under the canvas

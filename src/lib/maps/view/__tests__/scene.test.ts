@@ -1,7 +1,7 @@
 /** What a player's browser puts together from the views of a map with fog */
 import { describe, expect, it } from 'vitest';
 import { coarsestTiles, neededTiles, piecesOf } from '../draw';
-import { sceneOfViews, type SeenView } from '../scene';
+import { sceneOfViews, withRoom, type SeenView } from '../scene';
 import { tileName } from '../../tiles';
 
 const view = (id: string, left: number, top: number, columns: number, rows: number, files: SeenView['files'] = []): SeenView => ({ id, first: 0, keys: ['k'], look: 'clouds', files, mask: { left, top, columns, rows, open: new Uint8Array(columns * rows).fill(1) } });
@@ -36,5 +36,22 @@ describe('sceneOfViews', () => {
     expect(piecesOf(part.sheet, screen, 1, there).map(({ picture, to }) => [picture, to.x, to.width])).toEqual([['0/4/2', 0, 128], ['1/3/1', 256, 256]]);
     // Keys count from the first the head still has
     expect(part.source.place(tiles[0])?.key).toBe(0);
+  });
+});
+
+describe('withRoom', () => {
+  const scene = sceneOfViews('s', [view('a', 100, 70, 4, 2)]);
+
+  it('adds fog where a point lies beside it, and leaves everything on its spot', () => {
+    // 10 left of it with 6 around: two cells; 1 below it with 6: one cell
+    const wide = withRoom(scene, [{ x: 790, y: 577 }, { x: 810, y: 565 }], 6);
+    expect([wide.start, wide.size]).toEqual([{ x: 784, y: 560 }, { width: 48, height: 24 }]);
+    expect(wide.parts.map(({ x, y }) => [x, y])).toEqual([[16, 0]]);
+    expect([...(wide.fog?.cells.open ?? [])]).toEqual([0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it('stays the same with nobody beside it', () => {
+    expect(withRoom(scene, [], 6)).toBe(scene);
+    expect(withRoom(scene, [{ x: 801, y: 561 }], 6)).toBe(scene);
   });
 });

@@ -3,7 +3,7 @@
  * same way for DM roles and players: what shows, what is chosen, and every
  * change with its way back.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFigures';
 import type { FigureChange } from '../../../lib/maps/figures/changes';
@@ -39,9 +39,14 @@ interface FiguresOptions {
   grid: MapGridSettings | null;
   /** The panel asks for names before there is a figure */
   needed: boolean;
+  /** Where the characters stand in what players see (useRoomyItem) */
+  onSpots?: (spots: readonly Point[]) => void;
 }
 
-export function useFigures({ lang, access, item, userId, publicId, isDm, grid, needed }: FiguresOptions) {
+/** Moves follow each other quickly: only the last one offers the way back */
+const TOPIC = 'map-figures';
+
+export function useFigures({ lang, access, item, userId, publicId, isDm, grid, needed, onSpots }: FiguresOptions) {
   const t = getTranslations(lang).mapFigures;
   const { open, views, scene } = item;
   const { hand, version, failed: boardFailed } = useBoard(access, isDm ? open : null, () => showToast(formatMessage(t.full, { max: FIGURES_MAX }), 'warning'));
@@ -54,6 +59,7 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
   const faces = useFaces(access, userId, publicId, needed || some);
   const start = scene.start ?? NO_START;
   const { figures: seen, canMove } = copies;
+  useEffect(() => onSpots?.(seen.filter(({ of }) => of.kind === 'character').map(({ x, y }) => ({ x, y }))), [seen, onSpots]);
   const tokens = useMemo((): FigureToken[] => (board ? boardTokens(board.figures, board.seen, faces) : copyTokens(seen, start, canMove, faces)), [board, seen, start.x, start.y, faces]); // eslint-disable-line react-hooks/exhaustive-deps -- `canMove` follows from the copies, `start` from its numbers
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const here = useMemo(() => new Set(tokens.flatMap(({ key }) => (chosen.has(key) ? [key] : []))), [tokens, chosen]);
@@ -67,7 +73,7 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
     const before = hand.figures();
     const back = changes.flatMap((one) => undoing(before, one, newMark));
     hand.change(changes);
-    if (done && back.length > 0) showUndoToast(done, () => hand.change(back));
+    if (done && back.length > 0) showUndoToast(done, () => hand.change(back), 'success', undefined, TOPIC);
   };
   const told = (some: readonly FigureToken[], one: string, many: string) => (some.length === 1 ? formatMessage(one, { name: nameOf(some[0]) }) : formatMessage(many, { count: some.length }));
 
@@ -75,7 +81,7 @@ export function useFigures({ lang, access, item, userId, publicId, isDm, grid, n
     if (!token.card) return;
     const result = await copies.move(token.card.id, { x: to.x + start.x, y: to.y + start.y });
     if (result !== 'moved') return showToast(result === 'unseen' ? t.cantSee : t.notMoved, 'warning');
-    if (back) showUndoToast(t.done.movedOwn, () => moveOwn({ token, to: back }, null));
+    if (back) showUndoToast(t.done.movedOwn, () => moveOwn({ token, to: back }, null), 'success', undefined, TOPIC);
   };
 
   return {
