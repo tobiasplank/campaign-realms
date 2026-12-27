@@ -255,6 +255,7 @@ export const texts = {
     },
     errors: {
       signInRequired: "Please sign in to manage characters.",
+      loadFailed: "The characters could not be loaded. Please try again.",
       adminsCannotPlay: "Administrators can't create or play characters.",
       invalidRequest: "The request is invalid.",
       bodyTooLarge: "This section is too large to be saved.",
