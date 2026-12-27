@@ -442,9 +442,9 @@ export const texts: typeof english = {
       more: "Wenn du das nicht warst, setze sofort dein Login-Passwort zurück.",
     },
     vaultPassword: {
-      heading: "Dein Tresor-Passwort wurde geändert",
-      text: "Das Tresor-Passwort deines Kontos wurde am {time} geändert. Dein Login-Passwort bleibt davon unberührt.",
-      more: "Wenn du das nicht warst, setze sofort dein Login-Passwort zurück. Das Tresor-Passwort können wir nicht wiederherstellen; dein Wiederherstellungsschlüssel aus 12 Wörtern öffnet den Tresor weiterhin.",
+      heading: "Dein Tresor wurde neu gesichert",
+      text: "Das Tresor-Passwort deines Kontos wurde am {time} geändert oder dein Tresor damit neu gesichert. Ältere Tresore sichern wir beim Entsperren einmal neu. Dein Login-Passwort bleibt davon unberührt.",
+      more: "Wenn du deinen Tresor zu dieser Zeit weder geändert noch entsperrt hast, setze sofort dein Login-Passwort zurück. Das Tresor-Passwort können wir nicht wiederherstellen; dein Wiederherstellungsschlüssel aus 12 Wörtern öffnet den Tresor weiterhin.",
     },
     recoverySeed: {
       heading: "Dein Wiederherstellungsschlüssel wurde erneuert",
