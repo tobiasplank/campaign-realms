@@ -9,6 +9,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import { fieldText } from '../../lib/ui/fieldText';
 import { formatMessage } from '../../lib/ui/format';
 import { adoptRecoveredKeys } from '../../lib/crypto/identity';
 import { afterLoginPath } from '../../lib/auth/vaultOnboarding';
@@ -36,7 +37,9 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
 
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    const invalid = validateNewPassword(password, confirm);
+    const chosen = fieldText(event.currentTarget, 'password');
+    const repeated = fieldText(event.currentTarget, 'confirm');
+    const invalid = validateNewPassword(chosen, repeated);
     if (invalid) {
       setError(messageFor(invalid));
       return;
@@ -47,7 +50,7 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
       // A challenge lives five minutes; the MFA step reuses it
       const ready = prepared ?? (await prepareSeedReset(identifier, mnemonic));
       setPrepared(ready);
-      await completeSeedReset(ready, password, confirm, needsMfa ? mfaCode : undefined);
+      await completeSeedReset(ready, chosen, repeated, needsMfa ? mfaCode : undefined);
       const unlocked = await adoptRecoveredKeys(ready.userId, ready.privateKeys);
       window.location.href = unlocked ? '/dashboard' : afterLoginPath('/dashboard');
     } catch (err) {
@@ -94,13 +97,14 @@ export default function SeedPasswordReset({ labels, errors }: { labels: Labels; 
       <TextField
         type="password"
         label={labels.passwordLabel}
+        field="password"
         value={password}
         onChange={setPassword}
         autoComplete="new-password"
         hint={formatMessage(labels.passwordHint, { min: PASSWORD_MIN_LENGTH })}
         required
       />
-      <TextField type="password" label={labels.confirmLabel} value={confirm} onChange={setConfirm} autoComplete="new-password" required />
+      <TextField type="password" label={labels.confirmLabel} field="confirm" value={confirm} onChange={setConfirm} autoComplete="new-password" required />
       {needsMfa && (
         <>
           <Alert tone="info">{labels.mfaNotice}</Alert>

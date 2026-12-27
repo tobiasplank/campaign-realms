@@ -5,7 +5,7 @@
 -- (06_text_items.md); documents with their seals; and passing them on, also
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
--- campaign key. Works on accounts and campaigns of its own and rolls
+-- campaign key; and the vaults of an account. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -2293,5 +2293,53 @@ begin
 end;
 $keys$;
 
+-- Vaults and the public keys they open are stored together, by the server only (20261227120000)
+do $test$
+declare
+  v_user uuid; v_vault text := '{"ciphertext":"' || repeat('A', 88) || '","iv":"' || repeat('A', 16) || '"}';
+  v_salt text := repeat('A', 43) || '='; v_keys jsonb; v_signing jsonb;
+  v_call text := 'select public.store_key_vaults(%L, %L, %L)';
+begin
+  insert into t_users (name) values ('vaults') returning id into v_user;
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  values (v_user, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-vaults@example.test', jsonb_build_object('username', 'rolestestvaults'), now(), now());
+  v_keys := jsonb_build_object('x25519', v_salt, 'mlkem', repeat('A', 1579) || '=', 'version', 1);
+  v_signing := v_keys || jsonb_build_object('ed25519', v_salt, 'mldsa', repeat('A', 2603) || '=');
+  create function pg_temp.vault(p_type text, p_envelope text, p_salt text) returns jsonb language sql as $f$
+    select jsonb_build_object('type', p_type, 'envelope', p_envelope, 'salt', p_salt, 'iterations', case p_type when 'recovery_seed' then 1 else 3 end)
+  $f$;
+  -- As the server; answers what was replaced, whether signing keys were new, or the error
+  create function pg_temp.store(p_user uuid, p_keys jsonb, p_vaults jsonb) returns text language plpgsql as $f$
+  declare v text; v_detail text;
+  begin
+    set local role service_role;
+    begin
+      select array_to_string(r.replaced, ',') || ' ' || r.added_signing_keys into v from public.store_key_vaults(p_user, p_keys, p_vaults) r;
+    exception when others then
+      get stacked diagnostics v_detail = pg_exception_detail;
+      v := sqlstate || coalesce(' ' || nullif(v_detail, ''), '');
+    end;
+    reset role;
+    return v;
+  end $f$;
+  create function pg_temp.vaults_of(p_user uuid) returns text language sql as $f$
+    select (p.public_key_x25519 is not null)::text || (p.public_key_ed25519 is not null) || ' ' || (select count(*) from public.user_key_vaults v where v.user_id = p_user) from public.profiles p where p.id = p_user
+  $f$;
+
+  perform pg_temp.expect('a member stores vaults', pg_temp.try_as('vaults', format(v_call, v_user, v_keys, jsonb_build_array(pg_temp.vault('recovery_seed', v_vault, v_salt)))), '42501');
+  perform pg_temp.expect('a vault without keys', pg_temp.store(v_user, null, jsonb_build_array(pg_temp.vault('recovery_seed', v_vault, v_salt))), '23514');
+  perform pg_temp.expect('keys without a vault', pg_temp.store(v_user, v_keys, '[]'), '23514');
+  perform pg_temp.expect('keys with a refused vault', left(pg_temp.store(v_user, v_keys, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt), pg_temp.vault('recovery_seed', 'broken', v_salt))), 5), '23514');
+  perform pg_temp.expect('nothing of it is stored', pg_temp.vaults_of(v_user), 'falsefalse 0');
+  perform pg_temp.expect('keys and both vaults', pg_temp.store(v_user, v_keys, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt), pg_temp.vault('recovery_seed', v_vault, v_salt))), ' false');
+  perform pg_temp.expect('signing keys with a refused vault', left(pg_temp.store(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', 'broken', v_salt))), 5), '23514');
+  perform pg_temp.expect('no signing keys without their vault', pg_temp.vaults_of(v_user), 'truefalse 2');
+  perform pg_temp.expect('signing keys with their vault', pg_temp.store(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))), 'password_argon2id true');
+  perform pg_temp.expect('a new seed, without naming the keys', pg_temp.store(v_user, null, jsonb_build_array(pg_temp.vault('recovery_seed', v_vault, v_salt))), 'recovery_seed false');
+  perform pg_temp.expect('other keys', pg_temp.store(v_user, v_signing || jsonb_build_object('ed25519', repeat('B', 43) || '='), jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))), '23505 identity_exists');
+  perform pg_temp.expect('all stored', pg_temp.vaults_of(v_user), 'truetrue 2');
+  raise notice 'Vaults are stored with their keys.';
+end
+$test$;
 
 rollback;
