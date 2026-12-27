@@ -4,7 +4,7 @@
  * connections and the text with secret passages (phase P4). Everything is
  * encrypted in the browser before it is stored.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ComboboxField, { type ComboboxOption } from '../base/ComboboxField';
@@ -119,6 +119,9 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
   const setRelation = (index: number, patch: Partial<{ kind: WikiRelationKind; label: string; audience: string | undefined }>) =>
     updateLinks({ relations: relations.map((relation, at) => (at === index ? { ...relation, ...patch } : relation)) });
 
+  // A save that failed halfway or got no answer: the entry may name the new images already
+  const progress = useRef({ stored: false });
+
   const save = async () => {
     if (!draft.title.trim()) {
       setError(e.titleMissing);
@@ -129,7 +132,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
     try {
       const payload = cleanWikiPayload({ ...draft, aliases: aliases.split('\n'), audience: visibility === 'selected' ? audience : undefined }, id);
       const recipients = await fetchWikiRecipients(campaignId, identity);
-      await saveWikiEntry({ campaignId, payload, visibility, previous: current, id, reserved }, recipients, keys, identity);
+      await saveWikiEntry({ campaignId, payload, visibility, previous: current, id, reserved, progress: progress.current }, recipients, keys, identity);
       if (editors !== audienceKey(initialEditors)) {
         await saveWikiEditors(campaignId, id, parseAudience(editors)).catch((err: unknown) => {
           console.error('[codex] Saving the write rights failed:', err);
@@ -163,9 +166,9 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
   };
 
   const cancel = () => {
-    // Images uploaded in this session and not saved are removed again
+    // Images uploaded in this session and surely not saved are removed again
     const stored = new Set((current?.payload.gallery ?? []).flatMap((slot) => (slot.kind === 'image' ? [slot.image.path] : [])));
-    for (const slot of draft.gallery ?? []) if (slot.kind === 'image' && !stored.has(slot.image.path)) void deleteWikiImage(slot.image.path);
+    for (const slot of draft.gallery ?? []) if (!progress.current.stored && slot.kind === 'image' && !stored.has(slot.image.path)) void deleteWikiImage(slot.image.path);
     navigate(current ? { page: 'entry', code: current.code } : { page: 'home', view: 'list' });
   };
 
@@ -179,7 +182,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
     >
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-serif text-2xl font-bold text-heading">{current ? formatMessage(e.editTitle, { title: current.payload.title }) : e.createTitle}</h2>
-        <Button type="button" variant="ghost" size="sm" icon="arrow-left" onClick={cancel}>
+        <Button type="button" variant="ghost" size="sm" icon="arrow-left" onClick={cancel} disabled={busy}>
           {e.cancel}
         </Button>
       </header>
