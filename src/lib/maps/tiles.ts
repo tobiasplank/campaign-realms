@@ -16,6 +16,18 @@ export interface MapSize {
   height: number;
 }
 
+/** What tiles lie on: a whole map, or the box a group sees of a map with fog. Its tiles are always whole and count from elsewhere. */
+export interface TileSheet extends MapSize {
+  box?: {
+    /** Where the box starts among the tiles, in pixels */
+    left: number;
+    top: number;
+    levels: number;
+    /** Names of tiles it lacks although it has finer ones below them */
+    gaps?: ReadonlySet<string>;
+  };
+}
+
 export interface TileAt {
   level: number;
   x: number;
@@ -34,7 +46,8 @@ export function storedSize({ width, height }: MapSize): MapSize {
 }
 
 /** Zoom levels of a map: 1 when it fits into one tile */
-export function levelCount({ width, height }: MapSize): number {
+export function levelCount({ width, height, box }: TileSheet): number {
+  if (box) return box.levels;
   let levels = 1;
   for (let edge = Math.max(width, height); edge > TILE_EDGE; edge /= 2) levels += 1;
   return levels;
@@ -49,13 +62,14 @@ export function tileGrid({ width, height }: MapSize, level: number): TileGrid {
 export const tileName = ({ level, x, y }: TileAt): string => `${level}/${x}/${y}`;
 
 /** The part of the map a tile shows, in pixels of the full size; tiles at the rim are smaller */
-export function tileArea(size: MapSize, { level, x, y }: TileAt): { x: number; y: number; width: number; height: number } {
+export function tileArea(size: TileSheet, { level, x, y }: TileAt): { x: number; y: number; width: number; height: number } {
   const edge = TILE_EDGE * 2 ** level;
+  if (size.box) return { x: x * edge - size.box.left, y: y * edge - size.box.top, width: edge, height: edge };
   return { x: x * edge, y: y * edge, width: Math.min(edge, size.width - x * edge), height: Math.min(edge, size.height - y * edge) };
 }
 
 /** Pixels a tile's own picture has: the area it shows, made smaller by its level */
-export function tilePixels(size: MapSize, tile: TileAt): MapSize {
+export function tilePixels(size: TileSheet, tile: TileAt): MapSize {
   const area = tileArea(size, tile);
   return { width: Math.ceil(area.width / 2 ** tile.level), height: Math.ceil(area.height / 2 ** tile.level) };
 }
@@ -95,20 +109,26 @@ export interface MapView {
 }
 
 /** The level whose tiles are at least about as sharp as the screen */
-export function levelFor(size: MapSize, scale: number, pixelRatio: number): number {
+export function levelFor(size: TileSheet, scale: number, pixelRatio: number): number {
   const wanted = Math.floor(Math.log2(1 / (scale * pixelRatio)) + 0.35);
   return Math.max(0, Math.min(levelCount(size) - 1, wanted));
 }
 
-/** Tiles of a level the view touches */
-export function visibleTiles(size: MapSize, view: MapView, level: number): TileAt[] {
+/** The four tiles a coarser one is made of: upper left, upper right, lower left, lower right */
+export const childrenOf = ({ level, x, y }: TileAt): TileAt[] => [0, 1, 2, 3].map((index) => ({ level: level - 1, x: 2 * x + (index & 1), y: 2 * y + (index >> 1) }));
+
+/** Tiles of a level the view touches; where one is missing, the finer ones it would be made of */
+export function visibleTiles(size: TileSheet, view: Pick<MapView, 'x' | 'y' | 'scale' | 'width' | 'height'>, level: number): TileAt[] {
   const edge = TILE_EDGE * 2 ** level;
-  const { columns, rows } = tileGrid(size, level);
+  const { left, top } = size.box ?? { left: 0, top: 0 };
   const tiles: TileAt[] = [];
-  const right = Math.min(columns - 1, Math.ceil((view.x + view.width / view.scale) / edge) - 1);
-  const bottom = Math.min(rows - 1, Math.ceil((view.y + view.height / view.scale) / edge) - 1);
-  for (let y = Math.max(0, Math.floor(view.y / edge)); y <= bottom; y += 1) {
-    for (let x = Math.max(0, Math.floor(view.x / edge)); x <= right; x += 1) tiles.push({ level, x, y });
+  const right = Math.ceil((left + Math.min(size.width, view.x + view.width / view.scale)) / edge) - 1;
+  const bottom = Math.ceil((top + Math.min(size.height, view.y + view.height / view.scale)) / edge) - 1;
+  for (let y = Math.floor((top + Math.max(0, view.y)) / edge); y <= bottom; y += 1) {
+    for (let x = Math.floor((left + Math.max(0, view.x)) / edge); x <= right; x += 1) tiles.push({ level, x, y });
   }
-  return tiles;
+  const gaps = size.box?.gaps;
+  if (!gaps || gaps.size === 0) return tiles;
+  const filled = (tile: TileAt): TileAt[] => (gaps.has(tileName(tile)) ? childrenOf(tile).flatMap(filled) : [tile]);
+  return tiles.flatMap(filled);
 }

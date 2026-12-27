@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "maps",
+  "title": {
+    "en": "Fog on maps",
+    "de": "Nebel auf Karten"
+  },
+  "points": [
+    {
+      "en": "As a DM you can put fog on a map on the page “Maps”, and players then see only the parts you uncover.",
+      "de": "Auf der Seite „Karten“ kann der DM Nebel auf eine Karte legen, und Spieler sehen dann nur die aufgedeckten Stellen."
+    },
+    {
+      "en": "You uncover with a brush, a circle, a rectangle or a shape drawn by hand, and cover places again in the same way.",
+      "de": "Aufgedeckt wird mit Pinsel, Kreis, Rechteck oder einer frei gezeichneten Form, und genauso lässt sich eine Stelle wieder zudecken."
+    },
+    {
+      "en": "Every party has its own fog, so two parties can explore the same map without seeing what the other has found.",
+      "de": "Jede Gruppe hat ihren eigenen Nebel. So können zwei Gruppen dieselbe Karte erkunden, ohne zu sehen, was die andere entdeckt hat."
+    },
+    {
+      "en": "The hidden parts of the map are never sent to players, so nobody can find them in the browser.",
+      "de": "Die verdeckten Teile der Karte werden gar nicht erst an Spieler geschickt. Niemand kann sie also im Browser finden."
+    }
+  ],
+  "details": {
+    "en": "Open a map as a DM and choose “Put fog on the map” in its menu. There you choose clouds or parchment and, if you like, a title of its own for players; without one they read the title of the map. Then choose a party and uncover what it sees. Players see the change at once. With “As the players see it” you check what a party has on its screen. You can take back every step, and “Lift the fog” shows the whole map again. What a player has already seen can't be taken back for certain, because their browser may have kept the picture.",
+    "de": "Öffne als DM eine Karte und wähle in ihrem Menü „Nebel auf die Karte legen“. Dort wählst du Wolken oder Pergament und auf Wunsch einen eigenen Titel für Spieler, ohne ihn lesen sie den Titel der Karte. Wähle danach eine Gruppe und decke auf, was sie sieht. Bei den Spielern erscheint es sofort. Mit „So sehen es die Spieler“ prüfst du, was eine Gruppe vor sich hat. Jeden Schritt kannst du rückgängig machen, und „Nebel aufheben“ zeigt wieder die ganze Karte. Was jemand schon gesehen hat, lässt sich nicht sicher zurücknehmen, denn der Browser kann das Bild behalten haben."
+  },
+  "image": {
+    "en": "/releases/20261226-map-fog/fog-en.webp",
+    "de": "/releases/20261226-map-fog/fog-de.webp"
+  },
+  "alt": {
+    "en": "A map of a coast under fog, where a harbour, a road and a town are uncovered, with the tools for uncovering and covering on the right",
+    "de": "Eine Karte einer Küste im Nebel, auf der ein Hafen, eine Straße und eine Stadt aufgedeckt sind, rechts die Werkzeuge zum Aufdecken und Zudecken"
+  }
+}

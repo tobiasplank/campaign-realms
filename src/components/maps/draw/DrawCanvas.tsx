@@ -313,7 +313,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
           },
           key,
         };
-  const camera = useCamera(size, root, open, mapTool);
+  const camera = useCamera({ id: size, size }, root, open, mapTool);
   props.look.current = ({ x, y }) => camera.controls.show({ x: x * CELL, y: y * CELL });
 
   // What the panel, undo and others changed

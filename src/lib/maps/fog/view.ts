@@ -6,26 +6,28 @@
  * of hidden places. Positions count from the common shift. Pure.
  */
 import { base64ToBytes, bytesToBase64 } from '../../crypto/encoding';
-import { BASE64, isInt, isText, objectWith } from '../../validate';
+import { BASE64, isInt, isOneOf, isText, isUuid, objectWith } from '../../validate';
 import { normalized } from '../grid';
-import { isMapPath, MAP_LIMITS, parseCell, parseGrid, parsePlaces, type MapGridSettings, type MapPayload, type MapPlace } from '../map';
+import { FOG_LOOKS, isMapPath, MAP_LIMITS, parseCell, parseGrid, parsePlaces, SHIFT_MAX, type FogLook, type MapGridSettings, type MapPayload, type MapPlace } from '../map';
 import { LOCK_BYTES } from '../tileKeys';
 import { MAP_EDGE_MAX, TILE_EDGE, tileName, type TileAt } from '../tiles';
 import { FOG_CELL, packedCells, shownCells, showsPoint, unpackedCells, type FogMask } from './mask';
-import { SHIFT_MAX, type FogShift } from './viewTiles';
+import type { FogShift } from './viewTiles';
 
 /** Tiles in one file of a view, fewer than on a whole map: groups often see little */
 export const VIEW_FILE_TILES = 8;
 /** Views with more files are packed anew by the next save */
 export const VIEW_FILES_MAX = 200;
 const LEVEL_MAX = 6;
-const KEYS_MAX = 100;
+export const KEYS_MAX = 100;
+/** Keys are counted on when old ones go */
+const KEY_NUMBER_MAX = 99_999;
 /** Positions a view can name */
 const EDGE = SHIFT_MAX * TILE_EDGE + MAP_EDGE_MAX;
 
 export interface ViewFile {
   path: string;
-  /** Which key of the head locks it */
+  /** Number of the key of the head that locks it (`ViewHead.first`) */
   key: number;
   /** In the order they stand in the file */
   tiles: (TileAt & { length: number })[];
@@ -43,8 +45,11 @@ export interface ViewMask {
 
 export interface MapViewPayload {
   v: 1;
-  /** The title a DM role confirmed for players; null shows a neutral word, never the map's own title */
-  title: string | null;
+  /** Which views belong to one map (`MapFog.sheet`) */
+  sheet: string;
+  /** The title of its own for players, otherwise the map's */
+  title: string;
+  look: FogLook;
   mask: ViewMask;
   files: ViewFile[];
   grid: MapGridSettings | null;
@@ -88,11 +93,13 @@ export function viewPlaces(places: readonly MapPlace[], mask: FogMask, { x, y }:
     .sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
+export const filesJson = (files: readonly ViewFile[]): unknown => files.map(({ path, key, tiles }) => ({ path, key, tiles: tiles.map(({ level, x, y, length }) => [level, x, y, length]) }));
+
 /** What is sealed for the group */
 export const viewJson = ({ mask, ...view }: MapViewPayload): unknown => ({
   ...view,
   mask: { left: mask.left, top: mask.top, columns: mask.columns, rows: mask.rows, open: bytesToBase64(packedCells(mask.open)) },
-  files: view.files.map(({ path, key, tiles }) => ({ path, key, tiles: tiles.map(({ level, x, y, length }) => [level, x, y, length]) })),
+  files: filesJson(view.files),
 });
 
 const CELLS = MAP_EDGE_MAX / FOG_CELL;
@@ -106,13 +113,13 @@ function parseMask(value: unknown): ViewMask | null {
   return open && { left: raw.left, top: raw.top, columns: raw.columns, rows: raw.rows, open };
 }
 
-function parseFiles(value: unknown): ViewFile[] | null {
+export function parseViewFiles(value: unknown): ViewFile[] | null {
   if (!Array.isArray(value) || value.length > VIEW_FILES_MAX) return null;
   const files: ViewFile[] = [];
   const [paths, names] = [new Set<string>(), new Set<string>()];
   for (const entry of value) {
     const raw = objectWith(entry, ['path', 'key', 'tiles']);
-    if (!raw || !isMapPath(raw.path) || paths.has(raw.path) || !isInt(raw.key, 0, KEYS_MAX - 1) || !Array.isArray(raw.tiles) || raw.tiles.length < 1 || raw.tiles.length > VIEW_FILE_TILES) return null;
+    if (!raw || !isMapPath(raw.path) || paths.has(raw.path) || !isInt(raw.key, 0, KEY_NUMBER_MAX) || !Array.isArray(raw.tiles) || raw.tiles.length < 1 || raw.tiles.length > VIEW_FILE_TILES) return null;
     paths.add(raw.path);
     const tiles: ViewFile['tiles'] = [];
     for (const numbers of raw.tiles as unknown[]) {
@@ -130,27 +137,36 @@ function parseFiles(value: unknown): ViewFile[] | null {
 }
 
 export function parseMapView(value: unknown): MapViewPayload | null {
-  const raw = objectWith(value, ['v', 'title', 'mask', 'files', 'grid', 'cell', 'north', 'places']);
-  if (!raw || raw.v !== 1 || (raw.title !== null && !isText(raw.title, MAP_LIMITS.title))) return null;
-  const [mask, files, places] = [parseMask(raw.mask), parseFiles(raw.files), parsePlaces(raw.places, { width: EDGE, height: EDGE })];
+  const raw = objectWith(value, ['v', 'sheet', 'title', 'look', 'mask', 'files', 'grid', 'cell', 'north', 'places']);
+  if (!raw || raw.v !== 1 || !isUuid(raw.sheet) || !isText(raw.title, MAP_LIMITS.title) || !isOneOf(FOG_LOOKS, raw.look)) return null;
+  const [mask, files, places] = [parseMask(raw.mask), parseViewFiles(raw.files), parsePlaces(raw.places, { width: EDGE, height: EDGE })];
   const [grid, cell] = [raw.grid === null ? null : parseGrid(raw.grid), raw.cell === null ? null : parseCell(raw.cell)];
   if (!mask || !files || !places || (raw.grid !== null && !grid) || (raw.cell !== null && !cell)) return null;
   if (typeof raw.north !== 'number' || !(raw.north >= 0 && raw.north < 360)) return null;
-  return { v: 1, title: raw.title === null ? null : raw.title.trim(), mask, files, grid, cell, north: raw.north, places };
+  return { v: 1, sheet: raw.sheet.toLowerCase(), title: raw.title.trim(), look: raw.look, mask, files, grid, cell, north: raw.north, places };
 }
 
 /** Players read this too, so it doesn't name the map: that would tell them there is more (campaign_map_fogs says it to DM roles) */
 export interface ViewHead {
   v: 1;
-  /** Base64 keys of its pictures, oldest first; a new one starts when somebody leaves the group. The last one seals the state */
+  /** Number of the first key; those before it are gone, no picture uses them any more */
+  first: number;
+  /** Base64 keys of its pictures, oldest first; a new one starts when somebody leaves the group. The state is sealed with the last one there was when it was saved */
   keys: string[];
 }
 
 const KEY = /^[A-Za-z0-9+/]{43}=$/;
 
 export function parseViewHead(value: unknown): ViewHead | null {
-  const raw = objectWith(value, ['v', 'keys']);
-  if (!raw || raw.v !== 1 || !Array.isArray(raw.keys) || raw.keys.length < 1 || raw.keys.length > KEYS_MAX) return null;
+  const raw = objectWith(value, ['v', 'first', 'keys']);
+  if (!raw || raw.v !== 1 || !isInt(raw.first, 0, KEY_NUMBER_MAX) || !Array.isArray(raw.keys) || raw.keys.length < 1 || raw.keys.length > KEYS_MAX) return null;
   const keys = raw.keys.filter((key): key is string => typeof key === 'string' && KEY.test(key));
-  return keys.length === raw.keys.length && new Set(keys).size === keys.length ? { v: 1, keys } : null;
+  return keys.length === raw.keys.length && new Set(keys).size === keys.length ? { v: 1, first: raw.first, keys } : null;
+}
+
+/** The head after somebody left: a new last key, and none before `oldest`, the first a picture still uses. The last one so far stays, a save under way may use it. */
+export function withNewKey({ first, keys }: ViewHead, oldest: number, key: string): ViewHead {
+  const kept = keys.slice(Math.max(0, Math.min(oldest - first, keys.length - 1)));
+  // So many left without a change that no picture uses the last key: it makes room, and `refreshViews` seals the state anew
+  return { v: 1, first: first + keys.length - kept.length, keys: [...(kept.length < KEYS_MAX ? kept : kept.slice(0, -1)), key] };
 }
