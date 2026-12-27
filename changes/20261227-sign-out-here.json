@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "accounts": "minor"
+  },
+  "summary": "Sign out only on this device, or on all devices at once from the account settings"
+}
