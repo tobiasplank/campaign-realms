@@ -237,6 +237,7 @@ export const texts: typeof english = {
       missingFields: "Bitte fülle alle Pflichtfelder aus.",
       sessionExpired: "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
       serverError: "Interner Weltenfehler. Bitte wende dich an deinen DM.",
+      tryLater: "Das hat gerade nicht geklappt. Bitte versuche es später noch einmal.",
       emailNotConfirmed: "Bitte bestätige zuerst deine E-Mail-Adresse.",
       confirmFailed: "Dieser Bestätigungslink ist ungültig oder abgelaufen. Melde dich an, um einen neuen anzufordern.",
       rateLimited: "Zu viele Versuche in kurzer Zeit. Bitte warte ein paar Minuten.",

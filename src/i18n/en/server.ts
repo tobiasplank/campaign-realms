@@ -235,6 +235,7 @@ export const texts = {
       missingFields: "Please fill out all required fields.",
       sessionExpired: "Your session has expired. Please sign in again.",
       serverError: "Internal realm error. Please contact the dungeon master.",
+      tryLater: "That did not work just now. Please try again later.",
       emailNotConfirmed: "Please confirm your email address first.",
       confirmFailed: "This confirmation link is invalid or has expired. Sign in to request a new one.",
       rateLimited: "Too many attempts in a short time. Please wait a few minutes.",
