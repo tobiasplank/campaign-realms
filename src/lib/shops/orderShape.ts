@@ -15,11 +15,15 @@ export interface ShopOrder {
   sell: { ref: string; condition?: string; quantity: number }[];
   /** Items to raise to a stage (Q3) */
   repair?: { ref: string; condition?: string; target: string; quantity: number }[];
+  /** Papers from the shelf by their id there (at most `SHOP_LIMITS.orderPapers`) */
+  papers?: string[];
   /** Haggling check totals by line key (`haggleKey`) */
   haggle: Record<string, number>;
 }
 
 export const haggleKey = (side: 'buy' | 'sell', id: string, condition?: string): string => (side === 'buy' ? `buy:${id}` : `sell:${id}@${condition ?? ''}`);
+
+export const paperHaggleKey = (id: string): string => `paper:${id}`;
 
 const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
 type Unknown = Record<string, unknown>;
@@ -32,11 +36,19 @@ export interface ShopTradeRef {
   order: ShopOrder;
 }
 
+/** Different ids of papers, at most `max`; null when anything is off */
+export function parsePaperIds(value: unknown, max: number): string[] | null {
+  if (!Array.isArray(value) || value.length > max) return null;
+  const ids = value.flatMap((id: unknown) => (typeof id === 'string' && UUID.test(id) ? [id.toLowerCase()] : []));
+  return ids.length === value.length && new Set(ids).size === ids.length ? ids : null;
+}
+
 export function parseShopOrder(value: unknown): ShopOrder | null {
-  if (!isObject(value) || !hasOnly(value, ['buy', 'sell', 'repair', 'haggle'])) return null;
+  if (!isObject(value) || !hasOnly(value, ['buy', 'sell', 'repair', 'papers', 'haggle'])) return null;
   const { buy, sell, haggle } = value;
   const repair = value.repair ?? [];
-  if (!Array.isArray(buy) || !Array.isArray(sell) || !Array.isArray(repair) || buy.length + sell.length + repair.length === 0 || buy.length + sell.length + repair.length > SHOP_LIMITS.tradeLines || !isObject(haggle)) return null;
+  const papers = parsePaperIds(value.papers ?? [], SHOP_LIMITS.orderPapers);
+  if (!Array.isArray(buy) || !Array.isArray(sell) || !Array.isArray(repair) || !papers || buy.length + sell.length + repair.length + papers.length === 0 || buy.length + sell.length + repair.length > SHOP_LIMITS.tradeLines || !isObject(haggle)) return null;
   const parsedBuy: ShopOrder['buy'] = [];
   const stockIds = new Set<string>();
   for (const line of buy) {
@@ -70,11 +82,11 @@ export function parseShopOrder(value: unknown): ShopOrder | null {
   const parsedHaggle: Record<string, number> = {};
   for (const [key, total] of Object.entries(haggle)) {
     if (!Number.isInteger(total) || (total as number) < -10 || (total as number) > MAX_HAGGLE_TOTAL) return null;
-    const known = key.startsWith('buy:') ? stockIds.has(key.slice(4)) : sold.has(key);
+    const known = key.startsWith('buy:') ? stockIds.has(key.slice(4)) : sold.has(key) || papers.some((id) => paperHaggleKey(id) === key);
     if (!known) return null;
     parsedHaggle[key] = total as number;
   }
-  return { buy: parsedBuy, sell: parsedSell, ...(parsedRepair.length > 0 ? { repair: parsedRepair } : {}), haggle: parsedHaggle };
+  return { buy: parsedBuy, sell: parsedSell, ...(parsedRepair.length > 0 ? { repair: parsedRepair } : {}), ...(papers.length > 0 ? { papers } : {}), haggle: parsedHaggle };
 }
 
 export function parseShopTradeRef(value: unknown): ShopTradeRef | null {

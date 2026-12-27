@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'fight', 'fight.late', 'chase.late', 'campaign', 'writing', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late'] as const;
+const AREAS = ['play', 'sheet', 'fight', 'fight.late', 'chase.late', 'campaign', 'writing', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'materials', 'table', 'table.late'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -25,6 +25,10 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/maps/figures/FigureWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/figures/FigureLayer.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx', 'components/maps/figures/useFigures.ts'] },
   'components/maps/figures/FigureFace.tsx': { area: 'maps.late', by: [], inside: ['components/maps/figures/FigureLayer.tsx', 'components/maps/figures/FigurePanel.tsx', 'components/maps/figures/FigureWindow.tsx'] },
+  'components/presentation/ParchmentPicture.tsx': {
+    area: 'table',
+    by: ['components/presentation/PictureForm.tsx', 'components/presentation/PicturesApp.tsx', 'components/presentation/QueueList.tsx', 'components/presentation/StageView.tsx', 'components/presentation/TodayDialog.tsx'],
+  },
   // Parts of the running pursuit, which loads its styles with itself
   'components/encounters/PursuitTrack.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'], inside: ['components/encounters/PursuitTurn.tsx'] },
   'components/encounters/PursuitTurn.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
@@ -43,7 +47,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   },
   'components/mentions/mentions.tsx': {
     area: 'writing',
-    by: ['components/campaign/cockpit/CockpitNotes.tsx', 'components/documents/DocumentsApp.tsx', 'components/documents/PaperTray.tsx', 'components/journal/JournalApp.tsx', 'components/mentions/MentionField.tsx', 'components/mentions/MentionTextEditor.tsx', 'components/quests/QuestsApp.tsx'],
+    by: ['components/campaign/cockpit/CockpitNotes.tsx', 'components/documents/DocumentsApp.tsx', 'components/documents/PaperTray.tsx', 'components/journal/JournalApp.tsx', 'components/mentions/MentionField.tsx', 'components/mentions/MentionTextEditor.tsx', 'components/quests/QuestsApp.tsx', 'components/shops/ShopPaperReader.tsx'],
     inside: ['components/documents/DocumentPaper.tsx', 'components/documents/DocumentPassages.tsx', 'components/quests/QuestDetails.tsx'],
   },
 };

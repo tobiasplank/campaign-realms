@@ -30,11 +30,13 @@ interface ShopDecisionsProps {
   campaignId: string;
   identity: Identity;
   characterName: (id: string) => string;
+  /** Title of a paper on the shelf */
+  titleOf: (paperId: string) => string | undefined;
   onChanged: () => Promise<void>;
 }
 
 /** What can't be priced can only wait or be declined */
-const CLOSED: readonly DecisionRequest['unchecked'][] = ['order', 'shop', 'rules'];
+const CLOSED: readonly DecisionRequest['unchecked'][] = ['order', 'shop', 'rules', 'papers'];
 
 const LIVE_TABLES = ['campaign_inventory_entries'] as const;
 
@@ -72,7 +74,7 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
   const chosen = (request: DecisionRequest) => (request.priced?.repaired ?? []).map((line, index) => results[request.distributionId]?.[index] ?? line.target);
 
   const hintOf = ({ unchecked, outlook }: DecisionRequest) =>
-    unchecked === 'holdings' || unchecked === 'order' ? t.decisions.unread[unchecked][outlook] : unchecked === 'shop' || unchecked === 'rules' ? t.decisions.unread[unchecked] : t.decisions.unchecked;
+    unchecked === 'papers' ? t.papers.waiting : unchecked === 'holdings' || unchecked === 'order' ? t.decisions.unread[unchecked][outlook] : unchecked === 'shop' || unchecked === 'rules' ? t.decisions.unread[unchecked] : t.decisions.unchecked;
 
   const decide = async (request: DecisionRequest, approve: boolean) => {
     setBusy(request.distributionId);
@@ -109,6 +111,7 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
             {request.priced && (
               <>
                 {request.priced.bought.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalBought, { items: request.priced.bought.map(lineText).join(', ') })}</p>}
+                {request.priced.papers.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.papers.line, { items: request.priced.papers.map(({ id }) => (props.titleOf(id) ? formatMessage(t.papers.named, { title: props.titleOf(id) ?? '' }) : t.papers.one)).join(', ') })}</p>}
                 {request.priced.sold.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalSold, { items: request.priced.sold.map(lineText).join(', ') })}</p>}
                 {request.priced.repaired.length > 0 && (
                   <p className="text-xs text-fg-secondary">

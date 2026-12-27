@@ -1264,6 +1264,132 @@ begin
 end
 $test$;
 
+-- Reading a paper without a seal in a shop (plan 07): the copy goes to those who see the shop, and it goes away by itself
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_player uuid := pg_temp.uid('player');
+  v_other uuid := pg_temp.uid('player2');
+  v_camp uuid;
+  v_shop uuid := gen_random_uuid();
+  v_doc uuid := gen_random_uuid();
+  v_text uuid := gen_random_uuid();
+  v_paper uuid;
+  v_picture uuid;
+  v_read text := 'select 1 from public.campaign_content where id = %L';
+  v_key text := 'select 1 from public.campaign_content_key_grants where content_id = %L';
+  v_what text;
+  v_name text;
+begin
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select v_owner, 'Shelf test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, v_owner, 'dm'), (v_camp, v_player, 'player'), (v_camp, v_other, 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+  create function pg_temp.known(p_id uuid, p_less integer default 0) returns jsonb language sql as $f$
+    select jsonb_build_object('id', p_id, 'revision', (select c.revision - p_less from public.campaign_content c where c.id = p_id))
+  $f$;
+  create function pg_temp.shelf_row(p_camp uuid, p_id uuid, p_visibility text, p_users uuid[]) returns jsonb language sql as $f$
+    select jsonb_build_object('id', p_id, 'kind', 'shop_paper', 'visibility', p_visibility, 'keyVersion', 1, 'revision', 1,
+      'iv', encode(decode(repeat('00', 12), 'hex'), 'base64'), 'ciphertext', encode(decode(repeat('00', 1024), 'hex'), 'base64'), 'signature', encode(decode(repeat('00', 3500), 'hex'), 'base64'),
+      'grants', jsonb_build_array(jsonb_build_object('recipientKind', 'campaign_gm', 'recipientId', p_camp, 'campaignKeyVersion', 1, 'wrappedKey', 'AAAA'))
+        || coalesce((select jsonb_agg(jsonb_build_object('recipientKind', 'user', 'recipientId', u, 'wrappedKey', 'AAAA')) from unnest(p_users) u), '[]'))
+  $f$;
+  create function pg_temp.lay_out(p_camp uuid, p_shop jsonb, p_doc jsonb, p_text jsonb, p_rows jsonb) returns text language sql as $f$
+    select format('select public.save_shop_paper(%L, %L, %L, %L, %L)', p_camp, p_shop, p_doc, p_text, p_rows)
+  $f$;
+
+  -- The shop is open to one player
+  perform pg_temp.expect('the DM opens a shop', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_shop, 'shop', 'selected', 1, 1, array[v_player])), 'ok');
+  perform pg_temp.expect('the DM writes the outside', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_doc, 'document', 'gm', 1, 1, null, array[]::uuid[])), 'ok');
+  perform pg_temp.expect('the DM writes the inside', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_text, 'document_text', 'gm', 1, 1, null, array[]::uuid[])), 'ok');
+
+  -- Who may store one, and only as the shop and the document are now
+  v_paper := gen_random_uuid();
+  foreach v_name in array array['player', 'player2', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_name || ' lays a paper out', left(pg_temp.try_as(v_name, pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_doc), pg_temp.known(v_text), jsonb_build_array(pg_temp.shelf_row(v_camp, v_paper, 'selected', array[v_player])))), 5), '42501');
+    perform pg_temp.expect(v_name || ' stores one alone', left(pg_temp.try_as(v_name, pg_temp.save_doc(v_camp, gen_random_uuid(), 'shop_paper', 'selected', 1, 1, array[pg_temp.uid(v_name)])), 5), case v_name when 'stranger' then '23503' else '42501' end);
+  end loop;
+  perform pg_temp.expect('an old shop', pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop, 1), pg_temp.known(v_doc), pg_temp.known(v_text), jsonb_build_array(pg_temp.shelf_row(v_camp, v_paper, 'selected', array[v_player])))), '40001 paper_changed');
+  perform pg_temp.expect('an old outside', pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_doc, 1), pg_temp.known(v_text), jsonb_build_array(pg_temp.shelf_row(v_camp, v_paper, 'selected', array[v_player])))), '40001 paper_changed');
+  perform pg_temp.expect('an old inside', pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_doc), pg_temp.known(v_text, 1), jsonb_build_array(pg_temp.shelf_row(v_camp, v_paper, 'selected', array[v_player])))), '40001 paper_changed');
+  perform pg_temp.expect('the parts swapped', pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_text), pg_temp.known(v_doc), jsonb_build_array(pg_temp.shelf_row(v_camp, v_paper, 'selected', array[v_player])))), '40001 paper_changed');
+  perform pg_temp.expect('for more than see the shop', pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_doc), pg_temp.known(v_text), jsonb_build_array(pg_temp.shelf_row(v_camp, v_paper, 'selected', array[v_player, v_other])))), '40001 paper_changed');
+  perform pg_temp.expect('for the whole campaign', pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_doc), pg_temp.known(v_text), jsonb_build_array(pg_temp.shelf_row(v_camp, v_paper, 'party', array[]::uuid[])))), '40001 paper_changed');
+  perform pg_temp.expect('nothing is left of them', (select count(*)::text from public.campaign_content where campaign_id = v_camp and kind = 'shop_paper'), '0');
+  perform pg_temp.expect('DM seals the paper', pg_temp.try_as('dm', format('select public.seal_campaign_document(%L, %L)', v_camp, v_text)), 'ok');
+  perform pg_temp.expect('a sealed paper', pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_doc), pg_temp.known(v_text), jsonb_build_array(pg_temp.shelf_row(v_camp, v_paper, 'selected', array[v_player])))), '40001 paper_changed');
+  delete from public.campaign_document_seals where text_id = v_text;
+
+  -- Every way in which it ends, picture included
+  foreach v_what in array array['taken off', 'outside changed', 'inside changed', 'given away', 'sealed', 'shop for others', 'member left', 'shop hidden', 'document deleted'] loop
+    perform pg_temp.later(v_camp);
+    v_paper := gen_random_uuid();
+    v_picture := gen_random_uuid();
+    perform pg_temp.expect('laid out before: ' || v_what, pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_doc), pg_temp.known(v_text),
+      jsonb_build_array(pg_temp.shelf_row(v_camp, v_paper, 'selected', array[v_player]), pg_temp.shelf_row(v_camp, v_picture, 'selected', array[v_player])))), 'ok');
+    perform pg_temp.expect('the customer reads it', pg_temp.try_as('player', format(v_read, v_paper)), 'ok');
+    perform pg_temp.expect('and its picture', pg_temp.try_as('player', format(v_read, v_picture)), 'ok');
+    perform pg_temp.expect('never the document', pg_temp.try_as('player', format(v_read, v_doc)) || pg_temp.try_as('player', format(v_read, v_text)) || pg_temp.try_as('player', format(v_key, v_text)), 'nothingnothingnothing');
+    foreach v_name in array array['player2', 'guest', 'stranger'] loop
+      perform pg_temp.expect(v_name || ' reads it', pg_temp.try_as(v_name, format(v_read, v_paper)), 'nothing');
+      perform pg_temp.expect(v_name || ' gets its key', pg_temp.try_as(v_name, format(v_key, v_paper)), 'nothing');
+    end loop;
+    perform pg_temp.expect('which document it is stays unsaid', left(pg_temp.try_as('player', 'select 1 from private.shop_papers'), 5), '42501');
+    if v_what = 'taken off' then
+      perform pg_temp.expect('a customer removes it', pg_temp.try_as('player', format('delete from public.campaign_content where id = %L', v_paper)), 'nothing');
+      -- Something else in the shop is no reason to take it away
+      perform pg_temp.later(v_camp);
+      perform pg_temp.expect('the shelf changes', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_shop, 'shop', 'selected', 1, (pg_temp.known(v_shop) ->> 'revision')::integer + 1, null)), 'ok');
+      perform pg_temp.expect('it stays', pg_temp.try_as('player', format(v_read, v_paper)), 'ok');
+      perform pg_temp.expect(v_what, pg_temp.try_as('dm', format('delete from public.campaign_content where id = %L', v_paper)), 'ok');
+    elsif v_what = 'outside changed' then
+      perform pg_temp.expect(v_what, pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_doc, 'document', 'gm', 1, (pg_temp.known(v_doc) ->> 'revision')::integer + 1, array[]::uuid[], null)), 'ok');
+    elsif v_what = 'inside changed' then
+      perform pg_temp.expect(v_what, pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_text, 'document_text', 'gm', 1, (pg_temp.known(v_text) ->> 'revision')::integer + 1, array[]::uuid[], null)), 'ok');
+    elsif v_what = 'given away' then
+      perform pg_temp.expect(v_what, pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_doc, 'document', 'selected', 2, (pg_temp.known(v_doc) ->> 'revision')::integer + 1, array[]::uuid[], array[v_other])), 'ok');
+    elsif v_what = 'sealed' then
+      perform pg_temp.expect(v_what, pg_temp.try_as('dm', format('select public.seal_campaign_document(%L, %L)', v_camp, v_text)), 'ok');
+    elsif v_what = 'shop for others' then
+      perform pg_temp.expect(v_what, pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_shop, 'shop', 'selected', 2, (pg_temp.known(v_shop) ->> 'revision')::integer + 1, array[v_player, v_other])), 'ok');
+    elsif v_what = 'member left' then
+      delete from public.campaign_members where campaign_id = v_camp and user_id = v_player;
+    elsif v_what = 'shop hidden' then
+      perform pg_temp.expect(v_what, pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_shop, 'shop', 'gm', 5, (pg_temp.known(v_shop) ->> 'revision')::integer + 1, array[]::uuid[])), 'ok');
+    else
+      perform pg_temp.expect(v_what, pg_temp.try_as('dm', format('delete from public.campaign_content where id = %L', v_doc)), 'ok');
+    end if;
+    perform pg_temp.expect('gone after: ' || v_what, (select count(*)::text from public.campaign_content where id in (v_paper, v_picture)), '0');
+    perform pg_temp.expect('its keys too: ' || v_what, (select count(*)::text from public.campaign_content_key_grants where content_id in (v_paper, v_picture)), '0');
+
+    -- As it was, for the next one
+    perform pg_temp.later(v_camp);
+    if v_what = 'given away' then
+      perform pg_temp.expect('somebody has it', pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_doc), pg_temp.known(v_text), jsonb_build_array(pg_temp.shelf_row(v_camp, gen_random_uuid(), 'selected', array[v_player])))), '40001 paper_changed');
+      perform pg_temp.expect('taken back', pg_temp.try_as('dm', pg_temp.save_paper(v_camp, v_doc, 'document', 'gm', 3, (pg_temp.known(v_doc) ->> 'revision')::integer + 1, array[v_other], array[]::uuid[])), 'ok');
+    elsif v_what = 'sealed' then
+      delete from public.campaign_document_seals where text_id = v_text;
+    elsif v_what in ('shop for others', 'member left') then
+      if v_what = 'member left' then
+        perform pg_temp.expect('not before the shop has new keys', pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_doc), pg_temp.known(v_text), jsonb_build_array(pg_temp.shelf_row(v_camp, gen_random_uuid(), 'selected', array[]::uuid[])))), '40001 paper_changed');
+        insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_player, 'player');
+      end if;
+      perform pg_temp.expect('the shop for the player alone', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_shop, 'shop', 'selected', case v_what when 'member left' then 4 else 3 end, (pg_temp.known(v_shop) ->> 'revision')::integer + 1, array[v_player])), 'ok');
+    elsif v_what = 'shop hidden' then
+      perform pg_temp.expect('nothing to read in a hidden shop', pg_temp.try_as('dm', pg_temp.lay_out(v_camp, pg_temp.known(v_shop), pg_temp.known(v_doc), pg_temp.known(v_text), jsonb_build_array(pg_temp.shelf_row(v_camp, gen_random_uuid(), 'gm', array[]::uuid[])))), '40001 paper_changed');
+      perform pg_temp.expect('the shop opens again', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_shop, 'shop', 'selected', 6, (pg_temp.known(v_shop) ->> 'revision')::integer + 1, array[v_player])), 'ok');
+    end if;
+  end loop;
+  perform pg_temp.expect('no note stays behind', (select count(*)::text from private.shop_papers), '0');
+  -- An account owns only so many campaigns
+  delete from public.campaigns where id = v_camp;
+  raise notice 'Papers without a seal are read by those who see the shop, as long as they lie there.';
+end
+$test$;
+
 -- What is secretly behind text items (plan 06, phases 4 and 7) stays with DM roles
 do $test$
 declare
@@ -1296,6 +1422,50 @@ begin
   perform pg_temp.expect('a guest looks for the notes', pg_temp.try_as('guest', v_row), 'nothing');
   perform pg_temp.expect('the log says nothing', (select count(*) - v_logs from public.campaign_logs where campaign_id = v_camp)::text, '0');
   raise notice 'Notes about text items stay with DM roles.';
+end
+$test$;
+
+-- The table, its queue and pictures of scenes (plan 20261221_plan_next_stage/07b, step 1):
+-- everyone reads the table, DM roles alone write all three and read the rest
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_camp uuid;
+  v_insert text;
+  v_kind text;
+  v_logs bigint;
+  b32 bytea := decode(repeat('00', 32), 'hex');
+begin
+  -- An account owns only so many
+  delete from public.campaigns where owner_id = v_owner and title = 'Text notes test';
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+    values (v_owner, 'Table test', 1, b32, 1, b32, repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, v_owner, 'dm'), (v_camp, pg_temp.uid('player'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+  select count(*) into v_logs from public.campaign_logs where campaign_id = v_camp;
+  v_insert := $q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (gen_random_uuid(), %L, %L, %L, %L, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$;
+  foreach v_kind in array array['scene_picture', 'stage', 'stage_queue'] loop
+    begin
+      execute format(v_insert, v_camp, v_owner, v_kind, case v_kind when 'stage' then 'gm' else 'party' end);
+      raise exception '% is stored with the wrong readers', v_kind;
+    exception when check_violation then null;
+    end;
+    perform pg_temp.expect('a player writes ' || v_kind, pg_temp.try_as('player', format(v_insert, v_camp, pg_temp.uid('player'), v_kind, case v_kind when 'stage' then 'party' else 'gm' end)), '42501');
+    perform pg_temp.expect('a DM writes ' || v_kind, pg_temp.try_as('dm', format(v_insert, v_camp, v_owner, v_kind, case v_kind when 'stage' then 'party' else 'gm' end)), 'ok');
+    perform pg_temp.expect('a player reads ' || v_kind, pg_temp.try_as('player', format('select id from public.campaign_content where campaign_id = %L and kind = %L', v_camp, v_kind)), case v_kind when 'stage' then 'ok' else 'nothing' end);
+    perform pg_temp.expect('a player deletes ' || v_kind, pg_temp.try_as('player', format('delete from public.campaign_content where campaign_id = %L and kind = %L', v_camp, v_kind)), 'nothing');
+  end loop;
+  foreach v_kind in array array['stage', 'stage_queue'] loop
+    begin
+      execute format(v_insert, v_camp, v_owner, v_kind, case v_kind when 'stage' then 'party' else 'gm' end);
+      raise exception 'A campaign has two rows of %', v_kind;
+    exception when unique_violation then null;
+    end;
+  end loop;
+  perform pg_temp.expect('the log says nothing', (select count(*) - v_logs from public.campaign_logs where campaign_id = v_camp)::text, '0');
+  delete from public.campaigns where id = v_camp;
+  raise notice 'Pictures and the queue stay with DM roles, the table is for all.';
 end
 $test$;
 

@@ -45,7 +45,8 @@ export const PUT: APIRoute = async (context) => {
   const body = await readJsonBody(context.request, MAX_CONTENT_BODY_BYTES);
   if (!body.ok) return contentError(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
   const input = parseSaveContentBody(body.value);
-  if (!input) return contentError('invalidEnvelope', 400, locale);
+  // A copy without the note of its document would outlive it: shop-papers.ts stores those
+  if (!input || input.kind === 'shop_paper') return contentError('invalidEnvelope', 400, locale);
   if (input.envelope.revision === 1 && (input.envelope.keyVersion !== 1 || input.grants.length === 0)) {
     return contentError('invalidRequest', 400, locale);
   }

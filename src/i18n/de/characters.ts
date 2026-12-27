@@ -289,6 +289,7 @@ export const texts: typeof english = {
     card: {
       checkpoints: "Sicherungspunkte",
       unnamed: "Unbenannter Entwurf",
+      portraitAlt: "Porträt von {name}",
       draft: "Entwurf",
       level: "Stufe {level}",
       damaged: "Dieser Charakter lässt sich nicht entschlüsseln. Er ist möglicherweise beschädigt oder wurde ohne deinen Schlüssel verändert.",

@@ -27,7 +27,7 @@ import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../wiki/
 import { buildWorldGraph, contentVisibility, loadWhereabouts, loadWorldNodes } from '../world';
 import { knownLink, type OnHiding, type Split, type VisibilityOf } from '../world/links';
 import type { WhereaboutsPayload } from '../world/whereabouts';
-import { loadShops, updateShop, type OpenShop } from '../shops';
+import type { OpenShop } from '../shops';
 import { SHOP_CONTENT } from '../shops/kinds';
 import { storedShop } from '../shops/links';
 import { SHOP_LIMITS } from '../shops/shop';
@@ -35,6 +35,10 @@ import { boardPlaceOf, boardQuestPlace, keptPlaceKey, namedShopOf, shopOfBoard, 
 import { boardPlaceRowId, isBoardPlace, splitBoardPlace, type BoardPlacePayload } from './boardPlace';
 import { placeKeys } from './placeKeys';
 import { loadQuestBook, questShare, saveQuest, storedFragments } from './index';
+
+/** Loaded when a board in a shop needs it: with everything about buying and booking it weighs more than the quests can carry */
+const shopStore = () => import('../shops');
+const openShops = async (campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenShop[]> => (await shopStore()).loadShops(campaignId, keys, identity);
 
 export interface OpenBoard {
   id: string;
@@ -188,7 +192,7 @@ export async function setBoardShop(campaignId: string, boardId: string, shopId: 
   const holds = (boards: readonly string[] | undefined) => boards?.includes(boardId) ?? false;
   for (const shop of shops) {
     if (holds(shop.secret?.payload.boards) === (shop.id === shopId)) continue;
-    await updateShop(
+    await (await shopStore()).updateShop(
       campaignId,
       shop.id,
       (payload, { boards, ...secret }) => {
@@ -258,7 +262,7 @@ export async function saveBoardInShop(
   keys: CampaignKeys,
   identity: Identity,
 ): Promise<string> {
-  const [{ boards, unreadable }, shops] = await Promise.all([loadPlaces(campaignId, keys, identity), shopsKnown ? loadShops(campaignId, keys, identity) : null]);
+  const [{ boards, unreadable }, shops] = await Promise.all([loadPlaces(campaignId, keys, identity), shopsKnown ? openShops(campaignId, keys, identity) : null]);
   const stored = boards.find((entry) => entry.id === target.id) ?? null;
   if (!stored && (target.previous || unreadable.includes(target.id))) throw new Error('board-not-readable');
   if (stored && !isOurs(stored, shops, target)) throw new BoardChangedError('board-changed');
@@ -337,7 +341,7 @@ const shopNameChanged = (board: OpenBoard, shops: readonly OpenShop[]): boolean 
  */
 export async function reconcilePlaces(campaignId: string, keys: CampaignKeys, identity: Identity, lang = 'en'): Promise<number> {
   if (!(await fetchContentOutline(campaignId)).some((row) => row.kind === 'quest_board' || row.kind === 'shop')) return 0;
-  const [places, shops] = await Promise.all([loadPlaces(campaignId, keys, identity), loadShops(campaignId, keys, identity)]);
+  const [places, shops] = await Promise.all([loadPlaces(campaignId, keys, identity), openShops(campaignId, keys, identity)]);
   // Where only `HIDDEN_LINK` is left (the row for DM roles can't be read), who is there is unknown: readers stay as they are
   const placeBoards = places.boards.filter((board) => board.payload.show === 'place' && knownLink(board.payload.worldId));
   const movedBoards = places.boards.filter((board) => boardPlaceOf(board, shops) !== board.payload.worldId || shopNameChanged(board, shops));

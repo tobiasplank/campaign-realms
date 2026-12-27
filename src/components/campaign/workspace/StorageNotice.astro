@@ -1,0 +1,63 @@
+---
+/**
+ * Tells DM roles that the room for texts of their campaign runs out (plan
+ * documentation/20261221_plan_next_stage, storage notice): quietly on the
+ * overview from 80 percent on, on every page from 95 percent on
+ * (`storageNotice`, src/lib/storage/quota.ts). The quiet one can be hidden;
+ * this browser remembers that, and it is hidden before the first paint.
+ */
+import Alert from '../../base/Alert.astro';
+import Icon from '../../base/Icon.astro';
+import { formatMessage } from '../../../lib/ui/format';
+import type { StorageNotice } from '../../../lib/storage/quota';
+
+interface Props {
+  notice: StorageNotice;
+  /** Public id of the campaign */
+  campaign: string;
+  settingsHref: string;
+}
+
+const { notice, campaign, settingsHref } = Astro.props;
+const { t, locale } = Astro.locals;
+const percent = new Intl.NumberFormat(locale, { style: 'percent' }).format(notice.percent / 100);
+const near = notice.level === 'near';
+---
+
+<div class="px-4 pt-4 sm:px-6" data-storage-notice={near ? `realm:storage-notice:${campaign}` : undefined}>
+  <Alert tone={near ? 'info' : 'warning'} wide>
+    <span class="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <span class="min-w-0 flex-1 basis-64">{formatMessage(t(near ? 'campaignWorkspace.storage.near' : 'campaignWorkspace.storage.full'), { percent })}</span>
+      <span class="flex items-center gap-1">
+        <a class="realm-btn realm-btn--secondary realm-btn--sm" href={`${settingsHref}?step=storage`}>{t('campaignWorkspace.storage.open')}</a>
+        {near && (
+          <button type="button" class="realm-btn realm-btn--ghost realm-btn--sm" data-storage-hide aria-label={t('campaignWorkspace.storage.hide')} title={t('campaignWorkspace.storage.hide')}>
+            <Icon name="close" />
+          </button>
+        )}
+      </span>
+    </span>
+  </Alert>
+</div>
+
+{near && (
+  <script is:inline>
+    {
+      const box = document.querySelector('[data-storage-notice]');
+      const key = box?.dataset.storageNotice;
+      try {
+        if (key && localStorage.getItem(key)) box.hidden = true;
+      } catch {
+        // Storage is blocked: the notice stays until it is hidden on this page
+      }
+      box?.querySelector('[data-storage-hide]')?.addEventListener('click', () => {
+        box.hidden = true;
+        try {
+          localStorage.setItem(key, '1');
+        } catch {
+          // Storage is blocked: it comes back on the next visit
+        }
+      });
+    }
+  </script>
+)}

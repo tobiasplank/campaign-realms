@@ -2,7 +2,7 @@
  * ImageCropEditor: chooses the visible part of an image per use (phase F8)
  * without changing the file. The frame keeps the use's aspect ratio; drag
  * to move, drag a corner to resize, buttons or the mouse wheel to zoom,
- * arrow keys and +/- on the focused frame. Crops are fractions of the original (src/lib/images/crop.ts).
+ * arrow keys and +/- on the focused frame. Always shown through `later`, which brings its styles. Crops are fractions of the original (src/lib/images/crop.ts).
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import Button from './Button';
@@ -22,6 +22,9 @@ import {
   type ImageUse,
 } from '../../lib/images/crop';
 import type { TranslationDictionary } from '../../i18n/en';
+import styles from '../../styles/crop.late.css?url';
+
+export { styles };
 
 interface ImageCropEditorProps<U extends ImageUse> {
   src: string;

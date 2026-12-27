@@ -14,10 +14,12 @@ interface Props {
   tone?: AlertTone;
   id?: string;
   hidden?: boolean;
+  /** The message takes the whole width, for a row with a button at its end */
+  wide?: boolean;
   class?: string;
 }
 
-const { tone = 'info', id, hidden = false, class: className } = Astro.props;
+const { tone = 'info', id, hidden = false, wide = false, class: className } = Astro.props;
 ---
 
 <div
@@ -32,5 +34,5 @@ const { tone = 'info', id, hidden = false, class: className } = Astro.props;
   <span class="realm-alert__icon" data-alert-icon="warning"><Icon name="warning" /></span>
   <span class="realm-alert__icon" data-alert-icon="danger"><Icon name="alert-circle" /></span>
   <span class="realm-alert__icon" data-alert-icon="info"><Icon name="info" /></span>
-  <span class="realm-alert__message" data-alert-message><slot /></span>
+  <span class:list={['realm-alert__message', { 'min-w-0 flex-1': wide }]} data-alert-message><slot /></span>
 </div>

@@ -30,7 +30,7 @@ export const GUIDE = `# CampaignRealms for the assistant
 - **Quests** (module quests, DM roles write): tasks with status (draft, offered, active, or ended: completed, failed, abandoned = dropped by the group, void = no longer valid, expired = waited too long; DM roles end quests in the app), who gave them (a world node), objectives, rewards and DM notes (hidden). New quests are drafts that only DM roles see until they are released.
 - **Encyclopedia / codex** (module codex): longer articles about lore, history, deities, peoples, items. Places and persons get a register entry; a long description of one can be a codex article linked to it.
 - **Characters**: player characters belong to their player; a member creates their own. DM roles can create characters for players and NPCs.
-- **Encounters, shops, calendar**: fights, merchants and the in-game calendar. The assistant may prepare an encounter when the user asks, never act in one. It may set up shops (module shops, DM roles) with their goods; trading, cash, orders and price adjustments stay in the app.
+- **Encounters, shops, calendar**: fights, merchants and the in-game calendar. The assistant may prepare an encounter when the user asks, never act in one. It may set up shops (module shops, DM roles) with their goods; trading, cash, orders, price adjustments and documents for sale stay in the app.
 
 ## Tools per module
 - World register: world_list, world_create.

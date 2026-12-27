@@ -5,6 +5,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonObject } from '../../../../../lib/http';
+import { againAfterDeadlock } from '../../../../../lib/api/errors';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
 import { byteaToBase64, envelopeToSectionColumns, firstSectionArgs, isWrappedKey, MAX_SECTION_BODY_BYTES, sectionRowToEnvelope, toCharacterSection, type StoredSection } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID, type CharacterRequest } from '../../../../../lib/characters/server';
@@ -65,18 +66,20 @@ export const PUT: APIRoute = async (context) => {
   if (envelope.revision === 1) {
     if (!isWrappedKey(wrappedKey)) return errorResponse('invalidEnvelope', 400, locale);
     // The section and its key in one step: a second device that saves at the same moment gets the conflict
-    const { error } = await supabase.rpc('create_character_section', firstSectionArgs(characterId, section, envelope, wrappedKey));
+    const { error } = await againAfterDeadlock(() => supabase.rpc('create_character_section', firstSectionArgs(characterId, section, envelope, wrappedKey)));
     if (error) return characterWriteError(error, locale);
     return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, section) });
   }
 
-  const { data, error } = await supabase
-    .from('character_sections')
-    .update(envelopeToSectionColumns(envelope))
-    .eq('character_id', characterId)
-    .eq('section', section)
-    .eq('revision', envelope.revision - 1)
-    .select('revision');
+  const { data, error } = await againAfterDeadlock(() =>
+    supabase
+      .from('character_sections')
+      .update(envelopeToSectionColumns(envelope))
+      .eq('character_id', characterId)
+      .eq('section', section)
+      .eq('revision', envelope.revision - 1)
+      .select('revision'),
+  );
   if (error) return characterWriteError(error, locale);
   if (!data?.length) return errorResponse('revisionConflict', 409, locale);
   return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, section) });

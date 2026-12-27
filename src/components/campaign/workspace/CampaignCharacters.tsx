@@ -18,7 +18,6 @@ import UnlockNotice from '../../identity/UnlockNotice';
 import PortraitImage from '../../character/PortraitImage';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
-import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/identity';
 import '../../../i18n/parts/npcs';
@@ -149,7 +148,7 @@ function CharacterCard({
   const details = [card?.classLabel, card ? formatMessage(dictionary.characters.card.level, { level: card.level }) : null, row.reserve ? dictionary.characters.handover.reserveTag : row.mine ? dictionary.characters.review.you : ownerName].filter(Boolean).join(' · ');
   return (
     <li className="realm-character-card" data-mine={row.mine ? 'true' : undefined}>
-      <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-12 h-12 shrink-0" />
+      <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-12 h-12 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="flex min-w-0 items-center gap-2">
           <a href={row.href} className="realm-character-card__open truncate text-sm font-semibold text-heading" aria-label={`${name}: ${dictionary.characters.card.open}`}>
@@ -240,7 +239,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
     (rows ?? []).map((row) => ({ id: row.id, ownerId: row.ownerId, level: row.card?.level ?? null })),
   );
 
-  if (failed) return <p className="text-xs text-fg-muted">{t.locked}</p>;
+  if (failed && !rows) return <p className="text-xs text-fg-muted">{t.locked}</p>;
   // Parties add the filter and a line per card, the roster takes cards away: together, so nothing jumps
   if (!rows || !(parties.ready || parties.failed) || !rosterSettled) return <PendingCards props={props} />;
 

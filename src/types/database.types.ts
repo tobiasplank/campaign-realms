@@ -122,6 +122,14 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'map_view',
   /** The head of the figures on a map: which map, and the key of its row in `campaign_map_boards` (plan map figures, DM roles only) */
   'map_board',
+  /** What those who see a shop may read of a paper before buying it; the server removes it with every change of the paper (plan 07, stored only through `save_shop_paper`) */
+  'shop_paper',
+  /** A picture of a scene with the line below it and the DM's note (plan 07b, DM roles only) */
+  'scene_picture',
+  /** What lies on the table for everyone (plan 07b, one row, DM roles write) */
+  'stage',
+  /** The order pictures are to be shown in (plan 07b, one row, DM roles only) */
+  'stage_queue',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 
@@ -159,6 +167,8 @@ export type CampaignModules = {
   quests: boolean;
   /** Shops with merchants, prices, stock and haggling (phase H) */
   shops: boolean;
+  /** The table everyone looks at, and pictures of scenes (plan 07b) */
+  presentation: boolean;
 };
 
 

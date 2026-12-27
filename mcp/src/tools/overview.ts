@@ -78,9 +78,10 @@ function stockName(ref: string, snapshot: string | undefined, content: RulesCont
 
 export function shopText(shop: OpenShop, nodes: readonly WorldNode[], content: RulesContent, lang: Locale, details: boolean): string {
   const { payload } = shop;
+  const papers = payload.papers?.length ?? 0;
   const where = nodeTitle(nodes, payload.worldId);
   const merchant = nodeTitle(nodes, payload.merchant.worldId) ?? payload.merchant.name;
-  const head = `- ${shop.id} "${payload.name}"${where ? ` in ${where}` : ''}${merchant ? `, merchant ${merchant}` : ''}${payload.open ? '' : ' (closed)'}${shop.visibility === 'gm' ? ' [hidden from players]' : ''}: ${payload.stock.length} goods, prices ${payload.factor}%`;
+  const head = `- ${shop.id} "${payload.name}"${where ? ` in ${where}` : ''}${merchant ? `, merchant ${merchant}` : ''}${payload.open ? '' : ' (closed)'}${shop.visibility === 'gm' ? ' [hidden from players]' : ''}: ${payload.stock.length} goods${papers ? `, ${papers} documents for sale` : ''}, prices ${payload.factor}%`;
   if (!details) return head;
   const goods = payload.stock.map((line) => `  - ${stockName(line.ref, line.name, content, lang)}${line.quantity === null ? '' : ` x${line.quantity}`}`);
   return [head, payload.description ? `  ${payload.description}` : '', ...goods].filter(Boolean).join('\n');

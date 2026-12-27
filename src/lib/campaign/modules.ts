@@ -9,7 +9,7 @@ import type { IconName } from '../icons/registry.generated';
 export type CampaignModuleId = keyof CampaignModules;
 
 /** Fixed campaign areas the ribbon links to (not modules) */
-export type RibbonArea = 'overview' | 'players' | 'logs' | 'codex' | 'encounters' | 'journal' | 'world' | 'maps' | 'planning' | 'quests' | 'documents' | 'shops' | 'content' | 'settings';
+export type RibbonArea = 'overview' | 'players' | 'logs' | 'codex' | 'encounters' | 'journal' | 'world' | 'maps' | 'planning' | 'materials' | 'table' | 'pictures' | 'quests' | 'documents' | 'shops' | 'content' | 'settings';
 
 /**
  * Thematic icon of each area (own icons, src/lib/icons/custom.mjs): the
@@ -26,6 +26,9 @@ export const AREA_EMBLEMS: Record<RibbonArea, IconName> = {
   world: 'area-world',
   maps: 'area-maps',
   planning: 'area-planning',
+  materials: 'folder',
+  table: 'eye',
+  pictures: 'image',
   quests: 'area-quests',
   documents: 'area-documents',
   shops: 'area-shops',
@@ -43,6 +46,7 @@ export const DEFAULT_CAMPAIGN_MODULES: CampaignModules = {
   planning: true,
   quests: true,
   shops: true,
+  presentation: true,
 };
 
 export interface CampaignModuleDefinition {
@@ -71,6 +75,7 @@ export const CAMPAIGN_MODULES: CampaignModuleDefinition[] = (
     ['planning', 'list-checks', true],
     ['quests', 'scroll-text', true],
     ['shops', 'store', true],
+    ['presentation', 'eye', true],
   ] as const
 ).map(([id, icon, available]) => ({
   id,

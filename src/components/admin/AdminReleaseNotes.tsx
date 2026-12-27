@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
-import ImageCropEditor from '../base/ImageCropEditor';
+import { later } from '../base/Later';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
@@ -46,6 +46,8 @@ import { formatMessage } from '../../lib/ui/format';
 import { ServerMessageError } from '../../lib/ui/serverMessage';
 import { showFailure, showToast } from '../../lib/ui/toast';
 import { versionLabel } from '../../lib/versions/display';
+
+const ImageCropEditor = later(() => import('../base/ImageCropEditor'), { spinner: true });
 
 type Labels = ReturnType<typeof getTranslations>['versions']['notes'];
 
@@ -95,7 +97,7 @@ export default function AdminReleaseNotes({ lang }: { lang: Locale }) {
     void load();
   }, [load]);
 
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (failed && !data) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!data) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
   const store = (id: string, note: AdminNote | null) =>

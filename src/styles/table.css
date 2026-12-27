@@ -1,0 +1,190 @@
+/*
+ * "On the table" and "Pictures" (plan 20261221_plan_next_stage/07b): the
+ * stage with its picture on parchment, the queue beside it, the gallery and
+ * the full screen, which is always dark.
+ */
+.realm-parchment-picture {
+  width: 100%;
+  max-height: calc(100dvh - 21rem);
+  min-height: 8rem;
+}
+
+.realm-parchment-picture[data-fit='fill'] {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+
+.realm-table-stage {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  text-align: center;
+}
+
+.realm-table-stage canvas {
+  filter: drop-shadow(0 0.75rem 1.5rem rgb(0 0 0 / 0.45));
+}
+
+.realm-table-stage figcaption {
+  font-size: 1.375rem;
+  line-height: 1.3;
+  color: var(--color-heading);
+  overflow-wrap: anywhere;
+}
+
+.realm-table-desk {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.realm-table-desk__queue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+  order: 1;
+  min-width: 0;
+}
+
+.realm-table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* Two and two in a row; a second screen stands beside a computer */
+@media (max-width: 39.99rem) {
+  .realm-table-tools .realm-btn svg,
+  .realm-table-tv {
+    display: none;
+  }
+}
+
+.realm-table-row {
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+}
+
+.realm-table-row:hover {
+  background: var(--realm-bg-surface-hover);
+}
+
+.realm-table-row[data-shown] {
+  border-color: var(--realm-border-accent-strong);
+}
+
+.realm-table-row__show {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.5rem;
+  border-radius: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-table-row__show:focus-visible,
+.realm-table-thumb:focus-visible {
+  outline: 2px solid var(--realm-border-accent-strong);
+  outline-offset: -2px;
+}
+
+.realm-table-thumb {
+  display: block;
+  flex-shrink: 0;
+  width: 4.5rem;
+  height: 3.125rem;
+}
+
+button.realm-table-thumb {
+  border-radius: 0.25rem;
+  opacity: 0.75;
+  cursor: pointer;
+}
+
+button.realm-table-thumb:hover,
+button.realm-table-thumb[aria-pressed='true'] {
+  opacity: 1;
+}
+
+button.realm-table-thumb[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--realm-border-accent-strong);
+}
+
+.realm-table-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1.5rem 1.25rem;
+}
+
+.realm-table-gallery__picture {
+  aspect-ratio: 16 / 9;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.45));
+}
+
+/* Over everything, also as a page of its own on a television */
+.realm-table-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 1.5rem;
+  overflow: hidden;
+  border: 0;
+  background: var(--realm-screen-bg);
+  color: var(--realm-screen-text);
+  text-align: center;
+}
+
+.realm-table-screen .realm-parchment-picture {
+  max-height: calc(100dvh - 8rem);
+}
+
+.realm-table-screen .realm-table-stage figcaption {
+  font-size: clamp(1.375rem, 2.4vw, 2.5rem);
+  color: var(--realm-screen-text);
+}
+
+.realm-table-screen__close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 9999px;
+  color: var(--realm-screen-text);
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.realm-table-screen__close:hover,
+.realm-table-screen__close:focus-visible {
+  opacity: 1;
+}
+
+@media (min-width: 64rem) {
+  .realm-table-desk {
+    grid-template-columns: 17rem minmax(0, 1fr);
+  }
+
+  .realm-table-desk__queue {
+    order: 0;
+    padding-right: 1rem;
+    border-right: 1px solid var(--color-line-subtle);
+  }
+}
