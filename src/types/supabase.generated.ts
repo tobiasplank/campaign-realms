@@ -3717,6 +3717,7 @@ export type Database = {
       }
       convert_character_to_npc: {
         Args: {
+          p_absent?: Json
           p_character_id: string
           p_grants: Json
           p_key_version: number

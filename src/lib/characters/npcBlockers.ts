@@ -11,7 +11,8 @@ export const NPC_BLOCK_REASONS = ['fight_running', 'fight_paused', 'fight_result
 export type NpcBlockReason = (typeof NPC_BLOCK_REASONS)[number];
 
 export interface NpcBlocker {
-  reason: NpcBlockReason;
+  /** `fight_unsure`: only the browser says so, about a fight it can't read as a whole (`npcFights.ts`) */
+  reason: NpcBlockReason | 'fight_unsure';
   /** The encounter, or the other character of a trade */
   refId: string | null;
 }
@@ -19,6 +20,12 @@ export interface NpcBlocker {
 export const toNpcBlockReason = (value: unknown): NpcBlockReason | null => NPC_BLOCK_REASONS.find((reason) => reason === value) ?? null;
 
 export const isFightBlocker = (blocker: NpcBlocker): boolean => blocker.reason.startsWith('fight_');
+
+/** An open fight the character never joined, read up to event `seq` */
+export interface AbsentFight {
+  id: string;
+  seq: number;
+}
 
 interface Names {
   character: string;
@@ -43,7 +50,7 @@ export function npcBlockerTexts(blockers: readonly NpcBlocker[], names: Names, t
 }
 
 /** Something the DM ends themselves; the others name their own next step */
-const ENDS_BY_HAND: readonly NpcBlockReason[] = ['fight_running', 'fight_paused', 'trade'];
+const ENDS_BY_HAND: readonly NpcBlocker['reason'][] = ['fight_running', 'fight_paused', 'fight_unsure', 'trade'];
 
 /** The closing sentence: what to do before the character can become an NPC */
 export function resolveText(blockers: readonly NpcBlocker[], t: Pick<TranslationDictionary['characters']['toNpc'], 'finish' | 'settle'>): string {

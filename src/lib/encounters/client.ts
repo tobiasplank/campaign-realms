@@ -382,7 +382,7 @@ export function checkEvents(events: readonly OutgoingEvent[], present = 0): void
 }
 
 /** Player characters that join with these events */
-const joiningCharacters = (events: readonly OutgoingEvent[]): string[] => [
+export const joiningCharacters = (events: readonly Pick<EncounterEvent, 'event'>[]): string[] => [
   ...new Set(events.flatMap(({ event }) => (event.t === 'join' ? event.combatants.flatMap((item) => (item.characterId ? [item.characterId] : [])) : []))),
 ];
 
