@@ -104,14 +104,15 @@ export class WindowLimiter {
     private readonly windowMs: number,
   ) {}
 
-  allow(key: string, now = Date.now()): boolean {
+  /** `amount` is what this call adds: 1 when calls are counted, a length when sizes are */
+  allow(key: string, now = Date.now(), amount = 1): boolean {
     const current = this.windows.get(key);
     if (!current || now - current.start >= this.windowMs) {
-      this.windows.set(key, { start: now, count: 1 });
+      this.windows.set(key, { start: now, count: amount });
       if (this.windows.size > 5000) this.prune(now);
-      return true;
+      return amount <= this.limit;
     }
-    current.count++;
+    current.count += amount;
     return current.count <= this.limit;
   }
 

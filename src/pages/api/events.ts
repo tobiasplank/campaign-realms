@@ -6,12 +6,10 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { listen, realtimeAvailable } from '../../lib/realtime/hub';
-import { trackStream } from '../../lib/realtime/openStreams';
+import { openEventStream } from '../../lib/realtime/eventStream';
 import { isUuid } from '../../lib/validate';
 import { ownBuild } from '../../lib/realtime/signal';
 import { serverVersions } from '../../lib/versions/current';
-
-const HEARTBEAT_MS = 25_000;
 
 /**
  * Server-sent events with change signals (phase F3).
@@ -48,52 +46,18 @@ export const GET: APIRoute = async (context) => {
   };
   if (campaignParam && !(await canRead(campaignParam))) return new Response(null, { status: 403 });
 
-  const encoder = new TextEncoder();
-  let closed = false;
-  let stopUser: (() => void) | null = null;
-  let stopCampaign: (() => void) | null = null;
-  let forget: (() => void) | null = null;
-  let heartbeat: ReturnType<typeof setInterval> | null = null;
-
-  const teardown = () => {
-    closed = true;
-    stopUser?.();
-    stopCampaign?.();
-    forget?.();
-    stopUser = stopCampaign = forget = null;
-    if (heartbeat) clearInterval(heartbeat);
-  };
-
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const write = (chunk: string) => {
-        if (closed) return;
-        try {
-          controller.enqueue(encoder.encode(chunk));
-        } catch {
-          teardown();
-        }
-      };
-      const send = (event: string, data: unknown) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-
-      const end = () => {
-        teardown();
-        try {
-          controller.close();
-        } catch {
-          // Already closed.
-        }
-      };
-      context.request.signal.addEventListener('abort', end);
-      forget = trackStream(user.id, end);
-
-      // Tell the client how long to wait before reconnecting.
-      write('retry: 5000\n\n');
+  const response = openEventStream({
+    userId: user.id,
+    kind: 'signals',
+    signal: context.request.signal,
+    retryMs: 5000,
+    start: ({ send }) => {
       // An event of its own: pages from before it read `build` strictly
       send('client', serverVersions());
       send('build', { id: ownBuild() });
 
-      stopUser = listen(`user:${user.id}`, (signal) => {
+      let stopCampaign: (() => void) | null = null;
+      const stopUser = listen(`user:${user.id}`, (signal) => {
         send('change', signal);
         // Leaving or being removed from the watched campaign ends its stream.
         if (campaignParam && stopCampaign && signal.table === 'campaign_members' && signal.op === 'DELETE' && signal.campaign === campaignParam) {
@@ -106,20 +70,13 @@ export const GET: APIRoute = async (context) => {
         }
       });
       if (campaignParam) stopCampaign = listen(`campaign:${campaignParam}`, (signal) => send('change', signal));
-
-      heartbeat = setInterval(() => write(': keep-alive\n\n'), HEARTBEAT_MS);
-    },
-    cancel() {
-      teardown();
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
+      return () => {
+        stopUser();
+        stopCampaign?.();
+        stopCampaign = null;
+      };
     },
   });
+  // The page asks again later (client.ts)
+  return response ?? new Response(null, { status: 429 });
 };
