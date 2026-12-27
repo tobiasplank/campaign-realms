@@ -117,7 +117,7 @@ jobs:
         run: |
           umask 077
           printf '%s\n' "$REALMS_ENV" > /tmp/realms.env
-          incus file push /tmp/realms.env production:realms/var/www/realms/shared/.env --mode=0640
+          incus file push /tmp/realms.env production:realms/var/www/realms/shared/.env --uid 0 --gid 0 --mode=0640
           rm -f /tmp/realms.env
           # Readable by the service user only (group "realms"), not by Caddy
           incus exec production:realms -- chown root:realms /var/www/realms/shared/.env
@@ -128,12 +128,15 @@ jobs:
         run: |
           local_sums="$(cd supabase/templates && sha256sum *.html | sort)"
           remote_sums="$(incus exec production:realms-db -- sh -c 'cd /opt/realms-db/templates && sha256sum *.html 2>/dev/null | sort' || true)"
+          # Also those that did not change, and before the push: a failure here
+          # must not leave new files behind that the next run takes for done
+          incus exec production:realms-db -- find /opt/realms-db/templates -maxdepth 1 -type f -name '*.html' -exec chown root:root {} +
           if [ "$local_sums" = "$remote_sums" ]; then
             echo "email templates unchanged"
             exit 0
           fi
           for file in supabase/templates/*.html; do
-            incus file push "$file" "production:realms-db/opt/realms-db/templates/$(basename "$file")" --mode=0644
+            incus file push "$file" "production:realms-db/opt/realms-db/templates/$(basename "$file")" --uid 0 --gid 0 --mode=0644
           done
           incus exec production:realms-db -- docker compose -f /opt/realms-db/compose.yml restart auth
           echo "email templates updated, auth restarted"
@@ -143,6 +146,26 @@ jobs:
       - name: Look for running sessions
         if: ${{ !inputs.during_sessions }}
         run: scripts/session-guard.sh production bundle/RELEASE
+
+      # Before the migrations, so that a failure here leaves the running version
+      # and its database as they are. Unpacked beside the releases: only what
+      # really goes live is one of them (scripts/rollback.sh reads them all).
+      # Everything belongs to root, the service only reads, in the releases
+      # already there too: readable first, then the owner, so the running one
+      # never loses a file. Both take links as links, not the .env they lead to.
+      - name: Put the release on the server
+        run: |
+          incus exec production:realms -- rm -rf /var/www/realms/incoming
+          incus exec production:realms -- mkdir -p /var/www/realms/incoming /var/www/realms/releases
+          incus file push release.tar.gz production:realms/root/release.tar.gz --uid 0 --gid 0 --mode=0600
+          incus exec production:realms -- sh -c "
+            set -e
+            tar -xzf /root/release.tar.gz --no-same-owner -C /var/www/realms/incoming
+            rm -f /root/release.tar.gz
+            ln -snf /var/www/realms/shared/.env /var/www/realms/incoming/.env
+            chmod -R go=rX /var/www/realms/incoming /var/www/realms/releases
+            chown -Rh root:root /var/www/realms/incoming /var/www/realms/releases
+          "
 
       # Before the new release goes live; runs via incus exec, so no database
       # port or password in CI.
@@ -155,13 +178,8 @@ jobs:
           RELEASE_DIR="/var/www/realms/releases/$RELEASE_ID"
 
           echo "creating release $RELEASE_DIR"
-          incus exec production:realms -- mkdir -p "$RELEASE_DIR"
-          incus file push release.tar.gz "production:realms/tmp/release-$RELEASE_ID.tar.gz"
-
           incus exec production:realms -- sh -c "
-            tar -xzf /tmp/release-$RELEASE_ID.tar.gz -C '$RELEASE_DIR' && \
-            rm -f /tmp/release-$RELEASE_ID.tar.gz && \
-            ln -snf /var/www/realms/shared/.env '$RELEASE_DIR/.env' && \
+            mv -T /var/www/realms/incoming '$RELEASE_DIR' && \
             ln -sfn '$RELEASE_DIR' /var/www/realms/current_tmp && \
             mv -Tf /var/www/realms/current_tmp /var/www/realms/current
           "
