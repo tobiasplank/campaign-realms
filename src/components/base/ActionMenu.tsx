@@ -1,10 +1,13 @@
 /**
  * ActionMenu: the three-dot menu of a row or card (React islands).
  * A button opens a list of actions; Escape, a click outside or choosing an
- * action closes it. Arrow keys move between the actions.
+ * action closes it. Arrow keys move between the actions. The list is a popover,
+ * so it lies above everything on the page and no card or dialog cuts it off;
+ * where it goes says `menuPlace` (src/lib/ui/menuPlace.ts).
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { isHeldEnter } from '../../lib/ui/heldKey';
+import { menuPlace } from '../../lib/ui/menuPlace';
 import Icon, { type IconName } from './Icon';
 
 export interface ActionMenuItem {
@@ -44,26 +47,43 @@ interface ActionMenuProps {
   /** Small title above the entries */
   heading?: string;
   disabled?: boolean;
+  /** Unfolds in the flow of the page instead of above it (papers draw their own place for it) */
+  inline?: boolean;
 }
 
-export default function ActionMenu({ label, items, align = 'right', busy = false, trigger, heading, disabled = false }: ActionMenuProps) {
+export default function ActionMenu({ label, items, align = 'right', busy = false, trigger, heading, disabled = false, inline = false }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
-  // The side the menu opens to; flips when the preferred side leaves the content area
-  const [side, setSide] = useState(align);
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const menuId = useId();
 
   useLayoutEffect(() => {
-    if (!open || !root.current || !list.current) return;
-    const trigger = root.current.getBoundingClientRect();
-    const width = list.current.offsetWidth;
-    // The page's content area: fixed sidebars and ribbons lie outside it
-    const area = (root.current.closest('main') ?? document.documentElement).getBoundingClientRect();
-    const fitsRight = trigger.right - width >= area.left;
-    const fitsLeft = trigger.left + width <= area.right;
-    setSide(align === 'right' ? (fitsRight || !fitsLeft ? 'right' : 'left') : fitsLeft || !fitsRight ? 'left' : 'right');
-  }, [open, align]);
+    const menu = list.current;
+    if (!open || inline || !root.current || !menu) return;
+    const button = root.current;
+    const place = () => {
+      const trigger = button.getBoundingClientRect();
+      // Scrolled away with its row: the menu would point at nothing
+      if (trigger.bottom < 0 || trigger.top > window.innerHeight) return setOpen(false);
+      menu.style.maxHeight = '';
+      const { left, top, maxHeight } = menuPlace(trigger, { width: menu.offsetWidth, height: menu.offsetHeight }, { width: document.documentElement.clientWidth, height: window.innerHeight }, align);
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
+      menu.style.maxHeight = `${maxHeight}px`;
+    };
+    const onScroll = (event: Event) => {
+      if (event.target !== menu) place();
+    };
+    // Browsers without popovers show it in its place, above what lies next to it (z-index)
+    menu.showPopover?.();
+    place();
+    window.addEventListener('resize', place);
+    document.addEventListener('scroll', onScroll, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      document.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open, align, inline]);
 
   useEffect(() => {
     if (!open) return;
@@ -71,11 +91,11 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', close);
-    list.current?.scrollIntoView({ block: 'nearest' });
+    if (inline) list.current?.scrollIntoView({ block: 'nearest' });
     // Focus the first action so keyboard users can move on directly
-    list.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')?.focus();
+    list.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')?.focus({ preventScroll: !inline });
     return () => document.removeEventListener('mousedown', close);
-  }, [open]);
+  }, [open, inline]);
 
   const move = (step: number) => {
     const entries = [...(list.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? [])];
@@ -131,7 +151,7 @@ export default function ActionMenu({ label, items, align = 'right', busy = false
         <Icon name={busy ? 'loader' : (trigger?.icon ?? 'more')} className={busy ? 'animate-spin' : undefined} />
       </button>
       {open && (
-        <div ref={list} id={menuId} role="menu" aria-label={label} className={`realm-action-menu ${heading ? 'realm-action-menu--wide' : ''} ${side === 'right' ? 'right-0' : 'left-0'}`}>
+        <div ref={list} id={menuId} role="menu" aria-label={label} popover={inline ? undefined : 'manual'} className={`realm-action-menu ${heading ? 'realm-action-menu--wide' : ''}`}>
           {heading && <p className="px-3 pb-1 pt-1.5 text-2xs font-semibold text-fg-muted">{heading}</p>}
           {items.map((item) => (
             <Fragment key={item.id}>

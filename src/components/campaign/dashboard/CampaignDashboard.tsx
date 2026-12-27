@@ -159,6 +159,19 @@ function Zone({ icon, title, drawing, count, action, children }: { icon: IconNam
   );
 }
 
+/** Text of a news row with its category and time: beside it, on phones below it, so the text keeps the row's width */
+function NewsText({ meta, time, children }: { meta: string; time?: ReactNode; children: ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-3">
+      <span className="min-w-0 text-sm text-fg sm:flex-1">{children}</span>
+      <span className="flex shrink-0 flex-wrap gap-x-3 text-2xs text-fg-muted">
+        <span>{meta}</span>
+        {time}
+      </span>
+    </span>
+  );
+}
+
 type ZoneName = 'attention' | 'readiness' | 'since';
 const zoneArea = (campaignPublicId: string, zone: ZoneName) => `campaign:${campaignPublicId}:${zone}`;
 
@@ -919,7 +932,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
             icon="clock"
             title={since ? t.since.heading : t.since.headingFirst}
             action={
-              <div className="flex flex-wrap gap-2">
+              <div className="-ml-4 flex flex-wrap gap-x-2 sm:ml-0">
                 <Button size="sm" variant="ghost" icon="check-check" busy={busy === 'read-all'} disabled={busy !== null} onClick={markAllRead}>
                   {t.since.markAllRead}
                 </Button>
@@ -950,11 +963,10 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                   <Icon name="check" className="realm-dashboard-item__check" />
                 </button>
                 <a href={wikiNews.length === 1 ? `${codexHref}?entry=${wikiNews[0].code}` : `${codexHref}?new=1`} className="realm-dashboard-row min-w-0 flex-1">
-                  <span className="min-w-0 flex-1 text-sm text-fg">
+                  <NewsText meta={t.since.wikiCategory}>
                     {wikiNews.length === 1 ? t.since.wikiOne : formatMessage(t.since.wikiMany, { count: wikiNews.length })}
                     <span className="block truncate text-xs text-fg-muted">{wikiNewsTitles}</span>
-                  </span>
-                  <span className="shrink-0 text-2xs text-fg-muted">{t.since.wikiCategory}</span>
+                  </NewsText>
                   <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
                 </a>
               </div>
@@ -970,11 +982,16 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                         <Icon name="check" className="realm-dashboard-item__check" />
                       </button>
                       <a href={logGroupTarget(group, target)} className="realm-dashboard-row min-w-0 flex-1" onClick={() => markGroupRead(group)}>
-                        <span className="min-w-0 flex-1 text-sm text-fg">{groupText(group)}</span>
-                        <span className="shrink-0 text-2xs text-fg-muted">{logT.categories[group.category]}</span>
-                        <time className="shrink-0 text-2xs text-fg-faint" dateTime={group.latest}>
-                          {when(group.latest)}
-                        </time>
+                        <NewsText
+                          meta={logT.categories[group.category]}
+                          time={
+                            <time className="text-fg-faint" dateTime={group.latest}>
+                              {when(group.latest)}
+                            </time>
+                          }
+                        >
+                          {groupText(group)}
+                        </NewsText>
                         <Icon name="chevron-right" className="shrink-0 text-fg-faint" />
                       </a>
                     </li>

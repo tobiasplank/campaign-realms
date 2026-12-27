@@ -224,9 +224,14 @@ svg.realm-crown * {
   border-bottom: 0;
   border-right: 1px solid var(--realm-navbar-border);
   user-select: none;
-  transition: width 250ms;
   /* More entries than a low window holds */
   overflow: hidden auto;
+}
+
+/* Only after the member has used them: a page that loads shows both as they were left */
+.realm-ribbon[data-moves],
+.realm-sidebar[data-moves] {
+  transition: width 250ms;
 }
 
 .realm-ribbon__item {
@@ -298,7 +303,7 @@ svg.realm-crown * {
   color: var(--realm-text-primary);
 }
 
-.realm-ribbon__head svg {
+.realm-ribbon[data-moves] svg {
   transition: transform 150ms;
 }
 
@@ -478,12 +483,6 @@ svg.realm-crown * {
   opacity: 1;
 }
 
-/* An open menu lies above the menus of the rows below */
-.realm-row-link:has([aria-expanded="true"]),
-.realm-character-card:has([aria-expanded="true"]) {
-  z-index: 20;
-}
-
 @media (hover: none) {
   .realm-row-link__menu,
   .realm-character-card__menu {
@@ -589,10 +588,6 @@ svg.realm-crown * {
   color: var(--realm-text-muted);
 }
 
-.realm-ribbon__toggle-icon {
-  transition: transform 200ms;
-}
-
 .realm-ribbon[data-collapsed="true"] .realm-ribbon__toggle-icon {
   transform: rotate(180deg);
 }
@@ -681,7 +676,6 @@ svg.realm-crown * {
   border-bottom: 0;
   border-left: 1px solid var(--realm-navbar-border);
   user-select: none;
-  transition: width 300ms;
 }
 
 .realm-sidebar[data-collapsed="true"] {
