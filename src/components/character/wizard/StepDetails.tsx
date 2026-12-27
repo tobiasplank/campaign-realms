@@ -96,9 +96,9 @@ export function PortraitTools({ data, update, upload, dictionary, t }: { data: C
   );
 }
 
-export function StepDetails({ data, update, dictionary, t: tw }: StepProps) {
+export function StepDetails({ data, update, dictionary, t: tw, pictures }: StepProps) {
   const t = tw.detailsStep;
-  const upload = usePortraitUpload(data, update, t);
+  const upload = usePortraitUpload(data, update, t, pictures);
 
   const profile: CharacterProfile = data.profile ?? {};
   const setProfile = (patch: Partial<CharacterProfile>) => update({ profile: { ...profile, ...patch } });

@@ -4,7 +4,7 @@
  * connections and the text with secret passages (phase P4). Everything is
  * encrypted in the browser before it is stored.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ComboboxField, { type ComboboxOption } from '../base/ComboboxField';
@@ -119,6 +119,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
   const setRelation = (index: number, patch: Partial<{ kind: WikiRelationKind; label: string; audience: string | undefined }>) =>
     updateLinks({ relations: relations.map((relation, at) => (at === index ? { ...relation, ...patch } : relation)) });
 
+  const tried = useRef(false);
   const save = async () => {
     if (!draft.title.trim()) {
       setError(e.titleMissing);
@@ -129,6 +130,7 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
     try {
       const payload = cleanWikiPayload({ ...draft, aliases: aliases.split('\n'), audience: visibility === 'selected' ? audience : undefined }, id);
       const recipients = await fetchWikiRecipients(campaignId, identity);
+      tried.current = true;
       await saveWikiEntry({ campaignId, payload, visibility, previous: current, id, reserved }, recipients, keys, identity);
       if (editors !== audienceKey(initialEditors)) {
         await saveWikiEditors(campaignId, id, parseAudience(editors)).catch((err: unknown) => {
@@ -162,11 +164,13 @@ export default function CodexEditor({ t, dictionary, lang, graph, campaignId, ke
     }
   };
 
+  const leave = () => navigate(current ? { page: 'entry', code: current.code } : { page: 'home', view: 'list' });
   const cancel = () => {
-    // Images uploaded in this session and not saved are removed again
+    // Images uploaded in this session and not saved are removed again; after a save that failed, parts of the entry may be stored and name them
+    if (tried.current) return leave();
     const stored = new Set((current?.payload.gallery ?? []).flatMap((slot) => (slot.kind === 'image' ? [slot.image.path] : [])));
     for (const slot of draft.gallery ?? []) if (slot.kind === 'image' && !stored.has(slot.image.path)) void deleteWikiImage(slot.image.path);
-    navigate(current ? { page: 'entry', code: current.code } : { page: 'home', view: 'list' });
+    leave();
   };
 
   return (

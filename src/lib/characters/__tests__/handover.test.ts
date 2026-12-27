@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { generateRawAesKey } from '../../crypto/aes';
-import { sealSection, type CharacterSectionName, type SectionEnvelope } from '../../crypto/characterSections';
+import { openSection, sealSection, type CharacterSectionName, type SectionEnvelope } from '../../crypto/characterSections';
 import { deriveDmKeypair, generateCampaignKey } from '../../crypto/campaignKeys';
 import { generateHybridKeypair, serializePrivateKeys, serializePublicKeys } from '../../crypto/hybridKem';
 import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
-import { wrapKeyForOwner } from '../../crypto/keyWrap';
+import { encryptPortrait, unwrapKeyForOwner, wrapKeyForOwner } from '../../crypto/keyWrap';
+import { bytesToBase64 } from '../../crypto/encoding';
 import type { Identity } from '../../crypto/identity';
 import type { CampaignKeys } from '../../campaign/keys';
 import { fighterBuild } from '../../rules/srd521/__tests__/fixtures';
@@ -123,5 +124,70 @@ describe('character handover', () => {
     };
     await expect(finishHandover(received, player, keys)).rejects.toThrow('damaged');
     expect(bodies.has(`/api/characters/${CHARACTER}/handover-finish`)).toBe(false);
+  });
+
+  describe('with a portrait of the former owner', () => {
+    const fileKey = generateRawAesKey();
+    const card = { version: 1, name: 'Ash', portrait: { path: '0193a1b2-0000-7000-8000-0000000000aa/old.bin', key: bytesToBase64(fileKey), crop: { x: 0, y: 0, width: 0.5, height: 0.5 } }, art: 'species-human', classLabel: 'Fighter', speciesLabel: 'Human', level: 3 };
+
+    async function received(): Promise<CharacterRecord> {
+      const key = generateRawAesKey();
+      const envelope = await sealSection(key, { characterId: CHARACTER, section: 'card', keyVersion: 1, revision: 1 }, card, dm.signingKeys);
+      return {
+        ...(await dmRecord()),
+        rekeyRequired: true,
+        handoverFrom: { id: dm.userId, name: 'DM', signingKeys: { ed25519PublicKey: dm.publicKeys.ed25519PublicKey, mldsaPublicKey: dm.publicKeys.mldsaPublicKey } },
+        sections: { card: { envelope, wrappedKey: await wrapKeyForOwner(key, ownerContext(CHARACTER, 'card', 1, player), player.publicKeys) } },
+        shares: [],
+      };
+    }
+
+    /** The stored file answers with `file`, an upload with `upload`; resolves with the card that was sent, or null */
+    async function finish(file: () => Response, upload = () => Response.json({ success: true, path: '0193a1b2-0000-7000-8000-0000000000bb/new.bin' })) {
+      let sent: { sections: { envelope: SectionEnvelope }[]; grants: { recipientKind: string; wrappedKey: string }[] } | null = null;
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+        if (url.endsWith('0193a1b2-0000-7000-8000-0000000000aa/old.bin')) return file();
+        if (url.endsWith('/upload')) return upload();
+        sent = JSON.parse(String(init.body));
+        return Response.json({ success: true });
+      });
+      const error = await finishHandover(await received(), player, await campaignKeys()).then(() => null, (err: unknown) => err);
+      const body = sent as { sections: { envelope: SectionEnvelope }[]; grants: { recipientKind: string; wrappedKey: string }[] } | null;
+      if (!body) return { error, card: null };
+      const key = await unwrapKeyForOwner(body.grants.find((grant) => grant.recipientKind === 'owner')!.wrappedKey, ownerContext(CHARACTER, 'card', 2, player), player.privateKeys);
+      return { error, card: (await openSection(key, { characterId: CHARACTER, section: 'card', keyVersion: 2, revision: 2 }, body.sections[0].envelope, player.publicKeys)).value as typeof card };
+    }
+    let stored = new Uint8Array();
+    beforeAll(async () => {
+      stored = new Uint8Array(await encryptPortrait(new Uint8Array([1, 2, 3]), fileKey));
+    });
+    const file = () => new Response(stored.slice().buffer);
+
+    it('names a copy of the own file, with the chosen part', async () => {
+      const { card: sent } = await finish(file);
+      expect(sent?.portrait).toMatchObject({ path: '0193a1b2-0000-7000-8000-0000000000bb/new.bin', crop: card.portrait.crop });
+      expect(sent?.portrait.key).not.toBe(card.portrait.key);
+    });
+
+    it('names none where no copy is possible, never the file of someone else', async () => {
+      for (const { error, card: sent } of [
+        await finish(() => new Response(null, { status: 404 })),
+        await finish(() => new Response(new Uint8Array([9, 9, 9]))),
+        await finish(file, () => Response.json({ success: false, error: 'full' }, { status: 413 })),
+      ]) {
+        expect(error).toBeNull();
+        expect(sent).toMatchObject({ name: 'Ash', portrait: null, art: 'species-human' });
+      }
+    });
+
+    it('stops where the copy may work later, so the handover is finished then', async () => {
+      const lost = () => {
+        throw new TypeError('Failed to fetch');
+      };
+      for (const { error, card: sent } of [await finish(() => new Response(null, { status: 500 })), await finish(lost), await finish(file, () => Response.json({ success: false, error: 'slow down' }, { status: 429 }))]) {
+        expect(error).toBeInstanceOf(Error);
+        expect(sent).toBeNull();
+      }
+    });
   });
 });
