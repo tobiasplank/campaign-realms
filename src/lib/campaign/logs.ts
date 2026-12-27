@@ -460,9 +460,16 @@ export async function setLogNotifyLevel(campaignId: string, level: LogNotifyLeve
   await call(`/api/campaigns/${campaignId}/logs/notify`, { method: 'PUT', body: JSON.stringify({ level }) }, looseObject({}));
 }
 
-/** The content that entries of a category name, as one text that only changes when they do */
+/** Ids as one text that only changes when they do */
+const idText = (ids: readonly (string | null)[]): string => [...new Set(ids.filter((id) => id !== null))].sort().join(' ');
+
+/** The content that entries of a category name */
 export const contentIdsOf = (entries: readonly Pick<LogEntry, 'category' | 'contentId'>[], category: LogEntry['category']): string =>
-  [...new Set(entries.flatMap((entry) => (entry.category === category && entry.contentId ? [entry.contentId] : [])))].sort().join(' ');
+  idText(entries.map((entry) => (entry.category === category ? entry.contentId : null)));
+
+/** The characters in entries that are none of the `known` ones, such as NPCs */
+export const unnamedCharacterIds = (entries: readonly Pick<LogEntry, 'characterId'>[], known: ReadonlyMap<string, unknown>): string =>
+  idText(entries.map(({ characterId }) => (characterId !== null && known.has(characterId) ? null : characterId)));
 
 /** Names an entry's sentence needs; missing maps read as unknown */
 export interface LogNames {
