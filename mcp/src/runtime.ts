@@ -89,7 +89,7 @@ const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
  * character draft and its sections, and what DM roles write for a character
  * (`character_update`): a proposal its player confirms, an inventory entry,
  * a change of the play state, the XP ledger with its notice, taking back a
- * proposal of its own nobody answered, and sessions played in the past. Everything else stays an action of the
+ * proposal of its own nobody answered, goods of a shop, and sessions played in the past. Everything else stays an action of the
  * member in the app: releasing quests and setting their status, approvals,
  * confirming loot, trades and shop decisions, keys, invites, members,
  * sessions and encounters, settings, consent, deleting anything, account and
@@ -102,7 +102,7 @@ const CONTENT_PUT = new RegExp(`^/api/campaigns/${ID}/content/${ID}$`);
  * Kinds of campaign content the assistant stores (the `kind` of a content
  * PUT is plaintext): world register, journal, planning, quests (with their
  * DM part, the outsiders' veil and secret passages that `saveQuest` writes
- * along), codex, calendar, prepared encounters and the XP ledger. Shops, item conditions,
+ * along), codex, calendar, prepared encounters, shops with their DM part and the XP ledger. Item conditions,
  * rules content and its manifest, parties and everything else stay in the
  * app, even where the member's rights would allow them.
  */
@@ -112,6 +112,7 @@ const PROPOSALS = new RegExp(`^/api/campaigns/${ID}/proposals$`);
 const PLAY_REQUESTS = new RegExp(`^/api/characters/${ID}/play-requests$`);
 const INVENTORY = new RegExp(`^/api/campaigns/${ID}/inventory$`);
 const NOTIFY = new RegExp(`^/api/campaigns/${ID}/advancement-notify$`);
+const SHOP_ROWS = new RegExp(`^/api/campaigns/${ID}/shop-rows$`);
 const SESSIONS = new RegExp(`^/api/campaigns/${ID}/sessions$`);
 
 export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
@@ -128,6 +129,7 @@ export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
   { method: 'POST', path: INVENTORY },
   { method: 'POST', path: NOTIFY },
   { method: 'POST', path: SESSIONS },
+  { method: 'POST', path: SHOP_ROWS },
 ];
 
 /** A JSON object body; anything unreadable counts as none */
@@ -170,6 +172,11 @@ export function mayRequest(method: string, url: URL, body?: unknown): boolean {
     }
     // Sessions of the past only; starting, planning and ending one stay in the app
     if (SESSIONS.test(url.pathname)) return bodyObject(body)?.action === 'backfill';
+    // The two rows of a shop (goods, default stock); an order, an entry or papers that change hands would come beside them
+    if (SHOP_ROWS.test(url.pathname)) {
+      const value = bodyObject(body);
+      return value !== null && hasOnly(value, ['rows']) && Array.isArray(value.rows) && value.rows.length > 0 && value.rows.every((row: unknown) => isObject(row) && (row.kind === 'shop' || row.kind === 'shop_secret'));
+    }
     if (NOTIFY.test(url.pathname)) return bodyObject(body)?.kind === 'xp_awarded';
   }
   return true;
