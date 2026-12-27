@@ -5,7 +5,7 @@
     "encryption": "patch",
     "world": "none"
   },
-  "summary": "Keep the place and the merchant of a shop and the place of a notice board from players while only Dungeon Masters may know of them",
+  "summary": "Store links of shops and notice boards to hidden places and persons with the notes for Dungeon Masters",
   "minClient": true,
   "reason": "The world register only shares its rule for hidden links with the shops and notice boards",
   "rollback": false,
