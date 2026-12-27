@@ -344,6 +344,9 @@ declare
   v_sections jsonb;
   v_grants jsonb;
   v_convert text;
+  v_old uuid;
+  v_absent text;
+  v_before text;
 begin
   insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
   values (pg_temp.uid('dm'), 'Conversion test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=')
@@ -383,6 +386,24 @@ begin
   update public.campaign_encounter_bookings set booked_seq = 5 where encounter_id = v_fight;
   perform pg_temp.expect('the result is taken over', pg_temp.try_as('dm', format('select * from public.npc_conversion_blockers(%L)', v_char)), 'nothing');
 
+  -- A fight from before the bookings: the browser says who never joined, the database checks what it can
+  insert into public.campaign_encounters (campaign_id, status, started_by, tracks_bookings, last_seq, paused_at) values (v_camp, 'paused', pg_temp.uid('dm'), false, 7, now()) returning id into v_old;
+  v_absent := replace(v_convert, ')', format(', %L::jsonb)', jsonb_build_array(jsonb_build_object('id', v_old, 'seq', 7))));
+  perform pg_temp.expect('an old fight holds back everyone', pg_temp.try_as('dm', v_convert), '40001 conversion_blocked');
+  perform pg_temp.expect('the list counts only for who may convert', pg_temp.try_as('player', v_absent), '42501');
+  perform pg_temp.expect('the fight went on since', pg_temp.try_as('dm', replace(v_absent, '"seq": 7', '"seq": 6')), '40001 conversion_blocked');
+  perform pg_temp.expect('another fight', pg_temp.try_as('dm', replace(v_absent, v_old::text, v_fight::text)), '40001 conversion_blocked');
+  perform pg_temp.expect('no list', pg_temp.try_as('dm', replace(v_convert, ')', ', ''{}''::jsonb)')), '22023');
+  insert into public.campaign_encounter_bookings (encounter_id, character_id, campaign_id) values (v_old, v_char, v_camp);
+  perform pg_temp.expect('registered there later', pg_temp.try_as('dm', v_absent), '40001 conversion_blocked');
+  delete from public.campaign_encounter_bookings where encounter_id = v_old;
+  update public.campaign_encounters set tracks_bookings = true where id = v_old;
+  insert into public.campaign_encounter_bookings (encounter_id, character_id, campaign_id) values (v_old, v_char, v_camp);
+  perform pg_temp.expect('a fight with bookings goes by them alone', pg_temp.try_as('dm', v_absent), '40001 conversion_blocked');
+  delete from public.campaign_encounter_bookings where encounter_id = v_old;
+  update public.campaign_encounters set tracks_bookings = false where id = v_old;
+  select e::text into v_before from public.campaign_encounters e where e.id = v_old;
+
   -- The conversion keeps the party and an appointed leadership, and ends the rest
   insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
   select v_party, v_camp, pg_temp.uid('dm'), 'party', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01';
@@ -393,7 +414,8 @@ begin
   set local session_replication_role = replica;
   update public.character_sections set updated_at = now() - interval '1 minute' where character_id = v_char;
   set local session_replication_role = origin;
-  perform pg_temp.expect('the conversion', pg_temp.try_as('dm', v_convert), 'ok');
+  perform pg_temp.expect('the conversion', pg_temp.try_as('dm', v_absent), 'ok');
+  perform pg_temp.expect('the old fight stays as it was', (select e::text from public.campaign_encounters e where e.id = v_old), v_before);
   perform pg_temp.expect('an NPC with class levels, hidden', (select c.kind || ' ' || n.combat || ' ' || n.revealed from public.characters c join public.campaign_npcs n on n.character_id = c.id where c.id = v_char), 'npc build false');
   perform pg_temp.expect('keys only for the DM key', (select string_agg(distinct g.recipient_kind || g.key_version, ',') || count(*) from public.character_key_grants g where g.character_id = v_char), 'campaign_gm24');
   perform pg_temp.expect('sealed by the DM', (select count(*)::text from public.character_sections s where s.character_id = v_char and s.signed_by = pg_temp.uid('dm') and s.key_version = 2), '4');
@@ -1462,6 +1484,50 @@ begin
   perform pg_temp.expect('nothing of the campaign is left', pg_temp.map_rows(v_far) || ' ' || (select count(*) from public.campaign_map_usage u where u.campaign_id = v_far) || ' ' || (select count(*) from private.map_action_counts n where n.campaign_id = v_far), '0 0 0 0 0');
   delete from public.campaigns where id = v_camp;
   raise notice 'Drawn maps stay with DM roles.';
+end
+$test$;
+
+-- The first revision of a section comes with its key; grants of an NPC are replaced as a whole (20261226150000)
+do $test$
+declare
+  v_camp uuid;
+  v_char uuid;
+  v_npc uuid;
+  v_save text := 'select public.create_character_section(%L, %L, 1, decode(repeat(''00'', 12), ''hex''), decode(repeat(''00'', 1024), ''hex''), ''\x01'', decode(repeat(''22'', 1181), ''hex''), %L)';
+  v_grants text;
+begin
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  values (pg_temp.uid('dm'), 'First save test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=')
+  returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('dm'), 'dm'), (v_camp, pg_temp.uid('player'), 'player') on conflict do nothing;
+  insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player'), v_camp) returning id into v_char;
+  insert into public.characters (owner_id, campaign_id, kind) values (pg_temp.uid('dm'), v_camp, 'npc') returning id into v_npc;
+  insert into public.campaign_npcs (character_id, campaign_id) values (v_npc, v_camp);
+
+  perform pg_temp.expect('a DM stores a player''s section', pg_temp.try_as('dm', format(v_save, v_char, 'sheet', null)), '42501');
+  perform pg_temp.expect('a stranger does', pg_temp.try_as('stranger', format(v_save, v_char, 'sheet', null)), '42501');
+  perform pg_temp.expect('a player stores a section of an NPC', pg_temp.try_as('player', format(v_save, v_npc, 'sheet', 1)), '42501');
+  perform pg_temp.expect('a player character for the DM key alone', pg_temp.try_as('player', format(v_save, v_char, 'sheet', 1)), '23514');
+  perform pg_temp.expect('an NPC for its creator alone', pg_temp.try_as('dm', format(v_save, v_npc, 'sheet', null)), '23514');
+  -- A key without a section, as an interrupted first save of older releases leaves it
+  insert into public.character_key_grants (character_id, owner_id, section, key_version, recipient_kind, recipient_id, wrapped_key)
+  values (v_char, pg_temp.uid('player'), 'sheet', 1, 'owner', pg_temp.uid('player'), decode(repeat('11', 1181), 'hex'));
+  perform pg_temp.expect('the owner', pg_temp.try_as('player', format(v_save, v_char, 'sheet', null)), 'ok');
+  perform pg_temp.expect('one key, the new one', (select string_agg(g.recipient_kind || encode(substring(g.wrapped_key from 1 for 1), 'hex'), ',') from public.character_key_grants g where g.character_id = v_char), 'owner22');
+  perform pg_temp.expect('once more', pg_temp.try_as('player', format(v_save, v_char, 'sheet', null)), '40001 revision_conflict');
+  perform pg_temp.expect('a DM and an NPC', pg_temp.try_as('dm', format(v_save, v_npc, 'card', 1)), 'ok');
+
+  v_grants := format('select public.replace_npc_grants(%L, %L)', v_npc, jsonb_build_array(jsonb_build_object('section', 'card', 'recipientKind', 'campaign', 'campaignKeyVersion', 1, 'wrappedKey', encode(decode(repeat('22', 61), 'hex'), 'base64'))));
+  perform pg_temp.expect('a player replaces grants', pg_temp.try_as('player', v_grants), '42501');
+  perform pg_temp.expect('grants of a player character', pg_temp.try_as('player', replace(v_grants, v_npc::text, v_char::text)), '42501');
+  perform pg_temp.expect('a DM', pg_temp.try_as('dm', v_grants), 'ok');
+  perform pg_temp.expect('a controller nobody appointed', pg_temp.try_as('dm', replace(v_grants, '"campaign"', '"controller"')), '23514');
+  perform pg_temp.expect('no grants at all', pg_temp.try_as('dm', format('select public.replace_npc_grants(%L, %L)', v_npc, '[]')), '23514');
+  perform pg_temp.expect('a player seals a section anew', pg_temp.try_as('player', format('select public.reseal_npc_section(%L, %L, 1, 2, ''\x01'', ''\x01'', ''\x01'', %L)', v_npc, 'card', '[]')), '42501');
+  perform pg_temp.expect('a new key without the DM key', pg_temp.try_as('dm', format('select public.reseal_npc_section(%L, %L, 1, 2, ''\x01'', ''\x01'', ''\x01'', %L)', v_npc, 'card', '[]')), '23514');
+  perform pg_temp.expect('the DM key and the campaign key', (select string_agg(g.recipient_kind, ',' order by g.recipient_kind) from public.character_key_grants g where g.character_id = v_npc), 'campaign,campaign_gm');
+  delete from public.campaigns where id = v_camp;
+  raise notice 'Sections come with their keys.';
 end
 $test$;
 
