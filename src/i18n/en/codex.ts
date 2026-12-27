@@ -188,6 +188,7 @@ export const texts = {
     changed: {
       text: "Someone else changed the entry in the meantime. Your version is not saved yet. If you save it, it replaces the other one.",
       carryOver: "Someone else changed the entry in the meantime. Your version is not saved yet. Open the other version and add your changes there.",
+      deleted: "Someone else deleted the entry in the meantime. If you save your version, it is created anew.",
       gone: "The entry is no longer here. Copy your text if you want to keep it.",
       view: "View the other version",
       replace: "Save my version",

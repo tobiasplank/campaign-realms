@@ -21,7 +21,7 @@ interface ChangedNoticeProps {
 export default function ChangedNotice({ t, latest, replaceable, busy, onReplace }: ChangedNoticeProps) {
   return (
     <div className="space-y-3">
-      <Alert tone="warning">{replaceable ? t.changed.text : latest ? t.changed.carryOver : t.changed.gone}</Alert>
+      <Alert tone="warning">{latest ? (replaceable ? t.changed.text : t.changed.carryOver) : replaceable ? t.changed.deleted : t.changed.gone}</Alert>
       <div className="flex flex-wrap gap-2">
         {latest && (
           <a className="realm-btn realm-btn--secondary realm-btn--sm" href={routeQuery({ page: 'entry', code: latest.code })} target="_blank" rel="noopener">
