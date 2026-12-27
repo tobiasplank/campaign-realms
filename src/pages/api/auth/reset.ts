@@ -12,6 +12,7 @@ import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { hasRecentRecovery, validateNewPassword } from '../../../lib/auth/passwordReset';
 import { noteSignIn } from '../../../lib/auth/devices';
 import { errorCode } from '../../../lib/api/errors';
+import { closeStreamsOf } from '../../../lib/realtime/openStreams';
 
 export const POST: APIRoute = async (context) => {
   const { request, locals } = context;
@@ -31,6 +32,8 @@ export const POST: APIRoute = async (context) => {
     console.error('[auth] Resetting the password failed:', errorCode(error));
     return json({ error: 'serverError' }, 500);
   }
+  // The other sessions ended with the password; their open streams end here
+  closeStreamsOf(data.user.id);
   await noteSignIn(context, data.user);
   return json({ success: true, redirect: afterLoginPath('/dashboard') });
 };

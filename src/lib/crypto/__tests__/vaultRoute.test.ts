@@ -1,55 +1,35 @@
 /**
- * POST /api/crypto/vault: what the server holds decides whether the account is
- * told by mail, and nothing is written while the server can't see it.
+ * POST /api/crypto/vault: keys and vaults go to the database in one call, and
+ * what it answers decides whether the account is told by mail.
  */
 import type { APIContext } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../../../pages/api/crypto/vault';
 
-interface Profile {
-  public_key_x25519: string | null;
-  public_key_mlkem: string | null;
-  public_key_ed25519: string | null;
-  public_key_mldsa: string | null;
-}
-
+type Call = { name: string; args: { p_user_id: string; p_keys: Record<string, unknown> | null; p_vaults: { type: string }[] } };
 const server = vi.hoisted(() => ({
-  stored: [] as string[],
-  profile: null as Profile | null,
-  failing: '',
-  saved: [] as string[],
-  keysWritten: 0,
+  /** What the database answers: vaults it replaced and whether signing keys were new */
+  replaced: [] as string[],
+  added: false,
+  error: null as null | { code: string; details?: string },
+  service: true,
+  calls: [] as unknown[],
   mails: [] as string[],
 }));
 
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async (_user: unknown, kind: string) => void server.mails.push(kind) }));
-vi.mock('../../auth/profileFlags', () => ({
-  updateProfileAsServer: async () => {
-    server.keysWritten++;
-    return true;
-  },
+vi.mock('../../supabase', () => ({
+  createSupabaseServerClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) } }),
+  createSupabaseServiceClient: () =>
+    server.service
+      ? {
+          rpc: (name: string, args: unknown) => {
+            server.calls.push({ name, args });
+            return { single: async () => (server.error ? { data: null, error: server.error } : { data: { replaced: server.replaced, added_signing_keys: server.added }, error: null }) };
+          },
+        }
+      : null,
 }));
-vi.mock('../../supabase', () => {
-  const answer = (table: string, data: unknown) => (server.failing === table ? { data: null, error: { code: '57014' } } : { data, error: null });
-  return {
-    createSupabaseServiceClient: () => null,
-    createSupabaseServerClient: () => ({
-      auth: { getUser: async () => ({ data: { user: { id: 'member' } } }) },
-      from: (table: string) => ({
-        select: () => ({
-          eq: () =>
-            table === 'profiles'
-              ? { maybeSingle: async () => answer(table, server.profile) }
-              : Promise.resolve(answer(table, server.stored.map((vault_type) => ({ vault_type })))),
-        }),
-        upsert: async (row: { vault_type: string }) => {
-          server.saved.push(row.vault_type);
-          return { error: null };
-        },
-      }),
-    }),
-  };
-});
 
 const b64 = (bytes: number, fill = 7) => Buffer.from(new Uint8Array(bytes).fill(fill)).toString('base64');
 const vault = (vaultType: string, iterations: number) => ({ vaultType, encryptedPrivateKey: JSON.stringify({ ciphertext: b64(80), iv: b64(12) }), kdfSalt: b64(32), iterations });
@@ -57,9 +37,6 @@ const PASSWORD = vault('password_argon2id', 3);
 const SEED = vault('recovery_seed', 1);
 const BOTH = ['password_argon2id', 'recovery_seed'];
 const KEYS = { x25519PublicKey: b64(32), mlkemPublicKey: b64(1184), keyVersion: 1, ed25519PublicKey: b64(32), mldsaPublicKey: b64(1952) };
-const FULL: Profile = { public_key_x25519: KEYS.x25519PublicKey, public_key_mlkem: KEYS.mlkemPublicKey, public_key_ed25519: KEYS.ed25519PublicKey, public_key_mldsa: KEYS.mldsaPublicKey };
-const UNSIGNED: Profile = { ...FULL, public_key_ed25519: null, public_key_mldsa: null };
-
 async function save(body: { publicKeys?: object; vaults?: object[] }) {
   const url = new URL('https://realm.example/api/crypto/vault');
   const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -67,48 +44,58 @@ async function save(body: { publicKeys?: object; vaults?: object[] }) {
   return response.status;
 }
 
-beforeEach(() => Object.assign(server, { stored: [], profile: null, failing: '', saved: [], keysWritten: 0, mails: [] }));
+beforeEach(() => Object.assign(server, { replaced: [], added: false, error: null, service: true, calls: [], mails: [] }));
 afterEach(() => vi.restoreAllMocks());
 
 describe('storing vaults', () => {
   it.each([
-    ['sets up an identity without a mail', null, [], { publicKeys: KEYS, vaults: [PASSWORD, SEED] }, []],
-    ['tells about a new password and a new seed', FULL, BOTH, { vaults: [PASSWORD, SEED] }, ['vaultPassword', 'recoverySeed']],
-    ['tells about a new seed', FULL, BOTH, { vaults: [SEED] }, ['recoverySeed']],
-    ['tells about a password stored with the known keys', FULL, BOTH, { publicKeys: KEYS, vaults: [PASSWORD] }, ['vaultPassword']],
-    ['tells about both vaults stored with the known keys', FULL, BOTH, { publicKeys: KEYS, vaults: [PASSWORD, SEED] }, ['vaultPassword', 'recoverySeed']],
-    ['says nothing when unlocking adds the signing keys', UNSIGNED, BOTH, { publicKeys: KEYS, vaults: [PASSWORD] }, []],
-    ['tells about the password when a recovery adds the signing keys', UNSIGNED, BOTH, { publicKeys: KEYS, vaults: [SEED, PASSWORD] }, ['vaultPassword']],
-    ['tells about the seed alone, also with new signing keys', UNSIGNED, BOTH, { publicKeys: KEYS, vaults: [SEED] }, ['recoverySeed']],
-    ['tells about the seed when no password vault was stored', UNSIGNED, ['recovery_seed'], { publicKeys: KEYS, vaults: [SEED, PASSWORD] }, ['recoverySeed']],
-    ['counts keys without signing keys as nothing new', UNSIGNED, BOTH, { publicKeys: { ...KEYS, ed25519PublicKey: undefined, mldsaPublicKey: undefined }, vaults: [PASSWORD] }, ['vaultPassword']],
-  ])('%s', async (_name, profile, stored, body, mails) => {
-    Object.assign(server, { profile, stored });
+    ['sets up an identity without a mail', [], true, { publicKeys: KEYS, vaults: [PASSWORD, SEED] }, []],
+    ['tells about a new password and a new seed', BOTH, false, { publicKeys: KEYS, vaults: [PASSWORD, SEED] }, ['vaultPassword', 'recoverySeed']],
+    ['tells about a new seed', ['recovery_seed'], false, { publicKeys: KEYS, vaults: [SEED] }, ['recoverySeed']],
+    ['tells about a vault a page stores without naming the keys', ['recovery_seed'], false, { vaults: [SEED] }, ['recoverySeed']],
+    ['says nothing when unlocking adds the signing keys', ['password_argon2id'], true, { publicKeys: KEYS, vaults: [PASSWORD] }, []],
+    ['tells about the password when a recovery adds the signing keys', BOTH, true, { publicKeys: KEYS, vaults: [SEED, PASSWORD] }, ['vaultPassword']],
+    ['tells about the seed alone, also with new signing keys', ['recovery_seed'], true, { publicKeys: KEYS, vaults: [SEED] }, ['recoverySeed']],
+    ['tells about the seed when no password vault was stored', ['recovery_seed'], true, { publicKeys: KEYS, vaults: [SEED, PASSWORD] }, ['recoverySeed']],
+  ])('%s', async (_name, replaced, added, body, mails) => {
+    Object.assign(server, { replaced, added });
     expect(await save(body)).toBe(200);
-    expect(server.saved).toEqual(body.vaults.map((entry) => entry.vaultType));
     expect(server.mails).toEqual(mails);
   });
 
-  it.each(['x25519PublicKey', 'ed25519PublicKey'])('refuses another %s', async (key) => {
-    Object.assign(server, { profile: FULL, stored: BOTH });
-    expect(await save({ publicKeys: { ...KEYS, [key]: b64(32, 9) }, vaults: [PASSWORD] })).toBe(409);
-    expect([server.keysWritten, server.saved]).toEqual([0, []]);
+  it('hands keys and vaults over in one call', async () => {
+    await save({ publicKeys: KEYS, vaults: [PASSWORD, SEED] });
+    const [call, ...others] = server.calls as Call[];
+    expect(others).toEqual([]);
+    expect(call).toMatchObject({
+      name: 'store_key_vaults',
+      args: {
+        p_user_id: 'member',
+        p_keys: { x25519: KEYS.x25519PublicKey, mlkem: KEYS.mlkemPublicKey, version: 1, ed25519: KEYS.ed25519PublicKey, mldsa: KEYS.mldsaPublicKey },
+        p_vaults: [
+          { type: 'password_argon2id', envelope: PASSWORD.encryptedPrivateKey, salt: PASSWORD.kdfSalt, iterations: 3 },
+          { type: 'recovery_seed', envelope: SEED.encryptedPrivateKey, salt: SEED.kdfSalt, iterations: 1 },
+        ],
+      },
+    });
   });
 
   it.each([
-    ['mlkemPublicKey', 1184],
-    ['mldsaPublicKey', 1952],
-  ])('refuses another %s', async (key, bytes) => {
-    Object.assign(server, { profile: FULL, stored: BOTH });
-    expect(await save({ publicKeys: { ...KEYS, [key]: b64(bytes, 9) }, vaults: [PASSWORD] })).toBe(409);
-    expect([server.keysWritten, server.saved]).toEqual([0, []]);
+    ['other keys', { code: '23505', details: 'identity_exists' }, 409],
+    ['a refused shape', { code: '23514' }, 400],
+    ['a missing account', { code: '42501' }, 403],
+    ['a failure', { code: '57014' }, 500],
+  ])('sends no mail after %s', async (_name, error, status) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    Object.assign(server, { error, replaced: BOTH });
+    expect(await save({ publicKeys: KEYS, vaults: [PASSWORD] })).toBe(status);
+    expect(server.mails).toEqual([]);
   });
 
-  it.each(['profiles', 'user_key_vaults'])('writes nothing when %s can’t be read', async (table) => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    Object.assign(server, { failing: table, profile: FULL, stored: BOTH });
+  it('stores nothing without the service role', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    server.service = false;
     expect(await save({ publicKeys: KEYS, vaults: [PASSWORD] })).toBe(500);
-    expect([server.keysWritten, server.saved]).toEqual([0, []]);
-    expect(log.mock.calls.flat()).toContain('57014');
+    expect(server.calls).toEqual([]);
   });
 });

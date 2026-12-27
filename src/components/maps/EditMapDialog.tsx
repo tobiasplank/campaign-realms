@@ -14,13 +14,13 @@ import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import type { WorldGraph } from '../../lib/world';
 import MapFields, { type MapDetails } from './MapFields';
-import type { MapItem } from './MapsApp';
+import type { MapItem, WholeMapItem } from './MapsApp';
 import type { MapAccess } from './OpenMapPage';
 
 interface EditMapDialogProps {
   lang: Locale;
   access: MapAccess;
-  item: MapItem;
+  item: WholeMapItem;
   items: readonly MapItem[];
   graph: WorldGraph | null;
   reloadGraph: () => Promise<void>;

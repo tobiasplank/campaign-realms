@@ -62,6 +62,7 @@ import { usePartyData } from '../workspace/usePartyData';
 import { loadWiki } from '../../../lib/wiki/store';
 import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/reads';
 import { wikiTitlesOf } from '../../../lib/wiki/titles';
+import { useLogNpcNames, useLogTitles } from '../logs/useLogTitles';
 import { useEncounterTitles } from '../../encounters/useEncounterTitles';
 import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
 import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
@@ -674,8 +675,10 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   useRealtime(campaignId, LOG_TABLES, () => setLogRun((count) => count + 1), { throttleMs: 1000 });
 
   const encounterTitles = useEncounterTitles(campaignId, identity, (entries ?? []).some((entry) => entry.encounterId !== null));
+  const { questTitles, shopNames } = useLogTitles(campaignId, identity, entries);
 
   const owners = useMemo(() => new Map(records.map((record) => [record.id, record.owner.id])), [records]);
+  const npcNames = useLogNpcNames(campaignId, identity, entries, owners);
   const target: TargetContext = useMemo(
     () => ({
       campaignPublicId,
@@ -734,11 +737,11 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     attention && { ...attention, unapproved: stillApproved ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [] };
   const total = open ? attentionCount(open, advancement.length) : 0;
 
-  const cardNames = new Map([...cards].flatMap(([id, card]) => (card.name ? [[id, card.name] as const] : [])));
+  const cardNames = new Map([...npcNames, ...[...cards].flatMap(([id, card]) => (card.name ? [[id, card.name] as const] : []))]);
   const reader = logReader(props.userId, isDm, records);
   const groupText = (group: LogGroup) => {
     const entry = group.entries[0];
-    const text = logText(entry, logT, { people, characters: cardNames, wikiTitles, encounterTitles }, reader);
+    const text = logText(entry, logT, { people, characters: cardNames, wikiTitles, questTitles, shopNames, encounterTitles }, reader);
     return group.entries.length > 1 ? formatMessage(t.since.titlesMore, { titles: text, count: group.entries.length - 1 }) : text;
   };
 

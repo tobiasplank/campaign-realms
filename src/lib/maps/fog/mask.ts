@@ -7,12 +7,12 @@
  * carry a trace of its neighbours. Pure.
  */
 import type { Point } from '../grid';
+import { FOG_CELL } from './cells';
 import { TILE_EDGE, type MapSize, type TileAt } from '../tiles';
 
-/** Pixels of a cell; tiles hold whole ones */
-export const FOG_CELL = 8;
+export { FOG_CELL };
 /** Cells kept back at the edge of what is uncovered */
-const RIM = 2;
+export const RIM = 2;
 
 export interface FogMask {
   /** Size of the map in pixels */

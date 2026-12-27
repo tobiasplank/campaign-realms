@@ -10,8 +10,7 @@ import { onForgetShared } from '../../api/shared';
 import { MAP_BUCKET } from '../../assets';
 import { base64ToBytes } from '../../crypto/encoding';
 import { freeTurn } from '../../crypto/turns';
-import { placeOfTile, tileFrom } from '../files';
-import type { MapPicture } from '../map';
+import { tileFrom } from '../files';
 import { tileName, type TileAt } from '../tiles';
 
 /** Open maps hold their key: they end when the vault is locked */
@@ -27,11 +26,21 @@ const FILE_BYTES_KEPT = 24 * 1024 * 1024;
 const RETRY_AFTER_MS = 4000;
 const TRIES = 4;
 
+/** Where the tiles of what is shown stand */
+export interface TileSource {
+  /** Base64 */
+  keys: readonly string[];
+  /** Null for a tile it doesn't have; `key` counts in `keys` */
+  place: (tile: TileAt) => { path: string; start: number; end: number; key: number } | null;
+}
+
 export interface TilePictures {
-  /** The tile's picture if it is there */
+  /** The tile's picture if it is there; after `change` the old one until the new one arrived */
   get: (tile: TileAt) => ImageBitmap | null;
   /** What the screen needs now, most important first; what was asked before and isn't here is no longer loaded */
   want: (tiles: readonly TileAt[]) => void;
+  /** More or less was uncovered: tiles that moved to another file are loaded anew */
+  change: (source: TileSource) => void;
   close: () => void;
 }
 
@@ -63,8 +72,10 @@ class Recent<T> {
     return value;
   }
 
-  has(name: string): boolean {
-    return this.#entries.has(name);
+  take(name: string): T | undefined {
+    const value = this.#entries.get(name);
+    this.#entries.delete(name);
+    return value;
   }
 
   set(name: string, value: T): void {
@@ -98,10 +109,11 @@ export interface TileOptions {
   kept: number;
 }
 
-export function openTilePictures(picture: MapPicture, { onChange, onLoading, onProblem, kept }: TileOptions, parts: TileParts = PARTS): TilePictures {
-  const key = base64ToBytes(picture.key);
+export function openTilePictures(first: TileSource, { onChange, onLoading, onProblem, kept }: TileOptions, parts: TileParts = PARTS): TilePictures {
+  let source = first;
+  let keys = source.keys.map(base64ToBytes);
   const stop = new AbortController();
-  const pictures = new Recent<ImageBitmap>();
+  const pictures = new Recent<{ bitmap: ImageBitmap; from: string }>();
   const files = new Recent<Uint8Array>();
   /** Wanted tiles by file, in the order of their importance */
   let wanted = new Map<string, TileAt[]>();
@@ -110,7 +122,11 @@ export function openTilePictures(picture: MapPicture, { onChange, onLoading, onP
   /** Files that failed for good */
   const lost = new Set<string>();
 
-  const missing = (path: string, tiles: readonly TileAt[]) => !lost.has(path) && tiles.some((tile) => !pictures.has(tileName(tile)));
+  const isHere = (tile: TileAt): boolean => {
+    const place = source.place(tile);
+    return place !== null && pictures.get(tileName(tile))?.from === `${place.path} ${place.start}`;
+  };
+  const missing = (path: string, tiles: readonly TileAt[]) => !lost.has(path) && tiles.some((tile) => !isHere(tile));
   let loading = false;
   const tellLoading = () => {
     const now = [...wanted].some(([path, tiles]) => missing(path, tiles));
@@ -122,9 +138,9 @@ export function openTilePictures(picture: MapPicture, { onChange, onLoading, onP
   const close = () => {
     stop.abort();
     openMaps.delete(close);
-    pictures.clear((bitmap) => bitmap.close());
+    pictures.clear(({ bitmap }) => bitmap.close());
     files.clear(() => undefined);
-    key.fill(0);
+    for (const key of keys) key.fill(0);
   };
   openMaps.add(close);
 
@@ -149,18 +165,23 @@ export function openTilePictures(picture: MapPicture, { onChange, onLoading, onP
   const openFile = async (path: string): Promise<void> => {
     const bytes = await fileOf(path);
     for (;;) {
-      const tile = wanted.get(path)?.find((candidate) => !pictures.has(tileName(candidate)));
+      const tile = wanted.get(path)?.find((candidate) => !isHere(candidate));
       if (!tile || stop.signal.aborted) return;
-      const place = placeOfTile(picture, tile);
-      const opened = place && (await tileFrom(bytes, place, key, tile));
+      const now = source;
+      const place = now.place(tile);
+      // It moved to another file meanwhile
+      if (place?.path !== path) return;
+      const opened = await tileFrom(bytes, place, keys[place.key], tile);
+      if (!opened && now !== source) continue;
       if (!opened) throw new Error('tile');
       const bitmap = await parts.decode(opened);
       if (stop.signal.aborted) {
         bitmap.close();
         return;
       }
-      pictures.set(tileName(tile), bitmap);
-      pictures.trim((all) => all.length > kept, (name) => names.has(name), (old) => old.close());
+      pictures.take(tileName(tile))?.bitmap.close();
+      pictures.set(tileName(tile), { bitmap, from: `${place.path} ${place.start}` });
+      pictures.trim((all) => all.length > kept, (name) => names.has(name), (old) => old.bitmap.close());
       onChange();
       tellLoading();
       await freeTurn();
@@ -175,7 +196,8 @@ export function openTilePictures(picture: MapPicture, { onChange, onLoading, onP
       busy.add(path);
       openFile(path)
         .catch((err: unknown) => {
-          if (stop.signal.aborted) return;
+          // Files of a view go when it changes; nobody misses them
+          if (stop.signal.aborted || !wanted.has(path)) return;
           console.error('[maps] Loading a part of the map failed:', err instanceof Error ? err.name : 'unknown');
           if (lost.size === 0) onProblem();
           lost.add(path);
@@ -189,17 +211,28 @@ export function openTilePictures(picture: MapPicture, { onChange, onLoading, onP
     }
   };
 
+  let asked: readonly TileAt[] = [];
+  const want = (tiles: readonly TileAt[]) => {
+    asked = tiles;
+    wanted = new Map();
+    names = new Set(tiles.map(tileName));
+    for (const tile of tiles) {
+      const path = source.place(tile)?.path;
+      if (path) wanted.set(path, [...(wanted.get(path) ?? []), tile]);
+    }
+    tellLoading();
+    next();
+  };
   return {
-    get: (tile) => pictures.get(tileName(tile)) ?? null,
-    want: (tiles) => {
-      wanted = new Map();
-      names = new Set(tiles.map(tileName));
-      for (const tile of tiles) {
-        const path = placeOfTile(picture, tile)?.path;
-        if (path) wanted.set(path, [...(wanted.get(path) ?? []), tile]);
-      }
-      tellLoading();
-      next();
+    get: (tile) => pictures.get(tileName(tile))?.bitmap ?? null,
+    want,
+    change: (now) => {
+      if (stop.signal.aborted) return;
+      const old = keys;
+      source = now;
+      keys = now.keys.map(base64ToBytes);
+      for (const key of old) key.fill(0);
+      want(asked);
     },
     close,
   };

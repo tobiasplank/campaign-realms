@@ -5,7 +5,7 @@
 -- (06_text_items.md); documents with their seals; and passing them on, also
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
--- campaign key. Works on accounts and campaigns of its own and rolls
+-- campaign key; and the vaults of an account. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -344,6 +344,9 @@ declare
   v_sections jsonb;
   v_grants jsonb;
   v_convert text;
+  v_old uuid;
+  v_absent text;
+  v_before text;
 begin
   insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
   values (pg_temp.uid('dm'), 'Conversion test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=')
@@ -383,6 +386,24 @@ begin
   update public.campaign_encounter_bookings set booked_seq = 5 where encounter_id = v_fight;
   perform pg_temp.expect('the result is taken over', pg_temp.try_as('dm', format('select * from public.npc_conversion_blockers(%L)', v_char)), 'nothing');
 
+  -- A fight from before the bookings: the browser says who never joined, the database checks what it can
+  insert into public.campaign_encounters (campaign_id, status, started_by, tracks_bookings, last_seq, paused_at) values (v_camp, 'paused', pg_temp.uid('dm'), false, 7, now()) returning id into v_old;
+  v_absent := replace(v_convert, ')', format(', %L::jsonb)', jsonb_build_array(jsonb_build_object('id', v_old, 'seq', 7))));
+  perform pg_temp.expect('an old fight holds back everyone', pg_temp.try_as('dm', v_convert), '40001 conversion_blocked');
+  perform pg_temp.expect('the list counts only for who may convert', pg_temp.try_as('player', v_absent), '42501');
+  perform pg_temp.expect('the fight went on since', pg_temp.try_as('dm', replace(v_absent, '"seq": 7', '"seq": 6')), '40001 conversion_blocked');
+  perform pg_temp.expect('another fight', pg_temp.try_as('dm', replace(v_absent, v_old::text, v_fight::text)), '40001 conversion_blocked');
+  perform pg_temp.expect('no list', pg_temp.try_as('dm', replace(v_convert, ')', ', ''{}''::jsonb)')), '22023');
+  insert into public.campaign_encounter_bookings (encounter_id, character_id, campaign_id) values (v_old, v_char, v_camp);
+  perform pg_temp.expect('registered there later', pg_temp.try_as('dm', v_absent), '40001 conversion_blocked');
+  delete from public.campaign_encounter_bookings where encounter_id = v_old;
+  update public.campaign_encounters set tracks_bookings = true where id = v_old;
+  insert into public.campaign_encounter_bookings (encounter_id, character_id, campaign_id) values (v_old, v_char, v_camp);
+  perform pg_temp.expect('a fight with bookings goes by them alone', pg_temp.try_as('dm', v_absent), '40001 conversion_blocked');
+  delete from public.campaign_encounter_bookings where encounter_id = v_old;
+  update public.campaign_encounters set tracks_bookings = false where id = v_old;
+  select e::text into v_before from public.campaign_encounters e where e.id = v_old;
+
   -- The conversion keeps the party and an appointed leadership, and ends the rest
   insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
   select v_party, v_camp, pg_temp.uid('dm'), 'party', 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01';
@@ -393,7 +414,8 @@ begin
   set local session_replication_role = replica;
   update public.character_sections set updated_at = now() - interval '1 minute' where character_id = v_char;
   set local session_replication_role = origin;
-  perform pg_temp.expect('the conversion', pg_temp.try_as('dm', v_convert), 'ok');
+  perform pg_temp.expect('the conversion', pg_temp.try_as('dm', v_absent), 'ok');
+  perform pg_temp.expect('the old fight stays as it was', (select e::text from public.campaign_encounters e where e.id = v_old), v_before);
   perform pg_temp.expect('an NPC with class levels, hidden', (select c.kind || ' ' || n.combat || ' ' || n.revealed from public.characters c join public.campaign_npcs n on n.character_id = c.id where c.id = v_char), 'npc build false');
   perform pg_temp.expect('keys only for the DM key', (select string_agg(distinct g.recipient_kind || g.key_version, ',') || count(*) from public.character_key_grants g where g.character_id = v_char), 'campaign_gm24');
   perform pg_temp.expect('sealed by the DM', (select count(*)::text from public.character_sections s where s.character_id = v_char and s.signed_by = pg_temp.uid('dm') and s.key_version = 2), '4');
@@ -1649,6 +1671,7 @@ declare
   v_save text := 'select public.save_map_fog(%L, %L)';
   v_lift text := $q$select public.lift_map_fog(%L, %L, 'party', 2, %s, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01', %L)$q$;
   v_grants text;
+  v_hero uuid; v_second uuid; v_step text[] := '{}';
   v_who text; v_what text; v_json jsonb; v_seen text; v_n integer;
   s constant bigint := 1024 + 12;
 begin
@@ -1706,6 +1729,10 @@ begin
   perform pg_temp.expect('a view for everyone', left(pg_temp.try_as('dm', format(v_head, gen_random_uuid(), v_camp, v_owner, 'party')), 5), '23514');
 
   perform pg_temp.party(v_a, v_camp), pg_temp.party(v_b, v_camp);
+  -- The player's character is in the party of a
+  insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player'), v_camp) returning id into v_hero;
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (pg_temp.party_of(v_a), v_hero, v_camp, 'active');
+  delete from realtime.messages where payload ->> 'campaign' = v_camp::text and topic = 'user:' || pg_temp.uid('player') and payload ->> 'table' = 'characters';
   v_seen := pg_temp.fog_view('player2', v_camp) || pg_temp.fog_view('guest', v_camp) || pg_temp.fog_view('stranger', v_camp);
   perform pg_temp.expect('a view shown at once', pg_temp.try_as('dm', format(v_head, v_a, v_camp, v_owner, 'selected')), '23514 map_view_empty');
   perform pg_temp.expect('view a', pg_temp.try_as('dm', format(v_head, v_a, v_camp, v_owner, 'gm')), 'ok');
@@ -1761,6 +1788,47 @@ begin
     perform pg_temp.expect(v_who || ' opens files', pg_temp.can(v_who, 'a1') || pg_temp.can(v_who, 'whole') || pg_temp.can(v_who, 'b1') || pg_temp.can(v_who, 'running'), case v_who when 'player' then 'true' else 'false' end || 'falsefalsefalse');
   end loop;
   perform pg_temp.expect('a DM opens files', pg_temp.can('fogdm', 'a1') || pg_temp.can('fogdm', 'whole'), 'truetrue');
+
+  -- The group is asked again at every reading, whatever keys are left: view, picture, keys
+  create function pg_temp.sees_a(p_name text) returns text language sql as $f$
+    select split_part(pg_temp.fog_view(p_name, (select f.campaign_id from public.campaign_map_fogs f, public.media_objects m where m.object_path = 'a1' and f.view_id = m.content_id)), ' ', 3) || ' ' || pg_temp.can(p_name, 'a1')
+      || ' ' || (select count(*) from public.campaign_content_key_grants g, public.media_objects m where m.object_path = 'a1' and g.content_id = m.content_id and g.recipient_id = pg_temp.uid(p_name))
+  $f$;
+  foreach v_what in array array[
+    'complete', $q$update public.characters set status = 'complete' where id = %1$L$q$, '1 true 1',
+    'draft', $q$update public.characters set status = 'draft' where id = %1$L$q$, '1 true 1',
+    'set inactive', $q$insert into public.campaign_inactive_characters (character_id, campaign_id) values (%1$L, %3$L)$q$, '1 true 1',
+    'the whole party inactive', $q$insert into public.campaign_party_settings (party_id, campaign_id, inactive_since) values (%5$L, %3$L, now()) on conflict (party_id) do update set inactive_since = now()$q$, '1 true 1',
+    'a second character in another party', $q$insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (%4$L, %2$L, %3$L, 'active')$q$, '1 true 1',
+    'moved to another party', $q$with gone as (delete from public.campaign_party_members where character_id = %1$L) insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (%4$L, %1$L, %3$L, 'active')$q$, '0 false 1',
+    'left the party', $q$delete from public.campaign_party_members where character_id = %1$L$q$, '0 false 1',
+    'left with one of two', $q$with gone as (delete from public.campaign_party_members where character_id = %1$L) insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (%5$L, %2$L, %3$L, 'active')$q$, '1 true 1',
+    'only asked to join', $q$with gone as (delete from public.campaign_party_members where character_id = %1$L) insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (%5$L, %2$L, %3$L, 'requested')$q$, '0 false 1',
+    'the character left the campaign', $q$update public.characters set campaign_id = null where id = %1$L$q$, '0 false 1',
+    'the character is gone', $q$delete from public.characters where id = %1$L$q$, '0 false 1',
+    'the character became an NPC', $q$update public.characters set kind = 'npc' where id = %1$L$q$, '0 false 1'
+  ] loop
+    -- Three texts each: what, how, and what is read then
+    v_step := v_step || v_what;
+    continue when cardinality(v_step) < 3;
+    begin
+      insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player'), v_camp) returning id into v_second;
+      execute format(v_step[2], v_hero, v_second, v_camp, pg_temp.party_of(v_b), pg_temp.party_of(v_a));
+      perform pg_temp.expect(v_step[1], pg_temp.sees_a('player'), v_step[3]);
+      perform pg_temp.expect('a DM loses nothing', pg_temp.sees_a('fogdm'), '1 true 0');
+      raise exception 'undone' using errcode = 'P0999';
+    exception when sqlstate 'P0999' then
+      v_step := '{}';
+    end;
+  end loop;
+  delete from public.campaign_party_members where character_id = v_hero;
+  perform pg_temp.expect('out of the party', pg_temp.sees_a('player'), '0 false 1');
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (pg_temp.party_of(v_a), v_hero, v_camp, 'active');
+  perform pg_temp.expect('back in the party', pg_temp.sees_a('player'), '1 true 1');
+  -- Groups of one character; a party of somebody else's is none of theirs
+  perform pg_temp.expect('one character', private.plays_in_group(v_camp, pg_temp.uid('player'), 'c:' || v_hero) || ' ' || private.plays_in_group(v_camp, pg_temp.uid('player2'), 'c:' || v_hero) || ' ' || private.plays_in_group(v_far, pg_temp.uid('player'), 'c:' || v_hero)
+    || ' ' || private.plays_in_group(v_camp, pg_temp.uid('player2'), 'p:' || pg_temp.party_of(v_a)) || ' ' || private.plays_in_group(v_camp, pg_temp.uid('player'), 'p:' || pg_temp.party_of(v_b)), 'true false false false false');
+  perform pg_temp.expect('nobody asks for others', pg_temp.try_as('player', format('select private.plays_in_group(%L, %L, %L)', v_camp, pg_temp.uid('player2'), 'c:' || v_hero)), '42501');
 
   -- Two DMs, and all or nothing
   v_new := gen_random_uuid();
@@ -1864,6 +1932,9 @@ begin
   insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('player'), 'player') on conflict do nothing;
   insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key)
     values (v_a, v_camp, 2, 'user', pg_temp.uid('player'), decode(repeat('00', 1200), 'hex')) on conflict do nothing;
+  perform pg_temp.expect('back in the campaign, not yet in the party', pg_temp.can('player', 'running'), 'false');
+  insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('player'), v_camp) returning id into v_hero;
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (pg_temp.party_of(v_a), v_hero, v_camp, 'active');
   perform pg_temp.expect('before', pg_temp.can('player', 'running'), 'true');
   foreach v_who in array array['player', 'guest', 'stranger'] loop
     perform pg_temp.expect(v_who || ' deletes a party', pg_temp.try_as(v_who, format('delete from public.campaign_content where id = %L', pg_temp.party_of(v_a))), 'nothing');
@@ -2293,5 +2364,53 @@ begin
 end;
 $keys$;
 
+-- Vaults and the public keys they open are stored together, by the server only (20261227120000)
+do $test$
+declare
+  v_user uuid; v_vault text := '{"ciphertext":"' || repeat('A', 88) || '","iv":"' || repeat('A', 16) || '"}';
+  v_salt text := repeat('A', 43) || '='; v_keys jsonb; v_signing jsonb;
+  v_call text := 'select public.store_key_vaults(%L, %L, %L)';
+begin
+  insert into t_users (name) values ('vaults') returning id into v_user;
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  values (v_user, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-vaults@example.test', jsonb_build_object('username', 'rolestestvaults'), now(), now());
+  v_keys := jsonb_build_object('x25519', v_salt, 'mlkem', repeat('A', 1579) || '=', 'version', 1);
+  v_signing := v_keys || jsonb_build_object('ed25519', v_salt, 'mldsa', repeat('A', 2603) || '=');
+  create function pg_temp.vault(p_type text, p_envelope text, p_salt text) returns jsonb language sql as $f$
+    select jsonb_build_object('type', p_type, 'envelope', p_envelope, 'salt', p_salt, 'iterations', case p_type when 'recovery_seed' then 1 else 3 end)
+  $f$;
+  -- As the server; answers what was replaced, whether signing keys were new, or the error
+  create function pg_temp.store(p_user uuid, p_keys jsonb, p_vaults jsonb) returns text language plpgsql as $f$
+  declare v text; v_detail text;
+  begin
+    set local role service_role;
+    begin
+      select array_to_string(r.replaced, ',') || ' ' || r.added_signing_keys into v from public.store_key_vaults(p_user, p_keys, p_vaults) r;
+    exception when others then
+      get stacked diagnostics v_detail = pg_exception_detail;
+      v := sqlstate || coalesce(' ' || nullif(v_detail, ''), '');
+    end;
+    reset role;
+    return v;
+  end $f$;
+  create function pg_temp.vaults_of(p_user uuid) returns text language sql as $f$
+    select (p.public_key_x25519 is not null)::text || (p.public_key_ed25519 is not null) || ' ' || (select count(*) from public.user_key_vaults v where v.user_id = p_user) from public.profiles p where p.id = p_user
+  $f$;
+
+  perform pg_temp.expect('a member stores vaults', pg_temp.try_as('vaults', format(v_call, v_user, v_keys, jsonb_build_array(pg_temp.vault('recovery_seed', v_vault, v_salt)))), '42501');
+  perform pg_temp.expect('a vault without keys', pg_temp.store(v_user, null, jsonb_build_array(pg_temp.vault('recovery_seed', v_vault, v_salt))), '23514');
+  perform pg_temp.expect('keys without a vault', pg_temp.store(v_user, v_keys, '[]'), '23514');
+  perform pg_temp.expect('keys with a refused vault', left(pg_temp.store(v_user, v_keys, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt), pg_temp.vault('recovery_seed', 'broken', v_salt))), 5), '23514');
+  perform pg_temp.expect('nothing of it is stored', pg_temp.vaults_of(v_user), 'falsefalse 0');
+  perform pg_temp.expect('keys and both vaults', pg_temp.store(v_user, v_keys, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt), pg_temp.vault('recovery_seed', v_vault, v_salt))), ' false');
+  perform pg_temp.expect('signing keys with a refused vault', left(pg_temp.store(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', 'broken', v_salt))), 5), '23514');
+  perform pg_temp.expect('no signing keys without their vault', pg_temp.vaults_of(v_user), 'truefalse 2');
+  perform pg_temp.expect('signing keys with their vault', pg_temp.store(v_user, v_signing, jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))), 'password_argon2id true');
+  perform pg_temp.expect('a new seed, without naming the keys', pg_temp.store(v_user, null, jsonb_build_array(pg_temp.vault('recovery_seed', v_vault, v_salt))), 'recovery_seed false');
+  perform pg_temp.expect('other keys', pg_temp.store(v_user, v_signing || jsonb_build_object('ed25519', repeat('B', 43) || '='), jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))), '23505 identity_exists');
+  perform pg_temp.expect('all stored', pg_temp.vaults_of(v_user), 'truetrue 2');
+  raise notice 'Vaults are stored with their keys.';
+end
+$test$;
 
 rollback;

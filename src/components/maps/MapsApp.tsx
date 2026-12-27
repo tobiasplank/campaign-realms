@@ -17,7 +17,9 @@ import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import { loadMaps, marksOf, type OpenMap } from '../../lib/maps/marksStore';
-import type { ListedMap } from '../../lib/maps/overview';
+import { loadSeenMaps } from '../../lib/maps/fog/views';
+import { keepScenes, type ListedMap } from '../../lib/maps/overview';
+import { sceneOfMap, type MapScene } from '../../lib/maps/view/scene';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
@@ -46,12 +48,26 @@ export interface MapsAppProps {
   shops: boolean;
 }
 
-/** A map with its marks, as lists and the open map use it */
+/** A map as lists and the open map use it */
 export interface MapItem extends ListedMap {
-  open: OpenMap;
+  /** Null for players who see a part of a map with fog; `id` then stands for what they see, not for the map's row */
+  open: OpenMap | null;
+  scene: MapScene;
+  /** Changes with the picture */
+  version: string;
+  north: number;
 }
 
-const LIVE_TABLES = ['campaign_content'] as const;
+/** A map whose row the reader has */
+export type WholeMapItem = MapItem & { open: OpenMap };
+
+const wholeItem = (open: OpenMap): MapItem => {
+  const { title, folder, picture, north } = open.map.payload;
+  return { id: open.id, title, folder, marks: marksOf(open), open, scene: sceneOfMap(picture), version: picture.key, north };
+};
+
+/** Whoever leaves a party loses its views at once, before any key changes */
+const LIVE_TABLES = ['campaign_content', 'campaign_map_views', 'campaign_party_members'] as const;
 
 function inAddress(name: 'map' | 'draw'): string | null {
   const id = new URLSearchParams(window.location.search).get(name);
@@ -88,14 +104,16 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   const reload = useCallback(async () => {
     if (!keys) return;
     try {
-      const { maps, locked } = await loadMaps(campaignId, keys, identity);
-      setLoaded({ items: maps.map((open) => ({ id: open.id, title: open.map.payload.title, folder: open.map.payload.folder, marks: marksOf(open), open })), locked: locked.length });
+      // DM roles have every map whole
+      const [{ maps, locked }, seen] = await Promise.all([loadMaps(campaignId, keys, identity), isDm ? { maps: [], locked: 0 } : loadSeenMaps(campaignId, keys, identity)]);
+      const items = [...maps.map(wholeItem), ...seen.maps.map(({ places, ...map }): MapItem => ({ ...map, folder: '', marks: { placeId: null, places, links: [] }, open: null }))];
+      setLoaded((before) => ({ items: keepScenes(before?.items ?? [], items), locked: locked.length + seen.locked }));
       setFailed(false);
     } catch (err) {
       console.error('[maps] Loading the maps failed:', err instanceof Error ? err.name : 'unknown');
       setFailed(true);
     }
-  }, [campaignId, keys, identity]);
+  }, [campaignId, keys, identity, isDm]);
   useEffect(() => void reload(), [reload]);
   useRealtime(campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
 

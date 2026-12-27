@@ -3717,6 +3717,7 @@ export type Database = {
       }
       convert_character_to_npc: {
         Args: {
+          p_absent?: Json
           p_character_id: string
           p_grants: Json
           p_key_version: number
@@ -4282,6 +4283,13 @@ export type Database = {
       start_encounter: {
         Args: { p_campaign_id: string; p_character_ids?: string[] }
         Returns: string
+      }
+      store_key_vaults: {
+        Args: { p_keys: Json; p_user_id: string; p_vaults: Json }
+        Returns: {
+          added_signing_keys: boolean
+          replaced: string[]
+        }[]
       }
       take_back_view_files: {
         Args: { p_campaign_id: string; p_paths: string[] }
