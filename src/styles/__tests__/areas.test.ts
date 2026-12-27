@@ -17,6 +17,9 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/encounters/EndPicture.tsx': { area: 'fight.late', by: ['components/encounters/EncounterSummary.tsx', 'components/encounters/PursuitCaught.tsx'] },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/GridFrame.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/GridPanel.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
+  'components/maps/MeasureBar.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   // Parts of the running pursuit, which loads its styles with itself
   'components/encounters/PursuitTrack.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'], inside: ['components/encounters/PursuitTurn.tsx'] },
   'components/encounters/PursuitTurn.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },

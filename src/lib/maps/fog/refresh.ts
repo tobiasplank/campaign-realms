@@ -10,7 +10,7 @@ import { fetchContentOutline } from '../../campaignContent/client';
 import { loadMaps } from '../marksStore';
 import { fetchFogGroups, fetchViewList, fetchViews } from './client';
 import { openView } from './seal';
-import { isFogConflict, isFogged, isNoRoom, loadGroupFogs, newestMap, pictureOf, reconcileViewAudiences, storeFogs, viewOf, type FogAccess, type FoggedMap, type GroupFog } from './store';
+import { isFogConflict, isFogged, isNoRoom, loadFogsOf, loadGroupFogs, newestMap, pictureOf, reconcileViewAudiences, storeFogs, viewOf, type FogAccess, type FoggedMap, type GroupFog } from './store';
 import { parseMapView, viewJson, type MapViewPayload } from './view';
 
 const VIEW: CampaignContentKind = 'map_view';
@@ -29,10 +29,10 @@ interface Outdated {
   told: boolean;
 }
 
+type ViewState = Awaited<ReturnType<typeof fetchViews>>[number];
+
 /** Fogs whose players hold something else than the map says now */
-async function outdated({ campaignId }: FogAccess, map: FoggedMap, fogs: readonly GroupFog[], shown: ReadonlyMap<string, number>): Promise<Outdated[]> {
-  const ids = fogs.map(({ view }) => view).filter((view) => shown.has(view));
-  const states = new Map((ids.length > 0 ? await fetchViews(campaignId, ids) : []).map((state) => [state.id, state]));
+async function outdated({ campaignId }: FogAccess, map: FoggedMap, fogs: readonly GroupFog[], states: ReadonlyMap<string, ViewState>): Promise<Outdated[]> {
   const { payload } = map.map;
   const checked = await Promise.all(
     fogs.map(async (group) => {
@@ -67,24 +67,37 @@ interface Behind {
   group: GroupFog;
 }
 
+/** Maps with fog and their views, and what players of them have now; those that were in line and still are the same are left out */
+async function changedMaps(access: FogAccess, maps: readonly { map: FoggedMap; views: readonly string[] }[], { checked }: RefreshMemory) {
+  // The list first: what changes after it makes the state another one at the next run
+  const shown = new Map((await fetchViewList(access.campaignId)).map(({ id, revision }) => [id, revision]));
+  const changed = maps
+    .map(({ map, views }) => ({ map, state: [map.map.handle.revision, ...views.map((view) => `${view} ${shown.get(view) ?? 0}`).sort()].join() }))
+    .filter(({ map, state }) => checked.get(map.id) !== state);
+  if (changed.length === 0) return [];
+  const fogs = await loadFogsOf(access, changed.map(({ map }) => map));
+  const ids = [...fogs.values()].flatMap((opened) => (opened.status === 'fulfilled' ? opened.value : [])).flatMap(({ view }) => (shown.has(view) ? [view] : []));
+  const states = new Map((ids.length > 0 ? await fetchViews(access.campaignId, ids) : []).map((state) => [state.id, state]));
+  return changed.map(({ map, state }) => ({ map, state, fogs: fogs.get(map.id), states }));
+}
+
 /** Tells players of one map what it says now, with the pictures there are; answers whose pictures are old, and what failed */
-async function tellMap(access: FogAccess, first: FoggedMap, views: readonly string[], { checked }: RefreshMemory): Promise<{ behind: Behind[]; failures: unknown[] }> {
-  let map = first;
+async function tellMap(access: FogAccess, first: Awaited<ReturnType<typeof changedMaps>>[number], views: readonly string[], memory: RefreshMemory): Promise<{ behind: Behind[]; failures: unknown[] }> {
+  let now = first;
   for (let tries = 1; ; tries += 1) {
-    const shown = new Map((await fetchViewList(access.campaignId)).map(({ id, revision }) => [id, revision]));
-    const state = [map.map.handle.revision, ...views.map((view) => `${view} ${shown.get(view) ?? 0}`).sort()].join();
-    if (checked.get(map.id) === state) return { behind: [], failures: [] };
-    const old = await outdated(access, map, (await loadGroupFogs(access, map)).fogs, shown);
+    const { map, state, fogs } = now;
+    if (fogs?.status !== 'fulfilled') throw fogs?.reason;
+    const old = await outdated(access, map, fogs.value, now.states);
     if (old.length === 0) {
-      checked.set(map.id, state);
+      memory.checked.set(map.id, state);
       return { behind: [], failures: [] };
     }
     const [behind, failures]: [Behind[], unknown[]] = [[], []];
     // One by one: a hidden place leaves the other groups even when one fails
     for (const { group, told } of old) {
       try {
-        const [now] = told ? await storeFogs(access, map, [{ group: group.group, before: group, wanted: group.fog.wanted, told: true, still: true }]) : [group];
-        if (now.fog.picture !== pictureOf(map.map.payload)) behind.push({ map, group: now });
+        const [stored] = told ? await storeFogs(access, map, [{ group: group.group, before: group, wanted: group.fog.wanted, told: true, still: true }]) : [group];
+        if (stored.fog.picture !== pictureOf(map.map.payload)) behind.push({ map, group: stored });
       } catch (err) {
         failures.push(err);
       }
@@ -92,24 +105,31 @@ async function tellMap(access: FogAccess, first: FoggedMap, views: readonly stri
     if (!failures.some(isFogConflict) || tries >= TRIES_MAX) return { behind, failures };
     // Another browser was faster, perhaps with another map: never again with the old one
     const newest = await newestMap(access, map);
-    if (!newest) return { behind: [], failures: [] };
-    map = newest;
+    const [again] = newest ? await changedMaps(access, [{ map: newest, views }], memory) : [];
+    if (!again) return { behind: [], failures: [] };
+    now = again;
   }
 }
+
+const MAPS_TOLD_AT_ONCE = 4;
 
 async function tellAll(access: FogAccess, memory: RefreshMemory): Promise<{ behind: Behind[]; failures: unknown[] }> {
   const { campaignId, keys, identity } = access;
   const groups = await fetchFogGroups(campaignId);
-  const all: { behind: Behind[]; failures: unknown[] } = { behind: [], failures: [] };
-  if (groups.length === 0) return all;
-  for (const map of (await loadMaps(campaignId, keys, identity)).maps) {
-    const views = groups.filter((group) => group.map === map.id).map(({ view }) => view);
-    if (views.length === 0 || !isFogged(map)) continue;
-    const { behind, failures } = await tellMap(access, map, views, memory).catch((err: unknown) => ({ behind: [], failures: [err] }));
-    all.behind.push(...behind);
-    all.failures.push(...failures);
-  }
-  return all;
+  if (groups.length === 0) return { behind: [], failures: [] };
+  const viewsOf = (id: string) => groups.filter(({ map }) => map === id).map(({ view }) => view);
+  const fogged = (await loadMaps(campaignId, keys, identity)).maps.flatMap((map) => (isFogged(map) && viewsOf(map.id).length > 0 ? [{ map, views: viewsOf(map.id) }] : []));
+  const waiting = await changedMaps(access, fogged, memory);
+  const told = waiting.map((): { behind: Behind[]; failures: unknown[] } => ({ behind: [], failures: [] }));
+  let next = 0;
+  const work = async () => {
+    for (let at = next++; at < waiting.length; at = next++) {
+      told[at] = await tellMap(access, waiting[at], viewsOf(waiting[at].map.id), memory).catch((err: unknown) => ({ behind: [], failures: [err] }));
+    }
+  };
+  // Several maps at once: a place hidden on many of them must not leave the last one much later
+  await Promise.all(Array.from({ length: MAPS_TOLD_AT_ONCE }, work));
+  return { behind: told.flatMap(({ behind }) => behind), failures: told.flatMap(({ failures }) => failures) };
 }
 
 /**

@@ -49,6 +49,13 @@ const gridOf = ({ grid }: DrawingSettings, pixels: number): MapPayload['grid'] =
   return { ...grid, size: pixels, originX: lines.originX * pixels, originY: lines.originY * pixels };
 };
 
+/** The drawing says where the grid lies, the map how it looks: DMs change that there (GridPanel) */
+export function gridOn(drawn: MapPayload['grid'], before: MapPayload['grid']): MapPayload['grid'] {
+  if (!drawn || !before) return drawn;
+  const { color, opacity, shown, dashed, exact } = before;
+  return { ...drawn, color, opacity, shown, ...(dashed ? { dashed } : {}), ...(exact ? { exact } : {}) };
+}
+
 async function digestOf(scene: DrawnScene, { cell, grid }: DrawingSettings, pixels: number): Promise<string> {
   // The name of a room is only a note for DMs
   const parts = scene.parts.map((part) => (part.kind === 'room' ? { ...part, name: '' } : part));
@@ -259,7 +266,7 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
     // A place in a room that is hidden now goes together with the room, not a step later
     const held = locked ? placesHeldBack(parts) : drawnWith(marks).held;
     const { places, links } = marksIn({ placeId: null, places: (payload.places ?? []).filter(({ nodeId }) => !held.has(nodeId)), links: payload.links }, factor, picture);
-    const next: MapPayload = { ...payload, picture, grid, cell, links };
+    const next: MapPayload = { ...payload, picture, grid: gridOn(grid, payload.grid), cell, links };
     if (places.length > 0) next.places = places;
     else delete next.places;
     // A new key for chosen players needs their list, as in saveMarks

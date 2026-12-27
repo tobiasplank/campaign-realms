@@ -16,12 +16,15 @@ import '../../i18n/parts/maps';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
+import type { MapGridSettings, MapPayload } from '../../lib/maps/map';
 import { loadMaps, marksOf, type OpenMap } from '../../lib/maps/marksStore';
 import { loadSeenMaps } from '../../lib/maps/fog/views';
-import { keepScenes, type ListedMap } from '../../lib/maps/overview';
+import { isMapGone, keepScenes, type ListedMap } from '../../lib/maps/overview';
 import { sceneOfMap, type MapScene } from '../../lib/maps/view/scene';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
+import { showToast } from '../../lib/ui/toast';
+import '../../lib/icons/maps';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { isUuid } from '../../lib/validate';
@@ -56,18 +59,23 @@ export interface MapItem extends ListedMap {
   /** Changes with the picture */
   version: string;
   north: number;
+  /** Counted in the scene, as the marks */
+  grid: MapGridSettings | null;
+  cell: MapPayload['cell'];
 }
 
 /** A map whose row the reader has */
 export type WholeMapItem = MapItem & { open: OpenMap };
 
 const wholeItem = (open: OpenMap): MapItem => {
-  const { title, folder, picture, north } = open.map.payload;
-  return { id: open.id, title, folder, marks: marksOf(open), open, scene: sceneOfMap(picture), version: picture.key, north };
+  const { title, folder, picture, north, grid, cell } = open.map.payload;
+  return { id: open.id, title, folder, marks: marksOf(open), open, scene: sceneOfMap(picture), version: picture.key, north, grid, cell };
 };
 
 /** Whoever leaves a party loses its views at once, before any key changes */
 const LIVE_TABLES = ['campaign_content', 'campaign_map_views', 'campaign_party_members'] as const;
+/** A character that goes to somebody else or becomes an NPC takes its views along; every save of a sheet signals the same, so this one waits longer */
+const CHARACTER_TABLES = ['characters'] as const;
 
 function inAddress(name: 'map' | 'draw'): string | null {
   const id = new URLSearchParams(window.location.search).get(name);
@@ -88,7 +96,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   const { keys, failed: keysFailed } = useCampaignKeys(campaignId, identity);
   const [loadFailed, setFailed] = useState(false);
   const failed = loadFailed || keysFailed;
-  const [loaded, setLoaded] = useState<{ items: MapItem[]; locked: number } | null>(null);
+  const [loaded, setLoaded] = useState<{ items: MapItem[]; locked: number; lockedIds: string[] } | null>(null);
   const [mapId, setMapId] = useState(() => inAddress('map'));
   /** The drawing that is open in the editor */
   const [drawingId, setDrawingId] = useState(() => (isDm ? inAddress('draw') : null));
@@ -107,7 +115,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
       // DM roles have every map whole
       const [{ maps, locked }, seen] = await Promise.all([loadMaps(campaignId, keys, identity), isDm ? { maps: [], locked: 0 } : loadSeenMaps(campaignId, keys, identity)]);
       const items = [...maps.map(wholeItem), ...seen.maps.map(({ places, ...map }): MapItem => ({ ...map, folder: '', marks: { placeId: null, places, links: [] }, open: null }))];
-      setLoaded((before) => ({ items: keepScenes(before?.items ?? [], items), locked: locked.length + seen.locked }));
+      setLoaded((before) => ({ items: keepScenes(before?.items ?? [], items), locked: locked.length + seen.locked, lockedIds: locked.map(({ id }) => id) }));
       setFailed(false);
     } catch (err) {
       console.error('[maps] Loading the maps failed:', err instanceof Error ? err.name : 'unknown');
@@ -116,6 +124,9 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   }, [campaignId, keys, identity, isDm]);
   useEffect(() => void reload(), [reload]);
   useRealtime(campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
+  // Only players' views of maps with fog have nothing to open
+  const seesViews = loaded?.items.some(({ open }) => open === null) ?? false;
+  useRealtime(campaignId, CHARACTER_TABLES, () => void reload(), { enabled: keys !== null && seesViews, throttleMs: 5000 });
 
   useEffect(() => {
     const back = () => {
@@ -158,13 +169,15 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
       </p>
     );
   }
-  const { items, locked } = loaded;
+  const { items, locked, lockedIds } = loaded;
   const access = { campaignId, keys, identity };
   const drawing = drawings?.all.find(({ id }) => id === drawingId) ?? null;
-  const source = item && drawings?.all.find((one) => one.mapId === item.id);
+  const source = item && drawings && [...drawings.all, ...drawings.locked].find((one) => one.mapId === item.id);
+  const isLocked = (id: string) => drawings?.locked.some((one) => one.id === id) ?? false;
   const itsDrawing = source
     ? {
-        open: () => show(source.id, 'draw'),
+        // Said here, so that nobody loses the map they are looking at
+        open: () => (isLocked(source.id) ? showToast(t.drawingLocked, 'warning') : show(source.id, 'draw')),
         remove: async () => {
           const { deleteDrawing } = await import('../../lib/maps/drawing/drawings');
           await deleteDrawing(campaignId, source.id);
@@ -179,9 +192,9 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
   return (
     <div className="space-y-5">
       {failed && <Alert tone="danger">{t.loadFailed}</Alert>}
-      {mapId && !item && <Alert tone="info">{t.gone}</Alert>}
+      {isMapGone(mapId, items, lockedIds) && <Alert tone="info">{t.gone}</Alert>}
       {locked > 0 && <Alert tone="warning">{locked === 1 ? t.lockedOne : formatMessage(t.lockedMany, { count: locked })}</Alert>}
-      {drawingId && drawings && !drawing && <Alert tone="info">{t.gone}</Alert>}
+      {drawingId && drawings && !drawing && (isLocked(drawingId) ? <Alert tone="warning">{t.drawingLocked}</Alert> : <Alert tone="info">{t.gone}</Alert>)}
       <MapOverview
         lang={lang}
         items={items}
@@ -193,7 +206,7 @@ function Maps(props: MapsAppProps & { identity: Identity }) {
         drafts={isDm && drawings && drawings.drafts.length > 0 && <DraftList lang={lang} campaignId={campaignId} drafts={drawings.drafts} onOpen={(id) => show(id, 'draw')} onDeleted={() => void reloadDrawings()} />}
       />
       {isDm && drawing && <DrawPage key={drawing.id} lang={lang} access={access} drawing={drawing} graph={world.graph} reloadGraph={world.reload} guard={guard} map={items.find(({ id }) => id === drawing.mapId) ?? null} onClose={() => show(drawing.mapId)} onFinished={finished} />}
-      {item && <OpenMapPage key={item.id} {...props} access={access} item={item} items={items} graph={world.graph} reloadGraph={world.reload} reload={reload} onOpen={show} onAdd={add} drawing={itsDrawing} />}
+      {item && <OpenMapPage key={item.id} {...props} access={access} item={item} items={items} graph={world.graph} reloadGraph={world.reload} reload={reload} onOpen={show} onAdd={add} drawing={itsDrawing} knowsDrawing={async () => drawings !== null || reloadDrawings()} />}
       {isDm && adding?.way === 'draw' && (
         <DrawingDialog
           lang={lang}

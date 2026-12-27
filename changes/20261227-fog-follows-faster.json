@@ -1,0 +1,4 @@
+{
+  "parts": { "maps": "patch" },
+  "summary": "Follow many maps with fog faster, close them when a character changes hands, and show in previews where most is uncovered"
+}
