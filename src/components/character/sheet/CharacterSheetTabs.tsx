@@ -20,6 +20,7 @@ import { itemSpellGrants } from '../../../lib/play/spellbook';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
 import TabSwipe from '../../base/TabSwipe';
+import '../../../styles/sheet.css';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
 import { useAllTranslations } from '../../../i18n/useAllTranslations';
 import '../../../i18n/parts/characters';
@@ -243,7 +244,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   return (
     <SheetSearchContext.Provider value={searchValue}>
       <section className="rounded-xl border border-line realm-surface">
-        <div ref={head} className="realm-sheet-head">
+        <div ref={head} className="realm-sheet-bar">
           <div className="px-4 pt-4 max-sm:pt-2">
             <SearchField
               label={s.label}

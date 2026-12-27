@@ -1569,16 +1569,17 @@ button.realm-pack-list__name:focus-visible {
 
 /* Phones: search and tab bar of the sheet stay below the app navbar */
 @media (max-width: 39.9375rem) {
-  .realm-sheet-head {
+  .realm-sheet-bar {
     position: sticky;
-    top: calc(3.75rem + var(--realm-top-inset));
+    top: calc(4rem + var(--realm-top-inset));
     z-index: 18;
     border-radius: 0.75rem 0.75rem 0 0;
-    background: var(--color-surface);
+    /* Opaque: the surface alone lets text shine through */
+    background: linear-gradient(var(--color-surface), var(--color-surface)), var(--realm-bg-canvas);
   }
 
   /* The island above a checkpoint keeps that place */
-  :root:has(.realm-checkpoint-island) .realm-sheet-head {
+  :root:has(.realm-checkpoint-island) .realm-sheet-bar {
     position: static;
   }
 
@@ -1603,7 +1604,7 @@ button.realm-pack-list__name:focus-visible {
   padding: 1.25rem 1.5rem 1rem;
   border: 1px solid var(--realm-border-gold);
   border-radius: 1.25rem;
-  background: var(--realm-bg-card);
+  background: linear-gradient(var(--realm-bg-card), var(--realm-bg-card)), var(--realm-bg-canvas);
   box-shadow: 0 18px 48px -12px color-mix(in srgb, var(--realm-bg-canvas) 85%, transparent);
   overflow: hidden;
   pointer-events: none;
@@ -1699,6 +1700,17 @@ button.realm-pack-list__name:focus-visible {
   display: flex;
   align-items: stretch;
   gap: 0.375rem;
+}
+
+/* Phones: search and tabs already stay in view, a second bar would leave no room for the spells */
+@media (max-width: 39.9375rem) {
+  .realm-spellbook__bar {
+    position: static;
+  }
+
+  .realm-spellbook__stat-group {
+    flex-wrap: wrap;
+  }
 }
 
 .realm-spell-card {

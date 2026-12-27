@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { hasOwnGesture, startsAtEdge, swipeDirection, swipeTarget } from '../../lib/ui/swipe';
 import Icon from './Icon';
 import type { TabItem } from './Tabs';
+import '../../styles/sheet.css';
 
 /** Same width as `.realm-swipe-area` */
 const PHONE = '(max-width: 39.9375rem)';
