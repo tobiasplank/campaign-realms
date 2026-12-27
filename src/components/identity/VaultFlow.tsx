@@ -37,7 +37,7 @@ type View =
   /** The words of this vault were never confirmed as kept, or are not known here */
   | { kind: 'no-seed' }
   | { kind: 'done' }
-  | { kind: 'not-kept' }
+  | { kind: 'not-kept'; noSeed: boolean }
   | { kind: 'unlock'; state: Extract<IdentityState, { state: 'locked' }> };
 
 /** The step leaves no entry in the history, so "back" never leads into it */
@@ -55,9 +55,10 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
     window.close();
   }, [userId, ownTab, redirect]);
 
-  const finish = useCallback(async () => {
-    if (!(await keepsIdentity(userId))) return setView({ kind: 'not-kept' });
-    if (isSeedUnconfirmed(userId)) return setView({ kind: 'no-seed' });
+  const finish = useCallback(async (seedUnknown = false) => {
+    const noSeed = seedUnknown || isSeedUnconfirmed(userId);
+    if (!(await keepsIdentity(userId))) return setView({ kind: 'not-kept', noSeed });
+    if (noSeed) return setView({ kind: 'no-seed' });
     leave();
   }, [userId, leave]);
 
@@ -124,6 +125,7 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
     return (
       <div className="space-y-4">
         <Alert tone="warning">{labels.notKept}</Alert>
+        {view.noSeed && <Alert tone="info">{labels.seedUnconfirmed}</Alert>}
         <a href={redirect} className="realm-btn realm-btn--secondary realm-btn--sm">
           {labels.continue}
         </a>
@@ -137,7 +139,7 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
     return (
       <div className="space-y-3">
         {step}
-        <VaultCreateForm userId={userId} labels={labels} onCreated={(_identity, mnemonic) => setView(mnemonic ? { kind: 'seed', mnemonic } : { kind: 'no-seed' })} />
+        <VaultCreateForm userId={userId} labels={labels} onCreated={(_identity, mnemonic) => (mnemonic ? setView({ kind: 'seed', mnemonic }) : void finish(true))} />
       </div>
     );
   }
