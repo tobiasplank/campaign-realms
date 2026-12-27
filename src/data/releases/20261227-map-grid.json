@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "maps",
+  "title": {
+    "en": "Grid and distances on maps",
+    "de": "Raster und Entfernungen auf Karten"
+  },
+  "points": [
+    {
+      "en": "As a DM you can lay a grid of squares or hexagons over any map and choose its color and strength.",
+      "de": "Der DM kann über jede Karte ein Raster aus Quadraten oder Sechsecken legen und Farbe und Deckkraft wählen."
+    },
+    {
+      "en": "If a map already has a printed grid, you place two points on it, and the new grid then lies exactly on the printed one.",
+      "de": "Hat eine Karte schon ein gedrucktes Raster, setzt du zwei Punkte darauf, und das neue Raster liegt danach genau auf dem gedruckten."
+    },
+    {
+      "en": "You set how large a cell is. If you don't know it, you give the distance between two places, and the size follows from it.",
+      "de": "Du legst fest, wie groß ein Feld ist. Weißt du es nicht, gibst du die Entfernung zwischen zwei Stellen an, und daraus ergibt sich die Größe."
+    },
+    {
+      "en": "With the ruler everyone can measure how long a way is, along the cells or in a straight line, and only you see your own measuring.",
+      "de": "Mit dem Lineal können alle messen, wie lang ein Weg ist, nach Feldern oder gerade. Was du misst, siehst nur du."
+    }
+  ],
+  "details": {
+    "en": "Open a map as a DM and choose “Grid and scale” in its menu. Everything you change shows on the map at once, and “Save” keeps it. For a scan that is slightly stretched, switch on “Cells aren't quite square”, and check the grid at the other end of the map with “Adjust at the other end”. You decide whether players see the grid. Without it they measure straight lines only, and on maps with fog they can't measure at all then. To measure, click the ruler beside the map, then the start of the way and each further point. When you measure along the cells, a diagonal step counts like a straight one, unless you switch on “Measure diagonals exactly”.",
+    "de": "Öffne als DM eine Karte und wähle in ihrem Menü „Raster und Maßstab“. Alles, was du änderst, siehst du sofort auf der Karte, und „Speichern“ übernimmt es. Ist ein Scan etwas verzogen, schalte „Felder sind nicht ganz quadratisch“ ein und prüfe das Raster mit „Am anderen Ende nachstellen“ auch auf der anderen Seite der Karte. Du entscheidest, ob Spieler das Raster sehen. Ohne Raster messen sie nur gerade Strecken, und auf Karten mit Nebel können sie dann gar nicht messen. Zum Messen klickst du auf das Lineal bei der Karte, dann auf den Anfang und auf jeden weiteren Punkt des Weges. Nach Feldern zählt ein schräger Schritt wie ein gerader, außer du schaltest „Diagonalen genau messen“ ein."
+  },
+  "image": {
+    "en": "/releases/20261227-map-grid/grid-en.webp",
+    "de": "/releases/20261227-map-grid/grid-de.webp"
+  },
+  "alt": {
+    "en": "A map of a small keep by a forest with a golden grid, on which a way of three points is measured",
+    "de": "Eine Karte einer kleinen Feste am Waldrand mit goldenem Raster, auf der ein Weg über drei Punkte gemessen wird"
+  }
+}
