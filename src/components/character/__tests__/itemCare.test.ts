@@ -23,7 +23,7 @@ let state: CharacterPlayState;
 let taken: { current: Taken };
 const update: ItemCareInput['update'] = (next) => void (state = typeof next === 'function' ? next(state) : next);
 /** Draws the sheet; the hook sees what it stores only with the next drawing */
-const show = (next: CharacterPlayState, armorClass: object, channel: string | null = null) => {
+const show = (next: CharacterPlayState, armorClass: object, channel: string | null = null, changed: Partial<ItemCareInput> = {}) => {
   state = next;
   const input = {
     sheet: { armorClass, equipment: { items: [], coins: {} }, spellcastingClasses: [], spellGroups: [] },
@@ -33,8 +33,9 @@ const show = (next: CharacterPlayState, armorClass: object, channel: string | nu
     dictionary: en,
     itemName: () => '',
     countsWear: true,
+    stopped: false,
   } as unknown as Omit<ItemCareInput, 'state' | 'update' | 'taken'>;
-  page.render(() => void useItemCare({ ...input, state: next, update, taken, channel }));
+  page.render(() => void useItemCare({ ...input, state: next, update, taken, channel, ...changed }));
 };
 const wear = (ref: string) => state.wear?.[wearKey(ref, 'good')] ?? 0;
 beforeEach(() => {
@@ -75,4 +76,31 @@ it('leaves a hit to the first window of the sheet, and goes on once that one clo
   // What it did not count before stays with the other window
   show({ ...state }, { armor }, 'character:bram');
   expect(wear(armor)).toBe(once);
+});
+
+it.each<[string, Partial<ItemCareInput>]>([
+  ['stores nothing any more', { stopped: true }],
+  ['has no inventory', { ledger: null }],
+])('leaves the count to the next window while this one %s', async (_why, unable) => {
+  const holding = new Set<unknown>();
+  const request = vi.fn(async (_name: string, _options: object, start: () => Promise<void>) => {
+    const done = start();
+    holding.add(done);
+    await done;
+    holding.delete(done);
+  });
+  vi.stubGlobal('navigator', { locks: { request } });
+  page.reset();
+  show(emptyPlayState(), { armor }, 'character:bram', unable);
+  expect(request).not.toHaveBeenCalled();
+  show(state, { armor }, 'character:bram');
+  expect(holding.size).toBe(1);
+  show(state, { armor }, 'character:bram', unable);
+  await vi.waitFor(() => expect(holding.size).toBe(0));
+  // What reaches it now counts elsewhere
+  show({ ...state, damage: 5 }, { armor }, 'character:bram', unable);
+  expect(wear(armor)).toBe(0);
+  show(state, { armor }, 'character:bram');
+  show({ ...state, damage: 8 }, { armor }, 'character:bram');
+  expect(wear(armor)).toBeGreaterThan(0);
 });

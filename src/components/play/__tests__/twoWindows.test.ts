@@ -227,8 +227,10 @@ describe('the second window of a sheet', () => {
   it('tells both whether the member lost a change', async () => {
     elsewhere({ exhaustion: 2 });
     views[1].update({ ...views[1].state, exhaustion: 1 });
+    expect(views.map((view) => view.stopped)).toEqual([false, false]);
     await wait(4000);
     expect(lost).toEqual([true, true]);
+    expect(views.map((view) => view.stopped)).toEqual([true, true]);
   });
 
   it('tells the second one that its change is lost when that crossed the message', async () => {

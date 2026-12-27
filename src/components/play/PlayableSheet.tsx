@@ -338,7 +338,7 @@ export function PlayableSheet({
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
-  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, taken: play.taken, roller, dictionary, itemName, countsWear, channel: session.channel });
+  const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, taken: play.taken, roller, dictionary, itemName, stopped: play.stopped, countsWear, channel: session.channel });
   // Repair offers between characters (phase R): this browser answers offers for the character and spends its own casts
   const latestPlay = useRef(play);
   latestPlay.current = play;

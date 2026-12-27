@@ -6,13 +6,16 @@
  */
 import { useEffect, useRef } from 'react';
 
-/** True in the elected window; everywhere without a name or in browsers that can't elect */
-export function useOneWindow(name: string | null): { readonly current: boolean } {
+/**
+ * True in the elected window; without a name or in browsers that can't elect
+ * in every `able` one. A window that can't do the work leaves it to the others.
+ */
+export function useOneWindow(name: string | null, able: boolean): { readonly current: boolean } {
   const alone = name === null || typeof navigator === 'undefined' || !('locks' in navigator);
-  const elected = useRef(alone);
+  const elected = useRef(able && alone);
   useEffect(() => {
-    elected.current = alone;
-    if (alone) return;
+    elected.current = able && alone;
+    if (!able || alone) return;
     const abort = new AbortController();
     let release: (() => void) | null = null;
     navigator.locks
@@ -29,6 +32,6 @@ export function useOneWindow(name: string | null): { readonly current: boolean }
       abort.abort();
       release?.();
     };
-  }, [name, alone]);
+  }, [name, alone, able]);
   return elected;
 }

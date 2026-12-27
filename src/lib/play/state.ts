@@ -913,10 +913,10 @@ export function setDoses(state: CharacterPlayState, ref: string, left: number): 
   return compact({ ...state, doses: Object.keys(doses).length > 0 ? doses : undefined });
 }
 
-/** Counts uses of an item line; returns the state and whether the line lost a stage (counter starts over) */
 /** Hit points or temporary ones were lost on the way from one state to the next */
 export const isHurt = (before: Pick<CharacterPlayState, 'damage' | 'tempHp'>, after: Pick<CharacterPlayState, 'damage' | 'tempHp'>): boolean => after.damage > before.damage || after.tempHp < before.tempHp;
 
+/** Counts uses of an item line; returns the state and whether the line lost a stage (counter starts over) */
 export function addWear(state: CharacterPlayState, key: string, points: number, durability: number): { state: CharacterPlayState; worn: boolean } {
   const total = (state.wear?.[key] ?? 0) + points;
   const worn = total >= durability;
