@@ -1,0 +1,27 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Keep track of loot and rounds",
+    "de": "Beute und Runden im Blick"
+  },
+  "points": [
+    {
+      "en": "After a fight, DMs see when its loot was handed out, so two DMs don’t hand it out twice by accident.",
+      "de": "Nach einem Kampf sehen DMs, wann die Beute verteilt wurde. So verteilen zwei DMs sie nicht versehentlich doppelt."
+    },
+    {
+      "en": "Rounds are counted through the whole encounter, also when it turns into a pursuit.",
+      "de": "Die Runden zählen durch das ganze Encounter weiter, auch wenn daraus eine Verfolgung wird."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261227-loot-and-rounds/loot-en.webp",
+    "de": "/releases/20261227-loot-and-rounds/loot-de.webp"
+  },
+  "alt": {
+    "en": "An ended encounter, below it says when the loot was handed out",
+    "de": "Ein beendetes Encounter, darunter steht, wann die Beute verteilt wurde"
+  }
+}

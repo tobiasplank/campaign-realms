@@ -8,5 +8,6 @@
   "minClient": true,
   "reason": "The content store only shares a helper that writes over a damaged row",
   "rollback": false,
-  "rollbackReason": "Older releases can't read the notes and hidden objectives of a quest once its hidden links stand beside them"
+  "rollbackReason": "Older releases can't read the notes and hidden objectives of a quest once its hidden links stand beside them",
+  "note": "20261227-hidden-places"
 }

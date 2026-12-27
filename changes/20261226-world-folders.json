@@ -1,4 +1,5 @@
 {
   "parts": { "world": "minor" },
-  "summary": "Show the world as folders with lines, pictures and folding, and an entry with its picture and cards for the persons, organizations and places in it"
+  "summary": "Show the world as folders with lines, pictures and folding, and an entry with its picture and cards for the persons, organizations and places in it",
+  "note": "20261227-world-folders"
 }
