@@ -286,6 +286,8 @@ export const texts = {
       accepted: "Done, {player} accepted",
       needsReview: "This changed the sheet. You still have to approve it.",
       reviewSheet: "View and approve the sheet",
+      toApprove: "The sheet is waiting for your approval",
+      toApproveText: "Nothing is open here anymore. You only have to approve the sheet.",
       allowed: "Allowed, the sheet stays as it is",
       allowedText: "If something about it changes on the sheet or in the background, we ask you again.",
       disallow: "Do not allow it after all",

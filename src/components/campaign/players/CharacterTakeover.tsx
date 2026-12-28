@@ -41,6 +41,7 @@ import ProblemStep from './ProblemStep';
 import { describeProblem, type ProblemText } from './problemText';
 import { checkCharacter, problemKey, problemTarget, replaceField, takeoverContent, unlockForCharacter, type ProblemTarget } from '../../../lib/characters/campaignCheck';
 import { contentForCharacter, loadCampaignContext, type CampaignContext } from '../../../lib/characters/campaignContext';
+import { fetchCampaignCharacter } from '../../../lib/characters/client';
 import { closeProposal, fetchProposal, openProposalAsDm, saveProposal, type OpenProposal } from '../../../lib/characters/proposals';
 import type { ProposalResponse } from '../../../lib/characters/proposalWire';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
@@ -64,6 +65,7 @@ import { loadStoredIndex } from '../../../lib/catalog/sync';
 import type { CatalogEntry } from '../../../lib/catalog/model';
 import { catalogSuggestions, copyIntoCampaign } from '../../../lib/catalog/copy';
 import { isCampaignDm } from '../../../lib/rbac';
+import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { loadCampaignLibrary } from '../../../lib/campaignContent/library';
 import { fetchCampaignContent } from '../../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../../lib/campaignContent/kinds';
@@ -86,6 +88,7 @@ interface CharacterTakeoverProps {
 }
 
 interface Session {
+  record: CampaignCharacterRecord;
   keys: CampaignKeys;
   context: CampaignContext;
   sheet: CharacterSheetSection;
@@ -113,6 +116,8 @@ interface Draft {
 }
 
 const SAVE_DELAY_MS = 1500;
+/** The player answers a proposal, or the sheet changes or is approved */
+const LIVE_TABLES = ['characters', 'character_approvals', 'character_proposals'] as const;
 
 async function openSession(props: CharacterTakeoverProps, identity: Identity, { takeover: t, characters }: TranslationDictionary): Promise<Load> {
   const keys = await ensureCampaignKeys(props.campaignId, identity);
@@ -151,6 +156,7 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, { 
   return {
     kind: 'ready',
     session: {
+      record,
       keys,
       context,
       sheet: sheet.value,
@@ -163,7 +169,7 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, { 
       allowances,
       response,
       opened,
-      unapproved: !props.ownerIsDm && approval !== 'approved',
+      unapproved: !props.ownerIsDm && approval !== 'approved' && approval !== 'unread',
     },
   };
 }
@@ -219,7 +225,16 @@ function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: Ru
   }
 }
 
-function Takeover({ session, identity, dictionary, props }: { session: Session; identity: Identity; dictionary: TranslationDictionary; props: CharacterTakeoverProps }) {
+interface TakeoverProps {
+  session: Session;
+  identity: Identity;
+  dictionary: TranslationDictionary;
+  props: CharacterTakeoverProps;
+  /** Something changed: `current` answers with the proposal shown now, or null while the DM is at work here */
+  onChanged: (current: () => ProposalResponse | null) => void;
+}
+
+function Takeover({ session, identity, dictionary, props, onChanged }: TakeoverProps) {
   const t = dictionary.takeover;
   const labels = useMemo(() => createRulesLabels(dictionary, props.lang, session.offer.content, session.sheet.references), [dictionary, props.lang, session]);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(session.opened));
@@ -537,6 +552,20 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
   const unread = !Array.isArray(allowances) && <Alert tone="warning">{allowances === 'damaged' ? t.card.allowedDamaged : t.card.allowedUnknown}</Alert>;
 
   const settled = problems.length === 0 && proposalItems.length === 0;
+  // Waiting for the player, or done: what changes elsewhere shows at once. Nothing typed or chosen here is lost
+  const atWork = sending || saving || action !== null || kept.size > 0 || JSON.stringify(draft) !== savedJson.current || !(settled || opened?.status === 'sent');
+  const shown = useRef<ProposalResponse | null>(null);
+  useEffect(() => {
+    shown.current = atWork ? null : response;
+  });
+  useRealtime(props.campaignId, LIVE_TABLES, () => onChanged(() => shown.current), { throttleMs: 1000 });
+
+  const reviewLink = (
+    <a className="realm-btn realm-btn--primary realm-btn--md" href={campaignCharacterPath(props.campaignPublicId, props.record.publicId)}>
+      <Icon name="arrow-right" />
+      {t.card.reviewSheet}
+    </a>
+  );
   if (settled || card) {
     const item = card ? draft.items[problemKey(card)] : undefined;
     const answer = item && answers.get(item.id);
@@ -581,17 +610,17 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
         {settled && acceptedItems.length > 0 && (
           <PointCard settled title={formatMessage(t.card.accepted, { player })} text={session.unapproved ? t.card.needsReview : undefined}>
             <ol className="space-y-2">{acceptedItems.map((item) => point(item, acceptedSteps.get(item.id)))}</ol>
-            {session.unapproved && (
-              <a className="realm-btn realm-btn--primary realm-btn--md" href={campaignCharacterPath(props.campaignPublicId, props.record.publicId)}>
-                <Icon name="arrow-right" />
-                {t.card.reviewSheet}
-              </a>
-            )}
+            {session.unapproved && reviewLink}
+          </PointCard>
+        )}
+        {settled && acceptedItems.length === 0 && session.unapproved && (
+          <PointCard title={t.card.toApprove} text={t.card.toApproveText}>
+            {reviewLink}
           </PointCard>
         )}
         {allowedCards}
         {!card && notice && <Alert tone="danger">{notice.message}</Alert>}
-        {!card && allowed.length === 0 && acceptedItems.length === 0 && <Alert tone="success">{t.noProblems}</Alert>}
+        {!card && allowed.length === 0 && acceptedItems.length === 0 && !session.unapproved && <Alert tone="success">{t.noProblems}</Alert>}
       </div>
     );
   }
@@ -707,6 +736,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
 function Loader({ identity, dictionary, props }: { identity: Identity; dictionary: TranslationDictionary; props: CharacterTakeoverProps }) {
   const t = dictionary.takeover;
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  const [run, setRun] = useState(0);
   useEffect(() => {
     let active = true;
     openSession(props, identity, dictionary)
@@ -718,8 +748,25 @@ function Loader({ identity, dictionary, props }: { identity: Identity; dictionar
     return () => {
       active = false;
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- the page decides the character; reload to see a new state
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the page decides the character; `refresh` loads what changes
   }, [identity]);
+
+  /** What became of the character and its proposal meanwhile */
+  const refresh = async (session: Session, current: () => ProposalResponse | null) => {
+    if (!current()) return;
+    try {
+      const [record, response] = await Promise.all([fetchCampaignCharacter(props.campaignId, props.record.publicId), fetchProposal(props.campaignId, props.record.id)]);
+      const now = current();
+      // Signals name no character: mostly it is another one
+      if (!now || JSON.stringify([record, response]) === JSON.stringify([session.record, now])) return;
+      const next = await openSession({ ...props, record }, identity, dictionary);
+      if (next.kind !== 'ready' || !current()) return;
+      setLoad(next);
+      setRun((count) => count + 1);
+    } catch (err) {
+      console.error('[takeover] Loading what changed failed:', err);
+    }
+  };
 
   if (load.kind === 'loading') {
     return (
@@ -736,7 +783,7 @@ function Loader({ identity, dictionary, props }: { identity: Identity; dictionar
       </div>
     );
   }
-  return <Takeover session={load.session} identity={identity} dictionary={dictionary} props={props} />;
+  return <Takeover key={run} session={load.session} identity={identity} dictionary={dictionary} props={{ ...props, record: load.session.record }} onChanged={(current) => void refresh(load.session, current)} />;
 }
 
 function CharacterTakeover(props: CharacterTakeoverProps) {

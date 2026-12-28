@@ -288,6 +288,8 @@ export const texts: typeof english = {
       accepted: "Erledigt, {player} hat angenommen",
       needsReview: "Der Bogen hat sich dadurch geändert. Du musst ihn noch freigeben.",
       reviewSheet: "Bogen ansehen und freigeben",
+      toApprove: "Der Bogen wartet auf deine Freigabe",
+      toApproveText: "Hier ist nichts mehr offen. Du musst den Bogen nur noch freigeben.",
       allowed: "Erlaubt, der Bogen bleibt so",
       allowedText: "Ändert sich hier etwas auf dem Bogen oder am Hintergrund, fragen wir dich neu.",
       disallow: "Doch nicht erlauben",
