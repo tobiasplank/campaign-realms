@@ -101,7 +101,7 @@ export const POST: APIRoute = async (context) => {
     // profile row (with its checked username) is made by handle_new_user.
     const flags = await readProfileFlags(serviceClient, data.user.id);
     if (!flags) {
-      await locals.supabase.auth.signOut();
+      await locals.supabase.auth.signOut({ scope: 'local' });
       return new Response(
         JSON.stringify({ error: 'serverError' }),
         { status: 503, headers: { 'Content-Type': 'application/json' } }

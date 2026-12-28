@@ -3,6 +3,7 @@
  * when what it was for did not happen. Used by the sign-in, the password
  * reset with the recovery seed and the password change in the settings.
  */
+import { randomInt } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/database.types';
 import { errorCode } from '../api/errors';
@@ -20,7 +21,8 @@ export interface CodeClaim {
 /** Uses the code up in one step, so the same code never counts twice */
 export async function claimRecoveryCode(service: ServiceClient, userId: string, code: string): Promise<CodeClaim> {
   const codeHash = await hashRecoveryCode(code);
-  const usedAt = new Date().toISOString();
+  // The database keeps microseconds; random ones tell this claim from another at the same moment
+  const usedAt = new Date().toISOString().replace('Z', `${String(randomInt(1000)).padStart(3, '0')}Z`);
   const giveBack = async (): Promise<void> => {
     const { error } = await service.from('user_recovery_codes').update({ is_used: false, used_at: null }).eq('user_id', userId).eq('code_hash', codeHash).eq('used_at', usedAt);
     if (error) console.error('[auth] Giving the recovery code back failed:', errorCode(error));

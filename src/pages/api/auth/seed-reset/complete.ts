@@ -108,6 +108,7 @@ export const POST: APIRoute = async (context) => {
       await claim.giveBack();
       return stop(passwordRefused(setError));
     }
+    void sendSecurityMail(account, 'passwordChanged', { origin: context.url.origin });
     const removed = await removeFactors(service, userId);
     if (removed) void sendSecurityMail(account, 'mfaRecovered', { origin: context.url.origin });
     // The new password counts all the same; the sign-in then asks for the factor, and the code still works there

@@ -22,10 +22,11 @@ const server = vi.hoisted(() => ({
   codeUnused: true,
   password: 'old',
   done: [] as string[],
+  mails: [] as string[],
   service: true,
 }));
 
-vi.mock('../../mail/security', () => ({ sendSecurityMail: async () => undefined }));
+vi.mock('../../mail/security', () => ({ sendSecurityMail: async (_user: unknown, kind: string) => void server.mails.push(kind) }));
 vi.mock('../devices', () => ({ noteSignIn: async () => undefined }));
 vi.mock('../../mfa/recoveryCodes', () => ({ hashRecoveryCode: async (code: string) => `hash of ${code}` }));
 
@@ -129,7 +130,7 @@ const LATER_RESET = { status: 503, error: 'tryLater' };
 const LATER_SETTINGS = { status: 503, error: 'Something went wrong on the server. Please try again later.' };
 
 beforeEach(() => {
-  Object.assign(server, { down: '', lost: '', refused: {}, factors: [APP], flag: true, codeUnused: true, password: 'old', done: [], service: true });
+  Object.assign(server, { down: '', lost: '', refused: {}, factors: [APP], flag: true, codeUnused: true, password: 'old', done: [], mails: [], service: true });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -323,5 +324,30 @@ describe('signing in with a recovery code', () => {
       Object.assign(server, { down, refused: {} });
       expect(await signIn(TOTP)).toEqual(LATER);
     }
+  });
+});
+
+describe('the mails about a new password', () => {
+  // The service writes about a password the account sets itself, never about one the server sets
+  it('come from here only when the server set it', async () => {
+    expect((await reset(TOTP)).status).toBe(200);
+    expect(server.mails).toEqual([]);
+  });
+
+  it('name the password, and the second factor only when it is off', async () => {
+    expect((await reset(RECOVERY)).status).toBe(200);
+    expect(server.mails).toEqual(['passwordChanged', 'mfaRecovered']);
+  });
+
+  it('are sent also when the second factor stays', async () => {
+    server.down = 'remove app';
+    expect((await reset(RECOVERY)).status).toBe(200);
+    expect(server.mails).toEqual(['passwordChanged']);
+  });
+
+  it('are not sent when nothing changed', async () => {
+    server.down = 'password';
+    expect((await reset(RECOVERY)).status).toBe(503);
+    expect(server.mails).toEqual([]);
   });
 });
