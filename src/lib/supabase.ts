@@ -44,13 +44,27 @@ type ServerClient = ReturnType<typeof createServerClient<Database>>;
 // cookies after the response has already started streaming.
 const requestClients = new WeakMap<AstroCookies, ServerClient>();
 
+/** The session's cookies: the token (in pieces when it is long) and the account's data */
+const SESSION_COOKIE = /-auth-token(?:-user)?(?:\.\d+)?$/;
+
 export function createSupabaseServerClient(context: { cookies: AstroCookies; request: Request }): ServerClient {
   const cached = requestClients.get(context.cookies);
   if (cached) return cached;
 
   const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig();
 
+  // The library drops the session when renewing it is refused, also when the
+  // service only takes no more requests just now. Then the cookies stay, until a new session replaces them.
+  let keepSession = false;
+  const watchedFetch: typeof fetch = async (input, init) => {
+    const response = await fetch(input, init); // eslint-disable-line no-restricted-syntax -- the server asks the sign-in service, not our API
+    const url = input instanceof Request ? input.url : String(input);
+    if (response.status === 429 && url.includes('/token?grant_type=refresh_token')) keepSession = true;
+    return response;
+  };
+
   const client = createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
+    global: { fetch: watchedFetch },
     cookies: {
       getAll() {
         return parseCookieHeader(context.request.headers.get('Cookie') ?? '').map(({ name, value }) => ({
@@ -59,7 +73,9 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
         }));
       },
       setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
+        if (cookiesToSet.some(({ name, value }) => value !== '' && SESSION_COOKIE.test(name))) keepSession = false;
         cookiesToSet.forEach(({ name, value, options }) => {
+          if (keepSession && SESSION_COOKIE.test(name)) return;
           try {
             context.cookies.set(name, value, {
               ...options,
@@ -80,6 +96,11 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
 
   requestClients.set(context.cookies, client);
   return client;
+}
+
+/** Takes the session's cookies off this browser, also when the sign-in service gives no answer */
+export function dropSessionCookies({ cookies, request }: { cookies: AstroCookies; request: Request }): void {
+  for (const { name } of parseCookieHeader(request.headers.get('Cookie') ?? '')) if (SESSION_COOKIE.test(name)) cookies.delete(name, { path: '/' });
 }
 
 /** Service role key of the server (never sent to the browser) */

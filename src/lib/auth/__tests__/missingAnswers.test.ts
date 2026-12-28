@@ -7,7 +7,7 @@ import { GET as callback } from '../../../pages/api/auth/callback';
 import { POST as seedChallenge } from '../../../pages/api/auth/seed-reset/challenge';
 
 const OTHER = '0190a000-0000-7000-8000-000000000002';
-const server = vi.hoisted(() => ({ down: '', admins: 2, written: [] as string[], signedOut: false }));
+const server = vi.hoisted(() => ({ down: '', admins: 2, written: [] as string[], signedOut: '', known: true }));
 
 /** A query of `table`; its reads are named `<table>`, a list of admins `admins` */
 const table = vi.hoisted(() => (name: string) => {
@@ -38,7 +38,7 @@ const table = vi.hoisted(() => (name: string) => {
 
 const service = vi.hoisted(() => () => ({
   from: table,
-  rpc: () => ({ maybeSingle: async () => (server.down === 'account' ? { data: null, error: { code: '57014' } } : { data: { id: 'mira' }, error: null }) }),
+  rpc: () => ({ maybeSingle: async () => (server.down === 'account' ? { data: null, error: { code: '57014' } } : { data: server.known ? { id: 'mira' } : null, error: null }) }),
   auth: { admin: { updateUserById: async () => ({ error: null }) } },
 }));
 
@@ -53,14 +53,14 @@ async function send(route: APIRoute, path: string, body?: object): Promise<Respo
   const request = new Request(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
   const auth = {
     exchangeCodeForSession: async () => ({ data: { user: { id: 'mira' } }, error: null }),
-    signOut: async () => { server.signedOut = true; return { error: null }; },
+    signOut: async ({ scope }: { scope?: string } = {}) => { server.signedOut = scope ?? 'global'; return { error: null }; },
   };
   const context = { request, url, locals: { locale: 'en', t: (key: string) => key, supabase: { auth } }, redirect: (to: string) => new Response(null, { status: 302, headers: { Location: to } }) };
   return route(context as unknown as APIContext);
 }
 
 beforeEach(() => {
-  Object.assign(server, { down: '', admins: 2, written: [], signedOut: false });
+  Object.assign(server, { down: '', admins: 2, written: [], signedOut: '', known: true });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -70,7 +70,8 @@ describe('signing in with a provider', () => {
     expect((await send(callback, '/api/auth/callback?code=x')).headers.get('Location')).not.toContain('error=');
     server.down = 'profiles';
     expect((await send(callback, '/api/auth/callback?code=x')).headers.get('Location')).toContain('error=tryLater');
-    expect(server.signedOut).toBe(true);
+    // Other devices of the account stay signed in
+    expect(server.signedOut).toBe('local');
   });
 });
 
@@ -81,6 +82,11 @@ describe('the challenge for the recovery seed', () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: 'tryLater' });
     expect(server.written).toEqual([]);
+  });
+
+  it.each(['profiles', 'user_key_vaults'])('answers the same about "%s" for an account that does not exist', async (down) => {
+    Object.assign(server, { down, known: false });
+    expect((await send(seedChallenge, '/api/auth/seed-reset/challenge', { identifier: 'nobody' })).status).toBe(503);
   });
 
   it('is made otherwise', async () => {

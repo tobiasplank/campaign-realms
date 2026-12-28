@@ -29,7 +29,7 @@ export const GET: APIRoute = async (context) => {
         ]);
         // Without the account's flags nobody comes in, as in login.ts
         if (!flags) {
-          await locals.supabase.auth.signOut();
+          await locals.supabase.auth.signOut({ scope: 'local' });
           return fail('tryLater');
         }
         if (flags.isBanned) {
