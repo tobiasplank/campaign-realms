@@ -9,7 +9,6 @@ import type { CampaignKeys } from '../../campaign/keys';
 import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, requestContentRow, saveCampaignContent } from '../../campaignContent/client';
 import { saveWithRetry } from '../../campaignContent/library';
 import type { Identity } from '../../crypto/identity';
-import { fetchNpcs, openNpcSection } from '../../npcs/client';
 import { fetchUnlockRecipients, type UnlockRecipientsResponse } from '../../campaignContent/unlocks';
 import { FogRequestError, sendFogs } from '../fog/client';
 import { showsPoint, shownCells } from '../fog/mask';
@@ -23,9 +22,10 @@ import { changed, type FigureChange } from './changes';
 import { fetchBoard, sendFigures, type BoardState } from './client';
 import { EMPTY_BOARD, type Board, type Figure } from './figure';
 import { newBoardHead, type BoardHead } from './head';
+import { loadKnownNpcs } from './knownNpcs';
 import { onWholeMap, takenOver, type GroupMoves, type OpenMove } from './moves';
 import { openBoard, openCopy, openMove, sealBoard, sealCopy, tagsOf } from './seal';
-import { groupSees, lostSight, sameSeen, seenFigures, withBeginning, type GroupFog, type KnownNpcs } from './seen';
+import { groupSees, lostSight, sameSeen, seenFigures, withBeginning, type GroupFog } from './seen';
 import { TAKEN_MAX, type SaveFigures, type SealedCopy } from './wire';
 
 /** Changes, or what makes them from the newest figures: called again for every try, so nothing rests on what a page read earlier */
@@ -128,20 +128,10 @@ async function openMoves(campaignId: string, sheet: Sheet, { moves }: BoardState
   );
 }
 
-/** Names of the NPCs on the map as players know them; one whose card can't be read is missing. Null when none stands there. */
-async function npcsOn({ campaignId, keys, identity }: FigureAccess, figures: readonly Figure[]): Promise<{ known: KnownNpcs; all: ReadonlySet<string> } | null> {
+/** The NPCs on the map as players know them; null when none stands there */
+async function npcsOn(access: FigureAccess, figures: readonly Figure[]): Promise<Awaited<ReturnType<typeof loadKnownNpcs>> | null> {
   const wanted = new Set(figures.flatMap(({ of }) => (of.kind === 'npc' ? [of.id] : [])));
-  if (wanted.size === 0) return null;
-  const list = await fetchNpcs(campaignId);
-  const known = new Map<string, string | null>();
-  await Promise.all(
-    list.records.filter(({ id }) => wanted.has(id)).map(async (record) => {
-      if (!record.settings.revealed) return void known.set(record.id, null);
-      const card = await openNpcSection(record, 'card', list, keys, identity);
-      if (card.ok) known.set(record.id, card.value.name);
-    }),
-  );
-  return { known, all: new Set(list.records.map(({ id }) => id)) };
+  return wanted.size === 0 ? null : loadKnownNpcs(access, wanted);
 }
 
 /** The head of a board; it never changes, so the shared copy will do */

@@ -5,7 +5,8 @@ import { deriveState } from '../../../encounters/state';
 import type { HandoffStorage } from '../../../ui/handoff';
 import { changed, undoing } from '../changes';
 import type { Figure, FigureOf } from '../figure';
-import { clearedBy, clearing, handFight, insteadOfNpcs, isPlaced, lineupOn, nextToPlace, nowHidden, takeFight, toLink, uncleared } from '../lineup';
+import { clearedBy, clearing, handFight, insteadOfNpcs, isPlaced, lineupOn, nextToPlace, nowHidden, npcsIn, takeFight, toLink, uncleared } from '../lineup';
+import { seenFigures, type KnownNpcs } from '../seen';
 
 const FIGHT = '01a24f67-bae7-77a8-bb61-c224b3b185a1';
 const MAP = '01a24f67-bae7-77a8-bb61-c224b3b185a2';
@@ -168,7 +169,7 @@ describe('putting a fight on a map', () => {
   });
 
   /** Came onto the map with the fight before and stayed there, so its figure doesn't say which NPC it is */
-  const over = (hidden = false) => new Map([[MAP, [{ pid: 'odo', npcId: GRAF, hidden }]]]);
+  const over = (hidden = false, name = 'Graf') => new Map([[MAP, [{ pid: 'odo', npcId: GRAF, hidden, name }]]]);
   const known = state({ t: 'unveil', pid: 'graf', name: 'Graf' });
 
   it('takes over an NPC that only came with the fight before, and leaves that fight alone', () => {
@@ -194,8 +195,55 @@ describe('putting a fight on a map', () => {
     expect(placed([fighter('odo', {}, MAP)], over())).toEqual([undefined]);
     expect(placed([fighter('odo', {}, MAP)], over(true))).toEqual([true]);
     expect(placed([fighter('odo', { kept: true }, MAP)], over())).toEqual([true]);
+    // Went by another name in the fight before
+    expect(placed([fighter('odo', {}, MAP)], over(false, 'Fremder'))).toEqual([true]);
     // Of a deleted fight nobody can say it any more
     expect(placed([fighter('odo', { npc: GRAF }, MAP)], new Map([[MAP, []]]))).toEqual([true]);
+  });
+
+  describe('an NPC a DM role put on the map itself', () => {
+    const own = (more: Partial<Figure> = {}) => figure({ kind: 'npc', id: GRAF }, { x: 7, y: 8, ...more });
+    const join = (npc: Figure, npcs?: KnownNpcs, fight = known) => {
+      const { drop, figures, hidden } = insteadOfNpcs(FIGHT, lineupOn(FIGHT, fight, [npc], new Map(), npcs).asNpc, mark);
+      return { after: ([{ do: 'drop', ids: drop }, { do: 'place', figures }] as const).reduce(changed, [npc]), told: hidden.map(({ name }) => name) };
+    };
+    const copy = (figures: readonly Figure[], npcs: KnownNpcs) => seenFigures(figures, null, new Set(), npcs, ({ id }) => id);
+
+    it('never gets its name in the copy of players who saw somebody unknown there', () => {
+      const secret: KnownNpcs = new Map([[GRAF, null]]);
+      const npc = own();
+      expect(copy([npc], secret)).toMatchObject([{ of: { kind: 'unknown' }, x: 7, y: 8 }]);
+      const { after, told } = join(npc, secret);
+      // Nobody stands on that spot any more, by whatever name
+      expect(copy(after, secret)).toEqual([]);
+      expect(after).toMatchObject([{ of: { kind: 'fighter', pid: 'graf' }, x: 7, y: 8, kept: true, npc: GRAF }]);
+      expect(told).toEqual(['Graf']);
+    });
+
+    it('stays in sight under the name players know', () => {
+      const { after, told } = join(own(), new Map([[GRAF, 'Graf']]));
+      expect([copy(after, new Map())?.length, after[0].kept, told]).toEqual([1, undefined, []]);
+      // Several of a kind are counted in the fight
+      const counted = state({ t: 'unveil', pid: 'graf', name: 'Graf 2' });
+      expect(join(own(), new Map([[GRAF, 'Graf']]), counted).after[0].kept).toBeUndefined();
+    });
+
+    it('is kept back when players know it by another name, or nobody can say', () => {
+      expect(join(own(), new Map([[GRAF, 'Fremder']])).after[0].kept).toBe(true);
+      expect(join(own(), new Map())).toMatchObject({ after: [{ kept: true }], told: ['Graf'] });
+      expect(join(own())).toMatchObject({ after: [{ kept: true }] });
+    });
+
+    it('names only whom players saw until then', () => {
+      expect(join(own({ kept: true }), new Map([[GRAF, null]]))).toMatchObject({ after: [{ kept: true }], told: [] });
+      // Known by name, but hidden in the fight
+      expect(join(own(), new Map([[GRAF, 'Graf']]), state()).told).toHaveLength(1);
+    });
+
+    it('asks only for those of the fight that stand there as NPCs', () => {
+      const others = [figure({ kind: 'npc', id: BRAM }), fighter('graf', { npc: GRAF })];
+      expect([npcsIn(known.combatants, others), npcsIn(known.combatants, [...others, own(), own()])]).toEqual([[], [GRAF]]);
+    });
   });
 
   it('leaves figures of a fight that is not over', () => {

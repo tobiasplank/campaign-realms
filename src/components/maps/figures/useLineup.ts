@@ -18,14 +18,16 @@ import type { MapAccess } from '../OpenMapPage';
 import type { Placing } from './FigurePanel';
 import type { FiguresInHand } from './useFigures';
 import { useFightsOver } from './useFightsOver';
+import { useKnownNpcs } from './useKnownNpcs';
 
 /** `onDone`: nobody is missing any more, or the fight is over */
 export function useLineup(lang: Locale, { campaignId, keys, identity }: MapAccess, fight: FightToPlace | null, { loaded, stored, faces, exchange }: Pick<FiguresInHand, 'loaded' | 'stored' | 'faces' | 'exchange'>, onDone: () => void): { placing: Placing | null; waiting: boolean } {
-  const t = getTranslations(lang).mapFigures.lineup;
+  const { lineup: t, takeOff } = getTranslations(lang).mapFigures;
   const over = fight !== null && loaded !== null && loaded.encounter?.id !== fight.encounter;
   const combatants = useMemo(() => (fight && loaded && !over ? stateOf(loaded).combatants : null), [fight, loaded, over]);
   const before = useFightsOver(campaignId, identity, fight?.encounter ?? null, stored);
-  const lineup = useMemo(() => (fight && combatants && stored && before ? lineupOn(fight.encounter, { combatants }, stored, before) : null), [fight, combatants, stored, before]);
+  const npcs = useKnownNpcs({ campaignId, keys, identity }, combatants, stored);
+  const lineup = useMemo(() => (fight && combatants && stored && before && npcs ? lineupOn(fight.encounter, { combatants }, stored, before, npcs) : null), [fight, combatants, stored, before, npcs]);
 
   /** Sizes of those a stat block stands behind, by the combatants asked for */
   const [sizes, setSizes] = useState<{ of: string; by: ReadonlyMap<string, Size> } | null>(null);
@@ -61,9 +63,10 @@ export function useLineup(lang: Locale, { campaignId, keys, identity }: MapAcces
     const joining = lineup ? toLink(lineup, linked.current) : [];
     if (!fight || joining.length === 0) return;
     for (const { who } of joining) linked.current.add(who.pid);
-    const { drop, figures } = insteadOfNpcs(fight.encounter, joining, newMark);
-    act.current.exchange(drop, figures, t.joined);
-  }, [fight, lineup, t]);
+    const { drop, figures, hidden } = insteadOfNpcs(fight.encounter, joining, newMark);
+    const names = [...new Set(hidden.map(({ name }) => name))];
+    act.current.exchange(drop, figures, names.length > 0 ? `${t.joined} ${formatMessage(takeOff.hidden, { names: new Intl.ListFormat(lang).format(names) })}` : t.joined);
+  }, [fight, lineup, lang, t, takeOff]);
 
   const placing = useMemo((): Placing | null => {
     if (!fight || !lineup || sizes?.of !== asked) return null;
