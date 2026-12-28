@@ -1,11 +1,13 @@
 /**
- * Open points of a sheet in words for DM roles (character takeover, player
- * list, review). The rules engine reports codes; here the point names what
- * stands on the sheet, what the rules expect and what that means for play.
- * The sentences are neutral, because a point sent to the player carries them
- * too. The player's own wizard keeps its texts (`labels.issue`).
+ * Open points of a sheet in words (the player's sheet, the DM's page for one
+ * character, player list, review). The rules engine reports codes; here the
+ * point names what stands on the sheet, what the rules expect and what that
+ * means for play. A `voice` speaks to the player or names the character to a
+ * DM role; without one the sentences are neutral, as a point sent to the
+ * player carries them. The wizard keeps its own texts (`labels.issue`).
  */
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/characters';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/players';
 import type { ResolvedBuild } from '../../../lib/rules/srd521/choices';
@@ -22,6 +24,8 @@ type Meaning = keyof PointTexts['meaning'];
 export interface ProblemText {
   /** The part of the sheet, short enough for a list of steps */
   title: string;
+  /** What is the matter in one line */
+  headline: string;
   /** What stands on the sheet and what the rules expect */
   text: string;
   /** What it means for the sheet; null where the point itself says it */
@@ -31,6 +35,9 @@ export interface ProblemText {
   /** A DM may leave it as it is: a rule the group plays differently, no missing choice */
   keepable: boolean;
 }
+
+/** Who reads the point: the character's player, or a DM role to whom the character is named */
+export type ProblemVoice = { kind: 'own' } | { kind: 'dm'; name: string };
 
 const MEANINGS: Readonly<Record<string, Meaning>> = {
   'content.unknown': 'ignored',
@@ -45,8 +52,6 @@ const MEANINGS: Readonly<Record<string, Meaning>> = {
   'abilities.point-buy-over-budget': 'counts',
   'abilities.rolls-invalid': 'counts',
   'abilities.rolls-mismatch': 'counts',
-  'background-bonus.ability-not-allowed': 'counts',
-  'background-bonus.invalid-distribution': 'counts',
   'choice.not-enough-options': 'open',
   'choice.too-many': 'surplus',
   'choice.duplicate': 'surplus',
@@ -59,8 +64,8 @@ const MEANINGS: Readonly<Record<string, Meaning>> = {
   'class-option.prerequisite': 'counts',
 };
 
-/** Points no sheet can do without */
-const NEVER_KEPT: ReadonlySet<string> = new Set(['content.unknown', 'level.out-of-range', 'level.not-supported', 'multiclass.level-invalid', 'multiclass.levels-exceed']);
+/** Points no sheet can do without, and rules of the campaign every sheet is aligned with (conform.ts) */
+const NEVER_KEPT: ReadonlySet<string> = new Set(['content.homebrew-not-allowed', 'multiclass.not-allowed', 'abilities.method-not-allowed', 'content.unknown', 'level.out-of-range', 'level.not-supported', 'multiclass.level-invalid', 'multiclass.levels-exceed']);
 
 const isAbility = (value: unknown): value is Ability => ABILITIES.some((ability) => ability === value);
 
@@ -81,13 +86,13 @@ function titleOf(issue: Issue, t: PointTexts): string {
 }
 
 /** Describes one point; `issues` is the whole check, whose issues of the same place and code are one point */
-export function describeProblem(issue: Issue, issues: readonly Issue[], resolved: ResolvedBuild, labels: RulesLabels, dictionary: TranslationDictionary, lang: string): ProblemText {
+export function describeProblem(issue: Issue, issues: readonly Issue[], resolved: ResolvedBuild, labels: RulesLabels, dictionary: TranslationDictionary, lang: string, voice?: ProblemVoice): ProblemText {
   const t = dictionary.takeover.points;
   const { build } = resolved;
   const together = issues.filter((other) => other.code === issue.code && other.path === issue.path);
   const list = (names: readonly string[], type: 'conjunction' | 'disjunction' = 'conjunction') => new Intl.ListFormat(lang, { type }).format([...new Set(names)]);
   const slot = slotOfPath(resolved.slots, issue.path ?? '');
-  const increase = (ability: Ability) => formatMessage(t.increase, { ability: labels.ability(ability), value: labels.modifier(build.backgroundBonus[ability] ?? 0) });
+  const increase = (ability: Ability) => formatMessage(dictionary.characters.increases.byPoints, { ability: labels.ability(ability), points: build.backgroundBonus[ability] ?? 0 });
 
   const params: Record<string, string | number> = { ...issue.params, level: build.level };
   if (issue.code === 'feat.prerequisite-level') params.required = issue.params?.level ?? '';
@@ -106,16 +111,20 @@ export function describeProblem(issue: Issue, issues: readonly Issue[], resolved
     const field = issue.path === 'class' || issue.path === 'background' || issue.path === 'species' ? issue.path : null;
     params.name = slot && !kind ? labels.pick(slot, ref, resolved) : labels.entry(kind ?? field ?? 'item', ref);
   }
+  let several = false;
+  if (voice?.kind === 'dm') params.character = voice.name;
   if (resolved.background) {
     const allowed = resolved.background.data.abilityScores;
     const raised = ABILITIES.filter((ability) => build.backgroundBonus[ability]);
     params.background = labels.text(resolved.background.name);
     params.allowed = list(allowed.map(labels.ability), 'disjunction');
-    params.given = list((issue.code === 'background-bonus.ability-not-allowed' ? raised.filter((ability) => !allowed.includes(ability)) : raised).map(increase));
+    const given = issue.code === 'background-bonus.ability-not-allowed' ? raised.filter((ability) => !allowed.includes(ability)) : raised;
+    several = given.length > 1;
+    params.given = list(given.map(increase));
   }
   if (issue.code === 'abilities.above-maximum') {
     const scores = finalAbilityScores(build);
-    params.abilities = list(together.flatMap(({ params: own }) => (isAbility(own?.ability) ? [formatMessage(t.increase, { ability: labels.ability(own.ability), value: scores[own.ability] })] : [])));
+    params.abilities = list(together.flatMap(({ params: own }) => (isAbility(own?.ability) ? [formatMessage(t.score, { ability: labels.ability(own.ability), value: scores[own.ability] })] : [])));
   }
   if (issue.code === 'abilities.method-not-allowed' && build.abilities) params.method = dictionary.characterWizard.abilitiesStep.methods[build.abilities.method];
   if (issue.code === 'class-option.prerequisite') {
@@ -128,12 +137,16 @@ export function describeProblem(issue: Issue, issues: readonly Issue[], resolved
     for (const key of ['spent', 'budget'] as const) params[key] = labels.gp(Number(issue.params?.[key] ?? 0));
   }
 
-  const texts: Readonly<Record<string, string>> = t.texts;
+  const spoken: Readonly<Record<string, string>> = voice ? (voice.kind === 'own' ? t.own : t.named) : {};
+  const texts: Readonly<Record<string, string>> = { ...t.texts, ...spoken };
+  const headlines: Readonly<Record<string, string>> = t.headlines;
   const open = issue.severity === 'incomplete';
   const meaning = open ? 'open' : MEANINGS[issue.code];
+  const title = slot ? labels.slotTitle(slot) : titleOf(issue, t);
   return {
-    title: slot ? labels.slotTitle(slot) : titleOf(issue, t),
-    text: formatMessage(texts[issue.code] ?? t.texts.fallback, params),
+    title,
+    headline: formatMessage(headlines[issue.code] ?? (open ? t.headlines.open : t.headlines.error), { title }),
+    text: formatMessage((several ? texts[`${issue.code}.several`] : undefined) ?? texts[issue.code] ?? t.texts.fallback, params),
     meaning: meaning ? t.meaning[meaning] : null,
     ask: issue.path === 'backgroundBonus' && resolved.background ? formatMessage(t.ask.increases, params) : open ? t.ask.open : t.ask.change,
     keepable: issue.severity === 'error' && !NEVER_KEPT.has(issue.code),

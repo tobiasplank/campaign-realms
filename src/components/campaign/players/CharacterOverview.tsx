@@ -1,7 +1,7 @@
 /**
  * Player characters of a campaign as a table or as cards (player management,
  * tab "Player characters"). DM roles also see the approval state and the
- * open points of each sheet, can take a sheet over and assign parties.
+ * open points of each sheet, can settle them and assign parties.
  */
 import { Fragment, useState, type ReactNode } from 'react';
 import UserAvatar from '../../base/UserAvatar';
@@ -18,6 +18,7 @@ import '../../../i18n/parts/players';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Problem } from '../../../lib/rules/srd521/problems';
 import { isCharacterInactive } from '../../../lib/campaign/roster';
+import { characterReviewPath } from '../../../lib/campaign/paths';
 import { campaignCharacterPath } from '../../../lib/characters/paths';
 import { PartyLine } from '../workspace/CampaignParties';
 import type { usePartyData } from '../workspace/usePartyData';
@@ -28,6 +29,16 @@ import '../../../styles/play.css';
 import '../../../styles/campaign.css';
 
 export type ApprovalStatus = 'draft' | 'pending' | 'changed' | 'approved';
+
+/** What the check of a sheet found, with the words for it */
+export interface SheetPoints {
+  list: Problem[];
+  messages: string[];
+  /** Points a DM role allows as they stand; they are not in the list */
+  allowed: number;
+  /** What is allowed could not be loaded */
+  unknown: boolean;
+}
 
 export interface OverviewCharacter {
   id: string;
@@ -46,7 +57,7 @@ export interface OverviewCharacter {
   /** DM roles only */
   status?: ApprovalStatus;
   /** DM roles only; null when the sheet can't be opened */
-  problems?: { list: Problem[]; messages: string[] } | null;
+  problems?: SheetPoints | null;
 }
 
 interface Props {
@@ -136,18 +147,25 @@ export default function CharacterOverview({ characters: all, without, onManageMe
   );
   const inactiveTag = (character: OverviewCharacter) => isCharacterInactive(roster, character.id) && <Tag variant="neutral">{dictionary.roster.inactive}</Tag>;
 
-  /** DM roles: the open points of a sheet and the way to take it over; nothing without open points */
+  /** DM roles: the open points of a sheet and the way to settle them, or to what is allowed on it */
   const openPoints = (character: OverviewCharacter) => {
     const count = character.problems?.list.length ?? 0;
-    if (!isDm || count === 0) return null;
+    if (!isDm) return null;
+    if (count === 0) {
+      return character.problems?.allowed ? (
+        <a className="realm-details-link relative z-10" href={characterReviewPath(campaignPublicId, character.publicId)}>
+          {t.allowedPoints}
+        </a>
+      ) : null;
+    }
     return (
       <div className="relative z-10 flex flex-wrap items-center gap-2">
         <button type="button" className="realm-details-link" aria-expanded={open === character.id} onClick={() => toggle(character.id)}>
           {formatMessage(t.problemCount, { count })}
         </button>
-        <a className="realm-btn realm-btn--primary realm-btn--sm" href={`/campaigns/${campaignPublicId}/players/${character.publicId}/review`}>
+        <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterReviewPath(campaignPublicId, character.publicId)}>
           <Icon name="list-checks" />
-          {t.takeOver}
+          {t.settle}
         </a>
       </div>
     );
@@ -177,6 +195,7 @@ export default function CharacterOverview({ characters: all, without, onManageMe
     if (!problems || problems.list.length === 0) return null;
     return (
       <ol className="space-y-1.5 rounded-lg border border-line-subtle bg-surface-sunken p-3">
+        {problems.unknown && <li className="text-sm text-warning">{t.allowedUnknown}</li>}
         {problems.list.map((problem, index) => (
           <li key={`${problem.issue.code}|${problem.issue.path ?? ''}|${index}`} className="flex flex-wrap items-baseline gap-2 text-sm">
             <span className="text-2xs font-semibold uppercase tracking-wider text-fg-faint">{t.stages[problem.stage]}</span>

@@ -128,6 +128,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'stage',
   /** The order pictures are to be shown in (plan 07b, one row, DM roles only) */
   'stage_queue',
+  /** What DM roles allow on a character's sheet although the check reports it; id = the character's id (DM roles write, read by them and its player) */
+  'sheet_allowance',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

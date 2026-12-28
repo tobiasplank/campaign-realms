@@ -64,6 +64,7 @@ import type { SpellbookEdit } from './sheet/CopySpell';
 import { collectReferences } from '../../lib/rules/srd521/references';
 import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
+import { useAllowances } from './useAllowances';
 import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useGiftBooking } from './useGiftBooking';
@@ -149,6 +150,7 @@ function View({
   const t = dictionary.characters;
   const [opened, setOpened] = useState<Opened | null>(null);
   const references = opened?.sheet?.references;
+  const allowances = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState<'duplicate' | 'delete' | null>(null);
@@ -295,6 +297,7 @@ function View({
       // These saves keep the level; the level-up wizard checks earned levels
       options: { ...toRulesOptions(campaign.rules), maxStartingLevel: undefined, maxLevel: next.build.level },
       conform: toConformRules(campaign.rules, false),
+      allowed: allowances.points,
     });
   };
   const companionsBefore = opened.sheet?.companions ?? [];
@@ -328,7 +331,7 @@ function View({
             const { references: _previous, ...rest } = current;
             const collected = collectReferences(next, content, current.references ?? {});
             await saveSheet(current, { ...rest, build: next, ...(Object.keys(collected).length > 0 ? { references: collected } : {}) }, handle);
-            queueToast(message);
+            if (message) queueToast(message);
             window.location.reload();
           },
         }
@@ -457,6 +460,7 @@ function View({
       )}
       {spellbookEdit && !needsConform && handled && (
         <SheetFixes
+          characterId={record.id}
           build={spellbookEdit.build}
           content={content}
           options={fixOptions}

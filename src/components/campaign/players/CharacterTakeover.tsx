@@ -1,8 +1,9 @@
 /**
- * Character takeover (plan section 7.11, phase 10c): a DM role works
- * through the problems of a character in dependency order. Every problem is
- * a wizard step with a suggestion (an alternative from the campaign, the
- * level the campaign allows), a link to create new content and a comment.
+ * The open points of a character for a DM role (plan section 7.11, phase
+ * 10c). A single one is a card (PointDecision.tsx); several are wizard steps
+ * in dependency order, each with a suggestion (an alternative from the
+ * campaign, the level the campaign allows), a link to create new content and
+ * a comment. A point may also be allowed as it stands (allowances.ts).
  *
  * Progress is stored as an encrypted draft proposal right away, so leaving
  * the page to create content loses nothing. Sending shows the proposal to
@@ -16,8 +17,6 @@ import Button from '../../base/Button';
 import ConfirmButton from '../../base/ConfirmButton';
 import Icon from '../../base/Icon';
 import BackLink from '../../base/BackLink';
-import OptionCard from '../../base/OptionCard';
-import SearchField from '../../base/SearchField';
 import TextField from '../../base/TextField';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
@@ -33,21 +32,22 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
-import DifferenceTable from '../../character/DifferenceTable';
-import IncreasePicker from '../../character/IncreasePicker';
-import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
-import { fittingIncreases, isIncreaseChoice } from '../../../lib/rules/srd521/increases';
+import PointCard from '../../character/PointCard';
+import { allowanceOf, splitProblems, type Allowance } from '../../../lib/characters/allowances';
+import { AllowanceError, changeAllowance, loadAllowances } from '../../../lib/characters/allowanceStore';
+import PointDecision, { type PointAction } from './PointDecision';
+import ProblemStep from './ProblemStep';
 import { describeProblem, type ProblemText } from './problemText';
 import { checkCharacter, problemKey, problemTarget, replaceField, takeoverContent, unlockForCharacter, type ProblemTarget } from '../../../lib/characters/campaignCheck';
 import { contentForCharacter, loadCampaignContext, type CampaignContext } from '../../../lib/characters/campaignContext';
 import { closeProposal, fetchProposal, openProposalAsDm, saveProposal, type OpenProposal } from '../../../lib/characters/proposals';
 import type { ProposalResponse } from '../../../lib/characters/proposalWire';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
-import { applyChange, newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, type BuildChange, type DmProposal, type ProposalItem } from '../../../lib/rules/srd521/proposals';
+import { newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, type BuildChange, type DmProposal, type ProposalItem } from '../../../lib/rules/srd521/proposals';
 import { formerLineage } from '../../../lib/rules/srd521/references';
 import { isCharacterOptionKind } from '../../../lib/campaignContent/characterContent';
 import { createRulesLabels, type RulesLabels } from '../../character/labels';
-import { changeTitle, describeChange, proposalSteps, sheetDifferences, stepBuilds, type ItemStep } from '../../character/proposalText';
+import { changeTitle, describeChange, proposalSteps, stepBuilds, type ItemStep } from '../../character/proposalText';
 import { useCreatureNames } from '../../character/sheet/useCreatureNames';
 import { formatMessage } from '../../../lib/ui/format';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
@@ -93,6 +93,10 @@ interface Session {
   offer: { content: RulesContent; resolved: ReturnType<typeof resolveBuild>; pending: Set<string> };
   problems: Problem[];
   issues: Issue[];
+  /** The sheet with the content the character has, as the player's page checks it */
+  resolved: ReturnType<typeof resolveBuild>;
+  /** What DM roles allow on this sheet; null when it could not be loaded or opened */
+  allowances: Allowance[] | null;
   response: ProposalResponse;
   opened: OpenProposal | null;
 }
@@ -105,7 +109,6 @@ interface Draft {
   message: string;
 }
 
-const MAX_OPTIONS_SHOWN = 60;
 const SAVE_DELAY_MS = 1500;
 
 async function openSession(props: CharacterTakeoverProps, identity: Identity, t: TranslationDictionary['takeover']): Promise<Load> {
@@ -116,10 +119,18 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, t:
     openGrantedSection(record.id, 'sheet', record.sections.sheet, record.owner.signingKeys, keys),
   ]);
   if (!sheet.ok) return { kind: 'failed', message: t.sheetLocked };
-  const context = await loadCampaignContext(props.campaignId, keys, identity);
+  const [context, allowances] = await Promise.all([
+    loadCampaignContext(props.campaignId, keys, identity),
+    loadAllowances(props.campaignId, keys, identity)
+      .then((of) => of(record.id))
+      .catch((err: unknown) => {
+        console.error('[takeover] Loading what is allowed on the sheet failed:', err);
+        return null;
+      }),
+  ]);
   const content = contentForCharacter(props.sources, context, record.id);
   const joined = hasJoined(props.ownerIsDm, (await approvalState(approvalTarget(record), sheet.plaintext)).kind);
-  const { problems, issues } = checkCharacter(sheet.value.build, content, props.rules, joined);
+  const { problems, issues, resolved } = checkCharacter(sheet.value.build, content, props.rules, joined);
   const offered = takeoverContent(props.sources, context, record.id);
   const ctx = { characterId: record.id, campaignId: props.campaignId };
   const response = await fetchProposal(props.campaignId, record.id);
@@ -141,6 +152,8 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, t:
       offer: { content: offered.content, resolved: resolveBuild(sheet.value.build, offered.content), pending: offered.pending },
       problems,
       issues,
+      resolved,
+      allowances,
       response,
       opened,
     },
@@ -165,7 +178,7 @@ function formerName(problem: Problem, sheet: CharacterSheetSection, labels: Rule
   return reference ? labels.text(reference.name) : '';
 }
 
-function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: RulesLabels, session: Session, dictionary: TranslationDictionary, creatureName: (creature: string) => string): string {
+function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: RulesLabels, session: Session, dictionary: TranslationDictionary, creatureName: (creature: string) => string, player: string): string {
   const t = dictionary.takeover;
   const offer = session.offer;
   switch (change.kind) {
@@ -182,7 +195,7 @@ function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: Ru
       return formatMessage(t.removeTo, { names: change.picks.map((pick) => (slot ? labels.pick(slot, pick, offer.resolved) : pick)).join(', ') });
     }
     case 'note':
-      return t.leaveToPlayer;
+      return formatMessage(t.leaveToPlayer, { player });
     case 'companion':
       return formatMessage(t.companion, { name: change.name, creature: creatureName(change.creature) });
     // Points of the assistant (`character_update`): the same words the player reads
@@ -196,212 +209,6 @@ function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: Ru
       return describeChange(change, step ? stepBuilds(step, offer.content) : [offer.resolved], { dictionary, labels, creatureName });
     }
   }
-}
-
-function ProblemStep({
-  target,
-  item,
-  about,
-  kept,
-  onKeep,
-  session,
-  labels,
-  create,
-  t,
-  dictionary,
-  clearSearch,
-  onChange,
-  catalog,
-}: {
-  /** Catalog suggestions for a choice from a previous campaign */
-  catalog: { entries: { entry: CatalogEntry; same: boolean; campaign: string }[]; copying: string | null; onCopy: (entry: CatalogEntry) => void } | null;
-  clearSearch: string;
-  target: ProblemTarget;
-  item: ProposalItem | undefined;
-  about: ProblemText;
-  /** The DM decided to leave the point as it is */
-  kept: boolean;
-  onKeep: (kept: boolean) => void;
-  session: Session;
-  labels: RulesLabels;
-  /** Link to the content wizard; `remember` hands the former name over on click (never in the URL) */
-  create: { href: string; remember: () => void } | null;
-  t: TranslationDictionary['takeover'];
-  dictionary: TranslationDictionary;
-  onChange: (change: BuildChange | null, comment: string) => void;
-}) {
-  const [query, setQuery] = useState('');
-  const comment = item?.comment ?? '';
-  const stored = session.sheet.build;
-  const fitting = () => (target.kind === 'increases' ? fittingIncreases(stored.backgroundBonus, target.allowed, stored.abilities?.base ?? null) : {});
-  const [increases, setIncreases] = useState(() => (item?.change.kind === 'background-bonus' ? item.change.bonus : fitting()));
-  const differences =
-    item?.change.kind === 'background-bonus'
-      ? sheetDifferences(deriveCharacterSheet(stored, session.offer.content), deriveCharacterSheet(applyChange(stored, item.change), session.offer.content), labels, dictionary)
-      : [];
-  const selected = item?.change;
-  const offer = session.offer;
-
-  const optionName = (value: string) =>
-    target.kind === 'field' ? labels.entry(target.field, value) : target.kind === 'pick' ? labels.pick(target.slot, value, offer.resolved) : value;
-  const options = target.kind === 'field' || target.kind === 'pick' ? target.options : [];
-  const filtered = options.filter((value) => optionName(value).toLowerCase().includes(query.trim().toLowerCase())).slice(0, MAX_OPTIONS_SHOWN);
-  const current =
-    target.kind === 'field' ? (target.current ? labels.entry(target.field, target.current) : t.nothingChosen) : target.kind === 'pick' ? (target.from ? labels.pick(target.slot, target.from, offer.resolved) : t.nothingChosen) : null;
-  const isSelected = (value: string) =>
-    selected !== undefined && ((selected.kind === 'field' && selected.to === value) || (selected.kind === 'pick' && selected.to === value));
-  const choose = (value: string) => {
-    if (target.kind === 'field') onChange(replaceField(session.sheet.build, offer.content, target.field, value), comment);
-    if (target.kind === 'pick') onChange({ kind: 'pick', slotId: target.slot.id, from: target.from, to: value }, comment);
-  };
-
-  return (
-    <div className="space-y-5">
-      <WizardStepHeader title={about.title} description={[about.text, about.meaning].filter(Boolean).join(' ')} />
-      {current !== null && (
-        <p className="text-sm text-fg-secondary">
-          <span className="text-fg-muted">{t.current}: </span>
-          {current}
-        </p>
-      )}
-      {target.kind === 'increases' && (
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold text-fg">{t.solve}</h3>
-          <IncreasePicker
-            allowed={target.allowed}
-            value={increases}
-            base={session.sheet.build.abilities?.base ?? null}
-            labels={labels}
-            t={dictionary.characterWizard.abilitiesStep}
-            onChange={(bonus) => {
-              setIncreases(bonus);
-              if (isIncreaseChoice(bonus, target.allowed, session.sheet.build.abilities?.base ?? null)) onChange({ kind: 'background-bonus', bonus }, selected?.kind === 'background-bonus' ? comment : '');
-              // A half changed choice is none: the former one must not be sent instead
-              else if (selected?.kind === 'background-bonus') onChange(null, '');
-            }}
-          />
-          <DifferenceTable differences={differences} t={dictionary.proposals} />
-        </section>
-      )}
-      {target.kind === 'level' && (
-        <OptionCard
-          title={formatMessage(t.levelTo, { level: target.to })}
-          description={t.levelHint}
-          checked={selected?.kind === 'level'}
-          onSelect={() => onChange({ kind: 'level', to: target.to }, comment)}
-        />
-      )}
-      {target.kind === 'remove' && (
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold text-fg">{t.removeTitle}</h3>
-          <p className="text-xs text-fg-muted">{formatMessage(t.removeHint, { count: target.count })}</p>
-          <div role="group" aria-label={t.removeTitle} className="grid gap-2 sm:grid-cols-2">
-            {target.picks.map((value) => {
-              const removed = selected?.kind === 'remove' ? selected.picks : [];
-              const checked = removed.includes(value);
-              return (
-                <OptionCard
-                  key={value}
-                  role="checkbox"
-                  title={labels.pick(target.slot, value, offer.resolved)}
-                  checked={checked}
-                  disabled={!checked && removed.length >= target.count}
-                  onSelect={() => {
-                    const next = checked ? removed.filter((pick) => pick !== value) : [...removed, value];
-                    onChange(next.length > 0 ? { kind: 'remove', slotId: target.slot.id, picks: next } : null, comment);
-                  }}
-                />
-              );
-            })}
-          </div>
-        </section>
-      )}
-      {(target.kind === 'field' || target.kind === 'pick') && (
-        <section className="space-y-3">
-          <h3 className="text-sm font-semibold text-fg">{t.alternative}</h3>
-          {options.length > 8 && <SearchField value={query} onChange={setQuery} placeholder={t.search} label={t.search} hideLabel clearLabel={clearSearch} />}
-          {options.length === 0 ? (
-            <p className="text-xs text-fg-muted">{t.noOptions}</p>
-          ) : (
-            <div role="radiogroup" aria-label={t.alternative} className="grid gap-2 sm:grid-cols-2">
-              {filtered.map((value) => (
-                <OptionCard
-                  key={value}
-                  title={optionName(value)}
-                  checked={isSelected(value)}
-                  onSelect={() => choose(value)}
-                  hint={offer.pending.has(value) ? t.unlocksForCharacter : undefined}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-      {catalog && catalog.entries.length > 0 && (
-        <section className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-3">
-          <h3 className="text-sm font-semibold text-fg">{t.catalogTitle}</h3>
-          <p className="text-xs text-fg-muted">{t.catalogHint}</p>
-          <ul className="space-y-2">
-            {catalog.entries.map(({ entry, same, campaign }) => (
-              <li key={entry.contentId} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-3 py-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-fg">{labels.text(entry.name)}</p>
-                  <p className="text-2xs text-fg-muted">{[formatMessage(t.catalogFrom, { campaign }), same ? t.catalogSame : null].filter(Boolean).join(' · ')}</p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  icon="copy"
-                  busy={catalog.copying === entry.contentId}
-                  disabled={catalog.copying !== null}
-                  onClick={() => catalog.onCopy(entry)}
-                >
-                  {t.catalogCopy}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section className="space-y-3">
-        <h3 className="text-sm font-semibold text-fg">{target.kind === 'note' ? t.decide : t.orElse}</h3>
-        <div role="radiogroup" aria-label={t.decide} className="grid gap-2 sm:grid-cols-2">
-          {about.keepable && <OptionCard title={t.keep} description={t.keepHint} icon="check" checked={kept} onSelect={() => {
-                setIncreases(fitting());
-                onKeep(true);
-              }} />}
-          <OptionCard
-            title={t.leaveToPlayer}
-            description={t.leaveHint}
-            icon="user"
-            checked={selected?.kind === 'note'}
-            onSelect={() => {
-              setIncreases(fitting());
-              onChange({ kind: 'note' }, comment || about.ask);
-            }}
-          />
-        </div>
-      </section>
-      <div className="flex flex-wrap items-center gap-3 empty:hidden">
-        {create && (
-          <a className="realm-btn realm-btn--ghost realm-btn--sm" href={create.href} onClick={create.remember}>
-            <Icon name="plus" />
-            {t.createNew}
-          </a>
-        )}
-        {(selected || kept) && (
-          <Button variant="ghost" size="sm" icon="close" onClick={() => {
-              setIncreases(fitting());
-              if (kept) onKeep(false);
-              else onChange(null, '');
-            }}>
-            {t.clear}
-          </Button>
-        )}
-      </div>
-      {selected && <TextField label={t.comment} value={comment} rows={2} maxLength={PROPOSAL_LIMITS.comment} onChange={(value) => onChange(selected, value)} />}
-    </div>
-  );
 }
 
 function Takeover({ session, identity, dictionary, props }: { session: Session; identity: Identity; dictionary: TranslationDictionary; props: CharacterTakeoverProps }) {
@@ -420,8 +227,13 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
   const ctx = useMemo(() => ({ characterId: props.record.id, campaignId: props.campaignId }), [props.record.id, props.campaignId]);
   const creatureName = useCreatureNames(Object.values(draft.items).some((item) => item.change.kind === 'companion'), props.lang);
 
-  const problems = session.problems;
-  const about = (problem: Problem): ProblemText => describeProblem(problem.issue, session.issues, session.offer.resolved, labels, dictionary, props.lang);
+  const player = props.record.owner.name || dictionary.players.unnamedMember;
+  const characterName = session.characterName || dictionary.characters.card.unnamed;
+  const [allowances, setAllowances] = useState(session.allowances);
+  const { open: problems, allowed } = useMemo(() => splitProblems(session.problems, session.issues, session.resolved, allowances ?? []), [session, allowances]);
+  const about = (problem: Problem): ProblemText => describeProblem(problem.issue, session.issues, session.offer.resolved, labels, dictionary, props.lang, { kind: 'dm', name: characterName });
+  /** Neutral words: the player reads them too */
+  const itemLabel = (problem: Problem) => describeProblem(problem.issue, session.issues, session.offer.resolved, labels, dictionary, props.lang).text.slice(0, PROPOSAL_LIMITS.label);
   /** Points the DM leaves as they are, by problem key */
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
   const keep = (problem: Problem, on: boolean) => {
@@ -554,21 +366,42 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
       const itemKey = problemKey(problem);
       const items = { ...current.items };
       if (!change) delete items[itemKey];
-      else items[itemKey] = { id: current.items[itemKey]?.id ?? newItemId(), key: itemKey, label: about(problem).text.slice(0, PROPOSAL_LIMITS.label), change, comment };
+      else items[itemKey] = { id: current.items[itemKey]?.id ?? newItemId(), key: itemKey, label: itemLabel(problem), change, comment };
       return { ...current, items };
     });
   };
 
-  const send = async () => {
+  /** Allows points for good or takes that back; the view follows what is stored then */
+  const allow = async (points: readonly Problem[], on: boolean) => {
+    if (points.length === 0) return;
+    const character = { id: props.record.id, ownerId: props.record.owner.id, ownerIsDm: props.ownerIsDm };
+    const changes = points.map((problem) => ({ point: allowanceOf(problem.issue, session.issues, session.resolved), on }));
+    setAllowances(await changeAllowance(props.campaignId, character, changes, session.keys, identity));
+  };
+  const allowError = (err: unknown): string => {
+    console.error('[takeover] Changing what is allowed on the sheet failed:', err);
+    const code = err instanceof AllowanceError ? err.code : null;
+    return code === 'no-keys' ? formatMessage(t.card.allowNoKeys, { player }) : code === 'unreadable' ? t.card.allowedUnknown : t.card.allowFailed;
+  };
+
+  const send = async (value: Draft = draft): Promise<void> => {
     setSending(true);
     setNotice(null);
     try {
-      const proposal = toProposal(draft);
+      await allow(keptPoints, true);
+    } catch (err) {
+      setNotice({ tone: 'danger', message: allowError(err) });
+      setSending(false);
+      return;
+    }
+    try {
+      const proposal = toProposal(value);
       const pendingRefs = proposal.items.flatMap((item) =>
         (item.change.kind === 'field' || item.change.kind === 'pick') && session.offer.pending.has(item.change.to) ? [item.change.to] : [],
       );
       await unlockForCharacter(props.campaignId, session.keys, identity, session.context, props.record.id, pendingRefs);
-      await write(draft, 'sent');
+      await write(value, 'sent');
+      setDraft(value);
       showToast(t.sent);
     } catch (err) {
       console.error('[takeover] Sending failed:', err);
@@ -576,6 +409,42 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     } finally {
       setSending(false);
     }
+  };
+
+  /** Nothing left to send: what was kept is allowed, then back to the list */
+  const finish = async () => {
+    setSending(true);
+    try {
+      await allow(keptPoints, true);
+      if (opened) await closeProposal(ctx);
+      window.location.assign(props.playersHref);
+    } catch (err) {
+      setNotice({ tone: 'danger', message: allowError(err) });
+      setSending(false);
+    }
+  };
+
+  const [action, setAction] = useState<PointAction | 'disallow' | null>(null);
+  /** One step of a card; the draft stays as it is stored */
+  const act = async (name: PointAction | 'disallow', step: () => Promise<void>) => {
+    setAction(name);
+    setNotice(null);
+    try {
+      await step();
+    } catch (err) {
+      setNotice({ tone: 'danger', message: name === 'withdraw' ? t.closeFailed : allowError(err) });
+    } finally {
+      setAction(null);
+    }
+  };
+  const forgetProposal = async (value: Draft) => {
+    if (!opened) return;
+    await closeProposal(ctx);
+    key.current = null;
+    savedJson.current = JSON.stringify(value);
+    setDraft(value);
+    setOpened(null);
+    setResponse(await fetchProposal(props.campaignId, props.record.id));
   };
 
   const close = async () => {
@@ -615,7 +484,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     return (
       <li key={item.id} className="rounded-lg border border-line-subtle bg-surface px-3 py-2 space-y-1">
         <p className="text-xs text-fg-muted">{item.label || (step && changeTitle(step, session.offer.content, labels, dictionary))}</p>
-        <p className="text-sm text-fg">{changeLabel(item.change, step, labels, session, dictionary, creatureName)}</p>
+        <p className="text-sm text-fg">{changeLabel(item.change, step, labels, session, dictionary, creatureName, player)}</p>
         {item.change.kind === 'story' && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.change.text}</p>}
         {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
         {answer && (
@@ -631,6 +500,64 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
 
   const keptPoints = problems.filter((problem) => kept.has(problemKey(problem)));
   const onlyKept = proposalItems.length === 0 && keptPoints.length > 0;
+
+  const allowedCards = allowed.map((problem) => (
+    <PointCard key={problemKey(problem)} settled title={t.card.allowed} text={`${about(problem).text} ${t.card.allowedText}`}>
+      <Button variant="secondary" size="sm" icon="close" busy={action === 'disallow'} disabled={action !== null} onClick={() => void act('disallow', () => allow([problem], false))}>
+        {t.card.disallow}
+      </Button>
+    </PointCard>
+  ));
+
+  const [single] = problems;
+  const settled = problems.length === 0 && proposalItems.length === 0 && !opened;
+  if (settled || (single && problems.length === 1 && Object.keys(draft.items).every((itemKey) => itemKey === problemKey(single)))) {
+    const item = single && draft.items[problemKey(single)];
+    const answer = item && answers.get(item.id);
+    return (
+      <div className="mx-auto max-w-2xl space-y-5">
+        <BackLink labels={dictionary.ui} fallback={props.playersHref} />
+        <div>
+          <h1 className="font-serif text-2xl font-bold text-heading">{formatMessage(t.title, { name: characterName })}</h1>
+          <p className="text-sm text-fg-muted">{formatMessage(t.subtitle, { player })}</p>
+        </div>
+        {allowances === null && single && <Alert tone="warning">{t.card.allowedUnknown}</Alert>}
+        {single && (
+          <PointDecision
+            about={about(single)}
+            player={player}
+            target={targets.get(problemKey(single)) ?? { kind: 'note' }}
+            item={item}
+            session={session}
+            labels={labels}
+            dictionary={dictionary}
+            lang={props.lang}
+            catalog={single.issue.code === 'content.former' ? { entries: catalogFor(single), copying, onCopy: (entry) => void copyFromCatalog(entry, 0) } : null}
+            create={createLink(single, targets.get(problemKey(single)) ?? { kind: 'note' }, 0)}
+            sent={opened?.status === 'sent' && item ? (item.change.kind === 'note' ? about(single).text : changeLabel(item.change, itemSteps.get(item.id), labels, session, dictionary, creatureName, player)) : null}
+            declined={answer && !answer.accepted ? { comment: answer.comment } : null}
+            busy={sending ? 'send' : action === 'disallow' ? null : action}
+            error={notice?.tone === 'info' ? null : (notice?.message ?? null)}
+            onChange={(change, comment) => setItem(single, change, comment)}
+            onSend={(change, comment) => {
+              const itemKey = problemKey(single);
+              void send({ message: draft.message, items: { [itemKey]: { id: item?.id ?? newItemId(), key: itemKey, label: itemLabel(single), change, comment } } });
+            }}
+            onAllow={() =>
+              void act('allow', async () => {
+                await allow([single], true);
+                await forgetProposal({ items: {}, message: '' });
+              })
+            }
+            onWithdraw={() => void act('withdraw', () => forgetProposal(draft))}
+          />
+        )}
+        {allowedCards}
+        {!single && notice && <Alert tone="danger">{notice.message}</Alert>}
+        {!single && allowed.length === 0 && <Alert tone="success">{t.noProblems}</Alert>}
+      </div>
+    );
+  }
 
   const steps: WizardStep<Draft>[] = [
     ...problems.map((problem, index): WizardStep<Draft> => {
@@ -648,9 +575,9 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
             session={session}
             labels={labels}
             create={createLink(problem, target, index)}
-            t={t}
+            player={player}
             dictionary={dictionary}
-            clearSearch={dictionary.ui.clearSearch}
+            lang={props.lang}
             onChange={(change, comment) => setItem(problem, change, comment)}
             catalog={problem.issue.code === 'content.former' ? { entries: catalogFor(problem), copying, onCopy: (entry) => void copyFromCatalog(entry, index) } : null}
           />
@@ -664,12 +591,12 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
       validate: () => (proposalItems.length === 0 && keptPoints.length === 0 ? t.nothingToSend : null),
       render: () => (
         <div className="space-y-5">
-          <WizardStepHeader title={onlyKept ? t.done : t.sendTitle} description={onlyKept ? t.allKept : t.sendText} />
-          {opened?.status === 'sent' && <Alert tone="info">{t.waitingForPlayer}</Alert>}
-          {opened?.staleAnswers && <Alert tone="info">{t.staleAnswers}</Alert>}
+          <WizardStepHeader title={onlyKept ? t.done : formatMessage(t.sendTitle, { player })} description={onlyKept ? t.allKept : formatMessage(t.sendText, { player })} />
+          {opened?.status === 'sent' && <Alert tone="info">{formatMessage(t.waitingForPlayer, { player })}</Alert>}
+          {opened?.staleAnswers && <Alert tone="info">{formatMessage(t.staleAnswers, { player })}</Alert>}
           {acceptedItems.length > 0 && (
             <section className="space-y-2">
-              <h3 className="text-sm font-semibold text-fg">{t.acceptedPoints}</h3>
+              <h3 className="text-sm font-semibold text-fg">{formatMessage(t.acceptedPoints, { player })}</h3>
               <ol className="space-y-2">{acceptedItems.map((item) => point(item, acceptedSteps.get(item.id)))}</ol>
             </section>
           )}
@@ -693,7 +620,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
               {proposalItems.map((item) => point(item, itemSteps.get(item.id)))}
             </ol>
           )}
-          {!onlyKept && <TextField label={t.message} value={draft.message} rows={3} maxLength={PROPOSAL_LIMITS.message} onChange={(message) => setDraft((current) => ({ ...current, message }))} />}
+          {!onlyKept && <TextField label={formatMessage(t.message, { player })} value={draft.message} rows={3} maxLength={PROPOSAL_LIMITS.message} onChange={(message) => setDraft((current) => ({ ...current, message }))} />}
           {opened && (
             <div className="flex justify-end">
               <ConfirmButton variant="ghost" size="sm" icon="close" confirmLabel={t.closeConfirm} onConfirm={() => void close()}>
@@ -706,21 +633,23 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     },
   ];
 
-  const statusText = showSaving ? t.saving : opened ? formatMessage(t.status[opened.status], {}) : t.notSaved;
+  const statusText = showSaving ? t.saving : opened ? formatMessage(t.status[opened.status], { player }) : t.notSaved;
 
   return (
+    <div className="space-y-6">
+    {allowances === null && <Alert tone="warning">{t.card.allowedUnknown}</Alert>}
     <Wizard
-      title={formatMessage(t.title, { name: session.characterName || dictionary.characters.card.unnamed })}
-      subtitle={formatMessage(t.subtitle, { player: props.record.owner.name })}
+      title={formatMessage(t.title, { name: characterName })}
+      subtitle={formatMessage(t.subtitle, { player })}
       icon="users"
       steps={steps}
       data={draft}
       onUpdate={(patch) => setDraft((current) => ({ ...current, ...patch }))}
       labels={dictionary.wizard}
-      submitLabel={onlyKept ? t.done : opened?.status === 'draft' || !opened ? t.send : t.sendAgain}
+      submitLabel={onlyKept ? t.done : opened?.status === 'draft' || !opened ? formatMessage(t.send, { player }) : t.sendAgain}
       submittingLabel={t.sending}
       isSubmitting={sending}
-      onSubmit={() => (onlyKept ? window.location.assign(props.playersHref) : void send())}
+      onSubmit={() => void (onlyKept ? finish() : send())}
       cancelHref={props.playersHref}
       isDirty={false}
       notice={notice}
@@ -731,6 +660,8 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
         </p>
       }
     />
+    {allowedCards}
+    </div>
   );
 }
 
@@ -763,14 +694,6 @@ function Loader({ identity, dictionary, props }: { identity: Identity; dictionar
     return (
       <div className="max-w-xl mx-auto my-10">
         <Alert tone="danger">{load.message}</Alert>
-      </div>
-    );
-  }
-  if (load.session.problems.length === 0 && !load.session.opened) {
-    return (
-      <div className="max-w-xl mx-auto my-10 space-y-4">
-        <Alert tone="success">{t.noProblems}</Alert>
-        <BackLink labels={dictionary.ui} fallback={props.playersHref} />
       </div>
     );
   }

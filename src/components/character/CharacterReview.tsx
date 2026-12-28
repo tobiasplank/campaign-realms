@@ -59,6 +59,8 @@ import {
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { refKey, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
+import { useAllowances } from './useAllowances';
+import { withoutAllowed } from '../../lib/characters/allowances';
 import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterContent';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
@@ -322,7 +324,8 @@ function Review({
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
   const joined = hasJoined(ownerIsDm, opened?.approval?.kind ?? null);
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toCheckOptions(rules, joined)) : []), [sheetValue, content, rules, joined]);
-  const issues = checked.filter((issue) => issue.severity === 'error');
+  const allowances = useAllowances();
+  const issues = useMemo(() => (resolved ? withoutAllowed(checked, resolved, allowances.points) : checked).filter((issue) => issue.severity === 'error'), [checked, resolved, allowances]);
   // No violation, but the Dungeon Master should know that nobody rolled or bought these scores
   const manualScores = checked.find((issue) => issue.code === 'abilities.manual');
   const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
@@ -530,6 +533,7 @@ function Review({
                 <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
               )}
               {manualScores && <Alert tone="info">{labels.issue(manualScores)}</Alert>}
+              {issues.length > 0 && allowances.unknown && <Alert tone="warning">{dictionary.takeover.card.allowedUnknown}</Alert>}
               {issues.length === 0 ? (
                 <Alert tone="success">{t.rulesOk}</Alert>
               ) : (
@@ -537,7 +541,7 @@ function Review({
                   {issues.map((issue, index) => (
                     <li key={index} className="flex gap-2 text-xs text-danger">
                       <Icon name="alert-circle" className="shrink-0 mt-0.5" />
-                      {resolved ? describeProblem(issue, checked, resolved, labels, dictionary, lang).text : labels.issue(issue)}
+                      {resolved ? describeProblem(issue, checked, resolved, labels, dictionary, lang, { kind: 'dm', name }).text : labels.issue(issue)}
                     </li>
                   ))}
                 </ul>

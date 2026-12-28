@@ -54,7 +54,8 @@ export function characterProblems(resolved: ResolvedBuild, issues: readonly Issu
   const problems: Problem[] = [];
   for (const issue of issues) {
     if (issue.severity === 'warning') continue;
-    const key = `${issue.code}|${issue.path ?? ''}`;
+    // The increases of the background are one choice, whatever does not fit about them
+    const key = issue.path === 'backgroundBonus' ? issue.path : `${issue.code}|${issue.path ?? ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const slot = slotOfPath(resolved.slots, issue.path ?? '');

@@ -18,6 +18,7 @@ import Tabs, { tabPanelProps, type TabItem } from '../../base/Tabs';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/identity';
+import '../../../i18n/parts/characters';
 import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
@@ -25,8 +26,9 @@ import { formatMessage } from '../../../lib/ui/format';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { CampaignModules } from '../../../types/database.types';
-import type { Problem } from '../../../lib/rules/srd521/problems';
 import { describeProblem } from './problemText';
+import { splitProblems } from '../../../lib/characters/allowances';
+import { loadAllowances } from '../../../lib/characters/allowanceStore';
 import { checkCharacter } from '../../../lib/characters/campaignCheck';
 import { contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
@@ -37,7 +39,7 @@ import { createRulesLabels } from '../../character/labels';
 import { useAdvancementFlags } from './useAdvancementFlags';
 import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { usePartyData } from '../workspace/usePartyData';
-import CharacterOverview, { type OverviewCharacter } from './CharacterOverview';
+import CharacterOverview, { type OverviewCharacter, type SheetPoints } from './CharacterOverview';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { fetchOpenItemRequests } from '../../../lib/campaign/inventoryStore';
@@ -82,7 +84,7 @@ interface CharacterRow {
   card: CharacterCardSection | null;
   status: Status;
   /** null when the sheet can't be opened */
-  problems: { list: Problem[]; messages: string[] } | null;
+  problems: SheetPoints | null;
 }
 
 const LIVE_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_content', 'campaign_party_members', 'campaign_members', 'campaigns'] as const;
@@ -95,7 +97,13 @@ async function openRows(
   dictionary: TranslationDictionary,
 ): Promise<CharacterRow[]> {
   const keys = await ensureCampaignKeys(props.campaignId, identity);
-  const context = await loadCampaignContext(props.campaignId, keys, identity);
+  const [context, allowancesOf] = await Promise.all([
+    loadCampaignContext(props.campaignId, keys, identity),
+    loadAllowances(props.campaignId, keys, identity).catch((err: unknown) => {
+      console.error('[players] Loading what is allowed on the sheets failed:', err);
+      return () => null;
+    }),
+  ]);
   return Promise.all(
     records.map(async (record): Promise<CharacterRow> => {
       const ownerKeys = record.owner.signingKeys;
@@ -113,9 +121,17 @@ async function openRows(
         }
         const value: CharacterSheetSection = sheet.value;
         const content = contentForCharacter(props.sources, context, record.id);
-        const { problems: list, issues, resolved } = checkCharacter(value.build, content, props.rules, hasJoined(ownerIsDm, status === 'draft' ? null : status));
+        const { problems: found, issues, resolved } = checkCharacter(value.build, content, props.rules, hasJoined(ownerIsDm, status === 'draft' ? null : status));
         const labels = createRulesLabels(dictionary, props.lang, content, value.references);
-        problems = { list, messages: list.map((problem) => describeProblem(problem.issue, issues, resolved, labels, dictionary, props.lang).text) };
+        const points = allowancesOf(record.id);
+        const { open: list, allowed } = splitProblems(found, issues, resolved, points ?? []);
+        const voice = { kind: 'dm' as const, name: (card.ok && card.value.name) || dictionary.characters.card.unnamed };
+        problems = {
+          list,
+          messages: list.map((problem) => describeProblem(problem.issue, issues, resolved, labels, dictionary, props.lang, voice).text),
+          allowed: allowed.length,
+          unknown: points === null,
+        };
       }
       return { record, card: card.ok ? card.value : null, status, problems };
     }),

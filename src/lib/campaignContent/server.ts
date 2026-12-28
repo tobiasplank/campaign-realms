@@ -110,7 +110,8 @@ async function loadGrants(supabase: ServerClient, campaignId: string, ids: reado
 export async function loadContentOutline(supabase: ServerClient, campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>[] | null> {
   const rows = await allPages('campaign-content', (from, to) => {
     const query = supabase.from('campaign_content').select('id, kind, visibility, rekey_required').eq('campaign_id', campaignId);
-    return (kinds.length > 0 ? query.in('kind', [...kinds]) : query).order('id').range(from, to);
+    // Pages from before this kind reject an outline that names it, and no run looks for it there
+    return (kinds.length > 0 ? query.in('kind', [...kinds]) : query.neq('kind', 'sheet_allowance')).order('id').range(from, to);
   });
   return (
     rows?.flatMap((row) => {

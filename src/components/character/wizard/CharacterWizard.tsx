@@ -63,6 +63,7 @@ import {
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
 import CampaignRulesGate from '../CampaignRulesGate';
+import { useAllowances } from '../useAllowances';
 import StepParty, { type WizardParties } from './StepParty';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
 import { ChecklistButton, ChecklistPanel, openTask } from './WizardChecklist';
@@ -196,6 +197,7 @@ function Editor({
 }) {
   const t = dictionary.characterWizard;
   const [data, setData] = useState<CharacterDraft>(initial);
+  const { points: allowed } = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, data.references), [dictionary, lang, content, data.references]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
   // "Saving..." shows only when a save takes longer than a moment; until then the changes count as unsaved ([UI-6])
@@ -311,6 +313,7 @@ function Editor({
             dictionary,
             options: { ...toRulesOptions(rules), maxStartingLevel: undefined, maxLevel: after.build.level },
             conform: toConformRules(rules, false),
+            allowed,
           });
         }
       }
@@ -325,7 +328,7 @@ function Editor({
       lastSaveAt.current = Date.now();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- noteCampaign reads only the campaign and the parties, which the list covers
-  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId, reserve]);
+  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId, reserve, allowed]);
 
   const runSave = useCallback(() => {
     if (saving.current) return saving.current;

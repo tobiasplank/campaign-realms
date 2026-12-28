@@ -17,6 +17,8 @@ import '../../../i18n/parts/characterWizard';
 import { formatMessage } from '../../../lib/ui/format';
 import { focusTarget } from '../../../lib/ui/focusTarget';
 import { isClassOptionSlot, isClassSpellSlot, isSlotOpen, isSubclassSlot, issueTarget as targetOf, wizardChecklist, type ChecklistItem } from '../../../lib/characters/wizardChecklist';
+import { useAllowances } from '../useAllowances';
+import { withoutAllowed } from '../../../lib/characters/allowances';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
@@ -73,7 +75,8 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
   const t = dictionary.characterWizard;
   const resolved = useMemo(() => resolveBuild(data.build, content), [data.build, content]);
   const sheet = useMemo(() => deriveFromResolved(resolved, content), [resolved, content]);
-  const issues = useMemo(() => validateResolved(resolved, content, rulesOptions), [resolved, content, rulesOptions]);
+  const { points: allowed } = useAllowances();
+  const issues = useMemo(() => withoutAllowed(validateResolved(resolved, content, rulesOptions), resolved, allowed), [resolved, content, rulesOptions, allowed]);
   const key = (name: string) => `${keyPrefix}${name}`;
 
   const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary };

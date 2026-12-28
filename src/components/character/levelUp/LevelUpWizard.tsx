@@ -28,6 +28,8 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import CampaignRulesGate from '../CampaignRulesGate';
+import { useAllowances } from '../useAllowances';
+import { withoutAllowed } from '../../../lib/characters/allowances';
 import { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { sheetDifferences } from '../proposalText';
 import ChoiceSlots from '../wizard/ChoiceSlots';
@@ -221,7 +223,8 @@ function Editor({
   const sheetBefore = useMemo(() => deriveFromResolved(resolveBuild(base, content), content), [base, content]);
   const sheetAfter = useMemo(() => deriveFromResolved(finalResolved, content), [finalResolved, content]);
   const rulesOptions = useMemo<RulesOptions>(() => ({ maxLevel: earned, ...(campaign ? { homebrew: campaign.homebrew, multiclass: campaign.multiclass } : {}) }), [earned, campaign]);
-  const issues = useMemo(() => validateResolved(finalResolved, content, rulesOptions), [finalResolved, content, rulesOptions]);
+  const { points: allowed } = useAllowances();
+  const issues = useMemo(() => withoutAllowed(validateResolved(finalResolved, content, rulesOptions), finalResolved, allowed), [finalResolved, content, rulesOptions, allowed]);
 
   if (available === 0) {
     return (
@@ -430,7 +433,7 @@ function Editor({
       await createCheckpoint(record.id, 'level_up').catch((err) => console.error('[characters] Checkpoint before the level up failed:', err));
       const { logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
       if (campaign && record.campaignId === campaign.id) {
-        await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options: rulesOptions, conform: null });
+        await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options: rulesOptions, conform: null, allowed });
       }
       const card: SectionValues['card'] = {
         ...opened.card.value,

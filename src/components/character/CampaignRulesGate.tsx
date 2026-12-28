@@ -2,7 +2,9 @@
  * Builds the rules content of a character (phase 10.5b): the SRD alone, or,
  * in a campaign, the SRD as the campaign changed it plus the content the DM
  * unlocked. Campaign content is decrypted here in the browser; when that
- * fails, the SRD alone is used and a notice says so.
+ * fails, the SRD alone is used and a notice says so. What DM roles allow on
+ * the character's sheet comes along (`useAllowances`), so the sheet, its
+ * review and the wizards check it alike.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
@@ -10,13 +12,18 @@ import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterWizard';
 import type { Identity } from '../../lib/crypto/identity';
-import { ensureCampaignKeys } from '../../lib/campaign/keys';
+import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
+import { fetchCampaignContent } from '../../lib/campaignContent/client';
+import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import { loadCampaignLibrary } from '../../lib/campaignContent/library';
+import { kindsOf } from '../../lib/campaignContent/registry';
+import { loadAllowances } from '../../lib/characters/allowanceStore';
 import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { fetchMemberships, partiesOf } from '../../lib/campaign/parties';
 import { onCampaignKeysChanged } from '../../lib/realtime/events';
+import { ALLOWANCES_UNKNOWN, AllowancesContext, NOTHING_ALLOWED, type Allowances } from './useAllowances';
 
 interface CampaignRulesGateProps {
   sources: ContentSource[];
@@ -36,6 +43,18 @@ interface CampaignRulesGateProps {
 interface Loaded {
   library: Awaited<ReturnType<typeof loadCampaignLibrary>>;
   memberships: Awaited<ReturnType<typeof fetchMemberships>>;
+  allowances: Allowances;
+}
+
+/** What DM roles allow on this sheet; a failure is kept apart from "nothing" */
+async function allowancesOf(campaignId: string, characterId: string, keys: CampaignKeys, identity: Identity): Promise<Allowances> {
+  try {
+    const points = (await loadAllowances(campaignId, keys, identity))(characterId);
+    return { points: points ?? [], unknown: points === null };
+  } catch (err) {
+    console.error('[characters] Loading what is allowed on the sheet failed:', err);
+    return { points: [], unknown: true };
+  }
 }
 
 type State = { kind: 'loading' } | { kind: 'ready'; loaded: Loaded | null; failed: boolean };
@@ -61,8 +80,15 @@ export default function CampaignRulesGate({ sources, campaignId, characterId, pa
     if (run === 0) setState({ kind: 'loading' });
     (async () => {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const [library, memberships] = await Promise.all([loadCampaignLibrary(campaignId, keys, identity), characterId ? fetchMemberships(campaignId) : []]);
-      return { library, memberships };
+      // Both take their kinds from this one request
+      const rows = characterId ? fetchCampaignContent(campaignId, [...kindsOf(LIBRARY_CONTENT), 'sheet_allowance']) : null;
+      const [library, memberships, allowances] = await Promise.all([
+        loadCampaignLibrary(campaignId, keys, identity),
+        characterId ? fetchMemberships(campaignId) : [],
+        characterId ? allowancesOf(campaignId, characterId, keys, identity) : NOTHING_ALLOWED,
+        rows,
+      ]);
+      return { library, memberships, allowances };
     })()
       .then((loaded) => active && setState({ kind: 'ready', loaded, failed: false }))
       .catch((err) => {
@@ -96,13 +122,13 @@ export default function CampaignRulesGate({ sources, campaignId, characterId, pa
     );
   }
   return (
-    <>
+    <AllowancesContext.Provider value={state.loaded?.allowances ?? (state.failed ? ALLOWANCES_UNKNOWN : NOTHING_ALLOWED)}>
       {state.failed && (
         <div className="mx-auto mb-4 max-w-3xl">
           <Alert tone="warning">{t.failed}</Alert>
         </div>
       )}
       {children(content)}
-    </>
+    </AllowancesContext.Provider>
   );
 }

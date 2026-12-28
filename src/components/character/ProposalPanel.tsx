@@ -31,15 +31,17 @@ import { pruneChoices, resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import { isEmptyProfile, SECTION_VERSION, STORY_FIELDS, type CharacterSheetSection, type CharacterStorySection, type StoryField } from '../../lib/rules/srd521/parse';
-import { fittingIncreases, isIncreaseChoice, type Increases } from '../../lib/rules/srd521/increases';
+import { isIncreaseChoice } from '../../lib/rules/srd521/increases';
 import { characterProblems, isAsked } from '../../lib/rules/srd521/problems';
 import { validateResolved, type RulesOptions } from '../../lib/rules/srd521/validate';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
 import AskedPoint from './AskedPoint';
 import DifferenceTable from './DifferenceTable';
-import IncreaseChoice from './IncreaseChoice';
+import IncreaseQuestions from './IncreaseQuestions';
 import type { RulesLabels } from './labels';
+import { useAllowances } from './useAllowances';
+import { increaseAction, useIncreases } from './useIncreases';
 import { profileFact } from './sheet/profileFacts';
 import { changeTitle, describeChange, profilePatchFacts, proposalSteps, sheetDifferences, stepBuilds, type Difference, type ItemStep } from './proposalText';
 
@@ -98,8 +100,6 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   const [opened, setOpened] = useState<OpenProposal | null>(null);
   const [sheet, setSheet] = useState<CharacterSheetSection | null>(null);
   const [story, setStory] = useState<CharacterStorySection | null>(null);
-  /** Increases chosen for a point the DM left to the player */
-  const [chosen, setChosen] = useState<Increases | null>(null);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
   /** The build before and after this page wrote its answers: sending again after a failure starts from the former one */
   const written = useRef<{ before: CharacterBuild; after: string } | null>(null);
@@ -161,10 +161,11 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     return { resolved, issues, problems: characterProblems(resolved, issues) };
   }, [base, content, options]);
 
+  // For a point the DM left to the player
+  const question = useIncreases(checked?.resolved ?? null);
+  const { points: allowedPoints } = useAllowances();
+
   if (!opened) return null;
-  const allowed = checked?.resolved.background?.data.abilityScores ?? [];
-  const scores = base?.abilities?.base ?? null;
-  const increases = chosen ?? fittingIncreases(base?.backgroundBonus ?? {}, allowed, scores);
   /** A point of the check the DM left to the player */
   const asksFor = (item: ProposalItem): string | null => (item.change.kind === 'note' && item.key?.includes('|') ? item.key : null);
   const problemOf = (key: string) => checked?.problems.find((problem) => isAsked(problem, [key])) ?? null;
@@ -175,13 +176,13 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     const key = asksFor(item);
     if (key === null || answer === false) return answer;
     if (!checked) return null;
-    return !problemOf(key) || (asksIncreases(item) && isIncreaseChoice(increases, allowed, scores)) || null;
+    return !problemOf(key) || (asksIncreases(item) && question.value !== null) || null;
   };
   const { items: points } = opened.proposal;
   const allDecided = points.every((item) => decisionOf(item) !== null);
   const onlyAsked = points.every((item) => asksFor(item) !== null);
   // The increases the player chose here, once that point is answered
-  const solution = points.some((item) => asksIncreases(item) && decisionOf(item) === true && problemOf(item.key ?? '')) ? increases : null;
+  const solution = points.some((item) => asksIncreases(item) && decisionOf(item) === true && problemOf(item.key ?? '')) ? question.value : null;
 
   /** Opens the step of the wizard where the point is changed */
   const editLink = (item: ProposalItem, step: ItemStep | undefined): string => {
@@ -252,6 +253,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           dictionary,
           options: { maxLevel: value.build.level },
           conform: null,
+          allowed: allowedPoints,
         });
         if (card) {
           const resolved = resolveBuild(build, content);
@@ -301,11 +303,11 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           const key = asksFor(item);
           if (key !== null) {
             const problem = problemOf(key);
-            const about = problem && checked ? describeProblem(problem.issue, checked.issues, checked.resolved, labels, dictionary, lang) : null;
+            const about = problem && checked ? describeProblem(problem.issue, checked.issues, checked.resolved, labels, dictionary, lang, { kind: 'own' }) : null;
             return (
               <AskedPoint
                 key={item.id}
-                title={about?.title ?? t.noChange}
+                title={about?.headline ?? t.noChange}
                 text={about ? [about.text, about.meaning].filter(Boolean).join(' ') : item.label}
                 ask={item.comment}
                 solved={checked !== null && problem === null}
@@ -316,7 +318,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
                 onDecline={(next) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: next ? false : null } }))}
                 onComment={(comment) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, comment } }))}
               >
-                {asksIncreases(item) && checked && <IncreaseChoice resolved={checked.resolved} content={content} value={increases} labels={labels} dictionary={dictionary} onChange={setChosen} />}
+                {asksIncreases(item) && checked && <IncreaseQuestions question={question} labels={labels} dictionary={dictionary} lang={lang} />}
               </AskedPoint>
             );
           }
@@ -381,7 +383,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           </Button>
         )}
         <Button variant="primary" icon="check" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
-          {points.length === 1 && solution ? dictionary.characters.fixes.apply : t.submit}
+          {points.length === 1 && solution ? increaseAction(question, labels, dictionary, lang) : t.submit}
         </Button>
       </div>
     </section>

@@ -20,6 +20,8 @@ import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import IdentityGate from '../../identity/IdentityGate';
 import CampaignRulesGate from '../CampaignRulesGate';
+import { useAllowances } from '../useAllowances';
+import { withoutAllowed } from '../../../lib/characters/allowances';
 import { sheetDifferences } from '../proposalText';
 import { rollDie } from '../wizard/StepContent';
 import { createRulesLabels, type RulesLabels } from '../labels';
@@ -57,7 +59,7 @@ import { conformBuild, type ConformDecisions, type Conflict } from '../../../lib
 import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { collectReferences } from '../../../lib/rules/srd521/references';
-import { isComplete, validateCharacterBuild } from '../../../lib/rules/srd521/validate';
+import { isComplete, validateResolved } from '../../../lib/rules/srd521/validate';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
@@ -244,7 +246,9 @@ function Editor({
   const after = useMemo(() => deriveCharacterSheet(result.build, content), [result.build, content]);
   const rows = sheetDifferences(before, after, labels, dictionary);
   const options = joining ? toRulesOptions(campaign.rules) : { ...toRulesOptions(campaign.rules), maxLevel: result.build.level };
-  const issues = validateCharacterBuild(result.build, content, options);
+  const { points: allowed } = useAllowances();
+  const resolved = resolveBuild(result.build, content);
+  const issues = withoutAllowed(validateResolved(resolved, content, options), resolved, allowed);
   const complete = isComplete(issues);
   const open = issues.filter((issue) => issue.severity !== 'warning');
   const name = opened.card.value.name || dictionary.characters.card.unnamed;
@@ -262,7 +266,7 @@ function Editor({
       else delete sheet.references;
       const { handle: sheetHandle, logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
       // A character already in the campaign: the log shows how it was aligned
-      await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options, conform: rules });
+      await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options, conform: rules, allowed });
       const card: SectionValues['card'] = { ...opened.card.value, level: result.build.level, classLabel: classLine(result.build, content, labels) };
       const cardHandle = await saveSection(record.id, 'card', card, opened.card.handle, identity);
       if (!complete) {
