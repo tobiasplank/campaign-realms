@@ -8,9 +8,9 @@ const USER = '01a2aa57-8822-71e2-9d4f-a23a1256e1aa';
 const OTHER = '01a2aa57-8822-71e2-9d4f-a23a1256e1bb';
 
 /** What the database holds; `down`: it does not answer */
-const db = { signedInUntil: 0, readable: true, member: 'dm' as string | null, down: false, asked: [] as string[] };
+const db = { signedInUntil: 0, readable: true, member: 'dm' as string | null, down: false, asked: [] as string[], signedOut: [] as unknown[] };
 const client = (name: string) => ({
-  auth: { getUser: async () => ({ data: { user: { id: USER } } }), getSession: async () => ({ data: { session: { expires_at: db.signedInUntil / 1000 } } }), signOut: async () => ({ error: null }) },
+  auth: { getUser: async () => ({ data: { user: { id: USER } } }), getSession: async () => ({ data: { session: { expires_at: 9e9, access_token: `h.${Buffer.from(JSON.stringify({ exp: db.signedInUntil / 1000 })).toString('base64url')}.s` } } }), signOut: async (how?: unknown) => (db.signedOut.push(how), { error: null }) },
   from: (table: string) => {
     db.asked.push(name);
     const query = {
@@ -67,7 +67,7 @@ const REVOKED = `revoked {"campaign":"${CAMPAIGN}"}`;
 beforeEach(() => {
   vi.useFakeTimers();
   close = new AbortController();
-  Object.assign(db, { signedInUntil: Date.now() + 3_600_000, readable: true, member: 'dm', down: false, asked: [] });
+  Object.assign(db, { signedInUntil: Date.now() + 3_600_000, readable: true, member: 'dm', down: false, asked: [], signedOut: [] });
 });
 afterEach(() => {
   close.abort();
@@ -118,5 +118,7 @@ describe('the campaign stream and its reader', () => {
     await leave(USER);
     await vi.advanceTimersByTimeAsync(0);
     expect(ended()).toBe(true);
+    // Only on this device
+    expect(db.signedOut).toEqual([{ scope: 'local' }, { scope: 'local' }]);
   });
 });

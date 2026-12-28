@@ -1,6 +1,8 @@
 /**
- * POST /api/auth/logout: ends the cookie session and the account's live
- * connections. Those of a device that stays signed in come back by themselves.
+ * POST /api/auth/logout: signs out this device only and ends the account's live
+ * connections; those of the other devices come back by themselves. Every
+ * device is signed out by a new password (api/user/password.ts, auth/reset.ts,
+ * auth/seed-reset/complete.ts) and by a ban, which is the way for a lost one.
  */
 import type { APIRoute } from 'astro';
 import { errorCode } from '../../../lib/api/errors';
@@ -10,7 +12,7 @@ import { closeStreamsOf } from '../../../lib/realtime/openStreams';
 
 export const POST: APIRoute = async ({ locals, request, redirect }) => {
   try {
-    await locals.supabase.auth.signOut();
+    await locals.supabase.auth.signOut({ scope: 'local' });
     // After it, so the ones that come back are asked for a sign-in that still counts
     if (locals.user) closeStreamsOf(locals.user.id);
 

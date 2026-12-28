@@ -9,6 +9,7 @@
  * connection that is full; scripts/stream-pressure.mjs sees to that.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isObject } from '../validate';
 import { closeOldestStream, countStreams, trackStream, type StreamKind } from './openStreams';
 
 const HEARTBEAT_MS = 25_000;
@@ -52,10 +53,15 @@ interface Options {
 /** The reader is gone or too slow. Astro logs stream errors with the address unless they are marked as known */
 const behind = () => Object.assign(new Error('The reader fell behind.'), { [Symbol.for('astro.streamErrorLogged')]: true });
 
-/** When the sign-in of this request runs out, in milliseconds. Only for a request whose user was just read; 0 without a sign-in */
+/** When the sign-in of this request runs out, in milliseconds; 0 when unknown, so the stream ends early. Only for a request whose user was just read: the sign-in service checked the token then. The date beside it in the cookie is nobody's word */
 export async function signInEnd(supabase: Pick<SupabaseClient, 'auth'>): Promise<number> {
   const { data } = await supabase.auth.getSession();
-  return (data.session?.expires_at ?? 0) * 1000;
+  try {
+    const claims: unknown = JSON.parse(Buffer.from(data.session?.access_token.split('.')[1] ?? '', 'base64url').toString());
+    return isObject(claims) && typeof claims.exp === 'number' ? claims.exp * 1000 : 0;
+  } catch {
+    return 0;
+  }
 }
 
 /** Null when the account has too many streams of this kind open and none makes room */
