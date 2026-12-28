@@ -7,6 +7,7 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterWizard';
+import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/logs';
 import { ABILITIES, type Ability } from '../../lib/srd/schema';
@@ -188,7 +189,7 @@ export function changeTitle(step: ItemStep, content: RulesContent, labels: Rules
     case 'profile':
       return dictionary.characterWizard.detailsStep.profileTitle;
     case 'training':
-      return dictionary.proposals.trainingTitle;
+      return dictionary.characters.trainingFromDm;
     default:
       return '';
   }

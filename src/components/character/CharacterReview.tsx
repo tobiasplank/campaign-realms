@@ -190,7 +190,7 @@ function ChangeList({
       case 'training': {
         const show = (refs: string[]) => refs.map((ref) => trainingLabel(change.kind, ref, labels, dictionary)).join(', ');
         const parts = [...(change.added.length ? [formatMessage(t.added, { values: show(change.added) })] : []), ...(change.removed.length ? [formatMessage(t.removed, { values: show(change.removed) })] : [])];
-        return [`${dictionary.proposals.trainingTitle}: ${trainingKindLabel(change.kind, dictionary)}`, { text: parts.join('; ') }];
+        return [`${dictionary.characters.trainingFromDm}: ${trainingKindLabel(change.kind, dictionary)}`, { text: parts.join('; ') }];
       }
       case 'purchase':
         return [formatMessage(fields.purchase, { item: labels.entry('item', change.item) }), pair(change.before, change.after)];
