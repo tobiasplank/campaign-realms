@@ -12,6 +12,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import { rekeyCharacter } from '../../lib/characters/client';
+import { queueToast } from '../../lib/ui/toast';
 import { finishHandover } from '../../lib/characters/handover';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { formatMessage } from '../../lib/ui/format';
@@ -36,7 +37,9 @@ export default function RekeyNotice({
     if (!record.rekeyRequired || running.has(record.id)) return;
     running.add(record.id);
     const campaignId = record.campaignId;
-    const run = record.handoverFrom && campaignId ? ensureCampaignKeys(campaignId, identity).then((keys) => finishHandover(record, identity, keys)) : rekeyCharacter(record, identity);
+    const run = record.handoverFrom && campaignId ? ensureCampaignKeys(campaignId, identity).then(async (keys) => {
+      if (!(await finishHandover(record, identity, keys))) queueToast(handoverLabels.notKept, 'warning', 15_000);
+    }) : rekeyCharacter(record, identity);
     run
       .then(() => window.location.reload())
       .catch((err) => {
@@ -44,7 +47,7 @@ export default function RekeyNotice({
         running.delete(record.id);
         setFailed(true);
       });
-  }, [record, identity]);
+  }, [record, identity, handoverLabels]);
 
   if (!record.rekeyRequired) return null;
   if (record.handoverFrom) {

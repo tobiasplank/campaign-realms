@@ -178,7 +178,8 @@ export async function saveSection<S extends CharacterSectionName>(
 /**
  * Like `saveSection`, but also returns the campaign log entry the save
  * wrote (null outside a campaign), so the owner can add details to it
- * (src/components/character/logReport.ts).
+ * (src/components/character/logReport.ts). `draft`: the page holds a draft;
+ * the server refuses when it was finished elsewhere in the meantime.
  */
 export async function saveSectionWithLog<S extends CharacterSectionName>(
   characterId: string,
@@ -186,8 +187,9 @@ export async function saveSectionWithLog<S extends CharacterSectionName>(
   value: SectionValues[S],
   handle: SectionHandle,
   identity: Identity,
+  draft = false,
 ): Promise<{ handle: SectionHandle; logId: string | null }> {
-  const { handle: next, logId } = await storeSection(characterId, section, value, handle, identity);
+  const { handle: next, logId } = await storeSection(characterId, section, value, handle, identity, null, draft);
   return { handle: next, logId };
 }
 
@@ -203,6 +205,7 @@ export async function storeSection<S extends CharacterSectionName>(
   handle: SectionHandle,
   identity: Identity,
   ownerWrappedKey: string | null = null,
+  draft = false,
 ): Promise<{ handle: SectionHandle; stored: StoredSection; logId: string | null }> {
   // Never store what this browser could not read back (the parsers bound every list)
   if (!PARSERS[section](JSON.parse(JSON.stringify(value)))) throw new CharacterApiError(400, 'invalid-section');
@@ -219,7 +222,7 @@ export async function storeSection<S extends CharacterSectionName>(
       : undefined;
   const body = await request(
     `/api/characters/${characterId}/sections/${section}`,
-    { method: 'PUT', body: JSON.stringify({ envelope, ...(wrappedKey ? { wrappedKey } : {}) }) },
+    { method: 'PUT', body: JSON.stringify({ envelope, ...(draft ? { draft } : {}), ...(wrappedKey ? { wrappedKey } : {}) }) },
     looseObject({}, { logId: nullable(str) }),
   );
   checkRevision(revisionStore, characterId, section, revision);
@@ -239,6 +242,9 @@ export async function setCharacterStatus(characterId: string, status: CharacterS
 export async function deleteCharacter(characterId: string, media: string[]): Promise<void> {
   await request(`/api/characters/${characterId}`, { method: 'DELETE', body: JSON.stringify({ media }) });
 }
+
+/** Answer of a step after which the server keeps a checkpoint; `kept` is null or missing when it couldn't tell */
+export const keptWire = looseObject({}, { kept: nullable(bool) });
 
 /** Copies the live card, sheet and story as a checkpoint; null when nothing changed since the newest one */
 export async function createCheckpoint(characterId: string, reason: OwnerCheckpointReason): Promise<string | null> {

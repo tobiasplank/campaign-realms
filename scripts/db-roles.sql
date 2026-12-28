@@ -2797,6 +2797,27 @@ begin
   perform pg_temp.expect('full, with two', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, ''before_change'')', v_char)), 'PT413 user_text');
   perform private.try_character_checkpoint(v_char, 'approved');
   perform pg_temp.expect('the approval stores none and does not fail', (select count(*)::text from public.character_checkpoints where character_id = v_char), '2');
+  perform pg_temp.expect('the owner hears that nothing was kept', pg_temp.try_as('cpowner', format('select 1 where not public.character_state_kept(%L)', v_char)), 'ok');
+  perform pg_temp.expect('nobody else asks', pg_temp.try_as('cpother', format('select public.character_state_kept(%L)', v_char)), '42501');
+  update public.storage_usage set text_bytes = v_before where subject_type = 'user' and subject_id = v_owner;
+  perform private.try_character_checkpoint(v_char, 'approved');
+  perform pg_temp.expect('with room it is kept', private.character_state_kept(v_char)::text, 'true');
+
+  -- Overwriting without asking for a checkpoint: a state at rest is kept, once while the saves go on
+  delete from public.character_checkpoints where character_id = v_char;
+  for v_step in 1..4 loop
+    set local session_replication_role = replica;
+    update public.character_sections set updated_at = now() - case when v_step in (1, 4) then interval '1 hour' else interval '1 minute' end where character_id = v_char;
+    set local session_replication_role = origin;
+    if v_step = 4 then
+      update public.storage_usage set text_bytes = (private.current_plan_limits()).user_text_bytes - 4096 where subject_type = 'user' and subject_id = v_owner;
+      delete from public.character_checkpoints where character_id = v_char;
+      update public.storage_usage set text_bytes = (private.current_plan_limits()).user_text_bytes where subject_type = 'user' and subject_id = v_owner;
+    end if;
+    perform pg_temp.expect('overwriting goes on ' || v_step, pg_temp.try_as('cpowner', format(
+      'update public.character_sections set revision = revision + 1 where character_id = %L and section = ''sheet'' returning 1', v_char)), 'ok');
+    perform pg_temp.expect('kept after ' || v_step, (select count(*)::text || coalesce(min(k.revision)::text, '') from public.character_checkpoint_sections k join public.character_checkpoints c on c.id = k.checkpoint_id where c.character_id = v_char and k.section = 'sheet'), case when v_step = 4 then '0' else '127' end);
+  end loop;
   raise notice 'Checkpoints keep every moment, and the lasting ones and the owner''s own longest.';
 end;
 $checkpoints$;

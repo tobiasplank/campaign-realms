@@ -8,7 +8,7 @@ import { objectWith } from '../../../../lib/validate';
 import { CHARACTER_SECTIONS } from '../../../../lib/crypto/characterSections';
 import { HYBRID_WRAPPED_BYTES, SYMMETRIC_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
 import { base64ByteLength, MAX_SECTION_BODY_BYTES, parseSealedSections, toCharacterSection, toSectionArgs } from '../../../../lib/characters/wire';
-import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
+import { characterRequest, characterWriteError, errorResponse, stateKept, UUID } from '../../../../lib/characters/server';
 
 const MAX_GRANTS = 16;
 const MAX_BODY_BYTES = MAX_SECTION_BODY_BYTES * CHARACTER_SECTIONS.length + 4_000 * MAX_GRANTS;
@@ -68,5 +68,5 @@ export const POST: APIRoute = async (context) => {
     p_grants: cleaned,
   });
   if (error) return characterWriteError(error, locale);
-  return json({ success: true, keyVersion: data });
+  return json({ success: true, keyVersion: data, kept: await stateKept(supabase, characterId) });
 };

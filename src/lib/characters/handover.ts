@@ -20,7 +20,7 @@ import type { HybridPublicKeys } from '../crypto/types';
 import type { CampaignKeys } from '../campaign/keys';
 import { parseCharacterCard, type CharacterCardSection } from '../rules/srd521/parse';
 import { shareCharacterEntriesWith } from '../campaign/inventoryStore';
-import { CharacterApiError, copyPortrait, openOwnSection, ownerContext, request, wrapForCampaign } from './client';
+import { CharacterApiError, copyPortrait, keptWire, openOwnSection, ownerContext, request, wrapForCampaign } from './client';
 import { REQUIRED_SHARES, type CharacterRecord, type CharacterShare } from './wire';
 
 const revisionStore = localStorageRevisionStore();
@@ -55,9 +55,10 @@ export async function handOverCharacter(
  * The new owner re-encrypts a handed-over character: every section is
  * checked against the former owner's signature, sealed with a new key
  * (key version + 1) and signed; the campaign grants the character had are
- * renewed for the new keys.
+ * renewed for the new keys. False when the server had no room for a
+ * checkpoint of the state taken over.
  */
-export async function finishHandover(record: CharacterRecord, identity: Identity, campaign: CampaignKeys): Promise<void> {
+export async function finishHandover(record: CharacterRecord, identity: Identity, campaign: CampaignKeys): Promise<boolean> {
   const signer = record.handoverFrom?.signingKeys;
   if (!signer || !record.campaignId || record.campaignId !== campaign.campaignId) throw new CharacterApiError(409, 'no handover');
   const nextVersion = record.keyVersion + 1;
@@ -81,8 +82,9 @@ export async function finishHandover(record: CharacterRecord, identity: Identity
       grants.push({ section, recipientKind: share.recipientKind, ...(await wrapForCampaign(key, record.id, section, nextVersion, share.recipientKind, campaign)) });
     }
   }
-  await request(`/api/characters/${record.id}/handover-finish`, { method: 'POST', body: JSON.stringify({ sections, grants }) });
+  const { kept } = await request(`/api/characters/${record.id}/handover-finish`, { method: 'POST', body: JSON.stringify({ sections, grants }) }, keptWire);
   for (const { section, envelope } of sections) checkRevision(revisionStore, record.id, section, envelope.revision);
+  return kept !== false;
 }
 
 /**

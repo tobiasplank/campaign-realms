@@ -250,8 +250,10 @@ function Editor({
   const blocked = useRef(false);
   /** Why the last save failed */
   const failure = useRef<CharacterApiError | null>(null);
-  // A complete character being edited: saved from every step, and only then
-  const editing = initialStored !== null && levelLocked;
+  // A complete character being edited: saved from every step, and only then. A new one
+  // becomes that once finished, also when joining failed and the page stays open
+  const [finished, setFinished] = useState<CharacterDraft | null>(null);
+  const editing = finished !== null || (initialStored !== null && levelLocked);
 
   // In a campaign the wizard applies its rules (plan section 6.5).
   const rulesOptions = useMemo(() => (campaign ? wizardRulesOptions(campaign.rules) : {}), [campaign]);
@@ -261,9 +263,9 @@ function Editor({
   };
   const storedPortrait = useRef(initialStored ? (initial.portrait?.path ?? null) : null);
   const [pictures] = useState(() => replacedPictures((path) => void deletePortrait(path)));
-  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked, pictures });
+  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked: levelLocked || editing, pictures });
   const { resolved, sheet, issues } = build;
-  const storedIssues = useMemo(() => validateCharacterBuild(initial.build, content, rulesOptions), [initial, content, rulesOptions]);
+  const storedIssues = useMemo(() => validateCharacterBuild((finished ?? initial).build, content, rulesOptions), [finished, initial, content, rulesOptions]);
   const mayStore = data.name.trim() !== '' && opensNothingNew(storedIssues, issues);
 
   // A new character has nothing saved yet: a draft prefilled from a premade
@@ -309,7 +311,7 @@ function Editor({
         if (target.saved[section] === json) continue;
         const handle = target.handles[section] ?? newSectionHandle(target.keyVersion);
         const previous = target.saved[section];
-        const saved = await saveSectionWithLog(target.id, section, value as SectionValues[typeof section], handle, identity);
+        const saved = await saveSectionWithLog(target.id, section, value as SectionValues[typeof section], handle, identity, !editing);
         target.handles[section] = saved.handle;
         target.saved[section] = json;
         // A character in a campaign: the log entry gets the changes and the rule check
@@ -482,6 +484,7 @@ function Editor({
       // Leaving now would lose what was not stored
       if (failure.current) throw failure.current;
       await setCharacterStatus(stored.current.id, 'complete');
+      setFinished(latest.current);
       savedSnapshot.current = JSON.stringify(latest.current);
       if (campaign) {
         const joined = await joinCampaign(stored.current, campaign);

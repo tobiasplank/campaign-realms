@@ -6,12 +6,16 @@
 --     approved       a DM role approved the sheet (trigger)
 --     handover       the new owner has taken the character over
 --
+--   The database itself keeps the state a save finds when nobody asked for a
+--   checkpoint (save_state_at_rest).
+--
 --   Pruning makes room before a checkpoint is stored, so a character with 20
 --   of them never needs more storage for the next one. The newest state of each
 --   lasting moment (completed, joined, handed over, approved) goes last, the
 --   owner's own checkpoints before them, and those taken before a change first.
 --
---   Approving and taking over never fail because the owner's storage is full.
+--   Approving and taking over never fail because the owner's storage is full;
+--   public.character_state_kept tells the browser when nothing was kept.
 --   The function's signature stays: the release before this one uses it and
 --   leaves out checkpoints whose reason it doesn't know.
 -- ==============================================================================
@@ -64,6 +68,56 @@ $$;
 
 revoke all on function private.prune_character_checkpoints(uuid, integer) from public, anon, authenticated;
 
+-- Whether the newest checkpoint holds the sections as they are now
+create function private.character_state_kept(p_character_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.character_checkpoints k where k.character_id = p_character_id)
+     and not exists (
+       select s.section, s.key_version, s.revision from public.character_sections s
+        where s.character_id = p_character_id and s.section in ('card', 'sheet', 'story')
+       except
+       select k.section, k.key_version, k.revision from public.character_checkpoint_sections k
+        where k.checkpoint_id = (
+          select newest.id from public.character_checkpoints newest
+           where newest.character_id = p_character_id
+           order by newest.created_at desc, newest.id desc
+           limit 1
+        )
+     );
+$$;
+
+revoke all on function private.character_state_kept(uuid) from public, anon, authenticated;
+
+-- For the owner and the DM roles of its campaign, after an approval or a handover
+create function public.character_state_kept(p_character_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := (select auth.uid());
+begin
+  if v_user is null or not exists (
+    select 1 from public.characters c
+     where c.id = p_character_id
+       and (c.owner_id = v_user or (c.campaign_id is not null and private.is_campaign_dm(c.campaign_id)))
+  ) then
+    raise exception 'Character not found' using errcode = '42501';
+  end if;
+  return private.character_state_kept(p_character_id);
+end;
+$$;
+
+revoke all on function public.character_state_kept(uuid) from public, anon;
+grant execute on function public.character_state_kept(uuid) to authenticated;
+
 create or replace function private.create_character_checkpoint(p_character_id uuid, p_reason text)
 returns uuid
 language plpgsql
@@ -80,19 +134,13 @@ begin
     return null;
   end if;
 
-  select k.id into v_latest
-    from public.character_checkpoints k
-   where k.character_id = p_character_id
-   order by k.created_at desc, k.id desc
-   limit 1;
   -- Same revisions as the newest checkpoint: nothing to keep
-  if v_latest is not null and not exists (
-    select s.section, s.key_version, s.revision from public.character_sections s
-     where s.character_id = p_character_id and s.section in ('card', 'sheet', 'story')
-    except
-    select k.section, k.key_version, k.revision from public.character_checkpoint_sections k
-     where k.checkpoint_id = v_latest
-  ) then
+  if private.character_state_kept(p_character_id) then
+    select k.id into v_latest
+      from public.character_checkpoints k
+     where k.character_id = p_character_id
+     order by k.created_at desc, k.id desc
+     limit 1;
     -- The kept state is the approved one from now on; a lasting moment and what the owner made keep their name
     if p_reason = 'approved' then
       update public.character_checkpoints k
@@ -157,6 +205,39 @@ begin
   return private.create_character_checkpoint(p_character_id, p_reason);
 end;
 $$;
+
+-- Whatever overwrites a complete character (an older page, a companion, a view still to come)
+-- keeps the state it finds, when no checkpoint has it. Only a state at rest counts: while a
+-- page saves again and again, the first save keeps the good state and the others none. A full
+-- storage never stops the save.
+create function private.checkpoint_overwritten_section()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.characters c where c.id = old.character_id and c.kind = 'pc' and c.status = 'complete')
+     and not exists (
+       select 1 from public.character_sections s
+        where s.character_id = old.character_id
+          and s.section in ('card', 'sheet', 'story')
+          and s.updated_at > now() - interval '10 minutes'
+     ) then
+    perform private.try_character_checkpoint(old.character_id, 'before_change');
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.checkpoint_overwritten_section() from public, anon, authenticated;
+
+-- After prepare_character_section, which refuses outdated saves (triggers run by name)
+create trigger save_state_at_rest
+  before update on public.character_sections
+  for each row
+  when (old.section in ('card', 'sheet', 'story') and old.key_version = new.key_version and old.revision <> new.revision)
+  execute function private.checkpoint_overwritten_section();
 
 create function private.checkpoint_approved_character()
 returns trigger

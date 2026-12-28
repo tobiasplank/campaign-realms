@@ -11,7 +11,7 @@ import { HYBRID_SIGNATURE_BYTES } from '../../crypto/signing';
 import { base64ToBytea } from '../wire';
 
 const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
-const db = vi.hoisted(() => ({ error: null as { code: string; details?: string } | null, deadlocks: 0, calls: [] as [string, Record<string, unknown>][], writes: [] as string[] }));
+const db = vi.hoisted(() => ({ error: null as { code: string; details?: string } | null, deadlocks: 0, status: 'draft', calls: [] as [string, Record<string, unknown>][], writes: [] as string[] }));
 
 vi.mock('../../supabase', () => {
   const answer = (data: unknown) => {
@@ -30,7 +30,7 @@ vi.mock('../../supabase', () => {
     }
     // A section saved again answers its new revision
     chain.then = (done: (answer: unknown) => unknown) => Promise.resolve(answer([{ revision: 2 }])).then(done);
-    chain.maybeSingle = async () => ({ data: name === 'characters' ? { id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', key_version: 1, campaign_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' } : null, error: null });
+    chain.maybeSingle = async () => ({ data: name === 'characters' ? { id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', status: db.status, key_version: 1, campaign_id: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' } : null, error: null });
     return chain;
   };
   const rpc = async (name: string, args: Record<string, unknown>) => {
@@ -53,7 +53,7 @@ async function call(route: APIRoute, method: string, body: object) {
 const own = () => call(section, 'PUT', { envelope, wrappedKey: wrapped });
 const ofNpc = () => call(npc, 'POST', { action: 'section', section: 'sheet', envelope, dmWrappedKey: wrapped, dmKeyVersion: 2 });
 
-beforeEach(() => Object.assign(db, { error: null, deadlocks: 0, calls: [], writes: [] }));
+beforeEach(() => Object.assign(db, { error: null, deadlocks: 0, status: 'draft', calls: [], writes: [] }));
 
 describe('the first revision of a section', () => {
   it('goes with its key in one call, for player characters and NPCs', async () => {
@@ -76,6 +76,17 @@ describe('the first revision of a section', () => {
     expect((await call(npc, 'POST', { action: 'section', section: 'sheet', envelope, dmWrappedKey: wrapped })).status).toBe(400);
     expect(db.calls).toEqual([]);
   });
+});
+
+it('a page that still holds a draft never saves over the finished character', async () => {
+  const next = { envelope: { ...envelope, revision: 2 } };
+  expect((await call(section, 'PUT', { ...next, draft: true })).status).toBe(200);
+  db.status = 'complete';
+  expect((await call(section, 'PUT', next)).status).toBe(200);
+  expect(db.writes).toHaveLength(2);
+  expect((await call(section, 'PUT', { ...next, draft: true })).status).toBe(409);
+  expect((await call(section, 'PUT', { ...next, draft: false })).status).toBe(400);
+  expect(db.writes).toHaveLength(2);
 });
 
 it('the grants of an NPC are replaced in one call', async () => {
