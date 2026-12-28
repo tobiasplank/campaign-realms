@@ -15,8 +15,10 @@ import Icon from '../../base/Icon';
 import Tag from '../../base/Tag';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaign';
 import type { Identity } from '../../../lib/crypto/identity';
+import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import {
   acceptPartyRequest,
@@ -213,7 +215,8 @@ export function PartyLine({ characterId, data, labels }: { characterId: string; 
  * Join and leave for one character. DM roles add and remove directly and
  * accept requests; the owner asks to join and leaves.
  */
-export function PartyAssign({ campaignId, characterId, isDm, data, labels }: { campaignId: string; characterId: string; isDm: boolean; data: PartyData; labels: Labels }) {
+export function PartyAssign({ campaignId, characterId, isDm, data, dictionary }: { campaignId: string; characterId: string; isDm: boolean; data: PartyData; dictionary: TranslationDictionary }) {
+  const labels = dictionary.parties;
   const [busy, setBusy] = useState<string | null>(null);
   const status = new Map(data.memberships.filter((row) => row.characterId === characterId).map((row) => [row.partyId, row.status]));
 
@@ -224,6 +227,11 @@ export function PartyAssign({ campaignId, characterId, isDm, data, labels }: { c
       showToast(typeof message === 'string' ? message : message(result));
       data.reload();
     } catch (err) {
+      if (err instanceof AlreadyDecidedError) {
+        showToast(dictionary.ui.alreadyDecided, 'info');
+        data.reload();
+        return;
+      }
       console.error('[parties] Changing a membership failed:', err);
       showToast(labels.failed, 'danger');
     } finally {

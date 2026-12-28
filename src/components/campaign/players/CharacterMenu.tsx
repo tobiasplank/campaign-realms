@@ -169,7 +169,7 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
     if (open.kind === 'parties') {
       return (
         <PanelFrame title={t.manageParties} close={t.close} onClose={close}>
-          <PartyAssign campaignId={campaignId} characterId={character.id} isDm={isDm} data={parties} labels={dictionary.parties} />
+          <PartyAssign campaignId={campaignId} characterId={character.id} isDm={isDm} data={parties} dictionary={dictionary} />
         </PanelFrame>
       );
     }

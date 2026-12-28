@@ -84,7 +84,8 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
     setBusy(request.distributionId);
     try {
       const outcome = await decideShopOrder(props.campaignId, context.keys, props.identity, request.distributionId, approve, request.decidesRepairs ? chosen(request) : []);
-      showToast(outcome === null ? t.decisions.gone : outcome === 'booked' ? t.decisions.booked : t.decisions.declined, outcome === 'booked' ? 'success' : 'info');
+      if (outcome === 'waiting') showToast(t.decisions.failed, 'danger');
+      else showToast(outcome === null ? t.decisions.gone : outcome === 'booked' ? t.decisions.booked : t.decisions.declined, outcome === 'booked' ? 'success' : 'info');
       await Promise.all([load(), props.onChanged()]);
     } catch (err) {
       console.error('[shops] Deciding an order failed:', err);

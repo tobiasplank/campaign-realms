@@ -36,8 +36,10 @@ import {
   recordPartyTransfer,
   recordOwnConditionChange,
   decideConditionRequest,
+  isAlreadyDecided,
   openConditionRequests,
 } from '../../lib/campaign/inventoryStore';
+import { AlreadyDecidedError } from '../../lib/campaign/alreadyDecided';
 import { spentPictures } from '../../lib/campaign/textPictures';
 import { deleteWikiImage } from '../../lib/wiki/images';
 import type { ConditionChangeMode, RequestDecision } from '../../lib/campaign/inventoryWire';
@@ -80,7 +82,8 @@ export interface InventoryLedgerView {
   reserved: InventoryChange[];
   /** Offers coins and items (positive counts) to another character, optionally for coins */
   offer: (toId: string, coins: Purse, items: ItemChange[], reason: string) => Promise<void>;
-  decideTrade: (distributionId: string, decision: RequestDecision) => Promise<void>;
+  /** False when the offer was refused before it was sent, and the member told why. Fails with `AlreadyDecidedError` when it is no longer open */
+  decideTrade: (distributionId: string, decision: RequestDecision) => Promise<boolean>;
   /** Open negotiations of the character (trades both sides confirm) */
   negotiations: Negotiation[];
   /** Starts a negotiation with `offer` (positive counts) and papers on this character's side */
@@ -360,9 +363,16 @@ export function useInventoryLedger(
 
   const decideTrade = useCallback(
     async (distributionId: string, decision: RequestDecision) => {
-      if (!campaignId) return;
-      await decideCharacterTrade(campaignId, distributionId, decision);
+      if (!campaignId) return false;
+      try {
+        await decideCharacterTrade(campaignId, distributionId, decision);
+      } catch (err) {
+        if (!isAlreadyDecided(err)) throw err;
+        setRun((count) => count + 1);
+        throw new AlreadyDecidedError();
+      }
       setRun((count) => count + 1);
+      return true;
     },
     [campaignId],
   );

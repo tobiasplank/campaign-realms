@@ -372,7 +372,7 @@ function Editor({
 
   const steps: WizardStep<CharacterDraft>[] = [
     ...(parties && parties.data.parties.length > 0
-      ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} labels={dictionary.parties} /> }]
+      ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} dictionary={dictionary} /> }]
       : []),
     build.classStep,
     build.originStep,

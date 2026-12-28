@@ -51,11 +51,12 @@ import { campaignLogsPath, characterReviewPath } from '../../../lib/campaign/pat
 import { DEFAULT_LOG_FILTER, loadLogPage, logReader, logText, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
 import type { AttentionCharacter, CampaignAttention } from '../../../lib/campaign/players';
 import { sessionReadiness, type PlayerReadiness } from '../../../lib/campaign/readiness';
-import { acceptPartyRequest, leaveParty } from '../../../lib/campaign/parties';
+import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
+import { acceptPartyRequest, declinePartyRequest } from '../../../lib/campaign/parties';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import { openRequests, type OpenRequest } from '../../../lib/campaign/advancements';
-import { answerAdvancement as decideAdvancement } from '../../../lib/campaign/answerAdvancement';
+import { answerAdvancement as decideAdvancement, LevelUnknownError } from '../../../lib/campaign/answerAdvancement';
 import { loadAdvancementRequests, loadLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
@@ -741,8 +742,13 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       showToast(done);
       setAttentionRun((count) => count + 1);
     } catch (err) {
+      if (err instanceof AlreadyDecidedError) {
+        showToast(dictionary.ui.alreadyDecided, 'info');
+        setAttentionRun((count) => count + 1);
+        return;
+      }
       console.error('[dashboard] Answering failed:', err);
-      showToast(t.answerFailed, 'danger');
+      showToast(err instanceof LevelUnknownError ? t.levelUnknown : t.answerFailed, 'danger');
     } finally {
       setBusy(null);
     }
@@ -853,7 +859,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                       characterId={request.characterId}
                       busy={busy === key}
                       onAccept={() => void answer(key, () => acceptPartyRequest(campaignId, request.partyId, request.characterId), t.accepted)}
-                      onDecline={() => void answer(key, () => leaveParty(campaignId, request.partyId, request.characterId), t.declined)}
+                      onDecline={() => void answer(key, () => declinePartyRequest(campaignId, request.partyId, request.characterId), t.declined)}
                     />
                   </AttentionRow>
                 );

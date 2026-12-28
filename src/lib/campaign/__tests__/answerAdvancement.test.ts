@@ -2,14 +2,16 @@
 import { expect, it, vi } from 'vitest';
 import type { CampaignCharacterRecord } from '../../characters/wire';
 import { xpForLevel } from '../../rules/srd521/advancement';
+import { AlreadyDecidedError } from '../alreadyDecided';
 import type { AdvancementLedger, OpenRequest } from '../advancements';
 import type { OpenLedger } from '../advancementStore';
-import { answerAdvancement } from '../answerAdvancement';
+import { answerAdvancement, LevelUnknownError } from '../answerAdvancement';
 
 const sheet = vi.hoisted(() => ({ level: null as number | null }));
+const told = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('../../characters/sharing', () => ({ openGrantedSection: async () => (sheet.level === null ? { ok: false } : { ok: true, value: { build: { level: sheet.level } } }) }));
 vi.mock('../advancementStore', () => ({
-  notifyAdvancement: async () => undefined,
+  notifyAdvancement: told,
   updateLedger: async (_campaign: string, _keys: unknown, _identity: unknown, ledger: OpenLedger, change: (current: AdvancementLedger) => AdvancementLedger) => ({ ...ledger, ledger: change(ledger.ledger) }),
 }));
 
@@ -29,6 +31,14 @@ it('starts from the card, else from the sheet', async () => {
 
 it('fails when neither says the level, unless there is a total already', async () => {
   sheet.level = null;
-  await expect(accept({})).rejects.toThrow('level-unknown');
+  await expect(accept({})).rejects.toBeInstanceOf(LevelUnknownError);
   expect(await accept({ [ID]: { xp: 900, level: null } })).toBe(950);
+});
+
+it.each([true, false])('says when another DM role was faster, and tells the player nothing (accepting: %s)', async (accepting) => {
+  told.mockClear();
+  const ledger = { ledger: { v: 1, characters: {}, log: [], handled: ['r'] }, handle: null, unreadable: false } as unknown as OpenLedger;
+  const input = { campaignId: ID, ledger, records: [] } as unknown as Parameters<typeof answerAdvancement>[0];
+  await expect(answerAdvancement(input, request, accepting, 3)).rejects.toBeInstanceOf(AlreadyDecidedError);
+  expect(told).not.toHaveBeenCalled();
 });

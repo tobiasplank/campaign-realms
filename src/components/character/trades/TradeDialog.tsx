@@ -22,6 +22,7 @@ import '../../../i18n/parts/documents';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import '../../../i18n/parts/trades';
+import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, TransferLine } from '../../../lib/campaign/inventory';
 import { mayAccept } from '../../../lib/campaign/nameState';
@@ -129,9 +130,12 @@ export function TradeList({
   const decide = async (distributionId: string, decision: 'applied' | 'declined' | 'withdrawn', done: string) => {
     setDeciding(`${decision}:${distributionId}`);
     try {
-      await ledger.decideTrade(distributionId, decision);
-      showToast(done);
+      if (await ledger.decideTrade(distributionId, decision)) showToast(done);
     } catch (err) {
+      if (err instanceof AlreadyDecidedError) {
+        showToast(dictionary.ui.alreadyDecided, 'info');
+        return;
+      }
       console.error('[trades] Deciding an offer failed:', err);
       showToast(t.failed, 'danger');
     } finally {

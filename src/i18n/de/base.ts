@@ -26,6 +26,7 @@ export const texts: typeof english = {
     save: "Speichern",
     cancel: "Abbrechen",
     houseRule: "Hausregel",
+    alreadyDecided: "Darüber wurde inzwischen schon entschieden.",
     nameUnread: "Der Name ließ sich nicht laden. Lade die Seite neu, dann kannst du entscheiden.",
     tables: {
       label: "Tabelle bearbeiten",
