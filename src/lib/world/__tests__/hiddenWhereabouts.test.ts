@@ -126,6 +126,18 @@ describe('stored shapes', () => {
   });
 });
 
+describe('saving', () => {
+  it('answers with what a new load would find, and the next save goes on from there', async () => {
+    let known = await save(inLair);
+    const steps = [withCharacterPlace(inLair, BRAM, TOWN), withPartyPlace(inLair, PARTY, LAIR), inLair, EMPTY_WHEREABOUTS];
+    for (const step of steps) {
+      expect(await loadWhereabouts('c', dm, me)).toMatchObject(known);
+      known = await saveWhereabouts('c', step, known, dm, me);
+      expect(await seen()).toEqual(step);
+    }
+  });
+});
+
 describe('whereabouts at hidden places', () => {
   it('names them to DM roles only, and no other place instead', async () => {
     await save(withPartyPlace(inLair, OTHERS, LAIR));

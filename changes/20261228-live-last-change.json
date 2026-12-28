@@ -1,0 +1,4 @@
+{
+  "parts": { "planning": "patch" },
+  "summary": "Keep the last change of another Dungeon Master in a planning entry when it got lost right before a save"
+}

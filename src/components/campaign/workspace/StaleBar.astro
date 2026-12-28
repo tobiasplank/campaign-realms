@@ -1,0 +1,26 @@
+---
+/**
+ * Line at the top while a campaign page can't load for a while already
+ * (src/lib/api/loadAgain.ts): what it shows may be out of date. It goes by
+ * itself when everything has loaded again.
+ */
+import Icon from '../../base/Icon.astro';
+const { t } = Astro.locals;
+---
+
+<div id="realm-stale" class="realm-outdated" role="status">
+  <div class="realm-outdated__bar" hidden>
+    <span class="realm-outdated__icon"><Icon name="warning" /></span>
+    <p class="realm-outdated__text"><strong>{t('stale.title')}</strong>{' '}{t('stale.text')}</p>
+  </div>
+</div>
+
+<script>
+  import { STALE_EVENT } from '../../../lib/api/loadAgain';
+  import { isObject } from '../../../lib/validate';
+
+  const bar = document.querySelector<HTMLElement>('#realm-stale > div');
+  window.addEventListener(STALE_EVENT, (event) => {
+    if (bar && event instanceof CustomEvent && isObject(event.detail)) bar.hidden = event.detail.stale !== true;
+  });
+</script>

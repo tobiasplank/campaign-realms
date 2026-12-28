@@ -570,7 +570,7 @@ export const whereaboutsInPlace = (current: OpenWhereabouts, { open, hidden }: S
 export const stillPlaced = (stored: WhereaboutsPayload | null, hidden: HiddenPlaces): boolean =>
   Object.keys(hidden.parties).some((id) => stored?.parties[id]) || Object.keys(hidden.characters).some((id) => stored?.characters[id]);
 
-export async function storeWhereabouts(campaignId: string, { open, hidden }: SplitWhereabouts, current: OpenWhereabouts, keys: CampaignKeys, identity: Identity): Promise<void> {
+export async function storeWhereabouts(campaignId: string, { open, hidden }: SplitWhereabouts, current: OpenWhereabouts, keys: CampaignKeys, identity: Identity): Promise<OpenWhereabouts> {
   const dm = keys.keys.dm;
   if (!dm) throw new WorldNodeError('keys-missing');
   const before = current.hidden?.places ?? NO_PLACES;
@@ -587,10 +587,12 @@ export async function storeWhereabouts(campaignId: string, { open, hidden }: Spl
   if (hiding) await writeHidden(during);
   // The open row is stored first also when it names the place already: another DM who is still hiding it is refused then
   const clearing = !samePlaces(during, hidden);
+  let { stored, handle } = current;
   if (!current.handle || clearing || !sameWhereabouts(open, current.stored ?? EMPTY_WHEREABOUTS)) {
     const at = current.handle ? { previous: current.handle } : { id: await whereaboutsRowId(campaignId, 'open', dm.key) };
     try {
-      await saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'whereabouts', visibility: 'party', payload: open, ...at }, keys, identity));
+      handle = await saveWithRetry(() => saveCampaignContent(WORLD_CONTENT, { campaignId, kind: 'whereabouts', visibility: 'party', payload: open, ...at }, keys, identity));
+      stored = open;
     } catch (err) {
       // Somebody else moved them: what the open row says now must not meet the places meant for ours
       if (hiding && refused(err)) await writeHidden(before).catch((undoErr: unknown) => console.error('[world] Taking hidden places back failed:', undoErr instanceof ContentRequestError ? undoErr.status : 'unknown'));
@@ -598,10 +600,11 @@ export async function storeWhereabouts(campaignId: string, { open, hidden }: Spl
     }
   }
   if (clearing) await writeHidden(hidden);
+  return { ...current, whereabouts: mergeWhereabouts(open, hidden), stored, handle, hidden: row && { ...row, places: hidden } };
 }
 
-/** DM roles: stores where parties and characters are; `current` as it was loaded */
-export async function saveWhereabouts(campaignId: string, whereabouts: WhereaboutsPayload, current: OpenWhereabouts, keys: CampaignKeys, identity: Identity): Promise<void> {
+/** DM roles: stores where parties and characters are; `current` as it was loaded. Returns how they are stored now */
+export async function saveWhereabouts(campaignId: string, whereabouts: WhereaboutsPayload, current: OpenWhereabouts, keys: CampaignKeys, identity: Identity): Promise<OpenWhereabouts> {
   const known = await contentVisibility(campaignId);
-  await storeWhereabouts(campaignId, splitWhereabouts(whereabouts, current.stored, (id) => known.get(id)), current, keys, identity);
+  return storeWhereabouts(campaignId, splitWhereabouts(whereabouts, current.stored, (id) => known.get(id)), current, keys, identity);
 }
