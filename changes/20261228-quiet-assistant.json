@@ -1,0 +1,4 @@
+{
+  "parts": { "assistant": "patch", "realtime": "patch" },
+  "summary": "Say only once that a campaign page can't load for a while, without a second message about the assistant"
+}

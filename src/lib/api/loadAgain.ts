@@ -94,11 +94,20 @@ function round(): void {
   loadEverything?.();
 }
 
-/** A read got no answer, or one that says nothing (`isPassing`) */
-export function readFailed(): void {
-  if (!loadEverything) return;
+/** A read got no answer, or one that says nothing (`isPassing`). Returns whether the page makes up for it */
+export function readFailed(): boolean {
+  if (!loadEverything) return false;
   markOld(READS);
   if (settling !== null) clearTimeout(settling);
   settling = null;
   next ??= setTimeout(round, retryDelay(tries++));
+  return true;
 }
+
+const madeUpFor = new WeakSet<object>();
+/** Marks the error of a read the page makes up for (client.ts) */
+export function markMadeUpFor(err: unknown): void {
+  if (typeof err === 'object' && err !== null) madeUpFor.add(err);
+}
+/** Whether the page loads this again by itself and says so when it takes long: a view needs no message of its own */
+export const isMadeUpFor = (err: unknown): boolean => typeof err === 'object' && err !== null && madeUpFor.has(err);

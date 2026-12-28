@@ -10,7 +10,7 @@ vi.mock('../request', () => ({
   },
 }));
 
-type Modules = typeof import('../loadAgain') & typeof import('../client');
+type Modules = typeof import('../loadAgain') & typeof import('../client') & typeof import('../wire');
 let page: Modules;
 let heard: boolean[];
 const round = vi.fn();
@@ -21,7 +21,7 @@ beforeEach(async () => {
   vi.spyOn(Math, 'random').mockReturnValue(1);
   vi.stubGlobal('window', new EventTarget());
   vi.resetModules();
-  page = { ...(await import('../loadAgain')), ...(await import('../client')) };
+  page = { ...(await import('../loadAgain')), ...(await import('../client')), ...(await import('../wire')) };
   heard = [];
   window.addEventListener(page.STALE_EVENT, (event) => heard.push((event as CustomEvent<{ stale: boolean }>).detail.stale));
   Object.assign(say, { answer: 200, ms: 0 });
@@ -35,6 +35,24 @@ afterEach(() => {
 });
 
 describe('a read that failed', () => {
+  it('needs no message of the view only while the page makes up for it', async () => {
+    const quiet = async (answer: typeof say.answer, init?: RequestInit) => {
+      say.answer = answer;
+      const parse = () => {
+        if (answer === 'torn') throw new page.WireError('x');
+        return 'ok';
+      };
+      return page.fetchWire('/api/x', init, parse, (status) => new Error(String(status))).then(
+        () => null,
+        (err: unknown) => page.isMadeUpFor(err),
+      );
+    };
+    for (const answer of ['offline', 'torn', 500, 503] as const) expect([answer, await quiet(answer)]).toEqual([answer, true]);
+    // A clear answer, and a write, are for the view to say
+    for (const answer of [400, 403, 404] as const) expect([answer, await quiet(answer)]).toEqual([answer, false]);
+    expect(await quiet(500, { method: 'POST' })).toBe(false);
+  });
+
   it.each(['offline', 'torn', 500, 503, 408, 429] as const)('is made up for once after %s, without a word', async (answer) => {
     say.answer = answer;
     await read();
