@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
@@ -27,7 +28,7 @@ interface AssignCompanionProps {
 }
 
 export default function AssignCompanion({ record, identity, dictionary, lang, onDone }: AssignCompanionProps) {
-  const t = dictionary.characters.companions;
+  const t = dictionary.characterEdits.companion;
   const [comment, setComment] = useState('');
 
   const assign = async (creature: string, name: string) => {
@@ -41,18 +42,18 @@ export default function AssignCompanion({ record, identity, dictionary, lang, on
       return null;
     });
     if (waits && (!opened || opened.proposal.items.length >= PROPOSAL_LIMITS.items)) {
-      showToast(opened ? t.proposalFull : t.proposalUnreadable, 'warning', 12_000);
+      showToast(opened ? t.full : t.unreadable, 'warning', 12_000);
       onDone();
       return;
     }
-    const item: ProposalItem = { id: newItemId(), label: t.assignLabel.slice(0, PROPOSAL_LIMITS.label), change: { kind: 'companion', creature, name }, comment: comment.trim() };
+    const item: ProposalItem = { id: newItemId(), label: t.label.slice(0, PROPOSAL_LIMITS.label), change: { kind: 'companion', creature, name }, comment: comment.trim() };
     // Points the player hasn't answered yet stay; an answered proposal is replaced
     const proposal: DmProposal = opened && waits
       ? { ...opened.proposal, items: [...opened.proposal.items, item] }
       : { version: PROPOSAL_VERSION, items: [item], message: '' };
     const status = opened?.status === 'draft' ? 'draft' : 'sent';
     await saveProposal(response, ctx, keys, identity, proposal, status, opened?.key ?? null);
-    showToast(status === 'draft' ? t.assignedDraft : t.assigned);
+    showToast(status === 'draft' ? t.addedToDraft : t.sent);
     onDone();
   };
 
@@ -60,11 +61,11 @@ export default function AssignCompanion({ record, identity, dictionary, lang, on
     <CompanionPicker
       dictionary={dictionary}
       lang={lang}
-      hint={t.assignHint}
-      submitLabel={t.assignSend}
+      hint={t.hint}
+      submitLabel={t.send}
       onSubmit={assign}
-      failedText={t.assignFailed}
-      extra={<TextField label={t.assignComment} value={comment} onChange={setComment} rows={2} maxLength={PROPOSAL_LIMITS.comment} />}
+      failedText={t.failed}
+      extra={<TextField label={t.comment} value={comment} onChange={setComment} rows={2} maxLength={PROPOSAL_LIMITS.comment} />}
     />
   );
 }

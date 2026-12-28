@@ -9,6 +9,7 @@ import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { closeProposal, fetchProposal, openProposalAsDm, saveProposal, type OpenProposal } from '../../lib/characters/proposals';
@@ -39,7 +40,7 @@ export interface ProposalViewProps {
 type State = { kind: 'loading' } | { kind: 'unreadable' } | { kind: 'open'; opened: OpenProposal };
 
 export default function ProposalView({ campaignId, characterId, status, revision, identity, build, content, labels, dictionary, lang, onClosed }: ProposalViewProps) {
-  const t = dictionary.proposals.view;
+  const t = dictionary.characterEdits.proposal;
   const ctx = useMemo(() => ({ characterId, campaignId }), [characterId, campaignId]);
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);

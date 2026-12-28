@@ -8,6 +8,7 @@ import Alert from '../base/Alert';
 import DetailDrawer from '../base/DetailDrawer';
 import { later } from '../base/Later';
 import '../../i18n/parts/base';
+import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import { fetchProposal } from '../../lib/characters/proposals';
 import type { ProposalStatus } from '../../lib/characters/proposalWire';
@@ -50,7 +51,7 @@ export default function ProposalNotice({ build, ...props }: ProposalNoticeProps)
           {stored.status === 'sent' ? t.proposalSent : t.proposalDraft} {link}
         </Alert>
       )}
-      <DetailDrawer open={open} title={dictionary.proposals.view.title} onClose={close} closeLabel={dictionary.ui.close}>
+      <DetailDrawer open={open} title={dictionary.characterEdits.proposal.title} onClose={close} closeLabel={dictionary.ui.close}>
         {open && (
           <ProposalView
             {...props}
