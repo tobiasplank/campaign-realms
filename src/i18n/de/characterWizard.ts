@@ -233,7 +233,6 @@ export const texts: typeof english = {
       portraitRemoved: "Porträt entfernt.",
       portraitUploading: "Wird verschlüsselt und hochgeladen...",
       portraitFailed: "Das Porträt konnte nicht hochgeladen werden.",
-      portraitAlt: "Porträt von {name}",
       profileTitle: "Steckbrief",
       profileHint: "Körperliche Merkmale, Lebensstil und Glaube. Alles freiwillig.",
       profile: {

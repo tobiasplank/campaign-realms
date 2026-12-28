@@ -3,7 +3,9 @@
  *
  * GET  ?entry=<uuid>   server-sent events `live` with the sealed packets of
  *                      that entry (src/lib/planning/live.ts), relayed from
- *                      the private Realtime topic `planning:<campaign>`
+ *                      the private Realtime topic `planning:<campaign>`;
+ *                      `replaced` ends the oldest one of an account that
+ *                      opens too many, its page then waits for its member
  * POST <LivePacket>    sends a sealed packet to the other editors; the
  *                      server adds `from` (the caller's user id)
  *
@@ -20,8 +22,8 @@ import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { LIVE_LIMITS, WindowLimiter, parseLivePacket, parseRelayedPacket } from '../../../../lib/planning/live';
 import { UUID } from '../../../../lib/validate';
 
-/** Typing sends a few packets per second; this leaves room for bursts */
-const limiter = new WindowLimiter(400, 60_000);
+/** Fast typing sends eight packets per second, cursor included; this leaves room for a second window */
+const limiter = new WindowLimiter(900, 60_000);
 /** What an account sends in a minute: room for forty syncs of the longest entries */
 const sizeLimiter = new WindowLimiter(40 * LIVE_LIMITS.data, 60_000);
 

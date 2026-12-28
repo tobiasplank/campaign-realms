@@ -13,6 +13,8 @@ import type { PackKind } from './pictureKinds';
 
 /** Parts of the loaded packs by kind and path; only shown ones become images */
 const pictures = new Map<string, Uint8Array<ArrayBuffer>>();
+/** Path of the picture each entry has now, by kind and entry (`monster/goblin`) */
+const current = new Map<string, string>();
 /** Object URLs of pictures shown on this page; they live as long as the page */
 const urls = new Map<string, string>();
 const asked = new Set<PackKind>();
@@ -24,6 +26,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 const keyOf = (kind: PackKind, path: string) => `${kind}:${path}`;
+const entryOf = (path: string) => path.slice(0, path.lastIndexOf('/'));
 /** Kinds whose load has ended, with all packs or without some */
 const ended = new Set<PackKind>();
 /** Kinds asked for so far, from the moment a view asks until all their packs are there */
@@ -35,6 +38,9 @@ async function load(kind: PackKind, others: readonly Promise<void>[]): Promise<v
     await Promise.all(others);
     if (!picturesWanted()) return void asked.delete(kind);
     await loadPacks(kind, (pack) => {
+      // A pack names the picture in force first, for some entries also the default one
+      const entries = new Map([...pack].reverse().map(({ path }) => [keyOf(kind, entryOf(path)), path]));
+      for (const [entry, path] of entries) current.set(entry, path);
       for (const { path, bytes } of pack) pictures.set(keyOf(kind, path), bytes);
       for (const listener of listeners) listener();
     });
@@ -97,4 +103,15 @@ export function useSrdPicture(kind: PackKind | null, path: string | null | undef
   const wanted = useSrdPictures(kind);
   const url = useSyncExternalStore(subscribe, () => urlOf(kind, path), () => null);
   return wanted ? url : null;
+}
+
+/**
+ * The picture a stored fight names. An admin may have replaced it since and its
+ * file is gone; the entry's picture of today shows instead, without the crop,
+ * which belongs to the old one.
+ */
+export function useStoredPicture<Crop>(kind: PackKind | null, stored: { srd: string; crop?: Crop } | null): { path: string | null; src: string | null; crop: Crop | undefined } {
+  const named = stored?.srd ?? null;
+  const path = useSyncExternalStore(subscribe, () => (kind && named && !pictures.has(keyOf(kind, named)) ? (current.get(keyOf(kind, entryOf(named))) ?? named) : named), () => named);
+  return { path, src: useSrdPicture(kind, path), crop: path === named ? stored?.crop : undefined };
 }

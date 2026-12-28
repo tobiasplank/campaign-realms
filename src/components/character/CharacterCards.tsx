@@ -13,7 +13,6 @@ import IdentityGate from '../identity/IdentityGate';
 import PortraitImage from './PortraitImage';
 import RekeyNotice from './RekeyNotice';
 import { getTranslations, type Locale } from '../../i18n';
-import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/dashboards';
 import '../../i18n/parts/identity';
@@ -129,7 +128,7 @@ function CharacterCard({
   return (
     <article className="relative flex flex-col gap-3 p-4 rounded-xl border border-line realm-surface hover:border-line-accent transition-colors">
       <div className="flex items-start gap-3">
-        <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-14 h-14 shrink-0" />
+        <PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-14 h-14 shrink-0" />
         <div className="min-w-0 flex-1">
           <a href={href} className="block font-serif font-bold text-lg text-fg hover:text-brand truncate after:absolute after:inset-0">
             {state.kind === 'loading' ? <Icon name="loader" className="animate-spin text-fg-faint" /> : name}

@@ -10,7 +10,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import EntityAvatar from '../base/EntityAvatar';
-import ImageCropEditor from '../base/ImageCropEditor';
+import { later } from '../base/Later';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
@@ -36,6 +36,8 @@ import { ServerMessageError, serverMessageOf } from '../../lib/ui/serverMessage'
 import { mergeEditedData, parseSrdImage, parseSrdOverride, SRD_IMAGE_CREDIT_MAX, SRD_IMAGE_USES, type SrdImage, type SrdOverride } from '../../lib/srd/overrides';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import type { SrdName } from '../../lib/srd/load';
+
+const ImageCropEditor = later(() => import('../base/ImageCropEditor'), { spinner: true });
 
 type Dictionary = ReturnType<typeof getTranslations>;
 
@@ -147,7 +149,7 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
       .sort((a, b) => localize(a.name, lang).localeCompare(localize(b.name, lang), lang));
   }, [index, kind, query, onlyChanged, lang]);
 
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (failed && !index) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!index) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
   if (selected) {
@@ -355,7 +357,7 @@ function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack,
   }, [loaded, baseline, snapshot]);
   const dirty = Boolean(baseline) && (snapshot !== baseline || draftDirty);
 
-  if (failed) return <Alert tone="danger">{t.errors.loadFailed}</Alert>;
+  if (failed && !loaded) return <Alert tone="danger">{t.errors.loadFailed}</Alert>;
   if (!loaded) return <p className="text-sm text-fg-muted">{t.loading}</p>;
   const { original } = loaded;
   const displayName = names[language] || localize(original.name, lang);

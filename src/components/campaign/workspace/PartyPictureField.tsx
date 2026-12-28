@@ -1,7 +1,7 @@
 /**
  * The optional picture of an adventuring party in its form (plan
  * 20261221_plan_next_stage/04, FB-18). A chosen file stays in this browser
- * until the form is saved (`storePartyPicture`), so leaving the form leaves
+ * until the form is saved (`uploadPartyPicture`), so leaving the form leaves
  * no file behind.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -10,33 +10,10 @@ import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import { useWikiImage } from '../../codex/useWikiImage';
 import type { TranslationDictionary } from '../../../i18n/en';
-import type { PartyPicture } from '../../../lib/campaign/party';
-import type { ImageCrop } from '../../../lib/images/crop';
-import { uploadWikiImage } from '../../../lib/wiki/images';
+import type { PictureDraft } from '../../../lib/campaign/partySaving';
 
 // Loaded when they are shown (fix plan S8)
 const ImageCropEditor = later(() => import('../../base/ImageCropEditor'), { spinner: true });
-
-/** What the form holds: the stored picture, a chosen file, or none */
-export interface PictureDraft {
-  stored: PartyPicture | null;
-  file: File | null;
-  crop: ImageCrop | null;
-}
-
-export const pictureDraft = (picture: PartyPicture | undefined): PictureDraft => ({ stored: picture ?? null, file: null, crop: picture?.crop ?? null });
-
-/** The picture to store with the party; uploads a chosen file. `uploaded`: its path, to remove when saving fails */
-export async function storePartyPicture(campaignId: string, draft: PictureDraft): Promise<{ picture: PartyPicture | null; uploaded: string | null }> {
-  const crop = draft.crop ? { crop: draft.crop } : {};
-  if (draft.file) {
-    const { path, key, width, height } = await uploadWikiImage(campaignId, draft.file);
-    return { picture: { path, key, width, height, ...crop }, uploaded: path };
-  }
-  if (!draft.stored) return { picture: null, uploaded: null };
-  const { path, key, width, height } = draft.stored;
-  return { picture: { path, key, width, height, ...crop }, uploaded: null };
-}
 
 export default function PartyPictureField({ value, onChange, disabled, dictionary }: { value: PictureDraft; onChange: (value: PictureDraft) => void; disabled: boolean; dictionary: Pick<TranslationDictionary, 'parties' | 'imageUpload'> }) {
   const t = dictionary.parties;

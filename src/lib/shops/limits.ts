@@ -12,6 +12,13 @@ export const SHOP_LIMITS = {
   journal: 200,
   boards: 100,
   tradeLines: 60,
+  /** Papers on the shelf */
+  papers: 20,
+  /** In the secret row there may be more for a moment: new ones go in first, sold ones out last */
+  secretPapers: 40,
+  /** One each time: a paper comes with three rows of its own */
+  orderPapers: 1,
+  plundered: 50,
   notes: 20000,
   quantity: 100_000,
   price: 100_000_000,

@@ -287,6 +287,7 @@ export const texts = {
     card: {
       checkpoints: "Checkpoints",
       unnamed: "Unnamed draft",
+      portraitAlt: "Portrait of {name}",
       draft: "Draft",
       level: "Level {level}",
       damaged: "This character can't be decrypted. It may be damaged or was changed without your key.",

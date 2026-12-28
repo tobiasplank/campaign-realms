@@ -150,6 +150,10 @@ export const texts = {
         name: "Documents",
         desc: "Write letters, deeds, wanted posters and pictures and hand them to characters, sealed if you like.",
       },
+      presentation: {
+        name: "On the table",
+        desc: "Show pictures of a scene to everyone at once, also on a second screen, with a queue you prepare.",
+      },
       encounters: {
         name: "Encounters",
         desc: "Prepare fights, roll initiative and follow turns and rounds live, with monster values kept secret.",

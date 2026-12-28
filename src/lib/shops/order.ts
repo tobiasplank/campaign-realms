@@ -20,14 +20,17 @@
  *   with the order and comes back at the stage the smith reaches. Customer
  * adjustments are discounts and surcharges for the character or one of its
  * parties: a surcharge makes buying dearer and selling cheaper.
+ *
+ * Papers (plan 20261221_plan_next_stage/07): own price x shop factor
+ *   x (100 + customer adjustments) x (100 + haggle shift).
  */
 import { defaultStage, stageOf, type ConditionStage, activeStages, STANDARD_STAGES, type ConditionSettings } from '../items/conditions';
 import { itemUse } from '../items/use';
 import type { ItemData } from '../srd/schema';
-import { SHOP_LIMITS, baseStockKey, shopServices, type BaseStockLine, type DeclineReason, type RepairRecord, type ServiceCategory, type ShopCategory, type SmithSettings, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
-import { haggleKey, type ShopOrder } from './orderShape';
+import { SHOP_LIMITS, baseStockKey, shelfPapers, shopServices, type BaseStockLine, type DeclineReason, type RepairRecord, type ServiceCategory, type ShopCategory, type SmithSettings, type ShopPaper, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
+import { haggleKey, paperHaggleKey, type ShopOrder } from './orderShape';
 
-export { haggleKey, MAX_HAGGLE_TOTAL, parseShopOrder, parseShopTradeRef, type ShopOrder, type ShopTradeRef } from './orderShape';
+export { haggleKey, paperHaggleKey, MAX_HAGGLE_TOTAL, parseShopOrder, parseShopTradeRef, type ShopOrder, type ShopTradeRef } from './orderShape';
 
 export interface Customer {
   characterId: string;
@@ -129,6 +132,12 @@ export function buyPrice(shop: ShopPayload, line: StockLine, info: ItemInfo | nu
   return Math.max(1, Math.round(value));
 }
 
+/** Price of a paper for a customer; adjustments for kinds of goods and items don't concern it */
+export function paperPrice(shop: ShopPayload, paper: Pick<ShopPaper, 'price'>, customer: Customer, shift = 0): number {
+  if (paper.price === 0) return 0;
+  return Math.min(SHOP_LIMITS.cash, Math.max(1, Math.round(paper.price * factor(shop.factor) * factor(100 + customerAdjustment(shop, customer)) * factor(100 + shift))));
+}
+
 /** What the merchant pays per piece; null when it doesn't buy the item */
 export function sellPrice(shop: ShopPayload, ref: string, condition: string | undefined, info: ItemInfo | null, customer: Customer, stages: readonly ConditionStage[], shift = 0): number | null {
   if (!shopBuys(shop, info)) return null;
@@ -211,11 +220,20 @@ export function smithOutcome(stages: readonly ConditionStage[], line: Pick<Repai
   return rolledRepair(stages, line.from, line.target, smith, d20());
 }
 
+/** A paper of an order: its price for the customer, and the shop's own */
+export interface PricedPaper {
+  id: string;
+  price: number;
+  base: number;
+}
+
 export interface PricedOrder {
   bought: TradeLine[];
   sold: TradeLine[];
   /** Repairs, priced; `to` is filled in when the smith is done */
   repaired: RepairRecord[];
+  /** Papers from the shelf */
+  papers: PricedPaper[];
   /** Copper the customer pays; negative when they get money */
   total: number;
   /** Why the order can't be booked; empty when it can */
@@ -274,8 +292,17 @@ export function priceOrder(
     }
     repaired.push({ ref: line.ref, ...(line.condition ? { from: line.condition } : {}), target: line.target, quantity: line.quantity, price });
   }
-  const total = bought.reduce((sum, line) => sum + lineTotal(line), 0) - sold.reduce((sum, line) => sum + lineTotal(line), 0) + repaired.reduce((sum, line) => sum + lineTotal(line), 0);
-  return { bought, sold, repaired, total, problems: [...problems] };
+  const papers: PricedPaper[] = [];
+  for (const id of order.papers ?? []) {
+    const paper = shop.papers?.find((entry) => entry.id === id);
+    if (!paper) {
+      problems.add('paper-gone');
+      continue;
+    }
+    papers.push({ id, price: paperPrice(shop, paper, customer, shiftOf(paperHaggleKey(id))), base: paper.price });
+  }
+  const total = papers.reduce((sum, paper) => sum + paper.price, 0) + bought.reduce((sum, line) => sum + lineTotal(line), 0) - sold.reduce((sum, line) => sum + lineTotal(line), 0) + repaired.reduce((sum, line) => sum + lineTotal(line), 0);
+  return { bought, sold, repaired, papers, total, problems: [...problems] };
 }
 
 /** Price of a priced line: the piece price times the count */
@@ -380,13 +407,17 @@ export interface ShopPlunder {
   items: { ref: string; quantity: number; condition?: string }[];
   /** Standard coins of the cash, largest first (gold, silver, copper) */
   coins: Record<string, number>;
+  /** Papers on the shelf, by their id there */
+  papers: string[];
 }
 
 /**
  * Empties a shop after its merchant was defeated or robbed (question 17):
  * every counted stock line goes out with its condition and drops to 0, the
  * cash goes out as gold, silver and copper and drops to 0. Lines with
- * unlimited quantity and unlimited cash can't be handed out and stay.
+ * unlimited quantity and unlimited cash can't be handed out and stay. Papers
+ * are only named: each leaves the shelf in the step that gives it to somebody
+ * (`plunderPapers`).
  */
 export function plunderShop(shop: ShopPayload, secret: ShopSecretPayload): ShopPlunder {
   const items = shop.stock.flatMap((line) => (line.quantity && line.quantity > 0 ? [{ ref: line.ref, quantity: line.quantity, ...(line.condition ? { condition: line.condition } : {}) }] : []));
@@ -399,7 +430,7 @@ export function plunderShop(shop: ShopPayload, secret: ShopSecretPayload): ShopP
   if (gp > 0) coins.gp = gp;
   if (sp > 0) coins.sp = sp;
   if (cp > 0) coins.cp = cp;
-  return { shop: { ...shop, stock }, secret: secret.cash === null ? secret : { ...secret, cash: 0 }, items, coins };
+  return { shop: { ...shop, stock }, secret: secret.cash === null ? secret : { ...secret, cash: 0 }, items, coins, papers: shelfPapers(shop, secret).map((paper) => paper.id) };
 }
 
 /** Every stage old repairs may name, also of a mode of the item conditions no longer in force */

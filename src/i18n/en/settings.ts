@@ -10,6 +10,14 @@ export const texts = {
       body: "The assistant runs on your device and signs in there with your account; it keeps the keys in its memory only, so there is no connection to manage here. DMs switch it on per campaign, and every member agrees in each campaign.",
       link: "Set up the assistant",
     },
+    devices: {
+      title: "Signed-in devices",
+      subtitle: "“Sign out” in the menu signs out only this device. If you lost a device or signed in somewhere else, end all sign-ins at once here.",
+      button: "Sign out on all devices",
+      question: "Sign out on all devices? This device is signed out too.",
+      confirm: "Sign out everywhere",
+      failed: "This may not have worked on all devices. Reload the page and try again. You need to unlock your vault here again.",
+    },
     storage: {
       title: "Storage",
       subtitle: "Space used by your characters and images. Encrypted data counts at its stored size.",

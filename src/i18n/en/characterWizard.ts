@@ -231,7 +231,6 @@ export const texts = {
       portraitRemoved: "Portrait removed.",
       portraitUploading: "Encrypting and uploading...",
       portraitFailed: "The portrait could not be uploaded.",
-      portraitAlt: "Portrait of {name}",
       profileTitle: "Profile",
       profileHint: "Physical characteristics, lifestyle and faith. All optional.",
       profile: {

@@ -1,5 +1,6 @@
 /** Reads what a page of the same tab handed to the distribution page (lootPrefill.ts; phase L4), strictly */
 import { QUEST_ENDINGS, QUEST_LIMITS } from '../quests/quest';
+import { SHOP_LIMITS } from '../shops/limits';
 import { clip, isObject, isUuid, objectWith } from '../validate';
 import type { LootItem } from './loot';
 import { lootPrefillKey, type LootBooking, type LootFight, type LootPrefill } from './lootPrefill';
@@ -9,7 +10,11 @@ const BOOKING_STATUSES = [...QUEST_ENDINGS, 'active'] as const;
 function parseBooking(value: unknown): LootBooking | undefined {
   if (!isObject(value)) return undefined;
   const booking = value;
-  if (booking.kind === 'shop') return typeof booking.shopId === 'string' && isUuid(booking.shopId) ? { kind: 'shop', shopId: booking.shopId } : undefined;
+  if (booking.kind === 'shop') {
+    if (typeof booking.shopId !== 'string' || !isUuid(booking.shopId)) return undefined;
+    const papers = Array.isArray(booking.papers) ? [...new Set(booking.papers.filter((id): id is string => typeof id === 'string' && isUuid(id)))].slice(0, SHOP_LIMITS.papers) : [];
+    return { kind: 'shop', shopId: booking.shopId, ...(papers.length > 0 ? { papers } : {}), ...(booking.papersOnly === true ? { papersOnly: true } : {}) };
+  }
   if (booking.kind !== 'quest' || typeof booking.questId !== 'string' || !isUuid(booking.questId)) return undefined;
   const parts = Array.isArray(booking.parts) ? booking.parts.filter((part): part is string => typeof part === 'string' && part.length > 0 && part.length <= 80).slice(0, 50) : [];
   if (parts.length === 0) return undefined;

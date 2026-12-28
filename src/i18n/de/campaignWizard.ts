@@ -152,6 +152,10 @@ export const texts: typeof english = {
         name: "Dokumente",
         desc: "Briefe, Urkunden, Steckbriefe und Bilder schreiben und Charakteren in die Hand geben, auf Wunsch versiegelt.",
       },
+      presentation: {
+        name: "Auf dem Tisch",
+        desc: "Bilder einer Szene allen auf einmal zeigen, auch auf einem zweiten Bildschirm, mit einem Ablauf, den du vorbereitest.",
+      },
       encounters: {
         name: "Encounters",
         desc: "Kämpfe vorbereiten, Initiative würfeln und Züge und Runden live verfolgen; Monsterwerte bleiben geheim.",

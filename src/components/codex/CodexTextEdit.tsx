@@ -10,13 +10,14 @@ import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import type { CampaignKeys } from '../../lib/campaign/keys';
-import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { Identity } from '../../lib/crypto/identity';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { WIKI_LIMITS } from '../../lib/wiki/entry';
 import type { WikiGraph } from '../../lib/wiki/graph';
-import { saveWikiText, type OpenWikiItem } from '../../lib/wiki/store';
+import { replaceOthers, saveWikiTextForm, WikiChangedError, wikiTry } from '../../lib/wiki/saving';
+import type { OpenWikiItem } from '../../lib/wiki/store';
+import ChangedNotice from './ChangedNotice';
 import WikiTextEditor from './WikiTextEditor';
 import type { CodexLabels, CodexRoute } from './shared';
 
@@ -38,20 +39,28 @@ export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, 
   const [doc, setDoc] = useState(item.stored.doc);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tries] = useState(() => wikiTry(item.id, item));
+  const [changed, setChanged] = useState<WikiChangedError | null>(null);
   const back = () => navigate({ page: 'entry', code: item.code });
   const hasSecrets = item.fragments.length > 0;
 
-  const save = async () => {
+  const save = async (replace = false) => {
+    if (changed && replace) replaceOthers(tries, changed.latest);
+    setChanged(null);
     setBusy(true);
     setError(null);
     try {
-      await saveWikiText(campaignId, item, { summary, doc }, keys, identity);
+      await saveWikiTextForm(tries, campaignId, { summary, doc }, item, keys, identity);
       showToast(t.editors.saved);
       await onSaved();
       back();
     } catch (err) {
+      if (err instanceof WikiChangedError) {
+        setChanged(err);
+        return;
+      }
       console.error('[codex] Saving the text failed:', err);
-      setError(err instanceof ContentRequestError && err.status === 409 ? t.editors.conflict : t.editors.saveFailed);
+      setError(t.editors.saveFailed);
     } finally {
       setBusy(false);
     }
@@ -76,6 +85,7 @@ export default function CodexTextEdit({ t, dictionary, graph, campaignId, keys, 
         />
       </section>
       {error && <Alert tone="danger">{error}</Alert>}
+      {changed && <ChangedNotice t={t} latest={changed.latest} replaceable={changed.replaceable} busy={busy} onReplace={() => void save(true)} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={back} disabled={busy}>
           {e.cancel}

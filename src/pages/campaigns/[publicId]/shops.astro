@@ -47,6 +47,9 @@ const ownRecords = own.filter((record) => record.campaignId === campaign.id && r
       rulesFiles={rulesFiles}
       codexHref={modules.codex ? `${base}/codex` : null}
       encountersHref={isDm && modules.encounters ? `${base}/encounters` : null}
+      campaignPublicId={publicId}
+      questsHref={modules.quests ? `${base}/quests` : null}
+      documentsHref={modules.handouts ? `${base}/documents` : null}
       distributeHref={isDm ? `${base}/players/distribute` : null}
     />
   </div>

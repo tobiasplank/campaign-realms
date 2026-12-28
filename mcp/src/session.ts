@@ -30,12 +30,15 @@ export class SessionError extends Error {
   }
 }
 
+/** The table of a campaign is for the browser alone */
+type AssistantModules = Omit<CampaignModules, 'presentation'>;
+
 export interface CampaignSummary {
   id: string;
   publicId: string;
   title: string;
   role: CampaignRole;
-  modules: CampaignModules;
+  modules: AssistantModules;
   assistant: boolean;
 }
 
@@ -47,8 +50,9 @@ export interface OpenCampaign {
 }
 
 const loginWire = looseObject({}, { mfaRequired: bool, user: looseObject({ id: str }), error: str });
-const modulesWire: Parser<CampaignModules> = (value, path) =>
-  obj({ battlemaps: bool, audio: bool, codex: bool, handouts: bool, encounters: bool, journal: bool, planning: bool, quests: bool, shops: bool })(value, path);
+// Loose, so a module added later never locks an installed assistant out
+const modulesWire: Parser<AssistantModules> = (value, path) =>
+  looseObject({ battlemaps: bool, audio: bool, codex: bool, handouts: bool, encounters: bool, journal: bool, planning: bool, quests: bool, shops: bool })(value, path);
 const campaignsWire = looseObject({
   campaigns: arr(obj({ id: str, publicId: str, title: str, role: narrowed(toCampaignRole), modules: modulesWire, assistant: bool })),
 });

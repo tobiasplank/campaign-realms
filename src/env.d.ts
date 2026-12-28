@@ -41,6 +41,8 @@ declare namespace App {
       /** Ids of the release notes ("What's new") the account hasn't seen yet, before the role filter (src/lib/releases/notes.ts) */
       unseenReleases: string[];
     } | null;
+    /** The cookies name a sign-in that was ended on purpose (src/lib/auth/sessionEnd.ts): the page drops what the browser keeps of it */
+    sessionEnded?: boolean;
     supabase: SupabaseClient<Database>;
     /** Addresses the page asks for before its scripts run (src/lib/api/early.ts) */
     early?: string[];
