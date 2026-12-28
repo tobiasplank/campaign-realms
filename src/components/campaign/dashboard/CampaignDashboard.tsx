@@ -25,6 +25,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
+import { later } from '../../base/Later';
 import { KeptArea, PlaceholderBar, PlaceholderRows } from '../../base/Placeholder';
 import UserAvatar from '../../base/UserAvatar';
 import { usePortraitUrl } from '../../character/usePortraitUrl';
@@ -53,10 +54,9 @@ import { sessionReadiness, type PlayerReadiness } from '../../../lib/campaign/re
 import { acceptPartyRequest, leaveParty } from '../../../lib/campaign/parties';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
-import { addLedgerEntry, entryForRequest, openRequests, rejectRequest, type OpenRequest } from '../../../lib/campaign/advancements';
-import { loadAdvancementRequests, loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
-import { xpForLevel } from '../../../lib/rules/srd521/advancement';
-import { uuidV7 } from '../../../lib/crypto/campaignContent';
+import { openRequests, type OpenRequest } from '../../../lib/campaign/advancements';
+import { answerAdvancement as decideAdvancement } from '../../../lib/campaign/answerAdvancement';
+import { loadAdvancementRequests, loadLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -71,6 +71,8 @@ import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
 import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../../../lib/api/wire';
 import '../../../styles/campaign.css';
 import '../../../styles/dashboard.css';
+
+const RequestAnswer = later(() => import('./RequestAnswer'));
 
 interface CampaignDashboardProps {
   lang: Locale;
@@ -260,7 +262,7 @@ function DashboardPlaceholder({ props, dictionary }: { props: CampaignDashboardP
 }
 
 /** One open item: text, optional details link and answer buttons */
-function AttentionRow({ icon, text, meta, hint, href, linkLabel, children }: { icon: IconName; text: ReactNode; meta?: string; hint?: ReactNode; href?: string; linkLabel?: string; children?: ReactNode }) {
+function AttentionRow({ icon, text, meta, href, linkLabel, children }: { icon: IconName; text: ReactNode; meta?: string; href?: string; linkLabel?: string; children?: ReactNode }) {
   return (
     <li className="realm-open-point gap-3 rounded-lg border border-line-subtle bg-surface-sunken p-3">
       <Icon name={icon} className="shrink-0 text-gold" />
@@ -274,7 +276,6 @@ function AttentionRow({ icon, text, meta, hint, href, linkLabel, children }: { i
             <p className="text-sm text-fg">{text}</p>
           )}
           {meta && <p className="text-2xs text-fg-muted">{meta}</p>}
-          {hint}
         </div>
         <div className="flex flex-wrap gap-2 empty:hidden">
           {children}
@@ -525,8 +526,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const { campaignId, campaignPublicId, isDm, records } = props;
 
   const [cards, setCards] = useState<Map<string, CardSummary>>(new Map());
-  /** The cards were read, or can't be */
-  const [cardsSettled, setCardsSettled] = useState(false);
+  /** Null while the cards are read */
+  const [cardsRead, setCardsRead] = useState<boolean | null>(null);
   const [attention, setAttention] = useState<CampaignAttention | null>(null);
   const [presence, setPresence] = useState<Map<string, string> | null>(null);
   const [waiting, setWaiting] = useState<AttentionCharacter[]>([]);
@@ -556,9 +557,14 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
 
   useEffect(() => {
     void openCharacterCards(campaignId, records, identity)
-      .then(setCards)
-      .catch((err) => console.warn('[dashboard] Opening character cards failed:', err))
-      .finally(() => setCardsSettled(true));
+      .then((opened) => {
+        setCards(opened);
+        setCardsRead(true);
+      })
+      .catch((err) => {
+        console.warn('[dashboard] Opening character cards failed:', err);
+        setCardsRead(false);
+      });
   }, [campaignId, records, identity]);
 
   // The visit is recorded once; live updates reuse the same window
@@ -718,10 +724,6 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   );
 
   const characterName = (id: string) => cards.get(id)?.name ?? logT.unknownCharacter;
-  /** Nobody accepts for a character the row can't name (its level is unknown, too); declining stays possible unless all names are missing */
-  const unnamed = (id: string) => !cards.has(id);
-  const undecided = (id: string) => unnamed(id) && (!cardsSettled || playersUnread() !== null);
-  const nameHint = (id: string) => cardsSettled && unnamed(id) && <p className="text-2xs text-warning">{dictionary.ui.nameUnread}</p>;
   const partyName = (id: string) => {
     const party = parties.parties.find((entry) => entry.id === id);
     return party ? parties.nameOf(party.name) : t.unknownParty;
@@ -752,12 +754,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       async () => {
         if (!ledger) return;
         const keys = await ensureCampaignKeys(campaignId, identity);
-        const startXp = (id: string) => xpForLevel(cards.get(id)?.level ?? 1);
-        const next = await updateLedger(campaignId, keys, identity, ledger, (current) =>
-          accepted ? addLedgerEntry(current, entryForRequest(request, uuidV7(), new Date().toISOString()), startXp) : rejectRequest(current, request.id),
-        );
-        setLedger(next);
-        if (accepted) void notifyAdvancement(campaignId, request.request.kind === 'xp' ? 'xp_awarded' : 'level_granted', [request.request.characterId]);
+        setLedger(await decideAdvancement({ campaignId, identity, keys, ledger, records }, request, accepted, cards.get(request.request.characterId)?.level));
       },
       accepted ? t.accepted : t.declined,
     );
@@ -831,6 +828,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const showAttention = attentionFailed || total > 0;
   const checked = attentionFailed || (attention !== null && stillApproved !== null);
   const zone = { props, dictionary };
+  const answering = { cards, cardsRead, records, disabled: busy !== null, dictionary };
 
   return (
     <div className={ZONES_CLASS}>
@@ -849,27 +847,14 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                     icon="flag"
                     text={formatMessage(t.attention.partyRequest, { character: characterName(request.characterId), party: partyName(request.partyId) })}
                     meta={when(request.createdAt)}
-                    hint={nameHint(request.characterId)}
                   >
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      icon="check"
+                    <RequestAnswer
+                      {...answering}
+                      characterId={request.characterId}
                       busy={busy === key}
-                      disabled={busy !== null || unnamed(request.characterId)}
-                      onClick={() => void answer(key, () => acceptPartyRequest(campaignId, request.partyId, request.characterId), t.accepted)}
-                    >
-                      {t.accept}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      icon="close"
-                      disabled={busy !== null || undecided(request.characterId)}
-                      onClick={() => void answer(key, () => leaveParty(campaignId, request.partyId, request.characterId), t.declined)}
-                    >
-                      {t.decline}
-                    </Button>
+                      onAccept={() => void answer(key, () => acceptPartyRequest(campaignId, request.partyId, request.characterId), t.accepted)}
+                      onDecline={() => void answer(key, () => leaveParty(campaignId, request.partyId, request.characterId), t.declined)}
+                    />
                   </AttentionRow>
                 );
               })}
@@ -882,14 +867,14 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                     amount: request.request.amount,
                   })}
                   meta={[request.request.reason, when(request.createdAt)].filter(Boolean).join(' · ')}
-                  hint={nameHint(request.request.characterId)}
                 >
-                  <Button size="sm" variant="primary" icon="check" busy={busy === request.id} disabled={busy !== null || unnamed(request.request.characterId)} onClick={() => void answerAdvancement(request, true)}>
-                    {t.accept}
-                  </Button>
-                  <Button size="sm" variant="ghost" icon="close" disabled={busy !== null || undecided(request.request.characterId)} onClick={() => void answerAdvancement(request, false)}>
-                    {t.decline}
-                  </Button>
+                  <RequestAnswer
+                    {...answering}
+                    characterId={request.request.characterId}
+                    busy={busy === request.id}
+                    onAccept={() => void answerAdvancement(request, true)}
+                    onDecline={() => void answerAdvancement(request, false)}
+                  />
                 </AttentionRow>
               ))}
               {open.itemRequests.map((item) => (

@@ -129,6 +129,8 @@ export const PARTS = {
       'src/lib/campaign/navigation.ts',
       'src/lib/campaign/readiness.ts',
       'src/lib/campaign/playersUnread.ts',
+      'src/lib/campaign/nameState.ts',
+      'src/lib/campaign/answerAdvancement.ts',
       'src/lib/campaign/runningSession.ts',
       'src/lib/campaign/sessionTimer.ts',
       'src/lib/campaign/sessionsClient.ts',

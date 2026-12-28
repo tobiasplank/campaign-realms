@@ -32,6 +32,7 @@ import { texts as codex } from './en/codex';
 import { texts as world } from './en/world';
 import { texts as maps } from './en/maps';
 import { texts as mapDrawing } from './en/mapDrawing';
+import { texts as unnamed } from './en/unnamed';
 import { texts as mapFog } from './en/mapFog';
 import { texts as quests } from './en/quests';
 import { texts as documents } from './en/documents';
@@ -75,6 +76,7 @@ export const en = {
   ...maps,
   ...mapDrawing,
   ...mapFog,
+  ...unnamed,
   ...quests,
   ...documents,
   ...shops,

@@ -9,11 +9,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import Button from '../base/Button';
 import SelectField from '../base/SelectField';
+import { AcceptButton, NameHint } from '../campaign/workspace/AcceptButton';
 import Tag from '../base/Tag';
 import type { Identity } from '../../lib/crypto/identity';
 import { decideShopOrder, loadDecisionRequests, type DecisionRequest, type OpenShop } from '../../lib/shops';
 import type { RepairRecord, TradeLine } from '../../lib/shops/shop';
 import { repairTargets } from '../../lib/shops/order';
+import type { NameState } from '../../lib/campaign/nameState';
 import { playersUnread } from '../../lib/campaign/playersUnread';
 import { defaultStage } from '../../lib/items/conditions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -32,8 +34,8 @@ interface ShopDecisionsProps {
   campaignId: string;
   identity: Identity;
   characterName: (id: string) => string;
-  /** The name of this character is known: only then the DM knows whose order it is */
-  isNamed: (id: string) => boolean;
+  /** What is known about the character: only then the DM knows whose order it is */
+  nameState: (id: string) => NameState;
   onChanged: () => Promise<void>;
 }
 
@@ -143,14 +145,12 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
                 {request.priced.problems.length > 0 && <p className="text-2xs text-danger">{t.reasons[request.priced.problems[0]]}</p>}
               </>
             )}
-            {!props.isNamed(request.characterId) && <p className="text-xs text-warning">{props.dictionary.ui.nameUnread}</p>}
+            <NameHint state={props.nameState(request.characterId)} dictionary={props.dictionary} />
             <div className="flex flex-wrap gap-2 pt-1">
               {!CLOSED.includes(request.unchecked) && (
-                <Button variant="primary" size="sm" icon="check" busy={busy === request.distributionId} disabled={busy !== null || !props.isNamed(request.characterId)} onClick={() => void decide(request, true)}>
-                  {t.decisions.approve}
-                </Button>
+                <AcceptButton state={props.nameState(request.characterId)} label={t.decisions.approve} busy={busy === request.distributionId} disabled={busy !== null} onAccept={() => void decide(request, true)} dictionary={props.dictionary} />
               )}
-              <Button variant="ghost" size="sm" icon="close" disabled={busy !== null || (!props.isNamed(request.characterId) && playersUnread() !== null)} onClick={() => void decide(request, false)}>
+              <Button variant="ghost" size="sm" icon="close" disabled={busy !== null || (props.nameState(request.characterId) === 'unread' && playersUnread() !== null)} onClick={() => void decide(request, false)}>
                 {t.decisions.decline}
               </Button>
             </div>

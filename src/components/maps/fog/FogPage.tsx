@@ -76,6 +76,8 @@ export interface FogGroups {
   choice: Group[];
   /** There, but their names can't be read: never offered, but "all" means them too */
   unnamed: string[];
+  /** Those of them no party of player characters stands for */
+  alone: string[];
   /** The characters could not be loaded: "all" would leave some out without a word */
   missing: boolean;
 }
@@ -101,12 +103,15 @@ function useGroups({ access, records, lang }: Pick<FogPageProps, 'access' | 'rec
     const sorted = (groups: Group[]) => groups.sort((a, b) => compareLabels(a.name, b.name, lang));
     const all = { parties: sorted(parties.map((party) => ({ key: `p:${party.id}`, name: nameOf(party.name) }))), characters: sorted([...known].map(([id, name]) => ({ key: `c:${id}`, name }))) };
     const played = new Set(parties.filter(({ cast }) => cast === 'pc').map(({ id }) => `p:${id}`));
+    const alone = (key: string) => partiesOf(key.slice(2), memberships, true).every((party) => !played.has(`p:${party}`));
+    const nameless = records.filter(({ id }) => !known.has(id)).map(({ id }) => `c:${id}`);
     const opened = new Set(parties.map(({ id }) => id));
     return {
       ...all,
-      unnamed: [...new Set(memberships.map(({ partyId }) => partyId).filter((id) => !opened.has(id)))].map((id) => `p:${id}`).concat(records.filter(({ id }) => !known.has(id)).map(({ id }) => `c:${id}`)),
+      unnamed: [...new Set(memberships.map(({ partyId }) => partyId).filter((id) => !opened.has(id)))].map((id) => `p:${id}`).concat(nameless),
+      alone: nameless.filter(alone),
       missing: names === 'failed' || (records.length === 0 && playersUnread() !== null),
-      choice: [...all.parties.filter(({ key }) => played.has(key)), ...all.characters.filter(({ key }) => partiesOf(key.slice(2), memberships, true).every((party) => !played.has(`p:${party}`)))],
+      choice: [...all.parties.filter(({ key }) => played.has(key)), ...all.characters.filter(({ key }) => alone(key))],
     };
   }, [ready, names, records, parties, memberships, nameOf, lang]);
 }
@@ -172,6 +177,8 @@ export function Fog({ lang, access, item, open, graph, places, reload, onClose, 
     return [...choice.map(({ key }) => key), ...nameless];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the keeper stays the same object, `version` tells of changes
   }, [choice, groups, keeper, locked, version]);
+  /** Without a fog of their own they still see nothing of the map */
+  const leftOut = groups.alone.filter((key) => !everyone.includes(key) && !locked.includes(key)).length;
   const usable = everyone.length > 0 && !groups.missing;
   const [picked, setPicked] = useState<string | null>(null);
   const target = picked !== null && (picked === ALL || choice.some(({ key }) => key === picked)) ? picked : everyone.length === 1 && choice.length === 1 ? choice[0].key : ALL;
@@ -365,6 +372,7 @@ export function Fog({ lang, access, item, open, graph, places, reload, onClose, 
                       </Button>
                       {!uncover && <p className="text-xs text-fg-secondary">{t.tools.coverHint}</p>}
                       {target === ALL && <p className="text-xs text-fg-secondary">{t.tools.several}</p>}
+                      {target === ALL && leftOut > 0 && <p className="text-xs text-warning">{leftOut === 1 ? t.page.leftOutOne : formatMessage(t.page.leftOut, { count: leftOut })}</p>}
                     </>
                   )}
                   {target === ALL ? <p className="text-xs text-fg-secondary">{t.tools.everyoneChoose}</p> : <Toggle label={t.tools.asPlayers} checked={asPlayers} onChange={setAsPlayers} />}

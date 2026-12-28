@@ -39,6 +39,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { characterNames } from '../../lib/campaign/characterCards';
+import { nameStateOf } from '../../lib/campaign/nameState';
 import { playersUnread } from '../../lib/campaign/playersUnread';
 import { fetchMemberships, loadParties, type PartyMembership } from '../../lib/campaign/parties';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
@@ -99,6 +100,8 @@ export interface ShopContext {
   keys: CampaignKeys;
   parties: NamedOption[];
   characters: NamedOption[];
+  /** None of their names could be loaded */
+  namesUnread: boolean;
   memberships: PartyMembership[];
   /** Items the DM may stock: reference, label, price info */
   items: { ref: string; label: string; info: ItemInfo }[];
@@ -166,7 +169,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       const byName = (a: NamedOption, b: NamedOption) => a.name.localeCompare(b.name, props.lang);
       const [parties, names, campaign, conditions, currencies, memberships] = await Promise.all([
         loadParties(props.campaignId, campaignKeys, identity, (text) => localize(text, props.lang, ['en'])).catch(() => []),
-        characterNames(props.campaignId, props.records, identity).catch(() => new Map<string, string>()),
+        characterNames(props.campaignId, props.records, identity).catch(() => null),
         loadCampaignContext(props.campaignId, campaignKeys, identity).catch(() => null),
         loadConditionSettings(props.campaignId, campaignKeys, identity)
           .then((loaded) => loaded.settings)
@@ -195,7 +198,8 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       setContext({
         keys: campaignKeys,
         parties: parties.map((party) => ({ id: party.id, name: localize(party.name, props.lang, ['en']) })).sort(byName),
-        characters: [...names].map(([id, name]) => ({ id, name })).sort(byName),
+        characters: [...(names ?? [])].map(([id, name]) => ({ id, name })).sort(byName),
+        namesUnread: names === null,
         memberships,
         items,
         itemLabel: (ref) => nameOf('item', ref),
@@ -513,7 +517,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
               isDm={isDm}
             />
 
-            {isDm && <ShopDecisions shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} isNamed={isNamed} onChanged={reload} />}
+            {isDm && <ShopDecisions shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} nameState={(id) => nameStateOf(id, context.namesUnread ? null : { has: isNamed }, props.records)} onChanged={reload} />}
             {isDm && <ShopJournal shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} isNamed={isNamed} onChanged={reload} />}
           </article>
         ) : (

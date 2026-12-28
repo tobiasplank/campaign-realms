@@ -25,7 +25,7 @@ const picture = { width: 200, height: 200 };
 function open(groups: Partial<FogGroups>, fogs: string[] = []) {
   const keeper = { state: () => 'saved', pending: () => false, problem: () => null, fogs: () => fogs.map((group) => ({ group })), wanted: () => coveredMask(picture), stroke, canUndo: () => true } as unknown as FogKeeper<GroupFog>;
   const party = { key: 'p:p', name: 'Lanterns' };
-  const all: FogGroups = { parties: [party], characters: [], choice: [party], unnamed: [], missing: false, ...groups };
+  const all: FogGroups = { parties: [party], characters: [], choice: [party], unnamed: [], alone: [], missing: false, ...groups };
   const map = { payload: { title: 'Cellar', picture, fog: { look: 'mist' }, grid: null, cell: null, north: 0 } };
   const props = { lang: 'en', access: { campaignId: 'c' }, item: { title: 'Cellar', scene: null }, open: { id: 'm', map }, records: [], graph: null, places: [], reload: async () => undefined, onClose: () => undefined } as unknown as Omit<Parameters<typeof Fog>[0], 'hand' | 'groups'>;
   const html = renderToStaticMarkup(<Fog {...props} hand={{ keeper, locked: [], version: 0 }} groups={all} />);
@@ -60,8 +60,10 @@ describe('the fog tools', () => {
   });
 
   it('mean everyone with "all", also a character whose name can’t be read', () => {
-    const { tool } = open({ unnamed: ['c:x', 'c:y'] }, ['p:p', 'c:x']);
+    const party = [{ key: 'p:p', name: 'Lanterns' }, { key: 'p:q', name: 'Owls' }];
+    const { html, tool } = open({ parties: party, choice: party, unnamed: ['c:x', 'c:y', 'c:z'], alone: ['c:x', 'c:y'] }, ['p:p', 'c:x']);
+    expect(html).toContain(t.page.leftOutOne.replace("'", '&#x27;'));
     tool.key?.(enter as never);
-    expect(stroke).toHaveBeenCalledWith(['p:p', 'c:x'], expect.any(Function));
+    expect(stroke).toHaveBeenCalledWith(['p:p', 'p:q', 'c:x'], expect.any(Function));
   });
 });

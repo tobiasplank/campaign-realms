@@ -41,6 +41,7 @@ import {
 import { spentPictures } from '../../lib/campaign/textPictures';
 import { deleteWikiImage } from '../../lib/wiki/images';
 import type { ConditionChangeMode, RequestDecision } from '../../lib/campaign/inventoryWire';
+import { nameStateOf, type NameState } from '../../lib/campaign/nameState';
 import { characterNames } from '../../lib/campaign/characterCards';
 import { fetchCampaignRecords } from '../../lib/characters/client';
 import { fetchMemberships, loadParties } from '../../lib/campaign/parties';
@@ -132,8 +133,8 @@ export interface OpenTrade {
   /** The character on the other side */
   partnerId: string;
   partnerName: string;
-  /** The name could not be loaded; a hidden NPC simply has none */
-  partnerUnread: boolean;
+  /** What is known when the name can't be read; a hidden NPC simply has none and counts as named */
+  partnerState: NameState;
   /** This character made the offer (and may withdraw it); otherwise it decides */
   outgoing: boolean;
   gets: TransferLine;
@@ -153,8 +154,8 @@ export interface Negotiation {
   trade: StoredTrade;
   partnerId: string;
   partnerName: string;
-  /** The name could not be loaded; a hidden NPC simply has none */
-  partnerUnread: boolean;
+  /** What is known when the name can't be read; a hidden NPC simply has none and counts as named */
+  partnerState: NameState;
   side: TradeSide;
   /** What this character and the partner put on the table; null while the state can't be read */
   mine: TransferLine | null;
@@ -218,7 +219,8 @@ export function useInventoryLedger(
       const npcs = await knownNpcNames(campaignId, keys, identity).catch(() => null);
       const npcNames = npcs ?? new Map<string, { name: string; ownSide: boolean }>();
       const records = found ?? [];
-      const names = await characterNames(campaignId, records, identity).catch(() => new Map<string, string>());
+      const read = await characterNames(campaignId, records, identity).catch(() => null);
+      const names = read ?? new Map<string, string>();
       const book = opened?.book ?? defaultCurrencyBook();
       const { entries, unreadable } = await openInventory(campaignId, response, reader === 'dm' ? { kind: 'dm', keys } : { kind: 'owner', identity });
       const mine = new Set(memberships.filter((row) => row.characterId === characterId && row.status === 'active').map((row) => row.partyId));
@@ -233,7 +235,7 @@ export function useInventoryLedger(
           .filter(([id]) => id !== characterId)
           .map(([id, npc]) => ({ id, name: npc.name, kind: 'npc' as const, ...(npc.ownSide ? { giftOnly: true as const } : {}) })),
       ].sort((a, b) => a.name.localeCompare(b.name, locale));
-      const unread = (id: string) => !names.has(id) && (!found || !npcs || records.some((record) => record.id === id));
+      const partnerState = (id: string): NameState => (found && npcs && !records.some((record) => record.id === id) ? 'named' : nameStateOf(id, read ? names : null, records));
       const open = openOffers(entries, characterId, book);
       const trades: OpenTrade[] = open.flatMap((item) => {
         const partnerId = tradePartner(item.change);
@@ -243,7 +245,7 @@ export function useInventoryLedger(
             distributionId: item.entry.distributionId,
             partnerId,
             partnerName: names.get(partnerId) ?? '',
-            partnerUnread: unread(partnerId),
+            partnerState: partnerState(partnerId),
             outgoing: item.entry.authorId === identity.userId,
             ...tradeSides(item.change),
             reason: item.change.reason,
@@ -266,7 +268,7 @@ export function useInventoryLedger(
           trade,
           partnerId,
           partnerName: names.get(partnerId) ?? '',
-          partnerUnread: unread(partnerId),
+          partnerState: partnerState(partnerId),
           side,
           mine: goods ? goods[side] : null,
           theirs: goods ? goods[otherSide(side)] : null,
