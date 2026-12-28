@@ -17,12 +17,12 @@ create table public.character_edits (
   dm_wrapped_key     bytea not null check (octet_length(dm_wrapped_key) between 32 and 2048),
   owner_wrapped_key  bytea not null check (octet_length(owner_wrapped_key) between 32 and 2048),
   iv                 bytea not null check (octet_length(iv) = 12),
-  ciphertext         bytea not null check (octet_length(ciphertext) between 16 and 262144),
-  signature          bytea not null check (octet_length(signature) between 64 and 8192),
+  ciphertext         bytea not null check (octet_length(ciphertext) in (1024, 4096, 16384, 65536, 262144)),
+  signature          bytea not null check (octet_length(signature) = 3374),
   -- The author's approval of the sheet that comes out, when the edit changes it
   sheet_revision     integer check (sheet_revision > 1),
   sheet_hash         bytea check (octet_length(sheet_hash) = 32),
-  sheet_signature    bytea check (octet_length(sheet_signature) between 64 and 4096),
+  sheet_signature    bytea check (octet_length(sheet_signature) = 3374),
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now(),
   constraint character_edits_approval check (
@@ -63,6 +63,10 @@ as $$
 declare
   v_uid uuid := (select auth.uid());
 begin
+  -- The policies say the same, but only after this trigger has answered
+  if v_uid is not null and not private.is_campaign_dm(new.campaign_id) then
+    raise exception 'Only DM roles edit characters of players' using errcode = '42501';
+  end if;
   if tg_op = 'UPDATE' then
     if new.id is distinct from old.id or new.campaign_id is distinct from old.campaign_id or new.character_id is distinct from old.character_id then
       raise exception 'An edit keeps its character and campaign' using errcode = '42501';
@@ -129,7 +133,7 @@ declare
   v_events text[];
 begin
   select array_agg(m[1]) into v_events
-    from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '([a-z_]+\.[a-z_]+)', 'g') m
+    from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+\.[a-z_]+)''', 'g') m
    where c.conrelid = 'public.campaign_logs'::regclass and c.conname = 'campaign_logs_event_check';
   if coalesce(cardinality(v_events), 0) < 80 then
     raise exception 'campaign_logs_event_check not found as expected';

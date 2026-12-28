@@ -5,7 +5,7 @@ import { fighterBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 const ID = '0193a1b2-0000-7000-8000-000000000001';
 
 const sections = (): EditableSections => ({
-  card: { version: 1, name: 'Brom', portrait: null, art: 'species-human-1', classLabel: 'Fighter 1', speciesLabel: 'Human', level: 1 },
+  card: { version: 1, name: 'Brom', portrait: null, art: 'species-human', classLabel: 'Fighter 1', speciesLabel: 'Human', level: 1 },
   sheet: { version: 1, build: fighterBuild(), notes: 'Own note.', companions: [{ id: 'c1', creature: 'srd:monster:wolf', name: 'Grey' }] },
   story: { version: 1, fields: { appearance: '', personality: '', ideals: 'Old ideal.', bonds: '', flaws: '', backstory: '', secrets: '' }, profile: { age: '30' } },
 });
@@ -61,13 +61,13 @@ describe('taking an edit over', () => {
     expect(await editConflicts(ID, sections(), edit)).toEqual([]);
     const current = changed((draft) => {
       draft.sheet.notes = 'Written since.';
-      draft.sheet.companions = [];
+      delete draft.sheet.companions;
     });
     expect(await editConflicts(ID, current, edit)).toEqual([]);
     const next = applyEdit(current, edit);
     expect(next.sheet.build.species).toBe(ref('species', 'elf'));
     expect(next.sheet.notes).toBe('Written since.');
-    expect(next.sheet.companions).toEqual([]);
+    expect(next.sheet).not.toHaveProperty('companions');
     expect(next.story).toEqual(current.story);
     // The painted portrait of the former species goes, as in the wizard
     expect(next.card).toEqual({ version: 1, name: 'Brom', portrait: null, classLabel: 'Fighter 1', speciesLabel: 'Elf', level: 1 });
