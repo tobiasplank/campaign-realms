@@ -12,10 +12,12 @@ import { characterRequest, characterWriteError, errorResponse, UUID, type Charac
 
 /**
  * Stores a new revision of a section (plan section 6.6).
- * Body: `{ envelope, wrappedKey? }`
+ * Body: `{ envelope, wrappedKey?, draft? }`
  * - `envelope`: `{ v: 1, iv, ct, sig, keyVersion, revision }`, strictly checked.
  * - `wrappedKey`: the section key wrapped for the owner; required for the
  *   first revision, ignored afterwards.
+ * - `draft`: the page saves a draft on its own; answered with 409 once the
+ *   character was finished in another tab.
  *
  * The database enforces ownership (RLS), the key version, `revision = old
  * + 1`, size tiers, quotas and the rate limit. The route only checks shape
@@ -57,9 +59,10 @@ export const PUT: APIRoute = async (context) => {
   const section = toCharacterSection(context.params.section);
   if (!UUID.test(characterId) || !section) return errorResponse('invalidRequest', 400, locale);
 
-  const body = await readJsonObject(context.request, ['envelope', 'wrappedKey'], MAX_SECTION_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['envelope', 'wrappedKey', 'draft'], MAX_SECTION_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const { envelope: rawEnvelope, wrappedKey } = body.value;
+  const { envelope: rawEnvelope, wrappedKey, draft } = body.value;
+  if (draft !== undefined && draft !== true) return errorResponse('invalidRequest', 400, locale);
   const envelope = parseSectionEnvelope(rawEnvelope);
   if (!envelope) return errorResponse('invalidEnvelope', 400, locale);
 
@@ -69,6 +72,12 @@ export const PUT: APIRoute = async (context) => {
     const { error } = await againAfterDeadlock(() => supabase.rpc('create_character_section', firstSectionArgs(characterId, section, envelope, wrappedKey)));
     if (error) return characterWriteError(error, locale);
     return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, section) });
+  }
+
+  if (draft) {
+    const { data: character, error: statusError } = await supabase.from('characters').select('status').eq('id', characterId).maybeSingle();
+    if (statusError) return characterWriteError(statusError, locale);
+    if (character?.status === 'complete') return errorResponse('revisionConflict', 409, locale);
   }
 
   const { data, error } = await againAfterDeadlock(() =>

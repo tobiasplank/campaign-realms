@@ -3927,6 +3927,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      character_state_kept: {
+        Args: { p_character_id: string }
+        Returns: boolean
+      }
       check_inventory_transfer: {
         Args: {
           p_confirmed: boolean

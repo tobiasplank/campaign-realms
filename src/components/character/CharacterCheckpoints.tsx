@@ -23,6 +23,7 @@ import { reportSheetSave } from './logReport';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
+import '../../i18n/parts/checkpoints';
 import '../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
@@ -101,7 +102,7 @@ function Checkpoints({
   dictionary,
   lang,
 }: Omit<CharacterCheckpointsProps, 'userId' | 'sources'> & { identity: Identity; content: RulesContent; dictionary: TranslationDictionary }) {
-  const t = dictionary.characters.checkpoints;
+  const t = dictionary.checkpoints;
   const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(window.location.search).get(CHECKPOINT_PARAM));
   const checkpoint = checkpoints.find((candidate) => candidate.id === selected) ?? null;
   const [opened, setOpened] = useState<OpenedCheckpoint | null>(null);

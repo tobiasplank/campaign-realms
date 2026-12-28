@@ -1,0 +1,4 @@
+{
+  "parts": { "character-wizard": "minor", "character-sheet": "patch", "design-system": "patch", "accounts": "patch" },
+  "summary": "Store changes of a complete character only when the player saves, and keep a checkpoint before every change, with every approval and handover; approving names open choices"
+}
