@@ -1,10 +1,12 @@
 /** Answers to a party request count only while it waits: a decline never takes out a member, and the slower DM role hears it (409) */
 import type { APIContext } from 'astro';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { AlreadyDecidedError } from '../alreadyDecided';
+import { acceptPartyRequest } from '../parties';
 import { DELETE, PATCH } from '../../../pages/api/campaigns/[id]/parties';
 
 const CAMPAIGN = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
-const row = vi.hoisted(() => ({ status: null as string | null }));
+const row = vi.hoisted(() => ({ status: null as string | null, busy: false }));
 
 vi.mock('../../supabase', () => {
   const query = () => {
@@ -19,7 +21,10 @@ vi.mock('../../supabase', () => {
       update: (value: { status: string }) => ((write = value), chain),
       delete: () => chain,
       eq: (column: string, value: string) => (column === 'status' && (wanted = value), chain),
-      select: () => ({ maybeSingle: async () => ({ data: run()[0] ?? null, error: null }), then: (done: (answer: unknown) => void) => done({ data: run(), error: null }) }),
+      select: () => {
+        const error = row.busy ? { code: '40P01' } : null;
+        return { maybeSingle: async () => ({ data: error ? null : (run()[0] ?? null), error }), then: (done: (answer: unknown) => void) => done({ data: error ? null : run(), error }) };
+      },
     };
     return chain;
   };
@@ -34,6 +39,21 @@ const send = async (method: 'PATCH' | 'DELETE', extra: Record<string, unknown> =
 
 beforeEach(() => {
   row.status = 'requested';
+  row.busy = false;
+});
+afterEach(() => vi.unstubAllGlobals());
+
+it('is told apart from a busy database, which is worth another try', async () => {
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) =>
+    PATCH({ request: new Request('https://realm.example/', init), locals: { locale: 'en' }, params: { id: CAMPAIGN } } as unknown as APIContext),
+  );
+  row.busy = true;
+  const busy = await acceptPartyRequest(CAMPAIGN, CAMPAIGN, CAMPAIGN).catch((err: unknown) => err);
+  expect(busy).toBeInstanceOf(Error);
+  expect(busy).not.toBeInstanceOf(AlreadyDecidedError);
+  row.busy = false;
+  row.status = 'active';
+  await expect(acceptPartyRequest(CAMPAIGN, CAMPAIGN, CAMPAIGN)).rejects.toBeInstanceOf(AlreadyDecidedError);
 });
 
 it('answers a request that waits', async () => {

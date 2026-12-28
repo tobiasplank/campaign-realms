@@ -1,5 +1,5 @@
 /** Accepting experience for a character whose card can't be opened never starts from a guessed level */
-import { expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CampaignCharacterRecord } from '../../characters/wire';
 import { xpForLevel } from '../../rules/srd521/advancement';
 import { AlreadyDecidedError } from '../alreadyDecided';
@@ -9,10 +9,22 @@ import { answerAdvancement, LevelUnknownError } from '../answerAdvancement';
 
 const sheet = vi.hoisted(() => ({ level: null as number | null }));
 const told = vi.hoisted(() => vi.fn(async () => undefined));
+/** `stored`: what the server holds; `lost`: the next save is stored, but its answer never comes */
+const server = vi.hoisted(() => ({ stored: null as OpenLedger | null, lost: false, reachable: true }));
 vi.mock('../../characters/sharing', () => ({ openGrantedSection: async () => (sheet.level === null ? { ok: false } : { ok: true, value: { build: { level: sheet.level } } }) }));
 vi.mock('../advancementStore', () => ({
   notifyAdvancement: told,
-  updateLedger: async (_campaign: string, _keys: unknown, _identity: unknown, ledger: OpenLedger, change: (current: AdvancementLedger) => AdvancementLedger) => ({ ...ledger, ledger: change(ledger.ledger) }),
+  loadLedger: async () => {
+    if (!server.reachable || !server.stored) throw new Error('unreachable');
+    return server.stored;
+  },
+  updateLedger: async (_campaign: string, _keys: unknown, _identity: unknown, ledger: OpenLedger, change: (current: AdvancementLedger) => AdvancementLedger) => {
+    const next = { ...ledger, ledger: change((server.stored ?? ledger).ledger) };
+    if (!server.lost) return next;
+    server.stored = next;
+    server.lost = false;
+    throw new Error('no answer');
+  },
 }));
 
 const ID = '0193a1b2-0000-7000-8000-0000000000a1';
@@ -41,4 +53,39 @@ it.each([true, false])('says when another DM role was faster, and tells the play
   const input = { campaignId: ID, ledger, records: [] } as unknown as Parameters<typeof answerAdvancement>[0];
   await expect(answerAdvancement(input, request, accepting, 3)).rejects.toBeInstanceOf(AlreadyDecidedError);
   expect(told).not.toHaveBeenCalled();
+});
+
+describe('a booking whose answer got lost', () => {
+  const empty = { ledger: { v: 1, characters: { [ID]: { xp: 900, level: null } }, log: [], handled: [] }, handle: null, unreadable: false } as unknown as OpenLedger;
+  const input = { campaignId: ID, ledger: empty, records: [] } as unknown as Parameters<typeof answerAdvancement>[0];
+  const xp = (ledger: OpenLedger) => ledger.ledger.characters[ID].xp;
+  const lose = (id: string, reachable: boolean) => {
+    told.mockClear();
+    Object.assign(server, { stored: null, lost: true, reachable });
+    return { ...request, id };
+  };
+  afterEach(() => void Object.assign(server, { stored: null, lost: false, reachable: true }));
+
+  it('counts at once when the ledger can be asked', async () => {
+    expect(xp(await answerAdvancement(input, lose('a', true), true, 3))).toBe(950);
+    expect(told).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts with the second click, once, and tells the player once', async () => {
+    const open = lose('b', false);
+    await expect(answerAdvancement(input, open, true, 3)).rejects.toThrow('no answer');
+    expect(told).not.toHaveBeenCalled();
+    server.reachable = true;
+    expect(xp(await answerAdvancement(input, open, true, 3))).toBe(950);
+    await expect(answerAdvancement(input, open, true, 3)).rejects.toBeInstanceOf(AlreadyDecidedError);
+    expect(told).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells the player also when the second click declines, which comes too late', async () => {
+    const open = lose('c', false);
+    await expect(answerAdvancement(input, open, true, 3)).rejects.toThrow('no answer');
+    server.reachable = true;
+    await expect(answerAdvancement(input, open, false, 3)).rejects.toBeInstanceOf(AlreadyDecidedError);
+    expect(told).toHaveBeenCalledTimes(1);
+  });
 });

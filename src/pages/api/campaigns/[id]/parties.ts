@@ -13,7 +13,8 @@
  *         declines: 409 when the character is a member by now or gone
  */
 import type { APIRoute } from 'astro';
-import { apiError } from '../../../../lib/api/errors';
+import { translate, type Locale } from '../../../../i18n';
+import { ALREADY_DECIDED } from '../../../../lib/campaign/alreadyDecided';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { hasOnly, isObject } from '../../../../lib/validate';
 import { UUID } from '../../../../lib/characters/server';
@@ -22,6 +23,8 @@ import { toPartyMemberStatus } from '../../../../types/database.types';
 import type { PartyMembership } from '../../../../lib/campaign/parties';
 
 const COLUMNS = 'party_id, character_id, status, created_at';
+
+const decided = (locale: Locale): Response => json({ success: false, code: ALREADY_DECIDED, error: translate(locale, 'ui.alreadyDecided') }, 409);
 
 function toMembership(row: { party_id: string; character_id: string; status: string; created_at: string }): PartyMembership | null {
   const status = toPartyMemberStatus(row.status);
@@ -82,7 +85,7 @@ export const PATCH: APIRoute = async (context) => {
     .select(COLUMNS)
     .maybeSingle();
   if (error) return contentWriteError(error, locale);
-  if (!data) return apiError(locale, 'ui.alreadyDecided', 409);
+  if (!data) return decided(locale);
   return json({ success: true, membership: toMembership(data) });
 };
 
@@ -100,7 +103,7 @@ export const DELETE: APIRoute = async (context) => {
     .eq('character_id', body.characterId);
   const { data, error } = await (body.onlyRequest ? rows.eq('status', 'requested') : rows).select('party_id');
   if (error) return contentWriteError(error, locale);
-  if (body.onlyRequest && !data.length) return apiError(locale, 'ui.alreadyDecided', 409);
+  if (body.onlyRequest && !data.length) return decided(locale);
   if (!data?.length) return contentError('forbidden', 403, locale);
   return json({ success: true });
 };
