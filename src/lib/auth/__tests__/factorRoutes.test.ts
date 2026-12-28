@@ -12,10 +12,13 @@ const server = vi.hoisted(() => ({
   level: 'aal1' as string | null,
   listFails: false,
   removed: [] as string[],
+  /** Deleting gets no answer; `lost` when it worked all the same */
+  deleting: 'works' as 'works' | 'fails' | 'lost',
+  mails: [] as string[],
   enrolled: 0,
 }));
 
-vi.mock('../../mail/security', () => ({ sendSecurityMail: async () => undefined }));
+vi.mock('../../mail/security', () => ({ sendSecurityMail: async (_user: unknown, kind: string) => void server.mails.push(kind) }));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ mfa_enforced_globally: false }) }));
 vi.mock('../../supabase', () => ({
   createSupabaseServerClient: () => ({
@@ -39,8 +42,10 @@ vi.mock('../../supabase', () => ({
         mfa: {
           listFactors: async () => (server.listFails ? { data: null, error: { status: 503 } } : { data: { factors: server.listed }, error: null }),
           deleteFactor: async ({ id }: { id: string }) => {
+            if (server.deleting === 'fails') return { data: null, error: { status: 503 } };
             server.removed.push(id);
-            return { data: null, error: null };
+            server.listed = server.listed.filter((factor) => factor.id !== id);
+            return { data: null, error: server.deleting === 'lost' ? { status: 0 } : null };
           },
         },
       },
@@ -58,7 +63,7 @@ const send = async (route: typeof enroll) => {
 };
 
 beforeEach(() => {
-  Object.assign(server, { account: [], listed: [], level: 'aal1', listFails: false, removed: [], enrolled: 0 });
+  Object.assign(server, { account: [], listed: [], level: 'aal1', listFails: false, removed: [], deleting: 'works', mails: [], enrolled: 0 });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -100,4 +105,15 @@ it('sets up the first factor from an ordinary session, also after a broken-off t
   expect(await send(enroll)).toBe(200);
   expect(server.removed).toEqual(['half']);
   expect(server.enrolled).toBe(1);
+});
+
+it.each([
+  ['works', 200, ['mfaReplaced']],
+  ['lost', 200, ['mfaReplaced']],
+  ['fails', 503, []],
+] as const)('tells about the replaced factor only when it is gone (deleting %s)', async (deleting, status, mails) => {
+  Object.assign(server, { account: [APP], listed: [APP], level: 'aal2', deleting });
+  expect(await send(enroll)).toBe(status);
+  expect(server.mails).toEqual(mails);
+  expect(server.enrolled).toBe(status === 200 ? 1 : 0);
 });
