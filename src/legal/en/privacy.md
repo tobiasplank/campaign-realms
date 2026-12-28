@@ -66,7 +66,7 @@ Your keys are kept in a vault protected by your vault password and your 12-word 
 
 When the game master hands out the loot or the Experience Points of an ended fight, we store with that fight when this last happened and which inventory entries belong to it, and so also which characters and parties received something. This keeps the loot from being handed out twice by mistake. Within the campaign, only the game master sees this. We cannot read what was handed out. The information is deleted together with the fight.
 
-When the game master changes something on your character's sheet, we remember for about two days afterwards whether the change was applied or discarded, who made it, which character and which campaign it belongs to, and when that was. This way it counts only once, even if the connection breaks. We cannot read what was changed.
+When the game master changes something on your character's sheet, we remember for about two days afterwards whether the change was applied or discarded, who made it, which character and which campaign it belongs to, and when that was. This way it counts only once, even if the connection breaks. We cannot read what was changed. When a DM allows a deviation on your character sheet, we see which character it belongs to, who allowed it and when, and which member can read it. We cannot read what was allowed.
 
 For maps with fog, we also see which map and which party or character a view belongs to, which encrypted image files it currently uses, and who last changed it and when. We cannot see what it shows or what has been uncovered.
 
