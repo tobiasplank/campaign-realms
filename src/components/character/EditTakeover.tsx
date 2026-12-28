@@ -9,7 +9,7 @@ import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
-import '../../i18n/parts/characters';
+import '../../i18n/parts/characterEdits';
 import type { Identity } from '../../lib/crypto/identity';
 import { declineEdit, takeOverEdit, type EditDecision, type EditOutcome } from '../../lib/characters/editStore';
 import type { AlertTone } from '../../lib/ui/alert';
@@ -31,7 +31,7 @@ type Question = Extract<EditOutcome, { kind: 'ask' | 'unreadable' }>;
 
 export default function EditTakeover({ characterId, campaignId, identity, lang, tell, onDone }: EditTakeoverProps) {
   const dictionary = getTranslations(lang);
-  const t = dictionary.characters.edits;
+  const t = dictionary.characterEdits;
   const [question, setQuestion] = useState<Question | null>(null);
   const [busy, setBusy] = useState(false);
   /** What the owner decided so far: a full storage may be asked about after a conflict */

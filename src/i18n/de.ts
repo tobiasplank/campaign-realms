@@ -13,6 +13,7 @@ import { texts as dashboards } from './de/dashboards';
 import { texts as campaignWizard } from './de/campaignWizard';
 import { texts as characters } from './de/characters';
 import { texts as vocabulary } from './de/vocabulary';
+import { texts as characterEdits } from './de/characterEdits';
 import { texts as characterWizard } from './de/characterWizard';
 import { texts as checkpoints } from './de/checkpoints';
 import { texts as advancing } from './de/advancing';
@@ -58,6 +59,7 @@ export const de: TranslationDictionary = {
   ...campaignWizard,
   ...characters,
   ...vocabulary,
+  ...characterEdits,
   ...characterWizard,
   ...checkpoints,
   ...advancing,

@@ -4,7 +4,7 @@
  */
 import { useRef } from 'react';
 import { getTranslations, type Locale } from '../../i18n';
-import '../../i18n/parts/characters';
+import '../../i18n/parts/characterEdits';
 import { fetchEdit } from '../../lib/characters/editStore';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
@@ -14,7 +14,7 @@ import { reloadPage } from '../../lib/ui/unsavedText';
 const TABLES = ['character_edits'] as const;
 
 export default function EditArrived({ characterId, campaignId, lang }: { characterId: string; campaignId: string; lang: Locale }) {
-  const t = getTranslations(lang).characters.edits;
+  const t = getTranslations(lang).characterEdits;
   const told = useRef(0);
   const topic = `character-edit:${characterId}`;
   useRealtime(

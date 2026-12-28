@@ -125,6 +125,8 @@ function premadeDraft(premade: PremadeCharacter, lang: Locale, campaign: WizardC
 /** How a DM role's edit of a player's character differs from the owner's own */
 export interface ForPlayer {
   playerOnly: PlayerOnly;
+  /** One line beside the saved state: who takes the change over */
+  hint: string;
   /** What the DM should know before editing */
   notice: string | null;
   /** Stores the draft for the player instead of the sections */
@@ -621,7 +623,7 @@ export function Editor({
             className="mb-2"
           />
         )}
-        {forPlayer && <p className="mb-1 text-2xs text-fg-muted">{formatMessage(dictionary.characters.edits.hint, { name: forPlayer.playerOnly.name })}</p>}
+        {forPlayer && <p className="mb-1 text-2xs text-fg-muted">{forPlayer.hint}</p>}
         <p className={`flex items-center gap-1.5 text-2xs ${saveState.kind === 'failed' ? 'text-danger' : 'text-fg-muted'}`} aria-live="polite">
           <Icon name={shownKind === 'saving' ? 'loader' : shownKind === 'failed' ? 'alert-circle' : 'save'} className={shownKind === 'saving' ? 'animate-spin' : undefined} />
           {statusText}

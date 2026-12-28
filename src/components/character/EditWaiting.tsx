@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import ConfirmButton from '../base/ConfirmButton';
 import type { TranslationDictionary } from '../../i18n/en';
-import '../../i18n/parts/characters';
+import '../../i18n/parts/characterEdits';
 import { fetchEdit, withdrawEdit } from '../../lib/characters/editStore';
 import type { StoredEdit } from '../../lib/characters/editWire';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -17,7 +17,7 @@ interface EditWaitingProps {
   characterId: string;
   ownerName: string;
   userId: string;
-  t: TranslationDictionary['characters']['edits'];
+  t: TranslationDictionary['characterEdits'];
 }
 
 export default function EditWaiting({ campaignId, characterId, ownerName, userId, t }: EditWaitingProps) {

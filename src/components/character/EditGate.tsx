@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
 import { getTranslations, type Locale } from '../../i18n';
-import '../../i18n/parts/characters';
+import '../../i18n/parts/characterEdits';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import { queueToast } from '../../lib/ui/toast';
@@ -21,7 +21,7 @@ export default function EditGate({ record, identity, lang, children }: { record:
     <>
       <p className="flex items-center justify-center gap-2 py-16 text-sm text-fg-muted">
         <Icon name="loader" className="animate-spin text-accent" />
-        {getTranslations(lang).characters.edits.working}
+        {getTranslations(lang).characterEdits.working}
       </p>
       <EditTakeover
         characterId={record.id}

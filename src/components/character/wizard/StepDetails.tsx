@@ -179,7 +179,7 @@ export function StepDetails({ data, update, dictionary, t: tw, pictures, playerO
 
       <div className="space-y-4 pt-4 border-t border-line-subtle">
         {storyHidden ? (
-          <p className="text-xs text-fg-muted">{formatMessage(dictionary.characters.edits.storyHidden, { name: playerOnly.name })}</p>
+          <p className="text-xs text-fg-muted">{playerOnly.story}</p>
         ) : (
           <>
             <div>

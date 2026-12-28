@@ -44,8 +44,7 @@ export interface StepProps {
   playerOnly?: PlayerOnly;
 }
 
-/** What stays with the player, and their name */
+/** What stays with the player: the portrait, and the story when this text says so */
 export interface PlayerOnly {
-  name: string;
-  story: boolean;
+  story: string | null;
 }

@@ -17,6 +17,7 @@ import { createRulesLabels, type RulesLabels } from './labels';
 import { reportSheetSave } from './logReport';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
+import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -85,11 +86,11 @@ async function load({ record, identity, content }: LoaderProps) {
 type Loaded = Awaited<ReturnType<typeof load>>;
 
 const partNames = (parts: readonly EditPart[], dictionary: TranslationDictionary, lang: Locale): string =>
-  new Intl.ListFormat(lang, { type: 'conjunction' }).format(parts.map((part) => dictionary.characters.edits.parts[part]));
+  new Intl.ListFormat(lang, { type: 'conjunction' }).format(parts.map((part) => dictionary.characterEdits.parts[part]));
 
 function PlayerEditor({ loaded, ...props }: LoaderProps & { loaded: Loaded }) {
   const { lang, record, rules, doneHref, identity, content, dictionary } = props;
-  const t = dictionary.characters.edits;
+  const t = dictionary.characterEdits;
   const { name } = record.owner;
   const initialStored = useMemo((): Stored => ({ id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {} }), [record]);
 
@@ -122,7 +123,8 @@ function PlayerEditor({ loaded, ...props }: LoaderProps & { loaded: Loaded }) {
       queueToast(formatMessage(t.saved, { name }));
     };
     return {
-      playerOnly: { name, story: !withStory },
+      playerOnly: { story: withStory ? null : formatMessage(t.storyHidden, { name }) },
+      hint: formatMessage(t.hint, { name }),
       notice: response.edit && !former ? t.replaces : conflicts.length > 0 ? formatMessage(t.changedSince, { name, parts: partNames(conflicts, dictionary, lang) }) : null,
       save,
       doneHref,
@@ -162,7 +164,7 @@ function Loader(props: LoaderProps) {
   if (state.kind === 'failed') {
     return (
       <div className="max-w-xl mx-auto my-10">
-        <Alert tone="danger">{props.dictionary.characters.edits.loadFailed}</Alert>
+        <Alert tone="danger">{props.dictionary.characterEdits.loadFailed}</Alert>
       </div>
     );
   }
