@@ -292,6 +292,7 @@ export const texts = {
       allowFailed: "This could not be saved. Please try again.",
       allowNoKeys: "{player} has not set up their vault yet and could not read your decision. Please try again afterwards.",
       allowedUnknown: "What is allowed in this group could not be loaded. Maybe everything here is settled already.",
+      allowedDamaged: "What was allowed here before is damaged and can no longer be read. Please allow it again.",
     },
     loading: "Opening the character...",
     loadFailed: "The sheet could not be loaded. Please try again.",

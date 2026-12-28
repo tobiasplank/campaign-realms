@@ -533,7 +533,7 @@ function Review({
                 <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
               )}
               {manualScores && <Alert tone="info">{labels.issue(manualScores)}</Alert>}
-              {issues.length > 0 && allowances.unknown && <Alert tone="warning">{dictionary.takeover.card.allowedUnknown}</Alert>}
+              {issues.length > 0 && allowances.unknown && <Alert tone="warning">{allowances.damaged ? dictionary.takeover.card.allowedDamaged : dictionary.takeover.card.allowedUnknown}</Alert>}
               {issues.length === 0 ? (
                 <Alert tone="success">{t.rulesOk}</Alert>
               ) : (

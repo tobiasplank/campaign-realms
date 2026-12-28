@@ -27,6 +27,11 @@ export interface SheetAllowance {
   points: Allowance[];
 }
 
+/**
+ * A new shape needs a change entry with `minClient: true` ([SEC-12]): a page
+ * that doesn't know it takes the row for damaged, and allowing a point there
+ * would replace it.
+ */
 export function parseSheetAllowance(value: unknown): SheetAllowance | null {
   const body = objectWith(value, ['v', 'points']);
   if (!body || body.v !== 1 || !Array.isArray(body.points) || body.points.length > ALLOWANCES_MAX) return null;

@@ -12,8 +12,8 @@ import { keyTrust } from '../crypto/keyTrust';
 import { withAllowance, type Allowance } from './allowances';
 import { ALLOWANCE_CONTENT } from './kinds';
 
-/** null: there is a row, but it can't be read */
-export type AllowancePoints = Allowance[] | null;
+/** There is a row that can't be read: 'locked' while a key is missing, 'damaged' for good */
+export type AllowancePoints = Allowance[] | 'locked' | 'damaged';
 
 export class AllowanceError extends Error {
   constructor(readonly code: 'locked' | 'no-keys') {
@@ -24,8 +24,6 @@ export class AllowanceError extends Error {
 interface Opened {
   points: AllowancePoints;
   handle: ContentHandle | null;
-  /** This DM role has no key for it yet: others may read it, so it is never replaced */
-  locked: boolean;
 }
 
 async function openAll(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, Opened>> {
@@ -34,7 +32,7 @@ async function openAll(campaignId: string, keys: CampaignKeys, identity: Identit
     await Promise.all(
       rows.map(async (row): Promise<[string, Opened]> => {
         const opened = await openCampaignContent(ALLOWANCE_CONTENT, row, keys, identity);
-        return [row.id, opened.ok ? { points: opened.value.payload.points, handle: opened.handle, locked: false } : { points: null, handle: null, locked: opened.reason === 'no-key' }];
+        return [row.id, opened.ok ? { points: opened.value.payload.points, handle: opened.handle } : { points: opened.reason === 'no-key' ? 'locked' : 'damaged', handle: null }];
       }),
     ),
   );
@@ -57,8 +55,10 @@ export async function loadAllowances(campaignId: string, keys: CampaignKeys, ide
 export async function changeAllowance(campaignId: string, character: { id: string; ownerId: string; ownerIsDm: boolean }, points: readonly { point: Allowance; on: boolean }[], keys: CampaignKeys, identity: Identity): Promise<Allowance[]> {
   for (let attempt = 0; ; attempt += 1) {
     const current = (await openAll(campaignId, keys, identity)).get(character.id);
-    if (current?.locked) throw new AllowanceError('locked');
-    const next = points.reduce<Allowance[]>((list, { point, on }) => withAllowance(list, point, on), current?.points ?? []);
+    // This DM role has no key for it yet: others may read it, so it is never replaced
+    if (current?.points === 'locked') throw new AllowanceError('locked');
+    const stored = current && current.points !== 'damaged' ? current.points : [];
+    const next = points.reduce<Allowance[]>((list, { point, on }) => withAllowance(list, point, on), stored);
     try {
       if (next.length === 0) {
         if (current) await deleteCampaignContent(campaignId, character.id);

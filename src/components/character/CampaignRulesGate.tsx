@@ -50,7 +50,7 @@ interface Loaded {
 async function allowancesOf(campaignId: string, characterId: string, keys: CampaignKeys, identity: Identity): Promise<Allowances> {
   try {
     const points = (await loadAllowances(campaignId, keys, identity))(characterId);
-    return { points: points ?? [], unknown: points === null };
+    return Array.isArray(points) ? { points, unknown: false } : { points: [], unknown: true, damaged: points === 'damaged' };
   } catch (err) {
     console.error('[characters] Loading what is allowed on the sheet failed:', err);
     return { points: [], unknown: true };

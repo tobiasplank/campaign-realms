@@ -125,13 +125,13 @@ async function openRows(
         const { problems: found, issues, resolved } = checkCharacter(value.build, content, props.rules, hasJoined(ownerIsDm, status === 'draft' ? null : status));
         const labels = createRulesLabels(dictionary, props.lang, content, value.references);
         const points = allowancesOf(record.id);
-        const { open: list, allowed } = splitProblems(found, issues, resolved, points ?? []);
+        const { open: list, allowed } = splitProblems(found, issues, resolved, Array.isArray(points) ? points : []);
         const voice = { kind: 'dm' as const, name: (card.ok && card.value.name) || dictionary.characters.card.unnamed };
         problems = {
           list,
           messages: list.map((problem) => describeProblem(problem.issue, issues, resolved, labels, dictionary, props.lang, voice).text),
           allowed: allowed.length,
-          unknown: points === null,
+          unknown: !Array.isArray(points),
         };
       }
       return { record, card: card.ok ? card.value : null, status, problems };

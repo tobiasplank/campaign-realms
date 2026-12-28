@@ -10,6 +10,8 @@ export interface Allowances {
   points: readonly Allowance[];
   /** It could not be loaded or opened: a point that shows as open may be allowed */
   unknown: boolean;
+  /** It is stored, but nobody can read it any more: a DM role has to allow it again */
+  damaged?: boolean;
 }
 
 export const NOTHING_ALLOWED: Allowances = { points: [], unknown: false };

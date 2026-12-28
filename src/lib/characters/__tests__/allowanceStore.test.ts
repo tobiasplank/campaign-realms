@@ -16,7 +16,7 @@ vi.mock('../../campaignContent/client', async (original) => ({
 vi.mock('../../campaignContent/unlocks', () => ({ fetchUnlockRecipients: vi.fn(async () => ({ publicKeys: [] })) }));
 vi.mock('../../crypto/keyTrust', () => ({ keyTrust: () => ({ screen: () => ({ trusted: [] }) }) }));
 
-const { changeAllowance } = await import('../allowanceStore');
+const { changeAllowance, loadAllowances } = await import('../allowanceStore');
 
 const point = { key: 'backgroundBonus', print: 'now' };
 const change = () => changeAllowance('campaign', { id: 'character', ownerId: 'owner', ownerIsDm: true }, [{ point, on: true }], {} as CampaignKeys, { userId: 'dm' } as Identity);
@@ -42,5 +42,16 @@ describe('allowing a point', () => {
     state.opened = { ok: false, reason: 'no-key' };
     await expect(change()).rejects.toMatchObject({ code: 'locked' });
     expect(calls).toEqual([]);
+  });
+});
+
+describe('reading what is allowed', () => {
+  const read = async () => (await loadAllowances('campaign', {} as CampaignKeys, { userId: 'dm' } as Identity))('character');
+
+  it('tells a damaged row from one whose key is missing', async () => {
+    state.opened = { ok: false, reason: 'damaged' };
+    expect(await read()).toBe('damaged');
+    state.opened = { ok: false, reason: 'no-key' };
+    expect(await read()).toBe('locked');
   });
 });

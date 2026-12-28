@@ -34,8 +34,8 @@ import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/key
 import { campaignCharacterPath } from '../../../lib/characters/paths';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import PointCard from '../../character/PointCard';
-import { allowanceOf, splitProblems, type Allowance } from '../../../lib/characters/allowances';
-import { AllowanceError, changeAllowance, loadAllowances } from '../../../lib/characters/allowanceStore';
+import { allowanceOf, splitProblems } from '../../../lib/characters/allowances';
+import { AllowanceError, changeAllowance, loadAllowances, type AllowancePoints } from '../../../lib/characters/allowanceStore';
 import PointDecision, { type PointAction } from './PointDecision';
 import ProblemStep from './ProblemStep';
 import { describeProblem, type ProblemText } from './problemText';
@@ -96,8 +96,8 @@ interface Session {
   issues: Issue[];
   /** The sheet with the content the character has, as the player's page checks it */
   resolved: ReturnType<typeof resolveBuild>;
-  /** What DM roles allow on this sheet; null when it could not be loaded or opened */
-  allowances: Allowance[] | null;
+  /** What DM roles allow on this sheet; a word when it could not be read */
+  allowances: AllowancePoints;
   response: ProposalResponse;
   opened: OpenProposal | null;
   /** The sheet as it stands still needs the approval of a DM role */
@@ -126,9 +126,9 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, t:
     loadCampaignContext(props.campaignId, keys, identity),
     loadAllowances(props.campaignId, keys, identity)
       .then((of) => of(record.id))
-      .catch((err: unknown) => {
+      .catch((err: unknown): AllowancePoints => {
         console.error('[takeover] Loading what is allowed on the sheet failed:', err);
-        return null;
+        return 'locked';
       }),
   ]);
   const content = contentForCharacter(props.sources, context, record.id);
@@ -237,7 +237,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
   const player = props.record.owner.name || dictionary.players.unnamedMember;
   const characterName = session.characterName || dictionary.characters.card.unnamed;
   const [allowances, setAllowances] = useState(session.allowances);
-  const { open: problems, allowed } = useMemo(() => splitProblems(session.problems, session.issues, session.resolved, allowances ?? []), [session, allowances]);
+  const { open: problems, allowed } = useMemo(() => splitProblems(session.problems, session.issues, session.resolved, Array.isArray(allowances) ? allowances : []), [session, allowances]);
   const about = (problem: Problem): ProblemText => describeProblem(problem.issue, session.issues, session.offer.resolved, labels, dictionary, props.lang, { kind: 'dm', name: characterName });
   /** Neutral words: the player reads them too */
   const itemLabel = (problem: Problem) => describeProblem(problem.issue, session.issues, session.offer.resolved, labels, dictionary, props.lang).text.slice(0, PROPOSAL_LIMITS.label);
@@ -531,6 +531,8 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     </PointCard>
   ));
 
+  const unread = !Array.isArray(allowances) && <Alert tone="warning">{allowances === 'damaged' ? t.card.allowedDamaged : t.card.allowedUnknown}</Alert>;
+
   const settled = problems.length === 0 && proposalItems.length === 0;
   if (settled || card) {
     const item = card ? draft.items[problemKey(card)] : undefined;
@@ -542,7 +544,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
           <h1 className="font-serif text-2xl font-bold text-heading">{formatMessage(t.title, { name: characterName })}</h1>
           <p className="text-sm text-fg-muted">{formatMessage(t.subtitle, { player })}</p>
         </div>
-        {allowances === null && card && <Alert tone="warning">{t.card.allowedUnknown}</Alert>}
+        {card && unread}
         {card && (
           <PointDecision
             about={about(card)}
@@ -597,6 +599,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
       return {
         key: `p${index}`,
         label: about(problem).title.slice(0, 80),
+        open: undecided.includes(problem),
         render: () => (
           <ProblemStep
             target={target}
@@ -670,7 +673,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
 
   return (
     <div className="space-y-6">
-    {allowances === null && <Alert tone="warning">{t.card.allowedUnknown}</Alert>}
+    {unread}
     <Wizard
       title={formatMessage(t.title, { name: characterName })}
       subtitle={formatMessage(t.subtitle, { player })}
