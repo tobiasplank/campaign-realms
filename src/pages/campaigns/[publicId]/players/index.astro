@@ -24,7 +24,7 @@ if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
 const isDm = isCampaignDm(page.role);
 // Rules content: the sheet check (DM roles) and item names in party storages
-const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id, true)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
+const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('players.pageTitle')}`} current="players" width="wide">

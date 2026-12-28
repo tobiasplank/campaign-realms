@@ -22,13 +22,12 @@ const { campaign, locale, publicId } = page;
 const characterPublicId = Astro.params.characterId?.toLowerCase();
 if (!isCharacterPublicId(characterPublicId)) return new Response(null, { status: 404 });
 
-const [loaded, rulesFiles, catalogCampaigns] = await Promise.all([
-  pageRead(Astro, () => readTakeover(page.supabase, campaign.id, characterPublicId)),
+const [loaded, rulesFiles] = await Promise.all([
+  pageRead(Astro, () => Promise.all([readTakeover(page.supabase, campaign.id, characterPublicId), loadCatalogCampaigns(page.supabase, page.userId)])),
   pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
-  loadCatalogCampaigns(page.supabase, page.userId),
 ]);
-if (loaded && !loaded.value) return new Response(null, { status: 404 });
-const taken = loaded?.value;
+const [taken, catalogCampaigns] = loaded?.value ?? [null, []];
+if (loaded && !taken) return new Response(null, { status: 404 });
 ---
 
 {

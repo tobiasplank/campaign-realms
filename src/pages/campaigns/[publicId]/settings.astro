@@ -87,7 +87,7 @@ const storage = plan.data && !storageError
   : undefined;
 const locale = Astro.locals.locale || resolveLocale(Astro);
 // Names for the list of assistant agreements (plan 20261215_plan_claude_mcp_server.md, M0)
-const loaded = await pageRead(Astro, () => loadCampaignPlayers(supabase, row.id, true));
+const loaded = await pageRead(Astro, () => loadCampaignPlayers(supabase, row.id));
 if (!loaded) return Astro.rewrite('/unavailable');
 const players = loaded.value.members;
 

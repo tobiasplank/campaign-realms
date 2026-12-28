@@ -1,19 +1,24 @@
 /**
  * Failed reads of characters and fights are errors, never "there is none".
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import type { APIContext, APIRoute, AstroGlobal } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as campaignCharacters } from '../../../pages/api/campaigns/[id]/characters';
 import { GET as fights } from '../../../pages/api/campaigns/[id]/encounters';
 import { GET as dashboard } from '../../../pages/api/campaigns/[id]/dashboard';
 import { GET as sessions } from '../../../pages/api/campaigns/[id]/sessions';
+import { GET as content } from '../../../pages/api/campaigns/[id]/content/index';
+import { GET as revisions } from '../../../pages/api/campaigns/[id]/content/[contentId]/revisions';
+import { GET as logs } from '../../../pages/api/campaigns/[id]/logs/index';
+import { GET as messages } from '../../../pages/api/campaigns/[id]/messages';
 import { GET as npcs } from '../../../pages/api/campaigns/[id]/npcs/index';
 import { GET as approvals } from '../../../pages/api/characters/[id]/approvals';
 import { GET as ownCharacters } from '../../../pages/api/characters';
 import { memberPage } from '../../campaignContent/pages';
 import { countPlayerAttention } from '../../campaign/players';
 import { loadRunningSession } from '../../campaign/runningSession';
+import { loadCatalogCampaigns } from '../../catalog/server';
 import { createSupabaseServerClient } from '../../supabase';
 import { pageRead, readCampaignSheet, readCheckpoints, readForEditing, readJoinedCampaign, readOwnCharacter, readOwnSheet, readTakeover } from '../pages';
 import type { ServerClient } from '../server';
@@ -29,6 +34,10 @@ vi.mock('../../supabase', () => {
     campaigns: [{ id, public_id: 'abcdefghjk', owner_id: 'member', deputy_owner_id: null }],
     campaign_members: [{ user_id: 'member', role: 'dm' }],
     characters: [character],
+    campaign_messages: [{ id, sender_id: 'member' }],
+    campaign_logs: [{ id, actor_id: 'member', subject_user_id: null, category: 'character', severity: 'info', event: 'character.left' }],
+    campaign_content: [{ id, author_id: 'member' }],
+    campaign_content_revisions: [{ revision: 1, author_id: 'member' }],
     campaign_sessions: [{ id, started_at: '2026-12-26T00:00:00Z', planned_end_at: null, plan_folder_id: null }],
     character_checkpoints: [{ id, reason: 'manual', created_at: '2026-12-26T00:00:00Z' }],
   };
@@ -53,7 +62,7 @@ vi.mock('../../supabase', () => {
 
 async function call(route: APIRoute, search: string) {
   const url = new URL(`https://realm.example/api${search}`);
-  const response = await route({ locals: { locale: 'en' }, params: { id: ID }, url } as unknown as APIContext);
+  const response = await route({ locals: { locale: 'en' }, params: { id: ID, contentId: ID }, url } as unknown as APIContext);
   return { status: response.status, body: await response.json() };
 }
 
@@ -76,6 +85,10 @@ describe('loading characters', () => {
     ['the approvals', approvals, '', ['character_approvals']],
     ['the running session', sessions, '', ['campaign_members', 'campaign_sessions']],
     ['the start page', dashboard, '', ['campaigns', 'campaign_members', 'campaign_party_members', 'characters', 'campaign_inventory_entries']],
+    ['the content', content, '', ['campaign_content', 'campaign_content_key_grants', 'profiles']],
+    ['the older versions', revisions, '', ['campaign_content_revisions', 'profiles']],
+    ['the messages', messages, '', ['campaign_messages', 'profiles']],
+    ['the log', logs, `?player=${ID}`, ['campaign_members', 'characters', 'campaign_logs', 'profiles']],
     ['the fight', fights, '', ['campaign_encounters', 'campaign_members', 'characters']],
   ];
 
@@ -173,10 +186,18 @@ describe('the pages of a campaign', () => {
     await expect(countPlayerAttention(createSupabaseServerClient({} as APIContext), ID)).rejects.toThrow();
   });
 
-  it.each(['campaigns/[publicId]/index', 'campaigns/[publicId]/settings', 'campaigns/[publicId]/players/index', 'campaigns/[publicId]/players/distribute'])('%s reads the players strictly', (page) => {
-    const source = readFileSync(new URL(`../../../pages/${page}.astro`, import.meta.url), 'utf8');
-    expect(source).toContain('pageRead(Astro');
-    expect(source).toMatch(/loadCampaignPlayers\([^)]*, true\)/);
-    expect(source).not.toMatch(/loadCampaignPlayers\((?![^)]*, true\))[^)]*\)/);
+  it.each(['campaign_members', 'campaigns'])('never makes a shorter catalog without %s', async (table) => {
+    db.failing = table;
+    await expect(loadCatalogCampaigns(createSupabaseServerClient({} as APIContext), 'member')).rejects.toThrow();
   });
+});
+
+/** Loads that may refuse are run by `pageRead`, except on the dashboard, where only the card says so */
+it('no page loads characters without saying when that failed', () => {
+  const folder = new URL('../../../', import.meta.url);
+  const files = ['pages', 'components', 'layouts'].flatMap((name) => readdirSync(new URL(name, folder), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.astro')).map((file) => `${name}/${file}`));
+  const loads = /\b(?:loadCampaignPlayers|loadOwnCharacters|loadCampaignCharacters|loadCampaignCharacterLists|loadWizardCampaign|loadCatalogCampaigns)\(/;
+  const using = files.map((file) => ({ file, source: readFileSync(new URL(file, folder), 'utf8') })).filter(({ source }) => loads.test(source));
+  expect(using.length).toBeGreaterThan(15);
+  expect(using.filter(({ source }) => !source.includes('pageRead(Astro') || !/<(?:Sheet)?Unread\b|\/unavailable/.test(source)).map(({ file }) => file)).toEqual(['pages/dashboard.astro']);
 });

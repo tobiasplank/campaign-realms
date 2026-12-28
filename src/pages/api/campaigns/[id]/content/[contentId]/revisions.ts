@@ -7,7 +7,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json } from '../../../../../../lib/http';
-import { UUID } from '../../../../../../lib/characters/server';
+import { answerLoad, UUID } from '../../../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError, loadContentRevisions } from '../../../../../../lib/campaignContent/server';
 
 export const GET: APIRoute = async (context) => {
@@ -16,7 +16,7 @@ export const GET: APIRoute = async (context) => {
   const { supabase, locale, campaignId } = request;
   const contentId = context.params.contentId ?? '';
   if (!UUID.test(contentId)) return contentError('notFound', 404, locale);
-  return json({ success: true, revisions: await loadContentRevisions(supabase, campaignId, contentId) });
+  return answerLoad(locale, async () => json({ success: true, revisions: await loadContentRevisions(supabase, campaignId, contentId) }));
 };
 
 export const DELETE: APIRoute = async (context) => {

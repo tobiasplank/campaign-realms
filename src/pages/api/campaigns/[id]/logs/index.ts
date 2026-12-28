@@ -7,8 +7,9 @@
  * notification level. Details stay encrypted; the browser decrypts them.
  */
 import type { APIRoute } from 'astro';
+import { logApiError } from '../../../../../lib/api/errors';
 import { json } from '../../../../../lib/http';
-import { loadPeople } from '../../../../../lib/characters/server';
+import { answerLoad, loadPeople } from '../../../../../lib/characters/server';
 import { contentError, contentRequest } from '../../../../../lib/campaignContent/server';
 import {
   isLogCategory,
@@ -36,12 +37,16 @@ export const GET: APIRoute = async (context) => {
   const after = afterParam === null ? null : parseLogAfter(afterParam);
   if (afterParam !== null && after === null) return contentError('invalidRequest', 400, locale);
 
-  const { data: member } = await supabase
+  const { data: member, error: memberError } = await supabase
     .from('campaign_members')
     .select('log_notify_level')
     .eq('campaign_id', campaignId)
     .eq('user_id', userId)
     .maybeSingle();
+  if (memberError) {
+    logApiError('logs', 'Loading the member failed', memberError);
+    return contentError('loadFailed', 500, locale);
+  }
   if (!member) return contentError('notFound', 404, locale);
 
   let query = supabase
@@ -53,7 +58,11 @@ export const GET: APIRoute = async (context) => {
   if (after) query = query.gt('created_at', after);
   if (filter.player) {
     // What the member did, what is about them and about their characters in the campaign
-    const { data: owned } = await supabase.from('characters').select('id').eq('campaign_id', campaignId).eq('owner_id', filter.player);
+    const { data: owned, error: ownedError } = await supabase.from('characters').select('id').eq('campaign_id', campaignId).eq('owner_id', filter.player);
+    if (ownedError) {
+      logApiError('logs', 'Loading the characters failed', ownedError);
+      return contentError('loadFailed', 500, locale);
+    }
     const characters = (owned ?? []).map((row) => row.id);
     const conditions = [`actor_id.eq.${filter.player}`, `subject_user_id.eq.${filter.player}`];
     if (characters.length > 0) conditions.push(`character_id.in.(${characters.join(',')})`);
@@ -89,12 +98,14 @@ export const GET: APIRoute = async (context) => {
     });
   }
   const ids = entries.flatMap((entry) => [entry.actorId, entry.subjectUserId]).filter((id): id is string => id !== null);
-  const people = await loadPeople(supabase, ids);
-  const page: LogPage = {
-    entries,
-    people: Object.fromEntries([...people].map(([id, person]) => [id, person.name])),
-    hasMore: rows.length > LOG_PAGE_SIZE,
-    notifyLevel: isLogNotifyLevel(member.log_notify_level) ? member.log_notify_level : 'error',
-  };
-  return json({ success: true, ...page });
+  return answerLoad(locale, async () => {
+    const people = await loadPeople(supabase, ids);
+    const page: LogPage = {
+      entries,
+      people: Object.fromEntries([...people].map(([id, person]) => [id, person.name])),
+      hasMore: rows.length > LOG_PAGE_SIZE,
+      notifyLevel: isLogNotifyLevel(member.log_notify_level) ? member.log_notify_level : 'error',
+    };
+    return json({ success: true, ...page });
+  });
 };

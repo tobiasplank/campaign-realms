@@ -46,7 +46,7 @@ if (!hasCampaignRight(page.role, 'hand_out_storage', { leadsParty: leaderPartyId
 const npcParam = Astro.url.searchParams.get('npc');
 const preselectNpc = npcParam && UUID.test(npcParam) ? npcParam : null;
 
-const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id, true)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
+const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('distribution.wizardTitle')} current="players" width="wide">

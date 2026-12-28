@@ -85,7 +85,7 @@ const campaigns = loadedCampaigns ?? [];
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const loadedCharacters = user.isAdmin
   ? []
-  : await loadOwnCharacters(supabase, user.id, { sections: CHARACTER_SECTIONS, strict: true }).catch((error: unknown) => {
+  : await loadOwnCharacters(supabase, user.id, { sections: CHARACTER_SECTIONS }).catch((error: unknown) => {
       if (error instanceof CharactersUnreadError) return null;
       throw error;
     });

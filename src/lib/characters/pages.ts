@@ -25,12 +25,12 @@ export async function pageRead<T>(Astro: Pick<AstroGlobal, 'response'>, load: ()
 /** The answer of a query that has to work */
 async function read<T>(query: PromiseLike<{ data: T; error: { code?: string | null } | null }>): Promise<T> {
   const { data, error } = await query;
-  noteUnread(true, error);
+  noteUnread(error);
   return data;
 }
 
 const ownRecord = async (supabase: ServerClient, userId: string, publicId: string): Promise<CharacterRecord | null> =>
-  (await loadOwnCharacters(supabase, userId, { sections: CHARACTER_SECTIONS, publicId, strict: true }))[0] ?? null;
+  (await loadOwnCharacters(supabase, userId, { sections: CHARACTER_SECTIONS, publicId }))[0] ?? null;
 
 /** An own character with its campaign and approvals (/characters/<public_id>) */
 export async function readOwnSheet(supabase: ServerClient, userId: string, publicId: string) {
@@ -40,7 +40,7 @@ export async function readOwnSheet(supabase: ServerClient, userId: string, publi
   if (!campaignId) return { record, campaign: null, approvals: [] as ApprovalRecord[], ownRole: null };
   const [campaign, approvals, member] = await Promise.all([
     read(supabase.from('campaigns').select('id, public_id, title, character_rules, module_settings, modules').eq('id', campaignId).maybeSingle()),
-    loadApprovals(supabase, [record.id], true),
+    loadApprovals(supabase, [record.id]),
     read(supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle()),
   ]);
   return { record, campaign, approvals: approvals.get(record.id) ?? [], ownRole: toCampaignRole(member?.role) };
@@ -57,14 +57,14 @@ export async function readOwnCharacter(supabase: ServerClient, userId: string, p
 /** ... for the edit wizard: a draft outside a campaign keeps the one it was started from (`?campaign=`) */
 export async function readForEditing(supabase: ServerClient, userId: string, publicId: string, startedFrom: string | null) {
   const own = await readOwnCharacter(supabase, userId, publicId);
-  return own && { ...own, startedFrom: own.record.campaignId ? null : await loadWizardCampaign(supabase, userId, startedFrom, true) };
+  return own && { ...own, startedFrom: own.record.campaignId ? null : await loadWizardCampaign(supabase, userId, startedFrom) };
 }
 
 /** ... with its checkpoints */
 export async function readCheckpoints(supabase: ServerClient, userId: string, publicId: string) {
   const own = await readOwnCharacter(supabase, userId, publicId);
   if (!own) return null;
-  const checkpoints: StoredCheckpoint[] = await loadCheckpoints(supabase, userId, own.record.id, true);
+  const checkpoints: StoredCheckpoint[] = await loadCheckpoints(supabase, userId, own.record.id);
   return { ...own, checkpoints };
 }
 
@@ -81,14 +81,14 @@ export async function readCampaignSheet(supabase: ServerClient, userId: string, 
   const ownRow = members.find((member) => member.user_id === userId);
   const ownRole = ownRow ? campaignRoleOf(campaign.owner_id, userId, ownRow.role) : null;
   if (!ownRole) return null;
-  const [record] = await loadCampaignCharacters(supabase, campaign.id, { publicId: characterPublicId, strict: true });
+  const [record] = await loadCampaignCharacters(supabase, campaign.id, { publicId: characterPublicId });
   return record ? { record, campaign, members, ownRole } : null;
 }
 
 /** A character a DM role takes over, with the rules of the campaign */
 export async function readTakeover(supabase: ServerClient, campaignId: string, characterPublicId: string) {
   const [[record], campaign] = await Promise.all([
-    loadCampaignCharacters(supabase, campaignId, { publicId: characterPublicId, strict: true }),
+    loadCampaignCharacters(supabase, campaignId, { publicId: characterPublicId }),
     read(supabase.from('campaigns').select('character_rules').eq('id', campaignId).maybeSingle()),
   ]);
   return record ? { record, rules: campaign?.character_rules } : null;

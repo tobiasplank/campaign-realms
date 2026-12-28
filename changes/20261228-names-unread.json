@@ -1,0 +1,4 @@
+{
+  "parts": { "shops": "patch", "quests": "patch", "codex": "patch", "documents": "patch", "maps": "patch", "journal": "patch", "logs": "patch", "streams": "patch" },
+  "summary": "Say that players, authors and names could not be loaded just now instead of showing entries without them"
+}

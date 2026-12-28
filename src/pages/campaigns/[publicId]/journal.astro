@@ -12,6 +12,8 @@ import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
+import Unread from '../../../components/base/Unread.astro';
+import { pageRead } from '../../../lib/characters/pages';
 const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
@@ -19,24 +21,24 @@ if (page instanceof Response) return page;
 const { campaign, locale, role } = page;
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 if (!modules.journal) return Astro.redirect(campaignPath(page.publicId));
-const { members, records } = await loadCampaignPlayers(page.supabase, campaign.id);
+const loaded = await pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id));
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('journal.pageTitle')} current="journal">
   <div class="space-y-6">
     <ModuleHeader area="journal" title={t('journal.title')} intro={t('journal.intro')} />
-    <JournalApp
+    {loaded ? <JournalApp
       client:only="react"
       lang={locale}
       userId={page.userId}
       campaignPublicId={page.publicId}
       campaignId={campaign.id}
       isDm={isCampaignDm(role)}
-      members={members.map((member) => ({ id: member.id, name: member.name }))}
-      records={records}
+      members={loaded.value.members.map((member) => ({ id: member.id, name: member.name }))}
+      records={loaded.value.records}
       campaignTitle={campaign.title}
       codexHref={modules.codex ? `${campaignPath(page.publicId)}/codex` : null}
       questsHref={modules.quests ? `${campaignPath(page.publicId)}/quests` : null}
-    />
+    /> : <Unread title={t('unread.players')} />}
   </div>
 </CampaignAreaLayout>

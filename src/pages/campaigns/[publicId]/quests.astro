@@ -15,6 +15,8 @@ import { loadCampaignPlayers } from '../../../lib/characters/server';
 import { pageRulesFiles } from '../../../lib/srd/rulesFilesServer';
 // Boards, papers and their decorative fonts load only here
 import '../../../styles/quests.css';
+import Unread from '../../../components/base/Unread.astro';
+import { pageRead } from '../../../lib/characters/pages';
 const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
@@ -25,25 +27,25 @@ if (!modules.quests) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
 const base = campaignPath(publicId);
 // Character names come from the cards; items name rewards
-const [{ records }, rulesFiles] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, ['items'])]);
+const [loaded, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, ['items'])]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('quests.pageTitle')} current="quests" width="wide">
   <div class="space-y-6">
     <ModuleHeader area="quests" title={t('quests.title')} intro={t('quests.intro')} />
-    <QuestsApp
+    {loaded ? <QuestsApp
       client:only="react"
       lang={locale}
       userId={page.userId}
       campaignPublicId={publicId}
       campaignId={campaign.id}
       isDm={isDm}
-      records={records}
+      records={loaded.value.records}
       rulesFiles={rulesFiles}
       codexHref={modules.codex ? `${base}/codex` : null}
       distributeHref={isDm ? `${base}/players/distribute` : null}
       questsHref={`${base}/quests`}
       hasShops={modules.shops}
-    />
+    /> : <Unread title={t('unread.players')} />}
   </div>
 </CampaignAreaLayout>

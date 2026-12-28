@@ -57,12 +57,12 @@ export async function loadCampaignNpcs(supabase: ServerClient, campaignId: strin
     all((from, to) => supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId).order('user_id').range(from, to)),
     supabase.from('campaigns').select('owner_id').eq('id', campaignId).maybeSingle(),
   ]);
-  noteUnread(true, campaign.error);
+  noteUnread(campaign.error);
   const dmIds = [...new Set([...members.filter((row) => isCampaignDm(toCampaignRole(row.role))).map((row) => row.user_id), ...(campaign.data ? [campaign.data.owner_id] : [])])];
   const memberKeys: NpcListResponse['memberKeys'] = {};
   if (dmIds.includes(userId)) {
     const profiles = await Promise.all(idChunks(members.map((row) => row.user_id)).map((ids) => supabase.from('profiles').select('id, public_key_x25519, public_key_mlkem').in('id', ids)));
-    noteUnread(true, ...profiles.map((page) => page.error));
+    noteUnread(...profiles.map((page) => page.error));
     for (const profile of profiles.flatMap((page) => page.data ?? [])) {
       memberKeys[profile.id] =
         profile.public_key_x25519 && profile.public_key_mlkem ? { x25519PublicKey: profile.public_key_x25519, mlkemPublicKey: profile.public_key_mlkem } : null;
@@ -129,7 +129,7 @@ export async function loadCampaignNpcs(supabase: ServerClient, campaignId: strin
   });
 
   const signerIds = records.flatMap((record) => Object.values(record.sections).flatMap((section) => (section?.signedBy ? [section.signedBy] : [])));
-  const people = await loadPeople(supabase, signerIds, true);
+  const people = await loadPeople(supabase, signerIds);
   const signers: NpcListResponse['signers'] = Object.fromEntries([...people.values()].map((person) => [person.id, person.signingKeys]));
   return { records, signers, dmIds, memberKeys };
 }

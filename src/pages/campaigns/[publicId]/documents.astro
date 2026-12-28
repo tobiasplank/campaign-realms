@@ -16,6 +16,8 @@ import { loadCampaignPlayers } from '../../../lib/characters/server';
 // Papers and their decorative fonts load only here and on the quests page
 import '../../../styles/quests.css';
 import '../../../styles/documents.css';
+import Unread from '../../../components/base/Unread.astro';
+import { pageRead } from '../../../lib/characters/pages';
 const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
@@ -25,24 +27,24 @@ const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 if (!modules.handouts) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
 const base = campaignPath(publicId);
-const { records, members } = await loadCampaignPlayers(page.supabase, campaign.id);
+const loaded = await pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id));
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('documents.pageTitle')} current="documents" width="wide">
   <div class="space-y-6">
     <ModuleHeader area="documents" title={t('documents.title')} intro={t('documents.intro')} />
-    <DocumentsApp
+    {loaded ? <DocumentsApp
       client:only="react"
       lang={locale}
       userId={page.userId}
       campaignPublicId={publicId}
       campaignId={campaign.id}
       isDm={isDm}
-      records={records}
-      members={members.map(({ id, name }) => ({ id, name }))}
-      dmIds={members.filter((member) => isCampaignDm(member.role)).map((member) => member.id)}
+      records={loaded.value.records}
+      members={loaded.value.members.map(({ id, name }) => ({ id, name }))}
+      dmIds={loaded.value.members.filter((member) => isCampaignDm(member.role)).map((member) => member.id)}
       codexHref={modules.codex ? `${base}/codex` : null}
       questsHref={modules.quests ? `${base}/quests` : null}
-    />
+    /> : <Unread title={t('unread.players')} />}
   </div>
 </CampaignAreaLayout>

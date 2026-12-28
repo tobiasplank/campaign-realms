@@ -106,9 +106,9 @@ const lists = await pageRead(Astro, async () =>
   isAdmin
     ? null
     : await Promise.all([
-        loadCampaignCharacterLists(supabase, currentUser.id, campaignId, canBring, true),
+        loadCampaignCharacterLists(supabase, currentUser.id, campaignId, canBring),
         // Dashboard: every character of the campaign (cards name them) and the members
-        loadCampaignPlayers(supabase, campaignId, true),
+        loadCampaignPlayers(supabase, campaignId),
       ]),
 );
 // Chat, dice and the running session stay when the characters could not be read

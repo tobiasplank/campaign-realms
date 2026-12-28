@@ -52,7 +52,7 @@ export async function listUnapprovedCharacters(supabase: ServerClient, campaignI
     ownerId ? characterQuery.eq('owner_id', ownerId) : characterQuery,
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
   ]);
-  noteUnread(true, rowsError, membersError);
+  noteUnread(rowsError, membersError);
   const dms = new Set((members ?? []).filter((member) => isCampaignDm(toCampaignRole(member.role))).map((member) => member.user_id));
   const characters = (rows ?? []).filter((character) => !dms.has(character.owner_id));
   const ids = characters.map((character) => character.id);
@@ -61,7 +61,7 @@ export async function listUnapprovedCharacters(supabase: ServerClient, campaignI
     supabase.from('character_sections').select('character_id, key_version, revision, updated_at').eq('section', 'sheet').in('character_id', ids),
     supabase.from('character_approvals').select('character_id, key_version, revision').in('character_id', ids),
   ]);
-  noteUnread(true, sheetsError, approvalsError);
+  noteUnread(sheetsError, approvalsError);
   const byId = new Map(characters.map((character) => [character.id, character]));
   const result: AttentionCharacter[] = [];
   for (const sheet of sheets ?? []) {
@@ -81,7 +81,7 @@ export async function countPlayerAttention(supabase: ServerClient, campaignId: s
     supabase.from('campaign_inventory_entries').select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('is_request', true).eq('status', 'pending'),
     listUnapprovedCharacters(supabase, campaignId),
   ]);
-  noteUnread(true, requestsError, itemsError);
+  noteUnread(requestsError, itemsError);
   return (requests ?? 0) + (items ?? 0) + unapproved.length;
 }
 
@@ -110,7 +110,7 @@ export async function loadCampaignAttention(supabase: ServerClient, campaignId: 
     proposalsQuery,
     isDm ? itemRequestsQuery : Promise.resolve({ data: [] as { created_at: string; campaign_inventory_parties: { character_id: string | null }[] }[], error: null }),
   ]);
-  noteUnread(true, requestsError, proposalsError, itemsError);
+  noteUnread(requestsError, proposalsError, itemsError);
   return {
     partyRequests: (requests ?? []).map((row) => ({ partyId: row.party_id, characterId: row.character_id, createdAt: row.created_at })),
     unapproved,

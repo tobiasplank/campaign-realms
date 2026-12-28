@@ -39,14 +39,14 @@ export const GET: APIRoute = async (context) => {
   if (characterPublicId !== null) {
     if (!isCharacterPublicId(characterPublicId)) return errorResponse('notFound', 404, locale);
     return answerLoad(locale, async () => {
-      const [record] = await loadCampaignCharacters(supabase, campaignId, { publicId: characterPublicId, strict: true });
+      const [record] = await loadCampaignCharacters(supabase, campaignId, { publicId: characterPublicId });
       return record ? json({ success: true, record }) : errorResponse('notFound', 404, locale);
     });
   }
 
   const role = campaignRoleOf(campaign.owner_id, userId, member?.role);
   if (context.url.searchParams.get('players') === '1') {
-    return answerLoad(locale, async () => json({ success: true, ...(await loadCampaignPlayers(supabase, campaignId, true)) }));
+    return answerLoad(locale, async () => json({ success: true, ...(await loadCampaignPlayers(supabase, campaignId)) }));
   }
-  return answerLoad(locale, async () => json({ success: true, ...(await loadCampaignCharacterLists(supabase, userId, campaignId, canBringCharacters(role), true)) }));
+  return answerLoad(locale, async () => json({ success: true, ...(await loadCampaignCharacterLists(supabase, userId, campaignId, canBringCharacters(role))) }));
 };
