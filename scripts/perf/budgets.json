@@ -182,6 +182,9 @@
     "/register/check-email": {
       "css": 44
     },
+    "/unavailable": {
+      "css": 44
+    },
     "/versions": {
       "css": 44
     }
