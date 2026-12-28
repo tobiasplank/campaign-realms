@@ -10,6 +10,10 @@ import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import { noteSignIn } from '../../../lib/auth/devices';
 import { errorCode } from '../../../lib/api/errors';
+import { isUnclear } from '../../../lib/auth/sessionEnd';
+
+/** No answer says nothing about the password: whoever is told it is wrong resets a good one */
+const notNow = (error: 'tryLater' | 'rateLimited') => new Response(JSON.stringify({ error }), { status: error === 'tryLater' ? 503 : 429, headers: { 'Content-Type': 'application/json' } });
 
 export const POST: APIRoute = async (context) => {
   const { request, locals } = context;
@@ -56,7 +60,10 @@ export const POST: APIRoute = async (context) => {
         const { data: match, error: lookupError } = await serviceClient
           .rpc('find_user_by_identifier', { p_identifier: identifier })
           .maybeSingle();
-        if (lookupError) console.warn('[Auth Login] Username lookup failed:', errorCode(lookupError));
+        if (lookupError) {
+          console.warn('[Auth Login] Username lookup failed:', errorCode(lookupError));
+          return notNow('tryLater');
+        }
         resolvedEmail = match?.email ?? null;
       } else {
         console.warn('[Auth Login] Username login needs SUPABASE_SERVICE_ROLE_KEY on the server.');
@@ -89,6 +96,10 @@ export const POST: APIRoute = async (context) => {
       // Answered before the password is checked, so it also shows after a wrong one
       if (error?.code === 'user_banned') {
         return new Response(JSON.stringify({ error: 'userBanned' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (isUnclear(error)) {
+        console.warn('[Auth Login] The sign-in service gave no answer:', errorCode(error));
+        return notNow(error?.status === 429 ? 'rateLimited' : 'tryLater');
       }
       return new Response(
         JSON.stringify({ error: 'invalidCredentials' }),
