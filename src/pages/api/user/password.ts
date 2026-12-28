@@ -1,6 +1,8 @@
 /**
  * POST /api/user/password: changes the password after checking the current one
- * on the anon client, keeping the session and its aal2 ([SEC-3]).
+ * on the anon client, keeping the session and its aal2 ([SEC-3]). When a
+ * check gets no answer, nothing is changed and the member is asked to try
+ * again later.
  */
 import type { APIRoute } from 'astro';
 import { sendSecurityMail } from '../../../lib/mail/security';
@@ -9,7 +11,8 @@ import {
   createSupabaseServiceClient,
   createSupabaseAnonClient,
 } from '../../../lib/supabase';
-import { hashRecoveryCode } from '../../../lib/mfa/recoveryCodes';
+import { claimRecoveryCode, type CodeClaim } from '../../../lib/mfa/recoveryServer';
+import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
 import { apiError, errorCode, logApiError } from '../../../lib/api/errors';
 import { readTextFields } from '../../../lib/http';
@@ -90,26 +93,20 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
+    const tryLater = (what: string, error: unknown): Response => {
+      logApiError('Password API', what, error);
+      return apiError(context.locals.locale, 'api.serverError', 503);
+    };
+
+    // Whether the account has a second factor: the flag and the factors themselves
     const serviceClient = createSupabaseServiceClient();
-    const dbClient = serviceClient || supabase;
-
-    // Check if MFA is active on the account
+    if (!serviceClient) return tryLater('Service client unavailable', null);
     const flags = await readProfileFlags(serviceClient, currentUser.id);
-
-    let isMfaActive = flags?.mfaEnabled ?? false;
-
-    // Also inspect active factors
-    let activeFactors: { id: string }[] = [];
-    if (serviceClient) {
-      const { data: factorsData } = await serviceClient.auth.admin.mfa.listFactors({
-        userId: currentUser.id,
-      });
-      activeFactors = (factorsData?.factors ?? []).filter((factor) => factor.status === 'verified');
-    } else {
-      const { data: factorsData } = await supabase.auth.mfa.listFactors();
-      activeFactors = (factorsData?.totp ?? []).filter((factor) => factor.status === 'verified');
-    }
-    if (activeFactors.length > 0) isMfaActive = true;
+    if (!flags) return tryLater('Reading the account failed', null);
+    const { data: factorsData, error: factorsError } = await serviceClient.auth.admin.mfa.listFactors({ userId: currentUser.id });
+    if (factorsError) return tryLater('Listing the factors failed', factorsError);
+    const activeFactors = factorsData.factors.filter((factor) => factor.status === 'verified');
+    const isMfaActive = flags.mfaEnabled || activeFactors.length > 0;
 
     const trimmedCode = totpCode.trim();
     if (isMfaActive && !trimmedCode) {
@@ -126,15 +123,13 @@ export const POST: APIRoute = async (context) => {
     // 1. Verify the current password on a client that persists nothing, so the
     // check never touches this session's cookies; without one there is no check.
     const verifyClient = createSupabaseAnonClient();
-    if (!verifyClient) {
-      console.error('[Password API] Anon client unavailable');
-      return apiError(context.locals.locale, 'api.serverError', 500);
-    }
+    if (!verifyClient) return tryLater('Anon client unavailable', null);
     const { error: verifyError } = await verifyClient.auth.signInWithPassword({
       email: currentUser.email,
       password: currentPassword,
     });
 
+    if (isUnclear(verifyError)) return tryLater('Checking the current password failed', verifyError);
     if (verifyError) {
       return new Response(
         JSON.stringify({
@@ -145,23 +140,15 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
+    let claim: CodeClaim | null = null;
     // 2. If MFA is enabled, verify the TOTP code or recovery code
     if (isMfaActive) {
       const isRecoveryCode = trimmedCode.includes('-') || trimmedCode.length >= 8;
 
       if (isRecoveryCode) {
-        // Claimed atomically: only an unused code turns into a used one.
-        const codeHash = await hashRecoveryCode(trimmedCode);
-        const { data: claimed, error: claimError } = await dbClient
-          .from('user_recovery_codes')
-          .update({ is_used: true, used_at: new Date().toISOString() })
-          .eq('user_id', currentUser.id)
-          .eq('code_hash', codeHash)
-          .eq('is_used', false)
-          .select('id');
-
-        if (claimError) logApiError('Password API', 'Recovery code claim', claimError);
-        if (claimError || !claimed || claimed.length === 0) {
+        claim = await claimRecoveryCode(serviceClient, currentUser.id, trimmedCode);
+        if (claim.state === 'unanswered') return tryLater('Recovery code claim', null);
+        if (claim.state === 'refused') {
           return new Response(
             JSON.stringify({
               success: false,
@@ -171,15 +158,12 @@ export const POST: APIRoute = async (context) => {
             { status: 400, headers: { 'Content-Type': 'application/json' } }
           );
         }
-        void sendSecurityMail(currentUser, 'recoveryCodeUsed', { origin: context.url.origin });
       } else {
-        const { data: factors } = await verifyClient.auth.mfa.listFactors();
-        const factor = (factors?.totp ?? []).find((entry) => entry.status === 'verified') ?? activeFactors[0];
-        const totpError = factor
-          ? (await verifyClient.auth.mfa.challengeAndVerify({ factorId: factor.id, code: trimmedCode })).error
-          : true;
+        const factor = activeFactors.find((entry) => entry.factor_type === 'totp');
+        const totpError = factor && (await verifyClient.auth.mfa.challengeAndVerify({ factorId: factor.id, code: trimmedCode })).error;
+        if (isUnclear(totpError)) return tryLater('Checking the code failed', totpError);
 
-        if (totpError) {
+        if (!factor || totpError) {
           return new Response(
             JSON.stringify({
               success: false,
@@ -200,6 +184,8 @@ export const POST: APIRoute = async (context) => {
     });
 
     if (updateError) {
+      await claim?.giveBack();
+      if (isUnclear(updateError)) return tryLater('Setting the password failed', updateError);
       console.error('[Password API] Auth password update error:', errorCode(updateError));
       return new Response(
         JSON.stringify({
@@ -210,6 +196,7 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
+    if (claim) void sendSecurityMail(currentUser, 'recoveryCodeUsed', { origin: context.url.origin });
     closeStreamsOf(currentUser.id);
 
     // 4. Update profiles table with last_password_change timestamp

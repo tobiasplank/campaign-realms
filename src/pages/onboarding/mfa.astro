@@ -51,10 +51,9 @@ const forAdmin = redirect === '/admin' || redirect.startsWith('/admin?') || redi
 <MfaRecoveryCodesModal />
 
 <script>
-  import { endMenuUse } from '../../lib/campaign/menuUseStore';
+  import { watchSignOut } from '../../lib/auth/signOutForms';
 
-  // Signing out here forgets the menu's counts like the profile menu does
-  document.querySelector('form[action="/api/auth/logout"]')?.addEventListener('submit', endMenuUse);
+  watchSignOut();
 
   // The continue link appears once the factor is verified
   window.addEventListener('realm:mfa-status-changed', (event: Event) => {

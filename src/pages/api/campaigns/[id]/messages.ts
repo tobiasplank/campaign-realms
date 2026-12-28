@@ -14,7 +14,7 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../lib/http';
 import { objectWith } from '../../../../lib/validate';
-import { loadPeople } from '../../../../lib/characters/server';
+import { loadPeople, orUnread } from '../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
 import { ROLL_STREAM_LIMIT, type MessageEnvelope } from '../../../../lib/campaign/rollStream';
 import { CHAT_STREAM_LIMIT } from '../../../../lib/campaign/chat';
@@ -47,11 +47,12 @@ export const GET: APIRoute = async (context) => {
     return contentError('loadFailed', 500, locale);
   }
   const rows = data ?? [];
-  const people = await loadPeople(supabase, rows.map((row) => row.sender_id));
+  // Without names the messages still come; the page then says "someone"
+  const people = await orUnread(loadPeople(supabase, rows.map((row) => row.sender_id)));
   const messages: MessageEnvelope[] = rows.map((row) => ({
     id: row.id,
     senderId: row.sender_id,
-    senderName: people.get(row.sender_id)?.name ?? '',
+    senderName: people?.get(row.sender_id)?.name ?? '',
     createdAt: row.created_at ?? '',
     keyVersion: row.key_version,
     iv: row.iv,

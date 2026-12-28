@@ -11,7 +11,7 @@ import RulesText from '../../base/RulesText';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import type { AiStage } from '../../../lib/campaignContent/aiMark';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
@@ -137,7 +137,7 @@ export default function FeaturesTab({ sheet, content, labels, dictionary }: Feat
       <DetailDrawer open={detail !== null} title={detail?.name ?? ''} onClose={close} closeLabel={dictionary.ui.close}>
         {detail && (
           <div className="space-y-3">
-            <AiStageTag labels={dictionary.assistant} marked={detail.ai} />
+            <AiStageTag labels={dictionary.aiMark} marked={detail.ai} />
             <RulesText text={detail.description} />
           </div>
         )}

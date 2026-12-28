@@ -1,0 +1,4 @@
+{
+  "parts": { "realtime": "patch", "dashboard": "patch", "players": "patch", "planning": "patch", "encounters": "patch", "design-system": "patch", "codex": "patch", "presentation": "patch" },
+  "summary": "Close open campaign pages for people who left the campaign or are no longer Dungeon Master"
+}

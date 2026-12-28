@@ -1,0 +1,4 @@
+{
+  "parts": { "documents": "patch", "maps": "patch", "dashboard": "patch", "shops": "patch", "quests": "patch", "inventory": "patch", "world": "patch", "players": "patch", "journal": "patch", "codex": "patch", "encounters": "patch", "assistant": "patch" },
+  "summary": "Hold back actions whose target nobody can name while names could not be loaded, and say within seconds when a page could not be read"
+}

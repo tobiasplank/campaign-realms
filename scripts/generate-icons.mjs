@@ -102,8 +102,8 @@ writeRegistry(
   'ICONS',
   names.filter((n) => !MAP_ICONS.includes(n) && !SERVER_ICONS.includes(n)),
   {
-    before: ["import type { MAP_ICONS } from './maps.generated';", '', 'export interface IconDefinition {', '  viewBox: string;', '  body: string;', '}'],
-    after: ['', '/** What islands can show; those of the maps page need src/lib/icons/maps.ts */', 'export type IconName = keyof typeof ICONS | keyof typeof MAP_ICONS;'],
+    before: ['', 'export interface IconDefinition {', '  viewBox: string;', '  body: string;', '}'],
+    after: ['', '/** What every island can show; those of the maps page come from `mapIcon` (src/lib/icons/maps.ts) */', 'export type IconName = keyof typeof ICONS;'],
   },
 );
 const TYPES = { before: ["import type { IconDefinition } from './registry.generated';"] };

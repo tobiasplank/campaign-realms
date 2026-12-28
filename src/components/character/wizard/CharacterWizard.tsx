@@ -59,7 +59,9 @@ import {
   type SectionHandle,
   type SectionValues,
   setCharacterReserve,
+  deletePortrait,
 } from '../../../lib/characters/client';
+import { replacedPictures } from '../../../lib/characters/replacedPictures';
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
 import CampaignRulesGate from '../CampaignRulesGate';
@@ -250,7 +252,8 @@ function Editor({
     setNotice(null);
     setData((previous) => ({ ...previous, ...patch }));
   };
-  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked });
+  const [pictures] = useState(() => replacedPictures((path) => void deletePortrait(path)));
+  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked, pictures });
   const { resolved, sheet, issues } = build;
 
   // A new character has nothing saved yet: a draft prefilled from a premade
@@ -317,6 +320,7 @@ function Editor({
           });
         }
       }
+      if (sections.card) pictures.stored(sections.card.portrait?.path ?? null);
       savedSnapshot.current = snapshot;
       setSaveState({ kind: JSON.stringify(latest.current) === snapshot ? 'saved' : 'pending' });
     } catch (err) {
@@ -328,7 +332,7 @@ function Editor({
       lastSaveAt.current = Date.now();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- noteCampaign reads only the campaign and the parties, which the list covers
-  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId, reserve, allowed]);
+  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId, reserve, allowed, pictures]);
 
   const runSave = useCallback(() => {
     if (saving.current) return saving.current;
@@ -346,7 +350,7 @@ function Editor({
     return () => window.clearTimeout(timer);
   }, [data, dirty, runSave]);
 
-  const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary };
+  const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures };
 
   /**
    * Before a share changes: store open edits (re-encrypting must start from
@@ -371,7 +375,7 @@ function Editor({
 
   const steps: WizardStep<CharacterDraft>[] = [
     ...(parties && parties.data.parties.length > 0
-      ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} labels={dictionary.parties} /> }]
+      ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} dictionary={dictionary} /> }]
       : []),
     build.classStep,
     build.originStep,

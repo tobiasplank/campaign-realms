@@ -50,7 +50,7 @@ export const GET: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
   return answerLoad(request.locale, async () => {
-    const records = await loadOwnCharacters(request.supabase, request.userId, { sections: CHARACTER_SECTIONS, strict: true });
+    const records = await loadOwnCharacters(request.supabase, request.userId, { sections: CHARACTER_SECTIONS });
     return json({ success: true, records });
   });
 };

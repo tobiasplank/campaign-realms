@@ -41,6 +41,8 @@ describe('fog on its way to the server', () => {
     const content = { kind: 'map', visibility: 'party', envelope: { v: 1, iv: base64(12), ct: base64(1024), sig: base64(3374), keyVersion: 2, revision: 3 }, grants: [] };
     const lift = { action: 'lift', mapId: id(1), content };
     expect(parseLiftFog(lift)).toEqual({ mapId: id(1), content });
+    expect(parseLiftFog({ ...lift, dropMoves: false })).toEqual({ mapId: id(1), content, dropMoves: false });
+    expect(parseLiftFog({ ...lift, dropMoves: 1 })).toBeNull();
     for (const wrong of [{ ...lift, action: 'drop' }, { ...lift, content: { ...content, kind: 'note' } }, { ...lift, content: { ...content, envelope: { ...content.envelope, revision: 1, keyVersion: 1 } } }, { ...lift, more: 1 }]) expect(parseLiftFog(wrong)).toBeNull();
   });
 

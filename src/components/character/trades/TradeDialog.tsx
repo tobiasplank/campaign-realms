@@ -8,6 +8,7 @@
  * assigned to or a DM role answers.
  */
 import { useContext, useEffect, useMemo, useState } from 'react';
+import { AcceptButton, NameHint } from '../../campaign/workspace/AcceptButton';
 import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
@@ -21,8 +22,10 @@ import '../../../i18n/parts/documents';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import '../../../i18n/parts/trades';
+import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import type { HeldItem, Holdings, TransferLine } from '../../../lib/campaign/inventory';
+import { mayAccept } from '../../../lib/campaign/nameState';
 import { isEmptyOffer, lineKey, withItemCount, type ItemFilter } from '../../../lib/campaign/offerPicker';
 import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 import { EMPTY_LINE } from '../../../lib/campaign/trades';
@@ -127,9 +130,12 @@ export function TradeList({
   const decide = async (distributionId: string, decision: 'applied' | 'declined' | 'withdrawn', done: string) => {
     setDeciding(`${decision}:${distributionId}`);
     try {
-      await ledger.decideTrade(distributionId, decision);
-      showToast(done);
+      if (await ledger.decideTrade(distributionId, decision)) showToast(done);
     } catch (err) {
+      if (err instanceof AlreadyDecidedError) {
+        showToast(dictionary.ui.alreadyDecided, 'info');
+        return;
+      }
       console.error('[trades] Deciding an offer failed:', err);
       showToast(t.failed, 'danger');
     } finally {
@@ -182,6 +188,7 @@ export function TradeList({
                   <p className="text-fg-secondary">{formatMessage(t.youGet, { what: lineText(trade.gets) })}</p>
                   <p className="text-fg-secondary">{formatMessage(t.youGive, { what: lineText(trade.gives) })}</p>
                   {trade.reason && <p className="text-2xs text-fg-muted">{trade.reason}</p>}
+                  {!trade.outgoing && <NameHint state={trade.partnerState} dictionary={dictionary} />}
                   <div className="flex flex-wrap items-center gap-2">
                     {trade.outgoing ? (
                       <>
@@ -192,9 +199,7 @@ export function TradeList({
                       </>
                     ) : (
                       <>
-                        <Button size="sm" variant="primary" icon="check" busy={deciding === `applied:${key}`} disabled={deciding !== null} onClick={() => void decide(key, 'applied', t.accepted)}>
-                          {t.accept}
-                        </Button>
+                        <AcceptButton state={trade.partnerState} label={t.accept} busy={deciding === `applied:${key}`} disabled={deciding !== null} onAccept={() => void decide(key, 'applied', t.accepted)} dictionary={dictionary} />
                         <Button size="sm" variant="ghost" icon="close" busy={deciding === `declined:${key}`} disabled={deciding !== null} onClick={() => void decide(key, 'declined', t.declined)}>
                           {t.decline}
                         </Button>
@@ -416,6 +421,14 @@ function NegotiationTable({
       setBusy(null);
     }
   };
+  const confirm = () =>
+    void run('confirm', async () => {
+      const status = await ledger.confirmTrade(negotiation.trade.id, !negotiation.myConfirmed);
+      if (status === 'completed') {
+        showToast(t.completed);
+        onBack();
+      }
+    });
   const theirEmpty = !negotiation.theirs || (isEmptyOffer(negotiation.theirs) && theirPapers.length === 0);
   // Both sides give something in a trade; giving alone is a gift
   const ownEmpty = !!negotiation.mine && isEmptyOffer(negotiation.mine) && myPapers.length === 0;
@@ -440,7 +453,7 @@ function NegotiationTable({
                   variant="primary"
                   icon="check"
                   busy={busy === 'revise'}
-                  disabled={busy !== null}
+                  disabled={busy !== null || !mayAccept(negotiation.partnerState)}
                   onClick={() => void run('revise', () => ledger.reviseOffer(negotiation.trade.id, editing, papers).then(() => edit(null)), t.offerChanged)}
                 >
                   {t.putOnTable}
@@ -460,7 +473,7 @@ function NegotiationTable({
                   <PaperLines papers={myPapers} dictionary={dictionary} />
                 ))}
               {ownEmpty && <p className="text-2xs text-fg-muted">{t.ownFirst}</p>}
-              <Button size="sm" variant="ghost" icon="pencil" disabled={busy !== null || !negotiation.mine} onClick={() => edit(negotiation.mine ?? EMPTY_LINE)}>
+              <Button size="sm" variant="ghost" icon="pencil" disabled={busy !== null || !negotiation.mine || !mayAccept(negotiation.partnerState)} onClick={() => edit(negotiation.mine ?? EMPTY_LINE)}>
                 {t.changeOffer}
               </Button>
             </>
@@ -476,6 +489,7 @@ function NegotiationTable({
           {theirEmpty && <p className="text-2xs text-fg-muted">{t.waitingCounter}</p>}
         </section>
       </div>
+      <NameHint state={negotiation.partnerState} dictionary={dictionary} />
       <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
         <Icon name="info" />
         {myPapers.length + theirPapers.length > 0 ? dictionary.documents.trade.confirmHint : t.confirmHint}
@@ -489,24 +503,13 @@ function NegotiationTable({
             {t.cancelTrade}
           </Button>
         </div>
-        <Button
-          variant={negotiation.myConfirmed ? 'secondary' : 'primary'}
-          size="sm"
-          icon={negotiation.myConfirmed ? 'undo' : 'check'}
-          busy={busy === 'confirm'}
-          disabled={busy !== null || editing !== null || theirEmpty || !negotiation.mine || ((paperGone || ownEmpty) && !negotiation.myConfirmed)}
-          onClick={() =>
-            void run('confirm', async () => {
-              const status = await ledger.confirmTrade(negotiation.trade.id, !negotiation.myConfirmed);
-              if (status === 'completed') {
-                showToast(t.completed);
-                onBack();
-              }
-            })
-          }
-        >
-          {negotiation.myConfirmed ? t.unconfirm : t.confirm}
-        </Button>
+        {negotiation.myConfirmed ? (
+          <Button variant="secondary" size="sm" icon="undo" busy={busy === 'confirm'} disabled={busy !== null || editing !== null || theirEmpty || !negotiation.mine} onClick={confirm}>
+            {t.unconfirm}
+          </Button>
+        ) : (
+          <AcceptButton state={negotiation.partnerState} label={t.confirm} busy={busy === 'confirm'} disabled={busy !== null || editing !== null || theirEmpty || !negotiation.mine || paperGone || ownEmpty} onAccept={confirm} dictionary={dictionary} />
+        )}
       </div>
     </div>
   );

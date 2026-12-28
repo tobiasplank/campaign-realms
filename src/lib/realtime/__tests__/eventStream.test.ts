@@ -36,6 +36,8 @@ const request = (kind: 'signals' | 'live' = 'live', signal = new AbortController
   const stop = vi.fn();
   const response = openEventStream({
     userId: USER,
+    signedInUntil: Infinity,
+    signIn: null,
     kind,
     signal,
     retryMs: 3000,
@@ -172,7 +174,7 @@ describe('event streams', () => {
   it('starts with the time to wait and ends when the reader may no longer listen', async () => {
     vi.useFakeTimers();
     try {
-      const response = openEventStream({ userId: USER, kind: 'live', signal: new AbortController().signal, retryMs: 3000, start: ({ send }) => (send('ready', {}), () => undefined), stillAllowed: async () => false });
+      const response = openEventStream({ userId: USER, signedInUntil: Infinity, signIn: null, kind: 'live', signal: new AbortController().signal, retryMs: 3000, start: ({ send }) => (send('ready', {}), () => undefined), stillAllowed: async () => false });
       await vi.advanceTimersByTimeAsync(0);
       const reader = response!.body!.getReader();
       const text = async () => new TextDecoder().decode((await reader.read()).value);

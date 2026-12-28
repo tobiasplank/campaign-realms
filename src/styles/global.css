@@ -112,12 +112,10 @@
 
     /* Backgrounds & Surfaces */
     --realm-bg-canvas: #090d10;
-    --realm-bg-canvas-end: #0c1218;
     /* Cards are (nearly) opaque in every theme: text on them must not compete with
        the page background shining through. Translucency is for overlays only. */
     --realm-bg-card: rgba(15, 23, 34, 0.96);
     --realm-bg-card-hover: rgba(22, 33, 49, 0.98);
-    --realm-bg-card-interactive: rgba(20, 30, 44, 0.97);
     --realm-bg-card-hero: linear-gradient(
       135deg,
       rgba(15, 23, 34, 0.95) 0%,
@@ -296,7 +294,6 @@
     --input-focus-border: var(--realm-border-accent-strong);
     --input-focus-ring: rgba(64, 145, 108, 0.25);
     --input-inset-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
-    --input-required-color: var(--realm-text-accent);
 
     /* Form Alerts & Feedback */
     --alert-success-bg: rgba(13, 40, 24, 0.7);
@@ -333,6 +330,13 @@
     --realm-map-name: #f7f0dc;
     --realm-map-name-active: #f2cf73;
     --realm-map-name-rim: rgb(18 16 12 / 0.85);
+    --realm-figure-ground: rgb(20 24 28 / 0.92);
+    --realm-figure-character: #37a878;
+    --realm-figure-npc: #8fb4d9;
+    --realm-figure-marker: #d8cf96;
+    --realm-figure-unknown: #a9adb3;
+    --realm-figure-foe: #e0675a;
+    --realm-figure-turn: #f2cf73;
 
     /* Coins (currency.ts tones): metal colors of the built-in coin icons.
        Gold follows the theme's gold; the others are metals and stay
@@ -476,10 +480,8 @@
     --realm-gold-shimmer: #faedcd;
 
     --realm-bg-canvas: #0b0906;
-    --realm-bg-canvas-end: #120e0a;
     --realm-bg-card: rgba(24, 18, 12, 0.96);
     --realm-bg-card-hover: rgba(34, 26, 18, 0.98);
-    --realm-bg-card-interactive: rgba(30, 22, 15, 0.97);
     --realm-bg-card-hero: linear-gradient(
       135deg,
       rgba(24, 18, 12, 0.95) 0%,
@@ -538,7 +540,6 @@
 
     --input-focus-border: rgba(197, 160, 89, 0.85);
     --input-focus-ring: rgba(197, 160, 89, 0.25);
-    --input-required-color: var(--realm-text-accent);
 
     --brand-badge-bg: linear-gradient(135deg, #c5a059 0%, #7a581e 100%);
     --brand-badge-border: rgba(226, 194, 117, 0.5);
@@ -573,10 +574,8 @@
     --realm-gold-shimmer: #eff6ff;
 
     --realm-bg-canvas: #060911;
-    --realm-bg-canvas-end: #0a0f1d;
     --realm-bg-card: rgba(13, 20, 36, 0.96);
     --realm-bg-card-hover: rgba(19, 30, 54, 0.98);
-    --realm-bg-card-interactive: rgba(16, 25, 45, 0.97);
     --realm-bg-card-hero: linear-gradient(
       135deg,
       rgba(13, 20, 36, 0.95) 0%,
@@ -635,7 +634,6 @@
 
     --input-focus-border: rgba(59, 130, 246, 0.85);
     --input-focus-ring: rgba(59, 130, 246, 0.25);
-    --input-required-color: var(--realm-text-accent);
 
     --brand-badge-bg: linear-gradient(135deg, #2563eb 0%, #0d1b40 100%);
     --brand-badge-border: rgba(96, 165, 250, 0.4);
@@ -671,10 +669,8 @@
     --realm-gold-shimmer: #f7ead0;
 
     --realm-bg-canvas: #0b0910;
-    --realm-bg-canvas-end: #120e1a;
     --realm-bg-card: rgba(22, 17, 32, 0.96);
     --realm-bg-card-hover: rgba(31, 24, 45, 0.98);
-    --realm-bg-card-interactive: rgba(27, 21, 39, 0.97);
     --realm-bg-card-hero: linear-gradient(
       135deg,
       rgba(22, 17, 32, 0.95) 0%,
@@ -733,7 +729,6 @@
 
     --input-focus-border: rgba(139, 92, 196, 0.85);
     --input-focus-ring: rgba(139, 92, 196, 0.25);
-    --input-required-color: var(--realm-text-accent);
 
     --brand-badge-bg: linear-gradient(135deg, #6d43a3 0%, #2a1840 100%);
     --brand-badge-border: rgba(167, 139, 219, 0.4);
@@ -800,10 +795,8 @@
     color-scheme: light;
 
     --realm-bg-canvas: color-mix(in oklab, var(--realm-forest-mist) 18%, #f6f2e9);
-    --realm-bg-canvas-end: color-mix(in oklab, var(--realm-forest-mist) 26%, #ede7da);
     --realm-bg-card: color-mix(in srgb, color-mix(in oklab, var(--realm-forest-mist) 10%, #fffdf8) 98%, transparent);
     --realm-bg-card-hover: color-mix(in oklab, var(--realm-forest-mist) 32%, #fffdf8);
-    --realm-bg-card-interactive: color-mix(in oklab, var(--realm-forest-mist) 16%, #fffdf8);
     --realm-bg-card-hero: linear-gradient(135deg, #fffdf8 0%, color-mix(in oklab, var(--realm-forest-mist) 20%, #fffdf8) 60%, color-mix(in oklab, var(--realm-gold-light) 30%, #fffdf8) 100%);
     --realm-bg-sunken: color-mix(in oklab, var(--realm-forest-deep) 6%, #efeadf);
 
@@ -1090,10 +1083,12 @@
 }
 
 .realm-action-menu {
-  position: absolute;
-  top: calc(100% + 0.375rem);
+  /* A popover (the browser lets it scroll), placed by ActionMenu.tsx */
+  position: fixed;
   z-index: 50;
+  margin: 0;
   min-width: 15rem;
+  max-width: calc(100vw - 1rem);
   padding: 0.375rem;
   border-radius: 0.75rem;
   background-color: var(--realm-dropdown-bg);
@@ -1193,15 +1188,6 @@
     right: 1rem;
     width: auto;
     margin-top: 0;
-  }
-
-  /* Same for the assistant's menu left of the bell */
-  .realm-navbar .realm-action-menu {
-    position: fixed;
-    top: calc(3.75rem + var(--realm-top-inset));
-    left: 1rem;
-    right: 1rem;
-    width: auto;
   }
 }
 
@@ -3321,8 +3307,6 @@ textarea.realm-input {
   --realm-texture-medal: var(--realm-texture);
   /* Inner shadow of islands and the page edge */
   --realm-surface-vignette: rgba(0, 0, 0, 0.35);
-  /* Light from above on islands */
-  --realm-surface-light: color-mix(in srgb, var(--realm-text-gold) 9%, transparent);
   /* Divider mark of the `schlicht` set and the fallback: a diamond */
   --realm-rule-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7 1 13 7 7 13 1 7Z'/%3E%3C/svg%3E");
   --realm-rule-mark-accent: var(--realm-rule-mark-empty);

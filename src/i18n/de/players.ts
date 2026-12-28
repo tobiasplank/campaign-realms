@@ -298,7 +298,6 @@ export const texts: typeof english = {
     },
     loading: "Charakter wird geöffnet ...",
     loadFailed: "Der Bogen konnte nicht geladen werden. Bitte versuche es erneut.",
-    sheetLocked: "Du kannst diesen Charakterbogen nicht öffnen.",
     proposalLocked: "Der gespeicherte Vorschlag wurde mit einem älteren DM-Schlüssel verschlüsselt. Schließe ihn in der Spielerverwaltung und beginne neu.",
     noProblems: "Der Bogen passt zu dieser Kampagne. Du musst nichts tun.",
     decide: "Was soll passieren?",

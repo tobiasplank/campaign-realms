@@ -23,3 +23,10 @@ export async function refuseOthers(request: ContentRequest): Promise<Response | 
   if (role instanceof Response) return role;
   return isCampaignDm(toCampaignRole(role)) ? null : contentError('forbidden', 403, request.locale);
 }
+
+/** The answer when this is no map of the campaign, or null */
+export async function refuseOtherMaps({ supabase, locale, campaignId }: ContentRequest, mapId: string): Promise<Response | null> {
+  const { data, error } = await supabase.from('campaign_content').select('id').eq('campaign_id', campaignId).eq('id', mapId).eq('kind', 'map').maybeSingle();
+  if (error) return contentError('loadFailed', 500, locale);
+  return data ? null : contentError('notFound', 404, locale);
+}

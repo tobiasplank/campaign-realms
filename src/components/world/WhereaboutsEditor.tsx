@@ -15,14 +15,17 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import UserAvatar from '../base/UserAvatar';
+import { NameHint } from '../campaign/workspace/AcceptButton';
 import WorldPicker from './WorldPicker';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/logs';
 import '../../i18n/parts/world';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { loadParties } from '../../lib/campaign/parties';
+import { mayAccept, nameStateOf, type NameState } from '../../lib/campaign/nameState';
 import { characterNames } from '../../lib/campaign/characterCards';
 import { fetchCampaignPlayers } from '../../lib/characters/client';
 import { reconcilePlaces } from '../../lib/quests/places';
@@ -53,6 +56,8 @@ interface Loaded {
   recipients: WikiRecipients;
   parties: { id: string; name: string }[];
   names: ReadonlyMap<string, string>;
+  /** What is known about characters whose names can't be read, for whom a place is set */
+  unnamed: ReadonlyMap<string, NameState>;
 }
 
 export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
@@ -73,12 +78,13 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
         loadParties(campaignId, keys, identity, (text) => localize(text, lang, ['en'])),
         fetchCampaignPlayers(campaignId),
       ]);
-      const names = await characterNames(campaignId, players.records, identity).catch(() => new Map<string, string>());
+      const names = await characterNames(campaignId, players.records, identity).catch(() => null);
       setLoaded({
         stored,
         recipients,
         parties: parties.map((party) => ({ id: party.id, name: localize(party.name, lang, ['en']) })).sort((a, b) => compareLabels(a.name, b.name, lang)),
-        names,
+        names: names ?? new Map(),
+        unnamed: new Map(players.records.filter((record) => !names?.has(record.id)).map((record) => [record.id, nameStateOf(record.id, names, players.records)])),
       });
       setFailed(false);
     } catch (err) {
@@ -122,14 +128,19 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
     </div>
   );
 
+  const nameState = (id: string): NameState => loaded.unnamed.get(id) ?? 'named';
+
   const save = async () => {
     if (!draft) return;
     setBusy(true);
     try {
-      await saveWhereabouts(campaignId, draft, loaded.stored, keys, identity);
-      await reconcilePlaces(campaignId, keys, identity, lang);
-      showToast(t.saved);
+      const stored = await saveWhereabouts(campaignId, draft, loaded.stored, keys, identity);
+      // Shown at once: the load below may fail
+      setLoaded((now) => now && { ...now, stored });
       setDraft(null);
+      // The page's own runs make up for it (AudienceAutomat.tsx)
+      await reconcilePlaces(campaignId, keys, identity, lang).catch((err: unknown) => console.error('[world] Moving boards, shops and quests along failed:', err));
+      showToast(t.saved);
       await load();
     } catch (err) {
       console.error('[world] Saving the whereabouts failed:', err);
@@ -176,12 +187,13 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
                       size="sm"
                       icon={apart ? 'undo' : 'map-pin'}
                       onClick={() => change((current) => withCharacterPlace(current, id, apart ? null : (current.parties[party.id] ?? null)))}
-                      disabled={!apart && !whereabouts.parties[party.id]}
+                      disabled={!mayAccept(nameState(id)) || (!apart && !whereabouts.parties[party.id])}
                     >
                       {apart ? t.rejoin : t.splitOff}
                     </Button>
                   </div>
-                  {apart && picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
+                  <NameHint state={nameState(id)} dictionary={dictionary} />
+                  {apart && mayAccept(nameState(id)) && picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
                 </div>
               );
             })}
@@ -197,7 +209,8 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
               <span className="block text-2xs text-fg-muted">{t.noParty}</span>
             </span>
           </div>
-          {picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
+          <NameHint state={nameState(id)} dictionary={dictionary} />
+          {mayAccept(nameState(id)) && picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
         </div>
       ))}
       {!props.compact && <p className="rounded-lg bg-surface-sunken p-3 text-xs text-fg-secondary">{t.note}</p>}

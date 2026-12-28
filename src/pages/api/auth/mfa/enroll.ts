@@ -7,8 +7,7 @@ import { createSupabaseServerClient, createSupabaseServiceClient } from '../../.
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { json } from '../../../../lib/http';
-import { translate } from '../../../../i18n';
-import { errorCode } from '../../../../lib/api/errors';
+import { apiError, errorCode, logApiError } from '../../../../lib/api/errors';
 
 export const POST: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
@@ -28,11 +27,20 @@ export const POST: APIRoute = async (context) => {
     );
   }
 
-  // Replacing a verified factor needs an aal2 session; the password alone never does (WP-02)
-  const assurance = await readSessionAssurance(supabase);
-  if (hasMfaFactor(assurance) && assurance.current !== 'aal2') {
-    const locale = context.locals.locale ?? 'en';
-    return json({ success: false, code: 'mfaRequired', error: translate(locale, 'auth.guard.mfaRequired') }, 401);
+  // Replacing a verified factor needs an aal2 session; the password alone never does (WP-02).
+  // Asked twice, because the old factors are deleted below: the confirmed account and the full list.
+  const serviceClient = createSupabaseServiceClient();
+  const assurance = await readSessionAssurance(supabase, currentUser);
+  if (!serviceClient || !assurance) return apiError(context.locals.locale, 'api.serverError', 503);
+  const { data: factorList, error: listError } = await serviceClient.auth.admin.mfa.listFactors({ userId: currentUser.id });
+  if (listError) {
+    logApiError('MFA Enroll API', 'Listing the factors failed', listError);
+    return apiError(context.locals.locale, 'api.serverError', 503);
+  }
+  const { factors } = factorList;
+  const replaces = factors.some((factor) => factor.status === 'verified');
+  if ((replaces || hasMfaFactor(assurance)) && assurance.current !== 'aal2') {
+    return json({ success: false, code: 'mfaRequired', error: context.locals.t('auth.guard.mfaRequired') }, 401);
   }
 
   try {
@@ -42,34 +50,20 @@ export const POST: APIRoute = async (context) => {
       currentUser.email ||
       'CampaignRealms Adventurer';
 
-    const serviceClient = createSupabaseServiceClient();
-
-    // 1. Clean up any stale/unverified or existing factors before starting a fresh enrollment
-    if (serviceClient) {
-      try {
-        const { data: adminFactors } = await serviceClient.auth.admin.mfa.listFactors({
-          userId: currentUser.id,
-        });
-        const factors = adminFactors?.factors || [];
-        for (const factor of factors) {
-          await serviceClient.auth.admin.mfa.deleteFactor({
-            id: factor.id,
-            userId: currentUser.id,
-          }).catch(() => {});
-        }
-        if (factors.some((factor) => factor.status === 'verified')) void sendSecurityMail(currentUser, 'mfaReplaced', { origin: context.url.origin });
-      } catch (adminErr) {
-        console.warn('[MFA Enroll API] Admin factor cleanup warning:', errorCode(adminErr));
-      }
-    } else {
-      const { data: factorsData } = await supabase.auth.mfa.listFactors();
-      const existingFactors = factorsData?.all || factorsData?.totp || [];
-      for (const factor of existingFactors) {
-        if (factor.status === 'unverified' || factor.friendly_name === friendlyName) {
-          await supabase.auth.mfa.unenroll({ factorId: factor.id }).catch(() => {});
-        }
-      }
+    // 1. Remove what is there before a fresh enrollment
+    let failed = false;
+    for (const factor of factors) {
+      const { error } = await serviceClient.auth.admin.mfa.deleteFactor({ id: factor.id, userId: currentUser.id });
+      if (!error) continue;
+      failed = true;
+      logApiError('MFA Enroll API', 'Removing an old factor failed', error);
     }
+    // Only the answer may be missing, so the list decides; while the old app counts, there is no new one
+    if (replaces && failed) {
+      const { data: left, error } = await serviceClient.auth.admin.mfa.listFactors({ userId: currentUser.id });
+      if (error || left.factors.some((factor) => factor.status === 'verified')) return apiError(context.locals.locale, 'api.serverError', 503);
+    }
+    if (replaces) void sendSecurityMail(currentUser, 'mfaReplaced', { origin: context.url.origin });
 
     // 2. Enroll a new TOTP factor
     const { data: enrollData, error: enrollError } = await supabase.auth.mfa.enroll({

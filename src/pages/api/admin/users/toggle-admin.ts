@@ -51,13 +51,19 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     // Edge Case: Last remaining admin demotion protection
     if (!newIsAdmin && targetProfile.is_admin) {
-      const { data: adminProfiles } = await db
+      const { data: adminProfiles, error: adminsErr } = await db
         .from('profiles')
         .select('id')
         .eq('is_admin', true)
         .eq('is_banned', false);
 
-      if (adminProfiles && adminProfiles.length <= 1) {
+      if (adminsErr) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'updateFailed', message: locals.t('api.admin.saveFailed') }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (adminProfiles.length <= 1) {
         return new Response(
           JSON.stringify({ success: false, error: 'cannotDemoteLastAdmin', message: locals.t('api.admin.cannotDemoteLastAdmin') }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }

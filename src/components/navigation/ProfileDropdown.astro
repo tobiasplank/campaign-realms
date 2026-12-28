@@ -115,30 +115,17 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
 
   <div class="h-px realm-dropdown-divider my-1 mx-1"></div>
 
-  <form action="/api/auth/logout" method="POST" class="w-full m-0" data-logout-form>
+  <form action="/api/auth/logout" method="POST" class="w-full m-0">
     <MenuItem type="submit" icon="log-out" tone="danger">{t('dashboard.logoutButton')}</MenuItem>
   </form>
 </Dropdown>
 
 <script>
-  import { endMenuUse, followMenuUse } from '../../lib/campaign/menuUseStore';
-  import { clearIdentitySession } from '../../lib/crypto/identitySession';
+  import { followMenuUse } from '../../lib/campaign/menuUseStore';
+  import { watchSignOut } from '../../lib/auth/signOutForms';
   import { WHATS_NEW_OPEN_EVENT, WHATS_NEW_SEEN_EVENT } from '../../lib/releases/wire';
 
   followMenuUse();
-
-  // Logout forgets the unlocked identity of this tab and the menu's counts before leaving.
-  function setupLogoutCleanup() {
-    document.querySelectorAll<HTMLFormElement>('[data-logout-form]').forEach((form) => {
-      form.addEventListener('submit', (event) => {
-        if (form.dataset.cleared) return;
-        event.preventDefault();
-        form.dataset.cleared = 'true';
-        endMenuUse();
-        clearIdentitySession().finally(() => form.submit());
-      });
-    });
-  }
 
   function setupProfileSettingsTrigger() {
     const triggers = document.querySelectorAll('[data-open-settings]');
@@ -177,12 +164,12 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       setupProfileSettingsTrigger();
-      setupLogoutCleanup();
+      watchSignOut();
       setupReportTriggers();
     });
   } else {
     setupProfileSettingsTrigger();
-    setupLogoutCleanup();
+    watchSignOut();
     setupReportTriggers();
   }
 </script>

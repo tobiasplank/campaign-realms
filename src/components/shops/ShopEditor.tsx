@@ -16,6 +16,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import ComboboxField from '../base/ComboboxField';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import AudiencePicker from '../codex/AudiencePicker';
 import WorldPicker from '../world/WorldPicker';
 import type { ShopContext } from './ShopsApp';
@@ -176,10 +177,10 @@ export default function ShopEditor(props: ShopEditorProps) {
     <ComboboxField single label={label} searchLabel={label} placeholder={f.pickItem} options={itemOptions} value={ref ? [ref] : []} onChange={(refs) => onPick(refs[0] ?? '')} clearLabel={dictionary.ui.clearSearch} noMatches={dictionary.ui.noMatches} />
   );
   const stageOptions = useMemo(() => [{ value: '', label: f.noCondition }, ...context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))], [context.stages, dictionary, f.noCondition]);
-  const valueOptions = (kind: TargetKind) => {
+  const valueOptions = (kind: TargetKind, value: string) => {
     if (kind === 'category') return SHOP_CATEGORIES.map((category) => ({ value: category, label: t.categories[category] }));
     const list = kind === 'party' ? context.parties : context.characters;
-    return [{ value: '', label: f.pickWho }, ...list.map((entry) => ({ value: entry.id, label: entry.name }))];
+    return [{ value: '', label: f.pickWho }, ...list.map((entry) => ({ value: entry.id, label: entry.name })), ...(value && !list.some((entry) => entry.id === value) ? [{ value, label: t.unknown }] : [])];
   };
 
   const submit = (event: SubmitEvent) => {
@@ -345,7 +346,7 @@ export default function ShopEditor(props: ShopEditorProps) {
                   onChange={(kind: TargetKind) => update({ kind, value: kind === 'category' ? SHOP_CATEGORIES[0] : '' })}
                   options={(['category', 'item', 'party', 'character'] as const).map((kind) => ({ value: kind, label: f.targets[kind] }))}
                 />
-                {row.kind === 'item' ? itemPick(f.targetValue, row.value, (value) => update({ value })) : <SelectField label={f.targetValue} value={row.value} onChange={(value) => update({ value })} options={valueOptions(row.kind)} />}
+                {row.kind === 'item' ? itemPick(f.targetValue, row.value, (value) => update({ value })) : <SelectField label={f.targetValue} value={row.value} onChange={(value) => update({ value })} options={valueOptions(row.kind, row.value)} hint={(row.kind === 'character' && playersUnread()) || undefined} />}
                 <NumberField label={f.percent} value={row.percent} onChange={(percent) => update({ percent })} min={SHOP_LIMITS.adjustment.min} max={SHOP_LIMITS.adjustment.max} />
                 <TextField label={f.note} value={row.note} onChange={(note) => update({ note })} maxLength={SHOP_LIMITS.note} />
                 <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setAdjustments((list) => list.filter((entry) => entry.id !== row.id))} />

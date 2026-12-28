@@ -5,7 +5,7 @@
  * it has one.
  */
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/characters';
 import { playLimits } from '../../../lib/play/state';
 import { slotLevels, statsFor, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
@@ -36,7 +36,7 @@ export default function SpellDetailBody({ spell, entry, sheet, stats, content, l
   const image = entryImage(spell);
   return (
     <div className="space-y-5">
-      <AiStageTag labels={dictionary.assistant} marked={spell.ai} />
+      <AiStageTag labels={dictionary.aiMark} marked={spell.ai} />
       <div className="flex items-center gap-4">
         <SrdAvatar kind="spell" image={image} size="lg" shape="square" fallback={SCHOOL_ICONS[spell.data.school]} />
         <div className="min-w-0">

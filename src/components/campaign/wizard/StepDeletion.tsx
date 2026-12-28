@@ -3,6 +3,7 @@
  * (owner only).
  */
 import { apiFetch } from '../../../lib/api/request';
+import { givingUpAccess } from '../../../lib/realtime/access';
 import { useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -46,13 +47,15 @@ export default function StepDeletion({ campaignId, campaignTitle, t, onDeleted }
     setError(null);
 
     try {
-      const response = await apiFetch(`/api/campaigns/${campaignId}/settings`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirmTitle: typedTitle.trim() }),
+      await givingUpAccess(async () => {
+        const response = await apiFetch(`/api/campaigns/${campaignId}/settings`, {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirmTitle: typedTitle.trim() }),
+        });
+        const answer = await readAnswer(response);
+        if (!response.ok || !answer.flag('success')) throw new ServerMessageError(serverMessageOf(answer.body, text.error));
       });
-      const answer = await readAnswer(response);
-      if (!response.ok || !answer.flag('success')) throw new ServerMessageError(serverMessageOf(answer.body, text.error));
 
       setDeleted(true);
       onDeleted();

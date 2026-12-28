@@ -78,7 +78,7 @@ interface PlayerManagementProps {
   records: CampaignCharacterRecord[];
 }
 
-type Status = 'draft' | 'pending' | 'changed' | 'approved';
+type Status = 'unread' | 'draft' | 'pending' | 'changed' | 'approved';
 
 interface CharacterRow {
   record: CampaignCharacterRecord;

@@ -14,11 +14,15 @@ export interface TextSource {
   /** Null when the field is gone */
   read(): string | null;
   label: string;
+  /** Whether others wrote in the field too */
+  shared?: () => boolean;
 }
 
 interface Typed {
   source: TextSource;
   text: string;
+  /** The field was empty before and nobody else wrote in it: nothing in it came from the page */
+  own: boolean;
 }
 
 export class UnsavedText {
@@ -26,8 +30,8 @@ export class UnsavedText {
   private keeping = false;
 
   /** A field changed through typing; the newest one goes last */
-  typed(key: object, source: TextSource): void {
-    this.fields.set(key, { source, text: source.read() ?? '' });
+  typed(key: object, source: TextSource, own = false): void {
+    this.fields.set(key, { source, text: source.read() ?? '', own: this.fields.get(key)?.own ?? own });
   }
 
   /** Another field took the place of `before` with its text, as an editor does for the plain field it was loaded behind; without typed text nothing happens */
@@ -35,7 +39,7 @@ export class UnsavedText {
     const field = this.fields.get(before);
     if (!field) return;
     this.fields.delete(before);
-    this.fields.set(now, { source, text: source.read() ?? field.text });
+    this.fields.set(now, { source, text: source.read() ?? field.text, own: field.own });
   }
 
   /** From now on the text of fields that leave the page stays */
@@ -44,11 +48,12 @@ export class UnsavedText {
     this.keeping = true;
   }
 
-  /** Every text, with the name of its field in front when there are several; empty when nothing was typed */
-  collect(): string {
+  /** Every text, with the name of its field in front when there are several; empty when nothing was typed. `ownOnly`: without fields that already held text, and without names, which may come from the page as well */
+  collect(ownOnly = false): string {
     this.refresh();
-    const texts = [...this.fields.values()].map(({ source, text }) => ({ label: source.label.trim(), text: text.trim() })).filter(({ text }) => text);
-    return texts.map(({ label, text }) => (texts.length > 1 && label ? `${label}:\n${text}` : text)).join('\n\n');
+    for (const field of this.fields.values()) if (field.source.shared?.()) field.own = false;
+    const texts = [...this.fields.values()].filter(({ own }) => own || !ownOnly).map(({ source, text }) => ({ label: source.label.trim(), text: text.trim() })).filter(({ text }) => text);
+    return texts.map(({ label, text }) => (texts.length > 1 && label && !ownOnly ? `${label}:\n${text}` : text)).join('\n\n');
   }
 
   private refresh(): void {
@@ -83,7 +88,16 @@ function labelOf(field: HTMLElement): string {
   return text.replace(/\s*\*\s*$/, '').trim();
 }
 
+const sharedFields = new WeakMap<Element, () => boolean>();
+/** Text inside `area` is written together with others; `othersWrote` tells whether they did */
+export const sharedField = (area: Element, othersWrote: () => boolean): void => void sharedFields.set(area, othersWrote);
+function sharedOf(field: Element): (() => boolean) | undefined {
+  for (let area: Element | null = field; area; area = area.parentElement) if (sharedFields.has(area)) return sharedFields.get(area);
+  return undefined;
+}
+
 const sourceOf = (field: HTMLElement): TextSource => ({
+  shared: sharedOf(field),
   read: () => {
     if (!field.isConnected) return null;
     return field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ? field.value : field.innerText;
@@ -93,6 +107,9 @@ const sourceOf = (field: HTMLElement): TextSource => ({
 
 /** What the page watches (OutdatedBar.astro, on every page) */
 let watched: UnsavedText | null = null;
+
+/** What the member wrote on this page and has not saved, without fields that held text of the campaign before or hold text of others; empty when there is nothing */
+export const ownTypedText = (): string => watched?.collect(true) ?? '';
 
 /** Text typed into `before` stands in `now` from here on and is still unsaved (MentionField.tsx) */
 export const fieldReplaced = (before: HTMLElement, now: HTMLElement): void => watched?.replaced(before, now, sourceOf(now));
@@ -110,12 +127,22 @@ export function reloadPage(): void {
 export function watchUnsavedText(onType: () => void): UnsavedText {
   const unsaved = new UnsavedText();
   watched = unsaved;
+  /** Fields that were empty before the first change */
+  const empty = new WeakSet<HTMLElement>();
+  document.addEventListener(
+    'beforeinput',
+    (event) => {
+      const field = textField(event.target);
+      if (field && sourceOf(field).read()?.trim() === '') empty.add(field);
+    },
+    { capture: true },
+  );
   document.addEventListener(
     'input',
     (event) => {
       const field = textField(event.target);
       if (!field) return;
-      unsaved.typed(field, sourceOf(field));
+      unsaved.typed(field, sourceOf(field), empty.has(field));
       onType();
     },
     { capture: true },

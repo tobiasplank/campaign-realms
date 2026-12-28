@@ -44,6 +44,8 @@ interface MapViewProps {
   places: readonly ShownPlace[];
   /** Mark whose place is open */
   openPlace: string | null;
+  /** Point of something else whose window is open, such as a figure */
+  openPoint?: Point | null;
   onPlace: (id: string) => void;
   /** A click beside the places */
   onEmpty?: () => void;
@@ -72,13 +74,15 @@ const WINDOW_WIDTH = 390;
 const TOP_ROOM = 80;
 /** Between a name and the window below */
 const NAME_GAP = 10;
+/** Room for the name below a figure */
+const FIGURE_NAME = 32;
 /** From a place to its name, as in maps.late.css */
 const NAME_TOP = 14;
 
 /** Position on the map; the layer's scale turns it into pixels of the screen */
 const placed = ({ x, y }: Point): CSSProperties => ({ transform: `translate(calc(${x}px * var(--scale)), calc(${y}px * var(--scale)))` });
 
-export default function MapView({ lang, title, scene, fog, north, places, openPlace, onPlace, onEmpty, window: placeWindow, onPoint, keysText, grid = null, over = null, onMap, onZoom, onMeasure, children }: MapViewProps) {
+export default function MapView({ lang, title, scene, fog, north, places, openPlace, openPoint = null, onPlace, onEmpty, window: placeWindow, onPoint, keysText, grid = null, over = null, onMap, onZoom, onMeasure, children }: MapViewProps) {
   const t = getTranslations(lang).maps.view;
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
@@ -90,10 +94,12 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
   const ink = inkScale(scene.size);
   /** How far the open place's name reaches, on screen; a quarter of the screen at most, so its window stays near the place */
   const openName = useCallback(() => {
-    const name = layer.current?.querySelector<HTMLElement>('[aria-expanded="true"] .realm-map-name');
     const [width, height] = [root.current?.clientWidth ?? 0, root.current?.clientHeight ?? 0];
+    const figure = layer.current?.querySelector<HTMLElement>('.realm-figure[aria-expanded="true"]');
+    const name = layer.current?.querySelector<HTMLElement>('.realm-map-place[aria-expanded="true"] .realm-map-name');
     const size = scale.current * ink;
-    const reach = { half: Math.min(width / 4, ((name?.offsetWidth ?? 0) / 2) * size), height: Math.min(height / 4, ((name?.offsetHeight ?? 0) + NAME_TOP) * size) };
+    // A figure's name stands below it in its own size
+    const reach = figure ? { half: Math.min(width / 4, Math.max(figure.offsetWidth, figure.querySelector<HTMLElement>('.realm-figure__name')?.offsetWidth ?? 0) / 2), height: Math.min(height / 4, figure.offsetHeight / 2 + FIGURE_NAME) } : { half: Math.min(width / 4, ((name?.offsetWidth ?? 0) / 2) * size), height: Math.min(height / 4, ((name?.offsetHeight ?? 0) + NAME_TOP) * size) };
     // The window beside an open place starts behind its name
     const beside = layer.current?.querySelector<HTMLElement>('.realm-map__beside');
     if (beside) beside.dataset.half = String(reach.half);
@@ -115,7 +121,7 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
 
   const slow = useDelayedFlag(loading);
 
-  const open = places.find((place) => place.id === openPlace);
+  const open: Point | undefined = openPoint ?? places.find((place) => place.id === openPlace);
   const view = useRef(controls);
   view.current = controls;
   const [openX, openY] = [open?.x, open?.y];
@@ -187,7 +193,7 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
               data-mark={place.id}
               aria-expanded={openPlace === place.id}
               onClick={() => onPlace(place.id)}
-              onFocus={(event) => event.currentTarget.matches(':focus-visible') && openPlace === null && controls.show(place)}
+              onFocus={(event) => event.currentTarget.matches(':focus-visible') && !open && controls.show(place)}
             >
               <span className="realm-map-name">
                 {place.hidden && (

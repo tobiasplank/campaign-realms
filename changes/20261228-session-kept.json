@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "Say within seconds that a sign-in can't be renewed just now, also on the catalog, assistant and invite pages, and always sign out this browser"
+}

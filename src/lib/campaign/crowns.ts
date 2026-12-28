@@ -8,6 +8,7 @@
  */
 import { fetchWire } from '../api/client';
 import { int, looseObject, nullable, obj, oneOf, str, type Parser } from '../api/wire';
+import { givingUpAccess } from '../realtime/access';
 import { ServerMessageError } from '../ui/serverMessage';
 import type { AssignableRole } from './memberRoles';
 import type { TransferPreviousRole } from './roles';
@@ -91,9 +92,11 @@ export const setDeputy = (campaignId: string, userId: string | null) => send(`/a
 
 /** Passes the gold crown on */
 export const passCrown = (campaignId: string, newOwnerId: string, previousRole: TransferPreviousRole, becomeDeputy: boolean) =>
-  send(`/api/campaigns/${campaignId}/owner`, 'POST', { newOwnerId, previousRole, becomeDeputy }, done);
+  givingUpAccess(() => send(`/api/campaigns/${campaignId}/owner`, 'POST', { newOwnerId, previousRole, becomeDeputy }, done));
 
 export const changeMemberRole = (campaignId: string, userId: string, role: AssignableRole) => send(`/api/campaigns/${campaignId}/members`, 'PATCH', { userId, role }, done);
 
-/** Removes a member; with the own id: leaves the campaign */
 export const removeMember = (campaignId: string, userId: string) => send(`/api/campaigns/${campaignId}/members`, 'DELETE', { userId }, done);
+
+/** The reader leaves the campaign; the page goes on to the dashboard */
+export const leaveCampaign = (campaignId: string, ownId: string) => givingUpAccess(() => removeMember(campaignId, ownId));

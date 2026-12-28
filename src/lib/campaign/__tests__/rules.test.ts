@@ -74,8 +74,8 @@ describe('campaign character rules', () => {
     expect(toRulesOptions(DEFAULT_CHARACTER_RULES).multiclass).toBe(false);
   });
   it('counts characters as joined after an approval, and those of DM roles always', () => {
-    const kinds = [null, 'pending', 'approved', 'changed'] as const;
-    expect(kinds.map((kind) => hasJoined(false, kind))).toEqual([false, false, true, true]);
+    const kinds = [null, 'pending', 'approved', 'changed', 'unread'] as const;
+    expect(kinds.map((kind) => hasJoined(false, kind))).toEqual([false, false, true, true, true]);
     expect(hasJoined(true, 'pending')).toBe(true);
     expect(hasJoined(true, null)).toBe(true);
   });

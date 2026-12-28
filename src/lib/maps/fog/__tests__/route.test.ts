@@ -103,7 +103,6 @@ describe('route of the fog', () => {
   it('answers a conflict as one, and what trying again does not change otherwise', async () => {
     const cases = [
       [{ code: '40001', details: 'revision_conflict' }, 409],
-      [{ code: '40P01', details: 'Process 1 waits' }, 409],
       [{ code: '23514', details: 'map_visible' }, 400],
       [{ code: '23514', details: 'map_group_gone' }, 400],
       [{ code: 'PT429', message: 'rate_limited', details: 'map_fog' }, 429],
@@ -114,6 +113,18 @@ describe('route of the fog', () => {
       expect(answer.status).toBe(status);
       expect(JSON.stringify(answer.body)).not.toMatch(/map_|Process/);
     }
+  });
+
+  it('tries once more after a deadlock, and only then calls it a conflict', async () => {
+    const deadlock = { error: { code: '40P01', details: 'Process 1 waits' } };
+    database.rpc.mockResolvedValueOnce(deadlock);
+    expect((await ask(PUT, { body: { mapId: MAP, groups: [FOG] } })).status).toBe(200);
+    expect(database.rpc).toHaveBeenCalledTimes(2);
+    database.rpc.mockResolvedValueOnce(deadlock).mockResolvedValueOnce(deadlock);
+    const answer = await ask(PUT, { body: { mapId: MAP, groups: [FOG] } });
+    expect(answer.status).toBe(409);
+    expect(JSON.stringify(answer.body)).not.toContain('Process');
+    expect(database.rpc).toHaveBeenCalledTimes(4);
   });
 
   it('lifts the fog with the new version of the map', async () => {

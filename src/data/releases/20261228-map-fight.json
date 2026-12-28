@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "maps",
+  "title": {
+    "en": "Fights on the map",
+    "de": "Kämpfe auf der Karte"
+  },
+  "points": [
+    {
+      "en": "As a DM you put a running fight on a map with “Put on a map”: choose the map, then click where the opponents should stand.",
+      "de": "Mit „Auf eine Karte stellen“ bringst du als DM einen laufenden Kampf auf eine Karte. Du klickst nur an, wo die Gegner stehen sollen."
+    },
+    {
+      "en": "A bar on the map shows whose turn it is and who comes next. With “End turn” you end the turn right there.",
+      "de": "Eine Leiste auf der Karte zeigt, wer am Zug ist und wer danach kommt. Mit „Zug beenden“ beendest du den Zug gleich dort."
+    },
+    {
+      "en": "The ring around a figure shows how badly it is hurt. Of opponents, players learn only as much as in the fight itself.",
+      "de": "Der Ring um eine Figur zeigt, wie schwer sie verletzt ist. Von Gegnern erfahren Spieler dabei nur so viel wie im Kampf selbst."
+    },
+    {
+      "en": "After the fight, “Take all opponents off the map” tidies up the map. NPCs who stood there before the fight stay.",
+      "de": "Nach dem Kampf räumst du die Karte mit „Alle Gegner von der Karte nehmen“ auf. NPCs, die schon vor dem Kampf dort standen, bleiben stehen."
+    }
+  ],
+  "details": {
+    "en": "You find “Put on a map” at the top of the running fight. Whoever already stands on the map stays where they are, and NPCs who take part in the fight are linked to it by themselves. If you like, you place the opponents hidden and show them later. Click a figure to see its hit points and conditions as far as you may know them. As a DM you can also hide it there or take it off the map on its own, and undo that right afterwards. Opponents the players don't know yet are called “Unknown” for them on the map too. “To the fight” in the bar leads back to the fight.",
+    "de": "„Auf eine Karte stellen“ findest du oben im laufenden Kampf. Wer schon auf der Karte steht, bleibt, wo er ist, und NPCs, die mitkämpfen, werden von selbst mit dem Kampf verbunden. Wenn du möchtest, stellst du die Gegner verborgen auf und zeigst sie später. Klickst du auf eine Figur, siehst du ihre Trefferpunkte und Zustände, soweit du sie kennen darfst. Als DM kannst du sie dort auch verbergen oder einzeln von der Karte nehmen und das gleich danach rückgängig machen. Gegner, die die Spieler noch nicht kennen, heißen für sie auch auf der Karte „Unbekannt“. Mit „Zum Kampf“ in der Leiste kommst du zurück zum Kampf."
+  },
+  "image": {
+    "en": "/releases/20261228-map-fight/fight-en.webp",
+    "de": "/releases/20261228-map-fight/fight-de.webp"
+  },
+  "alt": {
+    "en": "A map of a small keep with figures of characters and bandits; a bar at the top shows whose turn it is, with the button “End turn”",
+    "de": "Eine Karte einer kleinen Feste mit Figuren von Charakteren und Räubern; oben zeigt eine Leiste, wer am Zug ist, daneben der Knopf „Zug beenden“"
+  }
+}

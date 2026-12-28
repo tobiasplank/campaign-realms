@@ -21,8 +21,8 @@ export interface PassTarget {
   /** `c:<character>` or `w:<world entry>` */
   key: string;
   name: string;
-  /** No key of whoever would get it can be used right now */
-  blocked: boolean;
+  /** Why it can't be given to them right now: nobody can say who it is, or no key of theirs can be used */
+  blocked: string | null;
 }
 
 interface PassDialogProps {
@@ -86,13 +86,13 @@ export default function PassDialog({ name, carrier, sealed, characters, npcs, di
               {group.entries.map((entry) => {
                 const on = target?.key === entry.key;
                 return (
-                  <button key={entry.key} type="button" aria-pressed={on} disabled={entry.blocked} onClick={() => setChosen(on ? null : entry.key)} className="realm-docs-receiver flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface p-3 text-left">
+                  <button key={entry.key} type="button" aria-pressed={on} disabled={entry.blocked !== null} onClick={() => setChosen(on ? null : entry.key)} className="realm-docs-receiver flex w-full items-center gap-3 rounded-lg border border-line-subtle bg-surface p-3 text-left">
                     <Icon name="user" className="shrink-0 text-accent" />
                     <span className="min-w-0 flex-1">
                       <span className={`block text-sm font-semibold wrap-anywhere ${entry.blocked ? 'text-fg-muted' : 'text-fg'}`}>{entry.name}</span>
                       {/* In the row itself: below a long list nobody would see it before giving the paper away */}
                       {on && <span className="block text-xs text-fg-secondary">{meaning}</span>}
-                      {entry.blocked && <span className="block text-2xs text-fg-muted">{t.blocked}</span>}
+                      {entry.blocked && <span className="block text-2xs text-fg-muted">{entry.blocked}</span>}
                     </span>
                     {on && <Icon name="check-circle" className="shrink-0 text-accent" />}
                   </button>

@@ -25,6 +25,43 @@ export function getSupabaseConfig() {
   return { supabaseUrl, supabaseAnonKey };
 }
 
+/** How long the reads of one client may be repeated while the database gives no answer */
+const REPEAT_MS = 8000;
+
+/**
+ * The library repeats every failed read for about seven seconds. A page that
+ * makes several, one after the other, would take half a minute to say that
+ * something is wrong. All reads of a client share one limit: once the database
+ * has been silent that long, a failure is final (500 is not repeated).
+ */
+export function repeatingReads(ask: typeof fetch): typeof fetch {
+  let silentSince = 0;
+  let lastFailed = 0;
+  return async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (!url.includes('/rest/v1/') || (init?.method && init.method !== 'GET' && init.method !== 'HEAD')) return ask(input, init);
+    const tooLong = () => {
+      const now = Date.now();
+      // A client that lives on (an open stream) starts anew when it asks again much later
+      if (now - lastFailed >= REPEAT_MS) silentSince = now;
+      lastFailed = now;
+      return now - silentSince >= REPEAT_MS;
+    };
+    const final = () => Response.json({ message: 'no answer' }, { status: 500 });
+    try {
+      const response = await ask(input, init);
+      if (response.status === 503 || response.status === 520) return tooLong() ? final() : response;
+      lastFailed = 0;
+      return response;
+    } catch (error) {
+      if (init?.signal?.aborted || !tooLong()) throw error;
+      return final();
+    }
+  };
+}
+
+const ownFetch: typeof fetch = (input, init) => fetch(input, init); // eslint-disable-line no-restricted-syntax -- the server asks the database, not our API
+
 export function createSupabaseAnonClient() {
   const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig();
   if (!supabaseUrl || !supabaseAnonKey) return null;
@@ -44,8 +81,16 @@ type ServerClient = ReturnType<typeof createServerClient<Database>>;
 // cookies after the response has already started streaming.
 const requestClients = new WeakMap<AstroCookies, ServerClient>();
 
+/** How long a request tries to renew a sign-in: the library would go on for half a minute after a failure, but gives up when told that too many ask */
+const RENEW_FOR_MS = 3_000;
+
+/** How long a request waits for the service to say who is signed in: while it restarts, its gateway may hold the question for a minute */
+const ASK_FOR_MS = 8_000;
+
 /** Requests whose sign-in the service itself refused, unlike one the library could not even read */
 const refusedRequests = new WeakSet<AstroCookies>();
+
+type SignedIn = Awaited<ReturnType<ServerClient['auth']['getUser']>>;
 
 export const refusedByService = (context: { cookies: AstroCookies }): boolean => refusedRequests.has(context.cookies);
 
@@ -55,15 +100,30 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
 
   const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig();
 
+  let renewingSince = 0;
+  // Who is signed in, once the service said so: kept by this request's client alone, never by the module
+  let signedIn: SignedIn | null = null;
+  let changes = 0;
+  const askAgain = () => {
+    signedIn = null;
+    changes += 1;
+  };
   const client = createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
     global: {
-      fetch: async (input, init) => {
-        // eslint-disable-next-line no-restricted-syntax -- the server asks the sign-in service and the database, not our own API
-        const response = await fetch(input, init);
+      fetch: repeatingReads(async (input, init) => {
         const address = input instanceof Request ? input.url : input.toString();
+        const renews = address.startsWith(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`);
+        if (renews) renewingSince ||= Date.now();
+        // Signing in or out, confirming a factor and changing the account all write
+        const writes = !renews && address.startsWith(`${supabaseUrl}/auth/v1/`) && (init?.method ?? 'GET') !== 'GET';
+        if (writes) askAgain();
+        // eslint-disable-next-line no-restricted-syntax -- the server asks the sign-in service and the database, not our own API
+        const asked = fetch(input, address === `${supabaseUrl}/auth/v1/user` && init?.method === 'GET' ? { ...init, signal: AbortSignal.timeout(ASK_FOR_MS) } : init);
+        const response = renews ? await asked.catch(() => new Response('{}', { status: 503 })) : await asked.finally(() => writes && askAgain());
+        if (renews && response.status >= 500 && Date.now() - renewingSince > RENEW_FOR_MS) return new Response('{}', { status: 429 });
         if (response.status >= 400 && response.status < 500 && address.startsWith(`${supabaseUrl}/auth/v1/`)) refusedRequests.add(context.cookies);
         return response;
-      },
+      }),
     },
     cookies: {
       getAll() {
@@ -91,6 +151,17 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
       },
     },
   });
+
+  // The guard, the page and the route ask in turn: a later question without an answer must not look like nobody is signed in
+  const ask = client.auth.getUser.bind(client.auth);
+  client.auth.getUser = async (jwt) => {
+    if (jwt !== undefined) return ask(jwt);
+    if (signedIn) return signedIn;
+    const before = changes;
+    const answer = await ask();
+    if (!answer.error && before === changes) signedIn = answer;
+    return answer;
+  };
 
   requestClients.set(context.cookies, client);
   return client;
@@ -151,6 +222,7 @@ export function createSupabaseServiceClient() {
   }
 
   return createClient<Database>(supabaseUrl, serviceRoleKey, {
+    global: { fetch: repeatingReads(ownFetch) },
     auth: {
       autoRefreshToken: false,
       persistSession: false,

@@ -116,9 +116,11 @@ export const toRulesOptions = (rules: CampaignCharacterRules): RulesOptions => (
 /**
  * Whether a character is past the starting level check: a DM approved it
  * before, or it belongs to a DM role, whose characters need no approval.
- * `approval`: kind of its approval state, null while unknown.
+ * `approval`: kind of its approval state, null while unknown. One that could
+ * not be read counts as given, so nobody is told about a level that may have
+ * been approved long ago.
  */
-export const hasJoined = (ownerIsDm: boolean, approval: 'pending' | 'approved' | 'changed' | null): boolean => ownerIsDm || (approval !== null && approval !== 'pending');
+export const hasJoined = (ownerIsDm: boolean, approval: 'pending' | 'approved' | 'changed' | 'unread' | null): boolean => ownerIsDm || (approval !== null && approval !== 'pending');
 
 /**
  * Options for checking a sheet in its campaign. The starting level holds

@@ -15,12 +15,15 @@ import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
+import AccessLost from '../components/campaign/workspace/AccessLost.astro';
+import StaleBar from '../components/campaign/workspace/StaleBar.astro';
 import StorageNotice from '../components/campaign/workspace/StorageNotice.astro';
 import KeyNotice from '../components/campaign/workspace/KeyNotice';
 import WorkspaceParts from '../components/campaign/workspace/WorkspaceParts';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
 import { campaignKeysUrl, campaignPath } from '../lib/campaign/invites';
+import { loadRunningSession } from '../lib/campaign/runningSession';
 import { countPlayerAttention } from '../lib/campaign/players';
 import { storageNotice, type StorageNotice as StorageNoticeData } from '../lib/storage/quota';
 import { ownDocumentIds } from '../lib/documents/server';
@@ -121,15 +124,15 @@ if (campaign.id) {
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
   const db = createSupabaseServerClient(Astro);
   const isDm = isCampaignDm(userRole);
-  const [{ data }, { data: settings }, usage, limits] = await Promise.all([
-    db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
+  const [running, { data: settings }, usage, limits] = await Promise.all([
+    loadRunningSession(db, campaign.id),
     db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
   ]);
   // Without both numbers there is no notice; the page works without it
   if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');
-  if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
+  runningSession = running;
   units = campaignUnitSystem(settings?.module_settings);
   assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
   if (settings) {
@@ -149,6 +152,7 @@ if (campaign.id) {
   htmlClass="h-full overflow-hidden"
   bodyClass="realm-workspace h-dvh w-full overflow-hidden flex flex-col font-sans select-none bg-canvas text-heading"
 >
+    {campaign.id && user && <StaleBar />}
     <!-- Top Statusbar -->
     <header class="realm-navbar h-14 shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 z-30">
       <!-- Left: Brand / Breadcrumbs (on phones the back link shows only its icon and the title truncates) -->
@@ -242,6 +246,7 @@ if (campaign.id) {
 
     <!-- Presence: being on any campaign page counts as online for "since your last visit" -->
     {campaign.id && user && <span hidden data-campaign-presence={campaign.id} />}
+    {campaign.id && user && <AccessLost campaignId={campaign.id} role={userRole} />}
 
     <script>
     import { apiFetch } from '../lib/api/request';

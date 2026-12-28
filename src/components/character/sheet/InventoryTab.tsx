@@ -24,7 +24,7 @@ import Icon from '../../base/Icon';
 import RulesText from '../../base/RulesText';
 import SearchField from '../../base/SearchField';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
@@ -272,9 +272,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           const trade = ledger.trades.find((entry) => entry.distributionId === distributionId);
           if (decision === 'applied' && trade && !trade.outgoing && tooHeavy(lineWeight(trade.gets) - lineWeight(trade.gives))) {
             refuseHeavy();
-            return;
+            return false;
           }
-          await ledger.decideTrade(distributionId, decision);
+          return ledger.decideTrade(distributionId, decision);
         },
         confirmTrade: async (tradeId, confirmed) => {
           const negotiation = ledger.negotiations.find((entry) => entry.trade.id === tradeId);
@@ -887,7 +887,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
       >
         {item && detailRef && (
           <div className="space-y-4">
-            <AiStageTag labels={dictionary.assistant} marked={item.ai} />
+            <AiStageTag labels={dictionary.aiMark} marked={item.ai} />
             <dl className="realm-item-facts">
               {factsOf(detailRef, detail?.condition, item).map(([label, value]) => (
                 <div key={label}>

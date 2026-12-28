@@ -296,7 +296,6 @@ export const texts = {
     },
     loading: "Opening the character...",
     loadFailed: "The sheet could not be loaded. Please try again.",
-    sheetLocked: "You can't open this character sheet.",
     proposalLocked: "The saved proposal was encrypted with an older DM key. Close it on the players page and start again.",
     noProblems: "The sheet fits this campaign. There is nothing for you to do.",
     decide: "What should happen?",

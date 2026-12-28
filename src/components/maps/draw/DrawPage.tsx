@@ -11,6 +11,7 @@ import Dialog from '../../base/Dialog';
 import Icon, { type IconName } from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
+import { mapIcon } from '../../../lib/icons/maps';
 import { FIRST_OPTIONS, TOOLS, type Hand, type ToolName, type ToolOptions } from '../../../lib/maps/drawing/hand';
 import type { OpenableDrawing } from '../../../lib/maps/drawing/drawings';
 import type { CellPoint } from '../../../lib/maps/drawing/outline';
@@ -33,7 +34,7 @@ import { useDrawing, useSaver } from './useDrawing';
 /** By address, so that the overview starts without them (src/lib/ui/lateStyles.ts) */
 export { styles };
 
-const ICONS: Record<ToolName, IconName> = { select: 'pointer', ground: 'brush', water: 'waves', path: 'route', room: 'room', wall: 'wall', door: 'door', object: 'armchair', label: 'type', place: 'map-pin', erase: 'eraser' };
+const ICONS: Record<ToolName, IconName> = { select: mapIcon('pointer'), ground: mapIcon('brush'), water: mapIcon('waves'), path: mapIcon('route'), room: mapIcon('room'), wall: mapIcon('wall'), door: mapIcon('door'), object: 'armchair', label: 'type', place: 'map-pin', erase: mapIcon('eraser') };
 /** As in map-drawing.late.css */
 const TABLET = '(max-width: 80rem)';
 const FinishDialog = later(() => import('./FinishDialog'));
@@ -256,7 +257,7 @@ function Editor({ lang, access, drawing: source, map, onFinished, graph, reloadG
                 <Icon name="undo" />
               </Button>
               <Button variant="ghost" size="sm" aria-label={t.page.redo} title={t.page.redo} disabled={!drawing.redo || stopped} onClick={() => drawing.redo?.()}>
-                <Icon name="redo" />
+                <Icon name={mapIcon('redo')} />
               </Button>
               <Button variant="ghost" size="sm" aria-label={t.page.settings} title={t.page.settings} disabled={stopped} onClick={() => setDialog('settings')}>
                 <Icon name="settings" />

@@ -6,10 +6,17 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { listen, realtimeAvailable } from '../../lib/realtime/hub';
-import { openEventStream } from '../../lib/realtime/eventStream';
+import { openEventStream, signInEnd, signInOf } from '../../lib/realtime/eventStream';
+import { NO_MEMBER_HEADER } from '../../lib/realtime/access';
+import { readCampaignRole, readStreamRole } from '../../lib/campaign/currentRole';
+import { errorCode } from '../../lib/api/errors';
 import { isUuid } from '../../lib/validate';
 import { ownBuild } from '../../lib/realtime/signal';
 import { serverVersions } from '../../lib/versions/current';
+import type { CampaignRole } from '../../types/database.types';
+
+/** How often an open stream reads the role without being told of a change */
+const ROLE_CHECK_MS = 5 * 60_000;
 
 /**
  * Server-sent events with change signals (phase F3).
@@ -22,6 +29,8 @@ import { serverVersions } from '../../lib/versions/current';
  * The browser never holds a Realtime token: the auth cookie stays httpOnly
  * and the server relays from the private topics. Events:
  *   change   { table, op, campaign }
+ *   role     { role }      the reader's role in the campaign, first and after
+ *                          every change (realtime/access.ts)
  *   revoked  { campaign }  membership ended; the campaign stream stops
  *   client   { version, minClient }  first event of every stream: which pages
  *                          may still write (plan 01, section 6)
@@ -39,35 +48,57 @@ export const GET: APIRoute = async (context) => {
   const campaignParam = context.url.searchParams.get('campaign');
   if (campaignParam !== null && !isUuid(campaignParam)) return new Response(null, { status: 400 });
 
-  // RLS only returns campaigns the user owns or is a member of.
-  const canRead = async (campaignId: string) => {
-    const { data } = await supabase.from('campaigns').select('id').eq('id', campaignId).maybeSingle();
-    return data !== null;
-  };
-  if (campaignParam && !(await canRead(campaignParam))) return new Response(null, { status: 403 });
+  let role: CampaignRole | null = null;
+  if (campaignParam) {
+    // RLS only returns campaigns the user owns or is a member of (or may read as a platform admin)
+    const { data, error } = await supabase.from('campaigns').select('id').eq('id', campaignParam).maybeSingle();
+    // No answer says nothing about the membership; the page asks again later (client.ts)
+    if (error) return new Response(null, { status: 503 });
+    if (!data) return new Response(null, { status: 403, headers: { [NO_MEMBER_HEADER]: '1' } });
+    try {
+      role = await readCampaignRole(supabase, campaignParam, user.id);
+    } catch (err) {
+      console.error('[events] Reading the role failed:', errorCode(err));
+      return new Response(null, { status: 503 });
+    }
+  }
+
+  /** When the role was read last. The first time comes early, for what changed while the stream started, and by chance, so pages that all came back after a deploy don't ask together */
+  let readAt = Date.now() - Math.random() * ROLE_CHECK_MS;
+  let checkRole = async (): Promise<void> => {};
 
   const response = openEventStream({
     userId: user.id,
+    signedInUntil: await signInEnd(supabase),
+    signIn: await signInOf(supabase),
     kind: 'signals',
     signal: context.request.signal,
     retryMs: 5000,
-    start: ({ send }) => {
+    start: ({ send, end }) => {
       // An event of its own: pages from before it read `build` strictly
       send('client', serverVersions());
       send('build', { id: ownBuild() });
+      if (role) send('role', { role });
 
       let stopCampaign: (() => void) | null = null;
+      checkRole = async () => {
+        // Platform admins have no role, and there is nothing to take from them
+        if (!campaignParam || !stopCampaign || !role) return;
+        const now = await readStreamRole(campaignParam, user.id);
+        readAt = Date.now();
+        if (now === role || !stopCampaign) return;
+        role = now;
+        if (now) return send('role', { role: now });
+        // Leaving or being removed from the watched campaign ends its stream
+        stopCampaign();
+        stopCampaign = null;
+        send('revoked', { campaign: campaignParam });
+      };
       const stopUser = listen(`user:${user.id}`, (signal) => {
         send('change', signal);
-        // Leaving or being removed from the watched campaign ends its stream.
-        if (campaignParam && stopCampaign && signal.table === 'campaign_members' && signal.op === 'DELETE' && signal.campaign === campaignParam) {
-          void canRead(campaignParam).then((stillMember) => {
-            if (stillMember || !stopCampaign) return;
-            stopCampaign();
-            stopCampaign = null;
-            send('revoked', { campaign: campaignParam });
-          });
-        }
+        if (signal.table !== 'campaign_members' || signal.campaign !== campaignParam) return;
+        // Not known: the browser connects again and is told then
+        checkRole().catch(end);
       });
       if (campaignParam) stopCampaign = listen(`campaign:${campaignParam}`, (signal) => send('change', signal));
       return () => {
@@ -75,6 +106,11 @@ export const GET: APIRoute = async (context) => {
         stopCampaign?.();
         stopCampaign = null;
       };
+    },
+    // A signal can get lost on its way from the database
+    stillAllowed: async () => {
+      if (Date.now() - readAt >= ROLE_CHECK_MS) await checkRole();
+      return true;
     },
   });
   // The page asks again later (client.ts)

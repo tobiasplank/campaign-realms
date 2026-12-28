@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch", "realtime": "patch" },
+  "summary": "Sign out only on the device where you sign out"
+}

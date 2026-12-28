@@ -1,8 +1,10 @@
 /** Ending a turn counts once, whoever presses first (two DM roles at the same moment) */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { endTurn } from '../complications';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
+import { DEFAULT_PURSUIT_RULES } from '../pursuitRules';
 import { deriveState, type EncounterState } from '../state';
+import { mayEndTurn, turnEndEvents } from '../turnEnd';
 
 const turnEnd = (state: EncounterState): PublicEvent | null => endTurn(state)[0] ?? null;
 const authority = { dmIds: new Set(['dm', 'second']), owners: new Map([['c1', 'player']]) };
@@ -96,5 +98,51 @@ describe('ending a turn', () => {
     expect(parsePublicEvent({ t: 'turn', pid: 'wolf', round: 1, ends: 7 })).toEqual({ t: 'turn', pid: 'wolf', round: 1, ends: 7 });
     expect(parsePublicEvent({ t: 'turn', pid: 'wolf', round: 1 })).toEqual({ t: 'turn', pid: 'wolf', round: 1 });
     for (const ends of [-1, 1.5, '7', null]) expect(parsePublicEvent({ t: 'turn', pid: 'wolf', round: 1, ends })).toBeNull();
+  });
+});
+
+describe('who may end a turn, in the fight and on a map', () => {
+  const dm = { isDm: true, owns: () => false };
+  const player = { isDm: false, owns: (item: { characterId?: string }) => item.characterId === 'c1' };
+
+  it('is a DM role on every turn and a player on the own one', () => {
+    const { state, add } = fight();
+    // The lobby has no turn to end
+    expect(mayEndTurn(state(), dm)).toBe(false);
+    add(turnEnd(state()));
+    expect([mayEndTurn(state(), dm), mayEndTurn(state(), player)]).toEqual([true, true]);
+    add(turnEnd(state()));
+    expect([mayEndTurn(state(), dm), mayEndTurn(state(), player)]).toEqual([true, false]);
+    add({ t: 'end' });
+    expect(mayEndTurn(state(), dm)).toBe(false);
+  });
+
+  it('sends the next turn to everyone and asks for hidden rolls only where a die is rolled', async () => {
+    const { state } = fight();
+    const never = vi.fn(async () => true);
+    expect(await turnEndEvents(state(), never)).toEqual([{ scope: 'all', event: turnEnd(state()) }]);
+    expect(never).not.toHaveBeenCalled();
+  });
+
+  it('never shows the die of a round when hidden rolls were switched on elsewhere', async () => {
+    const { state, add } = fight();
+    for (let turn = 0; turn < 3; turn++) add(turnEnd(state()));
+    // The last turn of a round of a pursuit with surroundings
+    const track = { closing: null, pursuits: [], runners: [], surroundings: 'town', rules: DEFAULT_PURSUIT_RULES, used: [] } as unknown as NonNullable<EncounterState['track']>;
+    const last = { ...state(), track };
+    expect(await turnEndEvents(last, async () => true)).toEqual([{ scope: 'all', event: { t: 'roundend', round: 1, hidden: true } }]);
+    const open = await turnEndEvents(last, async () => false);
+    expect(open.some(({ event }) => event.t === 'roundend' && event.hidden)).toBe(false);
+    // Nothing is sent when nobody can say
+    await expect(turnEndEvents(last, async () => Promise.reject(new Error('offline')))).rejects.toThrow('offline');
+  });
+
+  it('waits while a pursuit closes its round', () => {
+    const { state, add } = fight();
+    add(turnEnd(state()));
+    const now = state();
+    const track = { closing: null, pursuits: [], runners: [] } as unknown as NonNullable<EncounterState['track']>;
+    expect(mayEndTurn({ ...now, track }, dm)).toBe(true);
+    expect(mayEndTurn({ ...now, track: { ...track, closing: { tries: [] } as unknown as typeof track.closing } }, dm)).toBe(false);
   });
 });
