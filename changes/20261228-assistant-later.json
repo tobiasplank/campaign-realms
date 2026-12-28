@@ -1,0 +1,4 @@
+{
+  "parts": { "assistant": "patch" },
+  "summary": "Load the assistant's request for agreement after the campaign's start page instead of with it"
+}
