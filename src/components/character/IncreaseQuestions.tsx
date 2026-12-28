@@ -11,7 +11,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import '../../styles/sheet.css';
 import { ABILITY_MAXIMUM } from '../../lib/rules/srd521/abilities';
-import { canIncrease, NO_PICKS, onlyWay, openIncreases, type Increases } from '../../lib/rules/srd521/increases';
+import { NO_PICKS, openIncreases, type Increases } from '../../lib/rules/srd521/increases';
 import type { Ability } from '../../lib/srd/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
 import type { RulesLabels } from './labels';
@@ -27,9 +27,8 @@ interface IncreaseQuestionsProps {
 export default function IncreaseQuestions({ question, labels, dictionary, lang }: IncreaseQuestionsProps) {
   const t = dictionary.characters.increases;
   const id = useId();
-  const { repair, allowed, base, picks, setPicks, scoresWith, drops } = question;
+  const { repair, allowed, room, shapes, way, stuck, picks, setPicks, scoresWith, drops } = question;
   const open = openIncreases(repair, picks.even);
-  const way = onlyWay(open, repair.kept, allowed, base);
   const before = scoresWith(repair.kept);
   const pick = (index: number, ability: Ability) => setPicks({ ...picks, abilities: open.map((_, at) => (at === index ? ability : (picks.abilities[at] ?? null))) });
 
@@ -46,7 +45,7 @@ export default function IncreaseQuestions({ question, labels, dictionary, lang }
           {allowed.map((ability) => {
             const name = labels.ability(ability);
             const rises = others[ability];
-            const full = !canIncrease(base, ability, points);
+            const full = room[ability] < points;
             const checked = picks.abilities[index] === ability;
             const after = before && !rises && !full ? scoresWith({ ...repair.kept, [ability]: points }) : null;
             const reason = rises ? formatMessage(t.taken, { points: rises }) : full ? formatMessage(t.full, { max: ABILITY_MAXIMUM }) : null;
@@ -81,6 +80,8 @@ export default function IncreaseQuestions({ question, labels, dictionary, lang }
     );
   };
 
+  if (stuck) return <p className="text-sm text-fg">{stuck.later ? t.stuckLater : t.stuckScores}</p>;
+
   return (
     <div className="space-y-4">
       {repair.whole && allowed.length >= 3 && (
@@ -89,8 +90,8 @@ export default function IncreaseQuestions({ question, labels, dictionary, lang }
           value={picks.even ? 'even' : 'split'}
           onChange={(shape) => setPicks({ ...NO_PICKS, even: shape === 'even' })}
           options={[
-            { value: 'split', label: t.shapes.split },
-            { value: 'even', label: t.shapes.even, disabled: !allowed.every((ability) => canIncrease(base, ability, 1)) },
+            { value: 'split', label: t.shapes.split, disabled: !shapes.split },
+            { value: 'even', label: t.shapes.even, disabled: !shapes.even },
           ]}
         />
       )}

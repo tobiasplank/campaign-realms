@@ -246,7 +246,7 @@ function Editor({
   const after = useMemo(() => deriveCharacterSheet(result.build, content), [result.build, content]);
   const rows = sheetDifferences(before, after, labels, dictionary);
   const options = joining ? toRulesOptions(campaign.rules) : { ...toRulesOptions(campaign.rules), maxLevel: result.build.level };
-  const { points: allowed } = useAllowances();
+  const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const resolved = resolveBuild(result.build, content);
   const issues = withoutAllowed(validateResolved(resolved, content, options), resolved, allowed);
   const complete = isComplete(issues);
@@ -327,6 +327,7 @@ function Editor({
         </div>
       </div>
 
+      {allowedUnknown && open.some(({ severity }) => severity === 'error') && <Alert tone="warning">{dictionary.characters.fixes.allowedUnknown}</Alert>}
       {!complete && result.ready && (
         <Alert tone="info">
           <span className="block">{t.openChoices}</span>

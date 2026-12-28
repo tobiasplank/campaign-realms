@@ -47,7 +47,9 @@ export default function PointDecision({ about, player, sent, declined, busy, err
     );
   }
 
-  const asks = target.kind === 'note';
+  // Where no score has room, the player changes the sheet first
+  const ask = question.stuck ? dictionary.takeover.points.ask.change : about.ask;
+  const asks = target.kind === 'note' || (target.kind === 'increases' && question.stuck !== null);
   // One way left needs no pick of its own
   const change: BuildChange | null = asks ? { kind: 'note' } : target.kind === 'increases' ? question.value && { kind: 'background-bonus', bonus: question.value } : item && item.change.kind !== 'note' ? item.change : null;
   const misfits = new Intl.ListFormat(lang).format(question.repair.misfits.map(({ ability }) => labels.ability(ability)));
@@ -63,7 +65,7 @@ export default function PointDecision({ about, player, sent, declined, busy, err
         <ProblemChoice {...choice} question={question} />
         {failure}
         <div className="space-y-2">
-          <Button variant="primary" icon="send" busy={busy === 'send'} disabled={!change || busy !== null} onClick={() => change && onSend(change, asks ? about.ask : (item?.comment ?? ''))}>
+          <Button variant="primary" icon="send" busy={busy === 'send'} disabled={!change || busy !== null} onClick={() => change && onSend(change, asks ? ask : (item?.comment ?? ''))}>
             {change ? formatMessage(asks ? t.askPlayer : t.propose, { player }) : target.kind === 'increases' ? dictionary.characters.increases.pickFirst : t.chooseFirst}
           </Button>
           <p className="text-xs text-fg-muted">{formatMessage(asks ? t.askHint : t.proposeHint, { player })}</p>

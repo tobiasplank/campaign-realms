@@ -16,7 +16,7 @@ import { ALLOWANCE_CONTENT } from './kinds';
 export type AllowancePoints = Allowance[] | null;
 
 export class AllowanceError extends Error {
-  constructor(readonly code: 'unreadable' | 'no-keys') {
+  constructor(readonly code: 'locked' | 'no-keys') {
     super(`Sheet allowance: ${code}`);
   }
 }
@@ -24,7 +24,8 @@ export class AllowanceError extends Error {
 interface Opened {
   points: AllowancePoints;
   handle: ContentHandle | null;
-  rekeyRequired: boolean;
+  /** This DM role has no key for it yet: others may read it, so it is never replaced */
+  locked: boolean;
 }
 
 async function openAll(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<Map<string, Opened>> {
@@ -33,7 +34,7 @@ async function openAll(campaignId: string, keys: CampaignKeys, identity: Identit
     await Promise.all(
       rows.map(async (row): Promise<[string, Opened]> => {
         const opened = await openCampaignContent(ALLOWANCE_CONTENT, row, keys, identity);
-        return [row.id, opened.ok ? { points: opened.value.payload.points, handle: opened.handle, rekeyRequired: row.rekeyRequired } : { points: null, handle: null, rekeyRequired: row.rekeyRequired }];
+        return [row.id, opened.ok ? { points: opened.value.payload.points, handle: opened.handle, locked: false } : { points: null, handle: null, locked: opened.reason === 'no-key' }];
       }),
     ),
   );
@@ -48,11 +49,15 @@ export async function loadAllowances(campaignId: string, keys: CampaignKeys, ide
   };
 }
 
-/** Allows points of a sheet or takes that back, again on top of what another DM role saved meanwhile (409) */
+/**
+ * Allows points of a sheet or takes that back, again on top of what another
+ * DM role saved meanwhile (409). A damaged row can't be read by anyone any
+ * more: it makes way for a new one.
+ */
 export async function changeAllowance(campaignId: string, character: { id: string; ownerId: string; ownerIsDm: boolean }, points: readonly { point: Allowance; on: boolean }[], keys: CampaignKeys, identity: Identity): Promise<Allowance[]> {
   for (let attempt = 0; ; attempt += 1) {
     const current = (await openAll(campaignId, keys, identity)).get(character.id);
-    if (current && !current.points) throw new AllowanceError('unreadable');
+    if (current?.locked) throw new AllowanceError('locked');
     const next = points.reduce<Allowance[]>((list, { point, on }) => withAllowance(list, point, on), current?.points ?? []);
     try {
       if (next.length === 0) {
@@ -64,6 +69,7 @@ export async function changeAllowance(campaignId: string, character: { id: strin
       // DM roles open it with their own key; anyone else would go on seeing the note
       if (!owner && !character.ownerIsDm) throw new AllowanceError('no-keys');
       const previous = current?.handle ?? undefined;
+      if (current && !previous) await deleteCampaignContent(campaignId, character.id);
       await saveWithRetry(() =>
         saveCampaignContent(
           ALLOWANCE_CONTENT,

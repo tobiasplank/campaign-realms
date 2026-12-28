@@ -25,7 +25,7 @@ import { replaceField, type ProblemTarget } from '../../../lib/characters/campai
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
-import { increasesFrom, NO_PICKS, onlyWay, openIncreases } from '../../../lib/rules/srd521/increases';
+import { NO_PICKS } from '../../../lib/rules/srd521/increases';
 import type { CharacterSheetSection } from '../../../lib/rules/srd521/parse';
 import { applyChange, PROPOSAL_LIMITS, type BuildChange, type ProposalItem } from '../../../lib/rules/srd521/proposals';
 import { formatMessage } from '../../../lib/ui/format';
@@ -84,7 +84,7 @@ export function ProblemChoice({ target, item, question, session, labels, diction
     // A half changed choice is none: the former one must not be sent instead
     setPicks: (picks) => {
       question.setPicks(picks);
-      const bonus = increasesFrom(question.repair, picks, question.allowed, question.base);
+      const bonus = question.valueOf(picks);
       const kept = selected?.kind === 'background-bonus' ? comment : '';
       if (bonus) onChange({ kind: 'background-bonus', bonus }, kept);
       else if (selected?.kind === 'background-bonus') onChange(null, '');
@@ -209,8 +209,7 @@ export default function ProblemStep({ about, player, kept, onKeep, ...choice }: 
   const differences =
     selected?.kind === 'background-bonus' ? sheetDifferences(deriveCharacterSheet(stored, content), deriveCharacterSheet(applyChange(stored, selected), content), labels, dictionary) : [];
   // Only one way is left: it still has to be chosen
-  const { repair, picks, allowed, base } = question;
-  const only = target.kind === 'increases' && onlyWay(openIncreases(repair, picks.even), repair.kept, allowed, base) ? question.value : null;
+  const only = target.kind === 'increases' && question.way ? question.value : null;
 
   return (
     <div className="space-y-5">
@@ -246,7 +245,7 @@ export default function ProblemStep({ about, player, kept, onKeep, ...choice }: 
             checked={selected?.kind === 'note'}
             onSelect={() => {
               question.setPicks(NO_PICKS);
-              onChange({ kind: 'note' }, comment || about.ask);
+              onChange({ kind: 'note' }, comment || (target.kind === 'increases' && question.stuck ? t.points.ask.change : about.ask));
             }}
           />
         </div>

@@ -31,9 +31,10 @@ import { pruneChoices, resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import { isEmptyProfile, SECTION_VERSION, STORY_FIELDS, type CharacterSheetSection, type CharacterStorySection, type StoryField } from '../../lib/rules/srd521/parse';
-import { isIncreaseChoice } from '../../lib/rules/srd521/increases';
+import { increasesMisfit } from '../../lib/rules/srd521/increases';
 import { characterProblems, isAsked } from '../../lib/rules/srd521/problems';
 import { validateResolved, type RulesOptions } from '../../lib/rules/srd521/validate';
+import { withoutAllowed } from '../../lib/characters/allowances';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
 import AskedPoint from './AskedPoint';
@@ -170,6 +171,23 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   const { points: allowedPoints } = useAllowances();
 
   if (!opened) return null;
+  /** The build with the accepted points; what a replaced class, species, background or choice had opened goes with it, as in the wizard */
+  const buildWith = (start: CharacterBuild, accepted: ReadonlySet<string>, bonus: CharacterBuild['backgroundBonus'] | null): CharacterBuild => {
+    const applied = applyAccepted(start, opened.proposal, accepted);
+    const replaces = opened.proposal.items.some(({ id, change }) => accepted.has(id) && (change.kind === 'field' || change.kind === 'choice'));
+    const build = replaces ? pruneChoices(applied, content) : applied;
+    return bonus ? { ...build, backgroundBonus: bonus } : build;
+  };
+  /** The proposal or the choice was made for another background or other scores than the sheet has now */
+  const misfit = (start: CharacterBuild, build: CharacterBuild): boolean => {
+    const after = resolveBuild(build, content);
+    return increasesMisfit(resolveBuild(start, content), after, withoutAllowed(validateResolved(after, content, options), after, allowedPoints));
+  };
+  const isIncrease = (item: ProposalItem) => item.change.kind === 'background-bonus';
+  /** Points about the increases that no longer fit today's sheet, with everything else that isn't declined */
+  const outdated = new Set(
+    base ? opened.proposal.items.filter((item) => isIncrease(item) && misfit(base, buildWith(base, new Set(opened.proposal.items.flatMap(({ id }) => (id === item.id || answers[id]?.accepted !== false ? [id] : []))), null))).map(({ id }) => id) : [],
+  );
   /** A point of the check the DM left to the player */
   const asksFor = (item: ProposalItem): string | null => (item.change.kind === 'note' && item.key?.includes('|') ? item.key : null);
   const problemOf = (key: string) => checked?.problems.find((problem) => isAsked(problem, [key])) ?? null;
@@ -178,6 +196,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   const decisionOf = (item: ProposalItem): boolean | null => {
     const answer = answers[item.id]?.accepted ?? null;
     const key = asksFor(item);
+    if (answer && outdated.has(item.id)) return null;
     if (key === null || answer === false) return answer;
     if (!checked) return null;
     return !problemOf(key) || (asksIncreases(item) && question.value !== null) || null;
@@ -219,25 +238,27 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     setError(null);
     try {
       const accepted = new Set(points.flatMap((item) => (isAccepted(item) ? [item.id] : [])));
+      const changes = opened.proposal.items.flatMap((item) => (accepted.has(item.id) ? [item.change] : []));
+      // The latest stored revision, in case the player edited meanwhile
+      const current = solution || changes.some((change) => changesBuild(change) || change.kind === 'companion') ? await loadOwnSection(characterId, 'sheet', identity) : null;
+      const stored = current?.value.build ?? null;
+      const start = stored && written.current?.after === JSON.stringify(stored) ? written.current.before : stored;
+      const build = start && buildWith(start, accepted, solution);
+      // Before anything is written: the background may have changed since the proposal or the choice
+      if (current && start && build && (solution || changes.some(({ kind }) => kind === 'background-bonus')) && misfit(start, build)) {
+        // Today's sheet shows which point no longer fits; an own choice stands there unchanged
+        setSheet(current.value);
+        if (solution) setError(t.changedMeanwhile);
+        return;
+      }
       const storyTexts = acceptedStory(opened.proposal, accepted);
       const facts = acceptedProfile(opened.proposal, accepted);
       if (Object.keys(storyTexts).length + Object.keys(facts).length > 0) {
         await saveStoryTexts(characterId, storyTexts, facts, identity);
         setUnanswered(true);
       }
-      const changes = opened.proposal.items.flatMap((item) => (accepted.has(item.id) ? [item.change] : []));
       if (solution || changes.some((change) => changesBuild(change) || change.kind === 'companion')) {
-        // The latest stored revision, in case the player edited meanwhile
-        const current = await loadOwnSection(characterId, 'sheet', identity);
-        if (!current) throw new CharacterApiError(422, t.applyFailed);
-        const stored = current.value.build;
-        const start = written.current && written.current.after === JSON.stringify(stored) ? written.current.before : stored;
-        const applied = applyAccepted(start, opened.proposal, accepted);
-        // What a replaced class, species, background or choice had opened goes with it, as in the wizard
-        const pruned = changes.some((change) => change.kind === 'field' || change.kind === 'choice') ? pruneChoices(applied, content) : applied;
-        const build = solution ? { ...pruned, backgroundBonus: solution } : pruned;
-        // Another tab or an accepted point may have changed the background since the choice
-        if (solution && !isIncreaseChoice(solution, resolveBuild(build, content).background?.data.abilityScores ?? [], build.abilities?.base ?? null)) throw new CharacterApiError(422, t.applyFailed);
+        if (!current || !start || !build) throw new CharacterApiError(422, t.applyFailed);
         const references = collectReferences(build, content, current.value.references);
         const { references: _previous, companions: previousCompanions, ...rest } = current.value;
         // Companions the DM assigned join the list; the item id becomes the companion id
@@ -327,7 +348,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
                 solved={checked !== null && problem === null}
                 declined={answer.accepted === false}
                 comment={answer.comment}
-                editHref={asksIncreases(item) ? null : editLink(item, step)}
+                editHref={!asksIncreases(item) ? editLink(item, step) : question.stuck ? `${editHref}?step=${question.stuck.step}` : null}
                 t={t}
                 onDecline={(next) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: next ? false : null } }))}
                 onComment={(comment) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, comment } }))}
@@ -336,10 +357,13 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
               </AskedPoint>
             );
           }
+          // What the point is about, as the sheet stands today
+          const about = item.key?.includes('|') && checked ? problemOf(item.key) : undefined;
+          const reason = about && checked ? describeProblem(about.issue, checked.issues, checked.resolved, labels, dictionary, lang, { kind: 'own' }).text : about === null ? t.settled : item.label;
           return (
             <li key={item.id} className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-3">
               <div className="space-y-1">
-                <p className="text-xs text-fg-muted">{item.label || (step && changeTitle(step, content, labels, dictionary))}</p>
+                <p className="text-xs text-fg-muted">{reason || (step && changeTitle(step, content, labels, dictionary))}</p>
                 <p className="text-sm font-semibold text-fg">{describeChange(change, step ? stepBuilds(step, content) : [], texts)}</p>
                 {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
                 {change.kind === 'note' && (
@@ -349,7 +373,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
                   </a>
                 )}
               </div>
-              <DifferenceTable differences={differences} t={t} />
+              {outdated.has(item.id) ? <Alert tone="warning">{t.outdated}</Alert> : <DifferenceTable differences={differences} t={t} />}
               {change.kind === 'story' && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
@@ -389,7 +413,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       </ol>
       {direct ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="primary" icon="check" busy={busy && sending === true} disabled={busy || !sheet} onClick={() => void submit(true)}>
+          <Button variant="primary" icon="check" busy={busy && sending === true} disabled={busy || !sheet || outdated.size > 0} onClick={() => void submit(true)}>
             {points[0].change.kind === 'note' ? t.willDo : t.accept}
           </Button>
           {/* Once the change is on the sheet, only the answer is left to send */}

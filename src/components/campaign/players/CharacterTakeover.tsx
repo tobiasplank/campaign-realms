@@ -31,6 +31,7 @@ import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
+import { campaignCharacterPath } from '../../../lib/characters/paths';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import PointCard from '../../character/PointCard';
 import { allowanceOf, splitProblems, type Allowance } from '../../../lib/characters/allowances';
@@ -99,6 +100,8 @@ interface Session {
   allowances: Allowance[] | null;
   response: ProposalResponse;
   opened: OpenProposal | null;
+  /** The sheet as it stands still needs the approval of a DM role */
+  unapproved: boolean;
 }
 
 type Load = { kind: 'loading' } | { kind: 'failed'; message: string } | { kind: 'ready'; session: Session };
@@ -129,7 +132,8 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, t:
       }),
   ]);
   const content = contentForCharacter(props.sources, context, record.id);
-  const joined = hasJoined(props.ownerIsDm, (await approvalState(approvalTarget(record), sheet.plaintext)).kind);
+  const approval = (await approvalState(approvalTarget(record), sheet.plaintext)).kind;
+  const joined = hasJoined(props.ownerIsDm, approval);
   const { problems, issues, resolved } = checkCharacter(sheet.value.build, content, props.rules, joined);
   const offered = takeoverContent(props.sources, context, record.id);
   const ctx = { characterId: record.id, campaignId: props.campaignId };
@@ -156,6 +160,7 @@ async function openSession(props: CharacterTakeoverProps, identity: Identity, t:
       allowances,
       response,
       opened,
+      unapproved: !props.ownerIsDm && approval !== 'approved',
     },
   };
 }
@@ -224,6 +229,8 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
   const [notice, setNotice] = useState<WizardNotice | null>(null);
   const key = useRef<Uint8Array | null>(session.opened?.key ?? null);
   const savedJson = useRef(JSON.stringify(draftFrom(session.opened)));
+  /** The last save of the progress, over or not */
+  const writing = useRef<Promise<void>>(Promise.resolve());
   const ctx = useMemo(() => ({ characterId: props.record.id, campaignId: props.campaignId }), [props.record.id, props.campaignId]);
   const creatureName = useCreatureNames(Object.values(draft.items).some((item) => item.change.kind === 'companion'), props.lang);
 
@@ -324,6 +331,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     [response, ctx, session.keys, identity, toProposal, props.campaignId, props.record.id],
   );
 
+  const [action, setAction] = useState<PointAction | 'disallow' | null>(null);
   const [single] = problems;
   /** The only point, with nothing else to send: a card instead of the wizard */
   const card = single && problems.length === 1 && Object.keys(draft.items).every((itemKey) => itemKey === problemKey(single)) ? single : null;
@@ -333,10 +341,10 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
   // Progress is stored shortly after every decision
   useEffect(() => {
     const json = JSON.stringify(draft);
-    if (json === savedJson.current || sending || !keepsProgress) return;
+    if (json === savedJson.current || sending || action !== null || !keepsProgress) return;
     const timer = window.setTimeout(() => {
       setSaving(true);
-      write(draft, 'draft')
+      writing.current = write(draft, 'draft')
         .catch((err) => {
           console.error('[takeover] Saving the progress failed:', err);
           setNotice({ tone: 'danger', message: t.saveFailed });
@@ -344,7 +352,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
         .finally(() => setSaving(false));
     }, SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [draft, write, sending, keepsProgress, t.saveFailed]);
+  }, [draft, write, sending, action, keepsProgress, t.saveFailed]);
 
   // Back from creating content: select it in the step it was created for
   useEffect(() => {
@@ -387,7 +395,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
   const allowError = (err: unknown): string => {
     console.error('[takeover] Changing what is allowed on the sheet failed:', err);
     const code = err instanceof AllowanceError ? err.code : null;
-    return code === 'no-keys' ? formatMessage(t.card.allowNoKeys, { player }) : code === 'unreadable' ? t.card.allowedUnknown : t.card.allowFailed;
+    return code === 'no-keys' ? formatMessage(t.card.allowNoKeys, { player }) : code === 'locked' ? t.card.allowedUnknown : t.card.allowFailed;
   };
 
   const send = async (value: Draft = draft): Promise<void> => {
@@ -422,7 +430,8 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     setSending(true);
     try {
       await allow(keptPoints, true);
-      if (opened) await closeProposal(ctx);
+      await writing.current;
+      if (key.current) await closeProposal(ctx);
       window.location.assign(props.playersHref);
     } catch (err) {
       setNotice({ tone: 'danger', message: allowError(err) });
@@ -430,7 +439,6 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     }
   };
 
-  const [action, setAction] = useState<PointAction | 'disallow' | null>(null);
   /** One step of a card; the draft stays as it is stored */
   const act = async (name: PointAction | 'disallow', step: () => Promise<void>) => {
     setAction(name);
@@ -443,12 +451,16 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
       setAction(null);
     }
   };
+  /** Takes the stored proposal back; `value` is what stays chosen here */
   const forgetProposal = async (value: Draft) => {
-    if (!opened) return;
+    savedJson.current = JSON.stringify(value);
+    setDraft(value);
+    // A save on its way would bring the proposal back
+    await writing.current;
+    if (!key.current) return;
     await closeProposal(ctx);
     key.current = null;
     savedJson.current = JSON.stringify(value);
-    setDraft(value);
     setOpened(null);
     setResponse(await fetchProposal(props.campaignId, props.record.id));
   };
@@ -487,9 +499,11 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
 
   const point = (item: ProposalItem, step: ItemStep | undefined) => {
     const answer = answers.get(item.id);
+    // An accepted point is solved: the sentence about it no longer holds
+    const title = answer?.accepted && step ? changeTitle(step, session.offer.content, labels, dictionary) : '';
     return (
       <li key={item.id} className="rounded-lg border border-line-subtle bg-surface px-3 py-2 space-y-1">
-        <p className="text-xs text-fg-muted">{item.label || (step && changeTitle(step, session.offer.content, labels, dictionary))}</p>
+        <p className="text-xs text-fg-muted">{title || item.label || (step && changeTitle(step, session.offer.content, labels, dictionary))}</p>
         <p className="text-sm text-fg">{changeLabel(item.change, step, labels, session, dictionary, creatureName, player, props.lang)}</p>
         {item.change.kind === 'story' && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.change.text}</p>}
         {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
@@ -506,6 +520,8 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
 
   const keptPoints = problems.filter((problem) => kept.has(problemKey(problem)));
   const onlyKept = proposalItems.length === 0 && keptPoints.length > 0;
+  /** Points without any decision so far */
+  const undecided = problems.filter((problem) => !kept.has(problemKey(problem)) && !draft.items[problemKey(problem)]);
 
   const allowedCards = allowed.map((problem) => (
     <PointCard key={problemKey(problem)} settled title={t.card.allowed} text={`${about(problem).text} ${t.card.allowedText}`}>
@@ -515,7 +531,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     </PointCard>
   ));
 
-  const settled = problems.length === 0 && proposalItems.length === 0 && !opened;
+  const settled = problems.length === 0 && proposalItems.length === 0;
   if (settled || card) {
     const item = card ? draft.items[problemKey(card)] : undefined;
     const answer = item && answers.get(item.id);
@@ -557,9 +573,20 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
             onWithdraw={() => void act('withdraw', () => forgetProposal(draft))}
           />
         )}
+        {settled && acceptedItems.length > 0 && (
+          <PointCard settled title={formatMessage(t.card.accepted, { player })} text={session.unapproved ? t.card.needsReview : undefined}>
+            <ol className="space-y-2">{acceptedItems.map((item) => point(item, acceptedSteps.get(item.id)))}</ol>
+            {session.unapproved && (
+              <a className="realm-btn realm-btn--primary realm-btn--md" href={campaignCharacterPath(props.campaignPublicId, props.record.publicId)}>
+                <Icon name="arrow-right" />
+                {t.card.reviewSheet}
+              </a>
+            )}
+          </PointCard>
+        )}
         {allowedCards}
         {!card && notice && <Alert tone="danger">{notice.message}</Alert>}
-        {!card && allowed.length === 0 && <Alert tone="success">{t.noProblems}</Alert>}
+        {!card && allowed.length === 0 && acceptedItems.length === 0 && <Alert tone="success">{t.noProblems}</Alert>}
       </div>
     );
   }
@@ -596,7 +623,8 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
       validate: () => (proposalItems.length === 0 && keptPoints.length === 0 ? t.nothingToSend : null),
       render: () => (
         <div className="space-y-5">
-          <WizardStepHeader title={onlyKept ? t.done : formatMessage(t.sendTitle, { player })} description={onlyKept ? t.allKept : formatMessage(t.sendText, { player })} />
+          <WizardStepHeader title={!onlyKept ? formatMessage(t.sendTitle, { player }) : undecided.length > 0 ? t.partKept : t.done} description={!onlyKept ? formatMessage(t.sendText, { player }) : undecided.length > 0 ? undefined : t.allKept} />
+          {undecided.length > 0 && undecided.length < problems.length && <Alert tone="info">{formatMessage(t.stillOpen, { points: undecided.map((problem) => about(problem).title).join(', ') })}</Alert>}
           {opened?.status === 'sent' && <Alert tone="info">{formatMessage(t.waitingForPlayer, { player })}</Alert>}
           {opened?.staleAnswers && <Alert tone="info">{formatMessage(t.staleAnswers, { player })}</Alert>}
           {acceptedItems.length > 0 && (

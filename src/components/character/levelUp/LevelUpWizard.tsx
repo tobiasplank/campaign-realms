@@ -40,6 +40,7 @@ import { RollStreamProvider, useRollStream } from '../../play/RollStream';
 import type { CharacterDraft, StepProps } from '../wizard/types';
 import { createRulesLabels, featureDescription, featureName, type RulesLabels } from '../labels';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/characters';
 import '../../../i18n/parts/advancing';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaign';
@@ -223,7 +224,7 @@ function Editor({
   const sheetBefore = useMemo(() => deriveFromResolved(resolveBuild(base, content), content), [base, content]);
   const sheetAfter = useMemo(() => deriveFromResolved(finalResolved, content), [finalResolved, content]);
   const rulesOptions = useMemo<RulesOptions>(() => ({ maxLevel: earned, ...(campaign ? { homebrew: campaign.homebrew, multiclass: campaign.multiclass } : {}) }), [earned, campaign]);
-  const { points: allowed } = useAllowances();
+  const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const issues = useMemo(() => withoutAllowed(validateResolved(finalResolved, content, rulesOptions), finalResolved, allowed), [finalResolved, content, rulesOptions, allowed]);
 
   if (available === 0) {
@@ -490,6 +491,7 @@ function Editor({
         cancelHref={characterPath(record.publicId)}
         isDirty={false}
         notice={notice}
+        contentTop={allowedUnknown && issues.some(({ severity }) => severity === 'error') ? <Alert tone="warning" className="mb-4">{dictionary.characters.fixes.allowedUnknown}</Alert> : null}
         aside={aside}
       />
       {detail && (

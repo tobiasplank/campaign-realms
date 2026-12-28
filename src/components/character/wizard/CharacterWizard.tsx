@@ -197,7 +197,7 @@ function Editor({
 }) {
   const t = dictionary.characterWizard;
   const [data, setData] = useState<CharacterDraft>(initial);
-  const { points: allowed } = useAllowances();
+  const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, data.references), [dictionary, lang, content, data.references]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
   // "Saving..." shows only when a save takes longer than a moment; until then the changes count as unsaved ([UI-6])
@@ -529,9 +529,12 @@ function Editor({
       aside={aside}
       asideTitle={t.checklist.title}
       contentTop={
+        <>
+        {allowedUnknown && issues.some(({ severity }) => severity === 'error') && <Alert tone="warning" className="mb-4">{dictionary.characters.fixes.allowedUnknown}</Alert>}
         <div className="mb-4 xl:hidden">
           <ChecklistButton {...checklistProps} />
         </div>
+        </>
       }
       onIncomplete={() => {
         const first = firstOpen(build.checklist);

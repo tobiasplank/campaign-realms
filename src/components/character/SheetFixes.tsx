@@ -14,7 +14,7 @@ import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/players';
 import { describeProblem } from '../campaign/players/problemText';
 import { splitProblems } from '../../lib/characters/allowances';
-import { issueTarget } from '../../lib/characters/wizardChecklist';
+import { issueTarget, type ChecklistStep } from '../../lib/characters/wizardChecklist';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import { characterProblems, isAsked } from '../../lib/rules/srd521/problems';
@@ -80,17 +80,28 @@ export default function SheetFixes({ characterId, build, content, options, label
     }
   };
   const textOf = (problem: (typeof problems)[number]) => describeProblem(problem.issue, issues, resolved, labels, dictionary, lang, { kind: 'own' });
+  const toWizard = (step: ChecklistStep, label: string) => (
+    <a className="realm-btn realm-btn--primary realm-btn--md" href={`${editHref}?step=${step}`}>
+      <Icon name="arrow-right" />
+      {label}
+    </a>
+  );
   const points = problems.filter((problem) => !isAsked(problem, handled));
 
   return (
     <>
-      {done && <PointCard settled title={points.length === 0 ? t.doneTitle : t.donePartTitle} text={done} />}
-      {points.length > 0 && allowances.unknown && <Alert tone="warning">{t.allowedUnknown}</Alert>}
+      {done && <PointCard settled title={problems.length === 0 ? t.doneTitle : t.donePartTitle} text={done} />}
+      {problems.length > 0 && allowances.unknown && <Alert tone="warning">{t.allowedUnknown}</Alert>}
       {points.map((problem) => {
         const about = textOf(problem);
         return (
           <PointCard key={`${problem.issue.code}|${problem.issue.path}`} title={about.headline} text={[about.text, about.meaning].filter(Boolean).join(' ')}>
-            {problem.issue.path === 'backgroundBonus' ? (
+            {problem.issue.path === 'backgroundBonus' && question.stuck ? (
+              <>
+                <IncreaseQuestions question={question} labels={labels} dictionary={dictionary} lang={lang} />
+                {toWizard(question.stuck.step, t.change)}
+              </>
+            ) : problem.issue.path === 'backgroundBonus' ? (
               <>
                 <IncreaseQuestions question={question} labels={labels} dictionary={dictionary} lang={lang} />
                 {failed && <Alert tone="danger">{t.failed}</Alert>}
@@ -102,10 +113,7 @@ export default function SheetFixes({ characterId, build, content, options, label
                 </div>
               </>
             ) : (
-              <a className="realm-btn realm-btn--primary realm-btn--md" href={`${editHref}?step=${issueTarget(problem.issue, resolved).step}`}>
-                <Icon name="arrow-right" />
-                {problem.issue.severity === 'incomplete' ? t.choose : t.change}
-              </a>
+              toWizard(issueTarget(problem.issue, resolved).step, problem.issue.severity === 'incomplete' ? t.choose : t.change)
             )}
           </PointCard>
         );
