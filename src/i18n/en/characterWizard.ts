@@ -39,6 +39,8 @@ export const texts = {
       saving: "Saving...",
       saved: "All changes saved",
       failed: "Saving failed: {error}",
+      editing: "Your changes count once you save.",
+      editingChanged: "Not saved yet. Cancel leaves your character as it was.",
     },
     classStep: {
       title: "Choose a class",

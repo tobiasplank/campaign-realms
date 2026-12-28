@@ -426,8 +426,8 @@ function Editor({
       const collected = collectReferences(final, content, references ?? {});
       if (Object.keys(collected).length > 0) sheet.references = collected;
       else delete sheet.references;
-      // The state before the level up stays restorable; a failed checkpoint doesn't block the level up
-      await createCheckpoint(record.id, 'level_up').catch((err) => console.error('[characters] Checkpoint before the level up failed:', err));
+      // The state before the level up stays restorable: without its checkpoint nothing is stored
+      await createCheckpoint(record.id, 'level_up');
       const { logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
       if (campaign && record.campaignId === campaign.id) {
         await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options: rulesOptions, conform: null });

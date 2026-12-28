@@ -2729,4 +2729,76 @@ begin
 end;
 $copies$;
 
+-- Checkpoints of a player character (20261228090000): every moment keeps one, in the right order, also with a full storage
+do $checkpoints$
+declare
+  v_owner uuid := gen_random_uuid();
+  v_other uuid := gen_random_uuid();
+  v_char uuid;
+  v_manual uuid;
+  v_approved uuid;
+  v_id uuid;
+  v_name text;
+  v_step integer;
+  v_before bigint;
+begin
+  insert into t_users (name, id) values ('cpowner', v_owner), ('cpother', v_other);
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || name), now() - interval '100 days', now()
+  from t_users where name in ('cpowner', 'cpother');
+  insert into public.characters (owner_id, status) values (v_owner, 'complete') returning id into v_char;
+  foreach v_name in array array['card', 'sheet'] loop
+    insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature)
+    values (v_char, v_owner, v_name, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01');
+  end loop;
+
+  perform pg_temp.expect('somebody else keeps none', pg_temp.try_as('cpother', format('select public.create_character_checkpoint(%L, ''before_change'')', v_char)), '42501');
+  perform pg_temp.expect('approved is not the browser''s to say', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, ''approved'')', v_char)), '22023');
+  perform pg_temp.expect('nor is no reason', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, null)', v_char)), '22023');
+  perform pg_temp.expect('before a change', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, ''before_change'')', v_char)), 'ok');
+  perform pg_temp.expect('with both sections', (select string_agg(k.section, ',' order by k.section) from public.character_checkpoint_sections k join public.character_checkpoints c on c.id = k.checkpoint_id where c.character_id = v_char), 'card,sheet');
+
+  -- Approving the kept state names it so; a changed one gets its own
+  perform private.create_character_checkpoint(v_char, 'approved');
+  perform pg_temp.expect('one, approved', (select string_agg(reason, ',') from public.character_checkpoints where character_id = v_char), 'approved');
+  select id into v_approved from public.character_checkpoints where character_id = v_char;
+  update public.character_checkpoints set created_at = now() - interval '3 days' where id = v_approved;
+
+  -- The owner's own one and the lasting moments, then many small changes: 20 stay, those among them
+  for v_step in 2..26 loop
+    set local session_replication_role = replica;
+    update public.character_sections set revision = v_step where character_id = v_char and section = 'sheet';
+    set local session_replication_role = origin;
+    v_id := private.create_character_checkpoint(v_char, case v_step when 2 then 'manual' when 3 then 'completed' when 4 then 'campaign_join' when 5 then 'handover' else 'before_change' end);
+    if v_step = 2 then
+      v_manual := v_id;
+      perform private.create_character_checkpoint(v_char, 'approved');
+      perform pg_temp.expect('the owner''s own stays their own', (select reason from public.character_checkpoints where id = v_manual), 'manual');
+    end if;
+    update public.character_checkpoints set created_at = now() - interval '1 day' + v_step * interval '1 minute' where id = v_id;
+  end loop;
+  perform pg_temp.expect('twenty stay', (select count(*)::text from public.character_checkpoints where character_id = v_char), '20');
+  perform pg_temp.expect('with the own and the approved one', (select count(*)::text from public.character_checkpoints where id in (v_manual, v_approved)), '2');
+  perform pg_temp.expect('and the lasting moments', (select string_agg(reason, ',' order by reason) from public.character_checkpoints where character_id = v_char and reason not in ('manual', 'approved', 'before_change')), 'campaign_join,completed,handover');
+  perform pg_temp.expect('and the newest', (select max(k.revision)::text from public.character_checkpoint_sections k join public.character_checkpoints c on c.id = k.checkpoint_id where c.character_id = v_char and k.section = 'sheet'), '26');
+
+  -- A full storage: at twenty there is room, because the oldest goes first
+  select u.text_bytes into v_before from public.storage_usage u where u.subject_type = 'user' and u.subject_id = v_owner;
+  update public.storage_usage set text_bytes = (private.current_plan_limits()).user_text_bytes where subject_type = 'user' and subject_id = v_owner;
+  set local session_replication_role = replica;
+  update public.character_sections set revision = 27 where character_id = v_char and section = 'sheet';
+  set local session_replication_role = origin;
+  perform pg_temp.expect('full, with twenty', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, ''before_change'')', v_char)), 'ok');
+  -- With fewer the owner hears about it, a DM role's approval goes on
+  update public.storage_usage set text_bytes = v_before where subject_type = 'user' and subject_id = v_owner;
+  delete from public.character_checkpoints where character_id = v_char and id not in (v_manual, v_approved);
+  update public.storage_usage set text_bytes = (private.current_plan_limits()).user_text_bytes where subject_type = 'user' and subject_id = v_owner;
+  perform pg_temp.expect('full, with two', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, ''before_change'')', v_char)), 'PT413 user_text');
+  perform private.try_character_checkpoint(v_char, 'approved');
+  perform pg_temp.expect('the approval stores none and does not fail', (select count(*)::text from public.character_checkpoints where character_id = v_char), '2');
+  raise notice 'Checkpoints keep every moment, and the lasting ones and the owner''s own longest.';
+end;
+$checkpoints$;
+
 rollback;

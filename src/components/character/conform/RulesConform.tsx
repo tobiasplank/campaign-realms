@@ -45,6 +45,7 @@ import {
   CharacterApiError,
   duplicateCharacter,
   openOwnSection,
+  createCheckpoint,
   saveSection,
   saveSectionWithLog,
   setCharacterStatus,
@@ -260,6 +261,7 @@ function Editor({
       const collected = collectReferences(result.build, content, result.references);
       if (Object.keys(collected).length > 0) sheet.references = collected;
       else delete sheet.references;
+      await createCheckpoint(record.id, 'before_change');
       const { handle: sheetHandle, logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
       // A character already in the campaign: the log shows how it was aligned
       await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options, conform: rules });

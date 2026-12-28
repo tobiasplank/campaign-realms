@@ -387,7 +387,7 @@ export async function uploadPortrait(webp: Blob, campaignId?: string): Promise<{
 }
 
 export async function deletePortrait(path: string): Promise<void> {
-  await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${path}`, { method: 'DELETE' }).catch(() => undefined);
+  await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${path}`, { method: 'DELETE', keepalive: true }).catch(() => undefined);
 }
 
 /** Downloads, decrypts and re-encrypts a portrait under a new key (duplicates) */

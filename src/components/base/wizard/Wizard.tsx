@@ -45,6 +45,10 @@ interface WizardProps<TData> {
   cancelHref: string;
   /** Unsaved changes: Cancel asks for confirmation and leaving the page warns */
   isDirty: boolean;
+  /** Cancel was confirmed and gives the unsaved changes up */
+  onDiscard?: () => void;
+  /** Every step may be saved as it is, although one of them is open (it was before) */
+  submitOpen?: boolean;
   /** Result of the last submit, shown above the step content */
   notice?: WizardNotice | null;
   /** Preview column (wide screens only) */
@@ -89,6 +93,8 @@ export default function Wizard<TData>({
   onSubmit,
   cancelHref,
   isDirty,
+  onDiscard,
+  submitOpen = false,
   notice,
   aside,
   asideTitle,
@@ -117,11 +123,13 @@ export default function Wizard<TData>({
     goTo(requestedStep.key);
   }, [requestedStep, flow, goTo]);
 
-  // Warn before closing the tab or navigating away with unsaved changes.
+  // Warn before closing the tab or navigating away with unsaved changes; whoever
+  // confirmed Cancel was asked already.
+  const leaving = useRef(false);
   useEffect(() => {
     if (!isDirty) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
+      if (!leaving.current) event.preventDefault();
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
@@ -170,9 +178,14 @@ export default function Wizard<TData>({
   };
 
   const leave = () => window.location.assign(cancelHref);
+  const discard = () => {
+    leaving.current = true;
+    onDiscard?.();
+    leave();
+  };
 
   const handleSubmit = () => {
-    if (wizard.validateAll()) onSubmit();
+    if (submitOpen || wizard.validateAll()) onSubmit();
     else onIncomplete?.();
   };
 
@@ -197,7 +210,7 @@ export default function Wizard<TData>({
         </div>
 
         {isDirty ? (
-          <ConfirmButton icon="close" confirmLabel={labels.discardConfirm} onConfirm={leave} disabled={isSubmitting}>
+          <ConfirmButton icon="close" confirmLabel={labels.discardConfirm} onConfirm={discard} disabled={isSubmitting}>
             {labels.cancel}
           </ConfirmButton>
         ) : (
