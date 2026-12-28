@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { WindowLimiter, collabColorIndex, deriveLiveKey, openLive, parseLivePacket, parseRelayedPacket, sealLive } from '../live';
-import { appendBlocks, seedDoc } from '../liveText';
+import { appendBlocks, othersWrote, seedDoc } from '../liveText';
 import type { PlanDoc } from '../doc';
 
 const CAMPAIGN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -60,6 +60,19 @@ describe('planning live packets (R)', () => {
     Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
     expect(a.getXmlFragment('default').toString()).toBe(b.getXmlFragment('default').toString());
     expect(a.getXmlFragment('default').toString().match(/Start text\./g)).toHaveLength(1);
+  });
+
+  it('knows whether somebody else wrote in it, also when nothing of it is left', () => {
+    const [mine, theirs] = [new Y.Doc(), new Y.Doc()];
+    seedDoc(mine, { type: 'doc', content: [{ type: 'paragraph' }] });
+    mine.getText('t').insert(0, 'Mine');
+    expect(othersWrote(mine)).toBe(false);
+    Y.applyUpdate(theirs, Y.encodeStateAsUpdate(mine));
+    expect(othersWrote(mine)).toBe(false);
+    theirs.getText('t').insert(4, ' secret');
+    theirs.getText('t').delete(4, 7);
+    Y.applyUpdate(mine, Y.encodeStateAsUpdate(theirs));
+    expect([mine.getText('t').toString(), othersWrote(mine)]).toEqual(['Mine', true]);
   });
 
   it('appends the assistant\'s blocks to a shared text, also while an editor types', () => {

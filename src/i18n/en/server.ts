@@ -45,6 +45,18 @@ export const texts = {
     home: "Back to the start",
     back: "Go back",
   },
+  access: {
+    revoked: "You no longer have access to this campaign.",
+    role: "Your role in this campaign has changed, so the page was reloaded.",
+    keptTitle: "Your role in this campaign has changed",
+    kept: "This page can't save your text any more. Copy it if you want to keep it, then go on.",
+    text: "Your unsaved text",
+    continue: "Continue",
+  },
+  stale: {
+    title: "The latest state couldn't be loaded right now.",
+    text: "The page keeps trying by itself. What you typed stays.",
+  },
   outdated: {
     title: "This page is too old to save.",
     read: "You can keep reading. Reload the page to continue.",

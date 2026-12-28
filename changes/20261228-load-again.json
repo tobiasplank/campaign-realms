@@ -1,0 +1,4 @@
+{
+  "parts": { "realtime": "patch", "dashboard": "patch", "planning": "patch", "world": "patch" },
+  "summary": "Load a campaign page again by itself after a failed request, say so when that takes longer, and show saved whereabouts and planning folders at once"
+}

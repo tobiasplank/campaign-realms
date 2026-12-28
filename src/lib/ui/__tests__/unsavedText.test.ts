@@ -19,6 +19,35 @@ describe('unsaved text', () => {
     expect(unsaved.collect()).toBe('');
   });
 
+  it('knows which text is all the own', () => {
+    const unsaved = new UnsavedText();
+    const note = field('A note on the ambush', 'Ask about the tower.');
+    const plan = field('Plan', 'The mayor is the traitor. We');
+    const chat = field('Chat', 'Hello');
+    unsaved.typed(note, note.source, true);
+    unsaved.typed(plan, plan.source, false);
+    // Emptied once and written again: what stood there first still came from the page
+    unsaved.typed(plan, plan.source, true);
+    unsaved.typed(chat, chat.source, true);
+    expect(unsaved.collect(true)).toBe('Ask about the tower.\n\nHello');
+    const editor = field('A note on the ambush', 'Ask about the tower.');
+    unsaved.replaced(note, editor, editor.source);
+    expect(unsaved.collect(true)).toBe('Hello\n\nAsk about the tower.');
+  });
+
+  it('leaves out a text others wrote in as well', () => {
+    const unsaved = new UnsavedText();
+    let others = false;
+    const plan = field('Plan', 'Mine.');
+    unsaved.typed(plan, { ...plan.source, shared: () => others }, true);
+    expect(unsaved.collect(true)).toBe('Mine.');
+    others = true;
+    plan.state.value = 'Mine. A secret of another one.';
+    expect(unsaved.collect(true)).toBe('');
+    // For the member's own copy while nothing was taken away it stays
+    expect(unsaved.collect()).toBe('Mine. A secret of another one.');
+  });
+
   it('names the fields when there are several and reads their newest text', () => {
     const unsaved = new UnsavedText();
     const title = field('Title', 'Tower');

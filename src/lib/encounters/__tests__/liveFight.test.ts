@@ -14,7 +14,6 @@ vi.mock('../client', () => ({
   },
 }));
 vi.mock('../../realtime/client', () => ({
-  REVOKED_EVENT: 'revoked',
   subscribeRealtime: (_campaign: string, listener: { onChange: () => void; onOpen?: () => void }) => {
     mocks.signal = listener.onChange;
     listener.onOpen?.();
@@ -22,6 +21,7 @@ vi.mock('../../realtime/client', () => ({
   },
 }));
 
+import { REVOKED_EVENT } from '../../realtime/access';
 import { EncounterError } from '../client';
 import { fightSnapshot, isFightStale, NO_FIGHT, reloadedFight, reloadFight, watchFight } from '../liveFight';
 
@@ -220,12 +220,12 @@ describe('the live fight of a page', () => {
   it('lets go of the fight when the membership ends, also while a load runs', async () => {
     const { listener } = watch();
     await settle();
-    window.dispatchEvent(new CustomEvent('revoked', { detail: { campaign: 'other' } }));
+    window.dispatchEvent(new CustomEvent(REVOKED_EVENT, { detail: { campaign: 'other' } }));
     expect(fightSnapshot('c', 'me').denied).toBe(false);
     const answers: ((value: unknown) => void)[] = [];
     mocks.load.mockImplementationOnce(() => new Promise((resolve) => answers.push(resolve)));
     reloadFight('c', 'me');
-    window.dispatchEvent(new CustomEvent('revoked', { detail: { campaign: 'c' } }));
+    window.dispatchEvent(new CustomEvent(REVOKED_EVENT, { detail: { campaign: 'c' } }));
     expect(fightSnapshot('c', 'me')).toEqual({ loaded: null, failed: true, denied: true });
     expect(listener).toHaveBeenCalledTimes(2);
     answers[0]({ run: 'late' });

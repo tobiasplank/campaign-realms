@@ -4,6 +4,7 @@
  * the area's error with the server's localized text and parses the body with
  * the caller's wire parser, so no client trusts a response with `as`.
  */
+import { isPassing, markMadeUpFor, readBegins, readFailed } from './loadAgain';
 import { apiFetch } from './request';
 import { serverMessageOf } from '../ui/serverMessage';
 import { type Parser, WireError } from './wire';
@@ -27,20 +28,47 @@ const errorText = (body: unknown): string | undefined => {
 
 /** Fetches `url` as JSON and returns the body parsed by `parser` */
 export async function fetchWire<T>(url: string, init: RequestInit | undefined, parser: Parser<T>, toError: ErrorFactory, options: WireOptions = {}): Promise<T> {
+  const isRead = (init?.method ?? 'GET').toUpperCase() === 'GET';
+  const over = isRead ? readBegins() : undefined;
+  try {
+    return await request(url, init, isRead, parser, toError, options);
+  } finally {
+    over?.();
+  }
+}
+
+async function request<T>(url: string, init: RequestInit | undefined, isRead: boolean, parser: Parser<T>, toError: ErrorFactory, options: WireOptions): Promise<T> {
+  /** Nobody else would ask again: the page makes up for it by itself */
+  let again = false;
+  const failed = () => {
+    if (isRead && !init?.signal?.aborted) again = readFailed();
+  };
+  const raised = (err: unknown) => {
+    if (again) markMadeUpFor(err);
+    return err;
+  };
   const response = await apiFetch(url, {
     ...init,
     // Multipart uploads set their own content type
     headers: { ...(typeof init?.body === 'string' ? { 'Content-Type': 'application/json' } : {}), Accept: 'application/json', ...init?.headers },
+  }).catch((err: unknown) => {
+    failed();
+    throw raised(err);
   });
-  const body: unknown = await response.json().catch(() => ({}));
+  const body: unknown = await response.json().catch(() => {
+    // The connection broke in the middle of the answer
+    if (response.ok) failed();
+    return {};
+  });
+  if (isPassing(response.status)) failed();
   const succeeded = !options.requireSuccess || (typeof body === 'object' && body !== null && 'success' in body && body.success === true);
-  if (!response.ok || !succeeded) throw toError(response.status, errorText(body), body);
+  if (!response.ok || !succeeded) throw raised(toError(response.status, errorText(body), body));
   try {
     return parser(body);
   } catch (err) {
     if (err instanceof WireError) {
       console.error('[api] Unexpected response shape:', err.path);
-      throw toError(response.status, undefined, undefined);
+      throw raised(toError(response.status, undefined, undefined));
     }
     throw err;
   }

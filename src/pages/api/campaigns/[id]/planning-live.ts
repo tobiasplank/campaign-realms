@@ -16,9 +16,9 @@ import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { contentError, contentRequest, type ContentRequest } from '../../../../lib/campaignContent/server';
 import { broadcastLive, listenLive, realtimeAvailable } from '../../../../lib/realtime/hub';
-import { openEventStream } from '../../../../lib/realtime/eventStream';
+import { openEventStream, signInEnd } from '../../../../lib/realtime/eventStream';
 import { isCampaignDm } from '../../../../lib/rbac';
-import { toCampaignRole } from '../../../../lib/campaign/roles';
+import { readStreamRole } from '../../../../lib/campaign/currentRole';
 import { LIVE_LIMITS, WindowLimiter, parseLivePacket, parseRelayedPacket } from '../../../../lib/planning/live';
 import { UUID } from '../../../../lib/validate';
 
@@ -31,12 +31,12 @@ const sizeLimiter = new WindowLimiter(40 * LIVE_LIMITS.data, 60_000);
 const ROLE_TTL_MS = 30_000;
 const roles = new Map<string, { dm: boolean; at: number }>();
 
-async function isDm(request: ContentRequest, fresh = false): Promise<boolean> {
-  const key = `${request.campaignId}:${request.userId}`;
+/** Throws when the database does not answer */
+async function isDm({ campaignId, userId }: ContentRequest, fresh = false): Promise<boolean> {
+  const key = `${campaignId}:${userId}`;
   const cached = roles.get(key);
   if (!fresh && cached && Date.now() - cached.at < ROLE_TTL_MS) return cached.dm;
-  const { data } = await request.supabase.from('campaign_members').select('role').eq('campaign_id', request.campaignId).eq('user_id', request.userId).maybeSingle();
-  const dm = isCampaignDm(toCampaignRole(data?.role));
+  const dm = isCampaignDm(await readStreamRole(campaignId, userId));
   if (roles.size > 5000) roles.clear();
   roles.set(key, { dm, at: Date.now() });
   return dm;
@@ -48,11 +48,14 @@ export const GET: APIRoute = async (context) => {
   const entry = context.url.searchParams.get('entry') ?? '';
   if (!UUID.test(entry)) return contentError('invalidRequest', 400, request.locale);
   if (!realtimeAvailable()) return contentError('liveUnavailable', 503, request.locale);
-  if (!(await isDm(request, true))) return contentError('forbidden', 403, request.locale);
+  const dm = await isDm(request, true).catch(() => null);
+  if (dm === null) return contentError('liveUnavailable', 503, request.locale);
+  if (!dm) return contentError('forbidden', 403, request.locale);
   const wanted = entry.toLowerCase();
 
   const response = openEventStream({
     userId: request.userId,
+    signedInUntil: await signInEnd(request.supabase),
     kind: 'live',
     signal: context.request.signal,
     retryMs: 3000,
@@ -83,7 +86,9 @@ export const POST: APIRoute = async (context) => {
   if (!realtimeAvailable()) return contentError('liveUnavailable', 503, locale);
   const now = Date.now();
   if (!limiter.allow(request.userId, now) || !sizeLimiter.allow(request.userId, now, packet.data.length)) return contentError('liveRateLimited', 429, locale);
-  if (!(await isDm(request))) return contentError('forbidden', 403, locale);
+  const dm = await isDm(request).catch(() => null);
+  if (dm === null) return contentError('liveUnavailable', 503, locale);
+  if (!dm) return contentError('forbidden', 403, locale);
   const sent = await broadcastLive(`planning:${request.campaignId}`, { ...packet, from: request.userId });
   if (!sent) return contentError('liveUnavailable', 503, locale);
   return json({ success: true });
