@@ -21,9 +21,9 @@ afterEach(() => {
 });
 
 /** A browser with a session that has to be renewed; long ones come in two pieces */
-function browser() {
+function browser(expiresAt = 1) {
   const user = { id: 'mira', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
-  const value = `base64-${Buffer.from(JSON.stringify({ access_token: 'a.b.c', refresh_token: 'old', token_type: 'bearer', expires_in: 3600, expires_at: 1, user })).toString('base64url')}`;
+  const value = `base64-${Buffer.from(JSON.stringify({ access_token: 'a.b.c', refresh_token: 'old', token_type: 'bearer', expires_in: 3600, expires_at: expiresAt, user })).toString('base64url')}`;
   const cookies = {
     get: (name: string) => (name in written ? { value: written[name] } : undefined),
     set: (name: string, to: string) => void (written[name] = to),
@@ -61,6 +61,17 @@ it('gives up renewing after a few seconds, not after half a minute', async () =>
   vi.useRealTimers();
   expect(isUnclear(error)).toBe(true);
   expect(after).toBeLessThan(8_000);
+});
+
+it('does not wait for long when the service holds the question who is signed in', async () => {
+  const waits = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(AbortSignal.abort());
+  vi.stubGlobal('fetch', (_: string, init: RequestInit) => new Promise((_answer, fail) => init.signal?.aborted && fail(init.signal.reason)));
+  const context = browser(Math.floor(Date.now() / 1000) + 3600);
+  const { error } = await createSupabaseServerClient(context).auth.getUser();
+  expect(isUnclear(error)).toBe(true);
+  expect(waits).toHaveBeenCalledWith(8_000);
+  expect(written).toEqual({});
+  waits.mockRestore();
 });
 
 it.each([429, 400, 200])('takes them off at the sign-out, also when renewing answers %i', async (status) => {

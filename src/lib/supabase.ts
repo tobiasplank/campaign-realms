@@ -47,6 +47,9 @@ const requestClients = new WeakMap<AstroCookies, ServerClient>();
 /** How long a request tries to renew a sign-in: the library would go on for half a minute after a failure, but gives up when told that too many ask */
 const RENEW_FOR_MS = 3_000;
 
+/** How long a request waits for the service to say who is signed in: while it restarts, its gateway may hold the question for a minute */
+const ASK_FOR_MS = 8_000;
+
 /** Requests whose sign-in the service itself refused, unlike one the library could not even read */
 const refusedRequests = new WeakSet<AstroCookies>();
 
@@ -66,7 +69,7 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
         const renews = address.startsWith(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`);
         if (renews) renewingSince ||= Date.now();
         // eslint-disable-next-line no-restricted-syntax -- the server asks the sign-in service and the database, not our own API
-        const asked = fetch(input, init);
+        const asked = fetch(input, address === `${supabaseUrl}/auth/v1/user` && init?.method === 'GET' ? { ...init, signal: AbortSignal.timeout(ASK_FOR_MS) } : init);
         const response = renews ? await asked.catch(() => new Response('{}', { status: 503 })) : await asked;
         if (renews && response.status >= 500 && Date.now() - renewingSince > RENEW_FOR_MS) return new Response('{}', { status: 429 });
         if (response.status >= 400 && response.status < 500 && address.startsWith(`${supabaseUrl}/auth/v1/`)) refusedRequests.add(context.cookies);
