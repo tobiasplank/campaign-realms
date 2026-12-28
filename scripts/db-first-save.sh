@@ -62,6 +62,17 @@ begin
    where s.character_id = first_save.id('npc') and s.section = 'sheet' and s.revision = p_revision - 1;
   return case when found then 'done' else 'nothing' end;
 end $$;
+-- The same save, stopped where it has counted its bytes and not yet reached the character
+create function first_save.count_bytes() returns void language sql security definer as $$ select 1 from public.storage_usage for update $$;
+create function first_save.counted_save(p_device text, p_revision integer) returns text language plpgsql as $$
+begin
+  perform first_save.count_bytes();
+  perform first_save.hold();
+  update public.character_sections s
+     set revision = p_revision, iv = first_save.bytes(p_device, 12), ciphertext = first_save.bytes(p_device, 1024), owner_signature = first_save.bytes(p_device, 64)
+   where s.character_id = first_save.id('npc') and s.section = 'sheet' and s.revision = p_revision - 1;
+  return case when found then 'done' else 'nothing' end;
+end $$;
 insert into first_save.ids (name) values ('dm'), ('dm2'), ('player'), ('camp'), ('character'), ('npc');
 update public.system_settings set registration_open = true;
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
@@ -157,6 +168,13 @@ both "Grants of an NPC" dm "first_save.grants('11')" dm2 "first_save.grants('22'
 expect "All of them come from the later one" "$(stored npc card)" "campaign 22 campaign_gm 22"
 expect "Grants for an outdated campaign key" "$(as dm "first_save.grants('33', 2)")" "40001 key_version_conflict"
 expect "The old ones stay" "$(stored npc card)" "campaign 22 campaign_gm 22"
+
+# The two take the counter and the character in opposite order: the database ends
+# one of them, and the route sends it once more (againAfterDeadlock)
+rested
+both "A save and grants that wait for each other" dm "first_save.counted_save('77', 4)" dm2 "first_save.grants('44')" "done" "40P01"
+expect "The grants with the second try" "$(as dm2 "first_save.grants('44')")" "done"
+expect "Both are stored" "$(stored npc sheet), $(stored npc card)" "77 campaign_gm 33, campaign 44 campaign_gm 44"
 
 sql -c "drop schema first_save cascade" > /dev/null 2>&1
 exit "$failed"

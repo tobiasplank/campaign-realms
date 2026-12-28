@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "presentation",
+  "title": {
+    "en": "Handouts: show pictures to everyone at once",
+    "de": "Unterlagen: Bilder allen zugleich zeigen"
+  },
+  "points": [
+    {
+      "en": "The menu has a new entry “Handouts”. There you find quests, documents and maps side by side as tabs.",
+      "de": "Im Menü gibt es den neuen Punkt „Unterlagen“. Dort findest du Quests, Dokumente und Karten als Reiter nebeneinander."
+    },
+    {
+      "en": "On the tab “On the table”, the DM shows a picture to everyone in the campaign at once with “Show a picture”, for example a place or a face.",
+      "de": "Im Reiter „Auf dem Tisch“ zeigt der DM mit „Bild zeigen“ allen in der Kampagne zugleich ein Bild, zum Beispiel einen Ort oder ein Gesicht."
+    },
+    {
+      "en": "As a DM you can put pictures into the “Queue” beforehand and show them one after the other with “Show next”.",
+      "de": "Als DM kannst du Bilder vorher in den „Ablauf“ legen und sie mit „Nächstes zeigen“ nacheinander zeigen."
+    },
+    {
+      "en": "Under “Shown today” you can look at the pictures again until the session ends.",
+      "de": "Unter „Heute gezeigt“ kannst du dir die Bilder noch einmal ansehen, bis die Session endet."
+    }
+  ],
+  "details": {
+    "en": "Whoever is on another page right now gets a hint and gets there with “Look”.\n\n“Second screen” opens the picture without buttons, for example for a television.\n\nWithout a running session, the pictures leave “Shown today” after 12 hours.",
+    "de": "Wer gerade auf einer anderen Seite ist, bekommt einen Hinweis und kommt mit „Ansehen“ dorthin.\n\n„Zweiter Bildschirm“ öffnet das Bild ohne Knöpfe, zum Beispiel für einen Fernseher.\n\nOhne laufende Session verschwinden die Bilder nach 12 Stunden aus „Heute gezeigt“."
+  },
+  "image": {
+    "en": "/releases/20261227-handouts-area/table-en.webp",
+    "de": "/releases/20261227-handouts-area/table-de.webp"
+  },
+  "alt": {
+    "en": "The page “Handouts” with a painted coast on the table and a queue of further pictures",
+    "de": "Die Seite „Unterlagen“ mit einer gemalten Steilküste auf dem Tisch und einem Ablauf weiterer Bilder"
+  }
+}

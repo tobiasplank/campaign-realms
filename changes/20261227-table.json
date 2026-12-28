@@ -1,0 +1,11 @@
+{
+  "parts": {
+    "presentation": "minor",
+    "dashboard": "minor",
+    "codex": "none",
+    "assistant": "none"
+  },
+  "summary": "Show pictures of a scene to everyone on a shared table",
+  "reason": "The codex and the assistant only share code with the table",
+  "note": "20261227-handouts-area"
+}

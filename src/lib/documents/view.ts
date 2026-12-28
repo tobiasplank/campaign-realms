@@ -2,7 +2,7 @@
  * What lists of documents show (plan 20261221_plan_next_stage/07, phase 2):
  * search, a short text for small papers and who holds a document. Pure.
  */
-import type { PaperLook } from '../campaign/tradePapers';
+import type { PaperLook } from '../campaign/paperLook';
 import { splitMentions } from '../mentions';
 import { passagesOf } from '../textFragments';
 import type { WikiRecipients } from '../wiki/store';

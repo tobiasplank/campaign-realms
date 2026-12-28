@@ -25,7 +25,8 @@ import { DOCUMENT_KINDS, DOCUMENT_LIMITS, SEAL_COLORS } from '../../documents/do
 import { parseInventoryChange } from '../inventory';
 import type { OpenedEntry } from '../inventoryStore';
 import type { CampaignKeys } from '../keys';
-import { COVER_MAX, layPapers, openTradePapers, PAPER_KINDS, PAPER_SEALS, parseLabel, type PaperLook } from '../tradePapers';
+import { COVER_MAX, PAPER_KINDS, PAPER_SEALS, type PaperLook } from '../paperLook';
+import { layPapers, openTradePapers, parseLabel } from '../tradePapers';
 import { LABEL_BYTES, parseLaidPapers, type LaidPaperWrite, type StoredTradePaper } from '../tradePaperWire';
 import { confirmTransfer, type WaitingTransfer } from '../transferChecks';
 import { base64ByteLength } from '../../characters/wire';

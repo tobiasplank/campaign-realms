@@ -75,7 +75,6 @@ export default function RollLogButton({ userId, lang, dictionary: given, onRoll,
       )}
       <FloatingActionButton
         ref={buttonRef}
-        shape="hexagon"
         icon={open ? 'close' : 'dices'}
         label={open ? t.close : formatMessage(t.open, {})}
         title={t.open}

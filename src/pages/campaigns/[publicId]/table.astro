@@ -1,0 +1,39 @@
+---
+/**
+ * "On the table" (plan 20261221_plan_next_stage/07b): what the DM shows to
+ * everyone. `?view=screen` is the same without controls, for a television or
+ * projector beside the players. Only available when the module is on.
+ */
+import BaseDocument from '../../../layouts/BaseDocument.astro';
+import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import MaterialsHeader from '../../../components/campaign/workspace/MaterialsHeader.astro';
+import TableApp from '../../../components/presentation/TableApp';
+import TableScreen from '../../../components/presentation/TableScreen';
+import { memberPage } from '../../../lib/campaignContent/pages';
+import { campaignPath } from '../../../lib/campaign/invites';
+import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
+import { isCampaignDm } from '../../../lib/rbac';
+const { t } = Astro.locals;
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId, role } = page;
+const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
+if (!modules.presentation) return Astro.redirect(campaignPath(publicId));
+const isDm = isCampaignDm(role);
+const own = { lang: locale, userId: page.userId, campaignId: campaign.id };
+const title = t('campaignWorkspace.ribbon.table');
+---
+
+{Astro.url.searchParams.get('view') === 'screen' ? (
+  <BaseDocument title={title} lang={locale}>
+    <TableScreen client:only="react" {...own} />
+  </BaseDocument>
+) : (
+  <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={title} current="table" width="wide">
+    <div class="space-y-6">
+      <MaterialsHeader tab="table" publicId={publicId} modules={modules} isDm={isDm} />
+      <TableApp client:only="react" {...own} isDm={isDm} screenHref={`${campaignPath(publicId)}/table?view=screen`} />
+    </div>
+  </CampaignAreaLayout>
+)}

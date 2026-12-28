@@ -73,5 +73,25 @@
       "ai": "assisted",
       "show": "place"
     }
+  },
+  {
+    "name": "papers on the shelf",
+    "value": {
+      "v": 1,
+      "name": "Reed & Rope",
+      "description": "",
+      "worldId": null,
+      "merchant": {"worldId": null, "name": "Old Tam"},
+      "open": true,
+      "factor": 100,
+      "buyback": 50,
+      "adjustments": [],
+      "haggle": {"enabled": false, "dc": 15},
+      "stock": [],
+      "papers": [
+        {"id": "00000000-0000-7000-8000-000000000021", "look": {"kind": "letter", "cover": "To whom it may concern", "seal": "red", "sealed": true}, "price": 2500},
+        {"id": "00000000-0000-7000-8000-000000000022", "look": {"kind": "note", "cover": ""}, "price": 0}
+      ]
+    }
   }
 ]

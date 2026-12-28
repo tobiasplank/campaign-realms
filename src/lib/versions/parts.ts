@@ -103,10 +103,15 @@ export const PARTS = {
     nameKey: 'versions.parts.documents',
     paths: ['src/components/documents/', 'src/lib/documents/', 'src/styles/documents.css', 'src/styles/documents.late.css', `${CAMPAIGN}/documents.astro`, `${CAMPAIGN_API}/documents.ts`],
   },
+  presentation: {
+    group: 'modules',
+    nameKey: 'versions.parts.presentation',
+    paths: ['src/components/presentation/', 'src/lib/presentation/', 'src/styles/materials.css', 'src/styles/table.css', 'src/styles/table.late.css', `${CAMPAIGN}/table.astro`, `${CAMPAIGN}/pictures.astro`, `${CAMPAIGN_API}/table-viewers.ts`],
+  },
   shops: {
     group: 'modules',
     nameKey: 'versions.parts.shops',
-    paths: ['src/components/shops/', 'src/lib/shops/', `${CAMPAIGN}/shops.astro`, `${CAMPAIGN_API}/shop-event.ts`, `${CAMPAIGN_API}/shop-rows.ts`],
+    paths: ['src/components/shops/', 'src/lib/shops/', `${CAMPAIGN}/shops.astro`, `${CAMPAIGN_API}/shop-event.ts`, `${CAMPAIGN_API}/shop-rows.ts`, `${CAMPAIGN_API}/shop-papers.ts`],
   },
   dashboard: {
     group: 'areas',
@@ -168,6 +173,7 @@ export const PARTS = {
       'src/lib/campaign/party.ts',
       'src/lib/campaign/partyKinds.ts',
       'src/lib/campaign/partyRoles.ts',
+      'src/lib/campaign/partySaving.ts',
       'src/lib/campaign/players.ts',
       'src/lib/campaign/roles.ts',
       'src/lib/campaign/roster.ts',
@@ -328,6 +334,7 @@ export const PARTS = {
       'src/lib/campaign/startingEquipment.ts',
       'src/lib/campaign/tradeWire.ts',
       'src/lib/campaign/tradePaperWire.ts',
+      'src/lib/campaign/paperLook.ts',
       'src/lib/campaign/tradePapers.ts',
       'src/lib/campaign/trades.ts',
       'src/lib/campaign/transferChecks.ts',
@@ -497,6 +504,7 @@ export const SHARED_PATHS: readonly string[] = [
   'src/middleware.ts',
   'src/pages/api/assets/',
   'src/styles/__tests__/',
+  'src/styles/crop.late.css',
   'src/styles/global.css',
   'src/styles/textures/',
   'src/types/',
@@ -513,6 +521,7 @@ export const MODULE_PARTS: Record<CampaignModuleId, PartId | null> = {
   planning: 'planning',
   quests: 'quests',
   shops: 'shops',
+  presentation: 'presentation',
 };
 
 /** Part of each area the ribbon links to; the settings wizard belongs to the campaign's own pages */
@@ -526,6 +535,9 @@ export const AREA_PARTS: Record<RibbonArea, PartId> = {
   world: 'world',
   maps: 'maps',
   planning: 'planning',
+  materials: 'dashboard',
+  table: 'presentation',
+  pictures: 'presentation',
   quests: 'quests',
   documents: 'documents',
   shops: 'shops',

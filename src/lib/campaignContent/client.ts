@@ -266,6 +266,9 @@ export class ContentSaveError extends Error {
   }
 }
 
+/** True when nothing was stored for certain; without an answer the row may exist and needs the files it names */
+export const surelyNotStored = (err: unknown): boolean => err instanceof ContentSaveError || (err instanceof ContentRequestError && err.status >= 400 && err.status < 500);
+
 /**
  * Grants of a content key: 'party' content for the campaign key; 'gm' and
  * 'selected' content for the DM key, 'selected' content also for each

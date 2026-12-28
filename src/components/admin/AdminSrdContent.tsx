@@ -10,7 +10,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
 import EntityAvatar from '../base/EntityAvatar';
-import ImageCropEditor from '../base/ImageCropEditor';
+import { later } from '../base/Later';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
@@ -36,6 +36,8 @@ import { ServerMessageError, serverMessageOf } from '../../lib/ui/serverMessage'
 import { mergeEditedData, parseSrdImage, parseSrdOverride, SRD_IMAGE_CREDIT_MAX, SRD_IMAGE_USES, type SrdImage, type SrdOverride } from '../../lib/srd/overrides';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import type { SrdName } from '../../lib/srd/load';
+
+const ImageCropEditor = later(() => import('../base/ImageCropEditor'), { spinner: true });
 
 type Dictionary = ReturnType<typeof getTranslations>;
 

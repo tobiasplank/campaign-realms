@@ -54,6 +54,7 @@ export const texts: typeof english = {
     accountTitle: "In diesem Browser ist jetzt ein anderes Konto angemeldet.",
     accountRead: "Lade die Seite neu, um mit diesem Konto weiterzumachen.",
     accountReloaded: "In diesem Browser ist jetzt ein anderes Konto angemeldet. Die Seite wurde deshalb neu geladen.",
+    signedOut: "Dieses Gerät wurde abgemeldet. Melde dich erneut an, um weiterzumachen.",
     copy: "Text kopieren",
     copied: "Text kopiert.",
     copyFailed: "Der Text konnte nicht kopiert werden. Markiere ihn auf der Seite und kopiere ihn von Hand.",
@@ -356,6 +357,12 @@ export const texts: typeof english = {
     },
   },
   campaignWorkspace: {
+    storage: {
+      near: "Der Platz für Texte in dieser Kampagne ist zu {percent} belegt.",
+      full: "Der Platz für Texte in dieser Kampagne ist zu {percent} belegt. Ist er voll, lassen sich keine neuen Inhalte mehr speichern, und Chat und Protokoll löschen ihre ältesten Einträge. Lesen und Löschen geht immer.",
+      open: "Speicher ansehen",
+      hide: "Hinweis ausblenden",
+    },
     topBar: {
       backToDashboard: "Dashboard",
       statusSuspended: "Gesperrt",
@@ -365,6 +372,14 @@ export const texts: typeof english = {
     },
     ribbon: {
       title: "Navigation",
+      materials: "Unterlagen",
+      materialsIntro: "Quests, Papiere, Karten und Bilder an einem Ort",
+      table: "Auf dem Tisch",
+      tableShort: "Tisch",
+      pictures: "Bilder",
+      showPicture: "Bild zeigen",
+      showPictureShort: "Bild",
+      materialsTabs: "Bereiche der Unterlagen",
       menuOpen: "Menü öffnen",
       menuClose: "Menü schließen",
       overview: "Übersicht",

@@ -39,6 +39,9 @@ describe('loot prefill', () => {
     expect(takeLootPrefill(C)?.booking).toEqual({ kind: 'quest', questId: quest, parts: ['advance', 'o1'], status: 'completed' });
     storeLootPrefill(C, { v: 1, title: 'Plunder', characters: [], xp: 0, gear: [], booking: { kind: 'shop', shopId: quest } });
     expect(takeLootPrefill(C)?.booking).toEqual({ kind: 'shop', shopId: quest });
+    const ids = Array.from({ length: 21 }, (_none, index) => `01a240e4-26d7-79b3-b850-bfdd13a7b${String(100 + index)}`);
+    storeLootPrefill(C, { v: 1, title: 'Plunder', characters: [], xp: 0, gear: [], booking: { kind: 'shop', shopId: quest, papers: ['x', ids[0], ...ids], papersOnly: true } });
+    expect(takeLootPrefill(C)?.booking).toEqual({ kind: 'shop', shopId: quest, papers: ids.slice(0, 20), papersOnly: true });
     for (const booking of [{ kind: 'shop', shopId: 'x' }, { kind: 'quest', questId: quest, parts: [] }, { kind: 'other' }]) {
       sessionStorage.setItem(`realm-loot:${C}`, JSON.stringify({ v: 1, title: 'x', characters: [], xp: 0, gear: [], booking }));
       expect(takeLootPrefill(C)?.booking).toBeUndefined();
