@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import DetailDrawer from '../base/DetailDrawer';
 import { later } from '../base/Later';
+import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import { fetchProposal } from '../../lib/characters/proposals';
 import type { ProposalStatus } from '../../lib/characters/proposalWire';
