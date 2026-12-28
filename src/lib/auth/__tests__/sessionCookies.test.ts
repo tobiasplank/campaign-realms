@@ -2,19 +2,27 @@
 import type { APIContext, AstroCookies } from 'astro';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { POST as logout } from '../../../pages/api/auth/logout';
+import { isOutage } from '../outage';
 import { createSupabaseServerClient } from '../../supabase';
 
 const NAME = 'sb-realm-auth-token';
-let answer: { status: number; body: object };
+let answer: { status: number; body: object; type?: string };
 let written: Record<string, string>;
+let asked: string[];
 
 beforeEach(() => {
   vi.stubEnv('PUBLIC_SUPABASE_URL', 'https://realm.example');
   vi.stubEnv('PUBLIC_SUPABASE_ANON_KEY', 'anon');
-  vi.stubGlobal('fetch', async () => new Response(JSON.stringify(answer.body), { status: answer.status, headers: { 'Content-Type': 'application/json' } }));
+  asked = [];
+  vi.stubGlobal('fetch', async (url: string) => {
+    asked.push(url.split('/').at(-1) ?? '');
+    if (answer.status === 0) throw new TypeError('unreachable');
+    return new Response(JSON.stringify(answer.body), { status: answer.status, headers: { 'Content-Type': answer.type ?? 'application/json' } });
+  });
   written = {};
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -65,4 +73,35 @@ it.each([429, 400, 200])('takes them off at the sign-out, also when renewing ans
   await supabase.auth.getUser();
   expect((await logout({ ...context, locals: { supabase } } as unknown as APIContext)).status).toBe(200);
   expect(written).toEqual(gone);
+});
+
+it.each([503, 0])('gives up after a few seconds while the service is down (%i), and keeps them', async (status) => {
+  vi.useFakeTimers();
+  answer = { status, body: {} };
+  const started = Date.now();
+  const asking = createSupabaseServerClient(browser()).auth.getUser();
+  await vi.runAllTimersAsync();
+  expect(isOutage((await asking).error)).toBe(true);
+  expect(Date.now() - started).toBeLessThan(5000);
+  expect(asked.length).toBeGreaterThan(2);
+  expect(written).toEqual({});
+});
+
+it('asks once per request who is signed in, and again after the sign-in changed', async () => {
+  const user = { id: 'mira', user_metadata: {} };
+  answer = { status: 200, body: { access_token: 'x.y.z', refresh_token: 'new', token_type: 'bearer', expires_in: 3600, user, ...user } };
+  const { auth } = createSupabaseServerClient(browser());
+  const questions = () => asked.filter((path) => path === 'user').length;
+  await auth.getUser();
+  expect((await auth.getUser()).data.user?.id).toBe('mira');
+  expect(questions()).toBe(1);
+  await auth.signInWithPassword({ email: 'mira@example.test', password: 'the password' });
+  await auth.getUser();
+  expect(questions()).toBe(2);
+});
+
+it('keeps them after an answer that is not from the service', async () => {
+  answer = { status: 404, body: {}, type: 'text/html' };
+  expect(isOutage((await createSupabaseServerClient(browser()).auth.getUser()).error)).toBe(true);
+  expect(written).toEqual({});
 });

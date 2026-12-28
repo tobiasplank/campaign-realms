@@ -44,6 +44,9 @@ type ServerClient = ReturnType<typeof createServerClient<Database>>;
 // cookies after the response has already started streaming.
 const requestClients = new WeakMap<AstroCookies, ServerClient>();
 
+/** How long a page tries to renew the session while the service gives no answer */
+const RENEW_MS = 2000;
+
 /** The session's cookies: the token (in pieces when it is long) and the account's data */
 const SESSION_COOKIE = /-auth-token(?:-user)?(?:\.\d+)?$/;
 
@@ -56,11 +59,20 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
   // The library drops the session when renewing it is refused, also when the
   // service only takes no more requests just now. Then the cookies stay, until a new session replaces them.
   let keepSession = false;
+  // It also asks again for half a minute while the service is down; nobody waits that long for a page
+  let renewUntil = 0;
   const watchedFetch: typeof fetch = async (input, init) => {
-    const response = await fetch(input, init); // eslint-disable-line no-restricted-syntax -- the server asks the sign-in service, not our API
+    const ask = () => fetch(input, init); // eslint-disable-line no-restricted-syntax -- the server asks the sign-in service, not our API
     const url = input instanceof Request ? input.url : String(input);
-    if (response.status === 429 && url.includes('/token?grant_type=refresh_token')) keepSession = true;
-    return response;
+    if (!url.includes('/token?grant_type=refresh_token')) return ask();
+    renewUntil ||= Date.now() + RENEW_MS;
+    const response = await ask().catch(() => Response.json({}, { status: 503 }));
+    if (response.status >= 500 && Date.now() < renewUntil) return response;
+    // Only a readable refusal ends the session; a proxy's error page says nothing about it
+    const refused = response.status < 500 && response.status !== 429 && response.headers.get('content-type')?.includes('json');
+    if (response.ok || refused) return response;
+    keepSession = true;
+    return Response.json({ error_code: 'over_request_rate_limit', msg: 'later' }, { status: 429 });
   };
 
   const client = createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
@@ -93,6 +105,21 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
       },
     },
   });
+
+  // The middleware asks who is signed in before every page and route. They take
+  // its answer instead of asking again, until the request itself changes the sign-in.
+  const askUser = client.auth.getUser.bind(client.auth);
+  let confirmed: ReturnType<typeof askUser> | null = null;
+  client.auth.onAuthStateChange(() => {
+    confirmed = null;
+  });
+  client.auth.getUser = async (jwt) => {
+    if (jwt) return askUser(jwt);
+    if (confirmed) return confirmed;
+    const answer = await askUser();
+    if (!answer.error) confirmed = Promise.resolve(answer);
+    return answer;
+  };
 
   requestClients.set(context.cookies, client);
   return client;
