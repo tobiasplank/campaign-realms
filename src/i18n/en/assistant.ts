@@ -24,20 +24,6 @@ export const texts = {
       whyVault: "This page comes from the assistant program on your device, not from the internet. Your vault password does not leave this device. The AI never sees it.",
     },
     title: "Assistant for this campaign",
-    tags: {
-      generated: "AI",
-      assisted: "AI-assisted",
-      translated: "AI-translated",
-    },
-    tagHints: {
-      generated: "Written by an AI assistant",
-      assisted: "A member's own text, worded, extended or imported with an AI assistant",
-      translated: "A member's own text, translated by an AI assistant",
-    },
-    removeTag: "Remove AI tag",
-    removeTagConfirm: "Really remove?",
-    tagRemoved: "AI tag removed.",
-    removeTagFailed: "The AI tag could not be removed.",
     setupLink: "Set up the assistant on your device",
     setup: {
       pageTitle: "Assistant setup",
