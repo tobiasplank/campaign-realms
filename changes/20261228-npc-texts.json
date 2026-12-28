@@ -1,0 +1,5 @@
+{
+  "parts": { "players": "none" },
+  "summary": "Load the texts for making a character an NPC only where it is offered",
+  "reason": "The same texts come from a file of their own, so other pages stay small"
+}
