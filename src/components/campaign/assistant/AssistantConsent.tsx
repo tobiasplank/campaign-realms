@@ -21,6 +21,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/assistant';
 import '../../../i18n/parts/base';
 import type { TranslationDictionary } from '../../../i18n/en';
+import { isMadeUpFor } from '../../../lib/api/loadAgain';
 import { changeAssistant, fetchAssistantStatus, type AssistantAction, type AssistantStatus } from '../../../lib/campaign/assistant';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
@@ -59,7 +60,8 @@ function useAssistant(campaignId: string, labels: Labels) {
       })
       .catch((err: unknown) => {
         console.error('[assistant] Loading the status failed:', err);
-        if (active) showToast(labels.loadFailed, 'danger');
+        // Out of reach for a while: StaleBar.astro says so for the whole page
+        if (active && !isMadeUpFor(err)) showToast(labels.loadFailed, 'danger');
       });
     return () => {
       active = false;

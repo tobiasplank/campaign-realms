@@ -126,10 +126,13 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
     if (!draft) return;
     setBusy(true);
     try {
-      await saveWhereabouts(campaignId, draft, loaded.stored, keys, identity);
-      await reconcilePlaces(campaignId, keys, identity, lang);
-      showToast(t.saved);
+      const stored = await saveWhereabouts(campaignId, draft, loaded.stored, keys, identity);
+      // Shown at once: the load below may fail
+      setLoaded((now) => now && { ...now, stored });
       setDraft(null);
+      // The page's own runs make up for it (AudienceAutomat.tsx)
+      await reconcilePlaces(campaignId, keys, identity, lang).catch((err: unknown) => console.error('[world] Moving boards, shops and quests along failed:', err));
+      showToast(t.saved);
       await load();
     } catch (err) {
       console.error('[world] Saving the whereabouts failed:', err);

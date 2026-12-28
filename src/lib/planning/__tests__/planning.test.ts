@@ -3,6 +3,8 @@ import { ensureHeadingIds, newHeadingId, parsePlanDoc, planHeadings, planLinks, 
 import { backlinks, endSort, isPlanDate, moveSort, nextFolder, openEntries, parsePlanEntry, parsePlanFolder, progress, sortEntries, sortFolders, type PlanEntryPayload } from '../entry';
 import { parseContentPayload } from '../../campaignContent/registry';
 import { PLANNING_CONTENT } from '../kinds';
+import { withoutItem, withSavedEntry, withSavedFolder, type PlanningLoad } from '../store';
+import type { ContentHandle } from '../../campaignContent/client';
 
 const id = (n: number) => `01900000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const doc: PlanDoc = {
@@ -16,6 +18,23 @@ const doc: PlanDoc = {
 const entry = (n: number, extra: Partial<PlanEntryPayload> = {}) => ({
   id: id(n),
   payload: { v: 1 as const, folderId: id(100), sort: n, type: 'scene' as const, title: `Entry ${n}`, doc, done: [], played: false, encounterId: null, placeId: null, ...extra },
+});
+
+describe('what a save or a delete changed', () => {
+  const item = <T>(id: string, payload: T) => ({ id, payload, handle: {} as ContentHandle, rekeyRequired: false, updatedAt: '' });
+  const load: PlanningLoad = { folders: [item('f', { title: 'Old' }), item('g', {})], entries: [item('e', { title: 'Old' })], unreadable: 2 } as unknown as PlanningLoad;
+
+  it('replaces or adds, and leaves the rest', () => {
+    const renamed = withSavedFolder(load, { ...load.folders[0]!, updatedAt: 'new' });
+    expect([renamed.folders.map(({ id, updatedAt }) => id + updatedAt), renamed.entries, renamed.unreadable]).toEqual([['g', 'fnew'], load.entries, 2]);
+    expect(withSavedFolder(load, { ...load.folders[0]!, id: 'h' }).folders).toHaveLength(3);
+    expect(withSavedEntry(load, { ...load.entries[0]!, updatedAt: 'new' }).entries.map(({ updatedAt }) => updatedAt)).toEqual(['new']);
+  });
+
+  it('takes out what was deleted', () => {
+    expect(withoutItem(load, 'f').folders.map(({ id }) => id)).toEqual(['g']);
+    expect(withoutItem(load, 'e')).toEqual({ ...load, entries: [] });
+  });
 });
 
 describe('plan documents', () => {

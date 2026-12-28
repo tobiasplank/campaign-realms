@@ -41,8 +41,12 @@ declare namespace App {
       /** Ids of the release notes ("What's new") the account hasn't seen yet, before the role filter (src/lib/releases/notes.ts) */
       unseenReleases: string[];
     } | null;
+    /** Level of the confirmed session and whether the account has a second factor; null without a session */
+    assurance?: import('./lib/auth/mfaGate').SessionAssurance | null;
     /** The cookies name a sign-in that was ended on purpose (src/lib/auth/sessionEnd.ts): the page drops what the browser keeps of it */
     sessionEnded?: boolean;
+    /** The sign-in service gave no clear answer: `user` is null, but nobody was refused */
+    signInUnclear?: boolean;
     supabase: SupabaseClient<Database>;
     /** Addresses the page asks for before its scripts run (src/lib/api/early.ts) */
     early?: string[];

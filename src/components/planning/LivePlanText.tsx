@@ -13,6 +13,9 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { collabColorIndex } from '../../lib/planning/live';
 import { formatMessage } from '../../lib/ui/format';
 import '../../styles/writing.css';
+import styles from '../../styles/collab.late.css?url';
+
+export { styles };
 
 export interface PlanEditor {
   id: string;

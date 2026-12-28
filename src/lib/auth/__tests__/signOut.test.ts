@@ -8,12 +8,18 @@ import { ACCOUNT_HEADER } from '../accountGuard';
 const ANNA = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const BEN = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
 
-async function signOut(init: RequestInit, error: unknown = null) {
-  const auth = vi.fn(async (_options: unknown) => ({ error }));
-  const context = { locals: { user: { id: ANNA }, supabase: { auth: { signOut: auth } } }, request: new Request('https://realm.example/api/auth/logout', { method: 'POST', ...init }), redirect: (path: string, status: number) => new Response(null, { status, headers: { Location: path } }) };
+/** `errors`: what the sign-in service answers, one after the other, then that all went well */
+async function signOut(init: RequestInit, errors: unknown[] = [], token = true, who: object = { user: { id: ANNA } }) {
+  const answers = [...errors];
+  const answer = async () => ({ error: answers.shift() ?? null });
+  const auth = vi.fn((_options: unknown) => answer());
+  const again = vi.fn((_token: string, _scope: string) => answer());
+  const getSession = async () => ({ data: { session: token ? { access_token: 'token' } : null } });
+  const context = { locals: { ...who, supabase: { auth: { signOut: auth, getSession, admin: { signOut: again } } } }, request: new Request('https://realm.example/api/auth/logout', { method: 'POST', ...init }), redirect: (path: string, status: number) => new Response(null, { status, headers: { Location: path } }) };
   const response = await POST(context as unknown as APIContext);
-  return { response, scopes: auth.mock.calls.map(([options]) => options) };
+  return { response, scopes: auth.mock.calls.map(([options]) => options), again: again.mock.calls };
 }
+const DOWN = { status: 503 };
 const asJson = (body: unknown, account = ANNA): RequestInit => ({ headers: { 'Content-Type': 'application/json', [ACCOUNT_HEADER]: account }, body: JSON.stringify(body) });
 
 afterEach(() => vi.restoreAllMocks());
@@ -26,9 +32,29 @@ describe('signing out', () => {
   });
 
   it('leaves this browser even when the sign-in service does not answer', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { response } = await signOut({}, { status: 503 });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { response, again } = await signOut({}, [DOWN, DOWN]);
     expect([response.status, response.headers.get('Location')]).toEqual([302, '/login']);
+    expect([again, logged.mock.calls.length]).toEqual([[['token', 'local']], 1]);
+  });
+
+  it('asks the service once more, with the token the browser no longer has', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect((await signOut({}, [DOWN])).again).toEqual([['token', 'local']]);
+    expect((await signOut(asJson({ scope: 'everywhere' }), [DOWN])).scopes).toEqual([{ scope: 'global' }, { scope: 'global' }]);
+    expect(logged).not.toHaveBeenCalled();
+    // Nothing to ask with
+    expect((await signOut({}, [DOWN], false)).again).toEqual([]);
+    expect(logged).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the live connections of the account, also when the service fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const close = vi.fn();
+    const forget = trackStream(ANNA, close);
+    await signOut({}, [DOWN, DOWN]);
+    expect(close).toHaveBeenCalledTimes(1);
+    forget();
   });
 
   it('ends every session and stream of the account on request', async () => {
@@ -43,7 +69,14 @@ describe('signing out', () => {
 
   it('says so when the sessions were not ended', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    expect((await signOut(asJson({ scope: 'everywhere' }), { status: 503 })).response.status).toBe(503);
+    expect((await signOut(asJson({ scope: 'everywhere' }), [DOWN, DOWN])).response.status).toBe(503);
+  });
+
+  it('ends nothing but this session while nobody can say who is signed in', async () => {
+    const unclear = { user: null, signInUnclear: true };
+    const { response, scopes } = await signOut(asJson({ scope: 'everywhere' }), [], true, unclear);
+    expect([response.status, scopes]).toEqual([503, []]);
+    expect((await signOut(asJson({}), [], true, unclear)).scopes).toEqual([{ scope: 'local' }]);
   });
 
   it('never ends the sessions of another account than the page shows', async () => {

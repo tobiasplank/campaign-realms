@@ -101,6 +101,13 @@ export function planExtensions(placeholder: string, live: boolean): AnyExtension
   ];
 }
 
+/**
+ * Whether somebody else wrote in the shared document since it was filled,
+ * also when nothing of it is left. Another window of the same person and the
+ * assistant count as others: the document doesn't tell who they are.
+ */
+export const othersWrote = (doc: Y.Doc): boolean => [...doc.store.clients.keys()].some((client) => client !== doc.clientID && client !== SEED_CLIENT_ID);
+
 const liveSchema = () => getSchema(planExtensions('', true));
 
 /**
