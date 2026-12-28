@@ -27,6 +27,7 @@ import MapPreview from '../MapPreview';
 import FigureFace from './FigureFace';
 import type { PutOnMapProps } from './PutOnMap';
 import { useFaces } from './useFaces';
+import { useFightsOver } from './useFightsOver';
 
 /** By address: the page of the fight has no map on it */
 export { styles };
@@ -69,12 +70,14 @@ export default function PutOnMapDialog({ lang, campaignId, publicId, userId, ide
 
   const encounter = loaded?.encounter?.id ?? null;
   const state = loaded && stateOf(loaded);
+  const standingFigures = useMemo(() => maps?.flatMap(({ figures }) => figures ?? []) ?? null, [maps]);
+  const over = useFightsOver(campaignId, identity, encounter, standingFigures);
   const choices = useMemo(() => {
-    if (!maps || !encounter || !state) return null;
+    if (!maps || !encounter || !state || !over) return null;
     return maps
-      .map((map) => ({ ...map, lineup: lineupOn(encounter, state, map.figures ?? []) }))
+      .map((map) => ({ ...map, lineup: lineupOn(encounter, state, map.figures ?? [], over) }))
       .sort((one, other) => standing(other.lineup).length - standing(one.lineup).length || compareLabels(one.title, other.title, lang));
-  }, [maps, encounter, state, lang]);
+  }, [maps, encounter, state, over, lang]);
   const usable = choices?.filter(({ figures }) => figures !== null) ?? [];
   const chosen = usable.find(({ open }) => open.id === picked) ?? usable[0] ?? null;
   const waiting = useDelayedFlag(!choices && !failed && !keysFailed);

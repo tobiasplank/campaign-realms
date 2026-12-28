@@ -43,17 +43,39 @@ export interface Lineup {
   /** Still missing: opponents and neutral ones, and those on the side of the players' characters */
   foes: readonly Combatant[];
   party: readonly Combatant[];
-  /** Their figure stands there as an NPC and becomes the fighter on the same spot */
-  asNpc: readonly { who: Combatant; figure: Figure }[];
+  /** Their figure stands there as an NPC, or from a fight that is over, and becomes the fighter on the same spot. `unknown`: players see it and were never told who it is. */
+  asNpc: readonly { who: Combatant; figure: Figure; unknown: boolean }[];
 }
+
+/** Fights that are over, with everybody who was in them; empty where nobody can tell any more (leftOver.ts) */
+export type FightsOver = ReadonlyMap<string, readonly Pick<Combatant, 'pid' | 'npcId' | 'hidden'>[]>;
+
+/** Other fights the figures of a map belong to, whatever became of them */
+export const fightsBefore = (encounter: string, figures: readonly Figure[]): string[] =>
+  [...new Set(figures.flatMap(({ of }) => (of.kind === 'fighter' && of.encounter !== encounter ? [of.encounter] : [])))].sort();
 
 const figureOf = (encounter: string, { characterId, pid }: Combatant): FigureOf => (characterId ? { kind: 'character', id: characterId } : { kind: 'fighter', encounter, pid });
 
-/** The NPC a figure stands for, also one left from a fight before */
-const npcOf = ({ of, npc }: Figure): string | null => (of.kind === 'npc' ? of.id : (npc ?? null));
+/**
+ * The figure an NPC comes into a fight with: its own, otherwise the one left
+ * last by a fight that is over. Fighters of this fight and of one that goes on
+ * later are somebody already.
+ */
+function standingAs(npcId: string, encounter: string, figures: readonly Figure[], over: FightsOver): { figure: Figure; unknown: boolean } | null {
+  const own = figures.find(({ of }) => of.kind === 'npc' && of.id === npcId);
+  if (own) return { figure: own, unknown: false };
+  for (const figure of [...figures].reverse()) {
+    const { of, npc } = figure;
+    const before = of.kind === 'fighter' && of.encounter !== encounter ? over.get(of.encounter) : undefined;
+    if (of.kind !== 'fighter' || !before) continue;
+    const was = before.find(({ pid }) => pid === of.pid);
+    if ((npc ?? was?.npcId) === npcId) return { figure, unknown: was?.hidden !== false };
+  }
+  return null;
+}
 
-/** `figures`: all of the map, as DM roles read them. Who got away, is dead or defeated needs no place any more; somebody dying still does. */
-export function lineupOn(encounter: string, { combatants }: Pick<EncounterState, 'combatants'>, figures: readonly Figure[]): Lineup {
+/** `figures`: all of the map, as DM roles read them; `over`: the other fights they belong to, as far as those are over. Who got away, is dead or defeated needs no place any more; somebody dying still does. */
+export function lineupOn(encounter: string, { combatants }: Pick<EncounterState, 'combatants'>, figures: readonly Figure[], over: FightsOver = new Map()): Lineup {
   const characters = new Set(figures.flatMap(({ of }) => (of.kind === 'character' ? [of.id] : [])));
   const fighters = new Set(figures.flatMap(({ of }) => (of.kind === 'fighter' && of.encounter === encounter ? [of.pid] : [])));
   const taken = new Set<string>();
@@ -67,10 +89,10 @@ export function lineupOn(encounter: string, { combatants }: Pick<EncounterState,
       continue;
     }
     if (who.away || (who.kind === 'pc' ? who.pc?.dead : isDown(who))) continue;
-    const figure = who.npcId ? figures.find((other) => npcOf(other) === who.npcId && !taken.has(other.id)) : undefined;
-    if (figure) {
-      taken.add(figure.id);
-      asNpc.push({ who, figure });
+    const there = who.npcId ? standingAs(who.npcId, encounter, figures.filter(({ id }) => !taken.has(id)), over) : null;
+    if (there) {
+      taken.add(there.figure.id);
+      asNpc.push({ who, ...there });
     } else if (who.kind === 'pc' || who.camp === 'friend') party.push(who);
     else foes.push(who);
   }
@@ -97,10 +119,12 @@ export function nextToPlace({ encounter, hidden }: FightToPlace, { foes, party }
 /** The figures that take the place of NPCs, each where its NPC stands */
 export const insteadOfNpcs = (encounter: string, asNpc: Lineup['asNpc'], mark: () => string): { drop: string[]; figures: Figure[] } => ({
   drop: asNpc.map(({ figure }) => figure.id),
-  figures: asNpc.map(({ who, figure }) => {
+  figures: asNpc.map(({ who, figure, unknown }) => {
     const { x, y, size, kept } = figure;
-    const npc = npcOf(figure);
-    const { of, hidden } = standingOf(encounter, who, size, kept === true);
+    // One that came with a fight leaves with one
+    const npc = figure.of.kind === 'npc' ? figure.of.id : figure.npc;
+    // A name on the spot of somebody unknown would tell who that was
+    const { of, hidden } = standingOf(encounter, who, size, kept === true || unknown);
     return { id: mark(), of, size, spot: mark(), x, y, ...(hidden ? { kept: true as const } : {}), ...(npc && of.kind === 'fighter' ? { npc } : {}) };
   }),
 });

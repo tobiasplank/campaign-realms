@@ -17,13 +17,15 @@ import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';
 import type { MapAccess } from '../OpenMapPage';
 import type { Placing } from './FigurePanel';
 import type { FiguresInHand } from './useFigures';
+import { useFightsOver } from './useFightsOver';
 
 /** `onDone`: nobody is missing any more, or the fight is over */
 export function useLineup(lang: Locale, { campaignId, keys, identity }: MapAccess, fight: FightToPlace | null, { loaded, stored, faces, exchange }: Pick<FiguresInHand, 'loaded' | 'stored' | 'faces' | 'exchange'>, onDone: () => void): { placing: Placing | null; waiting: boolean } {
   const t = getTranslations(lang).mapFigures.lineup;
   const over = fight !== null && loaded !== null && loaded.encounter?.id !== fight.encounter;
   const combatants = useMemo(() => (fight && loaded && !over ? stateOf(loaded).combatants : null), [fight, loaded, over]);
-  const lineup = useMemo(() => (fight && combatants && stored ? lineupOn(fight.encounter, { combatants }, stored) : null), [fight, combatants, stored]);
+  const before = useFightsOver(campaignId, identity, fight?.encounter ?? null, stored);
+  const lineup = useMemo(() => (fight && combatants && stored && before ? lineupOn(fight.encounter, { combatants }, stored, before) : null), [fight, combatants, stored, before]);
 
   /** Sizes of those a stat block stands behind, by the combatants asked for */
   const [sizes, setSizes] = useState<{ of: string; by: ReadonlyMap<string, Size> } | null>(null);

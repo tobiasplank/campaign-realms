@@ -162,9 +162,61 @@ describe('putting a fight on a map', () => {
 
   it('knows an NPC again that still stands there from a fight before', () => {
     const left = fighter('odo', { x: 5, npc: GRAF }, MAP);
-    const { asNpc } = lineupOn(FIGHT, state(), [left]);
+    const { asNpc } = lineupOn(FIGHT, state(), [left], new Map([[MAP, []]]));
     expect(asNpc.map(({ who }) => who.pid)).toEqual(['graf']);
     expect(insteadOfNpcs(FIGHT, asNpc, mark)).toMatchObject({ drop: [left.id], figures: [{ of: { kind: 'fighter', encounter: FIGHT, pid: 'graf' }, x: 5, npc: GRAF }] });
+  });
+
+  /** Came onto the map with the fight before and stayed there, so its figure doesn't say which NPC it is */
+  const over = (hidden = false) => new Map([[MAP, [{ pid: 'odo', npcId: GRAF, hidden }]]]);
+  const known = state({ t: 'unveil', pid: 'graf', name: 'Graf' });
+
+  it('takes over an NPC that only came with the fight before, and leaves that fight alone', () => {
+    const left = fighter('odo', { x: 5, y: 6, size: 'large' }, MAP);
+    const goblin = fighter('g1', {}, MAP);
+    const before = [left, goblin];
+    const lineup = lineupOn(FIGHT, known, before, over());
+    expect([pids(lineup.foes), lineup.asNpc.map(({ who, figure: { id } }) => [who.pid, id])]).toEqual([['g1', 'g2'], [['graf', left.id]]]);
+    const { drop, figures } = insteadOfNpcs(FIGHT, lineup.asNpc, mark);
+    expect(figures).toEqual([{ id: expect.any(String), spot: expect.any(String), of: { kind: 'fighter', encounter: FIGHT, pid: 'graf' }, x: 5, y: 6, size: 'large' }]);
+    const steps = [{ do: 'drop', ids: drop }, { do: 'place', figures }] as const;
+    const after = steps.reduce(changed, before);
+    expect(after).toHaveLength(2);
+    // Clearing up after the fight before finds only its own, clearing up after this one takes it off
+    expect(clearing(MAP, state(), after, mark)).toEqual({ off: [goblin], back: [] });
+    expect(clearing(FIGHT, known, after, mark).off.map(({ of }) => of)).toEqual([figures[0].of]);
+    const back = steps.flatMap((step) => undoing(before, step, mark)).reduce(changed, after);
+    expect(back.map(({ of }) => of)).toEqual([goblin.of, left.of]);
+  });
+
+  it('keeps back whom players saw without knowing who it was', () => {
+    const placed = (figures: Figure[], fights: Parameters<typeof lineupOn>[3]) => insteadOfNpcs(FIGHT, lineupOn(FIGHT, known, figures, fights).asNpc, mark).figures.map(({ kept }) => kept);
+    expect(placed([fighter('odo', {}, MAP)], over())).toEqual([undefined]);
+    expect(placed([fighter('odo', {}, MAP)], over(true))).toEqual([true]);
+    expect(placed([fighter('odo', { kept: true }, MAP)], over())).toEqual([true]);
+    // Of a deleted fight nobody can say it any more
+    expect(placed([fighter('odo', { npc: GRAF }, MAP)], new Map([[MAP, []]]))).toEqual([true]);
+  });
+
+  it('leaves figures of a fight that is not over', () => {
+    const lineup = lineupOn(FIGHT, known, [fighter('odo', { npc: GRAF }, MAP)]);
+    expect([lineup.asNpc, pids(lineup.foes)]).toEqual([[], ['g1', 'g2', 'graf']]);
+  });
+
+  it('prefers the NPC a DM role put there, then what was left last', () => {
+    const [first, last, own] = [fighter('odo', { x: 1 }, MAP), fighter('odo', { x: 2, npc: GRAF }, MAP), figure({ kind: 'npc', id: GRAF }, { x: 3 })];
+    const taken = (figures: Figure[]) => lineupOn(FIGHT, known, figures, over()).asNpc.map(({ figure: { x } }) => x);
+    expect([taken([first, last, own]), taken([first, last])]).toEqual([[3], [2]]);
+  });
+
+  it('gives a figure to one of the fight only', () => {
+    const twins = { ...known, combatants: [...known.combatants, { ...known.combatants.filter(({ pid }) => pid === 'graf')[0], pid: 'graf-2' }] };
+    // The first one stands there already with the figure of the NPC
+    const standing = lineupOn(FIGHT, twins, [fighter('graf', { npc: GRAF })], new Map([[FIGHT, []]]));
+    expect([pids(standing.here), standing.asNpc, pids(standing.foes)]).toEqual([['graf'], [], ['g1', 'g2', 'graf-2']]);
+    // Nobody stands there yet: one takes it, the other needs a place
+    const fresh = lineupOn(FIGHT, twins, [fighter('odo', {}, MAP)], over());
+    expect([fresh.asNpc.map(({ who }) => who.pid), pids(fresh.foes)]).toEqual([['graf'], ['g1', 'g2', 'graf-2']]);
   });
 
   it('hands the fight to one map once, and nothing else', () => {
