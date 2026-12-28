@@ -55,7 +55,7 @@ interface DocumentsAppProps {
   records: CampaignCharacterRecord[];
   members: NamedOption[];
   /** Members with a DM role; everything else was written by a player */
-  dmIds: string[];
+  dmIds: string[] | null;
   codexHref: string | null;
   questsHref: string | null;
 }
@@ -304,7 +304,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           document={givingDocument}
           dictionary={dictionary}
           parties={state.parties}
-          characters={state.characters.filter((character) => recipients.characters.some((entry) => entry.characterId === character.id && !props.dmIds.includes(entry.ownerId)))}
+          characters={state.characters.filter((character) => recipients.characters.some((entry) => entry.characterId === character.id && !props.dmIds?.includes(entry.ownerId)))}
           reachable={(audience) => canReceive(audience, recipients)}
           holders={listed(nameOfHolders(givingDocument))}
           sendersFor={(targets) =>

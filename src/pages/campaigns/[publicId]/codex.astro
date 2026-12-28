@@ -13,7 +13,7 @@ import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
 import Unread from '../../../components/base/Unread.astro';
-import { pageRead } from '../../../lib/characters/pages';
+import { partRead } from '../../../lib/characters/pages';
 const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
@@ -24,12 +24,13 @@ if (!modules.codex) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
 // Character names come from the cards, decrypted in the browser: all of them for DM
 // audiences, the player's own for the knowledge view
-const loaded = await pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id));
+const loaded = await partRead(() => loadCampaignPlayers(page.supabase, campaign.id));
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('codex.pageTitle')} current="codex">
   <div class="space-y-6">
     <ModuleHeader area="codex" title={t('codex.title')} intro={t('codex.intro')} />
-    {loaded ? <CodexApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={loaded.value.records} /> : <Unread title={t('unread.players')} />}
+    {!loaded && <Unread players title={t('unread.players')} />}
+    <CodexApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={loaded?.value.records ?? []} />
   </div>
 </CampaignAreaLayout>

@@ -118,6 +118,16 @@ export function noteUnread(...errors: ({ code?: string | null } | null | undefin
   throw new CharactersUnreadError();
 }
 
+/**
+ * For what only names or decorates something: null when it could not be read,
+ * so the rest still comes. Never for rights, keys, signatures or a choice.
+ */
+export const orUnread = <T>(load: Promise<T>): Promise<T | null> =>
+  load.catch((error: unknown) => {
+    if (error instanceof CharactersUnreadError) return null;
+    throw error;
+  });
+
 const CHARACTER_COLUMNS = 'id, public_id, status, key_version, campaign_id, rekey_required, ruleset, updated_at, reserve_campaign_id, handover_from';
 
 /**

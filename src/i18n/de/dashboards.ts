@@ -37,6 +37,7 @@ export const texts: typeof english = {
     noDescription: "Noch keine Kampagnenbeschreibung vorhanden.",
     languagesLabel: "Sprachen",
     unassignedCharacter: "Nicht zugewiesen",
+    unreadCampaign: "Kampagne gerade nicht geladen",
   },
   campaignDashboard: {
     banner: {

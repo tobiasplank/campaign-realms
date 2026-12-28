@@ -9,7 +9,7 @@ import { logApiError } from '../api/errors';
 import { allPages, idChunks } from '../api/paging';
 import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
-import { CharactersUnreadError, loadPeople, noteUnread, UUID } from '../characters/server';
+import { loadPeople, noteUnread, orUnread, UUID } from '../characters/server';
 import { toCampaignContentKind, toCampaignContentVisibility, type CampaignContentKind } from '../../types/database.types';
 import { CONTENT_TAKEN, rowToEnvelope, rowToGrant, type ContentGrant, type ContentRecord, type ContentRevisionRecord } from './wire';
 
@@ -143,13 +143,7 @@ export async function loadCampaignContent(
   const ids = rows.map((row) => row.id);
   const [grantRows, people] = await Promise.all([
     loadGrants(supabase, campaignId, ids),
-    loadPeople(
-      supabase,
-      rows.flatMap((row) => (row.author_id ? [row.author_id] : [])),
-    ).catch((error: unknown) => {
-      if (error instanceof CharactersUnreadError) return null;
-      throw error;
-    }),
+    orUnread(loadPeople(supabase, rows.flatMap((row) => (row.author_id ? [row.author_id] : [])))),
   ]);
   // Without its author's keys a row would look forged
   if (!grantRows || !people) return null;

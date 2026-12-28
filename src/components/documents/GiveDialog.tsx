@@ -15,6 +15,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/documents';
 import { isWhole, type OpenDocument } from '../../lib/documents';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { formatMessage } from '../../lib/ui/format';
 
 interface GiveDialogProps {
@@ -76,9 +77,10 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
       }
     >
       {groups.length === 0 ? (
-        <p className="text-sm text-fg-muted">{g.nobody}</p>
+        <p className="text-sm text-fg-muted">{playersUnread() ?? g.nobody}</p>
       ) : (
         <div className="space-y-4">
+          {characters.length === 0 && playersUnread() && <p className="text-sm text-fg-muted">{playersUnread()}</p>}
           <SegmentedControl
             label={g.mode}
             value={copies ? 'copies' : 'original'}

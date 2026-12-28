@@ -35,6 +35,7 @@ export const texts = {
     noDescription: "No campaign description provided yet.",
     languagesLabel: "Languages",
     unassignedCharacter: "Unassigned",
+    unreadCampaign: "Campaign not loaded just now",
   },
   campaignDashboard: {
     banner: {

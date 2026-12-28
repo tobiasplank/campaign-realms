@@ -20,8 +20,8 @@ import { countPlayerAttention } from '../../campaign/players';
 import { loadRunningSession } from '../../campaign/runningSession';
 import { loadCatalogCampaigns } from '../../catalog/server';
 import { createSupabaseServerClient } from '../../supabase';
-import { pageRead, readCampaignSheet, readCheckpoints, readForEditing, readJoinedCampaign, readOwnCharacter, readOwnSheet, readTakeover } from '../pages';
-import type { ServerClient } from '../server';
+import { pageRead, partRead, readCampaignSheet, readCheckpoints, readForEditing, readJoinedCampaign, readOwnCharacter, readOwnSheet, readTakeover } from '../pages';
+import { loadCampaignPlayers, type ServerClient } from '../server';
 
 const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const PUBLIC = 'abcdefghjk';
@@ -87,8 +87,8 @@ describe('loading characters', () => {
     ['the start page', dashboard, '', ['campaigns', 'campaign_members', 'campaign_party_members', 'characters', 'campaign_inventory_entries']],
     ['the content', content, '', ['campaign_content', 'campaign_content_key_grants', 'profiles']],
     ['the older versions', revisions, '', ['campaign_content_revisions', 'profiles']],
-    ['the messages', messages, '', ['campaign_messages', 'profiles']],
-    ['the log', logs, `?player=${ID}`, ['campaign_members', 'characters', 'campaign_logs', 'profiles']],
+    ['the messages', messages, '', ['campaign_messages']],
+    ['the log', logs, `?player=${ID}`, ['campaign_members', 'characters', 'campaign_logs']],
     ['the fight', fights, '', ['campaign_encounters', 'campaign_members', 'characters']],
   ];
 
@@ -103,6 +103,36 @@ describe('loading characters', () => {
     const { status, body } = await call(route, search);
     expect([status, body.success]).toEqual([500, false]);
     expect(log).toHaveBeenCalled();
+  });
+});
+
+/** What only names something never stands in the way of what can be read */
+describe('names that could not be read', () => {
+  it('leaves the messages readable', async () => {
+    db.failing = 'profiles';
+    const { status, body } = await call(messages, '?type=chat');
+    expect([status, body.messages.map((message: { senderName: string }) => message.senderName)]).toEqual([200, ['']]);
+    expect(log).toHaveBeenCalled();
+  });
+
+  it('leaves the log readable', async () => {
+    db.failing = 'profiles';
+    const { status, body } = await call(logs, '');
+    expect([status, body.entries.length, body.people]).toEqual([200, 1, {}]);
+    expect(log).toHaveBeenCalled();
+  });
+
+  it('opens the page without the part', async () => {
+    db.failing = 'profiles';
+    const client = createSupabaseServerClient({} as APIContext);
+    expect(await partRead(() => loadCampaignPlayers(client, ID))).toBeNull();
+    await expect(partRead(() => Promise.reject(new Error('other')))).rejects.toThrow('other');
+  });
+
+  it.each(['index', 'codex', 'journal', 'shops', 'quests', 'documents', 'maps', 'logs', 'settings'])('opens the campaign page %s without the players', (page) => {
+    const source = readFileSync(new URL(`../../../pages/campaigns/[publicId]/${page}.astro`, import.meta.url), 'utf8');
+    expect(source).not.toContain('pageRead(');
+    expect(source).toContain("<Unread players title={t('unread.players')} />");
   });
 });
 
@@ -192,12 +222,12 @@ describe('the pages of a campaign', () => {
   });
 });
 
-/** Loads that may refuse are run by `pageRead`, except on the dashboard, where only the card says so */
+/** Loads that may refuse are run by `pageRead`, or by `partRead` where the page opens without them */
 it('no page loads characters without saying when that failed', () => {
   const folder = new URL('../../../', import.meta.url);
   const files = ['pages', 'components', 'layouts'].flatMap((name) => readdirSync(new URL(name, folder), { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.astro')).map((file) => `${name}/${file}`));
   const loads = /\b(?:loadCampaignPlayers|loadOwnCharacters|loadCampaignCharacters|loadCampaignCharacterLists|loadWizardCampaign|loadCatalogCampaigns)\(/;
   const using = files.map((file) => ({ file, source: readFileSync(new URL(file, folder), 'utf8') })).filter(({ source }) => loads.test(source));
   expect(using.length).toBeGreaterThan(15);
-  expect(using.filter(({ source }) => !source.includes('pageRead(Astro') || !/<(?:Sheet)?Unread\b|\/unavailable/.test(source)).map(({ file }) => file)).toEqual(['pages/dashboard.astro']);
+  expect(using.filter(({ source }) => !/\b(?:pageRead\(Astro|partRead\()/.test(source) || !/<(?:Sheet)?Unread\b|\/unavailable/.test(source)).map(({ file }) => file)).toEqual([]);
 });

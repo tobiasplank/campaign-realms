@@ -42,6 +42,7 @@ import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { campaignCharacterPath, characterEditPath, characterPath } from '../../../lib/characters/paths';
+import { playersUnread } from '../../../lib/campaign/playersUnread';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { attentionCount, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
 import { campaignLogsPath, characterReviewPath } from '../../../lib/campaign/paths';
@@ -752,9 +753,9 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       accepted ? t.accepted : t.declined,
     );
 
-  // Unapproved rows wait for the browser check, so a still valid approval never flashes up
+  // Unapproved rows wait for the browser check, so a still valid approval never flashes up; without the characters it can't be made
   const open: CampaignAttention | null =
-    attention && { ...attention, unapproved: stillApproved ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [] };
+    attention && { ...attention, unapproved: stillApproved && !playersUnread() ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [] };
   const total = open ? attentionCount(open, advancement.length) : 0;
 
   const cardNames = new Map([...npcNames, ...[...cards].flatMap(([id, card]) => (card.name ? [[id, card.name] as const] : []))]);

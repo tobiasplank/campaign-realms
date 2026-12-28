@@ -3,6 +3,7 @@
  * Campaign settings wizard for DMs.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import Unread from '../../../components/base/Unread.astro';
 import { loadReleaseNotes } from '../../../lib/releases/store';
 import CampaignWizard from '../../../components/campaign/wizard/CampaignWizard';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
@@ -21,7 +22,7 @@ import type { CampaignRole } from '../../../types/database.types';
 import { campaignStorageBreakdown, limitsFor } from '../../../lib/storage/quota';
 import { logApiError } from '../../../lib/api/errors';
 import { unreadPage } from '../../../lib/api/unread';
-import { pageRead } from '../../../lib/characters/pages';
+import { partRead } from '../../../lib/characters/pages';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
 const { t } = Astro.locals;
 
@@ -87,9 +88,8 @@ const storage = plan.data && !storageError
   : undefined;
 const locale = Astro.locals.locale || resolveLocale(Astro);
 // Names for the list of assistant agreements (plan 20261215_plan_claude_mcp_server.md, M0)
-const loaded = await pageRead(Astro, () => loadCampaignPlayers(supabase, row.id));
-if (!loaded) return Astro.rewrite('/unavailable');
-const players = loaded.value.members;
+const loaded = await partRead(() => loadCampaignPlayers(supabase, row.id));
+const players = loaded?.value.members ?? [];
 
 // Modules with a release note this account hasn't seen yet; only DM roles open this page
 const unseen = Astro.locals.user?.unseenReleases ?? [];
@@ -100,10 +100,12 @@ const crowns: CrownsData = {
   ownerId: row.owner_id,
   deputyId: row.deputy_owner_id,
   dms: players.filter((player) => isCampaignDm(player.role)).map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl })),
+  ...(loaded ? {} : { unread: t('unread.players') }),
 };
 ---
 
 <CampaignAreaLayout campaign={campaign} userRole={userRole} locale={locale} title={`${t('campaignWizard.settingsTitle')}`} current="settings" width="wide">
+  {!loaded && <div class="mb-6"><Unread players title={t('unread.players')} /></div>}
   <CampaignWizard
     client:load
     mode="settings"

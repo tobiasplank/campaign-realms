@@ -15,6 +15,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import ComboboxField from '../base/ComboboxField';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import AudiencePicker from '../codex/AudiencePicker';
 import WorldPicker from '../world/WorldPicker';
 import type { ShopContext } from './ShopsApp';
@@ -332,7 +333,7 @@ export default function ShopEditor(props: ShopEditorProps) {
                   onChange={(kind: TargetKind) => update({ kind, value: kind === 'category' ? SHOP_CATEGORIES[0] : '' })}
                   options={(['category', 'item', 'party', 'character'] as const).map((kind) => ({ value: kind, label: f.targets[kind] }))}
                 />
-                {row.kind === 'item' ? itemPick(f.targetValue, row.value, (value) => update({ value })) : <SelectField label={f.targetValue} value={row.value} onChange={(value) => update({ value })} options={valueOptions(row.kind)} />}
+                {row.kind === 'item' ? itemPick(f.targetValue, row.value, (value) => update({ value })) : <SelectField label={f.targetValue} value={row.value} onChange={(value) => update({ value })} options={valueOptions(row.kind)} hint={(row.kind === 'character' && playersUnread()) || undefined} />}
                 <NumberField label={f.percent} value={row.percent} onChange={(percent) => update({ percent })} min={SHOP_LIMITS.adjustment.min} max={SHOP_LIMITS.adjustment.max} />
                 <TextField label={f.note} value={row.note} onChange={(note) => update({ note })} maxLength={SHOP_LIMITS.note} />
                 <Button type="button" variant="ghost" icon="trash" aria-label={f.remove} onClick={() => setAdjustments((list) => list.filter((entry) => entry.id !== row.id))} />

@@ -8,7 +8,7 @@ import type { AstroGlobal } from 'astro';
 import { CHARACTER_SECTIONS } from '../crypto/characterSections';
 import { campaignRoleOf, toCampaignRole } from '../campaign/roles';
 import type { StoredCheckpoint } from './checkpoints';
-import { CharactersUnreadError, loadApprovals, loadCampaignCharacters, loadCheckpoints, loadOwnCharacters, loadWizardCampaign, noteUnread, type ServerClient } from './server';
+import { CharactersUnreadError, loadApprovals, loadCampaignCharacters, loadCheckpoints, loadOwnCharacters, loadWizardCampaign, noteUnread, orUnread, type ServerClient } from './server';
 import type { ApprovalRecord, CharacterRecord } from './wire';
 
 /** Runs a page's loads; null when something could not be read, which the page answers with 503 */
@@ -21,6 +21,9 @@ export async function pageRead<T>(Astro: Pick<AstroGlobal, 'response'>, load: ()
     return null;
   }
 }
+
+/** ... for a part the page opens without, because it only names things or fills a choice; `Unread` says so */
+export const partRead = <T>(load: () => Promise<T>): Promise<{ value: T } | null> => orUnread(load().then((value) => ({ value })));
 
 /** The answer of a query that has to work */
 async function read<T>(query: PromiseLike<{ data: T; error: { code?: string | null } | null }>): Promise<T> {

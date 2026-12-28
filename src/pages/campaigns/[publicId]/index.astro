@@ -19,7 +19,7 @@ import CampaignDashboard from '../../../components/campaign/dashboard/CampaignDa
 import AssistantConsent from '../../../components/campaign/assistant/AssistantConsent';
 import Unread from '../../../components/base/Unread.astro';
 import { unreadPage } from '../../../lib/api/unread';
-import { pageRead } from '../../../lib/characters/pages';
+import { partRead } from '../../../lib/characters/pages';
 import { loadRunningSession } from '../../../lib/campaign/runningSession';
 import { loadCampaignCharacterLists, loadCampaignPlayers } from '../../../lib/characters/server';
 import { toAssetProxyUrl } from '../../../lib/assets';
@@ -102,24 +102,20 @@ const runningSession = await loadRunningSession(db, campaignId);
 // characters come with their owner grants, the others with campaign grants.
 const isAdmin = Astro.locals.user?.isAdmin === true;
 const canBring = canBringCharacters(userRole);
-const lists = await pageRead(Astro, async () =>
-  isAdmin
-    ? null
-    : await Promise.all([
-        loadCampaignCharacterLists(supabase, currentUser.id, campaignId, canBring),
-        // Dashboard: every character of the campaign (cards name them) and the members
-        loadCampaignPlayers(supabase, campaignId),
-      ]),
-);
-// Chat, dice and the running session stay when the characters could not be read
-const unread = lists === null;
-const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members, records }] = lists?.value ?? [{ own: [], ownApprovals: {}, others: [] }, { members: [], records: [] }];
+const nobody = { members: [], records: [] };
+const [lists, players] = await Promise.all([
+  partRead(async () => (isAdmin ? { own: [], ownApprovals: {}, others: [] } : await loadCampaignCharacterLists(supabase, currentUser.id, campaignId, canBring))),
+  // Dashboard: every character of the campaign (cards name them) and the members
+  partRead(async () => (isAdmin ? nobody : await loadCampaignPlayers(supabase, campaignId))),
+]);
+// Everything else stays when one of them could not be read
+const { members, records } = players?.value ?? nobody;
 
 // The islands need the member's keys, so they run in the browser only; the
 // server renders their first state (placeholders) in their place (S3).
 const common = { lang: locale, userId: currentUser.id, campaignId, campaignPublicId: campaign.public_id, isDm };
 const dashboardProps = { ...common, codex: codexOn, encounters: encountersOn, members, records };
-const characterProps = { ...common, canBring, own: ownCharacters, ownApprovals, others: otherCharacters, advancement: characterRules };
+const characterProps = lists && { ...common, canBring, ...lists.value, advancement: characterRules };
 const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounters: encountersOn };
 ---
 
@@ -150,11 +146,11 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
     {!isAdmin && <CampaignKeyStatus client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} campaignPublicId={campaign.public_id} />}
 
     <!-- Assistant: asks for the member's agreement while it is switched on (plan 20261215_plan_claude_mcp_server.md, M0) -->
-    {!isAdmin && !unread && <AssistantConsent client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} members={members.map((member) => ({ id: member.id, name: member.name }))} />}
+    {!isAdmin && <AssistantConsent client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} members={members.map((member) => ({ id: member.id, name: member.name }))} />}
 
     <!-- Dashboard: what needs the member and what changed since the last visit -->
-    {unread && <div class="mb-6"><Unread title={t('unread.players')} /></div>}
-    {!isAdmin && !unread && (
+    {!players && <div class="mb-6"><Unread players title={t('unread.players')} /></div>}
+    {!isAdmin && (
       <CampaignDashboard client:only="react" {...dashboardProps}>
         <CampaignDashboard slot="fallback" {...dashboardProps} />
       </CampaignDashboard>
@@ -162,12 +158,16 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
     {/* Also here: on slow lines the browser paints this part before the rest of the page arrived */}
     {!isAdmin && <KeptHeights />}
 
-    {!isAdmin && !unread && (
+    {!isAdmin && (
       <div class="@container mb-6">
         <div class="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
-          <CampaignCharacters client:only="react" {...characterProps}>
-            <CampaignCharacters slot="fallback" {...characterProps} />
-          </CampaignCharacters>
+          {characterProps ? (
+            <CampaignCharacters client:only="react" {...characterProps}>
+              <CampaignCharacters slot="fallback" {...characterProps} />
+            </CampaignCharacters>
+          ) : (
+            <Unread title={t('unread.campaignCharacters')} />
+          )}
           <div class="realm-npc-cell">
             <CampaignNpcs client:only="react" {...common}>
               <CampaignNpcs slot="fallback" {...common} />

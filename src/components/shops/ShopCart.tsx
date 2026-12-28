@@ -24,6 +24,7 @@ import { decideShopRequest, fetchInventory, holdingsOf, isAlreadyDecided, openIn
 import { partiesOf } from '../../lib/campaign/parties';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { InventoryError } from '../../lib/campaign/inventoryStore';
@@ -241,7 +242,7 @@ export default function ShopCart(props: ShopCartProps) {
 
   return (
     <div className="space-y-5">
-      {!props.isDm && props.ownRecords.length === 0 && <Alert tone="info">{t.noCharacter}</Alert>}
+      {!props.isDm && props.ownRecords.length === 0 && <Alert tone="info">{playersUnread() ?? t.noCharacter}</Alert>}
       {trading && props.ownRecords.length > 1 && (
         <SelectField label={t.character} value={characterId} onChange={setCharacterId} options={props.ownRecords.map((record) => ({ value: record.id, label: context.characters.find((entry) => entry.id === record.id)?.name ?? t.unknown }))} />
       )}

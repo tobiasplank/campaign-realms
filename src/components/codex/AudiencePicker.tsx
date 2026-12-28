@@ -5,6 +5,7 @@
  */
 import Checkbox from '../base/Checkbox';
 import { audienceKey, parseAudience } from '../../lib/wiki/audience';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import type { CodexLabels } from './shared';
 
 export interface AudienceOption {
@@ -50,7 +51,7 @@ export default function AudiencePicker({ value, onChange, options, t, hint }: Au
   return (
     <div className="space-y-3">
       {group('parties', t.parties, t.noParties)}
-      {group('characters', t.characters, t.noCharacters)}
+      {group('characters', t.characters, playersUnread() ?? t.noCharacters)}
       <p className="text-2xs text-fg-muted">{hint ?? (value === 'gm' ? t.dmOnlyHint : t.dmAlwaysHint)}</p>
     </div>
   );

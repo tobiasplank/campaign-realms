@@ -15,6 +15,7 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/documents';
 import { isNpc } from '../../lib/documents/place';
 import { matchesSearch } from '../../lib/documents/view';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { formatMessage } from '../../lib/ui/format';
 
 export interface PassTarget {
@@ -72,9 +73,10 @@ export default function PassDialog({ name, carrier, sealed, characters, npcs, di
       }
     >
       {all.length === 0 ? (
-        <p className="text-sm text-fg-muted">{t.nobody}</p>
+        <p className="text-sm text-fg-muted">{playersUnread() ?? t.nobody}</p>
       ) : (
         <div className="space-y-4">
+          {characters.length === 0 && playersUnread() && <p className="text-sm text-fg-muted">{playersUnread()}</p>}
           <SearchField label={t.search} hideLabel value={query} onChange={setQuery} placeholder={t.search} clearLabel={dictionary.documents.clearSearch} />
           <p className="sr-only" aria-live="polite">
             {meaning}

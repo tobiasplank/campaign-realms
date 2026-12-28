@@ -38,6 +38,7 @@ import { formatGameDate, type CalendarPayload, type GameDate } from '../../lib/c
 import type { Roster } from '../../lib/campaign/roster';
 import { stageName } from '../../lib/items/conditions';
 import { passagesOf } from '../../lib/textFragments';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { formatMessage } from '../../lib/ui/format';
 import { audienceLabel } from '../../lib/wiki/audience';
 import { parseWorldRef } from '../../lib/world';
@@ -619,7 +620,7 @@ function Acceptance(props: {
           </PaperButton>
         </div>
       )}
-      {((kind === 'single' && choices.length === 0) || (kind === 'party' && partyChoices.length === 0)) && <p className="text-2xs text-fg-muted">{kind === 'single' ? a.noCharacter : a.noLead}</p>}
+      {((kind === 'single' && choices.length === 0) || (kind === 'party' && partyChoices.length === 0)) && <p className="text-2xs text-fg-muted">{(isDm ? null : playersUnread()) ?? (kind === 'single' ? a.noCharacter : a.noLead)}</p>}
     </div>
   );
 }

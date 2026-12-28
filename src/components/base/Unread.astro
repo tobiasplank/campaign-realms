@@ -7,12 +7,15 @@ import Alert from './Alert.astro';
 interface Props {
   title: string;
   text?: string;
+  /** The page opens without its players; its views say so where they need them (src/lib/campaign/playersUnread.ts) */
+  players?: boolean;
 }
 const { t } = Astro.locals;
-const { title, text = t('unread.text') } = Astro.props;
+const { players = false, title, text = t(players ? 'unread.playersText' : 'unread.text') } = Astro.props;
 ---
 
 <Alert tone="warning">
+  {players && <span hidden data-players-unread={title} />}
   <strong class="block text-heading">{title}</strong>
   {text}
   <button type="button" class="realm-btn realm-btn--secondary realm-btn--sm mt-3 w-fit" data-unread-reload>{t('unread.reload')}</button>

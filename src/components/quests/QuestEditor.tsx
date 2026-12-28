@@ -11,6 +11,7 @@ import Checkbox from '../base/Checkbox';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import AudiencePicker from '../codex/AudiencePicker';
 import WorldPicker from '../world/WorldPicker';
 import MentionField from '../mentions/MentionField';
@@ -296,7 +297,7 @@ export default function QuestEditor(props: QuestEditorProps) {
         <TextField label={f.originText} value={originText} onChange={setOriginText} maxLength={QUEST_LIMITS.originText} hint={f.originTextHint} />
         <div className="space-y-2">
           <p className="text-xs font-medium text-fg-secondary">{t.contractors}</p>
-          {context.parties.length === 0 && context.characters.length === 0 && <p className="text-2xs text-fg-muted">{f.noContractors}</p>}
+          {context.characters.length === 0 && (playersUnread() || context.parties.length === 0) && <p className="text-2xs text-fg-muted">{playersUnread() ?? f.noContractors}</p>}
           <div className="grid gap-2 sm:grid-cols-2">
             {context.parties.map((party) => (
               <Checkbox key={party.id} label={party.name} checked={parties.includes(party.id)} onChange={(on) => setParties((list) => toggle(list, party.id, on))} />

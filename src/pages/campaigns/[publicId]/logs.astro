@@ -14,14 +14,14 @@ import { parseLogFilter } from '../../../lib/campaign/logs';
 import { isCampaignDm } from '../../../lib/rbac';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import Unread from '../../../components/base/Unread.astro';
-import { pageRead } from '../../../lib/characters/pages';
+import { partRead } from '../../../lib/characters/pages';
 const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
 if (page instanceof Response) return page;
 const { campaign, locale, publicId, role } = page;
 const isDm = isCampaignDm(role);
-const loaded = await pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id));
+const loaded = await partRead(() => loadCampaignPlayers(page.supabase, campaign.id));
 const codex = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).codex;
 const encounters = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).encounters;
 ---
@@ -29,7 +29,8 @@ const encounters = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).encounte
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('campaignLogs.pageTitle')}`} current="logs">
   <div class="space-y-6">
     <ModuleHeader area="logs" title={t('campaignLogs.heading')} intro={t(isDm ? 'campaignLogs.intro' : 'campaignLogs.introPlayer')} />
-    {loaded ? <CampaignLog
+    {!loaded && <Unread players title={t('unread.players')} />}
+    <CampaignLog
       client:only="react"
       lang={locale}
       userId={page.userId}
@@ -38,9 +39,9 @@ const encounters = (page.workspace.modules || DEFAULT_CAMPAIGN_MODULES).encounte
       codex={codex}
       encounters={encounters}
       isDm={isDm}
-      members={loaded.value.members}
-      records={loaded.value.records}
+      members={loaded?.value.members ?? []}
+      records={loaded?.value.records ?? []}
       initialFilter={parseLogFilter(Astro.url.searchParams)}
-    /> : <Unread title={t('unread.players')} />}
+    />
   </div>
 </CampaignAreaLayout>

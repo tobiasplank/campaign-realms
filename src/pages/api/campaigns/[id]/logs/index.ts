@@ -9,7 +9,7 @@
 import type { APIRoute } from 'astro';
 import { logApiError } from '../../../../../lib/api/errors';
 import { json } from '../../../../../lib/http';
-import { answerLoad, loadPeople } from '../../../../../lib/characters/server';
+import { loadPeople, orUnread } from '../../../../../lib/characters/server';
 import { contentError, contentRequest } from '../../../../../lib/campaignContent/server';
 import {
   isLogCategory,
@@ -98,14 +98,13 @@ export const GET: APIRoute = async (context) => {
     });
   }
   const ids = entries.flatMap((entry) => [entry.actorId, entry.subjectUserId]).filter((id): id is string => id !== null);
-  return answerLoad(locale, async () => {
-    const people = await loadPeople(supabase, ids);
-    const page: LogPage = {
-      entries,
-      people: Object.fromEntries([...people].map(([id, person]) => [id, person.name])),
-      hasMore: rows.length > LOG_PAGE_SIZE,
-      notifyLevel: isLogNotifyLevel(member.log_notify_level) ? member.log_notify_level : 'error',
-    };
-    return json({ success: true, ...page });
-  });
+  // Without names the entries still come; the page then says "someone"
+  const people = await orUnread(loadPeople(supabase, ids));
+  const page: LogPage = {
+    entries,
+    people: Object.fromEntries([...(people ?? [])].map(([id, person]) => [id, person.name])),
+    hasMore: rows.length > LOG_PAGE_SIZE,
+    notifyLevel: isLogNotifyLevel(member.log_notify_level) ? member.log_notify_level : 'error',
+  };
+  return json({ success: true, ...page });
 };

@@ -25,7 +25,8 @@ import { campaignBanner } from '../lib/art';
 import { resolveLocale } from '../i18n';
 import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
 import Unread from '../components/base/Unread.astro';
-import { CharactersUnreadError, loadOwnCharacters } from '../lib/characters/server';
+import { loadOwnCharacters } from '../lib/characters/server';
+import { partRead } from '../lib/characters/pages';
 import { CHARACTER_SECTIONS } from '../lib/crypto/characterSections';
 import { PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
 import RollLogButton from '../components/play/RollLogButton';
@@ -83,15 +84,8 @@ const campaigns = loadedCampaigns ?? [];
 
 // Characters: only ciphertext and metadata here; the cards decrypt in the browser.
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const loadedCharacters = user.isAdmin
-  ? []
-  : await loadOwnCharacters(supabase, user.id, { sections: CHARACTER_SECTIONS }).catch((error: unknown) => {
-      if (error instanceof CharactersUnreadError) return null;
-      throw error;
-    });
-// The cards say which campaign a character is in, so they need both
-const characters = loadedCampaigns && loadedCharacters;
-const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
+const characters = (await partRead(async () => (user.isAdmin ? [] : await loadOwnCharacters(supabase, user.id, { sections: CHARACTER_SECTIONS }))))?.value ?? null;
+const campaignLinks: CampaignLink[] | null = loadedCampaigns && loadedCampaigns.map((campaign) => ({
   id: campaign.id,
   title: campaign.name,
   publicId: campaign.publicId,
