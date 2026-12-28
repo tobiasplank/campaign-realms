@@ -17,8 +17,14 @@ export { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage };
 
 const BUCKET = 'campaign-assets-secure';
 
+export interface ScaledImage {
+  blob: Blob;
+  width: number;
+  height: number;
+}
+
 /** Scales an image to at most `edge` px on its long side, as WebP */
-async function toWebp(file: Blob, edge: number): Promise<{ blob: Blob; width: number; height: number }> {
+export async function toWebp(file: Blob, edge: number, quality = 0.85): Promise<ScaledImage> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, edge / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
@@ -30,7 +36,7 @@ async function toWebp(file: Blob, edge: number): Promise<{ blob: Blob; width: nu
   if (!context) throw new Error('canvas unavailable');
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
   if (!blob) throw new Error('encoding failed');
   return { blob, width, height };
 }
@@ -50,7 +56,11 @@ export class WikiImageError extends Error {
  * items (`reserve_media`).
  */
 export async function uploadWikiImage(campaignId: string, file: Blob, edge: number = WIKI_IMAGE_LIMITS.edge): Promise<WikiImage> {
-  const { blob, width, height } = await toWebp(file, edge);
+  return uploadScaledImage(campaignId, await toWebp(file, edge));
+}
+
+/** Encrypts and uploads an image that is scaled already */
+export async function uploadScaledImage(campaignId: string, { blob, width, height }: ScaledImage): Promise<WikiImage> {
   if (blob.size > WIKI_IMAGE_LIMITS.bytes) throw new WikiImageError(413, '');
   const key = generateRawAesKey();
   const encrypted = await encryptPortrait(new Uint8Array(await blob.arrayBuffer()), key);

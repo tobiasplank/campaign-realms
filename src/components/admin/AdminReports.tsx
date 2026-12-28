@@ -98,7 +98,7 @@ export default function AdminReports({ lang }: { lang: Locale }) {
     }
   };
 
-  if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
+  if (failed && !data) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!data) return <p className="text-sm text-fg-muted">{t.loading}</p>;
 
   const versions = [...new Set(data.bugs.map((item) => item.version))].sort(newestVersionFirst);

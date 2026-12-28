@@ -23,6 +23,7 @@ import {
   type ContentHandle,
 } from '../campaignContent/client';
 import { PARTY_CONTENT } from './partyKinds';
+import type { ContentRecord } from '../campaignContent/wire';
 import type { RulesetManifest } from '../campaignContent/payload';
 import type { PartyCast, PartyPayload, PartyPicture } from './party';
 import { saveWithRetry } from '../campaignContent/library';
@@ -58,24 +59,26 @@ const request = <T>(url: string, init: RequestInit, parser: Parser<T>): Promise<
 
 const membershipWire: Parser<PartyMembership> = obj({ partyId: str, characterId: str, status: oneOf(PARTY_MEMBER_STATUSES), createdAt: str });
 
+/** One party; null when the caller can't open it */
+export async function openParty(record: ContentRecord, keys: CampaignKeys, identity: Identity): Promise<OpenParty | null> {
+  const result = await openCampaignContent(PARTY_CONTENT, record, keys, identity);
+  if (!result.ok || result.value.kind !== 'party') return null;
+  const { payload } = result.value;
+  return { id: result.handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast: payload.cast ?? 'pc', ...(payload.picture ? { picture: payload.picture } : {}), handle: result.handle };
+}
+
 /** Parties the caller can open, sorted by name in `locale` */
 export async function loadParties(campaignId: string, keys: CampaignKeys, identity: Identity, nameOf: (text: LocalizedText) => string): Promise<OpenParty[]> {
   const records = await fetchCampaignContent(campaignId, ['party']);
-  const opened = await Promise.all(records.map((record) => openCampaignContent(PARTY_CONTENT, record, keys, identity)));
-  const parties: OpenParty[] = [];
-  for (const result of opened) {
-    if (!result.ok || result.value.kind !== 'party') continue;
-    const { payload } = result.value;
-    parties.push({ id: result.handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast: payload.cast ?? 'pc', ...(payload.picture ? { picture: payload.picture } : {}), handle: result.handle });
-  }
-  return parties.sort((a, b) => compareLabels(nameOf(a.name), nameOf(b.name)));
+  const opened = await Promise.all(records.map((record) => openParty(record, keys, identity)));
+  return opened.filter((party): party is OpenParty => party !== null).sort((a, b) => compareLabels(nameOf(a.name), nameOf(b.name)));
 }
 
 /** Creates or renames a party; texts in other languages are kept */
 export async function saveParty(
   campaignId: string,
-  /** `cast` applies to new parties; a renamed party keeps its own. `picture`: null removes it, missing keeps the one it has */
-  input: { previous: OpenParty | null; locale: string; name: string; description: string; cast?: PartyCast; picture?: PartyPicture | null },
+  /** `cast` and `id` apply to new parties; a renamed party keeps its own. `picture`: null removes it, missing keeps the one it has */
+  input: { previous: OpenParty | null; id?: string; locale: string; name: string; description: string; cast?: PartyCast; picture?: PartyPicture | null },
   keys: CampaignKeys,
   identity: Identity,
 ): Promise<OpenParty> {
@@ -91,7 +94,7 @@ export async function saveParty(
   const picture = input.picture === undefined ? previous?.picture : (input.picture ?? undefined);
   if (picture) payload.picture = picture;
   const handle = await saveWithRetry(() =>
-    saveCampaignContent(PARTY_CONTENT, { campaignId, kind: 'party', visibility: 'party', payload, ...(previous ? { previous: previous.handle } : {}) }, keys, identity),
+    saveCampaignContent(PARTY_CONTENT, { campaignId, kind: 'party', visibility: 'party', payload, ...(previous ? { previous: previous.handle } : { id: input.id }) }, keys, identity),
   );
   return { id: handle.id, lineageId: payload.lineageId, name: payload.name, description: payload.body, cast, ...(picture ? { picture } : {}), handle };
 }

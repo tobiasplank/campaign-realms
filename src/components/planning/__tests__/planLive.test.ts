@@ -1,0 +1,376 @@
+/**
+ * Two windows with the same planning entry over a relay that loses packets:
+ * the real hook with a stand-in for React, the relay and the browser's
+ * stream. Packets are only written as base64: sealing takes real time, and
+ * `live.test.ts` tests it.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
+import type { CampaignKeys } from '../../../lib/campaign/keys';
+import { fakePage } from '../../play/__tests__/fakeReact';
+import type { PlanLive } from '../usePlanLive';
+
+const CAMPAIGN = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
+const ENTRY = '01a240e4-26d7-79b3-b850-bfdd13a7bc1e';
+const USER = '01a240e4-26d7-79b3-b850-bfdd13a7bc1f';
+
+type Page = ReturnType<typeof fakePage>;
+const current = vi.hoisted(() => ({ page: null as { hooks: Record<string, (...args: never[]) => unknown> } | null }));
+vi.mock('react', async (original) => {
+  const real = await original<Record<string, unknown>>();
+  const names = ['useMemo', 'useCallback', 'useRef', 'useState', 'useEffect'];
+  return { ...real, ...Object.fromEntries(names.map((name) => [name, (...args: never[]) => current.page!.hooks[name](...args)])) };
+});
+vi.mock('../../../lib/api/request', () => ({
+  apiFetch: async (_url: string, init: { body: string }) => {
+    const status = relay.answer(JSON.parse(init.body) as { type: string });
+    if (status === null) throw new TypeError('Failed to fetch');
+    if (status === 200) for (const stream of streams) if (stream.readyState === 1) stream.tell('live', JSON.stringify({ ...JSON.parse(init.body), from: USER }));
+    return new Response('{}', { status });
+  },
+}));
+
+vi.mock('../../../lib/planning/live', async (original) => ({
+  ...(await original<typeof import('../../../lib/planning/live')>()),
+  deriveLiveKey: async () => ({}),
+  sealLive: async (_key: unknown, entry: string, type: string, session: string, v: number, bytes: Uint8Array) => ({ entry, type, session, v, iv: 'AAAA', data: Buffer.from(bytes).toString('base64') || 'AAA=' }),
+  openLive: async (_key: unknown, packet: { data: string }) => new Uint8Array(Buffer.from(packet.data, 'base64')),
+}));
+
+class FakeStream extends EventTarget {
+  static readonly CLOSED = 2;
+  readyState = 0;
+  constructor() {
+    super();
+    streams.push(this);
+    setTimeout(() => this.open(), 0);
+  }
+  open() {
+    this.readyState = 1;
+    this.tell('ready', '{}');
+  }
+  tell(event: string, data: string) {
+    this.dispatchEvent(new MessageEvent(event, { data }));
+  }
+  close() {
+    this.readyState = 2;
+  }
+  /** The connection broke; the browser opens it again by itself unless it is over */
+  breaks(over = false) {
+    this.readyState = over ? 2 : 0;
+    this.dispatchEvent(new Event('error'));
+  }
+}
+const streams: FakeStream[] = [];
+/** What the way to the relay does with a packet; null when it never got there */
+const relay = { answer: (_packet: { type: string }): number | null => 200 };
+
+const { usePlanLive } = await import('../usePlanLive');
+const keys = { keys: { dm: { key: new Uint8Array(32).fill(7), version: 1 } } } as unknown as CampaignKeys;
+
+const pages: Page[] = [];
+function openWindow(revision = 1) {
+  const page = fakePage();
+  pages.push(page);
+  const view = { live: null as PlanLive | null };
+  const draw = () => {
+    current.page = page as never;
+    page.render(() => void (view.live = usePlanLive({ campaignId: CAMPAIGN, entryId: ENTRY, revision, keys, user: { name: 'DM', slot: 1 } })));
+  };
+  draw();
+  const text = () => view.live!.doc.getText('t');
+  return {
+    get live() {
+      draw();
+      return view.live!;
+    },
+    type: (value: string) => text().insert(text().length, value),
+    read: () => text().toString(),
+  };
+}
+
+/** Small steps, so what one window sends reaches the other in between */
+async function pass(ms: number) {
+  for (let gone = 0; gone < ms; gone += 20) {
+    await vi.advanceTimersByTimeAsync(20);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+type View = ReturnType<typeof openWindow>;
+const settle = (view: View) => during(view.live.session.settle());
+const hears = (view: View, revision: number) => during(view.live.session.hears(revision));
+const saved = (view: View, revision: number) => during(view.live.session.saved(revision).then(() => true));
+/** Lets time pass until the page has its answer */
+async function during<T>(work: Promise<T>) {
+  let result: T | null = null;
+  void work.then((value) => (result = value));
+  for (let tries = 0; result === null && tries < 400; tries++) await pass(20);
+  return result;
+}
+async function two() {
+  const a = openWindow();
+  await pass(1000);
+  const b = openWindow();
+  await pass(1000);
+  a.type('Start');
+  await pass(500);
+  expect(b.read()).toBe('Start');
+  return { a, b, streamA: streams[0], streamB: streams[1] };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+  const target = new EventTarget();
+  vi.stubGlobal('window', Object.assign(target, { setTimeout, clearTimeout, setInterval, clearInterval }));
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  vi.stubGlobal('EventSource', FakeStream);
+  relay.answer = () => 200;
+});
+afterEach(() => {
+  pages.splice(0).forEach((page) => page.reset());
+  streams.length = 0;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('an entry edited in two windows', () => {
+  it.each([['the rate limit', 429], ['a gap in the network', null]])('catches up after %s swallowed a change', async (_, answer) => {
+    const { a, b } = await two();
+    relay.answer = () => answer;
+    a.type(' lost');
+    await pass(500);
+    relay.answer = () => 200;
+    a.type(' later');
+    await pass(3000);
+    expect(b.read()).toBe('Start lost later');
+    expect(await settle(a)).toBe('ready');
+    expect(await settle(b)).toBe('ready');
+  });
+
+  it('does not let a form save while the others lack its changes', async () => {
+    const { a } = await two();
+    relay.answer = () => 429;
+    a.type(' lost');
+    expect(await settle(a)).toBe('waiting');
+    relay.answer = () => 200;
+    expect(await settle(a)).toBe('ready');
+  });
+
+  it('lets a form save alone when the relay is down or nobody else is there', async () => {
+    const { a } = await two();
+    relay.answer = () => 503;
+    a.type(' lost');
+    expect(await settle(a)).toBe('ready');
+    expect(a.live.status).toBe('offline');
+    relay.answer = () => 200;
+    await pass(5000);
+    expect(a.live.status).toBe('live');
+
+    pages.splice(0).forEach((page) => page.reset());
+    const only = openWindow();
+    await pass(1000);
+    relay.answer = () => 429;
+    only.type('x');
+    expect(await settle(only)).toBe('ready');
+  });
+
+  it('asks again when it notices a gap, also with a window that never repeats', async () => {
+    const { a, b, streamB } = await two();
+    // Swallowed on the way to B only: A believes it arrived
+    const tell = streamB.tell.bind(streamB);
+    streamB.tell = () => undefined;
+    a.type(' lost');
+    await pass(300);
+    streamB.tell = tell;
+    a.type(' later');
+    await pass(4000);
+    expect(b.read()).toBe('Start lost later');
+    expect(await settle(b)).toBe('ready');
+  });
+
+  it('takes the document over from the others after its stream broke', async () => {
+    const { a, b, streamB } = await two();
+    streamB.breaks();
+    a.type(' A');
+    b.type(' B');
+    await pass(500);
+    streamB.open();
+    await pass(500);
+    expect(b.read()).toContain(' A');
+    expect(b.read()).toBe(a.read());
+    expect(await settle(b)).toBe('ready');
+  });
+
+  it('stays away once a newer window took its place, until somebody works on it', async () => {
+    const { a, b, streamA } = await two();
+    streamA.tell('replaced', '{}');
+    expect(a.live.status).toBe('offline');
+    await pass(60_000);
+    expect(streams).toHaveLength(2);
+    b.type(' B');
+    await pass(500);
+    expect(await settle(a)).toBe('ready');
+    a.type(' A');
+    await pass(1000);
+    expect(streams).toHaveLength(3);
+    expect(a.live.status).toBe('live');
+    expect(a.read()).toBe(b.read());
+    // Taken again at once: typing does not bring it back within a moment
+    streams[2].tell('replaced', '{}');
+    a.type('!');
+    await pass(1000);
+    expect(streams).toHaveLength(3);
+  });
+
+  it('knows the version another window stored and closed with, also when its own stream breaks afterwards', async () => {
+    const { a, b, streamA } = await two();
+    b.type(' B');
+    expect(await settle(b)).toBe('ready');
+    await saved(b, 2);
+    pages[1].reset();
+    await pass(200);
+    streamA.breaks();
+    a.type(' A');
+    await pass(500);
+    streamA.open();
+    await pass(200);
+    expect(a.live.session.knows()).toBe(2);
+    expect(await hears(a, 2)).toBe(true);
+  });
+
+  it('does not know a version stored while it was away', async () => {
+    const { a, b, streamB } = await two();
+    streamB.breaks();
+    a.type(' stored by A');
+    expect(await settle(a)).toBe('ready');
+    await saved(a, 2);
+    pages[0].reset();
+    await pass(200);
+    streamB.open();
+    await pass(200);
+    expect(b.live.status).toBe('live');
+    expect(await hears(b, 2)).toBe(false);
+    expect(b.live.session.knows()).toBe(1);
+  });
+
+  it('learns a version stored while it was away as soon as somebody answers with the text', async () => {
+    const { a, b, streamB } = await two();
+    streamB.breaks();
+    a.type(' stored by A');
+    await pass(200);
+    await saved(a, 2);
+    expect(b.live.session.knows()).toBe(1);
+    streamB.open();
+    expect(await hears(b, 2)).toBe(true);
+    expect(b.read()).toBe('Start stored by A');
+  });
+
+  it('does not know a version whose text did not arrive', async () => {
+    const { a, b, streamB } = await two();
+    streamB.breaks();
+    a.type(' stored by A');
+    await pass(200);
+    await saved(a, 2);
+    relay.answer = (packet) => (packet.type === 'sync' ? 429 : 200);
+    streamB.open();
+    await pass(1000);
+    expect(b.read()).toBe('Start');
+    expect(b.live.session.knows()).toBe(1);
+    relay.answer = () => 200;
+    await pass(5000);
+    expect(b.read()).toBe('Start stored by A');
+    expect(b.live.session.knows()).toBe(2);
+  });
+
+  it('goes on learning after a gap although the other window vanished without a word', async () => {
+    const { a, b, streamA, streamB } = await two();
+    streamA.close();
+    streamB.breaks();
+    await pass(100);
+    streamB.open();
+    await pass(4000);
+    // Nobody answered: its own text is the common one, and a third window may join it
+    const c = openWindow(1);
+    await pass(1000);
+    c.type(' C');
+    await pass(200);
+    await saved(c, 2);
+    await pass(200);
+    expect(b.read()).toBe('Start C');
+    expect(b.live.session.knows()).toBe(2);
+    expect(a.live.session.knows()).toBe(1);
+  });
+
+  it('takes the version over that the window it joins holds', async () => {
+    const { a } = await two();
+    await saved(a, 2);
+    const c = openWindow(1);
+    await pass(1000);
+    expect(c.read()).toBe('Start');
+    expect(c.live.start).toBe('synced');
+    expect(c.live.session.knows()).toBe(2);
+  });
+
+  it('never mixes its text with one from an older version', async () => {
+    const { a, b } = await two();
+    const c = openWindow(5);
+    await pass(3000);
+    expect(c.live.start).toBe('seed');
+    c.type('Newer');
+    a.type(' older');
+    await pass(3000);
+    expect(c.read()).toBe('Newer');
+    expect(b.read()).toBe('Start older');
+    expect(a.read()).toBe('Start older');
+    await saved(c, 6);
+    expect(await hears(a, 6)).toBe(false);
+  });
+
+  it('joins a window that tells a moment later that it holds the version', async () => {
+    const { a } = await two();
+    const c = openWindow(2);
+    await pass(300);
+    expect(c.live.start).toBe('pending');
+    await saved(a, 2);
+    await pass(1000);
+    expect(c.live.start).toBe('synced');
+    expect(c.read()).toBe('Start');
+  });
+
+  it('does not vouch for a version while the others lack its changes', async () => {
+    const { a, b } = await two();
+    relay.answer = () => 429;
+    a.type(' lost');
+    await pass(200);
+    await saved(a, 2);
+    relay.answer = () => 200;
+    expect(b.live.session.knows()).toBe(1);
+  });
+
+  it('stays below the packets an account may send while somebody types fast', async () => {
+    const { a } = await two();
+    let sent = 0;
+    relay.answer = () => (sent++, 200);
+    const started = Date.now();
+    while (Date.now() - started < 60_000) {
+      a.type('x');
+      a.live.awareness.setLocalStateField('cursor', { at: Date.now() });
+      await pass(100);
+    }
+    expect(sent).toBeGreaterThan(200);
+    expect(sent).toBeLessThan(900 / 1.5);
+  }, 20_000);
+});
+
+it('Yjs still keeps a change apart that builds on a missing one', () => {
+  const a = new Y.Doc();
+  const updates: Uint8Array[] = [];
+  a.on('update', (update: Uint8Array) => updates.push(update));
+  a.getText('t').insert(0, 'a');
+  a.getText('t').insert(1, 'b');
+  const b = new Y.Doc();
+  Y.applyUpdate(b, updates[1]);
+  expect(b.store.pendingStructs).not.toBeNull();
+  Y.applyUpdate(b, updates[0]);
+  expect(b.store.pendingStructs).toBeNull();
+});

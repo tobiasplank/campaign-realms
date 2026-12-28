@@ -7,11 +7,14 @@
 /** `signals` are the change signals of a page, `live` the sealed packets of documents edited together */
 export type StreamKind = 'signals' | 'live';
 
-const open = new Map<string, Map<() => void, StreamKind>>();
+/** `replaced`: a newer stream of the account takes its place */
+type Close = (reason?: 'replaced') => void;
+
+const open = new Map<string, Map<Close, StreamKind>>();
 
 /** Remembers how to close a stream; returns the function that forgets it again */
-export function trackStream(userId: string, close: () => void, kind: StreamKind = 'signals'): () => void {
-  const streams = open.get(userId) ?? new Map<() => void, StreamKind>();
+export function trackStream(userId: string, close: Close, kind: StreamKind = 'signals'): () => void {
+  const streams = open.get(userId) ?? new Map<Close, StreamKind>();
   streams.set(close, kind);
   open.set(userId, streams);
   return () => {
@@ -23,6 +26,12 @@ export function trackStream(userId: string, close: () => void, kind: StreamKind 
 /** How many streams of a kind an account has open */
 export function countStreams(userId: string, kind: StreamKind): number {
   return [...(open.get(userId)?.values() ?? [])].filter((other) => other === kind).length;
+}
+
+/** Closes the stream of a kind an account opened first */
+export function closeOldestStream(userId: string, kind: StreamKind): void {
+  const oldest = [...(open.get(userId) ?? [])].find(([, other]) => other === kind);
+  oldest?.[0]('replaced');
 }
 
 /** Closes every stream of an account and returns how many there were */

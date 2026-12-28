@@ -1,6 +1,6 @@
 /** What a DM page checks before the papers of a trade change hands */
 import { describe, expect, it } from 'vitest';
-import type { PaperLook } from '../../campaign/tradePapers';
+import type { PaperLook } from '../../campaign/paperLook';
 import type { OpenDocument } from '../index';
 import { judgePaper } from '../tradeSteps';
 import { tradable } from '../view';

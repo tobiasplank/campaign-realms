@@ -7,8 +7,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import { later } from '../base/Later';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
+import { paperName } from '../character/trades/paperName';
 import { useRoller } from '../play/useRoller';
 import { formatPurse } from '../campaign/currency/labels';
 import { priceLabel, stageLabel, type ShopContext, type ShopLabels } from './ShopsApp';
@@ -27,7 +29,7 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { InventoryError } from '../../lib/campaign/inventoryStore';
-import { buyPrice, haggleKey, haggleShift, lineTotal, priceOrder, repairPrice, repairTargets, sellPrice, type Customer, type ShopOrder } from '../../lib/shops/order';
+import { buyPrice, haggleKey, haggleShift, lineTotal, paperHaggleKey, paperPrice, priceOrder, repairPrice, repairTargets, sellPrice, type Customer, type ShopOrder } from '../../lib/shops/order';
 import { defaultStage } from '../../lib/items/conditions';
 import { openRequestsOf, requestShopTrade, type OpenShop } from '../../lib/shops';
 import { shopServices } from '../../lib/shops/shop';
@@ -45,7 +47,17 @@ interface ShopCartProps {
   /** SRD content for deriving the sheets of own characters */
   sources: ContentSource[];
   isDm: boolean;
+  /** Whether the campaign has documents, so papers can be sold */
+  hasDocuments: boolean;
+  /** DM roles: title of a paper on the shelf */
+  titleOf: (paperId: string) => string | undefined;
+  onRead: (paperId: string) => void;
+  /** The paper that is being fetched to read */
+  reading: string | null;
 }
+
+// Few shops sell papers
+const ShopShelf = later(() => import('./ShopShelf'), { spinner: true });
 
 interface CustomerState {
   holdings: ReturnType<typeof holdingsOf>;
@@ -78,6 +90,7 @@ export default function ShopCart(props: ShopCartProps) {
   // Repairs (Q3): the chosen target per held line, and the lines handed over
   const [repairPick, setRepairPick] = useState<Record<string, string>>({});
   const [repair, setRepair] = useState<Record<string, { ref: string; condition?: string; target: string; quantity: number }>>({});
+  const [paper, setPaper] = useState<string | null>(null);
   const [tried, setTried] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const roller = useRoller(props.userId, 'shop', dictionary);
@@ -121,11 +134,16 @@ export default function ShopCart(props: ShopCartProps) {
     setSell({});
     setRepair({});
     setRepairPick({});
+    setPaper(null);
     setHaggle({});
     setTried(characterId ? readTried(shop.id, characterId) : []);
   }, [characterId, shop.id]);
 
   const who: Customer = useMemo(() => ({ characterId, partyIds: partiesOf(characterId, context.memberships, true) }), [characterId, context.memberships]);
+  // Sold to somebody else meanwhile: it is gone from the cart, too
+  const papers = useMemo(() => (props.hasDocuments ? (payload.papers ?? []) : []), [props.hasDocuments, payload.papers]);
+  const chosen = papers.find((entry) => entry.id === paper) ?? null;
+  const chosenId = chosen?.id ?? null;
   const order: ShopOrder = useMemo(
     () => ({
       buy: Object.entries(buy)
@@ -133,13 +151,14 @@ export default function ShopCart(props: ShopCartProps) {
         .map(([stockId, quantity]) => ({ stockId, quantity })),
       sell: Object.values(sell).filter((line) => line.quantity > 0),
       ...(Object.values(repair).some((line) => line.quantity > 0) ? { repair: Object.values(repair).filter((line) => line.quantity > 0) } : {}),
+      ...(chosenId ? { papers: [chosenId] } : {}),
       haggle: Object.fromEntries(
-        Object.entries(haggle).filter(([key]) => (key.startsWith('buy:') ? (buy[key.slice(4)] ?? 0) > 0 : (sell[key.slice(5)]?.quantity ?? 0) > 0)),
+        Object.entries(haggle).filter(([key]) => (key.startsWith('buy:') ? (buy[key.slice(4)] ?? 0) > 0 : key.startsWith('paper:') ? key.slice(6) === chosenId : (sell[key.slice(5)]?.quantity ?? 0) > 0)),
       ),
     }),
-    [buy, sell, repair, haggle],
+    [buy, sell, repair, chosenId, haggle],
   );
-  const empty = order.buy.length === 0 && order.sell.length === 0 && !order.repair;
+  const empty = order.buy.length === 0 && order.sell.length === 0 && !order.repair && !order.papers;
   const priced = useMemo(() => (empty ? null : priceOrder(payload, order, context.infoOf, who, context.stages)), [empty, payload, order, context, who]);
   const payment: Purse | null = useMemo(() => {
     if (!priced || !customer) return null;
@@ -180,6 +199,7 @@ export default function ShopCart(props: ShopCartProps) {
       setBuy({});
       setSell({});
       setRepair({});
+      setPaper(null);
       setRun((count) => count + 1);
     } catch (err) {
       console.error('[shops] Sending the request failed:', err);
@@ -284,6 +304,10 @@ export default function ShopCart(props: ShopCartProps) {
           </ul>
         )}
       </section>
+
+      {papers.length > 0 && (
+        <ShopShelf papers={papers} price={(entry) => price(paperPrice(payload, entry, who))} titleOf={props.titleOf} chosen={chosenId} onChoose={trading && payload.open ? setPaper : null} onRead={props.onRead} reading={props.reading} dictionary={dictionary} />
+      )}
 
       {trading && payload.open && (
         <section className="space-y-2" aria-labelledby="shop-sell">
@@ -413,6 +437,19 @@ export default function ShopCart(props: ShopCartProps) {
                 </li>
               );
             })}
+            {chosen &&
+              priced.papers.map((line) => {
+                const key = paperHaggleKey(line.id);
+                const name = paperName(chosen.look, dictionary);
+                return (
+                  <li key={key} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="min-w-0 flex-1 text-fg">{formatMessage(t.papers.ordered, { paper: name })}</span>
+                    {haggleButton(key, name)}
+                    <span className="font-medium text-heading">{price(line.price)}</span>
+                    <Button variant="ghost" size="sm" icon="minus" aria-label={formatMessage(t.papers.take, { paper: name })} onClick={() => setPaper(null)} />
+                  </li>
+                );
+              })}
             {priced.sold.map((line) => {
               const key = sellKey(line.ref, line.condition);
               const name = label(line.ref);

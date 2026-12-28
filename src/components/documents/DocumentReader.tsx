@@ -19,11 +19,18 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/documents';
 import { isWhole, type OpenDocument } from '../../lib/documents';
-import { mayReadPlain } from '../../lib/documents/document';
+import { mayReadPlain, type DocumentSecretPayload, type DocumentTextPayload } from '../../lib/documents/document';
+import type { OpenFragment } from '../../lib/textFragments';
 import { formatMessage } from '../../lib/ui/format';
 
+/** What an open paper needs; in a shop there is no document behind it (ShopPaperReader.tsx) */
+type ReadableDocument = Pick<OpenDocument, 'id' | 'payload' | 'seal'> & {
+  secret: { payload: Pick<DocumentSecretPayload, 'notes'> } | null;
+  inside: { state: 'open'; row: { payload: DocumentTextPayload }; fragments: readonly OpenFragment[] } | { state: 'sealed' | 'unreadable' };
+};
+
 interface ReaderProps extends PaperActions {
-  document: OpenDocument | null;
+  document: ReadableDocument | null;
   dictionary: TranslationDictionary;
   isDm: boolean;
   /** Characters of the reader in this campaign */
@@ -91,7 +98,7 @@ function Actions({ name, dictionary, busy, main, share, menu, ending, hint, firs
   );
 }
 
-function Sealed({ document, dictionary, busy, onBreak, ...actions }: ReaderProps & { document: OpenDocument }) {
+function Sealed({ document, dictionary, busy, onBreak, ...actions }: ReaderProps & { document: ReadableDocument }) {
   const t = dictionary.documents;
   const { cover, kind } = document.payload;
   return (
@@ -113,7 +120,7 @@ function Sealed({ document, dictionary, busy, onBreak, ...actions }: ReaderProps
   );
 }
 
-function Writing({ document, dictionary, isDm, ownCharacterIds, names, personName, busy, main, share, menu, ending, hint, origin }: ReaderProps & { document: OpenDocument }) {
+function Writing({ document, dictionary, isDm, ownCharacterIds, names, personName, busy, main, share, menu, ending, hint, origin }: ReaderProps & { document: ReadableDocument }) {
   const t = dictionary.documents;
   const [page, setPage] = useState(0);
   const [plain, setPlain] = useState(false);

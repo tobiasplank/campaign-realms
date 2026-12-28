@@ -46,6 +46,7 @@ export const texts = {
     accountTitle: "Another account is signed in in this browser now.",
     accountRead: "Reload the page to continue with that account.",
     accountReloaded: "Another account is signed in in this browser now, so the page was loaded again.",
+    signedOut: "This device was signed out. Sign in again to go on.",
     copy: "Copy text",
     copied: "Text copied.",
     copyFailed: "The text could not be copied. Select it on the page and copy it by hand.",
@@ -347,6 +348,12 @@ export const texts = {
     },
   },
   campaignWorkspace: {
+    storage: {
+      near: "The room for texts in this campaign is {percent} full.",
+      full: "The room for texts in this campaign is {percent} full. Once it is full, no new content can be saved, and chat and log delete their oldest entries. Reading and deleting always work.",
+      open: "View storage",
+      hide: "Hide this hint",
+    },
     topBar: {
       backToDashboard: "Dashboard",
       statusSuspended: "Suspended",
@@ -356,6 +363,14 @@ export const texts = {
     },
     ribbon: {
       title: "Navigation",
+      materials: "Handouts",
+      materialsIntro: "Quests, papers, maps and pictures in one place",
+      table: "On the table",
+      tableShort: "Table",
+      pictures: "Pictures",
+      showPicture: "Show a picture",
+      showPictureShort: "Picture",
+      materialsTabs: "Sections of the handouts",
       menuOpen: "Open menu",
       menuClose: "Close menu",
       overview: "Overview",

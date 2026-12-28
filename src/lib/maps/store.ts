@@ -6,7 +6,7 @@
  * one of them shows it.
  */
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, ContentSaveError, deleteCampaignContent, requestContentOutline, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { deleteCampaignContent, requestContentOutline, saveCampaignContent, surelyNotStored, type ContentHandle } from '../campaignContent/client';
 import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
 import { deleteMapFiles } from './client';
@@ -34,9 +34,6 @@ export interface NewMap {
   grid?: MapPayload['grid'];
   cell?: MapPayload['cell'];
 }
-
-/** True when nothing was stored for certain; without an answer the map may exist and needs its files */
-export const surelyNotStored = (err: unknown): boolean => err instanceof ContentSaveError || (err instanceof ContentRequestError && err.status >= 400 && err.status < 500);
 
 /** `placed` is false when the map was stored without its place, which can be chosen again */
 export async function createMap({ campaignId, id = uuidV7(), title, folder, placeId, picture, grid = null, cell = null }: NewMap, keys: CampaignKeys, identity: Identity, options?: MapUploadOptions): Promise<{ map: MapPayload; handle: ContentHandle; placed: boolean }> {

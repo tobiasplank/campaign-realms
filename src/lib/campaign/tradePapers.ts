@@ -5,27 +5,16 @@
  * compares it with the document before anything changes hands
  * (src/lib/documents/tradeSteps.ts).
  */
-import type { DocumentKind, SealColor } from '../documents/document';
 import type { Identity } from '../crypto/identity';
 import { generateRawAesKey } from '../crypto/aes';
 import { uuidV7 } from '../crypto/campaignContent';
 import { openInventoryChange, sealInventoryChange, unwrapInventoryKey, wrapInventoryKeyFor, type InventoryContext, type InventoryRecipient } from '../crypto/inventory';
 import type { HybridPrivateKeys, HybridPublicKeys } from '../crypto/types';
-import { hasOnly, isObject, isOneOf } from '../validate';
+import { isObject } from '../validate';
 import type { CampaignKeys } from './keys';
+import { parseLook, type PaperLook } from './paperLook';
 import type { LaidPaperWrite, StoredTradePaper, TradePapersAnswer } from './tradePaperWire';
 import type { TradeSide } from './tradeWire';
-
-/** How a paper looks from outside, the same for both sides of the table; never its title or text */
-export interface PaperLook {
-  kind: DocumentKind;
-  /** What stands on its outside; may be empty */
-  cover: string;
-  /** Color of the wax on it */
-  seal?: SealColor;
-  /** The seal is whole: nobody can read it yet */
-  sealed?: true;
-}
 
 /** A document the reader holds, chosen for the table */
 export interface PaperDraft {
@@ -48,25 +37,16 @@ export interface TablePaper {
   gone: boolean;
 }
 
-/** As in the documents format, which would come along as a whole (a test holds them together) */
-export const COVER_MAX = 120;
-export const PAPER_KINDS: readonly DocumentKind[] = ['letter', 'note', 'notice', 'wanted', 'charter', 'deed', 'page', 'receipt', 'picture'];
-export const PAPER_SEALS: readonly SealColor[] = ['red', 'blue', 'green', 'black'];
-
 /** The sides' copies belong to no version of the DM key */
 const SIDE_KEY_VERSION = 0;
 
 const contextOf = (campaignId: string, paperId: string): InventoryContext => ({ campaignId, holder: `trade-paper:${paperId}` });
 
 export function parseLabel(value: unknown): PaperLook | null {
-  if (!isObject(value) || value.v !== 1 || !hasOnly(value, ['v', 'kind', 'cover', 'seal', 'sealed'])) return null;
-  const { kind, cover, seal, sealed } = value;
-  if (!isOneOf(PAPER_KINDS, kind) || typeof cover !== 'string' || cover.length > COVER_MAX) return null;
-  if ((seal !== undefined && !isOneOf(PAPER_SEALS, seal)) || (sealed !== undefined && sealed !== true)) return null;
-  return { kind, cover, ...(seal ? { seal } : {}), ...(sealed ? { sealed } : {}) };
+  if (!isObject(value) || value.v !== 1) return null;
+  const { v: _v, ...look } = value;
+  return parseLook(look);
 }
-
-export const sameLook = (one: PaperLook, other: PaperLook): boolean => one.kind === other.kind && one.cover === other.cover && one.seal === other.seal && one.sealed === other.sealed;
 
 export async function layPapers(campaignId: string, keys: CampaignKeys, identity: Identity, papers: readonly PaperDraft[], sides: Record<TradeSide, HybridPublicKeys | null>): Promise<LaidPaperWrite[]> {
   if (papers.length === 0) return [];
