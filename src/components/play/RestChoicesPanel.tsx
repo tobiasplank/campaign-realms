@@ -13,7 +13,7 @@ import OptionCard from '../base/OptionCard';
 import SpellPicker from '../character/wizard/SpellPicker';
 import type { RulesLabels } from '../character/labels';
 import type { TranslationDictionary } from '../../i18n/en';
-import '../../i18n/parts/characters';
+import '../../i18n/parts/restChoices';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import { draftPicks, filledPicks, picksToKeep, restChanges, restOverride, restSwapSlots, withRestChoices, type PickDraft, type RestSwap } from '../../lib/rules/srd521/restChoices';
@@ -38,7 +38,7 @@ interface RestChoicesPanelProps {
 }
 
 export default function RestChoicesPanel({ rest, build, state, onChange, onClose, content, labels, dictionary }: RestChoicesPanelProps) {
-  const t = dictionary.characters.play.restChoices;
+  const t = dictionary.restChoices;
   const text = rest === 'short' ? { title: t.titleShort, text: t.textShort } : { title: t.title, text: t.text };
   const base = useMemo(() => resolveBuild(build, content), [build, content]);
   const resolved = useMemo(() => resolveBuild(withRestChoices(build, state.restChoices, content), content), [build, state.restChoices, content]);

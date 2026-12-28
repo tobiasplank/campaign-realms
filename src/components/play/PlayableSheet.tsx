@@ -416,7 +416,7 @@ export function PlayableSheet({
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
       {restAsk && build && restSwaps[restAsk] && (
-        <RestQuestion question={(roller.asks ? t.restChoices.ask.others : t.restChoices.ask)[restSwaps[restAsk]]} onChange={() => openRest(restAsk)} onKeep={() => setRestAsk(null)} dictionary={dictionary} />
+        <RestQuestion about={restSwaps[restAsk]} others={roller.asks} onChange={() => openRest(restAsk)} onKeep={() => setRestAsk(null)} dictionary={dictionary} />
       )}
       {restOpen && build && (
         // A new rest starts a new panel: its limits count from the picks at that rest
