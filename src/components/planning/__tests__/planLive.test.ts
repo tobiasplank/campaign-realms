@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+import { parsePresence, reaches, stateOf } from '../../../lib/planning/livePresence';
 import type { CampaignKeys } from '../../../lib/campaign/keys';
 import { fakePage } from '../../play/__tests__/fakeReact';
 import type { PlanLive } from '../usePlanLive';
@@ -280,6 +281,79 @@ describe('an entry edited in two windows', () => {
     await pass(5000);
     expect(b.read()).toBe('Start stored by A');
     expect(b.live.session.knows()).toBe(2);
+  });
+
+  it.each([
+    ['fetches it', true],
+    ['does not know the version when nobody has it any more', false],
+  ])('notices that the last change before a save got lost on the way and %s', async (_, stays) => {
+    const { a, b, streamB } = await two();
+    const tell = streamB.tell.bind(streamB);
+    streamB.tell = () => undefined;
+    a.type(' lost');
+    await pass(300);
+    expect(await settle(a)).toBe('ready');
+    streamB.tell = (event, data) => {
+      if ((JSON.parse(data) as { type: string }).type !== 'sync' || stays) tell(event, data);
+    };
+    await saved(a, 2);
+    // Told, but not taken for its own: its text would replace the stored one
+    expect([b.read(), b.live.session.knows()]).toEqual(['Start', 1]);
+    if (!stays) pages[0].reset();
+    await pass(5000);
+    expect([b.read(), b.live.session.knows()]).toEqual(stays ? ['Start lost', 2] : ['Start', 1]);
+  });
+
+  it.each([
+    ['few deletions', 0],
+    ['more deletions than it can name', 3_000],
+  ])('notices that a deletion before a save got lost on the way, with %s', async (_, more) => {
+    const { a, b, streamB } = await two();
+    const text = a.live.doc.getText('t');
+    text.insert(5, ' secret');
+    // Every second letter gone: nothing of it can be told in one
+    text.insert(12, 'xy'.repeat(more));
+    a.live.doc.transact(() => {
+      for (let i = 0; i < more; i++) text.delete(12 + i, 1);
+    });
+    await pass(500);
+    expect(b.read()).toBe(a.read());
+    const tell = streamB.tell.bind(streamB);
+    streamB.tell = () => undefined;
+    text.delete(5, 7);
+    await pass(300);
+    expect(await settle(a)).toBe('ready');
+    streamB.tell = (event, data) => {
+      if ((JSON.parse(data) as { type: string }).type !== 'sync') tell(event, data);
+    };
+    await saved(a, 2);
+    // Its next save would bring the sentence back
+    expect([b.read().includes('secret'), b.live.session.knows()]).toEqual([true, 1]);
+    streamB.tell = tell;
+    await pass(5000);
+    expect([b.read() === a.read(), b.read().includes('secret'), b.live.session.knows()]).toEqual([true, false, 2]);
+    expect(Boolean(parsePresence(a.live.awareness.getLocalState()?.live)?.cut)).toBe(more > 0);
+  });
+
+  it('holds a version although it deleted more itself meanwhile', async () => {
+    const { a, b, streamA } = await two();
+    streamA.tell = () => undefined;
+    b.live.doc.getText('t').delete(0, 2);
+    await saved(a, 2);
+    expect([b.read(), b.live.session.knows()]).toEqual(['art', 2]);
+  });
+
+  it('believes a window from before that does not say how far its text went', () => {
+    const doc = new Y.Doc();
+    const before = { session: 's', seed: 1, saved: 2 };
+    expect(parsePresence(before)).toEqual(before);
+    const other = new Y.Doc();
+    other.getText('t').insert(0, 'x');
+    const told = parsePresence({ ...before, ...stateOf(other) })!;
+    expect([{}, told, { state: 'AAAA' }, { state: '!' }].map((reach) => reaches(doc, reach))).toEqual([true, false, true, true]);
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(other));
+    expect(reaches(doc, told)).toBe(true);
+    for (const state of [5, '', '!', 'A'.repeat(9_000)]) expect(parsePresence({ ...before, state })).toEqual(before);
   });
 
   it('goes on learning after a gap although the other window vanished without a word', async () => {

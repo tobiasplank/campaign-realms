@@ -47,6 +47,18 @@ export const texts: typeof english = {
     home: "Zurück zum Anfang",
     back: "Zurück",
   },
+  access: {
+    revoked: "Du hast keinen Zugang mehr zu dieser Kampagne.",
+    role: "Deine Rolle in dieser Kampagne hat sich geändert. Die Seite wurde deshalb neu geladen.",
+    keptTitle: "Deine Rolle in dieser Kampagne hat sich geändert",
+    kept: "Diese Seite kann deinen Text nicht mehr speichern. Kopiere ihn, wenn du ihn behalten möchtest, und geh dann weiter.",
+    text: "Dein ungespeicherter Text",
+    continue: "Weiter",
+  },
+  stale: {
+    title: "Der neueste Stand konnte gerade nicht geladen werden.",
+    text: "Die Seite versucht es von selbst weiter. Deine Eingaben bleiben stehen.",
+  },
   outdated: {
     title: "Diese Seite ist zu alt zum Speichern.",
     read: "Du kannst weiterlesen. Lade die Seite neu, um weiterzumachen.",

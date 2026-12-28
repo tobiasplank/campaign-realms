@@ -57,7 +57,7 @@ import {
   type PlanEntryType,
   type PlanFolderPayload,
 } from '../../lib/planning/entry';
-import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanEntry, type OpenPlanFolder, type PlanningLoad } from '../../lib/planning/store';
+import { deletePlanItem, loadPlanning, savePlanEntry, savePlanFolder, withoutItem, withSavedEntry, withSavedFolder, type OpenPlanEntry, type OpenPlanFolder, type PlanningLoad } from '../../lib/planning/store';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { fetchSessionFolders, postSessionAction, type LinkedSession } from '../../lib/campaign/sessionsClient';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
@@ -243,6 +243,12 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
     }
   };
 
+  /** Deletes a folder or an entry; it is gone from the page also when the next load fails */
+  const removeItem = async (id: string) => {
+    await deletePlanItem(props.campaignId, id);
+    setLoad((state) => state && withoutItem(state, id));
+  };
+
   const moveOpen = async () => {
     if (!folder || !keys) return;
     const next = nextFolder(folders, folder.id);
@@ -364,6 +370,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
             onCancel={() => setFolderForm(null)}
             onSave={async (payload) => {
               const saved = await savePlanFolder(props.campaignId, payload, folderForm.folder, keys, identity);
+              setLoad((state) => state && withSavedFolder(state, saved));
               await reload();
               setFolderForm(null);
               setFolderId(saved.id);
@@ -410,8 +417,8 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                     confirmLabel={entries.length > 0 ? formatMessage(t.deleteFolderConfirm, { count: entries.length }) : t.deleteConfirm}
                     onConfirm={async () => {
                       try {
-                        for (const entry of entries) await deletePlanItem(props.campaignId, entry.id);
-                        await deletePlanItem(props.campaignId, folder.id);
+                        for (const entry of entries) await removeItem(entry.id);
+                        await removeItem(folder.id);
                         setFolderId(null);
                         await reload();
                         showToast(t.folderDeleted, 'success');
@@ -485,7 +492,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                         })
                       : await savePlanEntry(props.campaignId, payload, entry, keys, identity, id);
                   // Also when the reload fails: the entry opened again must not show the text from before
-                  setLoad((state) => state && { ...state, entries: [...state.entries.filter((entry) => entry.id !== saved.id), saved] });
+                  setLoad((state) => state && withSavedEntry(state, saved));
                   await live?.saved(saved.handle.revision);
                   await reload();
                   setEditing(null);
@@ -540,7 +547,8 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                           onRemove={async () => {
                             const current = loadRef.current?.entries.find((item) => item.id === entry.id);
                             if (!current || !keys) return;
-                            await savePlanEntry(props.campaignId, { ...current.payload, ai: false }, current, keys, identity);
+                            const saved = await savePlanEntry(props.campaignId, { ...current.payload, ai: false }, current, keys, identity);
+                            setLoad((state) => state && withSavedEntry(state, saved));
                             await reload();
                           }}
                         />
@@ -563,7 +571,7 @@ function Planning(props: PlanningAppProps & { identity: Identity; dictionary: Di
                             ariaLabel={formatMessage(t.deleteNamed, { name: entry.payload.title })}
                             onConfirm={async () => {
                               try {
-                                await deletePlanItem(props.campaignId, entry.id);
+                                await removeItem(entry.id);
                                 await reload();
                               } catch (err) {
                                 console.error('[planning] Deleting an entry failed:', err);

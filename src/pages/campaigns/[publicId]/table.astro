@@ -6,6 +6,7 @@
  */
 import BaseDocument from '../../../layouts/BaseDocument.astro';
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
+import AccessLost from '../../../components/campaign/workspace/AccessLost.astro';
 import MaterialsHeader from '../../../components/campaign/workspace/MaterialsHeader.astro';
 import TableApp from '../../../components/presentation/TableApp';
 import TableScreen from '../../../components/presentation/TableScreen';
@@ -28,6 +29,7 @@ const title = t('campaignWorkspace.ribbon.table');
 {Astro.url.searchParams.get('view') === 'screen' ? (
   <BaseDocument title={title} lang={locale}>
     <TableScreen client:only="react" {...own} />
+    <AccessLost campaignId={campaign.id} role={role} />
   </BaseDocument>
 ) : (
   <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={title} current="table" width="wide">
