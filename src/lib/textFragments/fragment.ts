@@ -90,6 +90,25 @@ export function resolveVeils(text: string, passages: ReadonlyMap<string, string>
   });
 }
 
+/**
+ * The text without the places of passages that have no veil: a copy for
+ * readers outside their audience doesn't say that something is missing.
+ * What a token stood on alone goes with it: its line, or the space beside it.
+ */
+export function withoutHiddenPlaces(text: string, hints: VeilHints | undefined): string {
+  const hidden = veilIdsOf(text).filter((id) => !(hints && id in hints)).map((id) => `@\\[veil:${id}\\]`);
+  if (hidden.length === 0) return text;
+  const place = `(?:${hidden.join('|')})`;
+  return text
+    .replace(new RegExp(`^[ \\t]*${place}(?:[ \\t]*${place})*[ \\t]*(?:\\n+|$)`, 'gim'), '')
+    .replace(new RegExp(`([ \\t]*)${place}(?:[ \\t]*${place})*([ \\t]*)(?=(.?))`, 'gi'), (_match, before: string, after: string, next: string, at: number, whole: string) => {
+      const starts = at === 0 || whole[at - 1] === '\n';
+      if (!next || starts) return '';
+      return after ? ' ' : /[\p{L}\p{N}@]/u.test(next) ? before : '';
+    })
+    .trimEnd();
+}
+
 /** A passage revealed for everyone: the token replaced by its text */
 export const revealPassage = (text: string, id: string, passage: string): string => text.replace(new RegExp(`@\\[veil:${id}\\]`, 'gi'), passage);
 

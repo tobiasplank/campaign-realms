@@ -17,12 +17,14 @@ import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
 import AccessLost from '../components/campaign/workspace/AccessLost.astro';
 import StaleBar from '../components/campaign/workspace/StaleBar.astro';
+import StorageNotice from '../components/campaign/workspace/StorageNotice.astro';
 import KeyNotice from '../components/campaign/workspace/KeyNotice';
 import WorkspaceParts from '../components/campaign/workspace/WorkspaceParts';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
 import { campaignKeysUrl, campaignPath } from '../lib/campaign/invites';
 import { countPlayerAttention } from '../lib/campaign/players';
+import { storageNotice, type StorageNotice as StorageNoticeData } from '../lib/storage/quota';
 import { ownDocumentIds } from '../lib/documents/server';
 import { createSupabaseServerClient } from '../lib/supabase';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
@@ -30,7 +32,7 @@ import SettingsModal from '../components/settings/SettingsModal.astro';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
 import type { RibbonArea } from '../lib/campaign/modules';
-import type { AreaLinks } from '../lib/campaign/navigation';
+import { materialLinks, menuArea, type AreaLinks } from '../lib/campaign/navigation';
 import type { UnitSystem } from '../lib/ui/units';
 import { campaignUnitSystem } from '../lib/campaign/units';
 import { AssistantMenu } from '../components/campaign/assistant/AssistantParts';
@@ -80,9 +82,8 @@ const codexHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/code
 const encountersHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/encounters` : undefined;
 const journalHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/journal` : undefined;
 const worldHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/world` : undefined;
-const mapsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/maps` : undefined;
-const questsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/quests` : undefined;
-const documentsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/documents` : undefined;
+// The table, pictures, quests, documents and maps share one entry; it opens the first tab, or the one opened last on this device
+const materialTabs = campaign.public_id ? materialLinks(campaign.public_id, modules, isCampaignDm(userRole)) : {};
 const shopsHref = campaign.public_id ? `${campaignPath(campaign.public_id)}/shops` : undefined;
 const planningHref = campaign.public_id && isCampaignDm(userRole) ? `${campaignPath(campaign.public_id)}/planning` : undefined;
 // The dashboard: always the first entry of the menu
@@ -93,13 +94,11 @@ const links: AreaLinks = {
   players: playersHref,
   logs: logsHref,
   encounters: modules.encounters ? encountersHref : undefined,
-  quests: modules.quests ? questsHref : undefined,
   journal: modules.journal ? journalHref : undefined,
-  documents: modules.handouts ? documentsHref : undefined,
+  materials: Object.values(materialTabs)[0],
   shops: modules.shops ? shopsHref : undefined,
   planning: modules.planning ? planningHref : undefined,
   world: worldHref,
-  maps: modules.battlemaps ? mapsHref : undefined,
   codex: modules.codex ? codexHref : undefined,
   content: contentHref,
   settings: settingsHref,
@@ -113,6 +112,8 @@ let runningSession: RunningSession | null = null;
 let units: UnitSystem | undefined;
 // The assistant's symbol asks for the agreements only where it is switched on
 let assistantOn = false;
+// DM roles hear when the room for texts runs out
+let storage: StorageNoticeData | null = null;
 // What guests see on the invite, for the preview in the invite dialog
 let inviteCover: InviteCoverData = { src: null, crop: null, banner: null };
 // Requests for the gold crown wait only for the owner
@@ -121,10 +122,15 @@ if (campaign.id) {
   // Every page of a campaign starts by opening its keys; platform admins hold none
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
   const db = createSupabaseServerClient(Astro);
-  const [{ data }, { data: settings }] = await Promise.all([
+  const isDm = isCampaignDm(userRole);
+  const [{ data }, { data: settings }, usage, limits] = await Promise.all([
     db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
     db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
+    isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
+    isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
   ]);
+  // Without both numbers there is no notice; the page works without it
+  if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');
   if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
   units = campaignUnitSystem(settings?.module_settings);
   assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
@@ -205,6 +211,7 @@ if (campaign.id) {
         isDm={isCampaignDm(userRole)}
         modules={modules}
         fightHref={modules.encounters && encountersHref && current !== 'encounters' ? encountersHref.replace(/\/encounters$/, '/fight') : undefined}
+        tableHref={current !== 'table' ? materialTabs.table : undefined}
         ownDocuments={ownDocuments}
         invite={canInvite ? { title: campaignTitle, cover: inviteCover, canInviteDms: hasCampaignRight(userRole, 'appoint_dms') } : undefined}
       />
@@ -220,11 +227,12 @@ if (campaign.id) {
     <!-- Main Workspace Viewport -->
     <div class="flex-1 flex overflow-hidden relative">
       <!-- Left Navigation Ribbon -->
-      <DmRibbon links={links} isDm={isCampaignDm(userRole)} campaign={campaign.public_id} owner={user?.id} current={current} playersAttention={playersAttention} countsDocuments={modules.handouts} />
+      <DmRibbon links={links} materialTabs={materialTabs} isDm={isCampaignDm(userRole)} campaign={campaign.public_id} owner={user?.id} current={menuArea(current)} playersAttention={playersAttention} countsDocuments={modules.handouts} />
 
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
         {campaign.id && user?.id && <KeyNotice client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} isDm={isCampaignDm(userRole)} />}
+        {storage && campaign.public_id && settingsHref && <StorageNotice notice={storage} campaign={campaign.public_id} settingsHref={settingsHref} />}
         <slot />
       </main>
 

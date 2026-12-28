@@ -3,10 +3,10 @@
  * booked (documentation/rules/shops.md, [DOM-SHOPS]): stock, cash and journal
  * count only together with the decision, so an order is booked once however
  * many devices try. An entry of the DM role (repaired items back, an undo) is
- * recorded in the same step. Ciphertext only; the database checks the DM role, the
+ * recorded in the same step, and so are the papers that change hands with it. Ciphertext only; the database checks the DM role, the
  * order and the revisions (public.save_shop_rows).
  *
- * POST { rows: [{ id, kind, visibility, envelope, grants }, ...], order?: { distributionId, decision }, entry?: <sealed inventory entry> }
+ * POST { rows: [{ id, kind, visibility, envelope, grants }, ...], order?: { distributionId, decision }, entry?: <sealed inventory entry>, papers?: [{ outside, inside, place?, drop }, ...] }
  *
  * 404 with the code `request_decided`: the order was decided meanwhile and
  * nothing was stored. 409: a row changed meanwhile, the order still waits.

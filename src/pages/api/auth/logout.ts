@@ -1,19 +1,39 @@
 /**
- * POST /api/auth/logout: signs out this device only and ends the account's live
- * connections; those of the other devices come back by themselves. Every
- * device is signed out by a new password (api/user/password.ts, auth/reset.ts,
- * auth/seed-reset/complete.ts) and by a ban, which is the way for a lost one.
+ * POST /api/auth/logout: ends the session of this browser and the account's
+ * live connections; those of the other devices come back by themselves. With
+ * `scope: 'everywhere'` it ends every session of the account, as a new
+ * password (api/user/password.ts, auth/reset.ts, auth/seed-reset/complete.ts)
+ * and a ban do.
  */
 import type { APIRoute } from 'astro';
 import { errorCode } from '../../../lib/api/errors';
+import { ACCOUNT_HEADER } from '../../../lib/auth/accountGuard';
+import { readTextFields } from '../../../lib/http';
 import { closeStreamsOf } from '../../../lib/realtime/openStreams';
 
 /* Signs out through POST only, so a link or image elsewhere can't end a session (audit WP-11). */
 
 export const POST: APIRoute = async ({ locals, request, redirect }) => {
   try {
-    await locals.supabase.auth.signOut({ scope: 'local' });
-    // After it, so the ones that come back are asked for a sign-in that still counts
+    // Forms of open pages send no body; signing out of this browser never fails over one
+    const fields = await readTextFields(request, ['scope']);
+    const everywhere = fields?.scope === 'everywhere';
+    // A tab still showing another account must not end the sessions of the one signed in now
+    if (everywhere && locals.user && request.headers.get(ACCOUNT_HEADER) !== locals.user.id) {
+      return new Response(JSON.stringify({ error: 'accountChanged' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+    }
+    const { auth } = locals.supabase;
+    // 'local' forgets the sign-in before it asks the service, so a second try needs the token from before
+    const token = everywhere ? undefined : (await auth.getSession()).data.session?.access_token;
+    let { error } = await auth.signOut({ scope: everywhere ? 'global' : 'local' });
+    if (error && everywhere) ({ error } = await auth.signOut({ scope: 'global' }));
+    else if (error && token) ({ error } = await auth.admin.signOut(token, 'local'));
+    if (error) {
+      // This browser's cookies are gone either way with 'local'; 'global' changed nothing
+      console.error('[Auth Logout] Ending the session failed:', errorCode(error));
+      if (everywhere) return new Response(JSON.stringify({ error: 'serverError' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    }
+    // After it, so the ones that come back are asked for a sign-in that still counts ([SEC-15])
     if (locals.user) closeStreamsOf(locals.user.id);
 
     const contentType = request.headers.get('content-type') || '';

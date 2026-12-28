@@ -1,6 +1,6 @@
 /**
- * Signing out counts for one device; a new password and a ban are the way for
- * a lost one. The sign-in service ends the other sessions with the password
+ * Signing out counts for one device; "sign out everywhere" (signOut.test.ts), a
+ * new password and a ban are the way for a lost one. The sign-in service ends the other sessions with the password
  * and refuses those of a banned account; the server ends their open streams.
  */
 import type { APIContext } from 'astro';

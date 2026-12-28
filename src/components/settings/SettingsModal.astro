@@ -16,6 +16,7 @@ import KeyVaultSettingsTab from './KeyVaultSettingsTab.astro';
 import AppearanceSettingsTab from './AppearanceSettingsTab.astro';
 import StorageUsageSection from './StorageUsageSection.astro';
 import AssistantAccountSection from './AssistantAccountSection.astro';
+import SignOutEverywhereSection from './SignOutEverywhereSection.astro';
 import type { IconName } from '../../lib/icons/all';
 const { t } = Astro.locals;
 
@@ -94,6 +95,7 @@ const tabs: { id: SettingsTab; icon: IconName }[] = [
           <PasswordSettingsTab user={user} />
           <MfaSettingsTab user={user} />
           {user && <AssistantAccountSection />}
+          {user && <SignOutEverywhereSection userId={user.id} />}
           {user && <StorageUsageSection userId={user.id} locale={locale} />}
           <slot />
         </slot>

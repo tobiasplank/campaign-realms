@@ -6,7 +6,7 @@
  * can open. Routing stays inside the island: ?entry=<code>, ?edit=<code|new>
  * and ?view=<view>.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
@@ -76,6 +76,8 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   const [audiences, setAudiences] = useState<AudienceOptions>({ parties: [], characters: [] });
   const [failed, setFailed] = useState(false);
   const [route, setRoute] = useState<CodexRoute>(() => parseRoute(window.location.search));
+  /** The entry in the open editor: it stays with what was typed when someone deletes the entry meanwhile */
+  const editing = useRef<OpenWikiItem | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -217,11 +219,15 @@ function Codex({ identity, dictionary, ...props }: CodexAppProps & { identity: I
   };
   const common = { t, graph, isDm: props.isDm, navigate, openHref, secretView };
   let page;
+  if (route.page !== 'edit') editing.current = null;
   const partyNames = new Map(audiences.parties.map((party) => [party.id, party.name]));
   if (route.page === 'edit') {
-    const current = route.code ? (items.find((item) => item.code === route.code) ?? null) : null;
+    const stored = route.code ? items.find((item) => item.code === route.code) : undefined;
+    const open = editing.current?.code === route.code ? editing.current : null;
+    const current = stored ?? open;
+    if (current && (props.isDm || open || editors.editable.includes(current.id))) editing.current = current;
     page =
-      !props.isDm && current && editors.editable.includes(current.id) ? (
+      !props.isDm && current && editing.current === current ? (
         <CodexTextEdit key={current.code} t={t} dictionary={dictionary} graph={graph} campaignId={props.campaignId} keys={keys} identity={identity} item={current} navigate={navigate} onSaved={reload} />
       ) : props.isDm && (route.code === null || current) ? (
         <CodexEditor

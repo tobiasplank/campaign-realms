@@ -2,12 +2,13 @@
 /**
  * Takes the content away from an open page at once when its reader is no
  * member of the campaign any more or lost the DM role (realtime/access.ts).
- * The pages of the campaign workspace stand with it (CampaignWorkspaceLayout),
- * not the welcome page, which shows no more than an invite, nor the pages of
- * the reader's own characters. The server then decides where the reader may
- * go. Who stays in the campaign and was typing can copy the own text first;
- * nothing else of the page is left beside it, nor text of fields that held
- * something before or that others wrote in, which may be for DM roles only.
+ * The pages of the campaign workspace stand with it (CampaignWorkspaceLayout)
+ * and the table's own screen (table.astro), not the welcome page, which shows
+ * no more than an invite, nor the pages of the reader's own characters. The
+ * server then decides where the reader may go. Who stays in the campaign and
+ * was typing can copy the own text first; nothing else of the page is left
+ * beside it, nor text of fields that held something before or that others
+ * wrote in, which may be for DM roles only.
  * Who is removed is not offered the text.
  */
 import Button from '../../base/Button.astro';

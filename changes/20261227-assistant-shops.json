@@ -1,0 +1,4 @@
+{
+  "parts": { "assistant": "patch" },
+  "summary": "Let the assistant add goods to a shop and restock it again"
+}

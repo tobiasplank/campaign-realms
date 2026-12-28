@@ -1,6 +1,6 @@
 /** Security headers of the middleware (audit fix plan WP-22, F-A2-11, SEC-11) */
 import { describe, expect, it } from 'vitest';
-import { securityHeaders, withSecurityHeaders } from '../securityHeaders';
+import { neverStored, securityHeaders, withSecurityHeaders } from '../securityHeaders';
 
 describe('securityHeaders', () => {
   it('keeps everything on our own origin and forbids framing', () => {
@@ -19,6 +19,12 @@ describe('securityHeaders', () => {
     expect(production['Strict-Transport-Security']).toBeDefined();
     expect(securityHeaders(true)['Strict-Transport-Security']).toBeUndefined();
     expect(securityHeaders(true)['Content-Security-Policy']).toContain('ws:');
+  });
+});
+
+describe('neverStored', () => {
+  it('keeps pages and redirects out of every cache', () => {
+    for (const response of [new Response('x', { headers: { 'Cache-Control': 'max-age=60' } }), Response.redirect('http://localhost/login', 302)]) expect(neverStored(withSecurityHeaders(response, false)).headers.get('Cache-Control')).toBe('no-store');
   });
 });
 

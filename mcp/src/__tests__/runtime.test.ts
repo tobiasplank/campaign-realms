@@ -94,6 +94,17 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     expect(put(new Blob(['{"kind":"world"}']))).toBe(false);
   });
 
+  it('stores the goods of a shop, never an order or papers with them', () => {
+    const post = (body: unknown) => mayRequest('POST', at(`/api/campaigns/${ID}/shop-rows`), JSON.stringify(body));
+    const rows = [{ id: OTHER, kind: 'shop' }, { id: ID, kind: 'shop_secret' }];
+    expect(post({ rows })).toBe(true);
+    expect(post({ rows: rows.slice(1) })).toBe(true);
+    for (const more of [{ order: { distributionId: ID, decision: 'applied' } }, { entry: {} }, { papers: [] }]) expect(post({ rows, ...more })).toBe(false);
+    for (const wrong of [{ rows: [] }, { rows: [{ id: ID, kind: 'quest' }] }, { rows: [...rows, { id: ID, kind: 'document' }] }, { rows: [null] }, { rows: 'x' }, {}, null]) expect(post(wrong)).toBe(false);
+    expect(mayRequest('POST', at(`/api/campaigns/${ID}/shop-papers`), JSON.stringify({ rows }))).toBe(false);
+    expect(mayRequest('POST', at(`/api/campaigns/${ID}/shop-event`), '{}')).toBe(false);
+  });
+
   it('answers refused writes itself, without a request to the server', async () => {
     const native = vi.fn(async () => new Response('{}'));
     installRuntime(at('/'), native);
