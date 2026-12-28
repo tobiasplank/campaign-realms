@@ -14,12 +14,7 @@ import { AlreadyDecidedError } from './alreadyDecided';
 import type { CampaignKeys } from './keys';
 
 /** Neither the card nor the sheet of the character says its level */
-export class LevelUnknownError extends Error {
-  constructor() {
-    super('level-unknown');
-    this.name = 'LevelUnknownError';
-  }
-}
+export class LevelUnknownError extends Error {}
 
 interface Answering {
   campaignId: string;
