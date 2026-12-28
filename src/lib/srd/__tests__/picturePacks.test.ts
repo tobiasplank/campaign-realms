@@ -89,6 +89,13 @@ describe('packs on the server', () => {
     expect(addresses.join()).not.toMatch(/longsword|wolf|wizard/);
   });
 
+  it('has the size of the desktop pictures in the version of their pack alone', async () => {
+    const addresses = await picturePackAddresses(serverWith([row('monster', 'wolf')]));
+    const [square, small, large] = ['monster', 'wide', 'wide-large'].map((kind) => addresses.find((address) => address.includes(`/${kind}/`))?.split('?')[1]);
+    expect(small).toBe(square);
+    expect(large).not.toBe(small);
+  });
+
   it('makes a pack once, and again only for another version', async () => {
     const { service, calls } = serviceWith(picture);
     const first = await picturePack(serverWith([row('spell', 'light')]), service, 'spell', packOf('light'));

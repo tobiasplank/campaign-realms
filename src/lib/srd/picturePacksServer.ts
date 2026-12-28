@@ -24,7 +24,7 @@ type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>
 
 /** Edge of the part a view shows, in pixels, as the default pictures have it */
 const EDGE: Record<Exclude<EntryPackKind, 'wide-large'>, number> = { item: 160, spell: 192, monster: 192, option: 160, wide: 320 };
-/** The same for `wide-large`; apart, because every version holds the edges above */
+/** The same for `wide-large`; apart, because every version holds the edges above, and in the version of these pictures alone */
 const EDGE_LARGE = 540;
 /** Monsters as landscapes, for phones and for desktops */
 const WIDE_PACKS = ['wide', 'wide-large'] as const;
@@ -56,7 +56,7 @@ const packKey = (kind: PackKind, pack: number) => `${kind}/${pack}`;
 /** A picture an admin gave an entry */
 const adminSource = (kind: EntryPackKind, image: SrdImage): Source => ({
   path: image.path,
-  version: [image.path, image.crops?.avatar ?? null],
+  version: [image.path, image.crops?.avatar ?? null, ...(kind === 'wide-large' ? [EDGE_LARGE] : [])],
   read: async (service) => {
     const { data, error } = await service.storage.from(SRD_IMAGE_BUCKET).download(image.path, undefined, { signal: AbortSignal.timeout(READ_WITHIN_MS) });
     if (error || !data) {
