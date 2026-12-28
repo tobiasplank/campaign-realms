@@ -28,7 +28,8 @@ import type { CampaignModules } from '../../../types/database.types';
 import type { Problem } from '../../../lib/rules/srd521/problems';
 import { checkCharacter } from '../../../lib/characters/campaignCheck';
 import { contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignContext';
-import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
+import { approvalNeed, loadApprovalRules } from '../../../lib/characters/approvalNeed';
+import { approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import { canBringCharacters, isCampaignDm } from '../../../lib/rbac';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -94,7 +95,7 @@ async function openRows(
   dictionary: TranslationDictionary,
 ): Promise<CharacterRow[]> {
   const keys = await ensureCampaignKeys(props.campaignId, identity);
-  const context = await loadCampaignContext(props.campaignId, keys, identity);
+  const [context, approvals] = await Promise.all([loadCampaignContext(props.campaignId, keys, identity), loadApprovalRules(props.campaignId, keys, identity)]);
   return Promise.all(
     records.map(async (record): Promise<CharacterRow> => {
       const ownerKeys = record.owner.signingKeys;
@@ -105,14 +106,17 @@ async function openRows(
       let status: Status = 'draft';
       let problems: CharacterRow['problems'] = null;
       if (sheet.ok) {
+        const value: CharacterSheetSection = sheet.value;
+        const content = contentForCharacter(props.sources, context, record.id);
+        let maxLevel: number | undefined;
         if (record.status === 'complete') {
           // Characters of DM roles need no approval
           const ownerIsDm = isCampaignDm(props.members.find((member) => member.id === record.owner.id)?.role);
-          status = ownerIsDm ? 'approved' : (await approvalState(approvalTarget(record), sheet.plaintext)).kind;
+          const need = await approvalNeed(approvalTarget(record), sheet, content, approvals);
+          maxLevel = need.maxLevel;
+          status = ownerIsDm || need.settled ? 'approved' : need.state.kind;
         }
-        const value: CharacterSheetSection = sheet.value;
-        const content = contentForCharacter(props.sources, context, record.id);
-        const list = checkCharacter(value.build, content, props.rules).problems;
+        const list = checkCharacter(value.build, content, props.rules, maxLevel).problems;
         const labels = createRulesLabels(dictionary, props.lang, content, value.references);
         problems = { list, messages: list.map((problem) => labels.issue(problem.issue)) };
       }

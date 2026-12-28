@@ -239,6 +239,12 @@ export const texts: typeof english = {
       homebrewHint: "Erlaubt Klassen, Spezies, Hintergründe, Talente, Zauber und Gegenstände dieser Kampagne, die du für Charaktere freischaltest.",
       multiclassLabel: "Mehrklassen",
       multiclassHint: "Spieler dürfen ihre Startstufen auf mehrere Klassen verteilen. Jede Klasse verlangt einen Wert von 13 in ihrem Hauptattribut.",
+      approvalLabel: "Freigabe von Charakteren",
+      approval: { violations: "Nur bei Regelverstoß", always: "Nach jeder Änderung" },
+      approvalHint: {
+        violations: "Ein Charakter wartet nur auf dich, wenn er gegen die Regeln verstößt, eine Wahl offen ist oder er einen Inhalt nutzt, den du selbst freigeben möchtest. Alle Änderungen siehst du weiter im Protokoll.",
+        always: "Jede Änderung am Bogen wartet auf deine Freigabe.",
+      },
       advancementLabel: "Stufenaufstieg",
       advancement: {
         xp: "Erfahrungspunkte",

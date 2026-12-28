@@ -226,16 +226,11 @@ export async function approvalState(target: ApprovalTarget, sheetPlaintext: Uint
 }
 
 /**
- * What changed since an approval, from its snapshot. Null when the snapshot
- * can't be opened (the character was re-encrypted since) or doesn't match
- * the approved hash.
+ * The sheet an approval was given for, from its snapshot. Null when the
+ * snapshot can't be opened (the character was re-encrypted since) or doesn't
+ * match the approved hash.
  */
-export async function approvalDiff(
-  target: ApprovalTarget,
-  approval: ApprovalRecord,
-  sheet: SectionHandle,
-  current: CharacterSheetSection,
-): Promise<SheetChange[] | null> {
+export async function approvedSheet(target: ApprovalTarget, approval: ApprovalRecord, sheet: SectionHandle): Promise<CharacterSheetSection | null> {
   if (approval.keyVersion !== sheet.keyVersion) return null;
   try {
     const plaintext = await openApprovalSnapshot(
@@ -244,11 +239,21 @@ export async function approvalDiff(
       approval.snapshot,
     );
     if (!equalBytes(await hashSheetPlaintext(plaintext), base64ToBytes(approval.sheetHash))) return null;
-    const before = parseCharacterSheet(JSON.parse(new TextDecoder().decode(plaintext)));
-    return before ? diffSheets(before, current) : null;
+    return parseCharacterSheet(JSON.parse(new TextDecoder().decode(plaintext)));
   } catch {
     return null;
   }
+}
+
+/** What changed since an approval; null when its snapshot can't be read */
+export async function approvalDiff(
+  target: ApprovalTarget,
+  approval: ApprovalRecord,
+  sheet: SectionHandle,
+  current: CharacterSheetSection,
+): Promise<SheetChange[] | null> {
+  const before = await approvedSheet(target, approval, sheet);
+  return before ? diffSheets(before, current) : null;
 }
 
 /** Signs the opened sheet revision and stores the approval with its snapshot */

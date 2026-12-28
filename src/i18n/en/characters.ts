@@ -385,6 +385,8 @@ export const texts = {
       approvedShort: "Approved",
       changedShort: "Changed since approval",
       unknownApprover: "a former member",
+      withinRulesShort: "Within the rules",
+      withinRules: "This sheet follows the campaign's rules and needs no approval.",
       notNeeded: "Characters of DM roles need no approval.",
     },
     review: {

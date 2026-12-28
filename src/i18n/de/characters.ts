@@ -387,6 +387,8 @@ export const texts: typeof english = {
       approvedShort: "Freigegeben",
       changedShort: "Seit der Freigabe geändert",
       unknownApprover: "einem ehemaligen Mitglied",
+      withinRulesShort: "Hält sich an die Regeln",
+      withinRules: "Dieser Bogen hält sich an die Regeln der Kampagne und braucht keine Freigabe.",
       notNeeded: "Charaktere von DM-Rollen brauchen keine Freigabe.",
     },
     review: {

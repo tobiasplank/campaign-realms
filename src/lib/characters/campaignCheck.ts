@@ -16,8 +16,9 @@ export interface CharacterCheck {
   problems: Problem[];
 }
 
-export function checkCharacter(build: CharacterBuild, content: RulesContent, rules: CampaignCharacterRules): CharacterCheck {
-  const issues = validateCharacterBuild(build, content, toRulesOptions(rules));
+/** `maxLevel`: the level a character past its creation may have (`allowedLevel`); without it the starting level counts */
+export function checkCharacter(build: CharacterBuild, content: RulesContent, rules: CampaignCharacterRules, maxLevel?: number): CharacterCheck {
+  const issues = validateCharacterBuild(build, content, { ...toRulesOptions(rules), ...(maxLevel === undefined ? {} : { maxLevel }) });
   const resolved = resolveBuild(build, content);
   return { resolved, issues, problems: characterProblems(resolved, issues) };
 }

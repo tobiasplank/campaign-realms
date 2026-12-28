@@ -237,6 +237,12 @@ export const texts = {
       homebrewHint: "Allows classes, species, backgrounds, feats, spells and items of this campaign that you unlock for characters.",
       multiclassLabel: "Multiclassing",
       multiclassHint: "Players may spread their starting levels across several classes. Every class needs a score of 13 in its primary ability.",
+      approvalLabel: "Approval of characters",
+      approval: { violations: "Only for rule violations", always: "After every change" },
+      approvalHint: {
+        violations: "A character waits for you only when it breaks the rules, a choice is open or it uses content you want to approve yourself. You still see every change in the log.",
+        always: "Every change of a sheet waits for your approval.",
+      },
       advancementLabel: "Level advancement",
       advancement: {
         xp: "Experience Points",

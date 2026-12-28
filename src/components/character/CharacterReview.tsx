@@ -50,11 +50,9 @@ import { campaignCharacterEditPath, characterCheckpointsPath, characterEditPath,
 import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
   approvalDiff,
-  approvalState,
   approvalTarget,
   approveCharacter,
   openGrantedSection,
-  type ApprovalState,
 } from '../../lib/characters/sharing';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { refKey, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
@@ -62,6 +60,7 @@ import CampaignRulesGate from './CampaignRulesGate';
 import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterContent';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
+import { useApprovalNeed } from './useApprovalNeed';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
@@ -99,10 +98,7 @@ interface Opened {
   story: Section<'story'>;
   /** Play state, for DM roles once the owner granted it */
   state: Section<'state'>;
-  approval: ApprovalState | null;
   outcomes: ReviewRecord['outcomes'];
-  /** null: no earlier approval or no comparable snapshot */
-  changes: SheetChange[] | null;
 }
 
 const SRD_REF = /^srd:([a-z-]+):/;
@@ -261,13 +257,7 @@ function Review({
           openGrantedSection(record.id, 'story', record.sections.story, ownerKeys, keys),
           openGrantedSection(record.id, 'state', record.sections.state, ownerKeys, keys),
         ]);
-        let approval: ApprovalState | null = null;
-        let changes: SheetChange[] | null = null;
-        if (sheet.ok) {
-          approval = await approvalState(target, sheet.plaintext);
-          if (approval.kind === 'changed') changes = await approvalDiff(target, approval.approval, sheet.handle, sheet.value);
-        }
-        if (active) setOpened({ card, sheet, story, state, approval, outcomes, changes });
+        if (active) setOpened({ card, sheet, story, state, outcomes });
       } catch (err) {
         console.error('[characters] Opening the character failed:', err);
         if (active) setFailed(true);
@@ -276,9 +266,21 @@ function Review({
     return () => {
       active = false;
     };
-  }, [record, outcomes, identity, target]);
+  }, [record, outcomes, identity]);
 
-  const sheetValue = opened?.sheet.ok ? opened.sheet.value : null;
+  const openedSheet = opened?.sheet.ok ? opened.sheet : null;
+  const sheetValue = openedSheet?.value ?? null;
+  const approval = useApprovalNeed(target, openedSheet, content, identity);
+  /** null: no earlier approval or no comparable snapshot */
+  const [changes, setChanges] = useState<SheetChange[] | null>(null);
+  useEffect(() => {
+    if (!openedSheet || approval?.state.kind !== 'changed') return;
+    let active = true;
+    void approvalDiff(target, approval.state.approval, openedSheet.handle, openedSheet.value).then((next) => active && setChanges(next));
+    return () => {
+      active = false;
+    };
+  }, [target, openedSheet, approval]);
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, sheetValue?.references), [dictionary, lang, content, sheetValue]);
   // DM roles see the holdings (inventory ledger) and the play state, and manage them like the owner
   const playable = isDm && record.status === 'complete';
@@ -321,7 +323,7 @@ function Review({
     level: sheetValue?.build.level ?? null,
   });
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
-  const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
+  const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, { ...toRulesOptions(rules), ...(approval ? { maxLevel: approval.maxLevel } : {}) }) : []), [sheetValue, content, rules, approval]);
   const issues = checked.filter((issue) => issue.severity === 'error');
   // Choices nobody made: no violation, but approving them unseen would settle a half-finished character
   const openPoints = [
@@ -338,7 +340,7 @@ function Review({
   const manualScores = checked.find((issue) => issue.code === 'abilities.manual');
   const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
   const companions = sheetValue?.companions ?? [];
-  const creatureName = useCreatureNames(companions.length > 0 || (opened?.changes ?? []).some((change) => change.field === 'companion') || isDm, lang);
+  const creatureName = useCreatureNames(companions.length > 0 || (changes ?? []).some((change) => change.field === 'companion') || isDm, lang);
   const [assigning, setAssigning] = useState(false);
   const closeAssign = useCallback(() => setAssigning(false), []);
 
@@ -356,8 +358,8 @@ function Review({
   const story = opened.story.ok ? opened.story.value : null;
   const ownCharacter = record.owner.id === identity.userId;
   const selfBlocked = ownCharacter && otherDmExists;
-  const approved = opened.approval?.kind === 'approved';
-  const canApprove = isDm && !ownerIsDm && record.status === 'complete' && opened.sheet.ok && !approved && !selfBlocked;
+  const approved = approval?.state.kind === 'approved';
+  const canApprove = isDm && !ownerIsDm && record.status === 'complete' && opened.sheet.ok && approval !== null && !approved && !selfBlocked;
 
   const approve = async () => {
     if (!opened.sheet.ok) return;
@@ -399,7 +401,7 @@ function Review({
       )}
       {!ownerIsDm && !(openPoints.length > 0 && canApprove) && (
         <Button
-          variant={issues.length > 0 ? 'secondary' : 'primary'}
+          variant={issues.length > 0 || approval?.settled ? 'secondary' : 'primary'}
           size="sm"
           icon="shield-check"
           className="justify-center"
@@ -519,7 +521,7 @@ function Review({
       )}
 
       {/* What DM roles check before approving: approval state with changes and the rules */}
-      {(isDm || ownerIsDm || opened.approval) && (
+      {(isDm || ownerIsDm || approval) && (
         <div className="grid gap-4 lg:grid-cols-2">
           {ownerIsDm ? (
             <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
@@ -527,19 +529,19 @@ function Review({
               <NoApprovalNeeded dictionary={dictionary} />
             </section>
           ) : (
-            opened.approval && (
+            approval && (
               <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
                 <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
-                <ApprovalLine state={opened.approval} dictionary={dictionary} lang={lang} />
-                {opened.approval.kind === 'changed' && (
+                <ApprovalLine need={approval} dictionary={dictionary} lang={lang} />
+                {approval.state.kind === 'changed' && (
                   <div className="space-y-2">
                     <h3 className="text-xs font-semibold text-fg-muted">{t.diffHeading}</h3>
-                    {opened.changes === null ? (
+                    {changes === null ? (
                       <p className="text-xs text-fg-muted">{t.diffUnavailable}</p>
-                    ) : opened.changes.length === 0 || resolved === null ? (
+                    ) : changes.length === 0 || resolved === null ? (
                       <p className="text-xs text-fg-muted">{t.noChanges}</p>
                     ) : (
-                      <ChangeList changes={opened.changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} creatureName={creatureName} />
+                      <ChangeList changes={changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} creatureName={creatureName} />
                     )}
                   </div>
                 )}

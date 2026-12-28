@@ -11,6 +11,7 @@ import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../../../lib/
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaign } from '../../../lib/campaign/campaign';
+import { campaignApprovalMode } from '../../../lib/campaign/approvalMode';
 import { campaignUnitSystem } from '../../../lib/campaign/units';
 import { parseEncounterSettings } from '../../../lib/encounters/settings';
 import { campaignPursuitRules } from '../../../lib/encounters/pursuitRules';
@@ -124,6 +125,7 @@ const crowns: CrownsData = {
       },
       rules: campaign.character_rules,
       units: campaignUnitSystem(row.module_settings) ?? 'language',
+      approval: campaignApprovalMode(row.module_settings),
       encounters: { reactionSeconds: encounterSettings.reactionSeconds, history: encounterSettings.history, pursuit: campaignPursuitRules(row.module_settings) },
       journal: parseJournalSettings(row.module_settings),
     }}

@@ -67,6 +67,7 @@ import { later } from '../base/Later';
 import EditGate from './EditGate';
 import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
+import { useApprovalNeed } from './useApprovalNeed';
 import { useGiftBooking } from './useGiftBooking';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -185,18 +186,24 @@ function View({
   // Gold and items DM roles gave or took in the campaign (inventory ledger)
   const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity, lang, 'owner', campaign?.ownerIsDm === true, campaign ? textBoardPath(campaign.publicId) : null);
   const sheet = useCampaignSheet(opened?.sheet?.build ?? null, content, inventory);
-  // Gifts of homebrew grants the approved build owes go into the ledger (phase M6)
-  const giftTarget = useMemo(
+  const approvalOf = useMemo(
     () => (inCampaign && campaign ? { characterId: record.id, campaignId: campaign.id, ruleset: record.ruleset, ownerId: identity.userId, approvals } : null),
     [inCampaign, campaign, record.id, record.ruleset, identity.userId, approvals],
   );
+  const openedSheet = useMemo(
+    () => (opened?.sheet && opened.sheetHandle && opened.sheetPlaintext ? { value: opened.sheet, handle: opened.sheetHandle, plaintext: opened.sheetPlaintext } : null),
+    [opened],
+  );
+  // Characters of DM roles need no approval
+  const ownerIsDm = campaign?.ownerIsDm === true;
+  const approval = useApprovalNeed(ownerIsDm ? null : approvalOf, openedSheet, content, identity);
+  const everyChangeWaits = inCampaign && !ownerIsDm && approval?.mode === 'always';
+  // Gifts of homebrew grants the sheet owes go into the ledger (phase M6)
   useGiftBooking({
     inventory,
     build: opened?.sheet?.build ?? null,
     content,
-    sheetPlaintext: opened?.sheetPlaintext ?? null,
-    target: giftTarget,
-    ownerIsDm: campaign?.ownerIsDm === true,
+    settled: inCampaign && (ownerIsDm || approval?.settled === true),
     lang,
     texts: t.gifts,
   });
@@ -293,11 +300,11 @@ function View({
     });
   };
   const companionsBefore = opened.sheet?.companions ?? [];
-  // Companions change the sheet: in a campaign the DM approves the new revision
+  // Companions change the sheet: a campaign may want every new revision approved
   const companionEdit: CompanionEdit | undefined =
     opened.sheet && opened.sheetHandle && !opened.damaged && !record.rekeyRequired
       ? {
-          needsApproval: inCampaign,
+          needsApproval: everyChangeWaits,
           save: async (next: Companion[]) => {
             const current = opened.sheet;
             const handle = opened.sheetHandle;
@@ -305,17 +312,17 @@ function View({
             const { companions: _previous, ...rest } = current;
             await saveSheet(current, { ...rest, ...(next.length > 0 ? { companions: next } : {}) }, handle);
             const c = t.companions;
-            queueToast(next.length > companionsBefore.length ? (inCampaign ? c.addedApproval : c.added) : next.length < companionsBefore.length ? c.removed : c.renamed);
+            queueToast(next.length > companionsBefore.length ? (everyChangeWaits ? c.addedApproval : c.added) : next.length < companionsBefore.length ? c.removed : c.renamed);
             window.location.reload();
           },
         }
       : undefined;
-  // Copied spells change the build: in a campaign the DM approves the new revision
+  // Copied spells change the build: a campaign may want every new revision approved
   const spellbookEdit: SpellbookEdit | undefined =
     playable && opened.sheet && opened.sheetHandle && !opened.damaged && !record.rekeyRequired
       ? {
           build: opened.sheet.build,
-          needsApproval: inCampaign,
+          needsApproval: everyChangeWaits,
           save: async (next, message) => {
             const current = opened.sheet;
             const handle = opened.sheetHandle;
@@ -412,12 +419,8 @@ function View({
         aside={
           showApproval && campaign ? (
             <CampaignApproval
-              record={liveRecord}
-              identity={identity}
-              campaign={campaign}
-              approvals={approvals}
-              sheetPlaintext={opened.sheetPlaintext}
-              noApprovalNeeded={campaign.ownerIsDm === true}
+              need={approval}
+              ownerIsDm={ownerIsDm}
               dictionary={dictionary}
               lang={lang}
             />

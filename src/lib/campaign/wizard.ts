@@ -9,6 +9,7 @@ import type { MessageRetention } from './messages';
 import type { CampaignCharacterRules } from './rules';
 import { readAnswer } from '../api/client';
 import { isObject } from '../validate';
+import type { ApprovalMode } from './approvalMode';
 import type { UnitChoice } from './units';
 import type { EncounterOptions } from '../encounters/settings';
 import type { JournalModuleSettings } from '../journal/entry';
@@ -64,6 +65,8 @@ export interface CampaignPayload {
   character_rules: CampaignCharacterRules;
   /** Unit system of the campaign's displays; 'language' stores none */
   units: UnitChoice;
+  /** When characters wait for a DM role's approval */
+  approval: ApprovalMode;
   /** Reaction time and fight history of the encounters module */
   encounters: EncounterOptions;
   /** Who writes party entries of the journal module */

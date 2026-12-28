@@ -9,6 +9,7 @@ import type { MessageRetention } from '../../../lib/campaign/messages';
 import type { CampaignStorageInfo } from './StepStorage';
 import type { CrownsData } from './StepCrowns';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
+import type { ApprovalMode } from '../../../lib/campaign/approvalMode';
 import type { UnitChoice } from '../../../lib/campaign/units';
 import type { EncounterOptions } from '../../../lib/encounters/settings';
 import type { JournalModuleSettings } from '../../../lib/journal/entry';
@@ -25,6 +26,8 @@ export interface CampaignWizardFormData {
   rules: CampaignCharacterRules;
   /** Unit system of the campaign's displays (module_settings.units) */
   units: UnitChoice;
+  /** When characters wait for a DM role's approval (module_settings.approval) */
+  approval: ApprovalMode;
   /** Reaction time and fight history of the encounters module (module_settings.encounters, P8.3) */
   encounters: EncounterOptions;
   /** Who writes party entries of the journal module (module_settings.journal) */
