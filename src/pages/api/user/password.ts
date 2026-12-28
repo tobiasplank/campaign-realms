@@ -12,7 +12,7 @@ import {
   createSupabaseAnonClient,
 } from '../../../lib/supabase';
 import { claimRecoveryCode, type CodeClaim } from '../../../lib/mfa/recoveryServer';
-import { isOutage } from '../../../lib/auth/outage';
+import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
 import { apiError, errorCode, logApiError } from '../../../lib/api/errors';
 import { readTextFields } from '../../../lib/http';
@@ -129,7 +129,7 @@ export const POST: APIRoute = async (context) => {
       password: currentPassword,
     });
 
-    if (isOutage(verifyError)) return tryLater('Checking the current password failed', verifyError);
+    if (isUnclear(verifyError)) return tryLater('Checking the current password failed', verifyError);
     if (verifyError) {
       return new Response(
         JSON.stringify({
@@ -161,7 +161,7 @@ export const POST: APIRoute = async (context) => {
       } else {
         const factor = activeFactors.find((entry) => entry.factor_type === 'totp');
         const totpError = factor && (await verifyClient.auth.mfa.challengeAndVerify({ factorId: factor.id, code: trimmedCode })).error;
-        if (isOutage(totpError)) return tryLater('Checking the code failed', totpError);
+        if (isUnclear(totpError)) return tryLater('Checking the code failed', totpError);
 
         if (!factor || totpError) {
           return new Response(
@@ -185,7 +185,7 @@ export const POST: APIRoute = async (context) => {
 
     if (updateError) {
       await claim?.giveBack();
-      if (isOutage(updateError)) return tryLater('Setting the password failed', updateError);
+      if (isUnclear(updateError)) return tryLater('Setting the password failed', updateError);
       console.error('[Password API] Auth password update error:', errorCode(updateError));
       return new Response(
         JSON.stringify({

@@ -124,7 +124,7 @@ export const POST: APIRoute = async (context) => {
 
     // Check if auth is disabled for non-admins
     if (!settings.auth_enabled && !isAdmin) {
-      await locals.supabase.auth.signOut();
+      await locals.supabase.auth.signOut({ scope: 'local' });
       return new Response(
         JSON.stringify({
           error: 'authDisabled',

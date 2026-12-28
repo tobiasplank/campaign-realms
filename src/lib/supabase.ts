@@ -3,7 +3,7 @@
  * the anon client for password checks and the service role client for
  * server-only writes after a route's own checks ([SEC-3], [SEC-4]).
  */
-import { createServerClient, parseCookieHeader, type CookieOptions } from '@supabase/ssr';
+import { createServerClient, DEFAULT_COOKIE_OPTIONS, parseCookieHeader, type CookieOptions } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import type { AstroCookies } from 'astro';
 import type { Database } from '../types/database.types';
@@ -44,8 +44,13 @@ type ServerClient = ReturnType<typeof createServerClient<Database>>;
 // cookies after the response has already started streaming.
 const requestClients = new WeakMap<AstroCookies, ServerClient>();
 
-/** The session's cookies: the token (in pieces when it is long) and the account's data */
-const SESSION_COOKIE = /-auth-token(?:-user)?(?:\.\d+)?$/;
+/** How long a request tries to renew a sign-in: the library would go on for half a minute after a failure, but gives up when told that too many ask */
+const RENEW_FOR_MS = 3_000;
+
+/** Requests whose sign-in the service itself refused, unlike one the library could not even read */
+const refusedRequests = new WeakSet<AstroCookies>();
+
+export const refusedByService = (context: { cookies: AstroCookies }): boolean => refusedRequests.has(context.cookies);
 
 export function createSupabaseServerClient(context: { cookies: AstroCookies; request: Request }): ServerClient {
   const cached = requestClients.get(context.cookies);
@@ -53,18 +58,21 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
 
   const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig();
 
-  // The library drops the session when renewing it is refused, also when the
-  // service only takes no more requests just now. Then the cookies stay, until a new session replaces them.
-  let keepSession = false;
-  const watchedFetch: typeof fetch = async (input, init) => {
-    const response = await fetch(input, init); // eslint-disable-line no-restricted-syntax -- the server asks the sign-in service, not our API
-    const url = input instanceof Request ? input.url : String(input);
-    if (response.status === 429 && url.includes('/token?grant_type=refresh_token')) keepSession = true;
-    return response;
-  };
-
+  let renewingSince = 0;
   const client = createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
-    global: { fetch: watchedFetch },
+    global: {
+      fetch: async (input, init) => {
+        const address = input instanceof Request ? input.url : input.toString();
+        const renews = address.startsWith(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`);
+        if (renews) renewingSince ||= Date.now();
+        // eslint-disable-next-line no-restricted-syntax -- the server asks the sign-in service and the database, not our own API
+        const asked = fetch(input, init);
+        const response = renews ? await asked.catch(() => new Response('{}', { status: 503 })) : await asked;
+        if (renews && response.status >= 500 && Date.now() - renewingSince > RENEW_FOR_MS) return new Response('{}', { status: 429 });
+        if (response.status >= 400 && response.status < 500 && address.startsWith(`${supabaseUrl}/auth/v1/`)) refusedRequests.add(context.cookies);
+        return response;
+      },
+    },
     cookies: {
       getAll() {
         return parseCookieHeader(context.request.headers.get('Cookie') ?? '').map(({ name, value }) => ({
@@ -73,9 +81,7 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
         }));
       },
       setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
-        if (cookiesToSet.some(({ name, value }) => value !== '' && SESSION_COOKIE.test(name))) keepSession = false;
         cookiesToSet.forEach(({ name, value, options }) => {
-          if (keepSession && SESSION_COOKIE.test(name)) return;
           try {
             context.cookies.set(name, value, {
               ...options,
@@ -98,9 +104,35 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
   return client;
 }
 
-/** Takes the session's cookies off this browser, also when the sign-in service gives no answer */
-export function dropSessionCookies({ cookies, request }: { cookies: AstroCookies; request: Request }): void {
-  for (const { name } of parseCookieHeader(request.headers.get('Cookie') ?? '')) if (SESSION_COOKIE.test(name)) cookies.delete(name, { path: '/' });
+const sessionCookies = (request: Request) => parseCookieHeader(request.headers.get('Cookie') ?? '').filter(({ name, value }) => value && /^sb-.+-auth-token(?:\.\d+)?$/.test(name));
+
+/** Whether the browser sent a sign-in along, a good one or not */
+export const hasSessionCookies = (request: Request): boolean => sessionCookies(request).length > 0;
+
+/**
+ * Puts back the session cookies the client removed during this request (the
+ * library drops them at most errors): a service that restarts or is busy says
+ * nothing about a sign-in, and one that was ended is told to every page. The
+ * next sign-in replaces them, signing out removes them. Cookies renewed during
+ * this request stay.
+ */
+export function keepSessionCookies(context: { cookies: AstroCookies; request: Request }): void {
+  const sent = sessionCookies(context.request);
+  const base = sent[0]?.name.replace(/\.\d+$/, '');
+  const renewed = [base, `${base}.0`].some((name) => {
+    const now = context.cookies.get(name)?.value;
+    return !!now && !sent.some((cookie) => cookie.name === name && cookie.value === now);
+  });
+  if (renewed) return;
+  for (const { name, value } of sent) {
+    if (context.cookies.get(name)?.value) continue;
+    context.cookies.set(name, value, { path: '/', sameSite: 'lax', httpOnly: true, secure: import.meta.env.PROD, maxAge: DEFAULT_COOKIE_OPTIONS.maxAge });
+  }
+}
+
+/** Removes the sign-in of the request from the browser, also one the library no longer knows */
+export function dropSessionCookies(context: { cookies: AstroCookies; request: Request }): void {
+  for (const { name } of sessionCookies(context.request)) context.cookies.delete(name, { path: '/' });
 }
 
 /** Service role key of the server (never sent to the browser) */

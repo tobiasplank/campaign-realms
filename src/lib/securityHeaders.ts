@@ -52,3 +52,9 @@ export function withSecurityHeaders(response: Response, dev: boolean): Response 
   for (const [name, value] of Object.entries(securityHeaders(dev))) if (!target.headers.has(name)) target.headers.set(name, value);
   return target;
 }
+
+/** An answer that holds only for this moment; takes what `withSecurityHeaders` returned, whose headers can be changed */
+export function neverStored(response: Response): Response {
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}

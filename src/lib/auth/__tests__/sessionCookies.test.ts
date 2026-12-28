@@ -2,7 +2,8 @@
 import type { APIContext, AstroCookies } from 'astro';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { POST as logout } from '../../../pages/api/auth/logout';
-import { createSupabaseServerClient } from '../../supabase';
+import { isUnclear } from '../sessionEnd';
+import { createSupabaseServerClient, keepSessionCookies } from '../../supabase';
 
 const NAME = 'sb-realm-auth-token';
 let answer: { status: number; body: object };
@@ -24,11 +25,12 @@ function browser() {
   const user = { id: 'mira', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
   const value = `base64-${Buffer.from(JSON.stringify({ access_token: 'a.b.c', refresh_token: 'old', token_type: 'bearer', expires_in: 3600, expires_at: 1, user })).toString('base64url')}`;
   const cookies = {
+    get: (name: string) => (name in written ? { value: written[name] } : undefined),
     set: (name: string, to: string) => void (written[name] = to),
     delete: (name: string) => void (written[name] = ''),
   } as unknown as AstroCookies;
   const request = new Request('https://realm.example/', { method: 'POST', headers: { Accept: 'application/json', Cookie: `theme=dark; ${NAME}.0=${value.slice(0, 60)}; ${NAME}.1=${value.slice(60)}` } });
-  return { cookies, request };
+  return { cookies, request, sent: { [`${NAME}.0`]: value.slice(0, 60), [`${NAME}.1`]: value.slice(60) } };
 }
 
 const gone = { [`${NAME}.0`]: '', [`${NAME}.1`]: '' };
@@ -40,22 +42,25 @@ it('takes them off when the session is refused', async () => {
   expect(written).toEqual(gone);
 });
 
-it('keeps them when too many ask, however often the page asks', async () => {
-  answer = { status: 429, body: { error_code: 'over_request_rate_limit', msg: 'later' } };
-  const client = createSupabaseServerClient(browser());
-  expect((await client.auth.getUser()).error?.status).toBe(429);
-  await client.auth.getUser();
-  expect(written).toEqual({});
+it.each([429, 409])('leaves them to the page when the service answers %i', async (status) => {
+  answer = { status, body: { error_code: 'later', msg: 'later' } };
+  const context = browser();
+  const { error } = await createSupabaseServerClient(context).auth.getUser();
+  expect(isUnclear(error)).toBe(true);
+  keepSessionCookies(context);
+  expect(written).toEqual(context.sent);
 });
 
-it('writes a new session over them', async () => {
-  answer = { status: 429, body: { error_code: 'over_request_rate_limit', msg: 'later' } };
-  const client = createSupabaseServerClient(browser());
-  await client.auth.getUser();
-  answer = { status: 200, body: { access_token: 'x.y.z', refresh_token: 'new', token_type: 'bearer', expires_in: 3600, user: { id: 'mira' } } };
-  await client.auth.signInWithPassword({ email: 'mira@example.test', password: 'the password' });
-  expect(written[NAME]).toMatch(/^base64-/);
-  expect(written).toMatchObject(gone);
+it('gives up renewing after a few seconds, not after half a minute', async () => {
+  vi.useFakeTimers();
+  answer = { status: 503, body: {} };
+  const start = Date.now();
+  const asked = createSupabaseServerClient(browser()).auth.getUser().then(({ error }) => ({ error, after: Date.now() - start }));
+  await vi.advanceTimersByTimeAsync(40_000);
+  const { error, after } = await asked;
+  vi.useRealTimers();
+  expect(isUnclear(error)).toBe(true);
+  expect(after).toBeLessThan(8_000);
 });
 
 it.each([429, 400, 200])('takes them off at the sign-out, also when renewing answers %i', async (status) => {

@@ -5,7 +5,7 @@
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
-import ImageCropEditor from '../../base/ImageCropEditor';
+import { later } from '../../base/Later';
 import OptionCard from '../../base/OptionCard';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
@@ -20,6 +20,8 @@ import { usePortraitUpload } from './usePortraitUpload';
 import '../../../styles/sheet.css';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
+
+const ImageCropEditor = later(() => import('../../base/ImageCropEditor'), { spinner: true });
 
 type PortraitUpload = ReturnType<typeof usePortraitUpload>;
 
@@ -80,7 +82,7 @@ export function PortraitTools({ data, update, upload, dictionary, t }: { data: C
       {upload.cropping && data.portrait && cropUrl && (
         <ImageCropEditor
           src={cropUrl}
-          alt={formatMessage(t.portraitAlt, { name: data.name })}
+          alt={formatMessage(dictionary.characters.card.portraitAlt, { name: data.name })}
           uses={['avatar', 'portrait'] as const}
           value={{ ...(data.portrait.crop ? { avatar: data.portrait.crop } : {}), ...(data.portrait.cropTall ? { portrait: data.portrait.cropTall } : {}) }}
           onChange={(crops) => {
@@ -125,7 +127,7 @@ export function StepDetails({ data, update, dictionary, t: tw }: StepProps) {
         <div className="flex flex-wrap items-center gap-4">
           {/* The portrait itself opens the file dialog, like the button (feedback 3.2). */}
           <button type="button" className="realm-portrait-picker" onClick={upload.open} disabled={upload.uploading} aria-label={t.portraitChoose}>
-            <PortraitImage portrait={data.portrait} art={data.art} alt={formatMessage(t.portraitAlt, { name: data.name })} />
+            <PortraitImage portrait={data.portrait} art={data.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name: data.name })} />
             <span className="realm-portrait-picker__overlay" aria-hidden="true">
               <Icon name={upload.uploading ? 'loader' : 'image'} className={upload.uploading ? 'animate-spin' : undefined} />
               <span>{upload.uploading ? t.portraitUploading : t.portraitChoose}</span>

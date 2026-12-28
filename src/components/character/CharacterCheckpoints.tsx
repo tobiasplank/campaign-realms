@@ -22,7 +22,6 @@ import { createRulesLabels } from './labels';
 import { reportSheetSave } from './logReport';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
-import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -258,7 +257,7 @@ function Checkpoints({
           <>
             {opened.unreadable && <Alert tone="warning">{t.unreadable}</Alert>}
             <header className="flex items-center gap-5 p-5 rounded-xl border border-line realm-surface">
-              <PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characterWizard.detailsStep.portraitAlt, { name })} className="w-20 h-20 shrink-0" />
+              <PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="w-20 h-20 shrink-0" />
               <div className="min-w-0 space-y-1">
                 <h1 className="font-serif text-2xl font-bold text-heading truncate">{name}</h1>
                 {opened.card && (

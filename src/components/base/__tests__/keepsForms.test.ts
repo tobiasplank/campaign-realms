@@ -13,13 +13,15 @@ const COMPONENTS = join(import.meta.dirname, '../..');
 /** `useCampaignKeys` reports a failure only while there are no keys at all */
 const KEYS_ONLY = ['campaign/cockpit/CockpitWhereabouts.tsx', 'world/WorldApp.tsx'];
 /** The message stands inside the case that nothing is loaded */
-const NOTHING_LOADED = ['maps/MapsApp.tsx'];
+const NOTHING_LOADED = ['maps/MapsApp.tsx', 'presentation/PicturesApp.tsx', 'presentation/TableApp.tsx'];
 /** Load once, or once more after their own save */
 const LOADED_ONCE = [
   'campaign/conditions/ConditionEditor.tsx',
   'campaign/currency/CurrencyEditor.tsx',
+  'campaign/distribution/PlunderPapers.tsx',
   'campaign/players/NpcSheetWizard.tsx',
   'campaign/players/NpcStatBlockEditor.tsx',
+  'shops/ShopPapersField.tsx',
 ];
 /** Nobody types in them */
 const ONLY_SHOWS = [

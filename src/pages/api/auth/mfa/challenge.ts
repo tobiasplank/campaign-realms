@@ -4,7 +4,7 @@
  */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
-import { isOutage } from '../../../../lib/auth/outage';
+import { isUnclear } from '../../../../lib/auth/sessionEnd';
 import { claimRecoveryCode, removeFactors } from '../../../../lib/mfa/recoveryServer';
 import { noteSignIn } from '../../../../lib/auth/devices';
 import { sendSecurityMail } from '../../../../lib/mail/security';
@@ -94,7 +94,7 @@ export const POST: APIRoute = async (context) => {
         code: trimmedCode,
       });
 
-      if (isOutage(verifyError)) return apiError(context.locals.locale, 'api.serverError', 503);
+      if (isUnclear(verifyError)) return apiError(context.locals.locale, 'api.serverError', 503);
       if (verifyError) {
         console.error('[MFA Challenge API] TOTP verification failed:', errorCode(verifyError));
         return new Response(

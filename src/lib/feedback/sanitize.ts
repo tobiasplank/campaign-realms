@@ -103,8 +103,8 @@ export function scrubText(value: string, max: number, quotes = true): string {
 export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   '404', 'admin', 'assistant', 'campaigns', 'catalog', 'characters', 'check-email', 'checkpoints', 'codex', 'conform', 'content',
   'dashboard', 'dev', 'distribute', 'documents', 'edit', 'encounters', 'fight', 'forgot', 'history', 'imprint', 'join', 'journal', 'level-up', 'login',
-  'logs', 'maintenance', 'maps', 'mfa', 'new', 'npcs', 'onboarding', 'planning', 'players', 'premade', 'privacy', 'quests',
-  'register', 'reset', 'review', 'settings', 'sheet', 'shops', 'statblock', 'styleguide', 'unavailable', 'unlock', 'vault', 'versions', 'welcome', 'world',
+  'logs', 'maintenance', 'maps', 'mfa', 'new', 'npcs', 'onboarding', 'pictures', 'planning', 'players', 'premade', 'privacy', 'quests',
+  'register', 'reset', 'review', 'settings', 'sheet', 'shops', 'statblock', 'styleguide', 'table', 'unavailable', 'unlock', 'vault', 'versions', 'welcome', 'world',
 ]);
 
 /** A route without ids: `/campaigns/y73hj5bsbn/shops` -> `/campaigns/:id/shops` */

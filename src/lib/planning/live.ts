@@ -116,7 +116,13 @@ export class WindowLimiter {
     return current.count <= this.limit;
   }
 
-  private prune(now: number) {
+  /** How many keys it remembers */
+  get size(): number {
+    return this.windows.size;
+  }
+
+  /** Forgets every key whose window is over */
+  prune(now = Date.now()): void {
     for (const [key, window] of this.windows) if (now - window.start >= this.windowMs) this.windows.delete(key);
   }
 }

@@ -1,4 +1,4 @@
 {
   "parts": { "accounts": "patch" },
-  "summary": "Keep members signed in while the sign-in can not be renewed for a moment, also on the catalog, assistant and invite pages"
+  "summary": "Say within seconds that a sign-in can't be renewed just now, also on the catalog, assistant and invite pages, and always sign out this browser"
 }

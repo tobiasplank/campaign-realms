@@ -16,7 +16,7 @@ import { digestsEqual, SEED_CHALLENGE_MAX_ATTEMPTS, sha256Hex } from '../../../.
 import { validateNewPassword } from '../../../../lib/auth/passwordReset';
 import { claimRecoveryCode, removeFactors } from '../../../../lib/mfa/recoveryServer';
 import { noteSignIn } from '../../../../lib/auth/devices';
-import { isOutage } from '../../../../lib/auth/outage';
+import { isUnclear } from '../../../../lib/auth/sessionEnd';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { errorCode } from '../../../../lib/api/errors';
 import { closeStreamsOf } from '../../../../lib/realtime/openStreams';
@@ -68,14 +68,14 @@ export const POST: APIRoute = async (context) => {
   if (totp && !code) return json({ error: 'mfaRequired' }, 401);
 
   const { data: userData, error: userError } = await service.auth.admin.getUserById(userId);
-  if (isOutage(userError)) return tryLater('account', userError);
+  if (isUnclear(userError)) return tryLater('account', userError);
   const account = userData.user;
   if (!account?.email) return json({ error: 'seedResetFailed' }, 403);
   const { email } = account;
   const { data: link, error: linkError } = await service.auth.admin.generateLink({ type: 'magiclink', email });
   if (linkError || !link.properties?.hashed_token) return tryLater('sign-in link', linkError);
   const { error: verifyError } = await locals.supabase.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: 'magiclink' });
-  if (isOutage(verifyError)) return tryLater('sign-in', verifyError);
+  if (isUnclear(verifyError)) return tryLater('sign-in', verifyError);
   if (verifyError) {
     // Banned accounts end here
     console.error('[auth] Seed reset sign-in failed:', errorCode(verifyError));
@@ -142,7 +142,7 @@ function passwordRefused(error: AuthError): Response {
 async function verifyTotp(supabase: App.Locals['supabase'], factorId: string, code: string): Promise<Checked> {
   if (!/^\d{6}$/.test(code)) return 'refused';
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
-  if (!isOutage(error)) return error ? 'refused' : 'passed';
+  if (!isUnclear(error)) return error ? 'refused' : 'passed';
   console.error('[auth] Seed reset, code check failed:', errorCode(error));
   return 'unanswered';
 }

@@ -67,6 +67,12 @@
     "/campaigns/[publicId]/maps": {
       "css": 66
     },
+    "/campaigns/[publicId]/pictures": {
+      "css": 67
+    },
+    "/campaigns/[publicId]/table": {
+      "css": 67
+    },
     "/campaigns/[publicId]/players": {
       "js": 406,
       "css": 66

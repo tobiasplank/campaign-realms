@@ -11,6 +11,7 @@ const server = vi.hoisted(() => ({
   error: null as null | { status?: number; code?: string },
   throws: false,
   level: 'aal1' as string | null,
+  kept: vi.fn(),
 }));
 
 vi.mock('astro:middleware', () => ({ defineMiddleware: (handler: unknown) => handler, sequence: (...handlers: MiddlewareHandler[]) => handlers.at(-1) }));
@@ -19,6 +20,9 @@ vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ maintenance
 vi.mock('../../releases/store', () => ({ loadReleaseNotes: async () => [] }));
 vi.mock('../../storage/removals', () => ({ keepRemoving: () => undefined }));
 vi.mock('../../supabase', () => ({
+  refusedByService: () => (server.error?.status ?? 0) >= 400 && (server.error?.status ?? 0) < 500,
+  keepSessionCookies: server.kept,
+  dropSessionCookies: () => undefined,
   createSupabaseServiceClient: () => null,
   createSupabaseServerClient: () => ({
     auth: {
@@ -77,6 +81,7 @@ describe('while the sign-in can not be checked', () => {
     ['the service is down', { user: null, error: { status: 503 } }],
     ['it is not reachable', { user: null, error: { status: 0 } }],
     ['it takes no more requests', { user: null, error: { status: 429 } }],
+    ['another request renews the same sign-in', { user: null, error: { status: 409 } }],
     ['the question fails', { throws: true }],
     ['the level is missing', { level: null }],
   ])('shows so instead of the page when %s', async (_name, state) => {
@@ -100,4 +105,12 @@ it('sends signed-out visitors to the sign-in', async () => {
   Object.assign(server, { user: null, error: { status: 400, code: 'session_missing' } });
   expect(await ask('/dashboard')).toBe('to /login?redirect=%2Fdashboard');
   expect(await ask('/api/user/profile')).toBe('page');
+});
+
+it('tells an open page that its sign-in was ended, and keeps the cookies for the other pages', async () => {
+  Object.assign(server, { user: null, error: { status: 403, code: 'session_not_found' } });
+  server.kept.mockClear();
+  expect(await ask('/dashboard')).toBe('to /login?redirect=%2Fdashboard');
+  expect(await ask('/api/user/profile', { 'X-Realm-Account': 'mira' })).toBe('401');
+  expect(server.kept).toHaveBeenCalledTimes(2);
 });

@@ -123,6 +123,7 @@ export const ICON_MANIFEST = {
   'arrow-left': 'lucide:arrow-left',
   maximize: 'lucide:maximize-2',
   crop: 'lucide:crop',
+  monitor: 'lucide:monitor',
   'arrow-right': 'lucide:arrow-right',
   swap: 'lucide:arrow-left-right',
   'chevron-left': 'lucide:chevron-left',

@@ -37,7 +37,7 @@ export const GET: APIRoute = async (context) => {
           return fail('userBanned');
         }
         if (!settings.auth_enabled && !flags.isAdmin) {
-          await locals.supabase.auth.signOut();
+          await locals.supabase.auth.signOut({ scope: 'local' });
           return fail('authDisabled');
         }
         // With a second factor the sign-in is complete only after mfa/challenge.ts

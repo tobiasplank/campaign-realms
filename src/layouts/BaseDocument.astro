@@ -72,7 +72,7 @@ const clientHeader = CLIENT_HEADER;
 ---
 
 <!doctype html>
-<html lang={lang} class={htmlClass} data-units={units} {...appearanceAttributes}>
+<html lang={lang} class={htmlClass} data-units={units} data-account={Astro.locals.user?.id} {...appearanceAttributes}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

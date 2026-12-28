@@ -56,8 +56,9 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
 import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
-import type { RepairRecord, ShopCategory, ShopEvent } from '../../lib/shops/shop';
-import { deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
+import type { ShelfReading } from '../../lib/shops/shelfCopies';
+import { hasShelfRoom, shelfPapers, type PlunderRecord, type RepairRecord, type ShopCategory, type ShopEvent } from '../../lib/shops/shop';
+import { PaperMovedError, deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 
 // Loaded when they are shown (fix plan S8)
@@ -65,6 +66,7 @@ const ShopEditor = later(() => import('./ShopEditor'), { spinner: true });
 // A shop is open as soon as the shops are loaded; the files come while they load
 const ShopCart = later(() => import('./ShopCart'), { spinner: true });
 const ShopDecisions = later(() => import('./ShopDecisions'));
+const ShopPaperReader = later(() => import('./ShopPaperReader'));
 
 interface ShopsAppProps {
   lang: Locale;
@@ -82,6 +84,11 @@ interface ShopsAppProps {
   encountersHref?: string | null;
   /** DM roles: the distribution wizard, where a plundered shop's goods go */
   distributeHref?: string | null;
+  /** Null without the documents module: papers in shops wait until it is on again */
+  documentsHref: string | null;
+  /** Quests a paper names */
+  questsHref: string | null;
+  campaignPublicId: string;
 }
 
 type Dictionary = TranslationDictionary;
@@ -231,6 +238,22 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
   }, [reload]);
   useRealtime(props.campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
 
+  // DM roles read the titles of the papers that lie here or went over the counter
+  const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map());
+  const hasDocuments = props.documentsHref !== null;
+  useEffect(() => {
+    if (!isDm || !hasDocuments || !keys || !shops?.some(({ secret }) => secret && (secret.payload.papers || secret.payload.plundered || secret.payload.journal.some((event) => event.papers)))) return;
+    let active = true;
+    import('../../lib/documents/shopPapers')
+      .then((papers) => papers.loadPaperTitles(props.campaignId, keys, identity))
+      .then((loaded) => active && setTitles(loaded))
+      .catch((err: unknown) => console.error('[shops] Loading the titles of papers failed:', err instanceof Error ? err.name : 'unknown'));
+    return () => {
+      active = false;
+    };
+  }, [isDm, hasDocuments, keys, identity, props.campaignId, shops]);
+  const titleOf = useCallback((shop: OpenShop, paperId: string) => titles.get(shop.secret?.payload.papers?.[paperId] ?? ''), [titles]);
+
   const visible = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     return (shops ?? []).filter((shop) => {
@@ -240,6 +263,25 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     });
   }, [shops, query, graph]);
   const current = shops?.find((shop) => shop.id === selected) ?? null;
+
+  // Reading a paper without a seal, before anybody buys it
+  const nameById = useMemo(() => new Map((context?.characters ?? []).map(({ id, name }) => [id, name])), [context]);
+  const [reading, setReading] = useState<{ id: string; paper: ShelfReading | null } | null>(null);
+  const read = async (shop: OpenShop, paperId: string) => {
+    if (!keys) return;
+    setReading({ id: paperId, paper: null });
+    try {
+      const copies = await import('../../lib/shops/shelfCopies');
+      const own = isDm && shop.secret ? shelfPapers(shop.payload, shop.secret.payload).find((paper) => paper.id === paperId) : undefined;
+      const paper = own ? await copies.readFromDocument(props.campaignId, own, keys, identity) : await copies.readShelfCopy(props.campaignId, paperId, keys, identity);
+      if (!paper) showToast(t.papers.notReadable, 'warning');
+      setReading((current) => (current?.id !== paperId ? current : paper ? { id: paperId, paper } : null));
+    } catch (err) {
+      console.error('[shops] Opening a paper failed:', err instanceof Error ? err.name : 'unknown');
+      showToast(t.papers.readFailed, 'danger');
+      setReading((current) => (current?.id === paperId ? null : current));
+    }
+  };
 
   const select = (id: string | null) => {
     setSelected(id);
@@ -261,8 +303,9 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         const { whereabouts } = await loadWhereabouts(props.campaignId, context.keys, identity);
         payload = { ...payload, show: 'place', audience: keptPlaceKey(placeKeys(graph, whereabouts, recipients), previous?.payload)(worldId) };
       }
+      if (draft.seals?.size) await (await import('../../lib/documents/shopPapers')).setSeals(props.campaignId, draft.seals, context.keys, identity);
       const id = await saveShop(
-        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility === 'place' ? 'selected' : draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, previous },
+        { campaignId: props.campaignId, id: previous?.id ?? uuidV7(), payload, visibility: draft.visibility === 'place' ? 'selected' : draft.visibility, cash: draft.cash, notes: draft.notes, baseStock: draft.baseStock, ...(draft.papers ? { papers: draft.papers } : {}), previous },
         recipients,
         context.keys,
         identity,
@@ -309,7 +352,9 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
   const plunder = (shop: OpenShop) => {
     if (!context || !props.distributeHref || !shop.secret) return;
     const taken = plunderShop(shop.payload, shop.secret.payload);
-    if (taken.items.length === 0 && Object.keys(taken.coins).length === 0) {
+    const goods = taken.items.length > 0 || Object.keys(taken.coins).length > 0;
+    const papers = hasDocuments ? taken.papers : [];
+    if (!goods && papers.length === 0) {
       showToast(t.plunderEmpty, 'warning');
       return;
     }
@@ -321,7 +366,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       gear: [],
       items: taken.items,
       ...(Object.keys(taken.coins).length > 0 ? { coins: taken.coins } : {}),
-      booking: { kind: 'shop', shopId: shop.id },
+      booking: { kind: 'shop', shopId: shop.id, ...(papers.length > 0 ? { papers } : {}), ...(goods ? {} : { papersOnly: true }) },
     });
     window.location.assign(`${props.distributeHref}?loot=1`);
   };
@@ -354,6 +399,8 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         graph={graph}
         reloadGraph={reloadGraph}
         shop={editing.shop}
+        documentsHref={props.documentsHref}
+        taken={new Set(shops.flatMap((shop) => (shop.id === editing.shop?.id ? [] : Object.values(shop.secret?.payload.papers ?? {}))))}
         busy={busy || !recipients}
         onCancel={() => setEditing(null)}
         onSave={(draft) => void save(draft, editing.shop)}
@@ -508,15 +555,38 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
               ownRecords={props.ownRecords}
               sources={props.sources}
               isDm={isDm}
+              hasDocuments={hasDocuments}
+              titleOf={(paperId) => titleOf(current, paperId)}
+              onRead={(paperId) => void read(current, paperId)}
+              reading={reading && !reading.paper ? reading.id : null}
             />
 
-            {isDm && <ShopDecisions shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
-            {isDm && <ShopJournal shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
+            {isDm && <ShopDecisions titleOf={(paperId) => titleOf(current, paperId)} shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
+            {isDm && <ShopJournal titles={titles} shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
           </article>
         ) : (
           <p className="rounded-lg border border-line-subtle bg-surface p-6 text-sm text-fg-muted">{t.pickHint}</p>
         )}
       </section>
+      {reading?.paper && (
+        <ShopPaperReader
+          reading={reading.paper}
+          onClose={() => setReading(null)}
+          lang={props.lang}
+          dictionary={dictionary}
+          isDm={isDm}
+          campaignId={props.campaignId}
+          campaignPublicId={props.campaignPublicId}
+          keys={context.keys}
+          identity={identity}
+          records={props.records}
+          ownCharacterIds={props.ownRecords.map((record) => record.id)}
+          graph={graph}
+          codexHref={props.codexHref}
+          questsHref={props.questsHref}
+          characterNames={nameById}
+        />
+      )}
     </div>
   );
 }
@@ -535,6 +605,8 @@ export function stageLabel(context: ShopContext, dictionary: Dictionary, id: str
 export const categoryLabel = (t: ShopLabels, category: ShopCategory) => t.categories[category];
 
 interface JournalProps {
+  /** Titles of documents by id */
+  titles: ReadonlyMap<string, string>;
   shop: OpenShop;
   t: ShopLabels;
   dictionary: Dictionary;
@@ -550,6 +622,8 @@ interface JournalProps {
 function ShopJournal(props: JournalProps) {
   const { shop, t, dictionary, context } = props;
   const secret = shop.secret?.payload ?? null;
+  /** Without room a paper that comes back stays with the DM roles */
+  const shelfRoom = hasShelfRoom(shop.payload, shop.secret?.payload ?? {});
   const [undoing, setUndoing] = useState<{ event: ShopEvent; preview: UndoPreview | null; loading: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const price = (copper: number) => priceLabel(copper, context, dictionary, props.lang);
@@ -569,6 +643,14 @@ function ShopJournal(props: JournalProps) {
       : formatMessage(t.repairAsked, { count: line.quantity, item: context.itemLabel(line.ref), from: stageText(line.from), target: stageText(line.target) });
     return line.roll ? `${text} (${formatMessage(t.repairRoll, { total: line.roll.total, dc: line.roll.dc })})` : text;
   };
+
+  const paperText = (documentId: string | null) => {
+    const title = props.titles.get(documentId ?? '');
+    return title ? formatMessage(t.papers.named, { title }) : t.papers.one;
+  };
+  const takerName = (to: string) => (to.startsWith('c:') ? props.characterName(to.slice(2)) : (context.parties.find((party) => party.id === to.slice(2))?.name ?? t.unknown));
+  // Trades and papers taken along in one list, newest first
+  const lines: ({ event: ShopEvent; at: string } | { taken: PlunderRecord; at: string })[] = [...(secret?.journal ?? []).map((event) => ({ event, at: event.at })), ...(secret?.plundered ?? []).map((taken) => ({ taken, at: taken.at }))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   const startUndo = async (event: ShopEvent) => {
     setUndoing({ event, preview: null, loading: true });
@@ -590,6 +672,10 @@ function ShopJournal(props: JournalProps) {
       setUndoing(null);
       await props.onChanged();
     } catch (err) {
+      if (err instanceof PaperMovedError) {
+        showToast(t.papers.undoMoved, 'warning');
+        return void startUndo(undoing.event);
+      }
       console.error('[shops] Undoing the trade failed:', err);
       showToast(t.undoFailed, 'danger');
     } finally {
@@ -608,11 +694,20 @@ function ShopJournal(props: JournalProps) {
         </p>
       </div>
       {secret?.notes && <p className="whitespace-pre-line rounded-md border border-line-subtle bg-surface-sunken p-3 text-xs text-fg-secondary">{secret.notes}</p>}
-      {!secret || secret.journal.length === 0 ? (
+      {lines.length === 0 ? (
         <p className="text-sm text-fg-muted">{t.journalEmpty}</p>
       ) : (
         <ul className="space-y-2">
-          {secret.journal.map((event) => (
+          {lines.map((line) => {
+            if ('taken' in line)
+              return (
+                <li key={line.taken.id} className="space-y-1 rounded-md border border-line-subtle bg-surface-sunken p-3 text-sm">
+                  <p className="text-right text-2xs text-fg-muted">{new Date(line.at).toLocaleString(props.lang)}</p>
+                  <p className="text-xs text-fg-secondary">{formatMessage(t.papers.taken, { items: line.taken.papers.map((paper) => formatMessage(t.papers.takenBy, { paper: paperText(paper.documentId), name: takerName(paper.to) })).join(', ') })}</p>
+                </li>
+              );
+            const { event } = line;
+            return (
             <li key={event.id} className="space-y-1 rounded-md border border-line-subtle bg-surface-sunken p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium text-heading">{props.characterName(event.characterId)}</span>
@@ -623,6 +718,7 @@ function ShopJournal(props: JournalProps) {
               </div>
               {event.bought.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalBought, { items: event.bought.map(lineText).join(', ') })}</p>}
               {event.sold.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalSold, { items: event.sold.map(lineText).join(', ') })}</p>}
+              {event.papers && <p className="text-xs text-fg-secondary">{formatMessage(t.papers.line, { items: event.papers.map((paper) => paperText(paper.documentId)).join(', ') })}</p>}
               {event.repaired && <p className="text-xs text-fg-secondary">{formatMessage(t.journalRepaired, { items: event.repaired.map(repairText).join(', ') })}</p>}
               {event.status === 'booked' && event.returnId && !event.returned && <p className="text-2xs text-warning">{t.repairPending}</p>}
               <p className="text-xs text-fg">{event.total >= 0 ? formatMessage(t.journalPaid, { amount: price(event.total) }) : formatMessage(t.journalReceived, { amount: price(-event.total) })}</p>
@@ -641,6 +737,11 @@ function ShopJournal(props: JournalProps) {
                   ) : (
                     <>
                       <p className="text-xs text-fg">{t.undoIntro}</p>
+                      {event.papers && (
+                        <p className={`text-xs ${undoing.preview.papersGone || !shelfRoom ? 'text-warning' : 'text-fg'}`}>
+                          {formatMessage(undoing.preview.papersGone ? t.papers.undoGone : shelfRoom ? t.papers.undoBack : t.papers.undoFull, { name: props.characterName(event.characterId) })}
+                        </p>
+                      )}
                       {undoing.preview.missingItems.length > 0 && (
                         <p className="text-xs text-warning">{formatMessage(t.undoMissingItems, { items: undoing.preview.missingItems.map((item) => `${item.quantity} x ${context.itemLabel(item.ref)}`).join(', ') })}</p>
                       )}
@@ -665,7 +766,8 @@ function ShopJournal(props: JournalProps) {
                 </div>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </section>

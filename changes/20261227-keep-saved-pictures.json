@@ -1,0 +1,12 @@
+{
+  "parts": {
+    "players": "patch",
+    "character-sheet": "patch",
+    "codex": "patch",
+    "content": "none",
+    "dashboard": "none",
+    "maps": "none"
+  },
+  "summary": "Keep pictures of parties, new NPCs and codex entries when the connection breaks while saving",
+  "reason": "Content, dashboard and maps only share the code that asks what the server stored"
+}

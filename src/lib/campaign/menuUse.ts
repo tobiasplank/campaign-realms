@@ -9,6 +9,7 @@
  * paint with a script that can't import anything and knows the keys of menuUseStore.ts.
  */
 import { AREA_EMBLEMS, type RibbonArea } from './modules';
+import { menuArea } from './navigation';
 import { MENU_USE_KEY, menuUseForgotten } from './menuUseStore';
 import { hasOnly, isObject } from '../validate';
 
@@ -34,10 +35,12 @@ function parseCampaign(value: unknown): CampaignMenuUse | null {
   const counts: CampaignMenuUse['counts'] = {};
   for (const [area, count] of Object.entries(value.counts)) {
     if (!isRibbonArea(area) || typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > OPENINGS_MAX) return null;
-    counts[area] = count;
+    // Areas that became tabs count for the entry they stand under now
+    const entry = menuArea(area) ?? area;
+    counts[entry] = Math.min(OPENINGS_MAX, (counts[entry] ?? 0) + count);
   }
   if (!value.next.every(isRibbonArea) || new Set(value.next).size !== value.next.length) return null;
-  return { counts, next: value.next };
+  return { counts, next: [...new Set(value.next.map((area) => menuArea(area) ?? area))] };
 }
 
 /** The stored counts of this account; anything unexpected starts anew */

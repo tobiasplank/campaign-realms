@@ -1,0 +1,80 @@
+/**
+ * Pictures of a scene and what lies on the table (plan
+ * 20261221_plan_next_stage/07b, step 1). A picture is a content row only DM
+ * roles read: the encrypted file with its key, the line players see below it
+ * and a note they never see. Showing it copies file and line, never the note,
+ * into the state of the table (stage.ts).
+ */
+import { hasOnly, isObject, isText, isUuid } from '../validate';
+import { parseWikiImage, type WikiImage } from '../wiki/imagePayload';
+
+export const PICTURE_LIMITS = {
+  line: 200,
+  note: 2000,
+  /** Long side of the picture and of its preview, in pixels */
+  edge: 2560,
+  previewEdge: 480,
+  /** What the browser aims for, and what it never sends */
+  goodBytes: 1024 * 1024,
+  bytes: 3 * 1024 * 1024,
+} as const;
+
+/** A file of a picture; its words stand in the line, so it carries no text of its own */
+export type SceneImage = Omit<WikiImage, 'alt'>;
+
+/** What everyone may see of a picture that is shown */
+export interface SceneSight {
+  image: SceneImage;
+  /** Small file for lists, so they never load the large one */
+  preview: SceneImage;
+  line?: string;
+}
+
+/** Content kind `scene_picture`, visibility `gm` */
+export interface ScenePicturePayload extends SceneSight {
+  v: 1;
+  /** Only DM roles read it */
+  note?: string;
+}
+
+/** Something on the table; `id` is the row it was shown from */
+export interface StagePiece extends SceneSight {
+  type: 'picture';
+  id: string;
+  /** When it was shown last */
+  at: string;
+}
+
+const isMoment = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && !Number.isNaN(Date.parse(value));
+
+function parseSight(value: Record<string, unknown>): SceneSight | null {
+  const image = parseWikiImage(value.image);
+  const preview = parseWikiImage(value.preview);
+  if (!image || !preview || 'alt' in image || 'alt' in preview) return null;
+  if (value.line !== undefined && !isText(value.line, PICTURE_LIMITS.line)) return null;
+  return { image, preview, ...(value.line === undefined ? {} : { line: value.line }) };
+}
+
+export function parseScenePicture(value: Record<string, unknown>): ScenePicturePayload | null {
+  if (!hasOnly(value, ['v', 'image', 'preview', 'line', 'note'])) return null;
+  const sight = parseSight(value);
+  if (!sight || (value.note !== undefined && !isText(value.note, PICTURE_LIMITS.note))) return null;
+  return { v: 1, ...sight, ...(value.note === undefined ? {} : { note: value.note }) };
+}
+
+export function parseStagePiece(value: unknown): StagePiece | null {
+  if (!isObject(value) || !hasOnly(value, ['type', 'id', 'at', 'image', 'preview', 'line'])) return null;
+  const sight = parseSight(value);
+  if (!sight || value.type !== 'picture' || !isUuid(value.id) || !isMoment(value.at)) return null;
+  return { type: 'picture', id: value.id, at: value.at, ...sight };
+}
+
+/** The picture as it lies on the table: without the note */
+export const pieceOf = (id: string, { image, preview, line }: ScenePicturePayload, now: Date): StagePiece => ({
+  type: 'picture',
+  id,
+  at: now.toISOString(),
+  image,
+  preview,
+  ...(line === undefined ? {} : { line }),
+});
