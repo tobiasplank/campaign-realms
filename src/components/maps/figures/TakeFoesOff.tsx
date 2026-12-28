@@ -15,6 +15,7 @@ import '../../../i18n/parts/mapFigures';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { EncounterState } from '../../../lib/encounters/state';
 import { loadUsedMaps, type FightMap } from '../../../lib/maps/figures/fightMaps';
+import { loadKnownNpcs } from '../../../lib/maps/figures/knownNpcs';
 import { clearedBy, clearing, nowHidden, uncleared, type Cleared } from '../../../lib/maps/figures/lineup';
 import { newMark } from '../../../lib/maps/figures/seal';
 import { saveFigures } from '../../../lib/maps/figures/store';
@@ -70,9 +71,12 @@ export default function TakeFoesOff({ lang, campaignId, identity, encounter, sta
     let failed = false;
     try {
       // One after the other, so that what is done can be taken back when a later one fails
-      for (const { open } of await look()) {
+      const there = await look();
+      const stood = new Set(there.flatMap(({ back }) => back.flatMap(({ npc: { of } }) => (of.kind === 'npc' ? [of.id] : []))));
+      const { known } = stood.size > 0 ? await loadKnownNpcs(access, stood) : { known: undefined };
+      for (const { open } of there) {
         let cleared = NOTHING;
-        await saveFigures(access, open, (figures) => clearedBy((cleared = clearing(encounter, state, figures, newMark))));
+        await saveFigures(access, open, (figures) => clearedBy((cleared = clearing(encounter, state, figures, newMark, known))));
         if (!isNothing(cleared)) done.push({ open, ...cleared });
       }
     } catch (err) {

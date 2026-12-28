@@ -100,12 +100,13 @@ describe('putting a fight on a map', () => {
   });
 
   const fighter = (pid: string, more: Partial<Figure> = {}, encounter = FIGHT) => figure({ kind: 'fighter', encounter, pid }, more);
+  const byName: KnownNpcs = new Map([[GRAF, 'Graf']]);
   const apply = (figures: readonly Figure[], changes: ReturnType<typeof clearedBy>) => changes.reduce(changed, figures);
 
   it('clears a map of the opponents, also those nobody knows any more', () => {
     const [bram, g1, wolf, gone, other] = [figure({ kind: 'character', id: BRAM }), fighter('g1'), fighter('wolf'), fighter('gone'), fighter('g1', {}, MAP)];
     const all = [bram, g1, wolf, gone, other];
-    const cleared = clearing(FIGHT, state(), all, mark);
+    const cleared = clearing(FIGHT, state(), all, mark, byName);
     expect(cleared).toEqual({ off: [g1, gone], back: [] });
     expect(apply(all, clearedBy(cleared))).toEqual([bram, wolf, other]);
   });
@@ -114,42 +115,58 @@ describe('putting a fight on a map', () => {
     const known = state({ t: 'unveil', pid: 'graf', name: 'Graf' });
     const placed = fighter('graf', { x: 90 });
     const stood = fighter('graf', { x: 70, y: 80, size: 'large', npc: GRAF });
-    expect(clearing(FIGHT, known, [placed], mark).off).toEqual([placed]);
-    const after = apply([stood], clearedBy(clearing(FIGHT, known, [stood], mark)));
+    expect(clearing(FIGHT, known, [placed], mark, byName).off).toEqual([placed]);
+    const after = apply([stood], clearedBy(clearing(FIGHT, known, [stood], mark, byName)));
     expect(after).toEqual([{ id: expect.any(String), spot: expect.any(String), of: { kind: 'npc', id: GRAF }, size: 'large', x: 70, y: 80 }]);
     // On the side of the party as well
-    expect(clearing(FIGHT, known, [fighter('wolf', { npc: GRAF })], mark).back).toHaveLength(1);
+    expect(clearing(FIGHT, known, [fighter('wolf', { npc: GRAF })], mark, byName).back).toHaveLength(1);
   });
 
   it('never shows whom players do not see or know', () => {
     // Stands there as "Unknown": as an NPC it would show its name
     const unknown = fighter('graf', { npc: GRAF });
-    const cleared = clearing(FIGHT, state(), [unknown], mark);
+    const cleared = clearing(FIGHT, state(), [unknown], mark, byName);
     const after = apply([unknown], clearedBy(cleared));
     expect(after[0].kept).toBe(true);
     // Which a DM role is told, but not of one it hid itself
     expect(nowHidden(cleared)).toEqual([unknown]);
-    expect(nowHidden(clearing(FIGHT, state(), [fighter('graf', { kept: true, npc: GRAF })], mark))).toEqual([]);
+    expect(nowHidden(clearing(FIGHT, state(), [fighter('graf', { kept: true, npc: GRAF })], mark, byName))).toEqual([]);
     expect(apply(after, uncleared(cleared, after, mark))).toMatchObject([{ of: unknown.of, npc: GRAF }]);
-    expect(clearing(FIGHT, state(), [fighter('gone', { npc: GRAF })], mark).back[0].npc.kept).toBe(true);
+    expect(clearing(FIGHT, state(), [fighter('gone', { npc: GRAF })], mark, byName).back[0].npc.kept).toBe(true);
     // Hidden by a DM role: comes back hidden, taken off and as an NPC
     const known = state({ t: 'unveil', pid: 'graf', name: 'Graf' });
     const hidden = [fighter('g1', { kept: true }), fighter('graf', { kept: true, npc: GRAF })];
-    const gone = clearing(FIGHT, known, hidden, mark);
+    const gone = clearing(FIGHT, known, hidden, mark, byName);
     const cleaned = apply(hidden, clearedBy(gone));
     expect(cleaned.map(({ of, kept }) => [of.kind, kept])).toEqual([['npc', true]]);
     expect(apply(cleaned, uncleared(gone, cleaned, mark)).map(({ kept }) => kept)).toEqual([true, true]);
     // Hidden only after clearing: that stays as well
     const shown = [fighter('graf', { npc: GRAF })];
-    const open = clearing(FIGHT, known, shown, mark);
+    const open = clearing(FIGHT, known, shown, mark, byName);
     const later = apply(shown, clearedBy(open)).map((one) => ({ ...one, kept: true as const }));
     expect(apply(later, uncleared(open, later, mark))[0].kept).toBe(true);
+  });
+
+  it('keeps an NPC back after the fight that players know by another name than its fighter, or not at all', () => {
+    const known = state({ t: 'unveil', pid: 'graf', name: 'Graf' });
+    // A DM role showed the fighter, but not that it is the stranger from before
+    const shown = fighter('graf', { x: 5, npc: GRAF });
+    const after = (npcs?: KnownNpcs) => {
+      const cleared = clearing(FIGHT, known, [shown], mark, npcs);
+      const figures = apply([shown], clearedBy(cleared));
+      return { kept: figures[0].kept, seen: seenFigures(figures, null, new Set(), npcs ?? new Map(), ({ id }) => id)?.length, told: nowHidden(cleared), back: apply(figures, uncleared(cleared, figures, mark)) };
+    };
+    for (const npcs of [new Map([[GRAF, 'Fremder']]), new Map([[GRAF, null]]), undefined]) expect(after(npcs)).toMatchObject({ kept: true, seen: 0, told: [shown] });
+    expect(after(byName)).toMatchObject({ kept: undefined, seen: 1, told: [] });
+    // Undoing shows the fighter again
+    expect(after().back).toMatchObject([{ of: shown.of, x: 5, npc: GRAF }]);
+    expect(after().back[0].kept).toBeUndefined();
   });
 
   it('takes clearing back without undoing what others did since', () => {
     const known = state({ t: 'unveil', pid: 'graf', name: 'Graf' });
     const all = [fighter('g1', { x: 1 }), fighter('g2', { x: 2 }), fighter('graf', { x: 3, npc: GRAF })];
-    const cleared = clearing(FIGHT, known, all, mark);
+    const cleared = clearing(FIGHT, known, all, mark, byName);
     const after = apply(all, clearedBy(cleared));
     const back = apply(after, uncleared(cleared, after, mark));
     expect(back.map(({ of, x, npc }) => [of.kind === 'fighter' && of.pid, x, npc])).toEqual([['g1', 1, undefined], ['g2', 2, undefined], ['graf', 3, GRAF]]);

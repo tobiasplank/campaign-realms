@@ -61,7 +61,7 @@ const figureOf = (encounter: string, { characterId, pid }: Combatant): FigureOf 
 export const npcsIn = (combatants: readonly Pick<Combatant, 'npcId'>[], figures: readonly Figure[]): string[] =>
   [...new Set(figures.flatMap(({ of }) => (of.kind === 'npc' && combatants.some(({ npcId }) => npcId === of.id) ? [of.id] : [])))].sort();
 
-/** Whether a figure players know by one name may become the other one on the same spot; several of a kind are counted in a fight */
+/** Whether a figure players know by one name may become one with the other name on the same spot; several of a kind are counted in a fight */
 const isCalled = (before: string | null | undefined, now: string): boolean => {
   const bare = (name: string) => name.trim().replace(/ \d+$/, '');
   return typeof before === 'string' && bare(before) === bare(now);
@@ -157,10 +157,11 @@ export interface Cleared {
 /**
  * Clearing a map after a fight: opponents put there for it go, NPCs who stood
  * there before are NPCs again where they stand now, on whichever side they
- * fought. Allies, neutral ones and characters stay. An NPC players still don't
- * know is kept back, as an NPC it would show its name.
+ * fought. Allies, neutral ones and characters stay. An NPC stays in sight only
+ * when players know it by the name it fought under (`npcs`, missing means they
+ * don't): otherwise its spot would tell that both are the same.
  */
-export function clearing(encounter: string, { combatants }: Pick<EncounterState, 'combatants'>, figures: readonly Figure[], mark: () => string): Cleared {
+export function clearing(encounter: string, { combatants }: Pick<EncounterState, 'combatants'>, figures: readonly Figure[], mark: () => string, npcs: KnownNpcs = new Map()): Cleared {
   const known = new Map(combatants.map((who) => [who.pid, who]));
   const off: Figure[] = [];
   const back: Cleared['back'][number][] = [];
@@ -168,13 +169,13 @@ export function clearing(encounter: string, { combatants }: Pick<EncounterState,
     const { of, npc, size, x, y, kept } = figure;
     if (of.kind !== 'fighter' || of.encounter !== encounter) continue;
     const who = known.get(of.pid);
-    if (npc) back.push({ was: figure, npc: { id: mark(), of: { kind: 'npc', id: npc }, size, spot: mark(), x, y, ...(kept || !who || who.hidden ? { kept: true as const } : {}) } });
+    if (npc) back.push({ was: figure, npc: { id: mark(), of: { kind: 'npc', id: npc }, size, spot: mark(), x, y, ...(kept || !who || who.hidden || !isCalled(npcs.get(npc), who.name) ? { kept: true as const } : {}) } });
     else if (!who || who.camp === 'foe') off.push(figure);
   }
   return { off, back };
 }
 
-/** Fighters players saw until now and don't any more, since their NPC would show its name: a DM role is told */
+/** Fighters players saw until now and don't any more, since their NPC would show who they are: a DM role is told */
 export const nowHidden = ({ back }: Cleared): Figure[] => back.flatMap(({ was, npc }) => (npc.kept && !was.kept ? [was] : []));
 
 const replacing = (drop: readonly string[], figures: readonly Figure[]): FigureChange[] => [...(drop.length > 0 ? [{ do: 'drop', ids: drop } as const] : []), ...(figures.length > 0 ? [{ do: 'place', figures } as const] : [])];
