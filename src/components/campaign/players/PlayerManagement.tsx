@@ -39,7 +39,8 @@ import { createRulesLabels } from '../../character/labels';
 import { useAdvancementFlags } from './useAdvancementFlags';
 import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { usePartyData } from '../workspace/usePartyData';
-import CharacterOverview, { type OverviewCharacter, type SheetPoints } from './CharacterOverview';
+import CharacterOverview, { type OverviewCharacter } from './CharacterOverview';
+import CharacterPoints, { type SheetPoints } from './OpenPoints';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { fetchOpenItemRequests } from '../../../lib/campaign/inventoryStore';
@@ -239,6 +240,12 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   ];
   const [tab, setTab] = useTab(tabs.map((item) => item.id));
 
+  const byId = new Map(overview.map((character) => [character.id, character]));
+  const pointsOf = (id: string) => {
+    const character = byId.get(id);
+    return character && rowById.has(id) ? <CharacterPoints character={character} campaignPublicId={props.campaignPublicId} dictionary={dictionary} /> : null;
+  };
+
   /** Parties of one cast; parties created here get that cast */
   const roster = (cast: PartyCast) => (
     <PartyRoster
@@ -257,6 +264,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       sources={props.sources}
       modules={props.modules}
       cast={cast}
+      pointsOf={props.isDm ? pointsOf : null}
       onChanged={() => void reload()}
     />
   );

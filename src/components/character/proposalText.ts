@@ -72,6 +72,7 @@ export interface ChangeTexts {
   dictionary: TranslationDictionary;
   labels: RulesLabels;
   creatureName: (creature: string) => string;
+  lang: string;
 }
 
 /**
@@ -79,7 +80,7 @@ export interface ChangeTexts {
  * choice may stand in, the build after the change first: a new species
  * opens choices the former build doesn't have.
  */
-export function describeChange(change: BuildChange, resolved: readonly ResolvedBuild[], { dictionary, labels, creatureName }: ChangeTexts): string {
+export function describeChange(change: BuildChange, resolved: readonly ResolvedBuild[], { dictionary, labels, creatureName, lang }: ChangeTexts): string {
   const t = dictionary.proposals;
   const picks = (slotId: string, values: readonly string[]) =>
     values
@@ -92,10 +93,11 @@ export function describeChange(change: BuildChange, resolved: readonly ResolvedB
   const scores = (values: Partial<Record<Ability, number>>, text: (value: number) => string) =>
     ABILITIES.flatMap((ability) => (values[ability] === undefined ? [] : [`${labels.abilityShort(ability)} ${text(values[ability])}`])).join(', ');
   const increases = (values: Partial<Record<Ability, number>>) =>
-    ABILITIES.flatMap((ability) => (values[ability] ? [{ ability, points: values[ability] ?? 0 }] : []))
-      .sort((a, b) => b.points - a.points)
-      .map(({ ability, points }) => formatMessage(dictionary.characters.increases.byPoints, { ability: labels.ability(ability), points }))
-      .join(', ');
+    new Intl.ListFormat(lang).format(
+      ABILITIES.flatMap((ability) => (values[ability] ? [{ ability, points: values[ability] ?? 0 }] : []))
+        .sort((a, b) => b.points - a.points)
+        .map(({ ability, points }) => formatMessage(dictionary.characters.increases.byPoints, { ability: labels.ability(ability), points })),
+    );
 
   switch (change.kind) {
     case 'note':

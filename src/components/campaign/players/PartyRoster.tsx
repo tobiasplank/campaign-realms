@@ -7,7 +7,7 @@
  * manage parties, characters, leaders and the inactive state; players manage
  * their own characters and vote for a leader.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
 import Icon from '../../base/Icon';
@@ -86,6 +86,8 @@ interface PartyRosterProps {
   modules: CampaignModules;
   /** Which parties to show; new parties get this cast */
   cast: PartyCast;
+  /** DM roles: what waits for them about a player character, below its row */
+  pointsOf: ((characterId: string) => ReactNode) | null;
   /** Reloads the characters after a handover or a reserve change */
   onChanged: () => void;
   dictionary: TranslationDictionary;
@@ -210,6 +212,7 @@ export default function PartyRoster(props: PartyRosterProps) {
             <ActionMenu label={formatMessage(t.characterActions, { character: name })} items={items} busy={busy === key} />
           </div>
         </div>
+        {!isNpc && props.pointsOf?.(characterId)}
         {menu.panel(key, target, party.id)}
       </li>
     );

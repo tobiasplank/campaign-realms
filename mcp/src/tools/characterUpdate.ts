@@ -228,10 +228,11 @@ export function planUpdate(character: LoadedCharacter, request: UpdateRequest, l
 interface Words {
   dictionary: TranslationDictionary;
   labels: RulesLabels;
+  lang: Locale;
 }
 
 /** Proposals of the assistant never name a companion */
-const changeTexts = ({ dictionary, labels }: Words) => ({ dictionary, labels, creatureName: (creature: string) => creature });
+const changeTexts = ({ dictionary, labels, lang }: Words) => ({ dictionary, labels, lang, creatureName: (creature: string) => creature });
 
 /** The points of the proposal; without words of their own, so the player reads their titles in the app's language */
 export const proposalItems = (plan: SheetPlan, random: () => number = Math.random): ProposalItem[] =>
@@ -493,7 +494,7 @@ export function characterUpdateTools({ session }: ToolContext): Tool[] {
           const character = own ? await loadOwnCharacter(session, own, lang) : await loadSharedCharacter(open, id, lang);
           const other: Locale = lang === 'en' ? 'de' : 'en';
           const [dictionary, otherDictionary] = await Promise.all([loadTranslations(lang), loadTranslations(other)]);
-          const words: Words = { dictionary, labels: character.labels };
+          const words: Words = { dictionary, labels: character.labels, lang };
           const plan = planUpdate(character, request, [character.labels, createRulesLabels(otherDictionary, other, character.content, character.section.references)]);
           if (isEmptyPlan(plan)) {
             session.undo.drop(record);

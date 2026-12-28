@@ -178,7 +178,7 @@ function formerName(problem: Problem, sheet: CharacterSheetSection, labels: Rule
   return reference ? labels.text(reference.name) : '';
 }
 
-function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: RulesLabels, session: Session, dictionary: TranslationDictionary, creatureName: (creature: string) => string, player: string): string {
+function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: RulesLabels, session: Session, dictionary: TranslationDictionary, creatureName: (creature: string) => string, player: string, lang: string): string {
   const t = dictionary.takeover;
   const offer = session.offer;
   switch (change.kind) {
@@ -206,7 +206,7 @@ function changeLabel(change: BuildChange, step: ItemStep | undefined, labels: Ru
     case 'alignment':
     case 'profile':
     case 'training': {
-      return describeChange(change, step ? stepBuilds(step, offer.content) : [offer.resolved], { dictionary, labels, creatureName });
+      return describeChange(change, step ? stepBuilds(step, offer.content) : [offer.resolved], { dictionary, labels, creatureName, lang });
     }
   }
 }
@@ -324,10 +324,16 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     [response, ctx, session.keys, identity, toProposal, props.campaignId, props.record.id],
   );
 
+  const [single] = problems;
+  /** The only point, with nothing else to send: a card instead of the wizard */
+  const card = single && problems.length === 1 && Object.keys(draft.items).every((itemKey) => itemKey === problemKey(single)) ? single : null;
+  // One question answered on the spot is no progress to keep; other choices may lead to the content wizard and back
+  const keepsProgress = !card || targets.get(problemKey(card))?.kind !== 'increases';
+
   // Progress is stored shortly after every decision
   useEffect(() => {
     const json = JSON.stringify(draft);
-    if (json === savedJson.current || sending) return;
+    if (json === savedJson.current || sending || !keepsProgress) return;
     const timer = window.setTimeout(() => {
       setSaving(true);
       write(draft, 'draft')
@@ -338,7 +344,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
         .finally(() => setSaving(false));
     }, SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [draft, write, sending, t.saveFailed]);
+  }, [draft, write, sending, keepsProgress, t.saveFailed]);
 
   // Back from creating content: select it in the step it was created for
   useEffect(() => {
@@ -484,7 +490,7 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     return (
       <li key={item.id} className="rounded-lg border border-line-subtle bg-surface px-3 py-2 space-y-1">
         <p className="text-xs text-fg-muted">{item.label || (step && changeTitle(step, session.offer.content, labels, dictionary))}</p>
-        <p className="text-sm text-fg">{changeLabel(item.change, step, labels, session, dictionary, creatureName, player)}</p>
+        <p className="text-sm text-fg">{changeLabel(item.change, step, labels, session, dictionary, creatureName, player, props.lang)}</p>
         {item.change.kind === 'story' && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.change.text}</p>}
         {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
         {answer && (
@@ -509,10 +515,9 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
     </PointCard>
   ));
 
-  const [single] = problems;
   const settled = problems.length === 0 && proposalItems.length === 0 && !opened;
-  if (settled || (single && problems.length === 1 && Object.keys(draft.items).every((itemKey) => itemKey === problemKey(single)))) {
-    const item = single && draft.items[problemKey(single)];
+  if (settled || card) {
+    const item = card ? draft.items[problemKey(card)] : undefined;
     const answer = item && answers.get(item.id);
     return (
       <div className="mx-auto max-w-2xl space-y-5">
@@ -521,31 +526,31 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
           <h1 className="font-serif text-2xl font-bold text-heading">{formatMessage(t.title, { name: characterName })}</h1>
           <p className="text-sm text-fg-muted">{formatMessage(t.subtitle, { player })}</p>
         </div>
-        {allowances === null && single && <Alert tone="warning">{t.card.allowedUnknown}</Alert>}
-        {single && (
+        {allowances === null && card && <Alert tone="warning">{t.card.allowedUnknown}</Alert>}
+        {card && (
           <PointDecision
-            about={about(single)}
+            about={about(card)}
             player={player}
-            target={targets.get(problemKey(single)) ?? { kind: 'note' }}
+            target={targets.get(problemKey(card)) ?? { kind: 'note' }}
             item={item}
             session={session}
             labels={labels}
             dictionary={dictionary}
             lang={props.lang}
-            catalog={single.issue.code === 'content.former' ? { entries: catalogFor(single), copying, onCopy: (entry) => void copyFromCatalog(entry, 0) } : null}
-            create={createLink(single, targets.get(problemKey(single)) ?? { kind: 'note' }, 0)}
-            sent={opened?.status === 'sent' && item ? (item.change.kind === 'note' ? about(single).text : changeLabel(item.change, itemSteps.get(item.id), labels, session, dictionary, creatureName, player)) : null}
+            catalog={card.issue.code === 'content.former' ? { entries: catalogFor(card), copying, onCopy: (entry) => void copyFromCatalog(entry, 0) } : null}
+            create={createLink(card, targets.get(problemKey(card)) ?? { kind: 'note' }, 0)}
+            sent={opened?.status === 'sent' && item ? (item.change.kind === 'note' ? about(card).text : changeLabel(item.change, itemSteps.get(item.id), labels, session, dictionary, creatureName, player, props.lang)) : null}
             declined={answer && !answer.accepted ? { comment: answer.comment } : null}
             busy={sending ? 'send' : action === 'disallow' ? null : action}
             error={notice?.tone === 'info' ? null : (notice?.message ?? null)}
-            onChange={(change, comment) => setItem(single, change, comment)}
+            onChange={(change, comment) => setItem(card, change, comment)}
             onSend={(change, comment) => {
-              const itemKey = problemKey(single);
-              void send({ message: draft.message, items: { [itemKey]: { id: item?.id ?? newItemId(), key: itemKey, label: itemLabel(single), change, comment } } });
+              const itemKey = problemKey(card);
+              void send({ message: draft.message, items: { [itemKey]: { id: item?.id ?? newItemId(), key: itemKey, label: itemLabel(card), change, comment } } });
             }}
             onAllow={() =>
               void act('allow', async () => {
-                await allow([single], true);
+                await allow([card], true);
                 await forgetProposal({ items: {}, message: '' });
               })
             }
@@ -553,8 +558,8 @@ function Takeover({ session, identity, dictionary, props }: { session: Session; 
           />
         )}
         {allowedCards}
-        {!single && notice && <Alert tone="danger">{notice.message}</Alert>}
-        {!single && allowed.length === 0 && <Alert tone="success">{t.noProblems}</Alert>}
+        {!card && notice && <Alert tone="danger">{notice.message}</Alert>}
+        {!card && allowed.length === 0 && <Alert tone="success">{t.noProblems}</Alert>}
       </div>
     );
   }

@@ -17,7 +17,7 @@ import type { CharacterStorySection } from '../../../src/lib/rules/srd521/parse'
 const en = await loadTranslations('en');
 const de = await loadTranslations('de');
 const labels = [createRulesLabels(en, 'en', srd), createRulesLabels(de, 'de', srd)];
-const words = { dictionary: en, labels: labels[0] };
+const words = { dictionary: en, labels: labels[0], lang: 'en' as const };
 const build = fighterBuild();
 const story: CharacterStorySection = { version: 1, fields: { appearance: '', personality: '', ideals: 'Old ideal.', bonds: '', flaws: '', backstory: '', secrets: '' } };
 const plan = (request: Parameters<typeof planSheet>[2]) => planSheet(build, srd, request, labels, story);

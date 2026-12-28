@@ -16,12 +16,11 @@ import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/players';
 import { formatMessage } from '../../../lib/ui/format';
-import type { Problem } from '../../../lib/rules/srd521/problems';
 import { isCharacterInactive } from '../../../lib/campaign/roster';
-import { characterReviewPath } from '../../../lib/campaign/paths';
 import { campaignCharacterPath } from '../../../lib/characters/paths';
 import { PartyLine } from '../workspace/CampaignParties';
 import type { usePartyData } from '../workspace/usePartyData';
+import { ApprovalState, hasApprovalState, PointList, PointsAction, type SheetPoints } from './OpenPoints';
 import ViewToggle, { useOverviewView } from './ViewToggle';
 import PortraitImage from '../../character/PortraitImage';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
@@ -29,16 +28,6 @@ import '../../../styles/play.css';
 import '../../../styles/campaign.css';
 
 export type ApprovalStatus = 'draft' | 'pending' | 'changed' | 'approved';
-
-/** What the check of a sheet found, with the words for it */
-export interface SheetPoints {
-  list: Problem[];
-  messages: string[];
-  /** Points a DM role allows as they stand; they are not in the list */
-  allowed: number;
-  /** What is allowed could not be loaded */
-  unknown: boolean;
-}
 
 export interface OverviewCharacter {
   id: string;
@@ -147,29 +136,8 @@ export default function CharacterOverview({ characters: all, without, onManageMe
   );
   const inactiveTag = (character: OverviewCharacter) => isCharacterInactive(roster, character.id) && <Tag variant="neutral">{dictionary.roster.inactive}</Tag>;
 
-  /** DM roles: the open points of a sheet and the way to settle them, or to what is allowed on it */
-  const openPoints = (character: OverviewCharacter) => {
-    const count = character.problems?.list.length ?? 0;
-    if (!isDm) return null;
-    if (count === 0) {
-      return character.problems?.allowed ? (
-        <a className="realm-details-link relative z-10" href={characterReviewPath(campaignPublicId, character.publicId)}>
-          {t.allowedPoints}
-        </a>
-      ) : null;
-    }
-    return (
-      <div className="relative z-10 flex flex-wrap items-center gap-2">
-        <button type="button" className="realm-details-link" aria-expanded={open === character.id} onClick={() => toggle(character.id)}>
-          {formatMessage(t.problemCount, { count })}
-        </button>
-        <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterReviewPath(campaignPublicId, character.publicId)}>
-          <Icon name="list-checks" />
-          {t.settle}
-        </a>
-      </div>
-    );
-  };
+  const openPoints = (character: OverviewCharacter) =>
+    isDm && <PointsAction character={character} campaignPublicId={campaignPublicId} dictionary={dictionary} open={open === character.id} onToggle={() => toggle(character.id)} />;
 
   const owner = (character: OverviewCharacter) =>
     character.reserve ? (
@@ -181,30 +149,7 @@ export default function CharacterOverview({ characters: all, without, onManageMe
       character.ownerName || t.unnamedMember
     );
 
-  const status = (character: OverviewCharacter) => {
-    if (!isDm) return null;
-    if (character.problems === null) return <span className="text-xs text-fg-muted">{t.sheetLocked}</span>;
-    // Tags only for states that need action
-    if (character.status === 'pending' || character.status === 'changed') return <Tag variant="warning">{dictionary.characters.review.status[character.status]}</Tag>;
-    // The normal case ("Approved") needs no marker
-    return character.status && character.status !== 'approved' ? <span className="text-xs text-fg-muted">{dictionary.characters.review.status[character.status]}</span> : null;
-  };
-
-  const details = (character: OverviewCharacter) => {
-    const problems = character.problems;
-    if (!problems || problems.list.length === 0) return null;
-    return (
-      <ol className="space-y-1.5 rounded-lg border border-line-subtle bg-surface-sunken p-3">
-        {problems.unknown && <li className="text-sm text-warning">{t.allowedUnknown}</li>}
-        {problems.list.map((problem, index) => (
-          <li key={`${problem.issue.code}|${problem.issue.path ?? ''}|${index}`} className="flex flex-wrap items-baseline gap-2 text-sm">
-            <span className="text-2xs font-semibold uppercase tracking-wider text-fg-faint">{t.stages[problem.stage]}</span>
-            <span className="text-fg">{problems.messages[index]}</span>
-          </li>
-        ))}
-      </ol>
-    );
-  };
+  const status = (character: OverviewCharacter) => isDm && <ApprovalState character={character} dictionary={dictionary} />;
 
   const listOf = (characters: OverviewCharacter[]) =>
     view === 'table' ? (
@@ -249,7 +194,7 @@ export default function CharacterOverview({ characters: all, without, onManageMe
                   {(open === character.id || menu.openRow === character.id) && (
                     <tr>
                       <td colSpan={6} className="space-y-3 px-4 pb-3">
-                        {open === character.id && details(character)}
+                        {open === character.id && <PointList character={character} dictionary={dictionary} />}
                         {menu.panel(character.id, target(character))}
                       </td>
                     </tr>
@@ -277,12 +222,12 @@ export default function CharacterOverview({ characters: all, without, onManageMe
                     <span className="truncate">{owner(character)}</span>
                   </p>
                   <PartyLine characterId={character.id} data={parties} labels={dictionary.parties} />
-                  {status(character) && <div className="pt-1">{status(character)}</div>}
+                  {isDm && hasApprovalState(character) && <div className="pt-1">{status(character)}</div>}
                 </div>
                 <div className="realm-row-link__menu shrink-0 self-start">{actionMenu(character)}</div>
               </div>
               {openPoints(character)}
-              {open === character.id && details(character)}
+              {open === character.id && <PointList character={character} dictionary={dictionary} />}
               {menu.panel(character.id, target(character))}
             </li>
           ))}

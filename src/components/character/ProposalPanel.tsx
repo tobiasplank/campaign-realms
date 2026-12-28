@@ -153,7 +153,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     const out = new Set(declined.split(' '));
     return new Map(base && items ? proposalSteps(base, items, (id) => out.has(id)).map((step) => [step.item.id, step]) : []);
   }, [base, items, declined]);
-  const texts = { dictionary, labels, creatureName };
+  const texts = { dictionary, labels, creatureName, lang };
   const checked = useMemo(() => {
     if (!base) return null;
     const resolved = resolveBuild(base, content);
@@ -290,7 +290,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           <Icon name={onlyAsked ? 'alert-circle' : 'message-square'} className={onlyAsked ? 'text-warning' : 'text-gold'} />
           {onlyAsked ? dictionary.characters.fixes.title : t.heading}
         </h2>
-        <p className="text-sm text-fg-secondary">{onlyAsked ? t.asked : t.text}</p>
+        <p className="text-sm text-fg-secondary">{onlyAsked ? t.asked : points.length === 1 ? t.textOne : t.text}</p>
       </div>
       {opened.proposal.message && <p className="text-sm text-fg whitespace-pre-line rounded-lg bg-surface-sunken p-3">{opened.proposal.message}</p>}
       {error && <Alert tone="danger">{error}</Alert>}
@@ -383,7 +383,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           </Button>
         )}
         <Button variant="primary" icon="check" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
-          {points.length === 1 && solution ? increaseAction(question, labels, dictionary, lang) : t.submit}
+          {points.length === 1 && solution ? increaseAction(question, labels, dictionary, lang) : points.length === 1 ? t.submitOne : t.submit}
         </Button>
       </div>
     </section>
