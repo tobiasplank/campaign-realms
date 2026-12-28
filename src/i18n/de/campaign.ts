@@ -66,6 +66,7 @@ export const texts: typeof english = {
     send: "Senden",
     sendFailed: "Die Nachricht konnte nicht gesendet werden. Bitte versuch es noch einmal.",
     loadFailed: "Der Chat konnte nicht geladen werden.",
+    encounterFailed: "Der laufende Kampf konnte nicht geladen werden.",
     locked: "Entsperre deinen Schlüsseltresor, um den Chat zu lesen.",
     someone: "Jemand",
     emptyAll: "Noch keine Nachrichten. Sag hallo in die Runde.",

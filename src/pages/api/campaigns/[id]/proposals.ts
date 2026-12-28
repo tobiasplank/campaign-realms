@@ -11,6 +11,7 @@
  * Contents are end-to-end encrypted; the server checks sizes only.
  */
 import type { APIRoute } from 'astro';
+import { logApiError } from '../../../../lib/api/errors';
 import { json, readJsonObject } from '../../../../lib/http';
 import { objectWith } from '../../../../lib/validate';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
@@ -84,12 +85,20 @@ export const GET: APIRoute = async (context) => {
   if (!UUID.test(campaignId) || !UUID.test(characterId)) return errorResponse('notFound', 404, locale);
 
   // RLS: members see the character row; others get nothing
-  const { data: character } = await supabase.from('characters').select('owner_id').eq('id', characterId).eq('campaign_id', campaignId).maybeSingle();
+  const { data: character, error: characterError } = await supabase.from('characters').select('owner_id').eq('id', characterId).eq('campaign_id', campaignId).maybeSingle();
+  // "No proposal" would let a DM start a second one over it
+  const unread = (error: { code?: string | null }) => {
+    logApiError('characters', 'Loading the proposal failed', error);
+    return errorResponse('loadFailed', 500, locale);
+  };
+  if (characterError) return unread(characterError);
   if (!character) return errorResponse('notFound', 404, locale);
-  const { data: row } = await supabase.from('character_proposals').select(COLUMNS).eq('character_id', characterId).eq('campaign_id', campaignId).maybeSingle();
+  const { data: row, error: rowError } = await supabase.from('character_proposals').select(COLUMNS).eq('character_id', characterId).eq('campaign_id', campaignId).maybeSingle();
+  if (rowError) return unread(rowError);
   const proposal = row ? rowToProposal(row) : null;
   const ids = [character.owner_id, ...(proposal ? [proposal.authorId] : [])];
-  const { data: profiles } = await supabase.from('profiles').select('id, public_key_ed25519, public_key_mldsa, public_key_x25519, public_key_mlkem').in('id', ids);
+  const { data: profiles, error: profileError } = await supabase.from('profiles').select('id, public_key_ed25519, public_key_mldsa, public_key_x25519, public_key_mlkem').in('id', ids);
+  if (profileError) return unread(profileError);
   const signing = (id: string) => {
     const profile = profiles?.find((entry) => entry.id === id);
     return profile?.public_key_ed25519 && profile.public_key_mldsa ? { ed25519PublicKey: profile.public_key_ed25519, mldsaPublicKey: profile.public_key_mldsa } : null;

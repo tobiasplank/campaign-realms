@@ -15,6 +15,9 @@ import Artwork from '../../../components/base/Artwork';
 import { campaignBanner } from '../../../lib/art';
 import BringCharacter from '../../../components/campaign/welcome/BringCharacter';
 import BackLink from '../../../components/base/BackLink';
+import Unread from '../../../components/base/Unread.astro';
+import { unreadPage } from '../../../lib/api/unread';
+import { pageRead } from '../../../lib/characters/pages';
 import { characterPage, loadOwnCharacters } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { NEW_CHARACTER_PATH, PREMADE_CHARACTERS_PATH } from '../../../lib/characters/paths';
@@ -34,19 +37,21 @@ const publicId = Astro.params.publicId?.toLowerCase();
 if (!isPublicId(publicId)) return Astro.redirect('/dashboard');
 
 // RLS: only members see the campaign.
-const { data: campaign } = await page.supabase.from('campaigns').select('id, public_id, title, description, thumbnail_url, thumbnail_crops, fallback_banner, character_rules').eq('public_id', publicId).maybeSingle();
+const { data: campaign, error: campaignError } = await page.supabase.from('campaigns').select('id, public_id, title, description, thumbnail_url, thumbnail_crops, fallback_banner, character_rules').eq('public_id', publicId).maybeSingle();
+if (campaignError) return unreadPage(Astro, campaignError);
 if (!campaign) return Astro.redirect('/dashboard');
-const { data: member } = await page.supabase
+const { data: member, error: memberError } = await page.supabase
   .from('campaign_members')
   .select('role')
   .eq('campaign_id', campaign.id)
   .eq('user_id', page.userId)
   .maybeSingle();
+if (memberError) return unreadPage(Astro, memberError);
 const role = toCampaignRole(member?.role);
 if (!role) return Astro.redirect('/dashboard');
 
 const canBring = canBringCharacters(role);
-const records = canBring ? await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS }) : [];
+const own = await pageRead(Astro, async () => (canBring ? await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS }) : []));
 const link = { id: campaign.id, publicId: campaign.public_id, title: campaign.title };
 const locale = Astro.locals.locale || resolveLocale(Astro);
 const home = campaignPath(campaign.public_id);
@@ -106,7 +111,7 @@ const banner = campaign.thumbnail_url ? null : campaignBanner(campaign.fallback_
           <IconBadge icon="users" />
           <h2 class="font-serif font-bold text-heading">{t('campaignWelcome.bring.title')}</h2>
           <p class="text-xs text-fg-muted">{t('campaignWelcome.bring.text')}</p>
-          <BringCharacter client:only="react" lang={locale} userId={page.userId} campaign={link} rules={parseCharacterRules(campaign.character_rules)} records={records} />
+          {own ? <BringCharacter client:only="react" lang={locale} userId={page.userId} campaign={link} rules={parseCharacterRules(campaign.character_rules)} records={own.value} /> : <Unread title={t('unread.characters')} />}
         </section>
       </div>
     )}

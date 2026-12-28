@@ -20,7 +20,7 @@ import type { HybridPublicKeys } from '../crypto/types';
 import type { CampaignKeys } from '../campaign/keys';
 import { parseCharacterCard, type CharacterCardSection } from '../rules/srd521/parse';
 import { shareCharacterEntriesWith } from '../campaign/inventoryStore';
-import { CharacterApiError, copyPortrait, openOwnSection, ownerContext, request, wrapForCampaign } from './client';
+import { CharacterApiError, copyPortraitOrRetry, openOwnSection, ownerContext, request, wrapForCampaign } from './client';
 import { REQUIRED_SHARES, type CharacterRecord, type CharacterShare } from './wire';
 
 const revisionStore = localStorageRevisionStore();
@@ -88,11 +88,12 @@ export async function finishHandover(record: CharacterRecord, identity: Identity
 /**
  * The portrait object lies in the former owner's storage; the new owner keeps
  * a copy of their own (the server lets them read the old one until the
- * handover is finished). A failed copy keeps the old reference.
+ * handover is finished). Where no copy is possible the card names none, never
+ * a file the owner can't read; a copy that may work later stops the handover,
+ * which the owner's browser finishes the next time.
  */
 async function withOwnPortrait(card: CharacterCardSection): Promise<CharacterCardSection> {
   if (!card.portrait) return card;
-  const copied = await copyPortrait(card.portrait);
-  if (!copied) return card;
-  return { ...card, portrait: card.portrait.crop ? { ...copied, crop: card.portrait.crop } : copied };
+  const copied = await copyPortraitOrRetry(card.portrait);
+  return { ...card, portrait: copied ? { ...card.portrait, ...copied } : null };
 }

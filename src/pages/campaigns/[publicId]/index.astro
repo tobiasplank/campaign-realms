@@ -16,7 +16,11 @@ import CampaignStreams from '../../../components/campaign/streams/CampaignStream
 import CampaignCharacters from '../../../components/campaign/workspace/CampaignCharacters';
 import CampaignNpcs from '../../../components/campaign/workspace/CampaignNpcs';
 import CampaignDashboard from '../../../components/campaign/dashboard/CampaignDashboard';
-import AssistantConsent from '../../../components/campaign/assistant/AssistantConsent';
+import { AssistantConsent } from '../../../components/campaign/assistant/AssistantParts';
+import Unread from '../../../components/base/Unread.astro';
+import { unreadPage } from '../../../lib/api/unread';
+import { partRead } from '../../../lib/characters/pages';
+import { loadRunningSession } from '../../../lib/campaign/runningSession';
 import { loadCampaignCharacterLists, loadCampaignPlayers } from '../../../lib/characters/server';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
@@ -56,7 +60,8 @@ const { data: campaign, error: campaignError } = await db
   .eq('public_id', publicId)
   .maybeSingle();
 
-if (campaignError || !campaign) {
+if (campaignError) return unreadPage(Astro, campaignError);
+if (!campaign) {
   return Astro.redirect('/dashboard');
 }
 
@@ -65,12 +70,14 @@ const codexOn = parseCampaignModules(campaign.modules).codex;
 const encountersOn = parseCampaignModules(campaign.modules).encounters;
 
 // Retrieve User Role in this Campaign
-const { data: member } = await db
+const { data: member, error: memberError } = await db
   .from('campaign_members')
   .select('role')
   .eq('campaign_id', campaignId)
   .eq('user_id', currentUser.id)
   .maybeSingle();
+
+if (memberError) return unreadPage(Astro, memberError);
 
 const isOwner = campaign.owner_id === currentUser.id;
 const userRole: CampaignRole = campaignRoleOf(campaign.owner_id, currentUser.id, member?.role) ?? 'guest';
@@ -89,30 +96,26 @@ const canManage = canManageCampaign(userRole);
 const isDm = isCampaignDm(userRole);
 
 // Running play session: every member sees it, DM roles start and end it
-const { data: runningSession } = await db
-  .from('campaign_sessions')
-  .select('started_at, planned_end_at')
-  .eq('campaign_id', campaignId)
-  .is('ended_at', null)
-  .maybeSingle();
+const runningSession = await loadRunningSession(db, campaignId);
 
 // Characters of the campaign (RLS client: only readable sections). Own
 // characters come with their owner grants, the others with campaign grants.
 const isAdmin = Astro.locals.user?.isAdmin === true;
 const canBring = canBringCharacters(userRole);
-const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members, records }] = isAdmin
-  ? [{ own: [], ownApprovals: {}, others: [] }, { members: [], records: [] }]
-  : await Promise.all([
-      loadCampaignCharacterLists(supabase, currentUser.id, campaignId, canBring),
-      // Dashboard: every character of the campaign (cards name them) and the members
-      loadCampaignPlayers(supabase, campaignId),
-    ]);
+const nobody = { members: [], records: [] };
+const [lists, players] = await Promise.all([
+  partRead(async () => (isAdmin ? { own: [], ownApprovals: {}, others: [] } : await loadCampaignCharacterLists(supabase, currentUser.id, campaignId, canBring))),
+  // Dashboard: every character of the campaign (cards name them) and the members
+  partRead(async () => (isAdmin ? nobody : await loadCampaignPlayers(supabase, campaignId))),
+]);
+// Everything else stays when one of them could not be read
+const { members, records } = players?.value ?? nobody;
 
 // The islands need the member's keys, so they run in the browser only; the
 // server renders their first state (placeholders) in their place (S3).
 const common = { lang: locale, userId: currentUser.id, campaignId, campaignPublicId: campaign.public_id, isDm };
 const dashboardProps = { ...common, codex: codexOn, encounters: encountersOn, members, records };
-const characterProps = { ...common, canBring, own: ownCharacters, ownApprovals, others: otherCharacters, advancement: characterRules };
+const characterProps = lists && { ...common, canBring, ...lists.value, advancement: characterRules };
 const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounters: encountersOn };
 ---
 
@@ -123,7 +126,8 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
   locale={locale}
   current="overview"
 >
-  <div class="h-full w-full flex flex-col p-4 sm:p-6 overflow-y-auto">
+  {/* The frames' ornaments reach past the cards; they never make the page scroll sideways */}
+  <div class="h-full w-full flex flex-col p-4 sm:p-6 overflow-hidden overflow-y-auto">
     <!-- Banner: image strip, title, description (opens the overview) and the running session -->
     <CampaignBanner
       title={campaign.title}
@@ -133,7 +137,7 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
       fallback={campaign.thumbnail_url ? null : campaignBanner(campaign.fallback_banner)}
       isDm={isDm}
       campaignId={campaignId}
-      runningSession={runningSession ?? null}
+      runningSession={runningSession && { started_at: runningSession.startedAt, planned_end_at: runningSession.plannedEndAt }}
       locale={locale}
       fightHref={encountersOn ? `${campaignPath(campaign.public_id)}/fight` : undefined}
     />
@@ -145,6 +149,7 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
     {!isAdmin && <AssistantConsent client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} members={members.map((member) => ({ id: member.id, name: member.name }))} />}
 
     <!-- Dashboard: what needs the member and what changed since the last visit -->
+    {!players && <div class="mb-6"><Unread players title={t('unread.players')} /></div>}
     {!isAdmin && (
       <CampaignDashboard client:only="react" {...dashboardProps}>
         <CampaignDashboard slot="fallback" {...dashboardProps} />
@@ -156,9 +161,13 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
     {!isAdmin && (
       <div class="@container mb-6">
         <div class="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
-          <CampaignCharacters client:only="react" {...characterProps}>
-            <CampaignCharacters slot="fallback" {...characterProps} />
-          </CampaignCharacters>
+          {characterProps ? (
+            <CampaignCharacters client:only="react" {...characterProps}>
+              <CampaignCharacters slot="fallback" {...characterProps} />
+            </CampaignCharacters>
+          ) : (
+            <Unread title={t('unread.campaignCharacters')} />
+          )}
           <div class="realm-npc-cell">
             <CampaignNpcs client:only="react" {...common}>
               <CampaignNpcs slot="fallback" {...common} />

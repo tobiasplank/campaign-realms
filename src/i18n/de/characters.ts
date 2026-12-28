@@ -255,6 +255,10 @@ export const texts: typeof english = {
       takeOut: "{item} herausnehmen",
       unpackHere: "Hier ablegen zum Auspacken",
     },
+    unread: {
+      title: "Der Bogen konnte gerade nicht geladen werden.",
+      text: "Das liegt wahrscheinlich an einer kurzen Störung. Am Bogen hat sich nichts geändert.",
+    },
     errors: {
       signInRequired: "Bitte melde dich an, um Charaktere zu verwalten.",
       loadFailed: "Die Charaktere konnten nicht geladen werden. Bitte versuche es noch einmal.",
@@ -467,8 +471,13 @@ export const texts: typeof english = {
       playedBy: "Gespielt von {name}",
       you: "Du",
       locked: "Deine Kampagnenschlüssel sind noch nicht verfügbar.",
-      status: { pending: "Wartet auf Freigabe", approved: "Freigegeben", changed: "Geändert seit Freigabe", selfApproved: "Selbst freigegeben", draft: "Entwurf" },
-      sheetLocked: "Du kannst diesen Charakterbogen nicht öffnen.",
+      status: { unread: "Freigabe nicht geladen", pending: "Wartet auf Freigabe", approved: "Freigegeben", changed: "Geändert seit Freigabe", selfApproved: "Selbst freigegeben", draft: "Entwurf" },
+      closed: {
+        own: { title: "Deinen Bogen öffnest du auf deiner eigenen Charakterseite.", text: "Dort spielst du auch: Trefferpunkte, Inventar und Notizen änderst du nur dort." },
+        unshared: { title: "{name} hat den Bogen nicht für Mitspieler freigegeben.", text: "{name} kann das ändern: den eigenen Charakter bearbeiten und unter „{step}“ den Schalter „{toggle}“ einschalten." },
+        key: { title: "Dir fehlt noch der Schlüssel für diesen Bogen.", text: "Du bekommst ihn von selbst, sobald ein Mitglied, das ihn hat, die Kampagne öffnet. Lade die Seite danach neu." },
+        damaged: { title: "Dieser Bogen lässt sich nicht entschlüsseln, er ist möglicherweise beschädigt.", text: "Gelöscht wurde nichts. Frag {name}, ob er sich auf der eigenen Charakterseite öffnen lässt. Wenn nicht, meldet es uns über „Fehler melden“." },
+      },
       rulesHeading: "Regelprüfung",
       rulesOk: "Keine Regelverstöße gefunden.",
       proposalSent: "Ein Vorschlag wartet auf die Antwort des Spielers.",

@@ -8,6 +8,7 @@
  * row stays the same, so inventory, parties, quests and the log keep
  * pointing at it.
  */
+import { wasRefused } from '../api/refused';
 import { arr, looseObject, narrowed, nullable, obj, str, type Parser } from '../api/wire';
 import { generateRawAesKey } from '../crypto/aes';
 import { CHARACTER_SECTIONS, sealSection, type CharacterSectionName } from '../crypto/characterSections';
@@ -16,7 +17,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { closedFights, withoutFights } from '../encounters/markers';
 import { emptyPlayState } from '../play/state';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../rules/srd521/parse';
-import { CharacterApiError, copyPortrait, deletePortrait, openOwnSection, recordRevision, request, wrapForCampaign, type SectionValues } from './client';
+import { CharacterApiError, copyPortraitOrRetry, deletePortrait, openOwnSection, recordRevision, request, wrapForCampaign, type SectionValues } from './client';
 import { toNpcBlockReason, type AbsentFight, type NpcBlocker } from './npcBlockers';
 import type { CharacterRecord } from './wire';
 
@@ -63,10 +64,10 @@ async function npcSections(record: CharacterRecord, identity: Identity): Promise
 const unsureCopies = new Map<string, { path: string; key: string }>();
 const copyKey = (characterId: string, portrait: string) => `${characterId}/${portrait}`;
 
-/** The portrait as a file of the campaign, so members see it once the NPC is revealed; a failed copy keeps the old file */
+/** The portrait as a file of the campaign, so members see it once the NPC is revealed; where no copy is possible the old file stays, which only its owner sees */
 async function withCampaignPortrait(characterId: string, card: CharacterCardSection, campaignId: string): Promise<{ card: CharacterCardSection; copied: { path: string; key: string } | null }> {
   if (!card.portrait) return { card, copied: null };
-  const copy = unsureCopies.get(copyKey(characterId, card.portrait.path)) ?? (await copyPortrait(card.portrait, campaignId));
+  const copy = unsureCopies.get(copyKey(characterId, card.portrait.path)) ?? (await copyPortraitOrRetry(card.portrait, campaignId));
   return copy ? { card: { ...card, portrait: { ...card.portrait, ...copy } }, copied: copy } : { card, copied: null };
 }
 
@@ -99,8 +100,8 @@ export async function convertToNpc(record: CharacterRecord, identity: Identity, 
     ({ publicId } = await request(`/api/characters/${record.id}/npc`, { method: 'POST', body: JSON.stringify(body) }, looseObject({ publicId: str })));
     for (const { section, envelope } of sealed) recordRevision(record.id, section, envelope.revision);
   } catch (err) {
-    // As `surelyNotStored` of campaign content: without an answer the NPC may exist
-    const refused = !sent || (err instanceof CharacterApiError && err.status >= 400 && err.status < 500);
+    const refused = !sent || wasRefused(err);
+    // Without a clear no the NPC may be stored and name the copy
     if (copied && !refused) unsureCopies.set(copyId, copied);
     // Refused after an unsure try: that one may have made the NPC, with this very file
     else if (copied && !unsureCopies.has(copyId)) await deletePortrait(copied.path);

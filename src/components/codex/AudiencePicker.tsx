@@ -5,6 +5,8 @@
  */
 import Checkbox from '../base/Checkbox';
 import { audienceKey, parseAudience } from '../../lib/wiki/audience';
+import { playersUnread } from '../../lib/campaign/playersUnread';
+import { formatMessage } from '../../lib/ui/format';
 import type { CodexLabels } from './shared';
 
 export interface AudienceOption {
@@ -33,6 +35,8 @@ export default function AudiencePicker({ value, onChange, options, t, hint }: Au
     const list = on ? [...current[field], id] : current[field].filter((other) => other !== id);
     onChange(audienceKey({ ...current, [field]: list }));
   };
+  /** Chosen, but not among the options: they stay chosen, so the choice says so */
+  const others = (field: 'parties' | 'characters') => current[field].filter((id) => !options[field].some((option) => option.id === id)).length;
   const group = (field: 'parties' | 'characters', title: string, empty: string) => (
     <fieldset className="space-y-2">
       <legend className="text-xs font-medium text-fg-secondary">{title}</legend>
@@ -45,12 +49,13 @@ export default function AudiencePicker({ value, onChange, options, t, hint }: Au
           ))}
         </div>
       )}
+      {others(field) > 0 && <p className="text-2xs text-fg-secondary">{formatMessage(t.more, { count: others(field) })}</p>}
     </fieldset>
   );
   return (
     <div className="space-y-3">
       {group('parties', t.parties, t.noParties)}
-      {group('characters', t.characters, t.noCharacters)}
+      {group('characters', t.characters, playersUnread() ?? t.noCharacters)}
       <p className="text-2xs text-fg-muted">{hint ?? (value === 'gm' ? t.dmOnlyHint : t.dmAlwaysHint)}</p>
     </div>
   );

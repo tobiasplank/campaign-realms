@@ -155,7 +155,6 @@ export const texts = {
     subtitle: "Played by {player}. Resolve the open points; the player confirms every change.",
     loading: "Opening the character...",
     loadFailed: "The takeover could not be loaded. Please try again.",
-    sheetLocked: "You can't open this character sheet.",
     proposalLocked: "The saved takeover was encrypted with an older DM key. Close it on the players page and start again.",
     noProblems: "The sheet fits this campaign. There is nothing to take over.",
     stepText: "Suggest an alternative, create new content or leave the decision to the player. A comment explains it.",

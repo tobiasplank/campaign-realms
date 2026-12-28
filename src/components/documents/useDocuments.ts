@@ -11,6 +11,7 @@ import '../../i18n/parts/documents';
 import { characterNames } from '../../lib/campaign/characterCards';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { loadParties } from '../../lib/campaign/parties';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import { fetchCampaignRecords } from '../../lib/characters/client';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
@@ -205,6 +206,8 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
     documents,
     recipients,
     ownCharacterIds,
+    /** Why nothing changes hands: without the list of characters nobody could tell whom a paper goes to. Null as soon as the list is there. */
+    playersMissing: records.length === 0 ? playersUnread() : null,
     personName,
     failed,
     busy,

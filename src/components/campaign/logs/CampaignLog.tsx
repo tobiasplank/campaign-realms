@@ -44,6 +44,7 @@ import { npcNames } from '../../../lib/npcs/client';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { playersUnread } from '../../../lib/campaign/playersUnread';
 import { formatMessage } from '../../../lib/ui/format';
 import { loadWikiTitles } from '../../../lib/wiki/titles';
 import { codexPath } from '../../../lib/wiki/paths';
@@ -223,6 +224,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
               onChange={(value) => setFilter((current) => ({ ...current, player: value || null }))}
             />
           )}
+          {props.isDm && players.length === 0 && playersUnread() && <p className="self-center text-2xs text-fg-muted">{playersUnread()}</p>}
           <SelectField
             label={t.sortLabel}
             value={filter.sort}

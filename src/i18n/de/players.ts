@@ -157,7 +157,6 @@ export const texts: typeof english = {
     subtitle: "Gespielt von {player}. Löse die offenen Punkte; der Spieler bestätigt jede Änderung.",
     loading: "Charakter wird geöffnet ...",
     loadFailed: "Die Übernahme konnte nicht geladen werden. Bitte versuche es erneut.",
-    sheetLocked: "Du kannst diesen Charakterbogen nicht öffnen.",
     proposalLocked: "Die gespeicherte Übernahme wurde mit einem älteren DM-Schlüssel verschlüsselt. Schließe sie in der Spielerverwaltung und beginne neu.",
     noProblems: "Der Bogen passt zu dieser Kampagne. Es gibt nichts zu übernehmen.",
     stepText: "Schlage eine Alternative vor, lege einen neuen Inhalt an oder überlasse die Entscheidung dem Spieler. Ein Kommentar erklärt sie.",

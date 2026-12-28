@@ -18,6 +18,7 @@ import ConfirmBar, { type Confirmation } from '../../base/ConfirmBar';
 import CharacterAvatar from '../../character/CharacterAvatar';
 import { useWikiImage } from '../../codex/useWikiImage';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';
@@ -25,6 +26,7 @@ import '../../../i18n/parts/players';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CardSummary } from '../../../lib/campaign/characterCards';
+import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
 import { acceptPartyRequest, joinParty, type OpenParty, type PartyMembership } from '../../../lib/campaign/parties';
 import {
   changeRoster,
@@ -142,6 +144,11 @@ export default function PartyRoster(props: PartyRosterProps) {
       parties.reload();
       reload();
     } catch (err) {
+      if (err instanceof AlreadyDecidedError) {
+        showToast(dictionary.ui.alreadyDecided, 'info');
+        parties.reload();
+        return;
+      }
       console.error('[roster] Action failed:', err);
       showToast(t.failed, 'danger');
     } finally {

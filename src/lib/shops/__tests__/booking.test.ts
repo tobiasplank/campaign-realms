@@ -528,7 +528,7 @@ describe('a paper in a shop', () => {
     for (const change of [{ open: false }, { trusted: false }]) {
       world.paper = { ...world.paper, open: true, trusted: true, ...change };
       expect(await run()).toEqual({ booked: 0, declined: 0 });
-      expect(await decideShopOrder('campaign', keys, identity, ORDER, true)).toBeNull();
+      expect(await decideShopOrder('campaign', keys, identity, ORDER, true)).toBe('waiting');
       expect(await loadDecisionRequests('campaign', keys, identity)).toMatchObject([{ unchecked: 'papers', priced: { papers: [{ id: PAPER }] } }]);
     }
     expect(await decideShopOrder('campaign', keys, identity, ORDER, false)).toBe('declined');

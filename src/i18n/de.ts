@@ -32,6 +32,7 @@ import { texts as codex } from './de/codex';
 import { texts as world } from './de/world';
 import { texts as maps } from './de/maps';
 import { texts as mapDrawing } from './de/mapDrawing';
+import { texts as unnamed } from './de/unnamed';
 import { texts as mapFog } from './de/mapFog';
 import { texts as mapFigures } from './de/mapFigures';
 import { texts as quests } from './de/quests';
@@ -78,6 +79,7 @@ export const de: TranslationDictionary = {
   ...mapDrawing,
   ...mapFog,
   ...mapFigures,
+  ...unnamed,
   ...quests,
   ...documents,
   ...presentation,

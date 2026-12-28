@@ -1,6 +1,7 @@
 /**
  * Types shared by the character wizard steps (draft, step props, labels).
  */
+import type { ReplacedPictures } from '../../../lib/characters/replacedPictures';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
@@ -37,4 +38,6 @@ export interface StepProps {
   labels: RulesLabels;
   t: TranslationDictionary['characterWizard'];
   dictionary: TranslationDictionary;
+  /** Portraits the draft gave up wait here for the save; wizards that store no portrait leave it out */
+  pictures?: ReplacedPictures;
 }

@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "dashboard": "patch",
+    "shops": "patch",
+    "inventory": "patch",
+    "players": "patch"
+  },
+  "summary": "Say when a request was already decided or a level can't be read, and never let a late decline take a character out of its party"
+}

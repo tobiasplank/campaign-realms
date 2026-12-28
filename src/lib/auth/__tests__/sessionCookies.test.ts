@@ -6,13 +6,19 @@ import { isUnclear } from '../sessionEnd';
 import { createSupabaseServerClient, keepSessionCookies } from '../../supabase';
 
 const NAME = 'sb-realm-auth-token';
-let answer: { status: number; body: object };
+let answer: { status: number; body: object | string; type?: string };
 let written: Record<string, string>;
+let asked: string[];
 
 beforeEach(() => {
   vi.stubEnv('PUBLIC_SUPABASE_URL', 'https://realm.example');
   vi.stubEnv('PUBLIC_SUPABASE_ANON_KEY', 'anon');
-  vi.stubGlobal('fetch', async () => new Response(JSON.stringify(answer.body), { status: answer.status, headers: { 'Content-Type': 'application/json' } }));
+  asked = [];
+  vi.stubGlobal('fetch', async (url: string) => {
+    asked.push(url.split('/').at(-1) ?? '');
+    if (answer.status === 0) throw new TypeError('unreachable');
+    return new Response(typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body), { status: answer.status, headers: { 'Content-Type': answer.type ?? 'application/json' } });
+  });
   written = {};
 });
 afterEach(() => {
@@ -51,9 +57,9 @@ it.each([429, 409])('leaves them to the page when the service answers %i', async
   expect(written).toEqual(context.sent);
 });
 
-it('gives up renewing after a few seconds, not after half a minute', async () => {
+it.each([503, 0])('gives up renewing after a few seconds, not after half a minute (%i)', async (status) => {
   vi.useFakeTimers();
-  answer = { status: 503, body: {} };
+  answer = { status, body: {} };
   const start = Date.now();
   const asked = createSupabaseServerClient(browser()).auth.getUser().then(({ error }) => ({ error, after: Date.now() - start }));
   await vi.advanceTimersByTimeAsync(40_000);
@@ -81,4 +87,35 @@ it.each([429, 400, 200])('takes them off at the sign-out, also when renewing ans
   await supabase.auth.getUser();
   expect((await logout({ ...context, locals: { supabase } } as unknown as APIContext)).status).toBe(200);
   expect(written).toEqual(gone);
+});
+
+it('writes a new session over them', async () => {
+  answer = { status: 429, body: { error_code: 'over_request_rate_limit', msg: 'later' } };
+  const client = createSupabaseServerClient(browser());
+  await client.auth.getUser();
+  answer = { status: 200, body: { access_token: 'x.y.z', refresh_token: 'new', token_type: 'bearer', expires_in: 3600, user: { id: 'mira' } } };
+  await client.auth.signInWithPassword({ email: 'mira@example.test', password: 'the password' });
+  expect(written[NAME]).toMatch(/^base64-/);
+  expect(written).toMatchObject(gone);
+});
+
+it('asks once per request who is signed in, and again after the sign-in changed', async () => {
+  const user = { id: 'mira', user_metadata: {} };
+  answer = { status: 200, body: { access_token: 'x.y.z', refresh_token: 'new', token_type: 'bearer', expires_in: 3600, user, ...user } };
+  const { auth } = createSupabaseServerClient(browser());
+  const questions = () => asked.filter((path) => path === 'user').length;
+  await auth.getUser();
+  expect((await auth.getUser()).data.user?.id).toBe('mira');
+  expect(questions()).toBe(1);
+  await auth.signInWithPassword({ email: 'mira@example.test', password: 'the password' });
+  await auth.getUser();
+  expect(questions()).toBe(2);
+});
+
+it('keeps them after an answer that is not from the service', async () => {
+  answer = { status: 404, body: '<h1>Not found</h1>', type: 'text/html' };
+  const context = browser();
+  expect(isUnclear((await createSupabaseServerClient(context).auth.getUser()).error)).toBe(true);
+  keepSessionCookies(context);
+  expect(written).toEqual(context.sent);
 });

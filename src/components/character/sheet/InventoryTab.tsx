@@ -272,9 +272,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           const trade = ledger.trades.find((entry) => entry.distributionId === distributionId);
           if (decision === 'applied' && trade && !trade.outgoing && tooHeavy(lineWeight(trade.gets) - lineWeight(trade.gives))) {
             refuseHeavy();
-            return;
+            return false;
           }
-          await ledger.decideTrade(distributionId, decision);
+          return ledger.decideTrade(distributionId, decision);
         },
         confirmTrade: async (tradeId, confirmed) => {
           const negotiation = ledger.negotiations.find((entry) => entry.trade.id === tradeId);

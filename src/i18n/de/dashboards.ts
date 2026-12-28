@@ -37,6 +37,7 @@ export const texts: typeof english = {
     noDescription: "Noch keine Kampagnenbeschreibung vorhanden.",
     languagesLabel: "Sprachen",
     unassignedCharacter: "Nicht zugewiesen",
+    unreadCampaign: "Kampagne gerade nicht geladen",
   },
   campaignDashboard: {
     banner: {
@@ -114,6 +115,7 @@ export const texts: typeof english = {
     details: "Details",
     accepted: "Angenommen.",
     declined: "Abgelehnt.",
+    levelUnknown: "Die Stufe dieses Charakters lässt sich nicht lesen, deshalb kann nichts gebucht werden.",
     answerFailed: "Die Antwort konnte nicht gespeichert werden. Bitte versuche es erneut.",
     unknownParty: "eine Abenteurergruppe",
     loadFailed: "Das Dashboard konnte nicht geladen werden.",
