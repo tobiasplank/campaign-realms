@@ -33,7 +33,7 @@ interface Props {
 }
 
 /** How many points are open and the way to settle them, or to what is allowed on the sheet */
-export function PointsAction({ character, campaignPublicId, dictionary, open, onToggle }: Props & { open: boolean; onToggle: () => void }) {
+export function PointsAction({ character, campaignPublicId, dictionary, open, onToggle, quiet = false }: Props & { open: boolean; onToggle: () => void; quiet?: boolean }) {
   const t = dictionary.players;
   const count = character.problems?.list.length ?? 0;
   const href = characterReviewPath(campaignPublicId, character.publicId);
@@ -49,7 +49,7 @@ export function PointsAction({ character, campaignPublicId, dictionary, open, on
       <button type="button" className="realm-details-link" aria-expanded={open} onClick={onToggle}>
         {formatMessage(t.problemCount, { count })}
       </button>
-      <a className="realm-btn realm-btn--primary realm-btn--sm" href={href}>
+      <a className={`realm-btn realm-btn--${quiet ? 'secondary' : 'primary'} realm-btn--sm`} href={href}>
         <Icon name="list-checks" />
         {t.settle}
       </a>
@@ -87,17 +87,19 @@ export function ApprovalState({ character, dictionary }: Omit<Props, 'campaignPu
   return character.status === 'pending' || character.status === 'changed' ? <Tag variant="warning">{text}</Tag> : <span className="text-xs text-fg-muted">{text}</span>;
 }
 
-/** Everything a DM role has to do about a character, below its row in a party */
-export default function CharacterPoints(props: Props) {
+/** Everything a DM role has to do about a character, below its row in a party and in line with its name */
+export default function CharacterPoints({ asksToJoin, ...props }: Props & { asksToJoin: boolean }) {
   const { character } = props;
   const [open, setOpen] = useState(false);
   const count = character.problems?.list.length ?? 0;
-  if (!hasApprovalState(character) && count === 0 && !character.problems?.allowed) return null;
+  // A character that asks to join already says that it waits for the DM
+  const showsState = hasApprovalState(character) && !(asksToJoin && character.status === 'pending' && character.problems !== null);
+  if (!showsState && count === 0 && !character.problems?.allowed) return null;
   return (
-    <div className="space-y-2 pb-2">
+    <div className={`-mt-2 space-y-2 pb-2.5 ${showsState ? 'pl-15' : 'pl-14'}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <ApprovalState {...props} />
-        <PointsAction {...props} open={open} onToggle={() => setOpen(!open)} />
+        {showsState && <ApprovalState {...props} />}
+        <PointsAction {...props} open={open} onToggle={() => setOpen(!open)} quiet />
       </div>
       {open && <PointList {...props} />}
     </div>

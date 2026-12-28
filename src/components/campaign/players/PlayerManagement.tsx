@@ -241,9 +241,9 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   const [tab, setTab] = useTab(tabs.map((item) => item.id));
 
   const byId = new Map(overview.map((character) => [character.id, character]));
-  const pointsOf = (id: string) => {
+  const pointsOf = (id: string, asksToJoin: boolean) => {
     const character = byId.get(id);
-    return character && rowById.has(id) ? <CharacterPoints character={character} campaignPublicId={props.campaignPublicId} dictionary={dictionary} /> : null;
+    return character && rowById.has(id) ? <CharacterPoints asksToJoin={asksToJoin} character={character} campaignPublicId={props.campaignPublicId} dictionary={dictionary} /> : null;
   };
 
   /** Parties of one cast; parties created here get that cast */

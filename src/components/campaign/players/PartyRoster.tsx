@@ -87,7 +87,7 @@ interface PartyRosterProps {
   /** Which parties to show; new parties get this cast */
   cast: PartyCast;
   /** DM roles: what waits for them about a player character, below its row */
-  pointsOf: ((characterId: string) => ReactNode) | null;
+  pointsOf: ((characterId: string, asksToJoin: boolean) => ReactNode) | null;
   /** Reloads the characters after a handover or a reserve change */
   onChanged: () => void;
   dictionary: TranslationDictionary;
@@ -212,7 +212,7 @@ export default function PartyRoster(props: PartyRosterProps) {
             <ActionMenu label={formatMessage(t.characterActions, { character: name })} items={items} busy={busy === key} />
           </div>
         </div>
-        {!isNpc && props.pointsOf?.(characterId)}
+        {!isNpc && props.pointsOf?.(characterId, membership.status === 'requested')}
         {menu.panel(key, target, party.id)}
       </li>
     );

@@ -1404,7 +1404,7 @@ export const texts = {
   proposals: {
     heading: "Proposal from your DM",
     text: "Your DM took a look at this character for the campaign. Accept or decline every point; accepted points change your sheet when you send your answers.",
-    textOne: "Your DM took a look at this character for the campaign and proposes a change. Your sheet only changes when you accept it and send your answer.",
+    textOne: "Your DM took a look at this character for the campaign and proposes a change. Your sheet only changes when you accept it.",
     noChange: "Your DM asks you to change this yourself",
     editSheet: "Edit sheet",
     willDo: "I will",
@@ -1435,7 +1435,6 @@ export const texts = {
     decline: "Decline",
     comment: "Comment (optional)",
     submit: "Send answers",
-    submitOne: "Send answer",
     answered: "Your DM has your answer.",
     applyFailed: "Your answer could not be sent. Please try again.",
     trainingTitle: "Proficiencies from the DM",

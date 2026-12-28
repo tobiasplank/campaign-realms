@@ -1406,7 +1406,7 @@ export const texts: typeof english = {
   proposals: {
     heading: "Vorschlag deines DMs",
     text: "Dein DM hat sich diesen Charakter für die Kampagne angesehen. Nimm jeden Punkt an oder lehne ihn ab; angenommene Punkte ändern deinen Bogen, sobald du deine Antworten sendest.",
-    textOne: "Dein DM hat sich diesen Charakter für die Kampagne angesehen und schlägt dir eine Änderung vor. Dein Bogen ändert sich erst, wenn du sie annimmst und deine Antwort sendest.",
+    textOne: "Dein DM hat sich diesen Charakter für die Kampagne angesehen und schlägt dir eine Änderung vor. Dein Bogen ändert sich erst, wenn du sie annimmst.",
     noChange: "Dein DM bittet dich, das selbst zu ändern",
     editSheet: "Bogen bearbeiten",
     willDo: "Mache ich",
@@ -1437,7 +1437,6 @@ export const texts: typeof english = {
     decline: "Ablehnen",
     comment: "Kommentar (optional)",
     submit: "Antworten senden",
-    submitOne: "Antwort senden",
     answered: "Dein DM hat deine Antwort.",
     applyFailed: "Deine Antwort konnte nicht gesendet werden. Bitte versuche es erneut.",
     trainingTitle: "Übung durch den DM",

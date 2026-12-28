@@ -104,6 +104,10 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   /** The build before and after this page wrote its answers: sending again after a failure starts from the former one */
   const written = useRef<{ before: CharacterBuild; after: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Which of the two buttons of a single proposal was pressed */
+  const [sending, setSending] = useState<boolean | null>(null);
+  /** The proposal is on the sheet, but the DM doesn't have the answer yet */
+  const [unanswered, setUnanswered] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const creatureName = useCreatureNames(Boolean(opened?.proposal.items.some((item) => item.change.kind === 'companion')), lang);
 
@@ -204,15 +208,23 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     return sheetDifferences(deriveCharacterSheet(step.before, content), deriveCharacterSheet(step.after, content), labels, dictionary);
   };
 
-  const submit = async () => {
+  // One proposal needs no list of answers: its two buttons decide and send at once
+  const direct = points.length === 1 && !onlyAsked;
+
+  const submit = async (decision?: boolean) => {
     if (!sheet) return;
+    const isAccepted = (item: ProposalItem): boolean => decision ?? decisionOf(item) === true;
+    setSending(decision ?? null);
     setBusy(true);
     setError(null);
     try {
-      const accepted = new Set(points.flatMap((item) => (decisionOf(item) ? [item.id] : [])));
+      const accepted = new Set(points.flatMap((item) => (isAccepted(item) ? [item.id] : [])));
       const storyTexts = acceptedStory(opened.proposal, accepted);
       const facts = acceptedProfile(opened.proposal, accepted);
-      if (Object.keys(storyTexts).length + Object.keys(facts).length > 0) await saveStoryTexts(characterId, storyTexts, facts, identity);
+      if (Object.keys(storyTexts).length + Object.keys(facts).length > 0) {
+        await saveStoryTexts(characterId, storyTexts, facts, identity);
+        setUnanswered(true);
+      }
       const changes = opened.proposal.items.flatMap((item) => (accepted.has(item.id) ? [item.change] : []));
       if (solution || changes.some((change) => changesBuild(change) || change.kind === 'companion')) {
         // The latest stored revision, in case the player edited meanwhile
@@ -238,6 +250,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
         };
         const { logId } = await saveSectionWithLog(characterId, 'sheet', value, current.handle, identity);
         written.current = { before: start, after: JSON.stringify(build) };
+        setUnanswered(true);
         // The card shows class, species and level in lists
         const card = await loadOwnSection(characterId, 'card', identity);
         // The DM proposed the changes: the log shows what the player took over
@@ -269,9 +282,10 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       await answerProposal(
         ctx,
         opened,
-        { version: PROPOSAL_VERSION, answers: opened.proposal.items.map((item) => ({ id: item.id, accepted: decisionOf(item) === true, comment: answers[item.id]?.comment ?? '' })) },
+        { version: PROPOSAL_VERSION, answers: opened.proposal.items.map((item) => ({ id: item.id, accepted: isAccepted(item), comment: answers[item.id]?.comment ?? '' })) },
         identity,
       );
+      setUnanswered(false);
       showToast(t.answered);
       onApplied();
       await load();
@@ -349,15 +363,17 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
                 </div>
               )}
               <div className="flex flex-wrap items-end gap-3">
-                <SegmentedControl<'accept' | 'decline' | null>
-                  label={t.decision}
-                  value={answer.accepted === null ? null : answer.accepted ? 'accept' : 'decline'}
-                  onChange={(value) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: value === 'accept' } }))}
-                  options={[
-                    { value: 'accept', label: change.kind === 'note' ? t.willDo : t.accept },
-                    { value: 'decline', label: change.kind === 'note' ? t.wontDo : t.decline },
-                  ]}
-                />
+                {!direct && (
+                  <SegmentedControl<'accept' | 'decline' | null>
+                    label={t.decision}
+                    value={answer.accepted === null ? null : answer.accepted ? 'accept' : 'decline'}
+                    onChange={(value) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: value === 'accept' } }))}
+                    options={[
+                      { value: 'accept', label: change.kind === 'note' ? t.willDo : t.accept },
+                      { value: 'decline', label: change.kind === 'note' ? t.wontDo : t.decline },
+                    ]}
+                  />
+                )}
                 <div className="flex-1 min-w-48">
                   <TextField
                     label={t.comment}
@@ -371,21 +387,33 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           );
         })}
       </ol>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {onlyAsked && solution && needsApproval && <span className="text-xs text-fg-muted">{dictionary.characters.fixes.approvalNote}</span>}
-        {points.some((item) => asksFor(item) === null) && points.length > 1 && (
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => setAnswers((current) => Object.fromEntries(points.map((item) => [item.id, { accepted: asksFor(item) === null ? true : (current[item.id]?.accepted ?? null), comment: current[item.id]?.comment ?? '' }])))}
-          >
-            {t.acceptAll}
+      {direct ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" icon="check" busy={busy && sending === true} disabled={busy || !sheet} onClick={() => void submit(true)}>
+            {points[0].change.kind === 'note' ? t.willDo : t.accept}
           </Button>
-        )}
-        <Button variant="primary" icon="check" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
-          {points.length === 1 && solution ? increaseAction(question, labels, dictionary, lang) : points.length === 1 ? t.submitOne : t.submit}
-        </Button>
-      </div>
+          {/* Once the change is on the sheet, only the answer is left to send */}
+          <Button variant="secondary" icon="close" busy={busy && sending === false} disabled={busy || !sheet || unanswered} onClick={() => void submit(false)}>
+            {points[0].change.kind === 'note' ? t.wontDo : t.decline}
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {onlyAsked && solution && needsApproval && <span className="text-xs text-fg-muted">{dictionary.characters.fixes.approvalNote}</span>}
+          {points.some((item) => asksFor(item) === null) && points.length > 1 && (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setAnswers((current) => Object.fromEntries(points.map((item) => [item.id, { accepted: asksFor(item) === null ? true : (current[item.id]?.accepted ?? null), comment: current[item.id]?.comment ?? '' }])))}
+            >
+              {t.acceptAll}
+            </Button>
+          )}
+          <Button variant="primary" icon="check" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
+            {points.length === 1 && solution ? increaseAction(question, labels, dictionary, lang) : t.submit}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
