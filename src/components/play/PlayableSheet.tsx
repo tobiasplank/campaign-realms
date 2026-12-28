@@ -26,6 +26,7 @@ import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { wornFromState } from '../../lib/play/equipment';
 import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
+import RestQuestion from './RestQuestion';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
 import { dailyNeeds } from '../../lib/items/load';
@@ -66,8 +67,8 @@ export interface PlaySessionValue {
   play: PlayStateStore;
   /** The sheet at the table: the approved build with the choices changed after Long Rests */
   sheet: CharacterSheet;
-  /** The build has choices the rules let change after a short or long rest */
-  restSwaps: Record<RestKind, boolean>;
+  /** What the rules let the build change after a short or long rest: only prepared spells, or also (or only) other choices; null for nothing */
+  restSwaps: Record<RestKind, 'spells' | 'choices' | null>;
   limits: PlayLimits;
   roller: Roller;
   conditions: RollConditions;
@@ -253,7 +254,11 @@ export function PlaySession({
   }, [build, state.restChoices, state.attuned, content, sheet, worn]);
   const restSwaps = useMemo(() => {
     const resolved = build ? resolveBuild(build, content) : null;
-    return { short: resolved ? restSwapSlots(resolved, content, 'short').length > 0 : false, long: resolved ? restSwapSlots(resolved, content, 'long').length > 0 : false };
+    const of = (rest: RestKind): PlaySessionValue['restSwaps'][RestKind] => {
+      const swaps = resolved ? restSwapSlots(resolved, content, rest) : [];
+      return swaps.length === 0 ? null : swaps.every(({ slot }) => slot.kind === 'spell' || slot.kind === 'cantrip') ? 'spells' : 'choices';
+    };
+    return { short: of('short'), long: of('long') };
   }, [build, content]);
   return (
     <SheetFightContext.Provider value={fight}>
@@ -328,7 +333,14 @@ export function PlayableSheet({
   const sheet = session.sheet;
   const [restOpen, setRestOpen] = useState<RestKind | null>(null);
   const [restCount, setRestCount] = useState(0);
+  // A rest only asks, in one quiet line; the choices open when the player wants to change something
+  const [restAsk, setRestAsk] = useState<RestKind | null>(null);
+  const askRest = (rest: RestKind) => {
+    setRestOpen(null);
+    setRestAsk(rest);
+  };
   const openRest = (rest: RestKind) => {
+    setRestAsk(null);
     setRestOpen(rest);
     setRestCount((count) => count + 1);
   };
@@ -372,8 +384,8 @@ export function PlayableSheet({
             labels={labels}
             variant={variant}
             className={className}
-            onLongRest={restSwaps.long ? () => openRest('long') : undefined}
-            onShortRest={restSwaps.short ? () => openRest('short') : undefined}
+            onLongRest={restSwaps.long ? () => askRest('long') : undefined}
+            onShortRest={restSwaps.short ? () => askRest('short') : undefined}
             correctsDeath={session.correctsDeath}
             dayNeeds={{ ...dailyNeeds(sheet.size), conSave: sheet.abilities.con.save }}
             stats={(potion, rests) => <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speed} potion={potion} after={rests} />}
@@ -403,6 +415,9 @@ export function PlayableSheet({
       {afterHead}
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
+      {restAsk && build && restSwaps[restAsk] && (
+        <RestQuestion question={(roller.asks ? t.restChoices.ask.others : t.restChoices.ask)[restSwaps[restAsk]]} onChange={() => openRest(restAsk)} onKeep={() => setRestAsk(null)} dictionary={dictionary} />
+      )}
       {restOpen && build && (
         // A new rest starts a new panel: its limits count from the picks at that rest
         <RestChoicesPanel key={`${restOpen}-${restCount}`} rest={restOpen} build={build} state={play.state} onChange={play.update} onClose={() => setRestOpen(null)} content={content} labels={labels} dictionary={dictionary} />

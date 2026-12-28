@@ -1,4 +1,4 @@
 {
-  "parts": { "character-sheet": "patch" },
-  "summary": "Keep the spells chosen after a rest when a place stays free, cast rituals without a spell slot, and show the picture of a spell wherever its details open"
+  "parts": { "character-sheet": "patch", "rules-engine": "patch" },
+  "summary": "Keep the spells chosen after a rest when a place stays free, and cast rituals without a spell slot"
 }

@@ -4,6 +4,7 @@
  * and every list of spells to choose from open the same.
  */
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characters';
 import type { ContentEntry } from '../../lib/rules/srd521/types';
 import { entryImage } from '../../lib/srd/entryImage';
 import { formatMessage } from '../../lib/ui/format';

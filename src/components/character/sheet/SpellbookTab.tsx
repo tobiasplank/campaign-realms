@@ -599,7 +599,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
           detailEntry && detailChoices && detailEntry.level > 0 ? (
             detailChoices.length > 0 ? (
               <div className="space-y-2">
-                <p className="text-2xs font-semibold text-fg-muted">{p.castHeading}</p>
+                <p className="text-2xs font-semibold text-fg-muted">{detailEntry.ritual ? t.card.cast : p.castHeading}</p>
                 <div className="flex flex-wrap gap-2">
                   {detailChoices.map(({ option, usable }, index) => (
                     <Button

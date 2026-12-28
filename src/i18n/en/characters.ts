@@ -897,6 +897,7 @@ export const texts = {
         done: "Done",
         reset: "Back to the approved build",
         resetDone: "Choices of the approved build restored.",
+        ask: { spells: "Do you want to change your prepared spells?", choices: "Do you want to change some of your choices, such as prepared spells or weapons?", others: { spells: "Do you want to change the prepared spells?", choices: "Do you want to change some of the character's choices, such as prepared spells or weapons?" }, change: "Change", keep: "Keep them" },
         kept: "Saved. Free places keep earlier choices.",
         changesAny: "Any number of changes",
         changesLimited: "{used} of {limit} changes",
