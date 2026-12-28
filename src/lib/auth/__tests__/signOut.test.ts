@@ -8,9 +8,9 @@ import { ACCOUNT_HEADER } from '../accountGuard';
 const ANNA = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const BEN = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
 
-async function signOut(init: RequestInit, error: unknown = null) {
+async function signOut(init: RequestInit, error: unknown = null, who: object = { user: { id: ANNA } }) {
   const auth = vi.fn(async (_options: unknown) => ({ error }));
-  const context = { locals: { user: { id: ANNA }, supabase: { auth: { signOut: auth } } }, request: new Request('https://realm.example/api/auth/logout', { method: 'POST', ...init }), redirect: (path: string, status: number) => new Response(null, { status, headers: { Location: path } }) };
+  const context = { locals: { ...who, supabase: { auth: { signOut: auth } } }, request: new Request('https://realm.example/api/auth/logout', { method: 'POST', ...init }), redirect: (path: string, status: number) => new Response(null, { status, headers: { Location: path } }) };
   const response = await POST(context as unknown as APIContext);
   return { response, scopes: auth.mock.calls.map(([options]) => options) };
 }
@@ -44,6 +44,13 @@ describe('signing out', () => {
   it('says so when the sessions were not ended', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect((await signOut(asJson({ scope: 'everywhere' }), { status: 503 })).response.status).toBe(503);
+  });
+
+  it('ends nothing but this session while nobody can say who is signed in', async () => {
+    const unclear = { user: null, signInUnclear: true };
+    const { response, scopes } = await signOut(asJson({ scope: 'everywhere' }), null, unclear);
+    expect([response.status, scopes]).toEqual([503, []]);
+    expect((await signOut(asJson({}), null, unclear)).scopes).toEqual([{ scope: 'local' }]);
   });
 
   it('never ends the sessions of another account than the page shows', async () => {

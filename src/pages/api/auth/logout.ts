@@ -17,6 +17,8 @@ export const POST: APIRoute = async (context) => {
     // Forms of open pages send no body; signing out of this browser never fails over one
     const fields = await readTextFields(request, ['scope']);
     const everywhere = fields?.scope === 'everywhere';
+    // Without knowing who is signed in, nobody can say whose sessions would end
+    if (everywhere && locals.signInUnclear) return new Response(JSON.stringify({ error: 'serverError' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
     // A tab still showing another account must not end the sessions of the one signed in now
     if (everywhere && locals.user && request.headers.get(ACCOUNT_HEADER) !== locals.user.id) {
       return new Response(JSON.stringify({ error: 'accountChanged' }), { status: 403, headers: { 'Content-Type': 'application/json' } });

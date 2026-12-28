@@ -153,6 +153,7 @@ const guard = defineMiddleware(async (context, next) => {
   context.locals.user = user;
   context.locals.assurance = assurance;
   context.locals.sessionEnded = ended;
+  context.locals.signInUnclear = unanswered;
 
   // The account's language choice beats the browser's (plan 20261215_plan_system_preferences.md)
   context.locals.locale = resolveLocale(context, user?.preferences.language);
