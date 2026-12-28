@@ -84,8 +84,8 @@ describe('packs on the server', () => {
 
   it('names no entry in an address', async () => {
     const addresses = await picturePackAddresses(serverWith([row('item', 'longsword'), row('monster', 'wolf'), row('class', 'wizard')]));
-    // The item, and the monster as a square and for the cards of fights
-    expect(addresses).toHaveLength(3);
+    // The item, and the monster as a square and in both sizes for the cards of fights
+    expect(addresses).toHaveLength(4);
     expect(addresses.join()).not.toMatch(/longsword|wolf|wizard/);
   });
 

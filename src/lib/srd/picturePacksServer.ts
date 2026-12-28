@@ -23,7 +23,11 @@ type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 type ServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
 
 /** Edge of the part a view shows, in pixels, as the default pictures have it */
-const EDGE: Record<EntryPackKind, number> = { item: 160, spell: 192, monster: 192, option: 160, wide: 320 };
+const EDGE: Record<Exclude<EntryPackKind, 'wide-large'>, number> = { item: 160, spell: 192, monster: 192, option: 160, wide: 320 };
+/** The same for `wide-large`; apart, because every version holds the edges above */
+const EDGE_LARGE = 540;
+/** Monsters as landscapes, for phones and for desktops */
+const WIDE_PACKS = ['wide', 'wide-large'] as const;
 /** Largest shorter edge of a picture of which views show only a part */
 const EDGE_MAX = 640;
 const QUALITY = 75;
@@ -79,14 +83,14 @@ async function packSources(supabase: ServerClient): Promise<PackSources> {
     const parsed = parseSrdImage(image);
     if (!parsed || !isPictureKind(kind)) continue;
     given.add(`${kind}/${slug}`);
-    for (const pack of [packKindOf(kind), kind === 'monster' ? 'wide' : null] as const) if (pack) add(pack, slug, adminSource(pack, parsed));
+    for (const pack of [packKindOf(kind), ...(kind === 'monster' ? WIDE_PACKS : [])]) add(pack, slug, adminSource(pack, parsed));
   }
   for (const kind of PICTURE_KINDS) {
     for (const { slug, version, wide } of defaultPicturesOf(kind)) {
       const path = defaultPicturePath(kind, slug);
       if (!given.has(`${kind}/${slug}`)) add(packKindOf(kind), slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'square') });
       // Also beside an admin's picture: stored fights may still name the default one
-      if (wide) add('wide', slug, { path, version: [path, version], read: () => readDefaultPicture(kind, slug, 'wide') });
+      if (wide) for (const pack of WIDE_PACKS) add(pack, slug, { path, version: pack === 'wide' ? [path, version] : [path, version, EDGE_LARGE], read: () => readDefaultPicture(kind, slug, pack) });
     }
   }
   for (const kind of ART_PACKS) {
@@ -119,7 +123,7 @@ export async function picturePackAddresses(supabase: ServerClient): Promise<stri
 export function smallPicture(bytes: Uint8Array, kind: EntryPackKind, { width, height, crops }: SrdImage): Promise<Buffer> {
   const { avatar } = crops ?? {};
   const shown = Math.min(width * (avatar?.width ?? 1), height * (avatar?.height ?? 1));
-  const scale = Math.min(1, EDGE[kind] / shown, EDGE_MAX / Math.min(width, height));
+  const scale = Math.min(1, (kind === 'wide-large' ? EDGE_LARGE : EDGE[kind]) / shown, EDGE_MAX / Math.min(width, height));
   return sharp(bytes).rotate().resize({ width: Math.round(width * scale) }).webp({ quality: QUALITY }).toBuffer();
 }
 

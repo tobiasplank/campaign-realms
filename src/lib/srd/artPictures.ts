@@ -13,18 +13,20 @@ import { fileURLToPath } from 'node:url';
 import type { PackKind } from './pictureKinds';
 import { ART_CATALOG, artFor, isArtId, type ArtId } from '../art';
 
-export const ART_PACKS = ['art', 'end', 'death', 'place'] as const satisfies readonly PackKind[];
+export const ART_PACKS = ['art', 'end', 'death', 'place', 'end-large'] as const satisfies readonly PackKind[];
 type ArtPack = (typeof ART_PACKS)[number];
 
+const ENDINGS = /^event-(victory|defeat|escape|caught|ended)$/;
 /** Paintings whose choice depends on encrypted content */
 const TELLING: Record<ArtPack, RegExp> = {
   art: /^(species|class|monster)-/,
-  end: /^event-(victory|defeat|escape|caught|ended)$/,
+  end: ENDINGS,
+  'end-large': ENDINGS,
   death: /^event-death$/,
   place: /^banner-/,
 };
 /** Widest file used: all of them load, though a fight shows one ending and most sheets no death; surroundings fill the width of the track */
-const WIDTH_MAX: Record<ArtPack, number> = { art: Infinity, end: 960, death: 960, place: 1200 };
+const WIDTH_MAX: Record<ArtPack, number> = { art: Infinity, end: 960, death: 960, place: 1200, 'end-large': 1600 };
 
 const widthOf = (kind: ArtPack, id: ArtId): number | undefined => artFor(id)?.widths.filter((width) => width <= WIDTH_MAX[kind]).at(-1);
 
