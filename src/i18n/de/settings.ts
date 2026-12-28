@@ -12,6 +12,14 @@ export const texts: typeof english = {
       body: "Der Assistent läuft auf deinem Gerät und meldet sich dort mit deinem Konto an; die Schlüssel hält er nur im Speicher, deshalb gibt es hier keine Verbindung zu verwalten. DMs schalten ihn je Kampagne ein, und jedes Mitglied stimmt in jeder Kampagne zu.",
       link: "Assistenten einrichten",
     },
+    devices: {
+      title: "Angemeldete Geräte",
+      subtitle: "„Abmelden“ im Menü meldet nur dieses Gerät ab. Hast du ein Gerät verloren oder dich woanders angemeldet, beende hier alle Anmeldungen auf einmal.",
+      button: "Auf allen Geräten abmelden",
+      question: "Auf allen Geräten abmelden? Auch dieses Gerät ist dann abgemeldet.",
+      confirm: "Überall abmelden",
+      failed: "Das hat vielleicht nicht auf allen Geräten geklappt. Lade die Seite neu und versuche es noch einmal. Deinen Tresor musst du hier neu entsperren.",
+    },
     storage: {
       title: "Speicher",
       subtitle: "Platz für deine Charaktere und Bilder. Verschlüsselte Daten zählen mit ihrer gespeicherten Größe.",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campaignStorageBreakdown, formatBytes, isRateLimitError, limitsFor, parseQuotaError } from '../quota';
+import { campaignStorageBreakdown, formatBytes, isRateLimitError, limitsFor, parseQuotaError, storageNotice } from '../quota';
 
 describe('parseQuotaError', () => {
   it('reads the exceeded quota from the database error', () => {
@@ -57,5 +57,21 @@ describe('campaignStorageBreakdown', () => {
   it('never reports a negative rest', () => {
     expect(campaignStorageBreakdown([{ module: 'chat', text_bytes: 300 }], 100).other).toBe(0);
     expect(campaignStorageBreakdown([], 0)).toEqual({ chat: 0, logs: 0, content: 0, other: 0 });
+  });
+});
+
+describe('storageNotice', () => {
+  it('tells of a filling storage on the overview and of a nearly full one everywhere', () => {
+    expect(storageNotice(799, 1000, true)).toBeNull();
+    expect(storageNotice(800, 1000, true)).toEqual({ level: 'near', percent: 80 });
+    expect(storageNotice(800, 1000, false)).toBeNull();
+    expect(storageNotice(949, 1000, false)).toBeNull();
+    expect(storageNotice(950, 1000, false)).toEqual({ level: 'full', percent: 95 });
+  });
+
+  it('says full only when it is, and never more', () => {
+    expect(storageNotice(999, 1000, false)?.percent).toBe(99);
+    expect(storageNotice(1200, 1000, true)?.percent).toBe(100);
+    expect(storageNotice(5, 0, true)).toBeNull();
   });
 });

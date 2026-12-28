@@ -1,0 +1,5 @@
+{
+  "parts": { "dashboard": "minor", "accounts": "none", "design-system": "none" },
+  "summary": "Tell Dungeon Masters before the room for texts of their campaign runs out",
+  "reason": "The storage helpers and the alert only gained what the notice needs"
+}

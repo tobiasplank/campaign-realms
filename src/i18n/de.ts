@@ -35,6 +35,7 @@ import { texts as mapDrawing } from './de/mapDrawing';
 import { texts as mapFog } from './de/mapFog';
 import { texts as quests } from './de/quests';
 import { texts as documents } from './de/documents';
+import { texts as presentation } from './de/presentation';
 import { texts as shops } from './de/shops';
 import { texts as itemRequests } from './de/itemRequests';
 import { texts as journal } from './de/journal';
@@ -77,6 +78,7 @@ export const de: TranslationDictionary = {
   ...mapFog,
   ...quests,
   ...documents,
+  ...presentation,
   ...shops,
   ...itemRequests,
   ...journal,

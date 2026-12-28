@@ -14,7 +14,7 @@ export const ACCOUNT_CHANGED_HEADER = 'X-Realm-Account-Changed';
 export const ACCOUNT_CHANGED_CODE = 'account_changed';
 
 /** Signing in and out stays possible, as do reports, which belong to nobody */
-const ALWAYS_OPEN = /^\/api\/(?:auth\/|bug-reports$|feedback$)/;
+export const ALWAYS_OPEN = /^\/api\/(?:auth\/|bug-reports$|feedback$)/;
 
 /** Whether the request comes from a page of another account than the one signed in */
 export const refusesAccount = (pathname: string, named: string | null, signedIn: string | null): boolean =>

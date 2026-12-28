@@ -1,0 +1,6 @@
+{
+  "parts": { "dashboard": "minor", "quests": "minor", "documents": "minor", "maps": "minor", "planning": "none", "streams": "none", "encryption": "none" },
+  "summary": "Gather quests, documents and maps behind one menu entry with tabs",
+  "reason": "Planning, the dice button and the key work only share code with the new area",
+  "note": "20261227-handouts-area"
+}
