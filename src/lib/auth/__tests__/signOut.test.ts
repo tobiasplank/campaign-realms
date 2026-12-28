@@ -2,7 +2,7 @@
 import type { APIContext } from 'astro';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../../../pages/api/auth/logout';
-import { trackStream } from '../../realtime/openStreams';
+import { signInMark, trackStream } from '../../realtime/openStreams';
 import { ACCOUNT_HEADER } from '../accountGuard';
 
 const ANNA = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
@@ -77,6 +77,14 @@ describe('signing out', () => {
     const { response, scopes } = await signOut(asJson({ scope: 'everywhere' }), [], true, unclear);
     expect([response.status, scopes]).toEqual([503, []]);
     expect((await signOut(asJson({}), [], true, unclear)).scopes).toEqual([{ scope: 'local' }]);
+  });
+
+  it('closes the streams of this browser while nobody can say who is signed in, and no others', async () => {
+    const [tab, device, other] = [vi.fn(), vi.fn(), vi.fn()];
+    const forget = [trackStream(ANNA, tab, 'signals', signInMark('token')), trackStream(ANNA, device, 'signals', signInMark('of another device')), trackStream(BEN, other)];
+    await signOut({}, [], true, { user: null, signInUnclear: true });
+    expect([tab, device, other].map((close) => close.mock.calls.length)).toEqual([1, 0, 0]);
+    forget.forEach((stop) => stop());
   });
 
   it('never ends the sessions of another account than the page shows', async () => {

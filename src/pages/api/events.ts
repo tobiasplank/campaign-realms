@@ -6,7 +6,7 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { listen, realtimeAvailable } from '../../lib/realtime/hub';
-import { openEventStream, signInEnd } from '../../lib/realtime/eventStream';
+import { openEventStream, signInEnd, signInOf } from '../../lib/realtime/eventStream';
 import { NO_MEMBER_HEADER } from '../../lib/realtime/access';
 import { readCampaignRole, readStreamRole } from '../../lib/campaign/currentRole';
 import { errorCode } from '../../lib/api/errors';
@@ -70,6 +70,7 @@ export const GET: APIRoute = async (context) => {
   const response = openEventStream({
     userId: user.id,
     signedInUntil: await signInEnd(supabase),
+    signIn: await signInOf(supabase),
     kind: 'signals',
     signal: context.request.signal,
     retryMs: 5000,
