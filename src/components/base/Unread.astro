@@ -18,7 +18,9 @@ const { players = false, title, text = t(players ? 'unread.playersText' : 'unrea
   {players && <span hidden data-players-unread={title} />}
   <strong class="block text-heading">{title}</strong>
   {text}
-  <button type="button" class="realm-btn realm-btn--secondary realm-btn--sm mt-3 w-fit" data-unread-reload>{t('unread.reload')}</button>
+  <span class="block mt-3">
+    <button type="button" class="realm-btn realm-btn--secondary realm-btn--sm" data-unread-reload>{t('unread.reload')}</button>
+  </span>
 </Alert>
 
 <script>
