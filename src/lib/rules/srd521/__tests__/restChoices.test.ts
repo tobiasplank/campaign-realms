@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices.ts';
 import { deriveCharacterSheet } from '../derive.ts';
-import { restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
+import { filledPicks, restChanges, restOverride, restSwapSlots, speciesCantripId, withRestChoices } from '../restChoices.ts';
 import { makeBuild, ref, srd } from './fixtures.ts';
 
 const spell = (slug: string) => ref('spell', slug);
@@ -121,5 +121,18 @@ describe('restChanges and restOverride', () => {
   it('stores nothing for the build picks in another order', () => {
     expect(restOverride(['a', 'b'], ['b', 'a'])).toBeNull();
     expect(restOverride(['a', 'b'], ['a', 'c'])).toEqual(['a', 'c']);
+  });
+});
+
+describe('filledPicks', () => {
+  it('keeps an earlier pick in every free place, so what is chosen already counts', () => {
+    expect(filledPicks(['c', 'd', 'x'], ['a', 'b', 'c', 'd'], 4)).toEqual(['c', 'd', 'x', 'a']);
+    expect(filledPicks([], ['a', 'b'], 2)).toEqual(['a', 'b']);
+  });
+
+  it('changes nothing in a full slot and never goes past what was there', () => {
+    expect(filledPicks(['x', 'b'], ['a', 'b'], 2)).toEqual(['x', 'b']);
+    expect(filledPicks(['x'], ['a'], 4)).toEqual(['x']);
+    expect(filledPicks(['b', 'x', 'y'], ['a', 'b'], 4)).toEqual(['b', 'x', 'y']);
   });
 });

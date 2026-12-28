@@ -16,7 +16,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
-import { restChanges, restOverride, restSwapSlots, withRestChoices, type RestSwap } from '../../lib/rules/srd521/restChoices';
+import { filledPicks, restChanges, restOverride, restSwapSlots, withRestChoices, type RestSwap } from '../../lib/rules/srd521/restChoices';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import type { RestKind } from '../../lib/srd/schema';
 import { resetRestChoices, setRestChoice, type CharacterPlayState } from '../../lib/play/state';
@@ -47,7 +47,8 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
   const [start] = useState(() => new Map(swaps.map((swap) => [swap.slot.id, swap.picks])));
   const basePicks = useMemo(() => new Map(restSwapSlots(base, content, rest).map((swap) => [swap.slot.id, swap.picks])), [base, content, rest]);
 
-  // A slot with a pick removed and no replacement yet stays a draft here: stored, the build would fill it up again
+  // A slot with a pick removed and no replacement yet stays a draft here; stored with it is one of the picks from
+  // before the rest in every free place, so what is chosen already counts even when the player stops here
   const [drafts, setDrafts] = useState<ReadonlyMap<string, string[]>>(new Map());
 
   const setPicks = (swap: RestSwap, picks: string[]) => {
@@ -62,7 +63,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
       else next.set(id, picks);
       return next;
     });
-    if (complete) onChange(setRestChoice(state, id, restOverride(own, picks)));
+    onChange(setRestChoice(state, id, restOverride(own, filledPicks(picks, before, Math.min(swap.slot.count, Math.max(own.length, swap.picks.length))))));
   };
 
   const changed = state.restChoices !== undefined;
@@ -75,6 +76,10 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
     setDrafts(new Map());
     onChange(resetRestChoices(state));
     showToast(t.resetDone);
+  };
+  const close = () => {
+    if (drafts.size > 0) showToast(t.kept, 'info');
+    onClose();
   };
 
   return (
@@ -139,7 +144,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
             {t.reset}
           </Button>
         )}
-        <Button variant="primary" size="sm" icon="check" onClick={onClose}>
+        <Button variant="primary" size="sm" icon="check" onClick={close}>
           {t.done}
         </Button>
       </footer>

@@ -22,6 +22,7 @@ import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
 import type { RulesLabels } from '../labels';
+import SpellPicture, { spellLevelLabel, spellSubtitle } from '../SpellPicture';
 import { compareLabels } from '../../../lib/ui/collate';
 
 interface SpellPickerProps {
@@ -38,10 +39,6 @@ interface SpellPickerProps {
 }
 
 type LevelFilter = number | 'all';
-
-export function spellLevelLabel(level: number, dictionary: TranslationDictionary): string {
-  return level === 0 ? dictionary.rules.cantrip : formatMessage(dictionary.rules.spellLevel, { level });
-}
 
 /** Full spell text for the detail drawer. */
 export function SpellDetails({ spell, labels, dictionary }: { spell: ContentEntry<'spell'>; labels: RulesLabels; dictionary: TranslationDictionary }) {
@@ -166,7 +163,8 @@ export default function SpellPicker({ slot, picks, onChange, content, labels, di
         <DetailDrawer
           open
           title={labels.text(detail.name)}
-          subtitle={[spellLevelLabel(detail.data.level, dictionary), dictionary.rules.spellSchools[detail.data.school]].join(' · ')}
+          subtitle={spellSubtitle(detail, dictionary)}
+          picture={<SpellPicture spell={detail} />}
           onClose={() => setDetailRef(null)}
           closeLabel={dictionary.ui.close}
           footer={
