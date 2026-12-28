@@ -17,13 +17,14 @@ import { DM_ONLY } from '../../wiki/audience';
 import { audiencePlan, fetchWikiRecipients, type WikiRecipients } from '../../wiki/store';
 import type { MapAudience } from '../audience';
 import { deleteMapFiles } from '../client';
+import { storeFigures, storeStroke, type FigureSource } from '../figures/step';
 import { placeOfTile } from '../files';
 import { MAP_CONTENT, VIEW_CONTENT } from '../kinds';
 import type { FogLook, MapFog, MapPayload } from '../map';
 import type { OpenMap } from '../marksStore';
 import { tileName, type TileAt } from '../tiles';
 import { MapUploadError, sendPatiently, uploadError } from '../upload';
-import { fetchFogGroups, fetchFogs, fetchFogsOf, fetchViewList, fetchViews, FogRequestError, sendFogs, sendLift } from './client';
+import { fetchFogGroups, fetchFogs, fetchFogsOf, fetchViewList, fetchViews, FogRequestError, sendLift } from './client';
 import { filePlan } from './filePlan';
 import type { KeptFog } from './keeper';
 import { tilesNeeded, type LockedTile, type MakeInput } from './make';
@@ -59,7 +60,11 @@ const secureRandom = (): number => crypto.getRandomValues(new Uint32Array(1))[0]
 export const pictureOf = ({ picture }: Pick<MapPayload, 'picture'>): string => picture.files[0].path;
 
 /** Covers a map for everyone. Players who saw it before may have kept the picture. */
-export async function switchFogOn({ campaignId, keys, identity }: FogAccess, { map }: OpenMap, { title, look }: { title: string; look: FogLook }): Promise<void> {
+export async function switchFogOn(access: FogAccess, open: OpenMap, { title, look }: { title: string; look: FogLook }): Promise<void> {
+  const { campaignId, keys, identity } = access;
+  const { map } = open;
+  // Where players put their figures last: the first group's fog ends the copy they lie on
+  await takeMovesOver(access, open);
   const { audience: _audience, ...payload } = map.payload;
   const fog: MapFog = { key: bytesToBase64(generateRawAesKey()), sheet: crypto.randomUUID(), shift: newShift(secureRandom), ...(title ? { title } : {}), look };
   await saveWithRetry(() => saveCampaignContent(MAP_CONTENT, { campaignId, kind: 'map', visibility: 'gm', payload: { ...payload, fog }, previous: map.handle, rekey: map.handle.visibility !== 'gm' || map.rekeyRequired }, keys, identity));
@@ -71,7 +76,9 @@ export async function changeFog({ campaignId, keys, identity }: FogAccess, { map
 }
 
 /** Ends the fog and shows the whole map to its new audience, in one step */
-export async function liftFog({ campaignId, keys, identity }: FogAccess, { id, map }: FoggedMap, next: MapAudience): Promise<void> {
+export async function liftFog(access: FogAccess, open: FoggedMap, next: MapAudience): Promise<void> {
+  const { campaignId, keys, identity } = access;
+  const { id, map } = open;
   const { fog: _fog, ...payload } = map.payload;
   const chosen = next.shownTo === 'selected' && next.audience !== DM_ONLY ? next.audience : null;
   const plan = chosen === null ? null : audiencePlan(chosen, await fetchWikiRecipients(campaignId, identity), null);
@@ -82,16 +89,43 @@ export async function liftFog({ campaignId, keys, identity }: FogAccess, { id, m
     keys,
     identity,
   );
-  await sendLift(campaignId, { mapId: id, content: body });
+  await takeMovesOver(access, open);
+  try {
+    await sendLift(campaignId, { mapId: id, content: body, dropMoves: false });
+  } catch (err) {
+    if (!isFogConflict(err)) throw err;
+    // Perhaps somebody moved in the same second. Whoever moves again now can't hold the fog in place.
+    await takeMovesOver(access, open);
+    await sendLift(campaignId, { mapId: id, content: body, dropMoves: true });
+  }
+  // Now the copy of the whole map
+  await takeMovesOver(access, open);
 }
 
 /** The map as it is on the server now, whatever this page holds; null when it is gone, closed or without fog */
-export async function newestMap({ campaignId, keys, identity }: FogAccess, open: FoggedMap): Promise<FoggedMap | null> {
+export async function newestMap(access: FogAccess, open: FoggedMap): Promise<FoggedMap | null> {
+  const newest = await mapNow(access, open);
+  return newest && isFogged(newest) ? newest : null;
+}
+
+/** The same for every map */
+export async function mapNow({ campaignId, keys, identity }: FogAccess, open: OpenMap): Promise<OpenMap | null> {
   const record = await requestContentRow(campaignId, open.id);
   const result = record && (await openCampaignContent(MAP_CONTENT, record, keys, identity));
   if (!record || !result?.ok || result.value.kind !== 'map') return null;
-  const newest = { ...open, map: { payload: result.value.payload, handle: result.handle, rekeyRequired: record.rekeyRequired, savedAt: record.updatedAt, record } };
-  return isFogged(newest) ? newest : null;
+  return { ...open, map: { payload: result.value.payload, handle: result.handle, rekeyRequired: record.rekeyRequired, savedAt: record.updatedAt, record } };
+}
+
+/** Where the figures of a map get what they need of it and of its fog */
+export const figureSource = (access: FogAccess, open: OpenMap): FigureSource => ({
+  mapId: open.id,
+  map: () => mapNow(access, open),
+  groups: async (map) => (isFogged(map) ? loadGroupFogs(access, map) : { fogs: [], locked: [] }),
+});
+
+/** Fog is never held up by figures: what goes wrong with them here is made up for by the next browser of a DM role */
+async function takeMovesOver(access: FogAccess, open: OpenMap): Promise<void> {
+  await storeFigures(access, figureSource(access, open), []).catch((err: unknown) => console.error('[maps] Storing figures beside the fog failed:', err instanceof Error ? err.name : 'unknown'));
 }
 
 /**
@@ -333,7 +367,7 @@ const carriedOn = (before: GroupFog, now: GroupFog | null | undefined): GroupFog
  * then answers their fogs, on which the step goes on.
  */
 export async function storeFogs(access: FogAccess, open: FoggedMap, changes: readonly FogChange[], meanwhile?: () => Promise<readonly GroupFog[] | null>): Promise<GroupFog[]> {
-  const { id, map: { payload: map } } = open;
+  const { payload: map } = open.map;
   const { campaignId, keys, identity } = access;
   const sent: string[] = [];
   const heads: string[] = [];
@@ -376,7 +410,9 @@ export async function storeFogs(access: FogAccess, open: FoggedMap, changes: rea
         result: groupFog(map, { view, group, revision, fog, head }),
       });
     }
-    await sendFogs(campaignId, id, next.map(({ sealed: { view, group, revision, iv, ciphertext, seen } }) => ({ view, group, revision, iv, ciphertext, seen: seen && 'iv' in seen ? { iv: seen.iv, ciphertext: seen.ciphertext, files: seen.files } : seen })));
+    const groups = next.map(({ sealed: { view, group, revision, iv, ciphertext, seen } }) => ({ view, group, revision, iv, ciphertext, seen: seen && 'iv' in seen ? { iv: seen.iv, ciphertext: seen.ciphertext, files: seen.files } : seen }));
+    // With the figures, so that covering takes them out of sight in the same step
+    await storeStroke(access, figureSource(access, open), open, groups, next.map(({ result }) => result));
     return next.map(({ result }) => result);
   } catch (err) {
     // The server keeps files in force, so asking is safe also when the answer got lost

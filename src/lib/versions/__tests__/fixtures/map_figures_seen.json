@@ -1,0 +1,3 @@
+[
+  {"name": "every kind", "value": {"v": 1, "figures": [{"of": {"kind": "character", "id": "00000000-0000-4000-8000-00000000000a"}, "size": "large", "x": 2636, "y": 712.125, "spot": "spot00000000-001"}, {"of": {"kind": "character", "id": "00000000-0000-4000-8000-00000000000d"}, "size": "large", "x": 2636, "y": 712.125}, {"of": {"kind": "fighter", "encounter": "00000000-0000-4000-8000-00000000000c", "pid": "a1b2c3"}, "size": "large", "x": 2636, "y": 712.125}, {"tag": "tag_0000000-0001", "of": {"kind": "named", "name": "Campfire"}, "size": "large", "x": 2636, "y": 712.125}, {"tag": "tag_0000000-0002", "of": {"kind": "unknown"}, "size": "large", "x": 2636, "y": 712.125}]}}
+]

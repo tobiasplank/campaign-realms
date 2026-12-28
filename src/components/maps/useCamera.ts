@@ -6,7 +6,7 @@
  * finger, the pen or the left button belong to its tool; two fingers, the
  * middle button and the space key move the map.
  */
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Point } from '../../lib/maps/grid';
 import type { MapView } from '../../lib/maps/tiles';
 import { between, covered, fitView, follow, holdView, panBy, pinch, resized, reveal, startView, toMap, zoomAt, ZOOM_STEP, type CameraSize } from '../../lib/maps/view/camera';
@@ -16,6 +16,8 @@ const GLIDE_MS = 260;
 /** Room beside the map for its sheet of parchment (`SHEET_RIM`, draw.ts), on wide and on narrow screens */
 const RIM_PX = { wide: 40, narrow: 12 } as const;
 const NARROW_PX = 640;
+/** Figures in the fog arrive after the map and may make it larger; until then and before anybody moved it, the whole of it is shown again */
+const ARRIVES_MS = 4000;
 /** A pointer that moved less still clicks */
 const CLICK_PX = 5;
 const KEY_PAN_PX = 90;
@@ -36,8 +38,8 @@ export interface MapControls {
   follow: (from: Point, to: Point) => void;
   /** A window covers this many pixels at the bottom; 0 when it is gone */
   cover: (below: number) => void;
-  /** The point of the map under a point of the window; without one the middle of the view. Null beside the map. */
-  pointAt: (at?: { clientX: number; clientY: number }) => Point | null;
+  /** The point of the map under a point of the window; without one the middle of the view. Beside the map it is null, unless `beside` asks for it too. */
+  pointAt: (at?: { clientX: number; clientY: number }, beside?: boolean) => Point | null;
 }
 
 interface Room {
@@ -126,6 +128,8 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     let view = inFog.current ? fitView(size, screen()) : startView(size, screen());
     let glide: { from: MapView; to: MapView; start: number } | null = null;
     let scale = 0;
+    const opened = performance.now();
+    let touched = false;
 
     const draw = (now: number) => {
       frame = 0;
@@ -151,12 +155,16 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       }
       request();
     };
-    move.current = change;
+    move.current = (next, smooth) => {
+      touched = true;
+      change(next, smooth);
+    };
     grown.current = ({ size: before, start = NO_START }) => {
       const next = now.current;
       const [dx, dy] = [start.x - (next.start?.x ?? 0), start.y - (next.start?.y ?? 0)];
       size = next.size;
       if (dx === 0 && dy === 0 && before.width === size.width && before.height === size.height) return;
+      if (inFog.current && !touched && performance.now() - opened < ARRIVES_MS) return change(() => fitView(size, screen()), false);
       // From the target of a glide, whose start counts from the old corner
       change((view) => holdView(size, { ...view, x: view.x + dx, y: view.y + dy }), false);
     };
@@ -165,9 +173,9 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       const rect = box.getBoundingClientRect();
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
-    find.current = (pointer) => {
+    find.current = (pointer, beside = false) => {
       const point = toMap(view, pointer ? at(pointer) : { x: view.width / 2, y: view.height / 2 });
-      return point.x >= 0 && point.y >= 0 && point.x <= size.width && point.y <= size.height ? point : null;
+      return beside || (point.x >= 0 && point.y >= 0 && point.x <= size.width && point.y <= size.height) ? point : null;
     };
     const fingers = new Map<number, Point>();
     let dragged = false;
@@ -176,11 +184,17 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     let drawing: number | null = null;
     let space = false;
     const onPanel = (event: Event) => event.target instanceof Element && event.target.closest('[data-map-panel]') !== null;
+    /** Figures are dragged themselves: always with the mouse, with a finger only once they are chosen */
+    const onHeld = (event: PointerEvent) => {
+      const hold = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-map-hold]')?.dataset.mapHold : undefined;
+      return hold !== undefined && (hold === 'all' || event.pointerType !== 'touch');
+    };
     const down = (event: PointerEvent) => {
       const middle = event.button === 1 && tool !== undefined;
-      if ((event.button !== 0 && !middle) || onPanel(event)) return;
+      if ((event.button !== 0 && !middle) || onPanel(event) || (!middle && onHeld(event))) return;
       // The middle button would scroll the page
       if (middle) event.preventDefault();
+      touched = true;
       if (glide) change(() => view, false);
       fingers.set(event.pointerId, at(event));
       if (fingers.size === 1) {
@@ -240,6 +254,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     const wheel = (event: WheelEvent) => {
       if (onPanel(event)) return;
       event.preventDefault();
+      touched = true;
       const px = event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? WHEEL_LINE_PX : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? WHEEL_PAGE_PX : 1);
       // Two fingers on a touchpad arrive as a wheel with Ctrl and in small steps
       const factor = Math.exp(-Math.max(-300, Math.min(300, px)) * (event.ctrlKey ? 0.01 : 0.0016));
@@ -269,6 +284,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       const run = keys[event.key];
       if (!run) return;
       event.preventDefault();
+      touched = true;
       run();
     };
     // Focusing a name outside the screen must not scroll the box away under the canvas
@@ -301,15 +317,18 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     };
   }, [id, root, tool]);
 
-  const zoom = useCallback((factor: number) => move.current?.((view) => zoomAt(now.current.size, view, { x: view.width / 2, y: view.height / 2 }, factor), true), []);
-  const controls: MapControls = {
-    zoomIn: () => zoom(ZOOM_STEP),
-    zoomOut: () => zoom(1 / ZOOM_STEP),
-    fit: () => move.current?.((view) => fitView(now.current.size, view), true),
-    show: (point, room, least) => move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }, least), true),
-    follow: (from, to) => move.current?.((view) => follow(now.current.size, view, from, to), false),
-    cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
-    pointAt: (at) => find.current(at),
-  };
+  // The same object for good, so that what stands on the map isn't rendered with every step of the zoom
+  const controls = useMemo((): MapControls => {
+    const zoom = (factor: number) => move.current?.((view) => zoomAt(now.current.size, view, { x: view.width / 2, y: view.height / 2 }, factor), true);
+    return {
+      zoomIn: () => zoom(ZOOM_STEP),
+      zoomOut: () => zoom(1 / ZOOM_STEP),
+      fit: () => move.current?.((view) => fitView(now.current.size, view), true),
+      show: (point, room, least) => move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }, least), true),
+      follow: (from, to) => move.current?.((view) => follow(now.current.size, view, from, to), false),
+      cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
+      pointAt: (at, beside) => find.current(at, beside),
+    };
+  }, []);
   return { controls, percent };
 }

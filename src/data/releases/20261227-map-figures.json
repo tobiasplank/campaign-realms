@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "maps",
+  "title": {
+    "en": "Figures on maps",
+    "de": "Figuren auf Karten"
+  },
+  "points": [
+    {
+      "en": "As a DM you place characters, NPCs and markers on a map with one click, a whole party at once, and drag them to where they go.",
+      "de": "Als DM stellst du Charaktere, NPCs und Marker mit einem Klick auf eine Karte, auch eine ganze Gruppe auf einmal, und ziehst sie weiter."
+    },
+    {
+      "en": "Players drag the figures of their own characters. If the map has a grid, you see how far the move is while dragging.",
+      "de": "Spieler ziehen die Figuren ihrer eigenen Charaktere. Hat die Karte ein Raster, siehst du beim Ziehen, wie weit der Zug ist."
+    },
+    {
+      "en": "On maps with fog players only see figures where their party sees the map, and always the characters of their own party.",
+      "de": "Auf Karten mit Nebel sehen Spieler Figuren nur dort, wo ihre Gruppe etwas sieht, und immer die Charaktere der eigenen Gruppe."
+    },
+    {
+      "en": "You can place figures hidden and show them later. NPCs whose name you haven't revealed appear to players as “Unknown”.",
+      "de": "Du kannst Figuren verborgen aufstellen und später zeigen. NPCs, die du noch nicht enthüllt hast, heißen für Spieler „Unbekannt“."
+    }
+  ],
+  "details": {
+    "en": "Open a map as a DM and choose “Figures” in its menu. Click a character or an NPC there, then the spot on the map where the figure should stand. For everything else, such as a campfire or a trapdoor, use a marker with a name of its own. Click a figure to change its size, hide it or take it off the map. With “Choose several” or the Shift key held down you move several together. On a phone, tap a figure first and then drag it. With the keyboard, the arrow keys move the focused figure and Enter puts it down. If the map has a grid, figures snap to its cells. Every move can be undone right afterwards.",
+    "de": "Öffne als DM eine Karte und wähle in ihrem Menü „Figuren“. Klicke dort auf einen Charakter oder NPC und dann auf die Stelle der Karte, an der die Figur stehen soll. Für alles andere, etwa ein Lagerfeuer oder eine Falltür, nimmst du einen Marker mit eigenem Namen. Klickst du auf eine Figur, kannst du ihre Größe ändern, sie verbergen oder von der Karte nehmen. Mit „Mehrere auswählen“ oder gedrückter Umschalttaste versetzt du mehrere zusammen. Auf dem Handy tippst du eine Figur zuerst an und ziehst sie dann. Mit der Tastatur versetzt du eine ausgewählte Figur mit den Pfeiltasten und setzt sie mit Enter ab. Hat die Karte ein Raster, rasten Figuren in den Feldern ein. Jeder Zug lässt sich gleich danach rückgängig machen."
+  },
+  "image": {
+    "en": "/releases/20261227-map-figures/figures-en.webp",
+    "de": "/releases/20261227-map-figures/figures-de.webp"
+  },
+  "alt": {
+    "en": "A map of a small keep with round portraits of characters and NPCs; one of them is being dragged, with the distance beside it",
+    "de": "Eine Karte einer kleinen Feste mit runden Bildern von Charakteren und NPCs; eine Figur wird gezogen, daneben steht die Entfernung"
+  }
+}

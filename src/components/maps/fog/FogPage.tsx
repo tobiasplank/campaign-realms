@@ -14,6 +14,7 @@ import Toggle from '../../base/Toggle';
 import { usePartyData } from '../../campaign/workspace/usePartyData';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFog';
+import { mapIcon } from '../../../lib/icons/maps';
 import { characterNames } from '../../../lib/campaign/characterCards';
 import { partiesOf } from '../../../lib/campaign/parties';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
@@ -37,7 +38,10 @@ import Slider from '../draw/Slider';
 import MapView, { type ShownPlace } from '../MapView';
 import type { MapItem } from '../MapsApp';
 import type { MapAccess } from '../OpenMapPage';
-import type { MapTool } from '../useCamera';
+import type { MapControls, MapTool } from '../useCamera';
+import FigureLayer from '../figures/FigureLayer';
+import { useFigures, type FiguresInHand } from '../figures/useFigures';
+import { useRoomyItem } from '../figures/useRoomyItem';
 import { useFog, type FogInHand } from './useFog';
 
 /** By address (src/lib/ui/lateStyles.ts) */
@@ -46,11 +50,13 @@ export { styles };
 const FogDialog = later(() => import('./FogDialog'));
 const LiftDialog = later(() => import('./LiftDialog'));
 
-const ICONS: Record<FogTool, IconName> = { brush: 'brush', box: 'square', round: 'circle', area: 'lasso' };
+const ICONS: Record<FogTool, IconName> = { brush: mapIcon('brush'), box: 'square', round: 'circle', area: mapIcon('lasso') };
 /** Choice for all of them at once */
 const ALL = 'all';
 
 interface FogPageProps {
+  userId: string;
+  publicId: string;
   lang: Locale;
   access: MapAccess;
   item: MapItem;
@@ -130,7 +136,9 @@ function problemText(problem: unknown, pending: boolean, t: ReturnType<typeof ge
   return t.failed;
 }
 
-function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, groups }: FogPageProps & { hand: FogInHand; groups: NonNullable<ReturnType<typeof useGroups>> }) {
+const NOBODY: ReadonlySet<string> = new Set();
+
+function Fog({ userId, publicId, lang, access, item, open, graph, places, reload, onClose, hand, groups }: FogPageProps & { hand: FogInHand; groups: NonNullable<ReturnType<typeof useGroups>> }) {
   const t = getTranslations(lang).mapFog;
   const { keeper, locked, version } = hand;
   const { payload } = open.map;
@@ -255,13 +263,21 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
       active = false;
     };
   }, [viewed, settled, keeper, access.campaignId]);
-  const seenPlaces = useMemo(() => {
-    if (seen === null || seen === 'nothing') return [];
-    return seen.places.flatMap(({ id, x, y, nodeId }): ShownPlace[] => {
-      const node = graph?.byId.get(nodeId);
-      return node ? [{ id, x, y, name: node.payload.title }] : [];
-    });
-  }, [seen, graph]);
+  // Figures only show here: all of them over the fog, and in the players' view those its group gets
+  const figures = useFigures({ lang, access, item, userId, publicId, isDm: true, grid, needed: false });
+  const { item: seenItem, onSpots } = useRoomyItem(
+    useMemo((): MapItem => (seen === null || seen === 'nothing' ? { ...item, open: null, views: null } : { ...item, ...seen, marks: { ...item.marks, places: seen.places }, open: null }), [seen, item]),
+  );
+  const theirs = useFigures({ lang, access, item: seenItem, userId, publicId, isDm: false, grid: seenItem.grid, needed: false, onSpots });
+  const seenPlaces = useMemo(
+    () =>
+      seenItem.marks.places.flatMap(({ id, x, y, nodeId }): ShownPlace[] => {
+        const node = graph?.byId.get(nodeId);
+        return node ? [{ id, x, y, name: node.payload.title }] : [];
+      }),
+    [seenItem, graph],
+  );
+  const still = (from: FiguresInHand, on: MapItem) => (controls: MapControls) => <FigureLayer lang={lang} tokens={from.tokens} size={on.scene.size} grid={on.grid} sized={on.grid} cell={on.cell} bare={from.bare} controls={controls} open={null} chosen={NOBODY} choosing={false} />;
   const nameOf = (key: string) => [...groups.parties, ...groups.characters].find((group) => group.key === key)?.name ?? '';
   const looking = viewed !== null;
   const percent = new Intl.NumberFormat(lang, { style: 'percent' });
@@ -345,13 +361,13 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
         );
         if (looking && seen !== null && seen !== 'nothing') {
           return (
-            <MapView key="seen" lang={lang} title={seen.title} scene={seen.scene} north={seen.north} grid={seen.grid?.shown ? seen.grid : null} places={seenPlaces} openPlace={null} onPlace={() => undefined}>
+            <MapView key="seen" lang={lang} title={seen.title} scene={seenItem.scene} north={seen.north} grid={seenItem.grid?.shown ? seenItem.grid : null} places={seenPlaces} openPlace={null} onPlace={() => undefined} onMap={still(theirs, seenItem)}>
               {bars}
             </MapView>
           );
         }
         return (
-          <MapView key="fog" lang={lang} title={item.title} scene={item.scene} fog={{ fog, tool: mapTool, stroke, redraw, middle }} north={payload.north} grid={grid} places={places} openPlace={null} onPlace={() => undefined} keysText={t.page.keys}>
+          <MapView key="fog" lang={lang} title={item.title} scene={item.scene} fog={{ fog, tool: mapTool, stroke, redraw, middle }} north={payload.north} grid={grid} places={places} openPlace={null} onPlace={() => undefined} onMap={still(figures, item)} keysText={t.page.keys}>
             {bars}
           </MapView>
         );

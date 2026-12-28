@@ -125,3 +125,26 @@ export function sceneOfViews(id: string, views: readonly SeenView[]): MapScene {
     fog: { cells: { columns, rows, open }, look: views[0].look },
   };
 }
+
+/** The scene with more fog around it, so that points beside it (counted from the common shift) lie in it with `room` around them; the same scene when they do */
+export function withRoom(scene: MapScene, points: readonly Point[], room: number): MapScene {
+  const { size, start, fog } = scene;
+  if (!fog || points.length === 0) return scene;
+  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+  // Only points beside it ask for more
+  const cells = (from: number, to: number, low: number, high: number): [number, number] => [low < from ? Math.ceil((from - low + room) / FOG_CELL) : 0, high > to ? Math.ceil((high - to + room) / FOG_CELL) : 0];
+  const [left, right] = cells(start.x, start.x + size.width, Math.min(...xs), Math.max(...xs));
+  const [top, bottom] = cells(start.y, start.y + size.height, Math.min(...ys), Math.max(...ys));
+  if (left + right + top + bottom === 0) return scene;
+  const { columns, rows, open } = fog.cells;
+  const wide = { columns: columns + left + right, rows: rows + top + bottom };
+  const cellsOpen = new Uint8Array(wide.columns * wide.rows);
+  for (let row = 0; row < rows; row += 1) cellsOpen.set(open.subarray(row * columns, (row + 1) * columns), (row + top) * wide.columns + left);
+  return {
+    ...scene,
+    size: { width: wide.columns * FOG_CELL, height: wide.rows * FOG_CELL },
+    start: { x: start.x - left * FOG_CELL, y: start.y - top * FOG_CELL },
+    parts: scene.parts.map((part) => ({ ...part, x: part.x + left * FOG_CELL, y: part.y + top * FOG_CELL })),
+    fog: { ...fog, cells: { ...wide, open: cellsOpen } },
+  };
+}

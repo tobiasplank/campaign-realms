@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "Ask whether hidden rolls are on at the moment a round of a pursuit ends, not when the page was opened"
+}
