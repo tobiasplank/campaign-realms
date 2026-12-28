@@ -86,8 +86,10 @@ export interface EditDecision {
 }
 
 export type EditOutcome =
-  /** Nothing waits (any more) */
+  /** Can't be taken over now: the character left the campaign or changed hands */
   | { kind: 'none' }
+  /** Nothing waits any more: another tab took it over, or its author took it back */
+  | { kind: 'gone' }
   | { kind: 'taken'; author: string }
   /** The owner changed the same parts since, or no checkpoint fits: they decide */
   | { kind: 'ask'; question: 'conflict' | 'storage'; author: string; parts: EditPart[]; revision: number }
@@ -111,7 +113,7 @@ export const declineEdit = (characterId: string, revision: number): Promise<unkn
 
 async function takeOver(characterId: string, campaignId: string, identity: Identity, decision: EditDecision): Promise<EditOutcome> {
   const { edit: stored } = await fetchEdit(campaignId, characterId);
-  if (!stored) return { kind: 'none' };
+  if (!stored) return { kind: 'gone' };
   const author = stored.author.name;
   const ctx = { characterId, campaignId };
   let edit: CharacterEdit;

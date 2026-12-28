@@ -21,7 +21,6 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { partiesOf } from '../../../lib/campaign/parties';
 import { changeRoster, isCharacterInactive, type Roster } from '../../../lib/campaign/roster';
 import { changePartyRole, partyRoles, type PartyRole, type PartyRoleChoice } from '../../../lib/campaign/partyRoles';
-import { characterReviewPath } from '../../../lib/campaign/paths';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { PartyAssign } from '../workspace/CampaignParties';
@@ -110,7 +109,6 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
     const inactive = isCharacterInactive(roster, character.id);
     if (rolesOf(character, partyId).length > 0) list.push({ id: 'role', label: t.role, icon: 'flag', onSelect: () => setOpen({ row, kind: 'role' }) });
     if ((isDm || (character.mine && !character.npc)) && parties.ready) list.push({ id: 'parties', label: t.manageParties, icon: 'users', onSelect: () => setOpen({ row, kind: 'parties' }) });
-    if (isDm && !character.npc && !character.mine) list.push({ id: 'propose', label: t.propose, icon: 'pencil', href: characterReviewPath(options.campaignPublicId, character.publicId) });
     if (isDm) list.push(inactive ? { id: 'active', label: t.setActive, icon: 'circle-play', onSelect: () => void setInactive(character, false) } : { id: 'inactive', label: t.setInactive, icon: 'circle-pause', onSelect: () => void setInactive(character, true) });
     const passOn = () => {
       menuButton.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;

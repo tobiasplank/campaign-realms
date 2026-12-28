@@ -1,7 +1,7 @@
 /**
  * What a proposed change says and what it does to the sheet, as plain texts
  * (plan section 7.11, and 20261222_plan_assistant_reading_and_book_content.md,
- * step 6). The player's panel, the DM's takeover, the level-up and the
+ * step 6). The player's panel, the DM's view, the level-up and the
  * assistant show changes with the same words. No React here: the assistant
  * bundles this file.
  */

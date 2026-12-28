@@ -45,7 +45,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { ContentKind } from '../../lib/srd/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath } from '../../lib/campaign/invites';
-import { characterCheckpointsPath, characterEditPath, characterPath } from '../../lib/characters/paths';
+import { campaignCharacterEditPath, characterCheckpointsPath, characterEditPath, characterPath } from '../../lib/characters/paths';
 import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
   approvalDiff,
@@ -65,6 +65,7 @@ import { approvalRequiredPicks } from '../../lib/campaignContent/characterConten
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import DetailDrawer from '../base/DetailDrawer';
+import EditWaiting from './EditWaiting';
 import ProposalNotice from './ProposalNotice';
 import { useCreatureNames } from './sheet/useCreatureNames';
 import { later } from '../base/Later';
@@ -409,6 +410,10 @@ function Review({
           {busy ? t.approving : issues.length > 0 ? t.approveWithIssues : t.approve}
         </Button>
       )}
+      {/* The same button and wizard as the player's */}
+      {!ownCharacter && record.status === 'complete' && !record.handoverPending && (
+        <OwnerActions dictionary={dictionary} complete editHref={campaignCharacterEditPath(campaignPublicId, record.publicId)} />
+      )}
       {ownCharacter ? (
         <Button variant="ghost" size="sm" icon="log-out" className="justify-center" disabled title={t.releaseOwn}>
           {t.release}
@@ -507,7 +512,10 @@ function Review({
         <Alert tone="danger">{dictionary.characters.card.damaged}</Alert>
       )}
 
-      {isDm && <ProposalNotice campaignId={record.campaignId} campaignPublicId={campaignPublicId} characterId={record.id} characterPublicId={record.publicId} t={t} />}
+      {isDm && !ownCharacter && <EditWaiting campaignId={record.campaignId} characterId={record.id} ownerName={ownerName} userId={identity.userId} t={dictionary.characters.edits} />}
+      {isDm && (
+        <ProposalNotice campaignId={record.campaignId} characterId={record.id} identity={identity} build={sheetValue?.build ?? null} content={content} labels={labels} dictionary={dictionary} lang={lang} />
+      )}
 
       {/* What DM roles check before approving: approval state with changes and the rules */}
       {(isDm || ownerIsDm || opened.approval) && (

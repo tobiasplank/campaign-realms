@@ -2,8 +2,9 @@
  * A DM role assigns a companion to a player's character (plan sheet tabs,
  * section 8.2). The sheet is encrypted and signed by the player, so the DM
  * can't write it: the companion goes out as a proposal item the player
- * accepts or declines (ProposalPanel). An open takeover draft gets the item
- * added and stays a draft; otherwise the proposal is sent right away.
+ * accepts or declines (ProposalPanel). A draft that was never sent gets the
+ * item added and stays a draft; otherwise the proposal is sent right away.
+ * Points that wait are never dropped for the companion.
  */
 import { useState } from 'react';
 import TextField from '../base/TextField';
@@ -34,14 +35,22 @@ export default function AssignCompanion({ record, identity, dictionary, lang, on
     const ctx = { characterId: record.id, campaignId };
     const keys = await ensureCampaignKeys(campaignId, identity);
     const response = await fetchProposal(campaignId, record.id);
-    const opened = await openProposalAsDm(response, ctx, keys);
+    const waits = response.proposal !== null && response.proposal.status !== 'answered';
+    const opened = await openProposalAsDm(response, ctx, keys).catch((err: unknown) => {
+      console.error('[companions] Opening the former proposal failed:', err);
+      return null;
+    });
+    if (waits && (!opened || opened.proposal.items.length >= PROPOSAL_LIMITS.items)) {
+      showToast(opened ? t.proposalFull : t.proposalUnreadable, 'warning', 12_000);
+      onDone();
+      return;
+    }
     const item: ProposalItem = { id: newItemId(), label: t.assignLabel.slice(0, PROPOSAL_LIMITS.label), change: { kind: 'companion', creature, name }, comment: comment.trim() };
     // Points the player hasn't answered yet stay; an answered proposal is replaced
-    const open = opened && (opened.status === 'draft' || opened.status === 'sent') && opened.proposal.items.length < PROPOSAL_LIMITS.items;
-    const proposal: DmProposal = open
+    const proposal: DmProposal = opened && waits
       ? { ...opened.proposal, items: [...opened.proposal.items, item] }
       : { version: PROPOSAL_VERSION, items: [item], message: '' };
-    const status = open && opened.status === 'draft' ? 'draft' : 'sent';
+    const status = opened?.status === 'draft' ? 'draft' : 'sent';
     await saveProposal(response, ctx, keys, identity, proposal, status, opened?.key ?? null);
     showToast(status === 'draft' ? t.assignedDraft : t.assigned);
     onDone();

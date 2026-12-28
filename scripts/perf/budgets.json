@@ -23,6 +23,9 @@
       "js": 474,
       "css": 66
     },
+    "/campaigns/[publicId]/characters/[characterId]/edit": {
+      "css": 58
+    },
     "/campaigns/[publicId]/codex": {
       "css": 66
     },
@@ -75,9 +78,6 @@
     },
     "/campaigns/[publicId]/players": {
       "js": 406,
-      "css": 66
-    },
-    "/campaigns/[publicId]/players/[characterId]/review": {
       "css": 66
     },
     "/campaigns/[publicId]/players/distribute": {

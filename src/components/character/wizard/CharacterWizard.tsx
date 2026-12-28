@@ -25,11 +25,12 @@ import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
+import EditGate from '../EditGate';
 import RekeyNotice from '../RekeyNotice';
 import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import { StepDetails } from './StepDetails';
-import type { CharacterDraft, StepProps } from './types';
+import type { CharacterDraft, PlayerOnly, StepProps } from './types';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/advancing';
 import '../../../i18n/parts/base';
@@ -121,8 +122,18 @@ function premadeDraft(premade: PremadeCharacter, lang: Locale, campaign: WizardC
   return { ...emptyDraft(), ...values };
 }
 
+/** How a DM role's edit of a player's character differs from the owner's own */
+export interface ForPlayer {
+  playerOnly: PlayerOnly;
+  /** What the DM should know before editing */
+  notice: string | null;
+  /** Stores the draft for the player instead of the sections */
+  save: (draft: CharacterDraft) => Promise<void>;
+  doneHref: string;
+}
+
 /** Section values of a draft; `card` is null while the character has no name */
-function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: ResolvedBuild, content: RulesContent) {
+export function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: ResolvedBuild, content: RulesContent) {
   const name = draft.name.trim();
   const card: SectionValues['card'] | null = name
     ? {
@@ -150,7 +161,7 @@ function toSections(draft: CharacterDraft, labels: RulesLabels, resolved: Resolv
 
 type SaveState = { kind: 'idle' | 'pending' | 'saving' | 'saved' } | { kind: 'failed'; message: string };
 
-interface Stored {
+export interface Stored {
   id: string;
   publicId: string;
   keyVersion: number;
@@ -165,7 +176,7 @@ function usesCampaignContent(build: CharacterBuild): boolean {
   return values.some((value) => typeof value === 'string' && parseContentRef(value)?.source === 'campaign');
 }
 
-function Editor({
+export function Editor({
   lang,
   identity,
   content,
@@ -180,7 +191,10 @@ function Editor({
   assignedRules = null,
   sharing = null,
   initialReserve = false,
+  forPlayer = null,
 }: {
+  /** A DM role edits a player's character (PlayerCharacterEditor.tsx) */
+  forPlayer?: ForPlayer | null;
   /** The stored character is parked in reserve (plan 20261214_plan_character_handover.md) */
   initialReserve?: boolean;
   campaign: WizardCampaign | null;
@@ -211,6 +225,7 @@ function Editor({
   // Choices from a previous campaign that this campaign has a copy of: the
   // player decides whether to use it (plan section 7.9).
   const [notice, setNotice] = useState<WizardNotice | null>(() => {
+    if (forPlayer?.notice) return { tone: 'warning', message: forPlayer.notice };
     // A draft for a campaign opened without it (another browser): its campaign picks can't resolve
     if (!campaignId && usesCampaignContent(initial.build)) return { tone: 'warning', message: t.campaignContext.missing };
     const { relinked } = relinkFormerRefs(initial.build, content);
@@ -263,7 +278,7 @@ function Editor({
   };
   const storedPortrait = useRef(initialStored ? (initial.portrait?.path ?? null) : null);
   const [pictures] = useState(() => replacedPictures((path) => void deletePortrait(path)));
-  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked: levelLocked || editing, pictures });
+  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked: levelLocked || editing, pictures, playerOnly: forPlayer?.playerOnly });
   const { resolved, sheet, issues } = build;
   const storedIssues = useMemo(() => validateCharacterBuild((finished ?? initial).build, content, rulesOptions), [finished, initial, content, rulesOptions]);
   const mayStore = data.name.trim() !== '' && opensNothingNew(storedIssues, issues);
@@ -291,6 +306,12 @@ function Editor({
     setSaveState({ kind: 'saving' });
     failure.current = null;
     try {
+      if (forPlayer) {
+        await forPlayer.save(draft);
+        savedSnapshot.current = snapshot;
+        setSaveState({ kind: 'saved' });
+        return;
+      }
       if (editing && stored.current) await createCheckpoint(stored.current.id, 'before_change');
       if (!stored.current) {
         const created = await createCharacter(reserve && campaign?.dm ? campaign.id : undefined);
@@ -349,7 +370,7 @@ function Editor({
       lastSaveAt.current = Date.now();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- noteCampaign reads only the campaign and the parties, which the list covers
-  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId, reserve, pictures, editing]);
+  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId, reserve, pictures, editing, forPlayer]);
 
   const runSave = useCallback(() => {
     if (saving.current) return saving.current;
@@ -367,7 +388,7 @@ function Editor({
     return () => window.clearTimeout(timer);
   }, [data, dirty, runSave, editing]);
 
-  const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures };
+  const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures, playerOnly: forPlayer?.playerOnly };
 
   /**
    * Before a share changes: store open edits (re-encrypting must start from
@@ -489,10 +510,15 @@ function Editor({
     try {
       await saving.current;
       await runSave();
+      if (failure.current) throw failure.current;
       if (blocked.current || !stored.current) throw new CharacterApiError(409, dictionary.characters.errors.revisionConflict);
       if (!failure.current && JSON.stringify(latest.current) !== savedSnapshot.current) await runSave();
       // Leaving now would lose what was not stored
       if (failure.current) throw failure.current;
+      if (forPlayer) {
+        window.location.assign(forPlayer.doneHref);
+        return;
+      }
       await setCharacterStatus(stored.current.id, 'complete');
       setFinished(latest.current);
       savedSnapshot.current = JSON.stringify(latest.current);
@@ -595,6 +621,7 @@ function Editor({
             className="mb-2"
           />
         )}
+        {forPlayer && <p className="mb-1 text-2xs text-fg-muted">{formatMessage(dictionary.characters.edits.hint, { name: forPlayer.playerOnly.name })}</p>}
         <p className={`flex items-center gap-1.5 text-2xs ${saveState.kind === 'failed' ? 'text-danger' : 'text-fg-muted'}`} aria-live="polite">
           <Icon name={shownKind === 'saving' ? 'loader' : shownKind === 'failed' ? 'alert-circle' : 'save'} className={shownKind === 'saving' ? 'animate-spin' : undefined} />
           {statusText}
@@ -604,6 +631,27 @@ function Editor({
     />
     </RollStreamProvider>
   );
+}
+
+/** The draft of stored sections */
+export function draftOf(card: SectionValues['card'] | null, sheet: SectionValues['sheet'] | null, story: SectionValues['story'] | null): CharacterDraft {
+  const draft = emptyDraft();
+  if (sheet) {
+    draft.build = sheet.build;
+    draft.notes = sheet.notes;
+    draft.references = sheet.references ?? {};
+    if (sheet.companions) draft.companions = sheet.companions;
+  }
+  if (card) {
+    draft.name = card.name;
+    draft.portrait = card.portrait;
+    if (card.art) draft.art = card.art;
+  }
+  if (story) {
+    draft.story = { ...emptyStory(), ...story.fields };
+    if (story.profile) draft.profile = story.profile;
+  }
+  return draft;
 }
 
 /** Decrypts an existing character into a draft */
@@ -616,30 +664,20 @@ async function openRecord(record: CharacterRecord, identity: Identity): Promise<
   if ((!card.ok && card.reason === 'damaged') || (!sheet.ok && sheet.reason === 'damaged') || (!story.ok && story.reason === 'damaged')) {
     return null;
   }
-  const draft = emptyDraft();
   const stored: Stored = { id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {} };
   if (sheet.ok) {
-    draft.build = sheet.value.build;
-    draft.notes = sheet.value.notes;
-    draft.references = sheet.value.references ?? {};
-    if (sheet.value.companions) draft.companions = sheet.value.companions;
     stored.handles.sheet = sheet.handle;
     stored.saved.sheet = JSON.stringify(sheet.value);
   }
   if (card.ok) {
-    draft.name = card.value.name;
-    draft.portrait = card.value.portrait;
-    if (card.value.art) draft.art = card.value.art;
     stored.handles.card = card.handle;
     stored.saved.card = JSON.stringify(card.value);
   }
   if (story.ok) {
-    draft.story = { ...emptyStory(), ...story.value.fields };
-    if (story.value.profile) draft.profile = story.value.profile;
     stored.handles.story = story.handle;
     stored.saved.story = JSON.stringify(story.value);
   }
-  return { draft, stored };
+  return { draft: draftOf(card.ok ? card.value : null, sheet.ok ? sheet.value : null, story.ok ? story.value : null), stored };
 }
 
 function Loader({
@@ -806,13 +844,15 @@ function CharacterWizard({ userId, ...props }: CharacterWizardProps) {
   }
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
-      {(identity) =>
-        campaignId ? (
-          <CampaignBody {...props} identity={identity} dictionary={dictionary} campaignId={campaignId} />
-        ) : (
-          <Body {...props} identity={identity} dictionary={dictionary} campaignId={null} />
-        )
-      }
+      {(identity) => (
+        <EditGate record={props.record} identity={identity} lang={props.lang}>
+          {campaignId ? (
+            <CampaignBody {...props} identity={identity} dictionary={dictionary} campaignId={campaignId} />
+          ) : (
+            <Body {...props} identity={identity} dictionary={dictionary} campaignId={null} />
+          )}
+        </EditGate>
+      )}
     </IdentityGate>
   );
 }

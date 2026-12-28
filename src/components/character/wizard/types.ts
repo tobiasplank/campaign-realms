@@ -40,4 +40,12 @@ export interface StepProps {
   dictionary: TranslationDictionary;
   /** Portraits the draft gave up wait here for the save; wizards that store no portrait leave it out */
   pictures?: ReplacedPictures;
+  /** Set while a DM role edits a player's character: only the player changes the portrait, and the story unless they share it */
+  playerOnly?: PlayerOnly;
+}
+
+/** What stays with the player, and their name */
+export interface PlayerOnly {
+  name: string;
+  story: boolean;
 }

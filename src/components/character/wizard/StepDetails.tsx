@@ -98,9 +98,10 @@ export function PortraitTools({ data, update, upload, dictionary, t }: { data: C
   );
 }
 
-export function StepDetails({ data, update, dictionary, t: tw, pictures }: StepProps) {
+export function StepDetails({ data, update, dictionary, t: tw, pictures, playerOnly }: StepProps) {
   const t = tw.detailsStep;
   const upload = usePortraitUpload(data, update, t, pictures);
+  const storyHidden = playerOnly?.story;
 
   const profile: CharacterProfile = data.profile ?? {};
   const setProfile = (patch: Partial<CharacterProfile>) => update({ profile: { ...profile, ...patch } });
@@ -122,71 +123,81 @@ export function StepDetails({ data, update, dictionary, t: tw, pictures }: StepP
         required
       />
 
-      <div className="space-y-2">
-        <span className="block text-xs font-semibold text-fg-secondary">{t.portrait}</span>
-        <div className="flex flex-wrap items-center gap-4">
-          {/* The portrait itself opens the file dialog, like the button (feedback 3.2). */}
-          <button type="button" className="realm-portrait-picker" onClick={upload.open} disabled={upload.uploading} aria-label={t.portraitChoose}>
-            <PortraitImage portrait={data.portrait} art={data.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name: data.name })} />
-            <span className="realm-portrait-picker__overlay" aria-hidden="true">
-              <Icon name={upload.uploading ? 'loader' : 'image'} className={upload.uploading ? 'animate-spin' : undefined} />
-              <span>{upload.uploading ? t.portraitUploading : t.portraitChoose}</span>
-            </span>
-          </button>
-          <div className="space-y-2">
-            <PortraitFileInput upload={upload} />
-            <Button variant="secondary" size="sm" icon="image" busy={upload.uploading} onClick={upload.open}>
-              {upload.uploading ? t.portraitUploading : t.portraitChoose}
-            </Button>
-            <p className="text-2xs text-fg-muted max-w-sm">{t.portraitHint}</p>
+      {!playerOnly && (
+        <div className="space-y-2">
+          <span className="block text-xs font-semibold text-fg-secondary">{t.portrait}</span>
+          <div className="flex flex-wrap items-center gap-4">
+            {/* The portrait itself opens the file dialog, like the button (feedback 3.2). */}
+            <button type="button" className="realm-portrait-picker" onClick={upload.open} disabled={upload.uploading} aria-label={t.portraitChoose}>
+              <PortraitImage portrait={data.portrait} art={data.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name: data.name })} />
+              <span className="realm-portrait-picker__overlay" aria-hidden="true">
+                <Icon name={upload.uploading ? 'loader' : 'image'} className={upload.uploading ? 'animate-spin' : undefined} />
+                <span>{upload.uploading ? t.portraitUploading : t.portraitChoose}</span>
+              </span>
+            </button>
+            <div className="space-y-2">
+              <PortraitFileInput upload={upload} />
+              <Button variant="secondary" size="sm" icon="image" busy={upload.uploading} onClick={upload.open}>
+                {upload.uploading ? t.portraitUploading : t.portraitChoose}
+              </Button>
+              <p className="text-2xs text-fg-muted max-w-sm">{t.portraitHint}</p>
+            </div>
+          </div>
+          <PortraitTools data={data} update={update} upload={upload} dictionary={dictionary} t={t} />
+        </div>
+      )}
+
+      {!storyHidden && (
+        <div className="space-y-4 pt-4 border-t border-line-subtle">
+          <div>
+            <h3 className="font-serif font-bold text-heading">{t.profileTitle}</h3>
+            <p className="text-2xs text-fg-muted mt-1">{t.profileHint}</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {PROFILE_FIELDS.filter((field) => field !== 'faith').map((field) => (
+              <TextField
+                key={field}
+                label={t.profile[field]}
+                value={profile[field] ?? ''}
+                onChange={(value) => setProfile({ [field]: value })}
+                maxLength={LIMITS.profileField}
+              />
+            ))}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <SelectField
+              label={t.profile.lifestyle}
+              value={profile.lifestyle ?? ''}
+              options={lifestyleOptions}
+              onChange={(value) => setProfile({ lifestyle: value === '' ? undefined : value })}
+              hint={t.lifestyleHint}
+            />
+            <TextField label={t.profile.faith} value={profile.faith ?? ''} onChange={(faith) => setProfile({ faith })} maxLength={LIMITS.profileField} hint={t.faithHint} />
           </div>
         </div>
-        <PortraitTools data={data} update={update} upload={upload} dictionary={dictionary} t={t} />
-      </div>
+      )}
 
       <div className="space-y-4 pt-4 border-t border-line-subtle">
-        <div>
-          <h3 className="font-serif font-bold text-heading">{t.profileTitle}</h3>
-          <p className="text-2xs text-fg-muted mt-1">{t.profileHint}</p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {PROFILE_FIELDS.filter((field) => field !== 'faith').map((field) => (
-            <TextField
-              key={field}
-              label={t.profile[field]}
-              value={profile[field] ?? ''}
-              onChange={(value) => setProfile({ [field]: value })}
-              maxLength={LIMITS.profileField}
-            />
-          ))}
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField
-            label={t.profile.lifestyle}
-            value={profile.lifestyle ?? ''}
-            options={lifestyleOptions}
-            onChange={(value) => setProfile({ lifestyle: value === '' ? undefined : value })}
-            hint={t.lifestyleHint}
-          />
-          <TextField label={t.profile.faith} value={profile.faith ?? ''} onChange={(faith) => setProfile({ faith })} maxLength={LIMITS.profileField} hint={t.faithHint} />
-        </div>
-      </div>
-
-      <div className="space-y-4 pt-4 border-t border-line-subtle">
-        <div>
-          <h3 className="font-serif font-bold text-heading">{t.storyTitle}</h3>
-          <p className="text-2xs text-fg-muted mt-1">{t.storyHint}</p>
-        </div>
-        {STORY_FIELDS.map((field) => (
-          <TextField
-            key={field}
-            label={t.fields[field]}
-            value={data.story[field]}
-            onChange={(value) => update({ story: { ...data.story, [field]: value } })}
-            rows={field === 'backstory' ? 6 : 3}
-            maxLength={LIMITS.storyField}
-          />
-        ))}
+        {storyHidden ? (
+          <p className="text-xs text-fg-muted">{formatMessage(dictionary.characters.edits.storyHidden, { name: playerOnly.name })}</p>
+        ) : (
+          <>
+            <div>
+              <h3 className="font-serif font-bold text-heading">{t.storyTitle}</h3>
+              <p className="text-2xs text-fg-muted mt-1">{t.storyHint}</p>
+            </div>
+            {STORY_FIELDS.map((field) => (
+              <TextField
+                key={field}
+                label={t.fields[field]}
+                value={data.story[field]}
+                onChange={(value) => update({ story: { ...data.story, [field]: value } })}
+                rows={field === 'backstory' ? 6 : 3}
+                maxLength={LIMITS.storyField}
+              />
+            ))}
+          </>
+        )}
         <TextField label={t.notes} value={data.notes} onChange={(notes) => update({ notes })} rows={4} maxLength={LIMITS.notes} />
       </div>
     </div>
