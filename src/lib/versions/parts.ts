@@ -78,6 +78,7 @@ export const PARTS = {
       'src/components/campaign/cockpit/CockpitPlan.tsx',
       'src/components/planning/',
       'src/lib/planning/',
+      'src/styles/collab.late.css',
       `${CAMPAIGN}/planning.astro`,
       `${CAMPAIGN_API}/planning-live.ts`,
     ],

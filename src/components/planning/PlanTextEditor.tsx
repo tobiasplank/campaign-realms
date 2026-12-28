@@ -24,6 +24,9 @@ import { sharedField } from '../../lib/ui/unsavedText';
 import type { OpenPlanEntry } from '../../lib/planning/store';
 import type { LiveStart } from './usePlanLive';
 import '../../styles/writing.css';
+import styles from '../../styles/collab.late.css?url';
+
+export { styles };
 
 type Labels = TranslationDictionary['planning']['editor'];
 
