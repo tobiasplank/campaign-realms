@@ -49,6 +49,9 @@ export interface Lineup {
 
 const figureOf = (encounter: string, { characterId, pid }: Combatant): FigureOf => (characterId ? { kind: 'character', id: characterId } : { kind: 'fighter', encounter, pid });
 
+/** The NPC a figure stands for, also one left from a fight before */
+const npcOf = ({ of, npc }: Figure): string | null => (of.kind === 'npc' ? of.id : (npc ?? null));
+
 /** `figures`: all of the map, as DM roles read them. Who got away, is dead or defeated needs no place any more; somebody dying still does. */
 export function lineupOn(encounter: string, { combatants }: Pick<EncounterState, 'combatants'>, figures: readonly Figure[]): Lineup {
   const characters = new Set(figures.flatMap(({ of }) => (of.kind === 'character' ? [of.id] : [])));
@@ -64,7 +67,7 @@ export function lineupOn(encounter: string, { combatants }: Pick<EncounterState,
       continue;
     }
     if (who.away || (who.kind === 'pc' ? who.pc?.dead : isDown(who))) continue;
-    const figure = who.npcId ? figures.find(({ id, of }) => of.kind === 'npc' && of.id === who.npcId && !taken.has(id)) : undefined;
+    const figure = who.npcId ? figures.find((other) => npcOf(other) === who.npcId && !taken.has(other.id)) : undefined;
     if (figure) {
       taken.add(figure.id);
       asNpc.push({ who, figure });
@@ -94,9 +97,11 @@ export function nextToPlace({ encounter, hidden }: FightToPlace, { foes, party }
 /** The figures that take the place of NPCs, each where its NPC stands */
 export const insteadOfNpcs = (encounter: string, asNpc: Lineup['asNpc'], mark: () => string): { drop: string[]; figures: Figure[] } => ({
   drop: asNpc.map(({ figure }) => figure.id),
-  figures: asNpc.map(({ who, figure: { of: npc, x, y, size, kept } }) => {
+  figures: asNpc.map(({ who, figure }) => {
+    const { x, y, size, kept } = figure;
+    const npc = npcOf(figure);
     const { of, hidden } = standingOf(encounter, who, size, kept === true);
-    return { id: mark(), of, size, spot: mark(), x, y, ...(hidden ? { kept: true as const } : {}), ...(npc.kind === 'npc' && of.kind === 'fighter' ? { npc: npc.id } : {}) };
+    return { id: mark(), of, size, spot: mark(), x, y, ...(hidden ? { kept: true as const } : {}), ...(npc && of.kind === 'fighter' ? { npc } : {}) };
   }),
 });
 

@@ -63,7 +63,7 @@ export default function FightBar({ lang, access, isDm, fight, loaded, stale, onC
       <ol ref={track} className="realm-fight-bar__order" aria-label={encounters.run.track.label}>
         {order.map((fighter) => {
           const token = tokens.find((one) => one.fighter === fighter);
-          const face = <FigureFace kind={fighter.characterId ? 'character' : 'fighter'} face={fighter.characterId ? (faces.characters?.get(fighter.characterId) ?? null) : null} image={fighter.image} hidden={fighter.hidden && !fighter.image} />;
+          const face = <FigureFace kind={fighter.characterId ? 'character' : 'fighter'} face={fighter.characterId ? (faces.characters?.get(fighter.characterId) ?? null) : null} fighter={fighter} />;
           const says = [nameOf(fighter), turnText(lang, fighter), healthText(lang, fighter)].filter(Boolean).join(' · ');
           return (
             <li key={fighter.pid} data-camp={fighter.camp} data-down={fighter.down || undefined} aria-current={fighter.turn === 'now' ? 'true' : undefined}>

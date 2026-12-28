@@ -7,5 +7,6 @@
     "players": "none"
   },
   "summary": "Show the running fight on the figures of a map: hit points, whose turn it is and its end, conditions and hidden opponents as unknown; put a fight on a map and take opponents off it afterwards",
-  "reason": "Dashboard and players only hold the shared addresses of the map and fight pages, nothing changes there"
+  "reason": "Dashboard and players only hold the shared addresses of the map and fight pages, nothing changes there",
+  "note": "20261228-map-fight"
 }

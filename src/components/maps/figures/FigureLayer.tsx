@@ -256,7 +256,7 @@ const FigureButton = memo(function FigureButton({ lang, token, x, y, width, goin
       aria-pressed={choosing ? chosen : undefined}
       aria-describedby={token.movable ? 'realm-figure-keys' : undefined}
     >
-      <FigureFace kind={token.kind} face={token.card} image={fighter?.image} hidden={fighter?.hidden && !fighter.image} />
+      <FigureFace kind={token.kind} face={token.card} fighter={fighter} />
       {fighter?.ring && <Ring ring={fighter.ring} />}
       <span className="realm-figure__name">
         {name}

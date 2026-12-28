@@ -100,7 +100,7 @@ interface RowProps {
 const Row = ({ kind, face, fighter, name, line, icon, label, pressed, onClick }: RowProps) => (
   <button type="button" className="realm-figure-row" aria-pressed={pressed} title={label} onClick={onClick}>
     <span className="realm-figure-row__face">
-      <FigureFace kind={kind} face={face} image={fighter?.image} hidden={fighter?.hidden && !fighter.image} />
+      <FigureFace kind={kind} face={face} fighter={fighter} />
     </span>
     <span className="min-w-0 flex-1">
       <span className="block truncate text-sm font-semibold text-fg">{name}</span>

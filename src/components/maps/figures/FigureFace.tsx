@@ -3,7 +3,7 @@ import { PictureOrIcon } from '../../base/EntityAvatar';
 import type { IconName } from '../../base/Icon';
 import { usePortraitUrl } from '../../character/usePortraitUrl';
 import { isArtId, portraitArt } from '../../../lib/art';
-import type { CombatantImage } from '../../../lib/encounters/events';
+import type { CombatantImage, CombatantKind } from '../../../lib/encounters/events';
 import { artPicturePath } from '../../../lib/srd/pictureKinds';
 import { useSrdPicture } from '../../../lib/srd/useSrdPicture';
 import type { TokenKind } from '../../../lib/maps/figures/token';
@@ -14,13 +14,14 @@ const ICONS: Record<TokenKind, IconName> = { character: 'emblem-character', npc:
 interface FigureFaceProps {
   kind: TokenKind;
   face: Pick<Face, 'portrait' | 'art'> | null;
-  /** The picture of an opponent in the fight */
-  image?: CombatantImage | null;
-  /** Players don't know who it is, so the symbol says nothing of its kind */
-  hidden?: boolean;
+  /** Who it is in the fight, with the picture it has there */
+  fighter?: { kind: CombatantKind; image?: CombatantImage | null; hidden?: boolean } | null;
 }
 
-export default function FigureFace({ kind, face, image, hidden }: FigureFaceProps) {
+export default function FigureFace({ kind, face, fighter }: FigureFaceProps) {
+  const image = fighter?.image;
+  // An NPC is no beast, and where players don't know who it is the symbol says nothing of its kind
+  const person = fighter && (fighter.kind === 'npc' || (fighter.hidden && !image));
   const portrait = face?.portrait ?? (image && 'portrait' in image ? image.portrait : null);
   const url = usePortraitUrl(portrait);
   const painted = portrait ? null : image && 'art' in image && isArtId(image.art) ? image.art : portraitArt(face?.art);
@@ -29,7 +30,7 @@ export default function FigureFace({ kind, face, image, hidden }: FigureFaceProp
   const paintedUrl = useSrdPicture('art', painted && artPicturePath(painted));
   return (
     <span className="realm-figure-face" data-kind={kind} aria-hidden="true">
-      <PictureOrIcon src={url ?? monsterUrl ?? paintedUrl} crop={url ? portrait?.crop : monsterUrl ? monster?.crop : null} icon={hidden ? ICONS.unknown : ICONS[kind]} iconClassName="realm-figure-face__icon" />
+      <PictureOrIcon src={url ?? monsterUrl ?? paintedUrl} crop={url ? portrait?.crop : monsterUrl ? monster?.crop : null} icon={person ? ICONS.unknown : ICONS[kind]} iconClassName="realm-figure-face__icon" />
     </span>
   );
 }

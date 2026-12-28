@@ -81,13 +81,11 @@ export default function TakeFoesOff({ lang, campaignId, identity, encounter, sta
       showToast(t.failed, 'danger');
     }
     const count = done.reduce((sum, { off }) => sum + off.length, 0);
-    const npcs = done.some(({ back }) => back.length > 0);
     if (done.length > 0) {
       const hidden = [...new Set(done.flatMap(nowHidden).map(({ of }) => (of.kind === 'fighter' && state.combatants.find(({ pid }) => pid === of.pid)?.name) || encounters.run.unknownCreature))];
       const says = [
         count === 0 ? t.doneNpcs : count === 1 ? t.doneOne : formatMessage(t.doneMany, { count }),
-        count > 0 && npcs ? t.npcsStay : '',
-        hidden.length > 0 ? formatMessage(hidden.length === 1 ? t.hiddenOne : t.hiddenMany, { names: new Intl.ListFormat(lang).format(hidden) }) : '',
+        hidden.length > 0 ? formatMessage(t.hidden, { names: new Intl.ListFormat(lang).format(hidden) }) : '',
       ];
       showUndoToast(says.filter(Boolean).join(' '), async () => {
         for (const { open, ...cleared } of done) await saveFigures(access, open, (figures) => uncleared(cleared, figures, newMark));
@@ -97,9 +95,13 @@ export default function TakeFoesOff({ lang, campaignId, identity, encounter, sta
     await lookAgain();
     setBusy(false);
   };
+  const onlyNpcs = maps.every(({ off }) => off.length === 0);
   return (
-    <Button variant="secondary" icon="map" busy={busy} onClick={() => void takeOff()}>
-      {maps.every(({ off }) => off.length === 0) ? t.npcs : maps.length === 1 ? t.one : t.several}
-    </Button>
+    <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
+      <p className="min-w-0 grow basis-60 text-xs text-fg-muted">{onlyNpcs ? t.npcsHint : t.hint}</p>
+      <Button variant="secondary" icon="map" busy={busy} onClick={() => void takeOff()}>
+        {onlyNpcs ? t.npcs : maps.length === 1 ? t.one : t.several}
+      </Button>
+    </div>
   );
 }

@@ -71,7 +71,7 @@ export default function FigureWindow({ lang, token, dm, onClose }: FigureWindowP
     <div ref={root} className="realm-map-window realm-figure-window" role="group" aria-label={name} tabIndex={-1} data-map-panel="">
       <div className="flex items-start gap-3">
         <span className="realm-figure-window__face">
-          <FigureFace kind={kind} face={card} image={fighter?.image} hidden={fighter?.hidden && !fighter.image} />
+          <FigureFace kind={kind} face={card} fighter={fighter} />
         </span>
         <div className="min-w-0 flex-1 self-center">
           <h3 className="font-serif text-lg font-bold break-words text-heading">{name}</h3>

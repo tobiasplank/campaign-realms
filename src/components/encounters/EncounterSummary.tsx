@@ -42,7 +42,7 @@ interface EncounterSummaryProps {
   /** DM roles: when the loot was handed out last, on whichever device; null while it wasn't */
   distributedAt?: string | null;
   busy?: boolean;
-  /** DM roles: what else the end asks for, beside the loot */
+  /** DM roles: what else the end asks for, a row of its own above the loot */
   extra?: ReactNode;
   /** A fight of the history (S1b): no loot line */
   past?: boolean;
@@ -144,20 +144,20 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
         {summary.chase.length === 0 && opponents(t.remaining, summary.remaining)}
       </div>
 
+      {extra}
       {!past && (
       <footer className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
         {onDistribute && distributedAt ? (
-          <p className="flex min-w-0 grow basis-60 items-center gap-2 text-sm text-fg">
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg">
             <Icon name="check" className="text-success" />
             {formatMessage(t.distributedAt, { time: times.format(new Date(distributedAt)) })}
           </p>
         ) : (
-          <p className="flex min-w-0 grow basis-60 items-center gap-2 text-xs text-fg-muted">
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-xs text-fg-muted">
             <Icon name="package" />
             {onDistribute ? t.lootDm : t.lootPlayer}
           </p>
         )}
-        {extra}
         {onDistribute &&
           (distributedAt && asking ? (
             <ConfirmBar confirm={{ key: 'loot', text: t.confirmAgain, label: t.distributeAgain, run: async () => onDistribute() }} onClose={() => setAsking(false)} cancel={dictionary.ui.cancel} />

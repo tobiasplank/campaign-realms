@@ -151,7 +151,7 @@ export default function PutOnMapDialog({ lang, campaignId, publicId, userId, ide
                   <ul className="realm-fight-faces">
                     {joining.slice(0, FACES_MAX).map((who) => (
                       <li key={who.pid} data-camp={who.camp} title={nameOf(who)}>
-                        <FigureFace kind={who.characterId ? 'character' : 'fighter'} face={(who.characterId && characters?.get(who.characterId)) || null} image={who.characterId ? null : who.image} />
+                        <FigureFace kind={who.characterId ? 'character' : 'fighter'} face={(who.characterId && characters?.get(who.characterId)) || null} fighter={who.characterId ? null : who} />
                         <span className="sr-only">{nameOf(who)}</span>
                       </li>
                     ))}

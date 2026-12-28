@@ -160,6 +160,13 @@ describe('putting a fight on a map', () => {
     expect(apply([], uncleared(cleared, [], mark)).map(({ of }) => of.kind === 'fighter' && of.pid)).toEqual(['g1', 'g2']);
   });
 
+  it('knows an NPC again that still stands there from a fight before', () => {
+    const left = fighter('odo', { x: 5, npc: GRAF }, MAP);
+    const { asNpc } = lineupOn(FIGHT, state(), [left]);
+    expect(asNpc.map(({ who }) => who.pid)).toEqual(['graf']);
+    expect(insteadOfNpcs(FIGHT, asNpc, mark)).toMatchObject({ drop: [left.id], figures: [{ of: { kind: 'fighter', encounter: FIGHT, pid: 'graf' }, x: 5, npc: GRAF }] });
+  });
+
   it('hands the fight to one map once, and nothing else', () => {
     const kept = new Map<string, string>();
     const store: HandoffStorage = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value), removeItem: (key) => void kept.delete(key) };
