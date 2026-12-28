@@ -34,6 +34,7 @@ import { useSrdPicture } from '../../../lib/srd/useSrdPicture';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/dashboards';
 import '../../../i18n/parts/identity';
 import '../../../i18n/parts/logs';
@@ -259,7 +260,7 @@ function DashboardPlaceholder({ props, dictionary }: { props: CampaignDashboardP
 }
 
 /** One open item: text, optional details link and answer buttons */
-function AttentionRow({ icon, text, meta, href, linkLabel, children }: { icon: IconName; text: ReactNode; meta?: string; href?: string; linkLabel?: string; children?: ReactNode }) {
+function AttentionRow({ icon, text, meta, hint, href, linkLabel, children }: { icon: IconName; text: ReactNode; meta?: string; hint?: ReactNode; href?: string; linkLabel?: string; children?: ReactNode }) {
   return (
     <li className="realm-open-point gap-3 rounded-lg border border-line-subtle bg-surface-sunken p-3">
       <Icon name={icon} className="shrink-0 text-gold" />
@@ -273,6 +274,7 @@ function AttentionRow({ icon, text, meta, href, linkLabel, children }: { icon: I
             <p className="text-sm text-fg">{text}</p>
           )}
           {meta && <p className="text-2xs text-fg-muted">{meta}</p>}
+          {hint}
         </div>
         <div className="flex flex-wrap gap-2 empty:hidden">
           {children}
@@ -523,6 +525,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const { campaignId, campaignPublicId, isDm, records } = props;
 
   const [cards, setCards] = useState<Map<string, CardSummary>>(new Map());
+  /** The cards were read, or can't be */
+  const [cardsSettled, setCardsSettled] = useState(false);
   const [attention, setAttention] = useState<CampaignAttention | null>(null);
   const [presence, setPresence] = useState<Map<string, string> | null>(null);
   const [waiting, setWaiting] = useState<AttentionCharacter[]>([]);
@@ -553,7 +557,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   useEffect(() => {
     void openCharacterCards(campaignId, records, identity)
       .then(setCards)
-      .catch((err) => console.warn('[dashboard] Opening character cards failed:', err));
+      .catch((err) => console.warn('[dashboard] Opening character cards failed:', err))
+      .finally(() => setCardsSettled(true));
   }, [campaignId, records, identity]);
 
   // The visit is recorded once; live updates reuse the same window
@@ -713,6 +718,10 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   );
 
   const characterName = (id: string) => cards.get(id)?.name ?? logT.unknownCharacter;
+  /** Nobody accepts for a character the row can't name (its level is unknown, too); declining stays possible unless all names are missing */
+  const unnamed = (id: string) => !cards.has(id);
+  const undecided = (id: string) => unnamed(id) && (!cardsSettled || playersUnread() !== null);
+  const nameHint = (id: string) => cardsSettled && unnamed(id) && <p className="text-2xs text-warning">{dictionary.ui.nameUnread}</p>;
   const partyName = (id: string) => {
     const party = parties.parties.find((entry) => entry.id === id);
     return party ? parties.nameOf(party.name) : t.unknownParty;
@@ -840,13 +849,14 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                     icon="flag"
                     text={formatMessage(t.attention.partyRequest, { character: characterName(request.characterId), party: partyName(request.partyId) })}
                     meta={when(request.createdAt)}
+                    hint={nameHint(request.characterId)}
                   >
                     <Button
                       size="sm"
                       variant="primary"
                       icon="check"
                       busy={busy === key}
-                      disabled={busy !== null}
+                      disabled={busy !== null || unnamed(request.characterId)}
                       onClick={() => void answer(key, () => acceptPartyRequest(campaignId, request.partyId, request.characterId), t.accepted)}
                     >
                       {t.accept}
@@ -855,7 +865,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                       size="sm"
                       variant="ghost"
                       icon="close"
-                      disabled={busy !== null}
+                      disabled={busy !== null || undecided(request.characterId)}
                       onClick={() => void answer(key, () => leaveParty(campaignId, request.partyId, request.characterId), t.declined)}
                     >
                       {t.decline}
@@ -872,11 +882,12 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                     amount: request.request.amount,
                   })}
                   meta={[request.request.reason, when(request.createdAt)].filter(Boolean).join(' · ')}
+                  hint={nameHint(request.request.characterId)}
                 >
-                  <Button size="sm" variant="primary" icon="check" busy={busy === request.id} disabled={busy !== null} onClick={() => void answerAdvancement(request, true)}>
+                  <Button size="sm" variant="primary" icon="check" busy={busy === request.id} disabled={busy !== null || unnamed(request.request.characterId)} onClick={() => void answerAdvancement(request, true)}>
                     {t.accept}
                   </Button>
-                  <Button size="sm" variant="ghost" icon="close" disabled={busy !== null} onClick={() => void answerAdvancement(request, false)}>
+                  <Button size="sm" variant="ghost" icon="close" disabled={busy !== null || undecided(request.request.characterId)} onClick={() => void answerAdvancement(request, false)}>
                     {t.decline}
                   </Button>
                 </AttentionRow>

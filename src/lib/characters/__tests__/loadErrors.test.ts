@@ -12,6 +12,8 @@ import { GET as content } from '../../../pages/api/campaigns/[id]/content/index'
 import { GET as revisions } from '../../../pages/api/campaigns/[id]/content/[contentId]/revisions';
 import { GET as logs } from '../../../pages/api/campaigns/[id]/logs/index';
 import { GET as messages } from '../../../pages/api/campaigns/[id]/messages';
+import { GET as proposals } from '../../../pages/api/campaigns/[id]/proposals';
+import { GET as recipients } from '../../../pages/api/campaigns/[id]/unlock-recipients';
 import { GET as npcs } from '../../../pages/api/campaigns/[id]/npcs/index';
 import { GET as approvals } from '../../../pages/api/characters/[id]/approvals';
 import { GET as ownCharacters } from '../../../pages/api/characters';
@@ -21,6 +23,7 @@ import { loadRunningSession } from '../../campaign/runningSession';
 import { loadCatalogCampaigns } from '../../catalog/server';
 import { createSupabaseServerClient } from '../../supabase';
 import { pageRead, partRead, readCampaignSheet, readCheckpoints, readForEditing, readJoinedCampaign, readOwnCharacter, readOwnSheet, readTakeover } from '../pages';
+import { approvalState } from '../sharing';
 import { loadCampaignPlayers, type ServerClient } from '../server';
 
 const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
@@ -78,9 +81,11 @@ afterEach(() => vi.restoreAllMocks());
 describe('loading characters', () => {
   const reads: [string, APIRoute, string, string[]][] = [
     ['the own ones', ownCharacters, '', ['characters', 'character_sections', 'character_key_grants']],
-    ['those of a campaign', campaignCharacters, '', ['campaigns', 'campaign_members', 'characters', 'character_sections', 'character_key_grants', 'character_approvals', 'profiles']],
+    ['those of a campaign', campaignCharacters, '', ['campaigns', 'campaign_members', 'characters', 'character_sections', 'character_key_grants', 'profiles']],
     ['the players', campaignCharacters, '?players=1', ['characters', 'character_sections', 'profiles']],
-    ['one for the review', campaignCharacters, '?character=abcdefghjk', ['characters', 'character_sections']],
+    ['one for the review', campaignCharacters, '?character=abcdefghjk', ['characters', 'character_sections', 'character_approvals']],
+    ['a proposal', proposals, `?character=${ID}`, ['characters', 'character_proposals', 'profiles']],
+    ['who gets keys', recipients, '', ['campaigns', 'campaign_members', 'characters', 'campaign_party_members', 'profiles']],
     ['the NPCs', npcs, '', ['characters', 'campaign_members', 'campaigns', 'profiles', 'character_sections', 'character_key_grants']],
     ['the approvals', approvals, '', ['character_approvals']],
     ['the running session', sessions, '', ['campaign_members', 'campaign_sessions']],
@@ -133,6 +138,23 @@ describe('names that could not be read', () => {
     const source = readFileSync(new URL(`../../../pages/campaigns/[publicId]/${page}.astro`, import.meta.url), 'utf8');
     expect(source).not.toContain('pageRead(');
     expect(source).toContain("<Unread players title={t('unread.players')} />");
+  });
+});
+
+/** Nobody is said to wait for an approval, and nobody to have one */
+describe('approvals that could not be read', () => {
+  it.each([['', 'others'], ['?players=1', 'records']])('opens the lists without them (%s)', async (search, list) => {
+    db.failing = 'character_approvals';
+    const { status, body } = await call(campaignCharacters, search);
+    const entry = search ? body[list][0] : body;
+    expect([status, entry.approvalsUnread]).toEqual([200, true]);
+    expect(log).toHaveBeenCalled();
+  });
+
+  it('are neither missing nor given', async () => {
+    const target = { characterId: ID, campaignId: ID, ruleset: 'srd-5.2.1', ownerId: 'member', approvals: [] };
+    expect((await approvalState(target, new Uint8Array(1))).kind).toBe('pending');
+    expect((await approvalState({ ...target, approvalsUnread: true }, new Uint8Array(1))).kind).toBe('unread');
   });
 });
 

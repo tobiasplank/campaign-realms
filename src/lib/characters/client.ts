@@ -32,7 +32,7 @@ import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { reducePlayState } from '../play/detach';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
 import type { OwnerCheckpointReason } from './checkpoints';
-import { approvalRecordWire, campaignCharacterRecordWire, characterRecordWire, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
+import { approvalRecordWire, campaignCharacterRecordWire, characterRecordWire, trueWire, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { wasRefused } from '../api/refused';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, raw, record, str, type Parser } from '../api/wire';
@@ -488,6 +488,6 @@ export function fetchCampaignCharacterLists(campaignId: string): Promise<Campaig
   return request(
     `/api/campaigns/${campaignId}/characters`,
     { method: 'GET' },
-    looseObject({ own: arr(characterRecordWire), ownApprovals: record(arr(approvalRecordWire)), others: arr(campaignCharacterRecordWire) }),
+    looseObject({ own: arr(characterRecordWire), ownApprovals: record(arr(approvalRecordWire)), others: arr(campaignCharacterRecordWire) }, { approvalsUnread: trueWire }),
   );
 }

@@ -161,6 +161,8 @@ export default function QuestDetails(props: DetailsProps) {
   const audience = payload.audience
     ? [...(payload.audience === 'gm' ? [] : payload.audience.split(' ').map((token) => (token.startsWith('p:') ? nameOfParty(token.slice(2)) : nameOfCharacter(token.slice(2)))))].join(', ')
     : null;
+  /** Releasing shows the quest to people the page can't name right now */
+  const unnamed = (payload.audience ?? '').split(' ').some((token) => token.startsWith('c:') && !props.characterNames.has(token.slice(2))) ? playersUnread() : null;
   const released = isReleased(payload, quest.visibility);
   const kind = questKindOf(payload);
   const due = isDm ? duePayments(payload, quest.secret?.payload ?? null, props.acceptance !== null) : [];
@@ -480,9 +482,10 @@ export default function QuestDetails(props: DetailsProps) {
 
       {isDm && (
         <div ref={acts} className="space-y-4">
+          {!released && unnamed && <p className="text-xs text-fg-secondary">{unnamed}</p>}
           <div className="realm-paper__acts">
             {!released ? (
-              <PaperButton look="main" icon="send" onClick={props.onRelease} disabled={props.busy}>
+              <PaperButton look="main" icon="send" onClick={props.onRelease} disabled={props.busy || unnamed !== null}>
                 {t.release}
               </PaperButton>
             ) : payload.status === 'active' ? (

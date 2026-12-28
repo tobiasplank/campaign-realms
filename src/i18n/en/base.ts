@@ -24,6 +24,7 @@ export const texts = {
     save: "Save",
     cancel: "Cancel",
     houseRule: "House rule",
+    nameUnread: "The name could not be loaded. Reload the page, then you can decide.",
     tables: {
       label: "Edit table",
       insert: "Insert table",

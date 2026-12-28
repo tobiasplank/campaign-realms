@@ -8,6 +8,8 @@ export const texts: typeof english = {
       loading: "Nebel wird geöffnet...",
       loadFailed: "Der Nebel konnte nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.",
       locked: "Der Nebel von {name} lässt sich nicht öffnen und deshalb hier nicht ändern.",
+      playersMissing: "Die Charaktere der Kampagne konnten nicht geladen werden. Du kannst den Nebel ansehen, aber nicht ändern. Lade die Seite neu.",
+      unnamed: "Unbekannt",
       nobody: "Es gibt noch keine Gruppe und keinen Charakter, für die du etwas aufdecken könntest. Lege unter „Spieler & Charaktere“ eine Gruppe an.",
       saving: "Speichert...",
       saved: "Gespeichert",

@@ -17,6 +17,7 @@ import Icon from '../base/Icon';
 import UserAvatar from '../base/UserAvatar';
 import WorldPicker from './WorldPicker';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/logs';
 import '../../i18n/parts/world';
@@ -53,6 +54,8 @@ interface Loaded {
   recipients: WikiRecipients;
   parties: { id: string; name: string }[];
   names: ReadonlyMap<string, string>;
+  /** Characters whose names could not be read: nobody would know whom a place is set for */
+  unnamed: ReadonlySet<string>;
 }
 
 export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
@@ -79,6 +82,7 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
         recipients,
         parties: parties.map((party) => ({ id: party.id, name: localize(party.name, lang, ['en']) })).sort((a, b) => compareLabels(a.name, b.name, lang)),
         names,
+        unnamed: new Set(players.records.filter((record) => !names.has(record.id)).map((record) => record.id)),
       });
       setFailed(false);
     } catch (err) {
@@ -121,6 +125,8 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
       )}
     </div>
   );
+
+  const unread = <p className="text-2xs text-warning">{dictionary.ui.nameUnread}</p>;
 
   const save = async () => {
     if (!draft) return;
@@ -176,12 +182,13 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
                       size="sm"
                       icon={apart ? 'undo' : 'map-pin'}
                       onClick={() => change((current) => withCharacterPlace(current, id, apart ? null : (current.parties[party.id] ?? null)))}
-                      disabled={!apart && !whereabouts.parties[party.id]}
+                      disabled={loaded.unnamed.has(id) || (!apart && !whereabouts.parties[party.id])}
                     >
                       {apart ? t.rejoin : t.splitOff}
                     </Button>
                   </div>
-                  {apart && picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
+                  {loaded.unnamed.has(id) && unread}
+                  {apart && !loaded.unnamed.has(id) && picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
                 </div>
               );
             })}
@@ -197,7 +204,7 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
               <span className="block text-2xs text-fg-muted">{t.noParty}</span>
             </span>
           </div>
-          {picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
+          {loaded.unnamed.has(id) ? unread : picker(t.place, whereabouts.characters[id] ?? null, (world) => change((current) => withCharacterPlace(current, id, world)))}
         </div>
       ))}
       {!props.compact && <p className="rounded-lg bg-surface-sunken p-3 text-xs text-fg-secondary">{t.note}</p>}

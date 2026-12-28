@@ -183,6 +183,7 @@ export const texts: typeof en = {
       noMatches: "Du kennst niemanden mit diesem Namen.",
       nobody: "Du kennst gerade niemanden, dem du es geben kannst.",
       blocked: "Geht gerade nicht: Der neue Schlüssel ist noch nicht bestätigt.",
+      unnamed: "Geht gerade nicht: Der Name lässt sich nicht lesen.",
       sealed: "Das Siegel ist noch ganz und bleibt es.",
       arrives: "{name} bekommt es sofort und muss es nicht annehmen.",
       npc: "Den NPC spielt dein DM.",

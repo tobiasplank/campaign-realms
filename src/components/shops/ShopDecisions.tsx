@@ -14,12 +14,14 @@ import type { Identity } from '../../lib/crypto/identity';
 import { decideShopOrder, loadDecisionRequests, type DecisionRequest, type OpenShop } from '../../lib/shops';
 import type { RepairRecord, TradeLine } from '../../lib/shops/shop';
 import { repairTargets } from '../../lib/shops/order';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { defaultStage } from '../../lib/items/conditions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { priceLabel, stageLabel, type ShopContext, type ShopLabels } from './ShopsApp';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 
 interface ShopDecisionsProps {
   shop: OpenShop;
@@ -30,6 +32,8 @@ interface ShopDecisionsProps {
   campaignId: string;
   identity: Identity;
   characterName: (id: string) => string;
+  /** The name of this character is known: only then the DM knows whose order it is */
+  isNamed: (id: string) => boolean;
   onChanged: () => Promise<void>;
 }
 
@@ -139,13 +143,14 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
                 {request.priced.problems.length > 0 && <p className="text-2xs text-danger">{t.reasons[request.priced.problems[0]]}</p>}
               </>
             )}
+            {!props.isNamed(request.characterId) && <p className="text-xs text-warning">{props.dictionary.ui.nameUnread}</p>}
             <div className="flex flex-wrap gap-2 pt-1">
               {!CLOSED.includes(request.unchecked) && (
-                <Button variant="primary" size="sm" icon="check" busy={busy === request.distributionId} disabled={busy !== null} onClick={() => void decide(request, true)}>
+                <Button variant="primary" size="sm" icon="check" busy={busy === request.distributionId} disabled={busy !== null || !props.isNamed(request.characterId)} onClick={() => void decide(request, true)}>
                   {t.decisions.approve}
                 </Button>
               )}
-              <Button variant="ghost" size="sm" icon="close" disabled={busy !== null} onClick={() => void decide(request, false)}>
+              <Button variant="ghost" size="sm" icon="close" disabled={busy !== null || (!props.isNamed(request.characterId) && playersUnread() !== null)} onClick={() => void decide(request, false)}>
                 {t.decisions.decline}
               </Button>
             </div>

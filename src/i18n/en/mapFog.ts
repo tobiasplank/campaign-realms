@@ -6,6 +6,8 @@ export const texts = {
       loading: "Opening the fog...",
       loadFailed: "The fog could not be loaded. Reload the page to try again.",
       locked: "The fog of {name} can't be opened, so it can't be changed here.",
+      playersMissing: "The characters of the campaign could not be loaded. You can look at the fog but not change it. Reload the page.",
+      unnamed: "Unknown",
       nobody: "There is no party and no character yet for whom you could uncover something. Create a party under Players and characters.",
       saving: "Saving...",
       saved: "Saved",

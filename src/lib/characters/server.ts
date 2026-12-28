@@ -300,7 +300,8 @@ export async function loadCampaignCharacters(
       .in('character_id', ids)
       .eq('recipient_id', campaignId)
       .in('recipient_kind', ['campaign', 'campaign_gm']),
-    loadApprovals(supabase, ids),
+    // A sheet that is opened or decided on needs them; in lists only a mark depends on them
+    options.publicId ? loadApprovals(supabase, ids) : orUnread(loadApprovals(supabase, ids)),
     loadPeople(supabase, characters.flatMap((character) => [character.owner_id, ...(character.handover_from ? [character.handover_from] : [])])),
   ]);
   noteUnread(sectionError, grantError);
@@ -321,7 +322,8 @@ export async function loadCampaignCharacters(
       owner: signer ? { ...owner, signingKeys: signer.signingKeys } : owner,
       updatedAt: character.updated_at,
       sections: {},
-      approvals: approvals.get(character.id) ?? [],
+      approvals: approvals?.get(character.id) ?? [],
+      ...(approvals ? {} : { approvalsUnread: true as const }),
       ...(character.reserve_campaign_id ? { reserve: true as const } : {}),
       ...(signer ? { handoverPending: true as const } : {}),
     };
@@ -381,6 +383,8 @@ export async function loadCampaignPlayers(supabase: ServerClient, campaignId: st
 export interface CampaignCharacterLists {
   own: CharacterRecord[];
   ownApprovals: Record<string, ApprovalRecord[]>;
+  /** The approvals of the own characters could not be read */
+  approvalsUnread?: true;
   others: CampaignCharacterRecord[];
 }
 
@@ -400,8 +404,9 @@ export async function loadCampaignCharacterLists(
       : Promise.resolve([]),
     loadCampaignCharacters(supabase, campaignId),
   ]);
-  const ownApprovals = Object.fromEntries(await loadApprovals(supabase, own.map((record) => record.id)));
-  return { own, ownApprovals, others: campaignCharacters.filter((record) => record.owner.id !== userId) };
+  // The list opens without them
+  const approvals = await orUnread(loadApprovals(supabase, own.map((record) => record.id)));
+  return { own, ownApprovals: Object.fromEntries(approvals ?? []), ...(approvals ? {} : { approvalsUnread: true as const }), others: campaignCharacters.filter((record) => record.owner.id !== userId) };
 }
 
 /** Byte length of a bytea column as PostgREST returns it (`\\x` hex) */

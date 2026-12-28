@@ -937,14 +937,14 @@ function EntryForm(props: {
             <SelectField
               label={t.form.assignUser}
               value={assignedUserId}
-              options={[{ value: NONE, label: t.form.nobody }, ...props.members.map((member) => ({ value: member.id, label: member.name }))]}
+              options={[{ value: NONE, label: t.form.nobody }, ...props.members.map((member) => ({ value: member.id, label: member.name })), ...(assignedUserId !== NONE && !props.members.some((member) => member.id === assignedUserId) ? [{ value: assignedUserId, label: t.unknownAuthor }] : [])]}
               onChange={setAssignedUserId}
               hint={playersUnread() ?? undefined}
             />
             <SelectField
               label={t.form.assignCharacter}
               value={assignedCharacterId}
-              options={[{ value: NONE, label: t.form.nobody }, ...props.records.map((record) => ({ value: record.id, label: props.names.get(record.id) ?? t.unknownCharacter }))]}
+              options={[{ value: NONE, label: t.form.nobody }, ...props.records.map((record) => ({ value: record.id, label: props.names.get(record.id) ?? t.unknownCharacter })), ...(assignedCharacterId !== NONE && !props.records.some((record) => record.id === assignedCharacterId) ? [{ value: assignedCharacterId, label: t.unknownCharacter }] : [])]}
               onChange={setAssignedCharacterId}
               hint={playersUnread() ?? undefined}
             />

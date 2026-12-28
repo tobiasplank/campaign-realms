@@ -133,7 +133,7 @@ export async function loadOwnCharacter(session: Session, record: CharacterRecord
     const parts = await campaignParts(campaign, { id: record.id, ownerId: identity.userId, level: sheet.value.build.level }, { own: [record], shared: [] });
     const lists = await extra('approvals', fetchCampaignCharacterLists(campaign.open.summary.id));
     const approval = lists
-      ? (await approvalState({ characterId: record.id, campaignId: campaign.open.summary.id, ruleset: record.ruleset, ownerId: identity.userId, approvals: lists.ownApprovals[record.id] ?? [] }, sheet.plaintext)).kind
+      ? (await approvalState({ characterId: record.id, campaignId: campaign.open.summary.id, ruleset: record.ruleset, ownerId: identity.userId, approvals: lists.ownApprovals[record.id] ?? [], approvalsUnread: lists.approvalsUnread }, sheet.plaintext)).kind
       : null;
     return { ...base, ...parts, approval, labels: await labelsFor(lang, parts.content, sheet.value) };
   }

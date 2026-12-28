@@ -27,7 +27,7 @@ import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import '../../../styles/play.css';
 import '../../../styles/campaign.css';
 
-export type ApprovalStatus = 'draft' | 'pending' | 'changed' | 'approved';
+export type ApprovalStatus = 'unread' | 'draft' | 'pending' | 'changed' | 'approved';
 
 export interface OverviewCharacter {
   id: string;

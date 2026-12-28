@@ -182,6 +182,7 @@ export function TradeList({
                   <p className="text-fg-secondary">{formatMessage(t.youGet, { what: lineText(trade.gets) })}</p>
                   <p className="text-fg-secondary">{formatMessage(t.youGive, { what: lineText(trade.gives) })}</p>
                   {trade.reason && <p className="text-2xs text-fg-muted">{trade.reason}</p>}
+                  {trade.partnerUnread && !trade.outgoing && <p className="text-2xs text-warning">{dictionary.ui.nameUnread}</p>}
                   <div className="flex flex-wrap items-center gap-2">
                     {trade.outgoing ? (
                       <>
@@ -192,7 +193,7 @@ export function TradeList({
                       </>
                     ) : (
                       <>
-                        <Button size="sm" variant="primary" icon="check" busy={deciding === `applied:${key}`} disabled={deciding !== null} onClick={() => void decide(key, 'applied', t.accepted)}>
+                        <Button size="sm" variant="primary" icon="check" busy={deciding === `applied:${key}`} disabled={deciding !== null || trade.partnerUnread} onClick={() => void decide(key, 'applied', t.accepted)}>
                           {t.accept}
                         </Button>
                         <Button size="sm" variant="ghost" icon="close" busy={deciding === `declined:${key}`} disabled={deciding !== null} onClick={() => void decide(key, 'declined', t.declined)}>
@@ -440,7 +441,7 @@ function NegotiationTable({
                   variant="primary"
                   icon="check"
                   busy={busy === 'revise'}
-                  disabled={busy !== null}
+                  disabled={busy !== null || negotiation.partnerUnread}
                   onClick={() => void run('revise', () => ledger.reviseOffer(negotiation.trade.id, editing, papers).then(() => edit(null)), t.offerChanged)}
                 >
                   {t.putOnTable}
@@ -460,7 +461,7 @@ function NegotiationTable({
                   <PaperLines papers={myPapers} dictionary={dictionary} />
                 ))}
               {ownEmpty && <p className="text-2xs text-fg-muted">{t.ownFirst}</p>}
-              <Button size="sm" variant="ghost" icon="pencil" disabled={busy !== null || !negotiation.mine} onClick={() => edit(negotiation.mine ?? EMPTY_LINE)}>
+              <Button size="sm" variant="ghost" icon="pencil" disabled={busy !== null || !negotiation.mine || negotiation.partnerUnread} onClick={() => edit(negotiation.mine ?? EMPTY_LINE)}>
                 {t.changeOffer}
               </Button>
             </>
@@ -476,6 +477,7 @@ function NegotiationTable({
           {theirEmpty && <p className="text-2xs text-fg-muted">{t.waitingCounter}</p>}
         </section>
       </div>
+      {negotiation.partnerUnread && <p className="text-xs text-warning">{dictionary.ui.nameUnread}</p>}
       <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
         <Icon name="info" />
         {myPapers.length + theirPapers.length > 0 ? dictionary.documents.trade.confirmHint : t.confirmHint}
@@ -494,7 +496,7 @@ function NegotiationTable({
           size="sm"
           icon={negotiation.myConfirmed ? 'undo' : 'check'}
           busy={busy === 'confirm'}
-          disabled={busy !== null || editing !== null || theirEmpty || !negotiation.mine || ((paperGone || ownEmpty) && !negotiation.myConfirmed)}
+          disabled={busy !== null || editing !== null || theirEmpty || !negotiation.mine || ((paperGone || ownEmpty || negotiation.partnerUnread) && !negotiation.myConfirmed)}
           onClick={() =>
             void run('confirm', async () => {
               const status = await ledger.confirmTrade(negotiation.trade.id, !negotiation.myConfirmed);

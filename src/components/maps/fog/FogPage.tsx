@@ -16,6 +16,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFog';
 import { characterNames } from '../../../lib/campaign/characterCards';
 import { partiesOf } from '../../../lib/campaign/parties';
+import { playersUnread } from '../../../lib/campaign/playersUnread';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import { formatLength } from '../../../lib/maps/drawing/measures';
 import { FogRequestError } from '../../../lib/maps/fog/client';
@@ -68,26 +69,46 @@ interface Group {
   name: string;
 }
 
-/** Parties of player characters, and characters without one */
-function useGroups({ access, records, lang }: Pick<FogPageProps, 'access' | 'records' | 'lang'>) {
+export interface FogGroups {
+  parties: Group[];
+  characters: Group[];
+  /** Offered one by one: parties of player characters, and characters without one */
+  choice: Group[];
+  /** There, but their names can't be read: never offered, but "all" means them too */
+  unnamed: string[];
+  /** The characters could not be loaded: "all" would leave some out without a word */
+  missing: boolean;
+}
+
+function useGroups({ access, records, lang }: Pick<FogPageProps, 'access' | 'records' | 'lang'>): FogGroups | null {
   const { parties, memberships, ready, nameOf } = usePartyData(access.campaignId, access.identity, lang);
-  const [names, setNames] = useState<ReadonlyMap<string, string> | null>(null);
+  const [names, setNames] = useState<ReadonlyMap<string, string> | 'failed' | null>(null);
   useEffect(() => {
     let active = true;
     characterNames(access.campaignId, records, access.identity)
       .then((found) => active && setNames(found))
-      .catch(() => active && setNames(new Map()));
+      .catch((err: unknown) => {
+        console.error('[maps] Loading the names of the characters failed:', err instanceof Error ? err.name : 'unknown');
+        if (active) setNames('failed');
+      });
     return () => {
       active = false;
     };
   }, [access.campaignId, access.identity, records]);
   return useMemo(() => {
     if (!ready || !names) return null;
+    const known = names === 'failed' ? new Map<string, string>() : names;
     const sorted = (groups: Group[]) => groups.sort((a, b) => compareLabels(a.name, b.name, lang));
-    const all = { parties: sorted(parties.map((party) => ({ key: `p:${party.id}`, name: nameOf(party.name) }))), characters: sorted([...names].map(([id, name]) => ({ key: `c:${id}`, name }))) };
+    const all = { parties: sorted(parties.map((party) => ({ key: `p:${party.id}`, name: nameOf(party.name) }))), characters: sorted([...known].map(([id, name]) => ({ key: `c:${id}`, name }))) };
     const played = new Set(parties.filter(({ cast }) => cast === 'pc').map(({ id }) => `p:${id}`));
-    return { ...all, choice: [...all.parties.filter(({ key }) => played.has(key)), ...all.characters.filter(({ key }) => partiesOf(key.slice(2), memberships, true).every((party) => !played.has(`p:${party}`)))] };
-  }, [ready, names, parties, memberships, nameOf, lang]);
+    const opened = new Set(parties.map(({ id }) => id));
+    return {
+      ...all,
+      unnamed: [...new Set(memberships.map(({ partyId }) => partyId).filter((id) => !opened.has(id)))].map((id) => `p:${id}`).concat(records.filter(({ id }) => !known.has(id)).map(({ id }) => `c:${id}`)),
+      missing: names === 'failed' || (records.length === 0 && playersUnread() !== null),
+      choice: [...all.parties.filter(({ key }) => played.has(key)), ...all.characters.filter(({ key }) => partiesOf(key.slice(2), memberships, true).every((party) => !played.has(`p:${party}`)))],
+    };
+  }, [ready, names, records, parties, memberships, nameOf, lang]);
 }
 
 export default function FogPage(props: FogPageProps) {
@@ -130,7 +151,8 @@ function problemText(problem: unknown, pending: boolean, t: ReturnType<typeof ge
   return t.failed;
 }
 
-function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, groups }: FogPageProps & { hand: FogInHand; groups: NonNullable<ReturnType<typeof useGroups>> }) {
+/** The page with everything loaded (exported for its test) */
+export function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, groups }: FogPageProps & { hand: FogInHand; groups: FogGroups }) {
   const t = getTranslations(lang).mapFog;
   const { keeper, locked, version } = hand;
   const { payload } = open.map;
@@ -144,9 +166,16 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
     return [...groups.choice, ...more].filter(({ key }) => !locked.includes(key));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the keeper stays the same object, `version` tells of changes
   }, [groups, keeper, locked, version]);
+  /** Whom "all" means: also groups with a fog whose names can't be read */
+  const everyone = useMemo(() => {
+    const nameless = keeper.fogs().flatMap(({ group }) => (groups.unnamed.includes(group) && !locked.includes(group) ? [group] : []));
+    return [...choice.map(({ key }) => key), ...nameless];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the keeper stays the same object, `version` tells of changes
+  }, [choice, groups, keeper, locked, version]);
+  const usable = everyone.length > 0 && !groups.missing;
   const [picked, setPicked] = useState<string | null>(null);
-  const target = picked !== null && (picked === ALL || choice.some(({ key }) => key === picked)) ? picked : choice.length === 1 ? choice[0].key : ALL;
-  const chosen = useMemo(() => (target === ALL ? choice.map(({ key }) => key) : [target]), [target, choice]);
+  const target = picked !== null && (picked === ALL || choice.some(({ key }) => key === picked)) ? picked : everyone.length === 1 && choice.length === 1 ? choice[0].key : ALL;
+  const chosen = useMemo(() => (target === ALL ? everyone : [target]), [target, everyone]);
   const [uncover, setUncover] = useState(true);
   const [tool, setTool] = useState<FogTool>('brush');
   const { grid, cell } = payload;
@@ -189,7 +218,7 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
   };
   mapTool.current = {
     down: (point) => {
-      if (choice.length === 0) return false;
+      if (!usable) return false;
       show(beginShape(tool, point, radius), point);
       return true;
     },
@@ -206,7 +235,7 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
       if (!stroke.current?.shape) show(null, point);
     },
     key: (event) => {
-      if (event.key !== 'Enter' || choice.length === 0) return false;
+      if (event.key !== 'Enter' || !usable) return false;
       const at = middle.current();
       if (at) change(shapeAt(tool, at, radius));
       return true;
@@ -215,7 +244,7 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
 
   const undo = useRef(() => {});
   undo.current = () => {
-    if (!keeper.canUndo()) return;
+    if (groups.missing || !keeper.canUndo()) return;
     keeper.undo();
   };
   useEffect(() => {
@@ -262,7 +291,7 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
       return node ? [{ id, x, y, name: node.payload.title }] : [];
     });
   }, [seen, graph]);
-  const nameOf = (key: string) => [...groups.parties, ...groups.characters].find((group) => group.key === key)?.name ?? '';
+  const nameOf = (key: string) => [...groups.parties, ...groups.characters].find((group) => group.key === key)?.name ?? t.page.unnamed;
   const looking = viewed !== null;
   const percent = new Intl.NumberFormat(lang, { style: 'percent' });
   const sizeText = (value: number) => (scale.by === 'cells' && cell ? formatLength(value, cell, lang) : formatMessage(t.tools.percent, { percent: percent.format(value) }));
@@ -281,36 +310,37 @@ function Fog({ lang, access, item, open, graph, places, reload, onClose, hand, g
                 {!unsaved && <Icon name="check" />}
                 {state === 'failed' && unsaved ? t.page.notSaved : saving ? t.page.saving : <span className="hidden sm:inline">{t.page.saved}</span>}
               </p>
-              <Button variant="ghost" size="sm" aria-label={t.page.undo} title={t.page.undo} disabled={!keeper.canUndo()} onClick={() => undo.current()}>
+              <Button variant="ghost" size="sm" aria-label={t.page.undo} title={t.page.undo} disabled={groups.missing || !keeper.canUndo()} onClick={() => undo.current()}>
                 <Icon name="undo" />
               </Button>
               <ActionMenu
                 label={t.page.menu}
                 items={[
-                  { id: 'settings', label: t.page.settings, icon: 'pencil', onSelect: () => setDialog('settings') },
-                  { id: 'lift', label: t.page.lift, icon: 'eye', disabled: state === 'saving', onSelect: () => setDialog('lift') },
+                  { id: 'settings', label: t.page.settings, icon: 'pencil', disabled: groups.missing, onSelect: () => setDialog('settings') },
+                  { id: 'lift', label: t.page.lift, icon: 'eye', disabled: groups.missing || state === 'saving', onSelect: () => setDialog('lift') },
                 ]}
               />
             </div>
             <section className="realm-fog__panel realm-map-panel" aria-label={t.page.panel} data-map-panel="">
-              {choice.length > 0 && (
+              {everyone.length > 0 && (
                 <div className="flex items-end gap-2">
                   <SelectField
                     className="min-w-0 flex-1"
                     label={t.tools.for}
                     value={target}
                     onChange={setPicked}
-                    options={[...(choice.length > 1 ? [{ value: ALL, label: choice.every(({ key }) => key.startsWith('p:')) ? t.tools.everyone : t.tools.everybody }] : []), ...choice.map(({ key, name }) => ({ value: key, label: name }))]}
+                    options={[...(everyone.length > 1 || choice.length === 0 ? [{ value: ALL, label: everyone.every((key) => key.startsWith('p:')) ? t.tools.everyone : t.tools.everybody }] : []), ...choice.map(({ key, name }) => ({ value: key, label: name }))]}
                   />
                   <Button variant="ghost" size="sm" aria-expanded={tools} aria-label={tools ? t.page.closePanel : t.page.openPanel} title={tools ? t.page.closePanel : t.page.openPanel} onClick={() => setTools(!tools)}>
                     <Icon name={tools ? 'chevron-up' : 'chevron-down'} />
                   </Button>
                 </div>
               )}
-              {choice.length === 0 && <Alert tone="info">{t.page.nobody}</Alert>}
-              {tools && choice.length > 0 && (
+              {groups.missing && <Alert tone="warning">{t.page.playersMissing}</Alert>}
+              {everyone.length === 0 && !groups.missing && <Alert tone="info">{t.page.nobody}</Alert>}
+              {tools && everyone.length > 0 && (
                 <>
-                  {!looking && (
+                  {!looking && usable && (
                     <>
                       <SegmentedControl
                         label={t.tools.what}

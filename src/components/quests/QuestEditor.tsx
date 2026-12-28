@@ -12,6 +12,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import { playersUnread } from '../../lib/campaign/playersUnread';
+import { formatMessage } from '../../lib/ui/format';
 import AudiencePicker from '../codex/AudiencePicker';
 import WorldPicker from '../world/WorldPicker';
 import MentionField from '../mentions/MentionField';
@@ -232,6 +233,8 @@ export default function QuestEditor(props: QuestEditorProps) {
     });
   };
 
+  /** Chosen, but not among the boxes: they stay chosen, so the form says so */
+  const others = parties.filter((id) => !context.parties.some((party) => party.id === id)).length + characters.filter((id) => !context.characters.some((character) => character.id === id)).length;
   return (
     <>
     <form className="space-y-5" onSubmit={submit} noValidate>
@@ -306,6 +309,7 @@ export default function QuestEditor(props: QuestEditorProps) {
               <Checkbox key={character.id} label={character.name} checked={characters.includes(character.id)} onChange={(on) => setCharacters((list) => toggle(list, character.id, on))} />
             ))}
           </div>
+          {others > 0 && <p className="text-2xs text-fg-secondary">{formatMessage(dictionary.codex.audience.more, { count: others })}</p>}
         </div>
         <div className="space-y-2">
           <p className="text-xs font-medium text-fg-secondary">{t.involved}</p>

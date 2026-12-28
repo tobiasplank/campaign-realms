@@ -468,7 +468,7 @@ export const texts = {
       playedBy: "Played by {name}",
       you: "You",
       locked: "Your campaign keys are not available yet.",
-      status: { pending: "Waiting for approval", approved: "Approved", changed: "Changed since approval", selfApproved: "Self-approved", draft: "Draft" },
+      status: { unread: "Approval not loaded", pending: "Waiting for approval", approved: "Approved", changed: "Changed since approval", selfApproved: "Self-approved", draft: "Draft" },
       closed: {
         own: { title: "You open your sheet on your own character page.", text: "That is also where you play: you change hit points, inventory and notes only there." },
         unshared: { title: "{name} hasn't shared this sheet with the other players.", text: "{name} can change that: edit the character and switch on \"{toggle}\" under \"{step}\"." },

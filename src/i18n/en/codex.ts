@@ -39,6 +39,7 @@ export const texts = {
       dmAlwaysHint: "DM roles always see it too. Players get it through their characters; when a character joins or leaves a party, the keys follow.",
       dmOnly: "DM only",
       unknown: "Unknown",
+      more: "{count} more chosen",
     },
     secrets: {
       hint: "Mark text and choose \"Who sees this\" to keep a passage secret. Secret passages are encrypted separately; only their audience receives them.",

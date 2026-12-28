@@ -28,6 +28,7 @@ import type { ShopDraft } from './ShopEditor';
 import AiTag from '../campaign/assistant/AiTag';
 import { keepAiMark } from '../../lib/campaignContent/aiMark';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/items';
@@ -38,6 +39,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { characterNames } from '../../lib/campaign/characterCards';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { fetchMemberships, loadParties, type PartyMembership } from '../../lib/campaign/parties';
 import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
 import { copperToCoins } from '../../lib/campaign/inventory';
@@ -381,6 +383,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     );
   }
 
+  const isNamed = (id: string) => context.characters.some((character) => character.id === id);
   const characterName = (id: string) => context.characters.find((character) => character.id === id)?.name ?? t.unknown;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
@@ -510,8 +513,8 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
               isDm={isDm}
             />
 
-            {isDm && <ShopDecisions shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
-            {isDm && <ShopJournal shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} onChanged={reload} />}
+            {isDm && <ShopDecisions shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} isNamed={isNamed} onChanged={reload} />}
+            {isDm && <ShopJournal shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} isNamed={isNamed} onChanged={reload} />}
           </article>
         ) : (
           <p className="rounded-lg border border-line-subtle bg-surface p-6 text-sm text-fg-muted">{t.pickHint}</p>
@@ -543,6 +546,7 @@ interface JournalProps {
   campaignId: string;
   identity: Identity;
   characterName: (id: string) => string;
+  isNamed: (id: string) => boolean;
   onChanged: () => Promise<void>;
 }
 
@@ -569,6 +573,9 @@ function ShopJournal(props: JournalProps) {
       : formatMessage(t.repairAsked, { count: line.quantity, item: context.itemLabel(line.ref), from: stageText(line.from), target: stageText(line.target) });
     return line.roll ? `${text} (${formatMessage(t.repairRoll, { total: line.roll.total, dc: line.roll.dc })})` : text;
   };
+
+  /** Whoever left the campaign stays unnamed for good, their trades can still be undone */
+  const unnamed = (event: ShopEvent) => !props.isNamed(event.characterId) && playersUnread() !== null;
 
   const startUndo = async (event: ShopEvent) => {
     setUndoing({ event, preview: null, loading: true });
@@ -628,10 +635,11 @@ function ShopJournal(props: JournalProps) {
               <p className="text-xs text-fg">{event.total >= 0 ? formatMessage(t.journalPaid, { amount: price(event.total) }) : formatMessage(t.journalReceived, { amount: price(-event.total) })}</p>
               {event.reason && <p className="text-2xs text-danger">{t.reasons[event.reason]}</p>}
               {event.status === 'booked' && undoing?.event.id !== event.id && (
-                <Button variant="ghost" size="sm" icon="undo" onClick={() => void startUndo(event)} disabled={busy}>
+                <Button variant="ghost" size="sm" icon="undo" onClick={() => void startUndo(event)} disabled={busy || unnamed(event)}>
                   {t.undo}
                 </Button>
               )}
+              {event.status === 'booked' && unnamed(event) && <p className="text-2xs text-warning">{dictionary.ui.nameUnread}</p>}
               {undoing?.event.id === event.id && (
                 <div className="space-y-2 rounded-md border border-warning-line bg-warning-surface p-3">
                   {undoing.loading ? (

@@ -83,7 +83,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   const { dictionary, identity, isDm, campaignId, lang, userId } = props;
   const t = dictionary.documents;
   const state = useDocuments({ lang, campaignId, identity, dictionary, isDm, records: props.records, members: props.members });
-  const { documents, keys, names, recipients, personName, busy } = state;
+  const { documents, keys, names, recipients, playersMissing, personName, busy } = state;
   const { graph } = useWorldGraph(campaignId, keys, identity, lang);
   const mentions = useMentionDirectory({ campaignId, keys, identity, lang, dictionary, records: props.records, graph, quests: props.questsHref !== null, codexHref: props.codexHref, questsHref: props.questsHref, characterNames: keys ? names.characters : undefined });
   const { resolve } = mentions;
@@ -197,7 +197,8 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     if (!last || !recipients || last.step === 'stored') return null;
     const only = recipients.characters.filter((entry) => entry.ownerId === last.by);
     const holder = last.from ?? (last.step !== 'taken' && only.length === 1 ? `c:${only[0].characterId}` : null);
-    if (!holder || !canReceive(holder, recipients)) return null;
+    // The button names whom it goes back to: not to somebody unknown
+    if (!holder || !canReceive(holder, recipients) || playersMissing || !(inChest(holder) ? names.parties : names.characters).has(holder.slice(2))) return null;
     return inChest(holder)
       ? { holder, label: t.actions.backToChest, name: formatMessage(t.giveDialog.storage, { name: partyName(holder) }) }
       : { holder, label: formatMessage(t.actions.backTo, { name: characterName(holder) }), name: characterName(holder) };
@@ -232,6 +233,8 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   const endingOf = (document: OpenDocument): PaperEnding | undefined => {
     if (!canChange(document)) return isDm ? undefined : handover.actionsOf(document).ending;
     const holders = nameOfHolders(document);
+    // The question says who holds it
+    if (isDm && playersMissing && holders.length > 0) return undefined;
     const name = document.inside.state === 'open' ? document.inside.row.payload.title : t.kinds[document.payload.kind];
     return {
       id: 'delete',
@@ -295,7 +298,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           share={handover.actionsOf(current).share}
           menu={menuOf(current)}
           ending={endingOf(current)}
-          hint={handover.actionsOf(current).hint}
+          hint={isDm ? (playersMissing ?? undefined) : handover.actionsOf(current).hint}
           origin={handover.actionsOf(current).origin}
         />
       )}
@@ -311,6 +314,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
             readableBy((graph?.nodes ?? []).filter((node) => matchesKind(node.payload.type, 'person')), targets.flatMap((target) => usersBehind(target, recipients))).map((node) => ({ id: node.id, name: node.payload.title }))
           }
           busy={busy}
+          missing={playersMissing}
           onGive={async (choice, label) => {
             if (await state.give(givingDocument, choice, label)) setGiving(null);
           }}

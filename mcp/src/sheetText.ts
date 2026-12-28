@@ -55,6 +55,7 @@ const GAPS: Record<SheetGap, string> = {
 };
 
 const APPROVALS: Record<ApprovalState['kind'], string> = {
+  unread: 'could not be loaded: not known whether it is approved',
   pending: 'waits for the first approval by a DM',
   approved: 'approved by a DM',
   changed: 'changed since the last approval, waits for a DM',
