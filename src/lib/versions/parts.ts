@@ -433,6 +433,7 @@ export const PARTS = {
       'src/pages/login.astro',
       'src/pages/login/',
       'src/pages/maintenance.astro',
+      'src/pages/unavailable.astro',
       'src/pages/onboarding/',
       'src/pages/privacy.astro',
       'src/pages/register.astro',

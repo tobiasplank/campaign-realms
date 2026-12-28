@@ -30,8 +30,17 @@ export const POST: APIRoute = async (context) => {
   const anon = createSupabaseAnonClient();
   if (!service || !anon) return fail('unavailable', 503);
 
-  const assurance = await readSessionAssurance(supabase);
-  if (hasMfaFactor(assurance) && assurance.current !== 'aal2') return fail('mfaRequired', 401);
+  const assurance = await readSessionAssurance(supabase, currentUser);
+  if (!assurance) return fail('unavailable', 503);
+  // Asked twice: the confirmed account and the full list of what is deleted below
+  const { data: factorList, error: listError } = await service.auth.admin.mfa.listFactors({ userId: currentUser.id });
+  if (listError) {
+    console.error('[auth] Listing MFA factors failed:', listError.status ?? 'unknown');
+    return fail('unavailable', 503);
+  }
+  const { factors } = factorList;
+  const active = hasMfaFactor(assurance) || factors.some((factor) => factor.status === 'verified');
+  if (active && assurance.current !== 'aal2') return fail('mfaRequired', 401);
 
   const settings = await getSystemSettings(service);
   if (settings.mfa_enforced_globally) return fail('mfaEnforced', 403);
@@ -45,12 +54,7 @@ export const POST: APIRoute = async (context) => {
   const { error: passwordError } = await anon.auth.signInWithPassword({ email: currentUser.email, password });
   if (passwordError) return fail('passwordInvalid', 403);
 
-  const { data: factorList, error: listError } = await service.auth.admin.mfa.listFactors({ userId: currentUser.id });
-  if (listError) {
-    console.error('[auth] Listing MFA factors failed:', listError.status ?? 'unknown');
-    return fail('disableFailed', 500);
-  }
-  for (const factor of factorList?.factors ?? []) {
+  for (const factor of factors) {
     const { error } = await service.auth.admin.mfa.deleteFactor({ id: factor.id, userId: currentUser.id });
     if (error) {
       console.error('[auth] Deleting an MFA factor failed:', error.status ?? 'unknown');

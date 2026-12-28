@@ -1,8 +1,8 @@
 /**
  * Mails about the security of an account: a new device, a changed address,
  * the second factor and the vault. They tell what happened and what to do
- * when it wasn't the owner; no codes, keys or IP addresses. The login
- * password has its own mail from the sign-in service (authTemplates.ts).
+ * when it wasn't the owner; no codes, keys or IP addresses. A login
+ * password the member changes has its own mail from the sign-in service (authTemplates.ts).
  * Routes send them without waiting (`void`): a mail that fails is logged and
  * never undoes what the member did.
  */
@@ -25,6 +25,8 @@ const SECURITY_MAILS = {
   mfaRecovered: 'reset',
   /** A recovery code confirmed a new password; the second factor stays */
   recoveryCodeUsed: 'reset',
+  /** Set by the server, about which the sign-in service sends nothing itself */
+  passwordChanged: 'reset',
   vaultPassword: 'reset',
   recoverySeed: 'reset',
 } as const;
@@ -52,6 +54,7 @@ const formatMoment = (at: Date, locale: Locale): string =>
 
 export function securityMail(kind: SecurityMailKind, data: SecurityMailData): Mail {
   const params = {
+    email: data.to,
     time: formatMoment(data.at, data.locale),
     device: data.device ?? translate(data.locale, 'mails.unknownDevice'),
     oldEmail: data.oldEmail ?? '',

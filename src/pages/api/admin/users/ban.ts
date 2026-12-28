@@ -58,13 +58,19 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     // Edge Case: Protect last remaining admin from being banned
     if (targetProfile.is_admin) {
-      const { data: adminProfiles } = await db
+      const { data: adminProfiles, error: adminsErr } = await db
         .from('profiles')
         .select('id')
         .eq('is_admin', true)
         .eq('is_banned', false);
 
-      if (adminProfiles && adminProfiles.length <= 1) {
+      if (adminsErr) {
+        return new Response(
+          JSON.stringify({ success: false, error: 'banFailed', message: locals.t('api.admin.saveFailed') }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (adminProfiles.length <= 1) {
         return new Response(
           JSON.stringify({ success: false, error: 'cannotBanLastAdmin', message: locals.t('api.admin.cannotBanLastAdmin') }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }

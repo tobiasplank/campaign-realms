@@ -108,7 +108,6 @@ export const POST: APIRoute = async (context) => {
       );
     }
     const { isBanned, isAdmin } = flags;
-    let isMfaEnabled = flags.mfaEnabled;
     const metaUsername: unknown = data.user.user_metadata?.username;
     const finalUsername = typeof metaUsername === 'string' ? metaUsername : null;
 
@@ -134,17 +133,8 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    // Check Authenticator Assurance Level (AAL) or enrolled factors
-    try {
-      const { data: aalData } = await locals.supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-      if (aalData && (aalData.nextLevel === 'aal2' || isMfaEnabled)) {
-        isMfaEnabled = true;
-      }
-    } catch (err) {
-      console.warn('[Auth Login] Assurance check failed:', errorCode(err));
-    }
-
-    if (isMfaEnabled) {
+    // The factors come with the answer of the sign-in service
+    if (flags.mfaEnabled || data.user.factors?.some((factor) => factor.status === 'verified')) {
       return new Response(
         JSON.stringify({
           success: true,

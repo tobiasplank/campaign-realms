@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "Say that the sign-in can't be checked just now instead of sending members to the sign-in page during a short disruption"
+}

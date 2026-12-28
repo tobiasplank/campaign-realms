@@ -33,6 +33,12 @@ export const texts: typeof english = {
     updated: "Stand: {date}",
     contactMissing: "Die Kontaktdaten des Betreibers sind noch nicht eingerichtet (LEGAL_NAME und LEGAL_EMAIL in der Server-Umgebung).",
   },
+  unavailablePage: {
+    pageTitle: "Gerade nicht erreichbar",
+    heading: "Wir können deine Anmeldung gerade nicht prüfen",
+    text: "Das liegt wahrscheinlich an einer kurzen Störung. Du bist nicht abgemeldet, und an deinen Sachen hat sich nichts geändert. Lade die Seite gleich noch einmal.",
+    reload: "Neu laden",
+  },
   notFoundPage: {
     pageTitle: "Seite nicht gefunden",
     badge: "Fehler 404",
@@ -250,6 +256,7 @@ export const texts: typeof english = {
       missingFields: "Bitte fülle alle Pflichtfelder aus.",
       sessionExpired: "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
       serverError: "Interner Weltenfehler. Bitte wende dich an deinen DM.",
+      tryLater: "Das hat gerade nicht geklappt. Bitte versuche es später noch einmal.",
       emailNotConfirmed: "Bitte bestätige zuerst deine E-Mail-Adresse.",
       confirmFailed: "Dieser Bestätigungslink ist ungültig oder abgelaufen. Melde dich an, um einen neuen anzufordern.",
       rateLimited: "Zu viele Versuche in kurzer Zeit. Bitte warte ein paar Minuten.",

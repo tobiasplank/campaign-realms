@@ -25,7 +25,7 @@ const client = (name: string) => ({
     return query;
   },
 });
-vi.mock('../../supabase', () => ({ createSupabaseServerClient: () => client('page'), createSupabaseServiceClient: () => client('service') }));
+vi.mock('../../supabase', () => ({ dropSessionCookies: () => undefined, createSupabaseServerClient: () => client('page'), createSupabaseServiceClient: () => client('service') }));
 const topics = new Map<string, (signal: ChangeSignal) => void>();
 vi.mock('../hub', () => ({
   realtimeAvailable: () => true,

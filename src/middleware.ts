@@ -9,14 +9,15 @@ import { defineMiddleware, sequence } from 'astro:middleware';
 import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, keepSessionCookies, refusedByService } from './lib/supabase';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, refusesAccount } from './lib/auth/accountGuard';
+import { hasMfaFactor, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH, type SessionAssurance } from './lib/auth/mfaGate';
 import { isEndedSession, isUnclear, refusesEnded, SESSION_ENDED_CODE, SESSION_ENDED_HEADER } from './lib/auth/sessionEnd';
-import { hasMfaFactor, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from './lib/auth/mfaGate';
 import { getSystemSettings } from './lib/settings';
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, resolveLocale, translator } from './i18n';
 import type { LocaleSetting } from './i18n/negotiate';
 import { json, safeRedirectPath } from './lib/http';
 import { isStaticPath } from './lib/staticPaths';
 import { keepRemoving } from './lib/storage/removals';
+import { isProtected } from './lib/auth/protectedPages';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 import { neverStored, withSecurityHeaders } from './lib/securityHeaders';
@@ -27,8 +28,9 @@ import { CLIENT_HEADER, OUTDATED_CODE, OUTDATED_STATUS, refusesClient } from './
 import { serverVersions } from './lib/versions/current';
 import { refusals } from './lib/versions/refusals';
 
-const PROTECTED_ROUTES = ['/dashboard', '/campaigns', '/characters', '/profile', '/settings', '/admin', '/versions', '/onboarding', VAULT_UNLOCK_PATH, PASSWORD_RESET_PATH];
 const AUTH_ROUTES = ['/login', '/register'];
+/** Routes that work without a sign-in: signing in and out, links from mails, reports */
+const WITHOUT_ACCOUNT = /^\/api\/(?:auth\/(?!mfa\/|reset$)|bug-reports$|feedback$)/;
 
 /**
  * Keeps the device's language cookie in line with the account's choice, so
@@ -69,6 +71,9 @@ const guard = defineMiddleware(async (context, next) => {
 
   // The sign-in service refuses the session of a suspended account by itself
   let refusedAsBanned = false;
+  // No answer about the session: neither signed in nor signed out
+  let unanswered: boolean;
+  let assurance: SessionAssurance | null = null;
   // Only a clear answer counts, never a broken connection or a busy server
   let ended = false;
 
@@ -78,11 +83,14 @@ const guard = defineMiddleware(async (context, next) => {
       error,
     } = await supabase.auth.getUser();
     refusedAsBanned = error?.code === 'user_banned';
+    unanswered = Boolean(error) && isUnclear(error);
     ended = isEndedSession(error, refusedByService(context));
     // Unclear: the next request may work. Ended: every open page has to hear it, also after a request that names no account
-    if (ended || (error && isUnclear(error))) keepSessionCookies(context);
+    if (ended || unanswered) keepSessionCookies(context);
 
     if (!error && authUser) {
+      assurance = await readSessionAssurance(supabase, authUser);
+      unanswered = assurance === null;
       let username = authUser.user_metadata?.username || authUser.user_metadata?.user_name;
       let displayName =
         authUser.user_metadata?.display_name ||
@@ -138,15 +146,25 @@ const guard = defineMiddleware(async (context, next) => {
     }
   } catch {
     user = null;
+    unanswered = true;
   }
+  if (unanswered) user = null;
 
   context.locals.user = user;
+  context.locals.assurance = assurance;
   context.locals.sessionEnded = ended;
+  context.locals.signInUnclear = unanswered;
 
   // The account's language choice beats the browser's (plan 20261215_plan_system_preferences.md)
   context.locals.locale = resolveLocale(context, user?.preferences.language);
   context.locals.t = translator(context.locals.locale);
   syncLocaleCookie(context.cookies, user?.preferences.language);
+
+  // Nobody passes without an answer, and nobody is signed out for it either
+  if (unanswered && !isStaticPath(pathname)) {
+    if (pathname.startsWith('/api/') && !WITHOUT_ACCOUNT.test(pathname)) return json({ success: false, error: context.locals.t('api.serverError') }, 503);
+    if (isProtected(pathname) || pathname === MFA_CHALLENGE_PATH) return next('/unavailable');
+  }
 
   // A page that still holds keys drops them; the account may have signed out this device from another one
   if (refusesEnded(pathname, context.request.headers.get(ACCOUNT_HEADER), ended || user?.isBanned === true)) {
@@ -230,10 +248,8 @@ const guard = defineMiddleware(async (context, next) => {
 
   // 4. MFA: accounts with a verified factor need an aal2 session for pages and
   // API routes alike; with the platform setting, accounts without one set it up
-  // first (WP-02). The assurance level comes from the session, not the profile.
-  const isStaticAsset = isStaticPath(pathname);
-  const assurance = user && !isStaticAsset ? await readSessionAssurance(supabase) : null;
-  const mfa = mfaGate(pathname, assurance, settings.mfa_enforced_globally);
+  // first (WP-02). The levels come from the sign-in service's answer, not the profile.
+  const mfa = mfaGate(pathname, isStaticPath(pathname) ? null : assurance, settings.mfa_enforced_globally);
   if (mfa !== 'pass') {
     if (pathname.startsWith('/api/')) {
       const code = mfa === 'challenge' ? 'mfaRequired' : 'mfaSetupRequired';
@@ -309,13 +325,13 @@ const guard = defineMiddleware(async (context, next) => {
   }
 
   // Skip redirect logic for other API routes and static assets
-  if (pathname.startsWith('/api/') || isStaticAsset) {
+  if (pathname.startsWith('/api/') || isStaticPath(pathname)) {
     return next();
   }
 
   const isMfaRoute = pathname === MFA_CHALLENGE_PATH || pathname.startsWith(`${MFA_CHALLENGE_PATH}/`);
   const isMfaSetupRoute = pathname === MFA_SETUP_PATH;
-  const isProtectedRoute = PROTECTED_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
+  const isProtectedRoute = isProtected(pathname);
   // The vault unlock step and the new password form are for signed-in users
   const isAuthRoute =
     pathname !== VAULT_UNLOCK_PATH &&
