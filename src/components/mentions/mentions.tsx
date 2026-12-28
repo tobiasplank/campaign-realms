@@ -34,6 +34,7 @@ import { fetchSrdNames } from '../../lib/srd/client';
 import { fetchNpcs, openNpcSection } from '../../lib/npcs/client';
 
 /** Only the details of SRD entries need it, and it brings the character sheet */
+const EntryPicture = later(() => import('../content/EntryPicture'));
 const EntryDetail = later(() => import('../content/EntryDetail'), { spinner: true });
 
 export const MENTION_GROUPS = ['place', 'group', 'person', 'character', 'quest', 'monster', 'spell', 'item'] as const;
@@ -281,6 +282,7 @@ function MentionDetails({ target, directory, onClose }: { target: MentionTarget;
   const ref = parseMentionRef(target.ref);
   const sheet = useSheetHref(ref?.kind === 'character' ? ref.id : null);
   let body: ReactNode = <p className="text-sm text-fg-secondary">{target.detail}</p>;
+  let entry: ResolvedEntry | null = null;
   if (ref?.kind === 'world') {
     const node = directory.graph?.byId.get(ref.id);
     body = (
@@ -315,13 +317,13 @@ function MentionDetails({ target, directory, onClose }: { target: MentionTarget;
       </a>
     );
   } else if (ref?.kind === 'srd') {
-    const entry: ResolvedEntry = { key: target.ref, kind: ref.srdKind, source: 'srd', name: { en: target.name }, facts: {}, srdKey: target.ref };
+    entry = { key: target.ref, kind: ref.srdKind, source: 'srd', name: { en: target.name }, facts: {}, srdKey: target.ref };
     body = (
       <EntryDetail entry={entry} locale={directory.lang} dictionary={directory.dictionary} />
     );
   }
   return (
-    <DetailDrawer open title={target.name} subtitle={t.groups[target.group]} onClose={onClose} closeLabel={t.close}>
+    <DetailDrawer open title={target.name} subtitle={t.groups[target.group]} picture={entry && <EntryPicture entry={entry} />} onClose={onClose} closeLabel={t.close}>
       {body}
     </DetailDrawer>
   );

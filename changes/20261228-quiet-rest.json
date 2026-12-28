@@ -1,4 +1,4 @@
 {
-  "parts": { "character-sheet": "patch", "character-wizard": "patch", "encounters": "patch" },
+  "parts": { "character-sheet": "patch", "character-wizard": "patch", "encounters": "patch", "content": "patch", "codex": "patch" },
   "summary": "Ask quietly after a rest whether to change prepared spells, and show a spell's picture beside its title"
 }

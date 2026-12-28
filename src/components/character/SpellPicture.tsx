@@ -6,6 +6,7 @@
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import type { ContentEntry } from '../../lib/rules/srd521/types';
+import type { SpellSchool } from '../../lib/srd/content';
 import { entryImage } from '../../lib/srd/entryImage';
 import { formatMessage } from '../../lib/ui/format';
 import SrdAvatar from '../base/SrdAvatar';
@@ -19,6 +20,6 @@ export function spellLevelLabel(level: number, dictionary: TranslationDictionary
 export const spellSubtitle = (spell: ContentEntry<'spell'>, dictionary: TranslationDictionary): string =>
   [spellLevelLabel(spell.data.level, dictionary), dictionary.rules.spellSchools[spell.data.school]].join(' · ');
 
-export default function SpellPicture({ spell }: { spell: ContentEntry<'spell'> }) {
+export default function SpellPicture({ spell }: { spell: { image?: unknown; data: { school: SpellSchool } } }) {
   return <SrdAvatar kind="spell" image={entryImage(spell)} size="lg" shape="square" fallback={SCHOOL_ICONS[spell.data.school]} />;
 }
