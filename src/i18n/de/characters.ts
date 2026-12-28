@@ -488,7 +488,7 @@ export const texts: typeof english = {
       approveWithIssues: "Trotz Verstößen freigeben",
       approveOpen: "Trotz offener Punkte freigeben",
       approveOpenConfirm: "Offene Punkte: {count}. Wirklich freigeben?",
-      openPoints: "Hier fehlt noch eine Entscheidung. Lass sie am besten nachholen, bevor du freigibst:",
+      openPoints: "Hier fehlen noch Entscheidungen. Lass sie am besten nachholen, bevor du freigibst:",
       approvedNow: "Der Charakter wurde freigegeben.",
       approvedNotKept: "Der Charakter wurde freigegeben, aber ohne Sicherungspunkt: Der Textspeicher von {name} ist voll. Gib Bescheid, dass dort ältere Sicherungspunkte oder andere Inhalte gelöscht werden müssen.",
       approveFailed: "Der Charakter konnte nicht freigegeben werden.",

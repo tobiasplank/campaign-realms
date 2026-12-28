@@ -486,7 +486,7 @@ export const texts = {
       approveWithIssues: "Approve despite violations",
       approveOpen: "Approve despite open points",
       approveOpenConfirm: "Open points: {count}. Really approve?",
-      openPoints: "A decision is still missing here. It is best made before you approve:",
+      openPoints: "Decisions are still missing here. They are best made before you approve:",
       approvedNow: "The character was approved.",
       approvedNotKept: "The character was approved, but without a checkpoint: the text storage of {name} is full. Let them know that older checkpoints or other content have to be deleted there.",
       approveFailed: "The character could not be approved.",

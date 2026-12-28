@@ -473,6 +473,16 @@ function Editor({
     }
   };
 
+  // "Back" may bring this page back as it was left, still submitting: it starts over with what is stored
+  useEffect(() => {
+    if (!submitting) return;
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, [submitting]);
+
   const handleSubmit = async () => {
     setSubmitting(true);
     setNotice(null);

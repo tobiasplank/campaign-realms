@@ -322,7 +322,16 @@ function Review({
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
   const issues = checked.filter((issue) => issue.severity === 'error');
   // Choices nobody made: no violation, but approving them unseen would settle a half-finished character
-  const openPoints = checked.filter((issue) => issue.severity === 'incomplete');
+  const openPoints = [
+    ...new Set(
+      checked
+        .filter((issue) => issue.severity === 'incomplete')
+        .map((issue) => {
+          const slot = resolved?.slots.find((entry) => entry.id === issue.path);
+          return slot ? labels.slotTitle(slot) : labels.issue(issue);
+        }),
+    ),
+  ];
   // No violation, but the Dungeon Master should know that nobody rolled or bought these scores
   const manualScores = checked.find((issue) => issue.code === 'abilities.manual');
   const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
@@ -540,8 +549,8 @@ function Review({
                 <Alert tone="warning">
                   <p>{t.openPoints}</p>
                   <ul className="mt-1 list-disc pl-5">
-                    {openPoints.map((issue, index) => (
-                      <li key={index}>{labels.issue(issue)}</li>
+                    {openPoints.map((point) => (
+                      <li key={point}>{point}</li>
                     ))}
                   </ul>
                 </Alert>
