@@ -48,7 +48,7 @@ export default function EditWaiting({ campaignId, characterId, ownerName, userId
   };
   return (
     <Alert tone="info">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="-my-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span>{edit.author.id === userId ? formatMessage(t.waits, { owner: ownerName }) : formatMessage(t.waitsFrom, { author: edit.author.name || t.someone, owner: ownerName })}</span>
         <ConfirmButton variant="secondary" icon="undo" confirmLabel={t.withdrawConfirm} busy={busy} onConfirm={withdraw}>
           {t.withdraw}
