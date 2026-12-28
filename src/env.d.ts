@@ -45,6 +45,8 @@ declare namespace App {
     assurance?: import('./lib/auth/mfaGate').SessionAssurance | null;
     /** The cookies name a sign-in that was ended on purpose (src/lib/auth/sessionEnd.ts): the page drops what the browser keeps of it */
     sessionEnded?: boolean;
+    /** The sign-in service gave no clear answer: `user` is null, but nobody was refused */
+    signInUnclear?: boolean;
     supabase: SupabaseClient<Database>;
     /** Addresses the page asks for before its scripts run (src/lib/api/early.ts) */
     early?: string[];

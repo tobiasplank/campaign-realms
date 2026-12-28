@@ -51,9 +51,17 @@ export const POST: APIRoute = async (context) => {
       'CampaignRealms Adventurer';
 
     // 1. Remove what is there before a fresh enrollment
+    let failed = false;
     for (const factor of factors) {
       const { error } = await serviceClient.auth.admin.mfa.deleteFactor({ id: factor.id, userId: currentUser.id });
-      if (error) logApiError('MFA Enroll API', 'Removing an old factor failed', error);
+      if (!error) continue;
+      failed = true;
+      logApiError('MFA Enroll API', 'Removing an old factor failed', error);
+    }
+    // Only the answer may be missing, so the list decides; while the old app counts, there is no new one
+    if (replaces && failed) {
+      const { data: left, error } = await serviceClient.auth.admin.mfa.listFactors({ userId: currentUser.id });
+      if (error || left.factors.some((factor) => factor.status === 'verified')) return apiError(context.locals.locale, 'api.serverError', 503);
     }
     if (replaces) void sendSecurityMail(currentUser, 'mfaReplaced', { origin: context.url.origin });
 

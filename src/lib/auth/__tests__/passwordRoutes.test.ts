@@ -1,17 +1,20 @@
 /**
  * The two routes that set a new login password (settings, reset with the
- * recovery seed): what they do when one of their steps gets no answer. Every
+ * recovery seed) and the sign-in with a recovery code: what they do when one of their steps gets no answer. Every
  * step has a name in `STEPS`; the server below fails exactly the named one.
  */
 import type { APIContext } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as complete } from '../../../pages/api/auth/seed-reset/complete';
+import { POST as confirm } from '../../../pages/api/auth/mfa/challenge';
 import { POST as change } from '../../../pages/api/user/password';
 import { sha256Hex } from '../seedReset';
 
 const server = vi.hoisted(() => ({
   /** Step that gets no answer */
   down: '',
+  /** Step that is done, but whose answer gets lost */
+  lost: '',
   /** Step the service refuses, with the status it answers */
   refused: {} as Record<string, number>,
   factors: [] as { id: string; status: string; factor_type: string }[],
@@ -19,10 +22,11 @@ const server = vi.hoisted(() => ({
   codeUnused: true,
   password: 'old',
   done: [] as string[],
+  mails: [] as string[],
   service: true,
 }));
 
-vi.mock('../../mail/security', () => ({ sendSecurityMail: async () => undefined }));
+vi.mock('../../mail/security', () => ({ sendSecurityMail: async (_user: unknown, kind: string) => void server.mails.push(kind) }));
 vi.mock('../devices', () => ({ noteSignIn: async () => undefined }));
 vi.mock('../../mfa/recoveryCodes', () => ({ hashRecoveryCode: async (code: string) => `hash of ${code}` }));
 
@@ -31,7 +35,9 @@ const step = vi.hoisted(() => <T,>(name: string, run: () => T) => {
   server.done.push(name);
   if (server.down === name) return { data: null, error: { status: 503, code: 'unavailable' } };
   if (server.refused[name]) return { data: null, error: { status: server.refused[name], code: 'refused' } };
-  return { data: run(), error: null };
+  const data = run();
+  if (server.lost === name) return { data: null, error: { status: 0, code: 'lost' } };
+  return { data, error: null };
 });
 
 vi.mock('../../supabase', () => {
@@ -54,11 +60,7 @@ vi.mock('../../supabase', () => {
     update: (row: Record<string, unknown>) => {
       if (table === 'password_seed_challenges') return query(() => step('close', () => null));
       if (table === 'user_recovery_codes' && row.is_used === false) return query(() => step('give back', () => void (server.codeUnused = true)));
-      if (table === 'user_recovery_codes') {
-        const chain = query(() => step('recovery code', () => (claimCode() ? [{ id: 'code' }] : [])));
-        chain.maybeSingle = async () => step('recovery code', () => (claimCode() ? { id: 'code' } : null));
-        return chain;
-      }
+      if (table === 'user_recovery_codes') return query(() => step('recovery code', () => (claimCode() ? [{ id: 'code' }] : [])));
       return query(() => step('write flag', () => { if ('mfa_enabled' in row) server.flag = row.mfa_enabled === true; }));
     },
   });
@@ -66,9 +68,10 @@ vi.mock('../../supabase', () => {
     auth: {
       getUser: async () => ({ data: { user: USER }, error: null }),
       verifyOtp: async () => step('sign in', () => ({})),
+      signInWithPassword: async () => step('new session', () => ({})),
       signOut: async ({ scope }: { scope: string }) => step(`sign out ${scope}`, () => null),
       updateUser: async () => step('password', () => void (server.password = 'new')),
-      mfa: { challengeAndVerify: async () => step('code', () => ({})) },
+      mfa: { challengeAndVerify: async () => step('code', () => ({})), listFactors: async () => step('own factors', () => ({ totp: server.factors.filter((factor) => factor.status === 'verified') })) },
     },
   };
   return {
@@ -88,7 +91,7 @@ vi.mock('../../supabase', () => {
               admin: {
                 getUserById: async () => { const { data, error } = step('account', () => USER); return { data: { user: data }, error }; },
                 generateLink: async () => { const { data, error } = step('link', () => ({ hashed_token: 'token' })); return { data: { properties: data }, error }; },
-                updateUserById: async () => step('metadata', () => ({})),
+                updateUserById: async (_id: string, change: { password?: string }) => (change.password ? step('password', () => void (server.password = 'new')) : step('metadata', () => ({}))),
                 mfa: {
                   listFactors: async () => step('factors', () => ({ factors: server.factors })),
                   deleteFactor: async ({ id }: { id: string }) => step(`remove ${id}`, () => void (server.factors = server.factors.filter((factor) => factor.id !== id))),
@@ -127,7 +130,7 @@ const LATER_RESET = { status: 503, error: 'tryLater' };
 const LATER_SETTINGS = { status: 503, error: 'Something went wrong on the server. Please try again later.' };
 
 beforeEach(() => {
-  Object.assign(server, { down: '', refused: {}, factors: [APP], flag: true, codeUnused: true, password: 'old', done: [], service: true });
+  Object.assign(server, { down: '', lost: '', refused: {}, factors: [APP], flag: true, codeUnused: true, password: 'old', done: [], mails: [], service: true });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -174,24 +177,52 @@ describe('new login password with the recovery seed', () => {
     expectUntouched();
   });
 
-  it.each(['recovery code', 'write flag', 'remove half', 'remove app'])('keeps the recovery code when the step "%s" gets no answer', async (down) => {
-    Object.assign(server, { down, factors: [APP, HALF] });
+  it.each(['recovery code', 'password'])('keeps code and factor when the step "%s" gets no answer', async (down) => {
+    server.down = down;
     expect(await reset(RECOVERY)).toEqual(LATER_RESET);
     expectUntouched();
     expect(server.done).toContain('sign out local');
   });
 
-  it('takes a factor that is gone already as removed', async () => {
-    server.refused = { 'remove app': 404 };
+  it('keeps code and factor when the password is refused', async () => {
+    server.refused = { password: 422 };
+    expect((await reset(RECOVERY)).status).toBe(503);
+    expectUntouched();
+  });
+
+  it('gives the code back when only the answer to the claim got lost', async () => {
+    server.lost = 'recovery code';
+    expect(await reset(RECOVERY)).toEqual(LATER_RESET);
+    expectUntouched();
+  });
+
+  it('sets the password before it removes the factor', async () => {
+    await reset(RECOVERY);
+    expect(server.done.indexOf('password')).toBeLessThan(server.done.indexOf('remove app'));
+    expect(server.done.indexOf('remove app')).toBeLessThan(server.done.indexOf('new session'));
+    expect({ factors: server.factors, flag: server.flag, unused: server.codeUnused }).toEqual({ factors: [], flag: false, unused: false });
+  });
+
+  it('keeps the new password when the factor stays, and the code for the sign-in', async () => {
+    server.down = 'remove app';
     expect((await reset(RECOVERY)).status).toBe(200);
+    expect({ password: server.password, factors: server.factors, flag: server.flag, unused: server.codeUnused }).toEqual({ password: 'new', factors: [APP], flag: true, unused: true });
+  });
+
+  it('leaves the flag off when only the answer to the removal got lost', async () => {
+    server.lost = 'remove app';
+    expect((await reset(RECOVERY)).status).toBe(200);
+    expect({ factors: server.factors, flag: server.flag, unused: server.codeUnused }).toEqual({ factors: [], flag: false, unused: false });
   });
 
   it('goes on when only the note of it fails', async () => {
-    for (const down of ['metadata', 'close', 'sign out others']) {
+    for (const down of ['metadata', 'close', 'new session']) {
       Object.assign(server, { down, factors: [APP], flag: true, codeUnused: true, password: 'old' });
       expect((await reset(RECOVERY)).status).toBe(200);
       expect(server.password).toBe('new');
     }
+    Object.assign(server, { down: 'sign out others', factors: [APP], password: 'old' });
+    expect((await reset(TOTP)).status).toBe(200);
   });
 
   it('names a refused sign-in as before', async () => {
@@ -238,6 +269,8 @@ describe('new login password in the settings', () => {
     ['current password', TOTP],
     ['code', TOTP],
     ['recovery code', RECOVERY],
+    ['password', TOTP],
+    ['password', RECOVERY],
   ])('stops when the step "%s" gets no answer', async (down, code) => {
     server.down = down;
     expect(await settings(code)).toEqual(LATER_SETTINGS);
@@ -257,5 +290,64 @@ describe('new login password in the settings', () => {
   it('needs the service client', async () => {
     server.service = false;
     expect(await settings()).toEqual(LATER_SETTINGS);
+  });
+});
+
+describe('signing in with a recovery code', () => {
+  const signIn = (code: string) => send(confirm, '/api/auth/mfa/challenge', { code, type: code === TOTP ? 'totp' : 'recovery' });
+  const LATER = { status: 503, error: LATER_SETTINGS.error };
+
+  it('takes the factor off', async () => {
+    expect((await signIn(RECOVERY)).status).toBe(200);
+    expect({ factors: server.factors, flag: server.flag, unused: server.codeUnused }).toEqual({ factors: [], flag: false, unused: false });
+  });
+
+  it.each(['recovery code', 'factors', 'remove app'])('keeps code and factor when the step "%s" gets no answer', async (down) => {
+    server.down = down;
+    expect(await signIn(RECOVERY)).toEqual(LATER);
+    expectUntouched();
+  });
+
+  it('goes on when only the answer to the removal got lost', async () => {
+    server.lost = 'remove app';
+    expect((await signIn(RECOVERY)).status).toBe(200);
+    expect(server.flag).toBe(false);
+  });
+
+  it('refuses a used code, and never calls missing answers a wrong code', async () => {
+    server.codeUnused = false;
+    expect(await signIn(RECOVERY)).toEqual({ status: 400, error: 'This recovery code is invalid or was already used.' });
+    expect((await signIn(TOTP)).status).toBe(200);
+    server.refused = { code: 422 };
+    expect(await signIn(TOTP)).toEqual({ status: 400, error: 'api.mfa.codeInvalid' });
+    for (const down of ['own factors', 'code']) {
+      Object.assign(server, { down, refused: {} });
+      expect(await signIn(TOTP)).toEqual(LATER);
+    }
+  });
+});
+
+describe('the mails about a new password', () => {
+  // The service writes about a password the account sets itself, never about one the server sets
+  it('come from here only when the server set it', async () => {
+    expect((await reset(TOTP)).status).toBe(200);
+    expect(server.mails).toEqual([]);
+  });
+
+  it('name the password, and the second factor only when it is off', async () => {
+    expect((await reset(RECOVERY)).status).toBe(200);
+    expect(server.mails).toEqual(['passwordChanged', 'mfaRecovered']);
+  });
+
+  it('are sent also when the second factor stays', async () => {
+    server.down = 'remove app';
+    expect((await reset(RECOVERY)).status).toBe(200);
+    expect(server.mails).toEqual(['passwordChanged']);
+  });
+
+  it('are not sent when nothing changed', async () => {
+    server.down = 'password';
+    expect((await reset(RECOVERY)).status).toBe(503);
+    expect(server.mails).toEqual([]);
   });
 });
