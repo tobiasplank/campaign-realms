@@ -17,6 +17,7 @@ import type { LocaleSetting } from './i18n/negotiate';
 import { json, safeRedirectPath } from './lib/http';
 import { isStaticPath } from './lib/staticPaths';
 import { keepRemoving } from './lib/storage/removals';
+import { isProtected } from './lib/auth/protectedPages';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
 import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 import { withSecurityHeaders } from './lib/securityHeaders';
@@ -27,9 +28,7 @@ import { CLIENT_HEADER, OUTDATED_CODE, OUTDATED_STATUS, refusesClient } from './
 import { serverVersions } from './lib/versions/current';
 import { refusals } from './lib/versions/refusals';
 
-const PROTECTED_ROUTES = ['/dashboard', '/campaigns', '/characters', '/profile', '/settings', '/admin', '/versions', '/onboarding', VAULT_UNLOCK_PATH, PASSWORD_RESET_PATH];
 const AUTH_ROUTES = ['/login', '/register'];
-const isProtected = (pathname: string): boolean => PROTECTED_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 /** Routes that work without a sign-in: signing in and out, links from mails, reports */
 const WITHOUT_ACCOUNT = /^\/api\/(?:auth\/(?!mfa\/|reset$)|bug-reports$|feedback$)/;
 

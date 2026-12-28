@@ -81,7 +81,7 @@ describe('while the sign-in can not be checked', () => {
     ['the level is missing', { level: null }],
   ])('shows so instead of the page when %s', async (_name, state) => {
     Object.assign(server, state);
-    for (const path of ['/dashboard', '/campaigns/abc', '/admin', '/login/mfa']) expect(await ask(path)).toBe('shows /unavailable');
+    for (const path of ['/dashboard', '/campaigns/abc', '/catalog', '/assistant', '/join/abc', '/admin', '/login/mfa']) expect(await ask(path)).toBe('shows /unavailable');
     for (const path of ['/api/user/profile', '/api/admin/users', '/api/auth/mfa/enroll', '/api/auth/reset']) expect(await ask(path)).toBe('503');
   });
 
@@ -92,7 +92,7 @@ describe('while the sign-in can not be checked', () => {
 
   it('keeps open what needs no account', async () => {
     Object.assign(server, { user: null, error: { status: 503 } });
-    for (const path of ['/imprint', '/login', '/art/a.webp', '/api/auth/login', '/api/auth/logout', '/api/auth/confirm', '/api/bug-reports']) expect(await ask(path)).toBe('page');
+    for (const path of ['/imprint', '/login', '/art/a.webp', '/assistant/realms.zip', '/api/auth/login', '/api/auth/logout', '/api/auth/confirm', '/api/bug-reports']) expect(await ask(path)).toBe('page');
   });
 });
 
