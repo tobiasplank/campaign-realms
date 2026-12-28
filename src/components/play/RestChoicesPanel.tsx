@@ -16,7 +16,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
-import { filledPicks, restChanges, restOverride, restSwapSlots, withRestChoices, type RestSwap } from '../../lib/rules/srd521/restChoices';
+import { draftPicks, filledPicks, picksToKeep, restChanges, restOverride, restSwapSlots, withRestChoices, type PickDraft, type RestSwap } from '../../lib/rules/srd521/restChoices';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import type { RestKind } from '../../lib/srd/schema';
 import { resetRestChoices, setRestChoice, type CharacterPlayState } from '../../lib/play/state';
@@ -47,23 +47,26 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
   const [start] = useState(() => new Map(swaps.map((swap) => [swap.slot.id, swap.picks])));
   const basePicks = useMemo(() => new Map(restSwapSlots(base, content, rest).map((swap) => [swap.slot.id, swap.picks])), [base, content, rest]);
 
-  // A slot with a pick removed and no replacement yet stays a draft here; stored with it is one of the picks from
-  // before the rest in every free place, so what is chosen already counts even when the player stops here
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, string[]>>(new Map());
+  // A slot with a pick removed and no replacement yet stays a draft here; stored with it is an earlier pick
+  // in every free place, so what is chosen already counts even when the player stops here
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, PickDraft>>(new Map());
+  const draftOf = (swap: RestSwap) => draftPicks(drafts.get(swap.slot.id), swap.picks);
 
   const setPicks = (swap: RestSwap, picks: string[]) => {
     const id = swap.slot.id;
     const before = start.get(id) ?? [];
     if (swap.limit !== null && restChanges(before, picks) > swap.limit) return;
     const own = basePicks.get(id) ?? [];
-    const complete = picks.length >= Math.min(swap.slot.count, Math.max(own.length, swap.picks.length));
+    const count = Math.min(swap.slot.count, Math.max(own.length, swap.picks.length));
+    const complete = picks.length >= count;
+    const stored = filledPicks(picks, picksToKeep(swap.picks, before, swap.limit), count);
     setDrafts((current) => {
       const next = new Map(current);
       if (complete) next.delete(id);
-      else next.set(id, picks);
+      else next.set(id, { picks, stored });
       return next;
     });
-    onChange(setRestChoice(state, id, restOverride(own, filledPicks(picks, before, Math.min(swap.slot.count, Math.max(own.length, swap.picks.length))))));
+    onChange(setRestChoice(state, id, restOverride(own, stored)));
   };
 
   const changed = state.restChoices !== undefined;
@@ -78,7 +81,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
     showToast(t.resetDone);
   };
   const close = () => {
-    if (drafts.size > 0) showToast(t.kept, 'info');
+    if (swaps.some((swap) => draftOf(swap) !== null)) showToast(t.kept, 'info');
     onClose();
   };
 
@@ -93,7 +96,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
       </header>
       {swaps.map((swap) => {
         const { slot, limit } = swap;
-        const picks = drafts.get(slot.id) ?? swap.picks;
+        const picks = draftOf(swap) ?? swap.picks;
         const title = labels.slotTitle(slot);
         const before = start.get(slot.id) ?? [];
         const used = restChanges(before, picks);
@@ -107,7 +110,7 @@ export default function RestChoicesPanel({ rest, build, state, onChange, onClose
               <h3 className="text-sm font-semibold text-fg">{title}</h3>
               <span className="text-2xs text-fg-muted">{limit === null ? t.changesAny : formatMessage(t.changesLimited, { used, limit })}</span>
             </div>
-            {drafts.has(slot.id) && <p className="text-xs text-warning">{formatMessage(t.draft, { picked: picks.length, count: slot.count })}</p>}
+            {draftOf(swap) !== null && <p className="text-xs text-warning">{formatMessage(t.draft, { picked: picks.length, count: slot.count })}</p>}
             {spells ? (
               <SpellPicker slot={slot} picks={picks} onChange={(next) => setPicks(swap, next)} content={content} labels={labels} dictionary={dictionary} takenBy={locked} />
             ) : (

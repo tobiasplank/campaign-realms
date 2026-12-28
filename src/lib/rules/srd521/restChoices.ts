@@ -155,7 +155,27 @@ export function filledPicks(picks: readonly string[], previous: readonly string[
 }
 
 /** Whether two lists hold the same picks, in any order */
-export const samePicks = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
+const samePicks = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((value) => b.includes(value));
+
+/** Picks of a slot with a free place, and what counts meanwhile (`filledPicks`) */
+export interface PickDraft {
+  picks: string[];
+  stored: string[];
+}
+
+/**
+ * The picks of a draft while what it stored still counts. Once other picks
+ * count (changed in another view, on another device or by a DM role) the
+ * draft is over: going on with it would overwrite them.
+ */
+export const draftPicks = (draft: PickDraft | undefined, current: readonly string[]): string[] | null => (draft && samePicks(draft.stored, current) ? draft.picks : null);
+
+/**
+ * What fills the free places of a slot: the picks that count now, or with a
+ * limit per rest first those from before it, so filling never adds a change
+ */
+export const picksToKeep = (current: readonly string[], before: readonly string[], limit: number | null): string[] =>
+  limit === null ? [...current] : [...new Set([...current.filter((value) => before.includes(value)), ...before])];
 
 /**
  * The override to store for a slot: null when the picks equal the build's

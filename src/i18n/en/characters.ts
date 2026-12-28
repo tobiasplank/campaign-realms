@@ -1036,6 +1036,7 @@ export const texts = {
         optionSlot: "Level {level} slot",
         optionPact: "Pact slot (level {level})",
         optionFree: "Free cast",
+        ritualCast: "{spell} as a ritual",
         optionRitual: "As a ritual (10 minutes longer)",
         optionAtWill: "At will: {item}",
         optionItem: "{item}: {cost} charges",

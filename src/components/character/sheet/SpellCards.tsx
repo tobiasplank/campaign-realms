@@ -154,7 +154,7 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
   };
   const doCast = (option: SheetCast) => {
     if (!onCast?.(option)) return;
-    stream?.(castAnnouncement(name, option.level));
+    stream?.(castAnnouncement(option.kind === 'ritual' ? formatMessage(t.card.ritualCast, { spell: name }) : name, option.level));
     if (facts.attack) rollAttack(option.level);
     else setCast({ level: option.level });
   };
@@ -192,7 +192,7 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
     const changes = [effectText(at, facts, dictionary, abilityModifier), areaText(at.area, t, locale), ...extrasOf(at, t, locale)].filter((value): value is string => !!value);
     return { id: `${option.kind}-${option.level}-${index}`, label: optionLabel(option), hint: changes.join(' · ') || undefined, icon: 'wand', disabled: !usable, onSelect: () => doCast(option) };
   });
-  // The main half is the spell's own way (its lowest level); used up, it stays greyed out and the arrow offers the others
+  // The main half is the first way: at will, as a Ritual, for free or with the lowest slot; used up, it stays greyed out and the arrow offers the others
   const main = choices?.[0] ?? null;
 
   return (

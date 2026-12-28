@@ -37,7 +37,7 @@ import SearchAlias from './SearchAlias';
 import CopySpell, { type SpellbookEdit } from './CopySpell';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
-import { filledPicks, restOverride, samePicks, restSwapSlots, withRestChoices, type RestSwap } from '../../../lib/rules/srd521/restChoices';
+import { draftPicks, filledPicks, restOverride, restSwapSlots, withRestChoices, type PickDraft, type RestSwap } from '../../../lib/rules/srd521/restChoices';
 import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemSpellGrants, optionFor, RITUAL_ORIGINS, preparedCounts, spellbookEntries, statsFor, type CastChoice, type SheetCast, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
 import { useSrdPictures } from '../../../lib/srd/useSrdPicture';
 import { SpellCard } from './SpellCards';
@@ -190,12 +190,8 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
     };
   };
   const [activeSlot, setActiveSlot] = useState('');
-  // Picks of a slot with a free place; `stored` is what counts meanwhile. Once other picks count (changed after a rest, or on another device), the draft is over
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, { picks: string[]; stored: string[] }>>(new Map());
-  const draftOf = (swap: RestSwap): string[] | null => {
-    const draft = drafts.get(swap.slot.id);
-    return draft && samePicks(draft.stored, swap.picks) ? draft.picks : null;
-  };
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, PickDraft>>(new Map());
+  const draftOf = (swap: RestSwap) => draftPicks(drafts.get(swap.slot.id), swap.picks);
   const name = useCallback((ref: string) => labels.entry('spell', ref), [labels]);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
 

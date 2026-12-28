@@ -1038,6 +1038,7 @@ export const texts: typeof english = {
         optionSlot: "Zauberplatz Grad {level}",
         optionPact: "Paktplatz (Grad {level})",
         optionFree: "Kostenlos wirken",
+        ritualCast: "{spell} als Ritual",
         optionRitual: "Als Ritual (10 Minuten länger)",
         optionAtWill: "Beliebig oft: {item}",
         optionItem: "{item}: {cost} Ladungen",
