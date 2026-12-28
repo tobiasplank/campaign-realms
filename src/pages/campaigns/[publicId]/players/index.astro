@@ -12,6 +12,8 @@ import PlayerManagement from '../../../../components/campaign/players/PlayerMana
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../../lib/campaign/modules';
 import { memberPage } from '../../../../lib/campaignContent/pages';
 import { canBringCharacters, isCampaignDm } from '../../../../lib/rbac';
+import Unread from '../../../../components/base/Unread.astro';
+import { pageRead } from '../../../../lib/characters/pages';
 import { loadCampaignPlayers } from '../../../../lib/characters/server';
 import { SOURCE_PARTS } from '../../../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
@@ -22,13 +24,13 @@ if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
 const isDm = isCampaignDm(page.role);
 // Rules content: the sheet check (DM roles) and item names in party storages
-const [{ members, records }, rulesFiles] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
+const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id, true)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('players.pageTitle')}`} current="players" width="wide">
   <div class="space-y-6">
     <ModuleHeader area="players" title={t('players.heading')} intro={t(isDm ? 'players.intro' : 'players.introPlayer')} />
-    <PlayerManagement
+    {players ? <PlayerManagement
       client:only="react"
       lang={locale}
       userId={page.userId}
@@ -40,8 +42,8 @@ const [{ members, records }, rulesFiles] = await Promise.all([loadCampaignPlayer
       rules={page.workspace.character_rules}
       modules={page.workspace.modules || DEFAULT_CAMPAIGN_MODULES}
       canBring={canBringCharacters(page.role)}
-      members={members}
-      records={records}
-    />
+      members={players.value.members}
+      records={players.value.records}
+    /> : <Unread title={t('unread.players')} />}
   </div>
 </CampaignAreaLayout>

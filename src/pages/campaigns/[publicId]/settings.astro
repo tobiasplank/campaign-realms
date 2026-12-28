@@ -19,6 +19,9 @@ import { campaignRoleOf } from '../../../lib/campaign/roles';
 import type { CrownsData } from '../../../components/campaign/wizard/StepCrowns';
 import type { CampaignRole } from '../../../types/database.types';
 import { campaignStorageBreakdown, limitsFor } from '../../../lib/storage/quota';
+import { logApiError } from '../../../lib/api/errors';
+import { unreadPage } from '../../../lib/api/unread';
+import { pageRead } from '../../../lib/characters/pages';
 import { loadCampaignPlayers } from '../../../lib/characters/server';
 const { t } = Astro.locals;
 
@@ -39,17 +42,20 @@ if (!currentUser) {
 
 const db = createSupabaseServiceClient() || supabase;
 
-const { data: row } = await db.from('campaigns').select('*').eq('public_id', publicId).maybeSingle();
+const { data: row, error: rowError } = await db.from('campaigns').select('*').eq('public_id', publicId).maybeSingle();
+if (rowError) return unreadPage(Astro, rowError);
 if (!row) {
   return Astro.redirect('/dashboard');
 }
 
-const { data: member } = await db
+const { data: member, error: memberError } = await db
   .from('campaign_members')
   .select('role')
   .eq('campaign_id', row.id)
   .eq('user_id', currentUser.id)
   .maybeSingle();
+
+if (memberError) return unreadPage(Astro, memberError);
 
 const userRole: CampaignRole | null = campaignRoleOf(row.owner_id, currentUser.id, member?.role);
 
@@ -63,22 +69,27 @@ const encounterSettings = parseEncounterSettings(row.module_settings);
 
 // Quota overview (plan section 8.6)
 // Breakdown per area (chat & rolls, log, content, other); the function checks membership with the caller's session
-const [{ data: usageRow }, { data: mapRow }, { data: planLimits }, { data: breakdownRows }] = await Promise.all([
+const [usage, maps, plan, breakdown] = await Promise.all([
   db.from('storage_usage').select('text_bytes, media_bytes').eq('subject_type', 'campaign').eq('subject_id', row.id).maybeSingle(),
   db.from('campaign_map_usage').select('bytes').eq('campaign_id', row.id).maybeSingle(),
   db.from('plan_limits').select('*').eq('plan', 'free').maybeSingle(),
   supabase.rpc('campaign_storage_breakdown', { p_campaign_id: row.id }),
 ]);
-const storage = planLimits
+// Shown only when all of it was read: a missing part would count as empty
+const storageError = usage.error ?? maps.error ?? plan.error ?? breakdown.error;
+if (storageError) logApiError('settings', 'Loading the storage failed', storageError);
+const storage = plan.data && !storageError
   ? {
-      usage: { textBytes: usageRow?.text_bytes ?? 0, mediaBytes: usageRow?.media_bytes ?? 0, mapBytes: mapRow?.bytes ?? 0 },
-      limits: limitsFor('campaign', planLimits),
-      modules: campaignStorageBreakdown(breakdownRows ?? [], usageRow?.text_bytes ?? 0),
+      usage: { textBytes: usage.data?.text_bytes ?? 0, mediaBytes: usage.data?.media_bytes ?? 0, mapBytes: maps.data?.bytes ?? 0 },
+      limits: limitsFor('campaign', plan.data),
+      modules: campaignStorageBreakdown(breakdown.data ?? [], usage.data?.text_bytes ?? 0),
     }
   : undefined;
 const locale = Astro.locals.locale || resolveLocale(Astro);
 // Names for the list of assistant agreements (plan 20261215_plan_claude_mcp_server.md, M0)
-const { members: players } = await loadCampaignPlayers(supabase, row.id);
+const loaded = await pageRead(Astro, () => loadCampaignPlayers(supabase, row.id, true));
+if (!loaded) return Astro.rewrite('/unavailable');
+const players = loaded.value.members;
 
 // Modules with a release note this account hasn't seen yet; only DM roles open this page
 const unseen = Astro.locals.user?.unseenReleases ?? [];

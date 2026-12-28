@@ -33,6 +33,16 @@ export const texts: typeof english = {
     updated: "Stand: {date}",
     contactMissing: "Die Kontaktdaten des Betreibers sind noch nicht eingerichtet (LEGAL_NAME und LEGAL_EMAIL in der Server-Umgebung).",
   },
+  unread: {
+    text: "Das liegt wahrscheinlich an einer kurzen Störung. Es ist nichts verloren.",
+    reload: "Neu laden",
+    campaigns: "Deine Kampagnen konnten gerade nicht geladen werden.",
+    characters: "Deine Charaktere konnten gerade nicht geladen werden.",
+    journals: "Deine Tagebücher aus früheren Kampagnen konnten gerade nicht geladen werden.",
+    players: "Die Charaktere der Kampagne konnten gerade nicht geladen werden.",
+    page: "Diese Seite konnte gerade nicht geladen werden",
+    pageText: "Das liegt wahrscheinlich an einer kurzen Störung. Es ist nichts verloren. Lade die Seite gleich noch einmal.",
+  },
   unavailablePage: {
     pageTitle: "Gerade nicht erreichbar",
     heading: "Wir können deine Anmeldung gerade nicht prüfen",

@@ -1,14 +1,16 @@
 ---
 /**
- * Shown by the middleware in place of a page while the sign-in can't be
- * checked: the session stays, and loading again is all there is to do.
+ * Shown in place of a page that can't be loaded just now: by the middleware
+ * while the sign-in can't be checked (nobody is signed in then), and by pages
+ * whose campaign could not be read (`unreadPage`). Loading again is all there
+ * is to do.
  */
 import Layout from '../layouts/Layout.astro';
 import BrandLogo from '../components/base/BrandLogo.astro';
 import Button from '../components/base/Button.astro';
 import Card from '../components/base/Card.astro';
 import Heading from '../components/base/Heading.astro';
-const { t } = Astro.locals;
+const { t, user } = Astro.locals;
 Astro.response.status = 503;
 ---
 
@@ -17,8 +19,8 @@ Astro.response.status = 503;
     <div class="w-full max-w-lg space-y-6 text-center">
       <BrandLogo size="xl" showName={false} />
       <Card variant="auth" shape="rounded" padding="xl" class="space-y-4 text-center">
-        <Heading tagName="h1" tagSize="h2" variant="gold">{t('unavailablePage.heading')}</Heading>
-        <p class="text-sm text-fg-secondary leading-relaxed max-w-md mx-auto">{t('unavailablePage.text')}</p>
+        <Heading tagName="h1" tagSize="h2" variant="gold">{t(user ? 'unread.page' : 'unavailablePage.heading')}</Heading>
+        <p class="text-sm text-fg-secondary leading-relaxed max-w-md mx-auto">{t(user ? 'unread.pageText' : 'unavailablePage.text')}</p>
         <Button type="button" variant="secondary" data-reload>{t('unavailablePage.reload')}</Button>
       </Card>
     </div>

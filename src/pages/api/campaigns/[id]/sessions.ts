@@ -58,12 +58,13 @@ async function preamble(context: Parameters<APIRoute>[0]) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return json({ success: false, error: translate(locale, 'storage.signInRequired') }, 401);
-  const { data: member } = await supabase
+  const { data: member, error: memberError } = await supabase
     .from('campaign_members')
     .select('role')
     .eq('campaign_id', campaignId)
     .eq('user_id', user.id)
     .maybeSingle();
+  if (memberError) return sessionError(memberError, locale);
   const isDm = isCampaignDm(toCampaignRole(member?.role));
   return { locale, campaignId, supabase, isDm } as const;
 }
@@ -71,16 +72,18 @@ async function preamble(context: Parameters<APIRoute>[0]) {
 export const GET: APIRoute = async (context) => {
   const request = await preamble(context);
   if (request instanceof Response) return request;
-  const { supabase, campaignId, isDm } = request;
-  const { data } = await supabase.from('campaign_sessions').select(COLUMNS).eq('campaign_id', campaignId).is('ended_at', null).maybeSingle();
+  const { supabase, campaignId, locale, isDm } = request;
+  const { data, error } = await supabase.from('campaign_sessions').select(COLUMNS).eq('campaign_id', campaignId).is('ended_at', null).maybeSingle();
+  if (error) return sessionError(error, locale);
   if (context.url.searchParams.get('folders') !== '1' || !isDm) return json({ success: true, session: data ? toRunning(data, isDm) : null });
-  const { data: linked } = await supabase
+  const { data: linked, error: linkedError } = await supabase
     .from('campaign_sessions')
     .select(COLUMNS)
     .eq('campaign_id', campaignId)
     .not('plan_folder_id', 'is', null)
     .order('started_at', { ascending: false })
     .limit(500);
+  if (linkedError) return sessionError(linkedError, locale);
   return json({
     success: true,
     session: data ? toRunning(data, isDm) : null,
@@ -136,7 +139,8 @@ export const POST: APIRoute = async (context) => {
   }
 
   if (action === 'plan') {
-    const { data: running } = await supabase.from('campaign_sessions').select(COLUMNS).eq('campaign_id', campaignId).is('ended_at', null).maybeSingle();
+    const { data: running, error: runningError } = await supabase.from('campaign_sessions').select(COLUMNS).eq('campaign_id', campaignId).is('ended_at', null).maybeSingle();
+    if (runningError) return sessionError(runningError, locale);
     if (!running) return json({ success: false, error: translate(locale, 'campaignSessions.noneRunning') }, 409);
     const now = Date.now();
     let plannedEndAt: string | null;

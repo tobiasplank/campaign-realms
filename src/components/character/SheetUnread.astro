@@ -5,14 +5,10 @@
  * the server, so nothing is said about the sheet itself.
  */
 import WizardLayout from '../../layouts/WizardLayout.astro';
-import Alert from '../base/Alert.astro';
+import Unread from '../base/Unread.astro';
 const { t } = Astro.locals;
 ---
 
 <WizardLayout title={`${t('characters.unread.title')} | ${t('nav.brand')}`}>
-  <Alert tone="warning">
-    <strong class="block text-heading">{t('characters.unread.title')}</strong>
-    {t('characters.unread.text')}
-    <a class="realm-btn realm-btn--secondary realm-btn--sm mt-3 w-fit" href={Astro.url.pathname + Astro.url.search}>{t('characters.unread.reload')}</a>
-  </Alert>
+  <Unread title={t('characters.unread.title')} text={t('characters.unread.text')} />
 </WizardLayout>

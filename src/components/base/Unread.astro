@@ -1,0 +1,23 @@
+---
+/**
+ * Stands in for a part of a page that could not be read: most likely a short
+ * disruption, so it never says that there is nothing.
+ */
+import Alert from './Alert.astro';
+interface Props {
+  title: string;
+  text?: string;
+}
+const { t } = Astro.locals;
+const { title, text = t('unread.text') } = Astro.props;
+---
+
+<Alert tone="warning">
+  <strong class="block text-heading">{title}</strong>
+  {text}
+  <button type="button" class="realm-btn realm-btn--secondary realm-btn--sm mt-3 w-fit" data-unread-reload>{t('unread.reload')}</button>
+</Alert>
+
+<script>
+  document.querySelectorAll('[data-unread-reload]').forEach((button) => button.addEventListener('click', () => window.location.reload()));
+</script>

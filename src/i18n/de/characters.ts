@@ -258,7 +258,6 @@ export const texts: typeof english = {
     unread: {
       title: "Der Bogen konnte gerade nicht geladen werden.",
       text: "Das liegt wahrscheinlich an einer kurzen Störung. Am Bogen hat sich nichts geändert.",
-      reload: "Neu laden",
     },
     errors: {
       signInRequired: "Bitte melde dich an, um Charaktere zu verwalten.",

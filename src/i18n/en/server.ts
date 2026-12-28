@@ -31,6 +31,16 @@ export const texts = {
     updated: "Last updated: {date}",
     contactMissing: "The operator's contact details are not configured yet (LEGAL_NAME and LEGAL_EMAIL in the server environment).",
   },
+  unread: {
+    text: "This is most likely a short disruption. Nothing is lost.",
+    reload: "Reload",
+    campaigns: "Your campaigns could not be loaded just now.",
+    characters: "Your characters could not be loaded just now.",
+    journals: "Your journals from former campaigns could not be loaded just now.",
+    players: "The characters of the campaign could not be loaded just now.",
+    page: "This page could not be loaded just now",
+    pageText: "This is most likely a short disruption. Nothing is lost. Load the page again in a moment.",
+  },
   unavailablePage: {
     pageTitle: "Not reachable right now",
     heading: "We cannot check your sign-in right now",

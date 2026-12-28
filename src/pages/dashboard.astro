@@ -24,7 +24,8 @@ import { logApiError } from '../lib/api/errors';
 import { campaignBanner } from '../lib/art';
 import { resolveLocale } from '../i18n';
 import CharacterCards, { type CampaignLink } from '../components/character/CharacterCards';
-import { loadOwnCharacters } from '../lib/characters/server';
+import Unread from '../components/base/Unread.astro';
+import { CharactersUnreadError, loadOwnCharacters } from '../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../lib/crypto/characterSections';
 import { PREMADE_CHARACTERS_PATH } from '../lib/characters/paths';
 import RollLogButton from '../components/play/RollLogButton';
@@ -45,48 +46,51 @@ const supabase = createSupabaseServerClient(Astro);
 const serviceClient = createSupabaseServiceClient();
 const db = serviceClient || supabase;
 
-// Query campaigns the user belongs to
-const campaigns: CampaignCardData[] = [];
-
-try {
-  const { data: memberRows } = await db
-    .from('campaign_members')
-    .select('campaign_id, role')
-    .eq('user_id', user.id);
-
-  const memberCampaignIds = memberRows ? memberRows.map((m) => m.campaign_id) : [];
-
-  const { data: cData } = await db
-    .from('campaigns')
-    .select('*')
-    .or(`owner_id.eq.${user.id}${memberCampaignIds.length > 0 ? `,id.in.(${memberCampaignIds.join(',')})` : ''}`)
-    .order('created_at', { ascending: false });
-
-  if (cData) {
-    for (const c of cData) {
-      const membership = memberRows?.find((m) => m.campaign_id === c.id);
-      const role: CampaignRole = campaignRoleOf(c.owner_id, user.id, membership?.role) ?? 'player';
-      campaigns.push({
-        id: c.id,
-        publicId: c.public_id,
-        name: c.title,
-        description: c.description,
-        thumbnailUrl: toAssetProxyUrl(c.thumbnail_url),
-        thumbnailCrop: parseImageCrops(c.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
-        banner: campaignBanner(c.fallback_banner),
-        languages: c.languages,
-        role,
-        isGameMaster: isCampaignDm(role),
-      });
-    }
+// Campaigns the user belongs to; null when they could not be read, which only their card says
+async function loadCampaigns(userId: string): Promise<CampaignCardData[] | null> {
+  const { data: memberRows, error: memberError } = await db.from('campaign_members').select('campaign_id, role').eq('user_id', userId);
+  const memberCampaignIds = (memberRows ?? []).map((m) => m.campaign_id);
+  const { data, error } = memberError
+    ? { data: null, error: memberError }
+    : await db
+        .from('campaigns')
+        .select('*')
+        .or(`owner_id.eq.${userId}${memberCampaignIds.length > 0 ? `,id.in.(${memberCampaignIds.join(',')})` : ''}`)
+        .order('created_at', { ascending: false });
+  if (error) {
+    logApiError('dashboard', 'Loading the campaigns failed', error);
+    return null;
   }
-} catch (e) {
-  logApiError('dashboard', 'Loading the campaigns failed', e);
+  return data.map((c) => {
+    const membership = memberRows?.find((m) => m.campaign_id === c.id);
+    const role: CampaignRole = campaignRoleOf(c.owner_id, userId, membership?.role) ?? 'player';
+    return {
+      id: c.id,
+      publicId: c.public_id,
+      name: c.title,
+      description: c.description,
+      thumbnailUrl: toAssetProxyUrl(c.thumbnail_url),
+      thumbnailCrop: parseImageCrops(c.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
+      banner: campaignBanner(c.fallback_banner),
+      languages: c.languages,
+      role,
+      isGameMaster: isCampaignDm(role),
+    };
+  });
 }
+const loadedCampaigns = await loadCampaigns(user.id);
+const campaigns = loadedCampaigns ?? [];
 
 // Characters: only ciphertext and metadata here; the cards decrypt in the browser.
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const characters = user.isAdmin ? [] : await loadOwnCharacters(supabase, user.id, { sections: CHARACTER_SECTIONS });
+const loadedCharacters = user.isAdmin
+  ? []
+  : await loadOwnCharacters(supabase, user.id, { sections: CHARACTER_SECTIONS, strict: true }).catch((error: unknown) => {
+      if (error instanceof CharactersUnreadError) return null;
+      throw error;
+    });
+// The cards say which campaign a character is in, so they need both
+const characters = loadedCampaigns && loadedCharacters;
 const campaignLinks: CampaignLink[] = campaigns.map((campaign) => ({
   id: campaign.id,
   title: campaign.name,
@@ -101,10 +105,11 @@ const crownRequests = await loadOwnerCrownRequests(
 );
 
 // Private journals of campaigns the user left, readable for 30 days (phase J2)
-let leftJournals: LeftJournalSummary[] = [];
+let leftJournals: LeftJournalSummary[] | null = [];
 if (!user.isAdmin) {
-  const { data } = await supabase.rpc('left_private_journals');
-  leftJournals = (data ?? []).map((row) => ({ campaignId: row.campaign_id, title: row.title, leftAt: row.left_at, entries: row.entries }));
+  const { data, error } = await supabase.rpc('left_private_journals');
+  if (error) logApiError('dashboard', 'Loading the former journals failed', error);
+  leftJournals = error ? null : data.map((row) => ({ campaignId: row.campaign_id, title: row.title, leftAt: row.left_at, entries: row.entries }));
 }
 ---
 
@@ -143,7 +148,7 @@ if (!user.isAdmin) {
 
       <!-- Campaigns -->
       <section class="space-y-6">
-        <SectionHeader title={t('dashboard.campaignsHeading')} subtitle={t('dashboard.campaignsSubtitle')} count={campaigns.length}>
+        <SectionHeader title={t('dashboard.campaignsHeading')} subtitle={t('dashboard.campaignsSubtitle')} count={loadedCampaigns?.length}>
           {!user.isAdmin && (
             <Fragment slot="actions">
               <Action href="/catalog" variant="secondary" size="sm" icon="layers" label={t('catalog.navLink')} />
@@ -162,6 +167,8 @@ if (!user.isAdmin) {
               description={t('dashboard.adminCampaignsNotice')}
               primaryAction={{ label: t('dashboard.adminBannerBtn'), href: '/admin', variant: 'secondary', shape: 'rounded', icon: 'arrow-right' }}
             />
+          ) : !loadedCampaigns ? (
+            <Unread title={t('unread.campaigns')} />
           ) : campaigns.length === 0 ? (
             <EmptyArt size="stage" art="empty-campaigns" title={t('dashboard.emptyCampaignsTitle')} titleAs="h3">
               {t('dashboard.emptyCampaignsText')}
@@ -180,7 +187,7 @@ if (!user.isAdmin) {
 
       <!-- Characters -->
       <section class="space-y-6">
-        <SectionHeader title={t('dashboard.charactersHeading')} subtitle={t('dashboard.charactersSubtitle')} count={characters.length}>
+        <SectionHeader title={t('dashboard.charactersHeading')} subtitle={t('dashboard.charactersSubtitle')} count={characters?.length}>
           {!user.isAdmin && (
             <Fragment slot="actions">
               <Action href={PREMADE_CHARACTERS_PATH} variant="secondary" size="sm" icon="user-check" label={t('dashboard.usePremade')} />
@@ -197,6 +204,8 @@ if (!user.isAdmin) {
               title={t('dashboard.adminBannerTitle')}
               description={t('dashboard.adminCharactersNotice')}
             />
+          ) : !characters ? (
+            <Unread title={t('unread.characters')} />
           ) : characters.length === 0 ? (
             <EmptyArt size="stage" art="empty-characters" title={t('dashboard.emptyCharactersTitle')} titleAs="h3">
               {t('dashboard.emptyCharactersText')}
@@ -211,7 +220,8 @@ if (!user.isAdmin) {
         </Card>
       </section>
 
-      {leftJournals.length > 0 && (
+      {!leftJournals && <Unread title={t('unread.journals')} />}
+      {leftJournals && leftJournals.length > 0 && (
         <section class="space-y-6">
           <SectionHeader title={t('journal.left.heading')} subtitle={t('journal.left.subtitle')} count={leftJournals.length} />
           <Card variant="default" shape="rounded" padding="lg" frame="standard" data-drawing="3">

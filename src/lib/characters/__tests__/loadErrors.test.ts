@@ -2,20 +2,25 @@
  * Failed reads of characters and fights are errors, never "there is none".
  */
 import { readFileSync } from 'node:fs';
-import type { APIContext, APIRoute } from 'astro';
+import type { APIContext, APIRoute, AstroGlobal } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET as campaignCharacters } from '../../../pages/api/campaigns/[id]/characters';
 import { GET as fights } from '../../../pages/api/campaigns/[id]/encounters';
+import { GET as dashboard } from '../../../pages/api/campaigns/[id]/dashboard';
+import { GET as sessions } from '../../../pages/api/campaigns/[id]/sessions';
 import { GET as npcs } from '../../../pages/api/campaigns/[id]/npcs/index';
 import { GET as approvals } from '../../../pages/api/characters/[id]/approvals';
 import { GET as ownCharacters } from '../../../pages/api/characters';
+import { memberPage } from '../../campaignContent/pages';
+import { countPlayerAttention } from '../../campaign/players';
+import { loadRunningSession } from '../../campaign/runningSession';
 import { createSupabaseServerClient } from '../../supabase';
 import { pageRead, readCampaignSheet, readCheckpoints, readForEditing, readJoinedCampaign, readOwnCharacter, readOwnSheet, readTakeover } from '../pages';
 import type { ServerClient } from '../server';
 
 const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const PUBLIC = 'abcdefghjk';
-const db = vi.hoisted(() => ({ failing: '', campaign: '' as string | null }));
+const db = vi.hoisted(() => ({ failing: '', once: false, campaign: '' as string | null }));
 
 vi.mock('../../supabase', () => {
   const id = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
@@ -24,16 +29,20 @@ vi.mock('../../supabase', () => {
     campaigns: [{ id, public_id: 'abcdefghjk', owner_id: 'member', deputy_owner_id: null }],
     campaign_members: [{ user_id: 'member', role: 'dm' }],
     characters: [character],
+    campaign_sessions: [{ id, started_at: '2026-12-26T00:00:00Z', planned_end_at: null, plan_folder_id: null }],
     character_checkpoints: [{ id, reason: 'manual', created_at: '2026-12-26T00:00:00Z' }],
   };
   const query = (name: string) => {
     const answer = (one: boolean) => {
-      if (db.failing === name) return { data: null, error: { code: '57014' } };
+      if (db.failing === name) {
+        if (db.once) db.failing = '';
+        return { data: null, error: { code: '57014' } };
+      }
       const found = name === 'characters' ? [{ ...character, campaign_id: db.campaign }] : (rows[name] ?? []);
       return { data: one ? (found[0] ?? null) : found, error: null };
     };
     const chain: Record<string, unknown> = {};
-    for (const step of ['select', 'eq', 'in', 'gte', 'gt', 'order', 'limit', 'range']) chain[step] = () => chain;
+    for (const step of ['select', 'eq', 'in', 'gte', 'gt', 'order', 'limit', 'range', 'is', 'not', 'or', 'neq']) chain[step] = () => chain;
     chain.maybeSingle = async () => answer(true);
     chain.then = (done: (value: unknown) => unknown) => Promise.resolve(answer(false)).then(done);
     return chain;
@@ -51,6 +60,7 @@ async function call(route: APIRoute, search: string) {
 let log: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   db.failing = '';
+  db.once = false;
   db.campaign = ID;
   log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -64,6 +74,8 @@ describe('loading characters', () => {
     ['one for the review', campaignCharacters, '?character=abcdefghjk', ['characters', 'character_sections']],
     ['the NPCs', npcs, '', ['characters', 'campaign_members', 'campaigns', 'profiles', 'character_sections', 'character_key_grants']],
     ['the approvals', approvals, '', ['character_approvals']],
+    ['the running session', sessions, '', ['campaign_members', 'campaign_sessions']],
+    ['the start page', dashboard, '', ['campaigns', 'campaign_members', 'campaign_party_members', 'characters', 'campaign_inventory_entries']],
     ['the fight', fights, '', ['campaign_encounters', 'campaign_members', 'characters']],
   ];
 
@@ -119,5 +131,52 @@ describe('the pages of a character', () => {
     expect(source).toContain('pageRead(Astro');
     expect(source).toContain('<SheetUnread />');
     expect(source).not.toMatch(/\bload(?:Own|Campaign)Characters\b|\bloadCheckpoints\b|\bloadApprovals\b/);
+  });
+});
+
+/** A campaign page never sends a member away because the campaign or the role could not be read */
+describe('the pages of a campaign', () => {
+  const open = async () => {
+    const sent: string[] = [];
+    const go = (kind: string) => (path: string) => {
+      sent.push(`${kind} ${path}`);
+      return new Response(null);
+    };
+    const page = await memberPage({ params: { publicId: PUBLIC }, locals: { locale: 'en' }, url: new URL('https://realm.example/'), redirect: go('redirect'), rewrite: go('rewrite') } as unknown as AstroGlobal);
+    return { page, sent };
+  };
+
+  it('opens for a member', async () => {
+    const { page, sent } = await open();
+    expect([page instanceof Response, sent]).toEqual([false, []]);
+  });
+
+  it.each(['campaigns', 'campaign_members'])('says so when %s can’t be read', async (table) => {
+    db.failing = table;
+    expect((await open()).sent).toEqual(['rewrite /unavailable']);
+    expect(log).toHaveBeenCalled();
+  });
+
+  it('asks a second time for the running session', async () => {
+    const client = createSupabaseServerClient({} as APIContext);
+    db.failing = 'campaign_sessions';
+    db.once = true;
+    expect((await loadRunningSession(client, ID))?.id).toBe(ID);
+    db.failing = 'campaign_sessions';
+    db.once = false;
+    expect(await loadRunningSession(client, ID)).toBeNull();
+    expect(log).toHaveBeenCalled();
+  });
+
+  it.each(['campaign_party_members', 'campaign_inventory_entries', 'characters', 'campaign_members'])('never counts what waits without %s', async (table) => {
+    db.failing = table;
+    await expect(countPlayerAttention(createSupabaseServerClient({} as APIContext), ID)).rejects.toThrow();
+  });
+
+  it.each(['campaigns/[publicId]/index', 'campaigns/[publicId]/settings', 'campaigns/[publicId]/players/index', 'campaigns/[publicId]/players/distribute'])('%s reads the players strictly', (page) => {
+    const source = readFileSync(new URL(`../../../pages/${page}.astro`, import.meta.url), 'utf8');
+    expect(source).toContain('pageRead(Astro');
+    expect(source).toMatch(/loadCampaignPlayers\([^)]*, true\)/);
+    expect(source).not.toMatch(/loadCampaignPlayers\((?![^)]*, true\))[^)]*\)/);
   });
 });

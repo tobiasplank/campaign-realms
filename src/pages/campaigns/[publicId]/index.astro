@@ -17,6 +17,10 @@ import CampaignCharacters from '../../../components/campaign/workspace/CampaignC
 import CampaignNpcs from '../../../components/campaign/workspace/CampaignNpcs';
 import CampaignDashboard from '../../../components/campaign/dashboard/CampaignDashboard';
 import AssistantConsent from '../../../components/campaign/assistant/AssistantConsent';
+import Unread from '../../../components/base/Unread.astro';
+import { unreadPage } from '../../../lib/api/unread';
+import { pageRead } from '../../../lib/characters/pages';
+import { loadRunningSession } from '../../../lib/campaign/runningSession';
 import { loadCampaignCharacterLists, loadCampaignPlayers } from '../../../lib/characters/server';
 import { toAssetProxyUrl } from '../../../lib/assets';
 import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
@@ -56,7 +60,8 @@ const { data: campaign, error: campaignError } = await db
   .eq('public_id', publicId)
   .maybeSingle();
 
-if (campaignError || !campaign) {
+if (campaignError) return unreadPage(Astro, campaignError);
+if (!campaign) {
   return Astro.redirect('/dashboard');
 }
 
@@ -65,12 +70,14 @@ const codexOn = parseCampaignModules(campaign.modules).codex;
 const encountersOn = parseCampaignModules(campaign.modules).encounters;
 
 // Retrieve User Role in this Campaign
-const { data: member } = await db
+const { data: member, error: memberError } = await db
   .from('campaign_members')
   .select('role')
   .eq('campaign_id', campaignId)
   .eq('user_id', currentUser.id)
   .maybeSingle();
+
+if (memberError) return unreadPage(Astro, memberError);
 
 const isOwner = campaign.owner_id === currentUser.id;
 const userRole: CampaignRole = campaignRoleOf(campaign.owner_id, currentUser.id, member?.role) ?? 'guest';
@@ -89,24 +96,24 @@ const canManage = canManageCampaign(userRole);
 const isDm = isCampaignDm(userRole);
 
 // Running play session: every member sees it, DM roles start and end it
-const { data: runningSession } = await db
-  .from('campaign_sessions')
-  .select('started_at, planned_end_at')
-  .eq('campaign_id', campaignId)
-  .is('ended_at', null)
-  .maybeSingle();
+const runningSession = await loadRunningSession(db, campaignId);
 
 // Characters of the campaign (RLS client: only readable sections). Own
 // characters come with their owner grants, the others with campaign grants.
 const isAdmin = Astro.locals.user?.isAdmin === true;
 const canBring = canBringCharacters(userRole);
-const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members, records }] = isAdmin
-  ? [{ own: [], ownApprovals: {}, others: [] }, { members: [], records: [] }]
-  : await Promise.all([
-      loadCampaignCharacterLists(supabase, currentUser.id, campaignId, canBring),
-      // Dashboard: every character of the campaign (cards name them) and the members
-      loadCampaignPlayers(supabase, campaignId),
-    ]);
+const lists = await pageRead(Astro, async () =>
+  isAdmin
+    ? null
+    : await Promise.all([
+        loadCampaignCharacterLists(supabase, currentUser.id, campaignId, canBring, true),
+        // Dashboard: every character of the campaign (cards name them) and the members
+        loadCampaignPlayers(supabase, campaignId, true),
+      ]),
+);
+// Chat, dice and the running session stay when the characters could not be read
+const unread = lists === null;
+const [{ own: ownCharacters, ownApprovals, others: otherCharacters }, { members, records }] = lists?.value ?? [{ own: [], ownApprovals: {}, others: [] }, { members: [], records: [] }];
 
 // The islands need the member's keys, so they run in the browser only; the
 // server renders their first state (placeholders) in their place (S3).
@@ -134,7 +141,7 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
       fallback={campaign.thumbnail_url ? null : campaignBanner(campaign.fallback_banner)}
       isDm={isDm}
       campaignId={campaignId}
-      runningSession={runningSession ?? null}
+      runningSession={runningSession && { started_at: runningSession.startedAt, planned_end_at: runningSession.plannedEndAt }}
       locale={locale}
       fightHref={encountersOn ? `${campaignPath(campaign.public_id)}/fight` : undefined}
     />
@@ -143,10 +150,11 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
     {!isAdmin && <CampaignKeyStatus client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} campaignPublicId={campaign.public_id} />}
 
     <!-- Assistant: asks for the member's agreement while it is switched on (plan 20261215_plan_claude_mcp_server.md, M0) -->
-    {!isAdmin && <AssistantConsent client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} members={members.map((member) => ({ id: member.id, name: member.name }))} />}
+    {!isAdmin && !unread && <AssistantConsent client:only="react" lang={locale} userId={currentUser.id} campaignId={campaignId} members={members.map((member) => ({ id: member.id, name: member.name }))} />}
 
     <!-- Dashboard: what needs the member and what changed since the last visit -->
-    {!isAdmin && (
+    {unread && <div class="mb-6"><Unread title={t('unread.players')} /></div>}
+    {!isAdmin && !unread && (
       <CampaignDashboard client:only="react" {...dashboardProps}>
         <CampaignDashboard slot="fallback" {...dashboardProps} />
       </CampaignDashboard>
@@ -154,7 +162,7 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
     {/* Also here: on slow lines the browser paints this part before the rest of the page arrived */}
     {!isAdmin && <KeptHeights />}
 
-    {!isAdmin && (
+    {!isAdmin && !unread && (
       <div class="@container mb-6">
         <div class="grid grid-cols-1 gap-6 @3xl:grid-cols-2">
           <CampaignCharacters client:only="react" {...characterProps}>
