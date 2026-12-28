@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch", "design-system": "patch" },
+  "summary": "Forget the unlocked keys with every sign-out button, also those of the second sign-in step"
+}
