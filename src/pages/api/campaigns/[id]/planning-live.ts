@@ -16,7 +16,7 @@ import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { contentError, contentRequest, type ContentRequest } from '../../../../lib/campaignContent/server';
 import { broadcastLive, listenLive, realtimeAvailable } from '../../../../lib/realtime/hub';
-import { openEventStream, signInEnd } from '../../../../lib/realtime/eventStream';
+import { openEventStream, signInEnd, signInOf } from '../../../../lib/realtime/eventStream';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { readStreamRole } from '../../../../lib/campaign/currentRole';
 import { LIVE_LIMITS, WindowLimiter, parseLivePacket, parseRelayedPacket } from '../../../../lib/planning/live';
@@ -56,6 +56,7 @@ export const GET: APIRoute = async (context) => {
   const response = openEventStream({
     userId: request.userId,
     signedInUntil: await signInEnd(request.supabase),
+    signIn: await signInOf(request.supabase),
     kind: 'live',
     signal: context.request.signal,
     retryMs: 3000,
