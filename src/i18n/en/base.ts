@@ -183,6 +183,7 @@ export const texts = {
       character_submitted: "{actor} brought a character to {campaign} for review.",
       character_approved: "{actor} approved your character in {campaign}.",
       character_received: "{actor} handed you a character in {campaign}.",
+      checkpoint_missed: "Your character in {campaign} was approved without a checkpoint because your text storage is full. Delete older checkpoints or other content, then create one yourself.",
       party_requested: "{actor} asked to join an adventuring party in {campaign}.",
       party_accepted: "Your character was accepted into an adventuring party in {campaign}.",
       proposal_received: "{actor} sent you a proposal for your character in {campaign}.",

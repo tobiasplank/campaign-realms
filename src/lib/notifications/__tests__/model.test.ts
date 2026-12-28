@@ -14,6 +14,7 @@ describe('notifications', () => {
       expect(notificationHref(kind, 'y73hj5bsbn', 'c0ffee1234')).toMatch(/^\/(campaigns\/y73hj5bsbn|characters\/c0ffee1234)/);
     }
     expect(notificationHref('character_submitted', 'y73hj5bsbn', 'c0ffee1234')).toBe('/campaigns/y73hj5bsbn/players/c0ffee1234/review');
+    expect(notificationHref('checkpoint_missed', 'y73hj5bsbn', 'c0ffee1234')).toBe('/characters/c0ffee1234/checkpoints');
     expect(notificationHref('character_approved', 'y73hj5bsbn', 'c0ffee1234')).toBe('/characters/c0ffee1234');
     expect(notificationHref('character_submitted', 'y73hj5bsbn', null)).toBe('/campaigns/y73hj5bsbn/players');
     expect(notificationHref('xp_awarded', 'y73hj5bsbn', 'c0ffee1234')).toBe('/characters/c0ffee1234');

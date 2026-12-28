@@ -2797,6 +2797,17 @@ begin
   perform pg_temp.expect('full, with two', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, ''before_change'')', v_char)), 'PT413 user_text');
   perform private.try_character_checkpoint(v_char, 'approved');
   perform pg_temp.expect('the approval stores none and does not fail', (select count(*)::text from public.character_checkpoints where character_id = v_char), '2');
+  -- With many of their own the last three before a change stay
+  update public.storage_usage set text_bytes = v_before where subject_type = 'user' and subject_id = v_owner;
+  delete from public.character_checkpoints where character_id = v_char;
+  for v_step in 1..24 loop
+    insert into public.character_checkpoints (character_id, owner_id, reason, created_at)
+    values (v_char, v_owner, case when v_step = 1 then 'approved' when v_step <= 6 then 'before_change' else 'manual' end, now() - interval '2 days' + v_step * interval '1 minute');
+  end loop;
+  perform private.prune_character_checkpoints(v_char, 19);
+  perform pg_temp.expect('three before a change among many own', (select string_agg(n, ',' order by n) from (select reason || ':' || count(*) as n from public.character_checkpoints where character_id = v_char group by reason) r), 'approved:1,before_change:3,manual:15');
+  delete from public.character_checkpoints where character_id = v_char;
+  update public.storage_usage set text_bytes = (private.current_plan_limits()).user_text_bytes where subject_type = 'user' and subject_id = v_owner;
   perform pg_temp.expect('the owner hears that nothing was kept', pg_temp.try_as('cpowner', format('select 1 where not public.character_state_kept(%L)', v_char)), 'ok');
   perform pg_temp.expect('nobody else asks', pg_temp.try_as('cpother', format('select public.character_state_kept(%L)', v_char)), '42501');
   update public.storage_usage set text_bytes = v_before where subject_type = 'user' and subject_id = v_owner;

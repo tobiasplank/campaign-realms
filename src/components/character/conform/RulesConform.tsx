@@ -10,7 +10,7 @@
  * When choices are open after the adjustment, the character becomes a draft
  * and continues in the character wizard (which assigns it when complete).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import BackLink from '../../base/BackLink';
@@ -238,6 +238,7 @@ function Editor({
   const [keepCopy, setKeepCopy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const copied = useRef(false);
 
   const rules = useMemo(() => toConformRules(campaign.rules, joining), [campaign.rules, joining]);
   const result = useMemo(() => conformBuild(original, references, content, rules, decisions), [original, references, content, rules, decisions]);
@@ -254,14 +255,16 @@ function Editor({
     setBusy(true);
     setError(null);
     try {
-      if (joining && keepCopy && !record.campaignId) {
+      await createCheckpoint(record.id, 'before_change');
+      // Once, also when a later step fails and the player tries again
+      if (joining && keepCopy && !record.campaignId && !copied.current) {
         await duplicateCharacter(record, identity, (value) => formatMessage(dictionary.characters.card.copyName, { name: value }));
+        copied.current = true;
       }
       const sheet: SectionValues['sheet'] = { ...opened.sheet.value, build: result.build };
       const collected = collectReferences(result.build, content, result.references);
       if (Object.keys(collected).length > 0) sheet.references = collected;
       else delete sheet.references;
-      await createCheckpoint(record.id, 'before_change');
       const { handle: sheetHandle, logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
       // A character already in the campaign: the log shows how it was aligned
       await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options, conform: rules });
@@ -285,7 +288,7 @@ function Editor({
       }
     } catch (err) {
       console.error('[characters] Aligning with the campaign rules failed:', err);
-      setError(err instanceof CharacterApiError && err.status === 409 ? err.message : t.failed);
+      setError(err instanceof CharacterApiError && (err.status === 409 || err.status === 413) ? err.message : t.failed);
       setBusy(false);
     }
   };

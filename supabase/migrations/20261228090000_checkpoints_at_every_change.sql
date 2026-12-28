@@ -11,8 +11,8 @@
 --
 --   Pruning makes room before a checkpoint is stored, so a character with 20
 --   of them never needs more storage for the next one. The newest state of each
---   lasting moment (completed, joined, handed over, approved) goes last, the
---   owner's own checkpoints before them, and those taken before a change first.
+--   lasting moment (completed, joined, handed over, approved) and the last three
+--   before a change go last, the owner's own before them, all others first.
 --
 --   Approving and taking over never fail because the owner's storage is full;
 --   public.character_state_kept tells the browser when nothing was kept.
@@ -39,31 +39,49 @@ begin
 end;
 $$;
 
--- Leaves p_keep checkpoints: many small changes never push out the newest completed, joined,
--- handed over or approved state, nor the owner's own before all the others are gone
+-- The owner hears when an approval found no room for a checkpoint
+do $$
+declare
+  v_kinds text[];
+begin
+  select array_agg(m[1]) into v_kinds
+    from pg_constraint c, regexp_matches(pg_get_constraintdef(c.oid), '''([a-z_]+)''', 'g') m
+   where c.conrelid = 'public.notifications'::regclass and c.conname = 'notifications_kind_check';
+  if coalesce(cardinality(v_kinds), 0) < 13 then
+    raise exception 'notifications_kind_check not found as expected';
+  end if;
+  alter table public.notifications drop constraint notifications_kind_check;
+  execute 'alter table public.notifications add constraint notifications_kind_check check (kind in ('
+    || (select string_agg(distinct quote_literal(k), ', ') from unnest(v_kinds || array['checkpoint_missed']) as k) || '))';
+end;
+$$;
+
+-- Leaves p_keep checkpoints. Kept longest: the newest completed, joined, handed over and
+-- approved state, then the last three others, then the owner's own
 create function private.prune_character_checkpoints(p_character_id uuid, p_keep integer)
 returns void
 language sql
 security definer
 set search_path = ''
 as $$
+  with sorted as (
+    select k.id, k.created_at,
+           case when k.reason in ('completed', 'campaign_join', 'handover', 'approved') then 'lasting' when k.reason = 'manual' then 'manual' else 'small' end as sort,
+           row_number() over (partition by k.reason order by k.created_at desc, k.id desc) as of_reason
+      from public.character_checkpoints k
+     where k.character_id = p_character_id
+  ), placed as (
+    select id, created_at,
+           case when sort = 'lasting' and of_reason = 1 then 0
+                when sort = 'manual' then 2
+                when row_number() over (partition by sort = 'manual' or (sort = 'lasting' and of_reason = 1) order by created_at desc, id desc) <= 3 then 1
+                else 3
+           end as place
+      from sorted
+  )
   delete from public.character_checkpoints k
    where k.character_id = p_character_id
-     and k.id not in (
-       select keep.id from public.character_checkpoints keep
-        where keep.character_id = p_character_id
-        order by case
-                   when keep.reason in ('completed', 'campaign_join', 'handover', 'approved') and not exists (
-                     select 1 from public.character_checkpoints later
-                      where later.character_id = p_character_id and later.reason = keep.reason
-                        and (later.created_at, later.id) > (keep.created_at, keep.id)
-                   ) then 0
-                   when keep.reason = 'manual' then 1
-                   else 2
-                 end,
-                 keep.created_at desc, keep.id desc
-        limit p_keep
-     );
+     and k.id not in (select placed.id from placed order by placed.place, placed.created_at desc, placed.id desc limit p_keep);
 $$;
 
 revoke all on function private.prune_character_checkpoints(uuid, integer) from public, anon, authenticated;
@@ -247,6 +265,10 @@ set search_path = ''
 as $$
 begin
   perform private.try_character_checkpoint(new.character_id, 'approved');
+  if not private.character_state_kept(new.character_id) then
+    perform private.notify(array[c.owner_id], 'checkpoint_missed', new.campaign_id, c.id, c.id::text)
+      from public.characters c where c.id = new.character_id;
+  end if;
   return null;
 end;
 $$;
