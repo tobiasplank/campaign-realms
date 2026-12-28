@@ -17,3 +17,5 @@ export const characterReviewPath = (campaignPublicId: string, characterPublicId:
 export const encountersPath = (campaignPublicId: string): string => `${campaignPath(campaignPublicId)}/encounters`;
 /** Route of the running fight with all its events; the fight page asks for it early (src/lib/api/early.ts) */
 export const runningFightPath = (campaignId: string): string => `/api/campaigns/${campaignId}/encounters`;
+/** The maps, or one of them; ids of content open nothing without membership and keys */
+export const mapsPath = (campaignPublicId: string, mapId?: string): string => `${campaignPath(campaignPublicId)}/maps${mapId ? `?map=${mapId}` : ''}`;

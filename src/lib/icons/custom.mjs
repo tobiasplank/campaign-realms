@@ -12,6 +12,8 @@ const icon = (paths) => ({ viewBox: '0 0 24 24', body: STROKE + paths + '</g>' }
 
 /** @type {Record<string, { viewBox: string; body: string }>} */
 export const REALM_ICONS = {
+  // Somebody on the ground with a bent knee: the condition Prone on maps
+  prone: { viewBox: '0 0 24 24', body: '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -3)"><circle cx="3.6" cy="13.4" r="3" fill="currentColor" stroke="none"/><path d="M9.2 14.6h5.3" stroke-width="4.4"/><path d="M14.5 14.8l3.4-5.6 3.4 6.4" stroke-width="2.8"/><path d="M1.5 21h21" stroke-width="1.8"/></g>' },
   // Compass rose
   overview: icon('<circle cx="12" cy="12" r="9"/><path d="M12 4.5l1.8 5.7 5.7 1.8-5.7 1.8L12 19.5l-1.8-5.7L4.5 12l5.7-1.8z"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
   // Companions (hoods)

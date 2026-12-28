@@ -46,6 +46,8 @@ export interface EncountersAppProps {
   pursuitRules: PursuitRules;
   /** DM roles may roll hidden in a fight (S3; DM roles switch it in the fight) */
   hiddenRolls: boolean;
+  /** The campaign uses maps: DM roles can put a fight on one */
+  maps: boolean;
 }
 
 /** Props of a page once the reader's identity is open */

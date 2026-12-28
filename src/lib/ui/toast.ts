@@ -69,10 +69,10 @@ export function showRollToast(message: string, tone: AlertTone = 'success'): voi
 /** How long a toast with "Undo" stays, so there is time to take the action back */
 const UNDO_DURATION = 10_000;
 
-/** Feedback for an action that can be taken back: the toast has an "Undo" button running `undo` */
-export function showUndoToast(message: string, undo: () => void | Promise<void>, tone: AlertTone = 'success', settle?: () => void): void {
+/** Feedback for an action that can be taken back: the toast has an "Undo" button running `undo`. With a `topic` only the newest about it stands */
+export function showUndoToast(message: string, undo: () => void | Promise<void>, tone: AlertTone = 'success', settle?: () => void, topic?: string): void {
   if (typeof window === 'undefined' || !message) return;
-  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, UNDO_DURATION), undo, ...(settle ? { settle } : {}) } }));
+  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, UNDO_DURATION), undo, ...(settle ? { settle } : {}), ...(topic ? { topic } : {}) } }));
 }
 
 /** Feedback with one follow-up action (button `label`); the toast stays as long as an undo toast */
