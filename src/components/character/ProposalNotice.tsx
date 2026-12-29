@@ -41,6 +41,14 @@ export default function ProposalNotice({ build, ...props }: ProposalNoticeProps)
     [campaignId, characterId],
   );
   useEffect(() => void load(), [load]);
+  // The notification opened on this very page only changes the end of the address
+  useEffect(() => {
+    const look = () => {
+      if (window.location.hash === PROPOSAL_HASH) void load();
+    };
+    window.addEventListener('hashchange', look);
+    return () => window.removeEventListener('hashchange', look);
+  }, [load]);
   useRealtime(campaignId, ['character_proposals'], () => void load(), { throttleMs: 1500 });
   const close = useCallback(() => setOpen(false), []);
 
