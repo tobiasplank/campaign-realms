@@ -34,6 +34,7 @@ import {
   type CurrencyBook,
   type Purse,
 } from './currency';
+import { withRevision } from '../srd/content';
 import { hasOnly, isObject, UUID } from '../validate';
 import { FREE_TEXT_ITEM_RULES, type FreeTextItemRule } from './freeTextRule';
 import { parseWikiImage, type WikiImage } from '../wiki/imagePayload';
@@ -221,7 +222,7 @@ export function parseItem(value: unknown): ItemChange | null {
   if (!details || (Object.keys(details).length > 0 && (ref !== undefined || quantity < 0))) return null;
   // A mark stands for details that are written elsewhere
   if (mark !== undefined && (typeof mark !== 'string' || !MARK.test(mark) || ref !== undefined || Object.keys(details).length > 0)) return null;
-  if (typeof ref === 'string' && name === undefined && REF.test(ref)) return { ref, quantity, ...stage };
+  if (typeof ref === 'string' && name === undefined && REF.test(ref)) return { ref: withRevision(ref), quantity, ...stage };
   if (typeof name === 'string' && ref === undefined) {
     const trimmed = name.trim();
     if (trimmed.length > 0 && trimmed.length <= INVENTORY_LIMITS.name) return { name: trimmed, quantity, ...details, ...(typeof mark === 'string' ? { mark } : {}), ...stage };
