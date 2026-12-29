@@ -11,14 +11,9 @@ import type { Locale } from '../../../i18n';
 import { OPEN_INVITES_EVENT, OPEN_SESSION_END_EVENT, SHOW_PICTURE_EVENT } from '../../../lib/ui/campaignEvents';
 import type { CampaignModules } from '../../../types/database.types';
 
-const AudienceAutomat = later(() => import('./AudienceAutomat'), { start: 'idle' });
-const TransferAutomat = later(() => import('../distribution/TransferAutomat'), { start: 'idle' });
+const DmWork = later(() => import('./DmWork'), { start: 'idle' });
 const ChestKeys = later(() => import('../distribution/ChestKeys'), { start: 'idle' });
-const QuestAutomat = later(() => import('../../quests/QuestAutomat'), { start: 'idle' });
-const ShopAutomat = later(() => import('../../shops/ShopAutomat'), { start: 'idle' });
 const UnreadDocuments = later(() => import('../../documents/UnreadDocuments'), { start: 'idle' });
-const NpcPapers = later(() => import('../../documents/NpcPapers'), { start: 'idle' });
-const EventCopier = later(() => import('../../encounters/EventCopier'), { start: 'idle' });
 const OwnCharacters = later(() => import('./OwnCharacters'), { start: 'idle' });
 const FightPill = later(() => import('../../encounters/FightPill'), { start: 'idle' });
 const TablePill = later(() => import('../../presentation/TablePill'), { start: 'idle' });
@@ -50,13 +45,8 @@ export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules
     <>
       {isDm && (
         <>
-          {modules.shops && <ShopAutomat {...own} />}
-          <AudienceAutomat userId={userId} campaignId={campaignId} modules={modules} />
-          <TransferAutomat {...own} />
-          {modules.quests && <QuestAutomat {...own} />}
-          {modules.handouts && <NpcPapers {...own} />}
+          <DmWork {...own} modules={modules} />
           {modules.presentation && <ShowPicture {...own} />}
-          {modules.encounters && <EventCopier userId={userId} campaignId={campaignId} />}
           <SessionEndDialog {...own} encounters={modules.encounters} />
         </>
       )}
