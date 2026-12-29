@@ -164,6 +164,16 @@ describe('"Only for" in corrections', () => {
     expect(move(item({ species: [dwarf], characters: [id(70)] }), item({ characters: [id(70)] }), item({ species: [dwarf] })).states).toEqual(['species blocked']);
   });
 
+  it('keeps the last list when what replaces it is missing or was changed there', () => {
+    const target = item({ species: [dwarf] });
+    expect(move(target, item({ classes: [smith, own(2)] }), target)).toEqual({ states: ['classes blocked', 'species blocked'], wearers: { species: [dwarf] } });
+    expect(move(item({ species: [dwarf], sizes: ['small'] }), item({ sizes: ['medium'] }), target)).toEqual({ states: ['sizes conflict', 'species blocked'], wearers: { species: [dwarf] } });
+    // Taking over a conflict never empties it either
+    expect(move(item({ species: [elf] }), item({ classes: [own(2)] }), target).states).toEqual(['classes blocked', 'species blocked']);
+    // Another list of the target is enough
+    expect(move(target, item({ classes: [own(2)] }), item({ species: [dwarf], sizes: ['small'] }))).toEqual({ states: ['classes blocked', 'species apply'], wearers: { sizes: ['small'] } });
+  });
+
   it('takes the rule away with its exceptions, and leaves exceptions to a rule that stays', () => {
     const target = item({ species: [dwarf], characters: [id(80)] });
     expect(move(item({ species: [dwarf], characters: [id(70)] }), item(), target)).toEqual({ states: ['species apply'], wearers: undefined });

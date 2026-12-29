@@ -337,6 +337,8 @@ export const texts = {
       after: "New",
       there: "There now",
       states: { apply: "Will be applied", same: "Already equal", conflict: "Changed there", blocked: "Needs content this campaign lacks" },
+      /** A list of "Only for" that can't go, because nothing else would be left */
+      staysClosed: "Stays, or it would fit everyone there",
       takeConflict: "Apply anyway",
       adjustConflict: "Adjust by hand",
       adjustedValue: "Value for this copy",

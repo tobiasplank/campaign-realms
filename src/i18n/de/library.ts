@@ -339,6 +339,8 @@ export const texts: typeof english = {
       after: "Neu",
       there: "Dort aktuell",
       states: { apply: "Wird übernommen", same: "Schon gleich", conflict: "Dort geändert", blocked: "Braucht Inhalte, die dieser Kampagne fehlen" },
+      /** A list of "Only for" that can't go, because nothing else would be left */
+      staysClosed: "Bleibt, sonst passt es dort allen",
       takeConflict: "Trotzdem übernehmen",
       adjustConflict: "Von Hand anpassen",
       adjustedValue: "Wert für diese Kopie",

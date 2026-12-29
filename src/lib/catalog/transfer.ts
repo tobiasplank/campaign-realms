@@ -204,7 +204,8 @@ export interface PlannedField {
   /**
    * apply: the target still holds the old value; same: it already holds the
    * new one; conflict: it was changed there on its own; blocked: the new
-   * value names campaign content the target campaign doesn't have.
+   * value names campaign content the target campaign doesn't have, or without
+   * the field (`after` undefined) the item would fit everybody there.
    */
   state: FieldState;
 }
@@ -219,23 +220,37 @@ export function planTransfer(before: unknown, after: unknown, target: unknown, r
   const changes = diffFields(from, to);
   const fields = flattenFields(target);
   const there = campaignRefIds([...refs.values()]);
-  return changes.flatMap((change): PlannedField[] => {
-    if (isWearerField(change.path)) return planWearers(change, fields.get(change.path.join('/'))?.value, there, hasWearerRule(to, there));
+  const planned = changes.flatMap((change): PlannedField[] => {
+    if (isWearerField(change.path)) return planWearers(change, fields.get(change.path.join('/'))?.value, there);
     const current = fields.get(change.path.join('/'))?.value;
     const unresolved = [...campaignRefIds(change.after ?? null)].some((id) => sourceIds.has(id));
     const state: FieldState = sameValue(current, change.after) ? 'same' : unresolved ? 'blocked' : sameValue(current, change.before) ? 'apply' : 'conflict';
     return [{ ...change, target: current, state }];
   });
+  return keepsRule(planned, to, target);
 }
+
+/** The fields of "Only for" that ask for something; the named characters are exceptions to them */
+const WEARER_RULES = [...WEARER_KINDS, 'sizes'] as const;
 
 const wearersIn = (value: unknown): Record<string, unknown> => (isObject(value) && isObject(value.data) && isObject(value.data.wearers) ? value.data.wearers : {});
 /** Refers to campaign content the target campaign doesn't have */
 const isMissing = (entry: unknown, there: ReadonlySet<string>): boolean => [...campaignRefIds(entry)].some((id) => !there.has(id));
-/** Whether something of "Only for" holds in the target campaign too, or nothing is asked at all */
-const hasWearerRule = (value: unknown, there: ReadonlySet<string>): boolean => {
-  const fields = Object.entries(wearersIn(value));
-  return fields.length === 0 || fields.some(([field, list]) => field !== 'characters' && Array.isArray(list) && list.some((entry) => !isMissing(entry, there)));
-};
+/**
+ * An item that still asks for something in the source never fits everybody
+ * in the target: lists of "Only for" stay there when nothing else would be
+ * left, because what replaces them is missing there or was changed there.
+ */
+function keepsRule(planned: PlannedField[], source: unknown, target: unknown): PlannedField[] {
+  if (Object.keys(wearersIn(source)).length === 0) return planned;
+  const there = wearersIn(target);
+  const goes = ({ path, state, after }: PlannedField) => isWearerField(path) && after === undefined && (state === 'apply' || state === 'conflict');
+  const stays = WEARER_RULES.some((rule) => {
+    const field = planned.find(({ path }) => isWearerField(path) && path.at(-1) === rule);
+    return field?.state === 'apply' ? field.after !== undefined : there[rule] !== undefined && !(field && goes(field));
+  });
+  return stays ? planned : planned.map((field) => (goes(field) ? { ...field, state: 'blocked' } : field));
+}
 
 /** References of a list of "Only for", whatever their revision, name or order */
 const wearerKeys = (value: FieldValue | undefined): string => (Array.isArray(value) ? value.map((entry: unknown) => (isObject(entry) && typeof entry.ref === 'string' ? refKey(entry.ref) : String(entry))).sort().join(' ') : '');
@@ -244,10 +259,9 @@ const wearerKeys = (value: FieldValue | undefined): string => (Array.isArray(val
  * One list of "Only for" is one field. What the target campaign doesn't have
  * was left out when the item was copied, so it doesn't count as long as it
  * stays; a new entry the target lacks blocks the field, and so does a list
- * that would end up empty and fit everybody. The named characters belong to
- * their campaign.
+ * that would end up empty. The named characters belong to their campaign.
  */
-function planWearers(change: FieldChange, target: FieldValue | undefined, there: ReadonlySet<string>, ruled: boolean): PlannedField[] {
+function planWearers(change: FieldChange, target: FieldValue | undefined, there: ReadonlySet<string>): PlannedField[] {
   if (change.path.at(-1) === 'characters') return [];
   const missing = (entry: unknown) => isMissing(entry, there);
   const known = (value: FieldValue | undefined): FieldValue | undefined => {
@@ -258,15 +272,13 @@ function planWearers(change: FieldChange, target: FieldValue | undefined, there:
   const [before, after] = [known(change.before), known(change.after)];
   const lacking = (value: FieldValue | undefined) => (Array.isArray(value) ? value.filter(missing) : []);
   const former = wearerKeys(lacking(change.before)).split(' ');
-  const blocked = !ruled || lacking(change.after).some((entry) => !former.includes(wearerKeys([entry]))) || (change.after !== undefined && after === undefined);
+  const blocked = lacking(change.after).some((entry) => !former.includes(wearerKeys([entry]))) || (change.after !== undefined && after === undefined);
   if (!blocked && wearerKeys(before) === wearerKeys(after)) return [];
   const state: FieldState = blocked ? 'blocked' : wearerKeys(target) === wearerKeys(after) ? 'same' : wearerKeys(target) === wearerKeys(before) ? 'apply' : 'conflict';
   return [{ path: change.path, before: blocked ? change.before : before, after: blocked ? change.after : after, target, state }];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const WEARER_RULES = [...WEARER_KINDS, 'sizes'] as const;
 
 function setAt(container: unknown, path: FieldPath, value: FieldValue | undefined): unknown {
   if (path.length === 0) return value;
