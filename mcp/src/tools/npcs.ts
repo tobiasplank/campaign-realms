@@ -70,6 +70,10 @@ export function npcLine({ record, name, role }: OpenNpc, userId: string, dm: boo
   return `- ${record.id} ${name === null ? '(name not readable)' : `"${name}"`} (${facts.filter(Boolean).join(', ')})`;
 }
 
+/** Why a part is not in the answer; without it the NPC would seem to have none */
+const unread = (part: string, reason: 'missing' | 'damaged' | 'locked'): string =>
+  reason === 'missing' ? `No ${part} is stored.` : `The ${part} exists but could not be ${reason === 'locked' ? 'opened with the keys at hand' : 'read'}. Do not treat it as empty; try again, or look in the app.`;
+
 /** The values of a stat block and what it can do, without the rules texts */
 export function statBlockText(sheet: NpcStatBlockSheet, lang: Locale): string {
   const { statBlock: block } = sheet;
@@ -152,11 +156,10 @@ export function unfinishedNpc(npcs: readonly OpenNpc[], name: string, userId: st
   return nameless ? { npc: nameless, named: false, busy: false } : null;
 }
 
-/** What this call gives and a stored draft holds differently; the draft keeps its own, since stored texts are changed in the app */
+/** What this call gives and a stored draft lacks or holds differently; the draft keeps its own, since stored texts are changed in the app */
 export function keptParts(stored: { card: CharacterCardSection | null; story: CharacterStorySection | null }, given: { role: string; story: CharacterStorySection }): string[] {
-  const role = stored.card && given.role && stored.card.classLabel !== given.role ? ['role'] : [];
-  const fields = stored.story?.fields;
-  return [...role, ...(fields ? NPC_STORY_FIELDS.filter((field) => given.story.fields[field].trim() && given.story.fields[field] !== fields[field]).map((field) => `story: ${field}`) : [])];
+  const part = (label: string, held: string | undefined, wanted: string) => (held === undefined || !wanted.trim() || held === wanted ? [] : [`${label} (${held.trim() ? 'holds another text' : 'is still empty'})`]);
+  return [...part('role', stored.card?.classLabel, given.role), ...NPC_STORY_FIELDS.flatMap((field) => part(`story: ${field}`, stored.story?.fields[field], given.story.fields[field]))];
 }
 
 /** Writes what a new NPC, or a draft of one, still lacks and completes it. `kept`: what the draft holds otherwise than this call gives */
@@ -225,7 +228,7 @@ export function npcTools({ session, origin }: ToolContext): Tool[] {
     return finishing(async () => {
       const created = await writeNpc(open, given, unfinished?.npc ?? null, list, (id) => linkOf(campaign, id));
       const link = linkOf(campaign, created.publicId);
-      const kept = created.kept.length ? ` It already held other texts, which stayed as they were (${created.kept.join(', ')}); tell the user, who changes them in the app.` : '';
+      const kept = created.kept.length ? ` These texts of this call were not stored, because the earlier attempt had stored that part already: ${created.kept.join(', ')}. Tell the user, who adds them in the app.` : '';
       if (sheet) {
         try {
           if (!(await giveStatBlock(open, created.id, sheet))) throw new Error('It holds other combat values.');
@@ -292,9 +295,10 @@ export function npcTools({ session, origin }: ToolContext): Tool[] {
             const { fields } = story.value;
             parts.push(...NPC_STORY_FIELDS.filter((field) => fields[field].trim()).map((field) => `## ${field}\n${fields[field]}`));
             if (fields.secrets.trim() && dm) parts.push('This NPC also has secrets; they are read only in the app.');
-          } else if (story.reason === 'damaged') parts.push('The story can not be read.');
+            if (NPC_STORY_FIELDS.every((field) => !fields[field].trim())) parts.push('The story is empty.');
+          } else if (dm || record.settings.controllerId === open.identity.userId) parts.push(unread('story', story.reason));
           if (block?.ok) parts.push(statBlockText(block.value, lang));
-          else if (block?.reason === 'damaged') parts.push('The stat block can not be read.');
+          else if (block && dm) parts.push(unread('stat block', block.reason));
           if (dm && record.settings.combat === 'build') parts.push('This NPC has a character sheet with class levels; open it in the app.');
           parts.push(`Open in the app: ${linkOf(publicId, record.publicId)}`);
           return { text: parts.join('\n\n') };

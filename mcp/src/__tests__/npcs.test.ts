@@ -170,7 +170,7 @@ describe('an NPC that could not be written in one go', () => {
     failing.clear();
     const again = await call('npc_create', mara);
     expect(again.text).toContain('Finished the NPC');
-    expect(again.text).not.toContain('stayed as they were');
+    expect(again.text).not.toContain('not stored');
     expect(records).toHaveLength(1);
     expect(records[0]).toMatchObject(whole);
     expect(await stored('card')).toMatchObject({ name: 'Mara', classLabel: 'Baker' });
@@ -183,9 +183,20 @@ describe('an NPC that could not be written in one go', () => {
     failing.clear();
     const again = await call('npc_create', { ...mara, role: 'Miller', story: { ideals: 'Flour for all', bonds: 'The mill' } });
     expect(again.refused).toBe(false);
-    expect(again.text).toContain('stayed as they were (role, story: ideals, story: bonds)');
+    expect(again.text).toContain('stored that part already: role (holds another text), story: ideals (holds another text), story: bonds (is still empty)');
     expect(records[0]).toMatchObject(whole);
     expect(await stored('card')).toMatchObject({ classLabel: 'Baker' });
+  });
+
+  it('says what of it could not be opened instead of leaving it out', async () => {
+    await call('npc_create', mara);
+    const { id } = records[0];
+    for (const section of ['story', 'sheet'] as const) for (const grant of records[0].sections[section]?.grants ?? []) grant.campaignKeyVersion = 2;
+    const { text } = await call('npc_read', { id });
+    expect(text).toContain('The story exists but could not be opened');
+    expect(text).toContain('The stat block exists but could not be opened');
+    delete records[0].sections.story;
+    expect((await call('npc_read', { id })).text).toContain('No story is stored.');
   });
 
   it('is written to its end when the user cancels on the way, and not begun after that', async () => {
