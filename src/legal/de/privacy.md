@@ -1,8 +1,8 @@
-„Wir“ und „uns“ bezeichnen in dieser Datenschutzerklärung den oben genannten Betreiber von CampaignRealms. Bei Fragen zum Datenschutz oder zur Ausübung deiner Rechte erreichst du uns jederzeit unter der angegebenen E-Mail-Adresse.
+„Wir“ und „uns“ bezeichnen in dieser Datenschutzerklärung den oben genannten Betreiber von Campaign Realms. Bei Fragen zum Datenschutz oder zur Ausübung deiner Rechte erreichst du uns jederzeit unter der angegebenen E-Mail-Adresse.
 
 ## 1. Überblick
 
-CampaignRealms ist eine browserbasierte Anwendung zur Verwaltung von Kampagnen und Charakteren für Pen-and-Paper-Rollenspiele und zum gemeinsamen Spielen. Diese Datenschutzerklärung informiert dich darüber, welche personenbezogenen Daten wir verarbeiten, zu welchen Zwecken, auf welcher Rechtsgrundlage und welche Rechte dir zustehen. Personenbezogene Daten sind alle Informationen, die sich auf eine identifizierte oder identifizierbare natürliche Person beziehen.
+Campaign Realms ist eine browserbasierte Anwendung zur Verwaltung von Kampagnen und Charakteren für Pen-and-Paper-Rollenspiele und zum gemeinsamen Spielen. Diese Datenschutzerklärung informiert dich darüber, welche personenbezogenen Daten wir verarbeiten, zu welchen Zwecken, auf welcher Rechtsgrundlage und welche Rechte dir zustehen. Personenbezogene Daten sind alle Informationen, die sich auf eine identifizierte oder identifizierbare natürliche Person beziehen.
 
 Das Wichtigste in Kürze:
 
@@ -13,7 +13,7 @@ Das Wichtigste in Kürze:
 
 ## 2. Hosting
 
-Wir betreiben CampaignRealms auf einem eigenen Server, den wir bei der netcup GmbH angemietet haben. Anwendung und Datenbank laufen ausschließlich auf diesem Server; die Datenbank ist nicht direkt aus dem Internet erreichbar. Im Rahmen der Bereitstellung kann netcup technische Daten wie IP-Adressen, Zugriffszeitpunkte und Fehlerprotokolle verarbeiten.
+Wir betreiben Campaign Realms auf einem eigenen Server, den wir bei der netcup GmbH angemietet haben. Anwendung und Datenbank laufen ausschließlich auf diesem Server; die Datenbank ist nicht direkt aus dem Internet erreichbar. Im Rahmen der Bereitstellung kann netcup technische Daten wie IP-Adressen, Zugriffszeitpunkte und Fehlerprotokolle verarbeiten.
 
 Die Verarbeitung erfolgt zur Bereitstellung des Dienstes (Art. 6 Abs. 1 lit. b DSGVO) und auf Grundlage unseres berechtigten Interesses an einem zuverlässigen und sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).
 
@@ -29,7 +29,7 @@ Wir nutzen Dienste der Cloudflare, Inc., 101 Townsend St., San Francisco, CA 941
 
 Anfragen deines Browsers werden über das Netzwerk von Cloudflare an unseren Server weitergeleitet. Dabei verarbeitet Cloudflare technische Daten wie deine IP-Adresse, Angaben zu Browser und Gerät, die aufgerufenen Adressen und Informationen zum Datenverkehr. Ende-zu-Ende-verschlüsselte Inhalte kann Cloudflare nicht lesen.
 
-Rechtsgrundlage ist unser berechtigtes Interesse an der Verfügbarkeit und Sicherheit von CampaignRealms (Art. 6 Abs. 1 lit. f DSGVO). Datenübermittlungen in die USA stützen sich auf die Standardvertragsklauseln der Europäischen Kommission. Cloudflare ist zudem unter dem EU-US Data Privacy Framework zertifiziert:<br>
+Rechtsgrundlage ist unser berechtigtes Interesse an der Verfügbarkeit und Sicherheit von Campaign Realms (Art. 6 Abs. 1 lit. f DSGVO). Datenübermittlungen in die USA stützen sich auf die Standardvertragsklauseln der Europäischen Kommission. Cloudflare ist zudem unter dem EU-US Data Privacy Framework zertifiziert:<br>
 <https://www.dataprivacyframework.gov/participant/5666>
 
 Weitere Informationen: <https://www.cloudflare.com/privacypolicy/>
@@ -44,7 +44,7 @@ Rechtsgrundlage ist die Bereitstellung deines Kontos (Art. 6 Abs. 1 lit. b DSGVO
 
 Weitere Informationen: <https://resend.com/legal/privacy-policy>
 
-## 5. Datenverarbeitung in CampaignRealms
+## 5. Datenverarbeitung in Campaign Realms
 
 ### Registrierung und Benutzerkonto
 
@@ -94,7 +94,7 @@ Feedback und Fehlerberichte löschen wir, sobald sie bearbeitet sind.
 
 ### Assistent (eigene KI-Agenten)
 
-DMs können für ihre Kampagne einen Assistenten einschalten. Mitglieder können dann einen KI-Agenten ihrer Wahl an die Kampagne anbinden, zum Beispiel Claude von Anthropic oder einen anderen Agenten, der das Model Context Protocol (MCP) spricht. Er hilft beim Schreiben, etwa um zusammenzufassen, auszuformulieren, Notizen zu erweitern, Charakterbögen anzulegen oder vorhandene Dokumente in die Kampagne zu übernehmen. Die Verbindung ist ein Programm, das auf dem Gerät des Mitglieds läuft, das ihn nutzt. CampaignRealms bietet selbst keinen KI-Dienst an, hat keinen Vertrag mit KI-Anbietern und überträgt ihnen selbst keine Daten.
+DMs können für ihre Kampagne einen Assistenten einschalten. Mitglieder können dann einen KI-Agenten ihrer Wahl an die Kampagne anbinden, zum Beispiel Claude von Anthropic oder einen anderen Agenten, der das Model Context Protocol (MCP) spricht. Er hilft beim Schreiben, etwa um zusammenzufassen, auszuformulieren, Notizen zu erweitern, Charakterbögen anzulegen oder vorhandene Dokumente in die Kampagne zu übernehmen. Die Verbindung ist ein Programm, das auf dem Gerät des Mitglieds läuft, das ihn nutzt. Campaign Realms bietet selbst keinen KI-Dienst an, hat keinen Vertrag mit KI-Anbietern und überträgt ihnen selbst keine Daten.
 
 Nutzt ein Mitglied ihn, liest das Programm die Kampagneninhalte, die dieses Mitglied auch in der App lesen kann, entschlüsselt sie auf dessen Gerät und schickt die Teile, die eine Anfrage braucht, an den KI-Dienst, den dieses Mitglied gewählt hat und bei dem die Antwort entsteht. Darunter können Inhalte anderer Mitglieder sein, etwa Tagebucheinträge der Gruppe oder Kommentare. Unsere Server sehen dabei keinen Klartext; Rollen und Sichtbarkeit der Kampagne gelten unverändert.
 
@@ -114,7 +114,7 @@ Analyse-, Werbe- oder Tracking-Cookies setzen wir nicht ein.
 
 ### Server-Protokolle
 
-Beim Aufruf von CampaignRealms werden technische Daten wie IP-Adresse, Zeitpunkt, aufgerufene Adresse, Statuscode und Browserangaben in den Protokollen von Cloudflare und unseres Servers verarbeitet. Dies dient der Bereitstellung des Dienstes, der Fehleranalyse und der Abwehr von Missbrauch, etwa durch Begrenzungen von Anmeldeversuchen. Rechtsgrundlage ist unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO). Die Protokolle werden nur so lange gespeichert, wie es für diese Zwecke erforderlich ist, und nicht zu anderen Zwecken ausgewertet.
+Beim Aufruf von Campaign Realms werden technische Daten wie IP-Adresse, Zeitpunkt, aufgerufene Adresse, Statuscode und Browserangaben in den Protokollen von Cloudflare und unseres Servers verarbeitet. Dies dient der Bereitstellung des Dienstes, der Fehleranalyse und der Abwehr von Missbrauch, etwa durch Begrenzungen von Anmeldeversuchen. Rechtsgrundlage ist unser berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO). Die Protokolle werden nur so lange gespeichert, wie es für diese Zwecke erforderlich ist, und nicht zu anderen Zwecken ausgewertet.
 
 ### Datensicherung
 
@@ -130,7 +130,7 @@ Wir speichern personenbezogene Daten nur so lange, wie es für den jeweiligen Zw
 
 Wir verarbeiten personenbezogene Daten auf folgenden Rechtsgrundlagen:
 
-- **Art. 6 Abs. 1 lit. b DSGVO** zur Bereitstellung deines Kontos und der Funktionen von CampaignRealms,
+- **Art. 6 Abs. 1 lit. b DSGVO** zur Bereitstellung deines Kontos und der Funktionen von Campaign Realms,
 - **Art. 6 Abs. 1 lit. f DSGVO** auf Grundlage unseres berechtigten Interesses an einem sicheren und stabilen Betrieb,
 - **Art. 6 Abs. 1 lit. a DSGVO** auf Grundlage deiner Einwilligung, etwa bei freiwilligen Kontaktangaben zu Feedback,
 - **Art. 6 Abs. 1 lit. c DSGVO** zur Erfüllung rechtlicher Verpflichtungen,
@@ -160,8 +160,8 @@ SOWEIT WIR PERSONENBEZOGENE DATEN AUF GRUNDLAGE UNSERES BERECHTIGTEN INTERESSES 
 
 ## 9. Datensicherheit
 
-CampaignRealms ist ausschließlich über eine verschlüsselte Verbindung (HTTPS) erreichbar. Darüber hinaus treffen wir technische und organisatorische Maßnahmen zum Schutz deiner Daten, insbesondere die Ende-zu-Ende-Verschlüsselung der Inhalte, Zugriffsbeschränkungen auf Datenbankebene und die Abschottung der Datenbank vom Internet.
+Campaign Realms ist ausschließlich über eine verschlüsselte Verbindung (HTTPS) erreichbar. Darüber hinaus treffen wir technische und organisatorische Maßnahmen zum Schutz deiner Daten, insbesondere die Ende-zu-Ende-Verschlüsselung der Inhalte, Zugriffsbeschränkungen auf Datenbankebene und die Abschottung der Datenbank vom Internet.
 
 ## 10. Änderungen
 
-Wir passen diese Datenschutzerklärung an, wenn sich CampaignRealms oder die rechtlichen Anforderungen ändern. Es gilt die jeweils hier veröffentlichte Fassung; das Datum der letzten Änderung steht oben.
+Wir passen diese Datenschutzerklärung an, wenn sich Campaign Realms oder die rechtlichen Anforderungen ändern. Es gilt die jeweils hier veröffentlichte Fassung; das Datum der letzten Änderung steht oben.
