@@ -4,11 +4,12 @@
  * Waits until the vault is open in this tab; it never asks for it.
  */
 import { useState } from 'react';
-import LiveEdit from '../../character/LiveEdit';
+import { later } from '../../base/Later';
 import { useDmAutomat } from './useDmAutomat';
 import type { Locale } from '../../../i18n';
 import type { Identity } from '../../../lib/crypto/identity';
 
+const LiveEdit = later(() => import('../../character/LiveEdit'));
 const TABLES = ['character_edits'] as const;
 /** This long the page's own answer says which edits wait; a vault opened later may have missed one */
 const FRESH_MS = 15_000;
@@ -29,5 +30,5 @@ export default function OwnEdits({ lang, userId, campaignId, characters }: OwnEd
     setLooks(({ count }) => ({ count: count + 1, all: count > 0 || performance.now() > FRESH_MS }));
   });
   if (!identity) return null;
-  return characters.map(({ id, waits }) => <LiveEdit key={id} characterId={id} campaignId={campaignId} identity={identity} lang={lang} look={waits || looks.all ? looks.count : 0} />);
+  return characters.filter(({ waits }) => waits || looks.all).map(({ id }) => <LiveEdit key={id} characterId={id} campaignId={campaignId} identity={identity} lang={lang} look={looks.count} />);
 }
