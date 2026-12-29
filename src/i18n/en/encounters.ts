@@ -358,6 +358,7 @@ export const texts = {
     start: "Start",
     startNow: "Start encounter",
     started: "Encounter started.",
+    markPlayedFailed: "The fight is running, but the prepared encounter could not be marked as played. It therefore stays among the prepared ones.",
     startFailed: "The encounter could not be started. Please try again.",
     startIncomplete: "{reason} The encounter is running incomplete: please end it before you start it again.",
     startInterrupted: "Not everything could be sent.",

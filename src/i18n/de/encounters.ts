@@ -360,6 +360,7 @@ export const texts: typeof english = {
     start: "Starten",
     startNow: "Encounter starten",
     started: "Encounter gestartet.",
+    markPlayedFailed: "Der Kampf läuft, aber das vorbereitete Encounter konnte nicht als gespielt markiert werden. Es steht deshalb weiter unter „Vorbereitet“.",
     startFailed: "Das Encounter konnte nicht gestartet werden. Bitte versuch es noch einmal.",
     startIncomplete: "{reason} Das Encounter läuft unvollständig: Beende es bitte, bevor du es neu startest.",
     startInterrupted: "Nicht alles konnte gesendet werden.",

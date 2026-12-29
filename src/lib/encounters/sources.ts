@@ -7,7 +7,8 @@
 import { clip } from '../validate';
 import type { CampaignKeys } from '../campaign/keys';
 import type { Identity } from '../crypto/identity';
-import { deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, requestContentRow, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import type { ContentRecord } from '../campaignContent/wire';
 import { LIBRARY_CONTENT } from '../campaignContent/kinds';
 import { ENCOUNTER_CONTENT } from './kinds';
 import type { CampaignCharacterRecord } from '../characters/wire';
@@ -212,21 +213,53 @@ export interface OpenEncounter {
   updatedAt: string;
 }
 
+async function openPrepared(record: ContentRecord, keys: CampaignKeys, identity: Identity): Promise<OpenEncounter | null> {
+  const result = await openCampaignContent(ENCOUNTER_CONTENT, record, keys, identity);
+  return result.ok && result.value.kind === 'encounter' ? { id: record.id, payload: result.value.payload, handle: result.handle, updatedAt: record.updatedAt } : null;
+}
+
 export async function loadPreparedEncounters(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenEncounter[]> {
   const records = await fetchCampaignContent(campaignId, ['encounter']);
-  const opened = await Promise.all(
-    records.map(async (record): Promise<OpenEncounter | null> => {
-      const result = await openCampaignContent(ENCOUNTER_CONTENT, record, keys, identity).catch(() => null);
-      return result?.ok && result.value.kind === 'encounter' ? { id: record.id, payload: result.value.payload, handle: result.handle, updatedAt: record.updatedAt } : null;
-    }),
-  );
+  const opened = await Promise.all(records.map((record) => openPrepared(record, keys, identity).catch(() => null)));
   return opened.filter((item): item is OpenEncounter => item !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-/** `previous` is the stored encounter; its assistant mark stays on edits (D5) */
-export function savePreparedEncounter(campaignId: string, payload: EncounterPayload, previous: Pick<OpenEncounter, 'handle' | 'payload'> | null, keys: CampaignKeys, identity: Identity): Promise<ContentHandle> {
+/**
+ * `previous` is the stored encounter; its assistant mark stays on edits (D5).
+ * Returns what is stored now, so a list can show and start it before it loads again.
+ */
+export async function savePreparedEncounter(campaignId: string, payload: EncounterPayload, previous: Pick<OpenEncounter, 'handle' | 'payload'> | null, keys: CampaignKeys, identity: Identity): Promise<OpenEncounter> {
   const marked = keepAiMark(payload, previous?.payload);
-  return saveWithRetry(() => saveCampaignContent(ENCOUNTER_CONTENT, { campaignId, kind: 'encounter', visibility: 'gm', payload: marked, previous: previous?.handle }, keys, identity));
+  const handle = await saveWithRetry(() => saveCampaignContent(ENCOUNTER_CONTENT, { campaignId, kind: 'encounter', visibility: 'gm', payload: marked, previous: previous?.handle }, keys, identity));
+  return { id: handle.id, payload: marked, handle, updatedAt: new Date().toISOString() };
+}
+
+/** The list with an encounter as it was just stored, newest first */
+export const withStored = (list: readonly OpenEncounter[], stored: OpenEncounter): OpenEncounter[] => [stored, ...list.filter((item) => item.id !== stored.id)];
+
+/** How often a mark is tried again on what someone else stored in the meantime */
+const MARK_RETRIES = 2;
+
+/**
+ * Marks a prepared encounter as played. When it was changed since it was
+ * loaded (409), the newest version gets the mark, so no change is lost; one
+ * that was deleted needs none.
+ */
+export async function markPlayed(campaignId: string, stored: OpenEncounter, playedAt: string, keys: CampaignKeys, identity: Identity): Promise<void> {
+  let current = stored;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await savePreparedEncounter(campaignId, { ...current.payload, playedAt }, current, keys, identity);
+      return;
+    } catch (err) {
+      if (!(err instanceof ContentRequestError) || err.status !== 409 || attempt >= MARK_RETRIES) throw err;
+      const record = await requestContentRow(campaignId, stored.id);
+      if (!record) return;
+      const newest = await openPrepared(record, keys, identity);
+      if (!newest) throw err;
+      current = newest;
+    }
+  }
 }
 
 export const deletePreparedEncounter = (campaignId: string, id: string): Promise<void> => deleteCampaignContent(campaignId, id);
