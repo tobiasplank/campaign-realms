@@ -1,4 +1,4 @@
 {
-  "parts": { "campaign-dashboard": "patch", "character-sheet": "patch" },
+  "parts": { "campaign-dashboard": "patch", "character-sheet": "patch", "design-system": "patch" },
   "summary": "Stop asking a DM about answered proposals once they are read, approved or plainly accepted"
 }
