@@ -8,9 +8,9 @@ const USER = '01a2aa57-8822-71e2-9d4f-a23a1256e1aa';
 const OTHER = '01a2aa57-8822-71e2-9d4f-a23a1256e1bb';
 
 /** What the database holds; `down`: it does not answer */
-const db = { signedInUntil: 0, readable: true, member: 'dm' as string | null, down: false, asked: [] as string[], signedOut: [] as unknown[] };
+const db = { signedInUntil: 0, readable: true, member: 'dm' as string | null, down: false, asked: [] as string[], signedOut: [] as unknown[], signIn: null as null | { status: number } };
 const client = (name: string) => ({
-  auth: { getUser: async () => ({ data: { user: { id: USER } } }), getSession: async () => ({ data: { session: { expires_at: 9e9, access_token: `h.${Buffer.from(JSON.stringify({ exp: db.signedInUntil / 1000 })).toString('base64url')}.s` } } }), signOut: async (how?: unknown) => (db.signedOut.push(how), { error: null }) },
+  auth: { getUser: async () => (db.signIn ? { data: { user: null }, error: db.signIn } : { data: { user: { id: USER } }, error: null }), getSession: async () => ({ data: { session: { expires_at: 9e9, access_token: `h.${Buffer.from(JSON.stringify({ exp: db.signedInUntil / 1000 })).toString('base64url')}.s` } } }), signOut: async (how?: unknown) => (db.signedOut.push(how), { error: null }) },
   from: (table: string) => {
     db.asked.push(name);
     const query = {
@@ -27,14 +27,24 @@ const client = (name: string) => ({
 });
 vi.mock('../../supabase', () => ({ dropSessionCookies: () => undefined, createSupabaseServerClient: () => client('page'), createSupabaseServiceClient: () => client('service') }));
 const topics = new Map<string, (signal: ChangeSignal) => void>();
+const gaps = new Map<string, (over: boolean) => void>();
+const held = { now: 0, whileListening: 0, meanwhile: () => undefined as void };
 vi.mock('../hub', () => ({
   realtimeAvailable: () => true,
-  listen: (topic: string, listener: (signal: ChangeSignal) => void) => {
+  holdTopics: async (names: string[]) => {
+    held.now += names.length;
+    held.meanwhile();
+    return () => void (held.now = 0);
+  },
+  listen: (topic: string, listener: (signal: ChangeSignal) => void, onGap: (over: boolean) => void) => {
+    held.whileListening = held.now;
     topics.set(topic, listener);
+    gaps.set(topic, onGap);
     return () => void topics.delete(topic);
   },
 }));
 
+const { closeStreamsOf, lastOn } = await import('../openStreams');
 const { GET } = await import('../../../pages/api/events');
 const { POST: signOut } = await import('../../../pages/api/auth/logout');
 
@@ -49,7 +59,7 @@ async function open() {
     const read = async (): Promise<void> => {
       const { done, value } = await reader.read();
       if (done) return void (ended = true);
-      const [, event, data] = /^event: (role|revoked)\ndata: (.*)\n\n$/.exec(new TextDecoder().decode(value)) ?? [];
+      const [, event, data] = /^event: (role|revoked|resync)\ndata: (.*)\n\n$/.exec(new TextDecoder().decode(value)) ?? [];
       if (event) said.push(`${event} ${data}`);
       return read();
     };
@@ -67,7 +77,7 @@ const REVOKED = `revoked {"campaign":"${CAMPAIGN}"}`;
 beforeEach(() => {
   vi.useFakeTimers();
   close = new AbortController();
-  Object.assign(db, { signedInUntil: Date.now() + 3_600_000, readable: true, member: 'dm', down: false, asked: [], signedOut: [] });
+  Object.assign(db, { signedInUntil: Date.now() + 3_600_000, readable: true, member: 'dm', down: false, asked: [], signedOut: [], signIn: null });
 });
 afterEach(() => {
   close.abort();
@@ -92,6 +102,63 @@ describe('the campaign stream and its reader', () => {
     await signal('DELETE');
     expect(said).toEqual(['role {"role":"dm"}', REVOKED]);
     expect(topics.has(`campaign:${CAMPAIGN}`)).toBe(false);
+  });
+
+  it('hears its topics before it opens, and says when signals got lost on the way', async () => {
+    const { said } = await open();
+    expect(held).toMatchObject({ now: 0, whileListening: 2 });
+    // Both topics at once, told once and not by all streams in the same moment
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    gaps.forEach((gap) => gap(true));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(said).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(said).toEqual(['role {"role":"dm"}', 'resync {}']);
+  });
+
+  it('makes its reader online in the campaign, only while it is open', async () => {
+    await open();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect([...lastOn(CAMPAIGN)]).toEqual([[USER, Date.now()]]);
+    const end = Date.now();
+    close.abort();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect([...lastOn(CAMPAIGN)]).toEqual([[USER, end]]);
+  });
+
+  it('spreads the rounds of a long gap further, and tells its end soon', async () => {
+    const { said } = await open();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    gaps.forEach((gap) => gap(false));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(said).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(said).toHaveLength(2);
+    gaps.forEach((gap) => gap(false));
+    gaps.forEach((gap) => gap(true));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(said).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(said).toHaveLength(3);
+  });
+
+  it('opens for nobody who signed out or was removed while it waited for its topics', async () => {
+    held.meanwhile = () => void (db.readable = false);
+    expect((await open()).response.status).toBe(403);
+    db.readable = true;
+    // The answer who is signed in is kept for the whole request
+    held.meanwhile = () => void closeStreamsOf(USER);
+    expect((await open()).response.status).toBe(503);
+    held.meanwhile = () => undefined;
+    expect([held.now, topics.has(`campaign:${CAMPAIGN}`), closeStreamsOf(USER)]).toEqual([0, false, 0]);
+    expect((await open()).response.status).toBe(200);
+  });
+
+  it('takes no answer of the sign-in service for a sign-out', async () => {
+    db.signIn = { status: 503 };
+    expect((await open()).response.status).toBe(503);
+    db.signIn = { status: 401 };
+    expect((await open()).response.status).toBe(401);
   });
 
   it('notices it by itself when no signal came', async () => {
