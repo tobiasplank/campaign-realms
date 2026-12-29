@@ -22,6 +22,7 @@ import Button from '../components/base/Button.astro';
 import Input from '../components/base/Input.astro';
 import Toggle from '../components/base/Toggle.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import { mailCodesPausedUntil } from '../lib/auth/mailPause';
 import { adminRequest } from '../lib/auth/admin';
 import { MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from '../lib/auth/mfaGate';
 import AdminUsers, { type AdminUserRow } from '../components/admin/AdminUsers';
@@ -30,6 +31,7 @@ import { getSystemSettings } from '../lib/settings';
 import { getTranslations } from '../i18n';
 import { PLAN_LIMIT_FIELDS, toFormValue } from '../lib/storage/planLimits';
 import RegistrationInvites from '../components/admin/RegistrationInvites';
+import MailCodePause from '../components/admin/MailCodePause.astro';
 import AdminVersions from '../components/admin/AdminVersions.astro';
 import AdminReleaseNotes from '../components/admin/AdminReleaseNotes';
 import AdminReports from '../components/admin/AdminReports';
@@ -607,6 +609,7 @@ const adminMessages = Object.fromEntries(
             </div>
           </form>
         </Card>
+        <MailCodePause until={await mailCodesPausedUntil(db)} />
       </section>
 
       <!-- Tab: Platform Limits (quotas and ownership) -->

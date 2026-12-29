@@ -4441,6 +4441,10 @@ export type Database = {
         Returns: undefined
       }
       pause_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
+      pause_mail_codes: {
+        Args: { p_admin_id: string; p_ip_address?: string; p_on: boolean }
+        Returns: string
+      }
       pending_email_change: {
         Args: { p_token_hash: string }
         Returns: {

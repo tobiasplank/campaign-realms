@@ -1,0 +1,74 @@
+---
+/**
+ * Admin area, platform security: pauses the codes by mail for at most 24
+ * hours while no mail gets out (api/admin/mail-codes.ts).
+ */
+import Alert from '../base/Alert.astro';
+import Button from '../base/Button.astro';
+import Card from '../base/Card.astro';
+import Heading from '../base/Heading.astro';
+import Input from '../base/Input.astro';
+import { messagesAttribute } from '../../lib/ui/pageMessages';
+
+interface Props {
+  /** When the running pause ends; null without one */
+  until: string | null;
+}
+const { until } = Astro.props;
+const { t, locale } = Astro.locals;
+const at = until && new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Berlin' }).format(new Date(until));
+const texts = messagesAttribute({ failed: t('admin.messages.networkError') });
+---
+
+<Card variant="default" shape="rounded" padding="lg">
+  <form id="mail-codes-form" class="space-y-4" data-messages={texts} data-action={until ? 'end' : 'start'}>
+    <div class="space-y-1">
+      <Heading tagName="h2" tagSize="h3" variant="gold">{t('admin.mailCodes.heading')}</Heading>
+      <p class="text-xs text-fg-muted font-sans">{t('admin.mailCodes.description')}</p>
+    </div>
+    <Alert id="mail-codes-alert" hidden />
+    {at ? (
+      <Alert tone="warning">{t('admin.mailCodes.paused', { time: at })}</Alert>
+    ) : (
+      <div class="max-w-xs">
+        <Input id="mail-codes-code" name="code" label={t('admin.mailCodes.codeLabel')} placeholder={t('auth.mfaChallenge.totpPlaceholder')} inputmode="numeric" maxlength={6} autocomplete="one-time-code" required shape="rounded" />
+      </div>
+    )}
+    <div class="flex justify-end">
+      <Button type="submit" variant={until ? 'gold' : 'danger'} shape="rounded" size="md" id="mail-codes-btn">
+        <span>{t(until ? 'admin.mailCodes.end' : 'admin.mailCodes.start')}</span>
+      </Button>
+    </div>
+  </form>
+</Card>
+
+<script>
+  import { apiFetch } from '../../lib/api/request';
+  import { readAnswer } from '../../lib/api/client';
+  import { hideAlert, showAlert } from '../../lib/ui/alert';
+  import { pageMessages } from '../../lib/ui/pageMessages';
+
+  const form = document.getElementById('mail-codes-form') as HTMLFormElement | null;
+  const button = document.getElementById('mail-codes-btn') as HTMLButtonElement | null;
+  const alertBox = document.getElementById('mail-codes-alert');
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    hideAlert(alertBox);
+    if (button) button.disabled = true;
+    const failed = pageMessages('mail-codes-form').failed;
+    try {
+      const code = new FormData(form).get('code')?.toString() ?? '';
+      const response = await apiFetch('/api/admin/mail-codes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: form.dataset.action, code }) });
+      const data = await readAnswer(response);
+      if (response.ok && data.flag('success')) {
+        window.location.search = '?tab=system';
+        return;
+      }
+      showAlert(alertBox, data.text('error') ?? failed, 'danger');
+    } catch (err) {
+      console.error('[admin] Switching the mail codes failed:', err);
+      showAlert(alertBox, failed, 'danger');
+    }
+    if (button) button.disabled = false;
+  });
+</script>

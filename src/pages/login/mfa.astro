@@ -200,7 +200,7 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
   });
 
   /** Shows why it didn't work; when no code helps any more, only the way back is left */
-  const refuse = (message: string | null, over: boolean) => {
+  const refuse = (message: string | undefined, over: boolean) => {
     showAlert(message ?? texts.serverError);
     if (over) form?.classList.add('hidden');
     if (over) hint?.classList.add('hidden');

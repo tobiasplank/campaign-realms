@@ -222,6 +222,35 @@ begin
 end;
 $$;
 
+-- The switch: 'on' for 24 hours at most, or off again. Log entry and switch go
+-- together, so it never happens unseen. Also called on the server itself,
+-- when nobody gets into the admin area (scripts/pause-mail-codes.sh).
+create or replace function public.pause_mail_codes(p_admin_id uuid, p_on boolean, p_ip_address text default null)
+returns timestamptz
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_pause public.mail_code_pauses;
+begin
+  if not exists (select 1 from public.profiles p where p.id = p_admin_id and p.is_admin and not p.is_banned) then
+    raise exception 'not_an_admin' using errcode = '42501';
+  end if;
+  perform private.purge_sign_ins();
+  if p_on then
+    insert into public.mail_code_pauses (started_by) values (p_admin_id) on conflict do nothing returning * into v_pause;
+  else
+    update public.mail_code_pauses p set ended_at = now() where p.ended_at is null returning * into v_pause;
+  end if;
+  if v_pause.id is not null then
+    insert into public.admin_audit_logs (admin_id, action, target_type, target_id, metadata, ip_address)
+    values (p_admin_id, case when p_on then 'mail_code_pause_started' else 'mail_code_pause_ended' end, 'system', v_pause.id::text, jsonb_build_object('ends_at', v_pause.ends_at), p_ip_address);
+  end if;
+  return (select p.ends_at from public.mail_code_pauses p where p.ended_at is null);
+end;
+$$;
+
 -- What a new password, another second factor or signing out everywhere ends:
 -- every remembered device, the sessions that rest on one, and codes on their way
 create or replace function public.forget_second_factors(p_user_id uuid)
@@ -267,10 +296,12 @@ revoke all on function private.purge_sign_ins() from public, anon, authenticated
 revoke all on function public.open_sign_in_attempt(uuid, uuid, boolean, text, text, text) from public, anon, authenticated;
 revoke all on function public.add_sign_in_code(text, text) from public, anon, authenticated;
 revoke all on function public.take_sign_in_try(text, text) from public, anon, authenticated;
+revoke all on function public.pause_mail_codes(uuid, boolean, text) from public, anon, authenticated;
 revoke all on function public.forget_second_factors(uuid) from public, anon, authenticated;
 grant execute on function public.open_sign_in_attempt(uuid, uuid, boolean, text, text, text) to service_role;
 grant execute on function public.add_sign_in_code(text, text) to service_role;
 grant execute on function public.take_sign_in_try(text, text) to service_role;
+grant execute on function public.pause_mail_codes(uuid, boolean, text) to service_role;
 grant execute on function public.forget_second_factors(uuid) to service_role;
 
 select cron.schedule('purge-sign-ins', '*/5 * * * *', 'select private.purge_sign_ins()');

@@ -31,6 +31,16 @@ describe('local sign-in page (plan MCP server, M1)', () => {
     expect(steps(page('locked'))).toBe(2);
   });
 
+  it('asks for the code of the mail or the app, and offers to remember the device, unticked', () => {
+    const [app, mail] = (['app', 'mail'] as const).map((codeFrom) => renderPage(en, { phase: 'second-factor', action: '/t', lang: 'en', codeFrom }));
+    expect(mail).toContain(escapeHtml(labels.mailIntro));
+    expect(mail).not.toContain(escapeHtml(labels.codeHint));
+    for (const html of [app, mail]) {
+      expect(html).toContain('<input name="remember" type="checkbox" value="yes">');
+      expect(html).toContain(escapeHtml(en.auth.mfaChallenge.rememberHint));
+    }
+  });
+
   it('says what a recovery code does before one is entered', () => {
     expect(page('second-factor')).toContain(escapeHtml(labels.codeHint));
   });

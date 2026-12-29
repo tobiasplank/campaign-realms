@@ -293,7 +293,7 @@ const clientStrings = Object.fromEntries(
     const hideAlert = () => hideAlertBox(alertBox as HTMLElement | null);
 
     /** A remembered device has to show a code of its own first; the code page comes back here */
-    const goForCode = (code: string | null): boolean => {
+    const goForCode = (code: string | undefined): boolean => {
       if (code !== 'mfaRequired') return false;
       window.location.href = `/login/mfa?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
       return true;
