@@ -139,7 +139,7 @@ describe('the campaign stream and its reader', () => {
 
   it('ends when its account signs out, another account keeps its own', async () => {
     const { ended } = await open();
-    const leave = (id: string) => signOut({ locals: { supabase: client('page'), user: { id } }, request: new Request('http://localhost/', { method: 'POST' }), redirect: () => new Response(null, { status: 302 }) } as unknown as APIContext);
+    const leave = (id: string) => signOut({ cookies: { get: () => undefined, set: () => undefined, delete: () => undefined }, locals: { supabase: client('page'), user: { id } }, request: new Request('http://localhost/', { method: 'POST' }), redirect: () => new Response(null, { status: 302 }) } as unknown as APIContext);
     await leave(OTHER);
     await vi.advanceTimersByTimeAsync(0);
     expect(ended()).toBe(false);
