@@ -22,7 +22,7 @@ import { UndoLog } from './undo';
 export type SessionPhase = 'signed-out' | 'second-factor' | 'locked' | 'ready';
 
 export class SessionError extends Error {
-  readonly code: 'credentials' | 'second-factor' | 'vault' | 'no-vault' | 'server' | 'signed-out' | 'locked' | 'not-member' | 'not-ready' | 'idle' | 'ended';
+  readonly code: 'credentials' | 'second-factor' | 'vault' | 'no-vault' | 'server' | 'signed-out' | 'locked' | 'not-member' | 'not-ready' | 'idle' | 'ended' | 'wait';
 
   constructor(code: SessionError['code']) {
     super(`Session: ${code}`);
@@ -58,6 +58,8 @@ const campaignsWire = looseObject({
 });
 
 const toError = (code: SessionError['code']) => () => new SessionError(code);
+/** 429: after too many wrong ones nobody looks at what was typed this time */
+const refused = (code: SessionError['code']) => (status: number) => new SessionError(status === 429 ? 'wait' : code);
 
 export class Session {
   phase: SessionPhase = 'signed-out';
@@ -94,7 +96,7 @@ export class Session {
   async signIn(identifier: string, password: string): Promise<SessionPhase> {
     this.signOut();
     this.ended = false;
-    const body = await fetchWire('/api/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }, loginWire, toError('credentials'));
+    const body = await fetchWire('/api/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }, loginWire, refused('credentials'));
     if (!body.user) throw new SessionError('credentials');
     this.userId = body.user.id;
     this.lastUse = this.now();
@@ -106,7 +108,7 @@ export class Session {
     if (this.phase !== 'second-factor') throw new SessionError('signed-out');
     const trimmed = code.trim();
     const type = /^\d{6}$/.test(trimmed) ? 'totp' : 'recovery';
-    await fetchWire('/api/auth/mfa/challenge', { method: 'POST', body: JSON.stringify({ code: trimmed, type }) }, looseObject({}), toError('second-factor'));
+    await fetchWire('/api/auth/mfa/challenge', { method: 'POST', body: JSON.stringify({ code: trimmed, type }) }, looseObject({}), refused('second-factor'));
     this.phase = 'locked';
     return this.phase;
   }
