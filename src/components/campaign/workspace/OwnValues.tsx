@@ -2,7 +2,7 @@
  * What DM roles change in the values of own characters (hit points,
  * conditions, slots) is taken over on any page of the campaign, without the
  * sheet being open: one window of the browser does it
- * (src/lib/play/waitingChanges.ts). Rolls they ask for wait for the sheet.
+ * (src/lib/play/waitingChanges.ts). Rolls they ask for: OwnRolls.tsx.
  * Waits until the vault is open in this tab; it never asks for it.
  */
 import { useEffect, useRef, useState } from 'react';

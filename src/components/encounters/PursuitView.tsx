@@ -20,6 +20,7 @@ import { caughtCharacters, escapeCandidates, trackDecided } from '../../lib/enco
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
 import { whenIdle } from '../../lib/ui/whenIdle';
+import { OCCUPIED } from '../../lib/ui/occupied';
 import ActionMenu from '../base/ActionMenu';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
@@ -229,7 +230,7 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
             <PursuitClosing key={closing.seq} fight={fight} />
           ) : (
             current && (
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+              <div {...(acts ? OCCUPIED : {})} className="grid grid-cols-[minmax(0,1fr)] gap-3">
                 {ideas.map((idea) => (
                   <PursuitIdea key={idea.seq} fight={fight} idea={idea} />
                 ))}

@@ -7,6 +7,7 @@ import { texts as base } from './de/base';
 import { texts as settings } from './de/settings';
 import { texts as identity } from './de/identity';
 import { texts as campaign } from './de/campaign';
+import { texts as asks } from './de/asks';
 import { texts as assistant } from './de/assistant';
 import { texts as crowns } from './de/crowns';
 import { texts as dashboards } from './de/dashboards';
@@ -55,6 +56,7 @@ export const de: TranslationDictionary = {
   ...settings,
   ...identity,
   ...campaign,
+  ...asks,
   ...assistant,
   ...crowns,
   ...dashboards,

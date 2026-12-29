@@ -1,12 +1,12 @@
 /**
  * Play requests in the owner's browser (src/lib/play/requests.ts): changes
- * DM roles made on the sheet are applied to the play state, asked rolls wait
- * as a queue for the roll dialog. Applied and unreadable requests are
+ * DM roles made on the sheet are applied to the play state; the rolls they
+ * ask for wait on the server for useAskedRolls.ts. Applied and unreadable requests are
  * deleted, a change only once the play state that holds it is stored: until
  * then nothing else has it. Nothing is applied twice.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type PlayRequestBody, type RollAsk } from '../../lib/play/requests';
+import { applyPlayPatch, deletePlayRequests, fetchPlayRequests, openPlayRequest, type PlayRequestBody } from '../../lib/play/requests';
 import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { showToast } from '../../lib/ui/toast';
@@ -17,11 +17,6 @@ const REQUEST_TABLES = ['character_play_requests'] as const;
 export interface PlayRequestLink {
   campaignId: string;
   characterId: string;
-}
-
-export interface AskedRoll {
-  id: string;
-  roll: RollAsk;
 }
 
 /** What failed (loading requests, removing what is stored) is tried again after this, then after twice as long, up to the second */
@@ -52,10 +47,9 @@ export function useOwnerPlayRequests({
   settled: boolean;
   /** Toast after applying changes */
   changedText: string;
-}): { asks: AskedRoll[]; dismiss: (id: string) => void; idle: boolean } {
+}): { idle: boolean } {
   const active = enabled && link !== null && stateKey !== null;
   const [run, setRun] = useState(0);
-  const [asks, setAsks] = useState<AskedRoll[]>([]);
   /** Changes taken over, but not yet stored */
   const [applied, setApplied] = useState<string[]>([]);
   /** What waited was looked through */
@@ -97,7 +91,6 @@ export function useOwnerPlayRequests({
       let changed = 0;
       const done: string[] = [];
       const changes: string[] = [];
-      const rolls: AskedRoll[] = [];
       for (const { id, body } of opened) {
         seen.current.add(id);
         if (body?.kind === 'change') {
@@ -113,10 +106,7 @@ export function useOwnerPlayRequests({
             changed += 1;
           }
           changes.push(id);
-        } else if (body?.kind === 'roll') {
-          // Rolls stay stored until the player rolled or declined (reloading keeps them)
-          rolls.push({ id, roll: body.roll });
-        } else {
+        } else if (!body) {
           done.push(id);
         }
       }
@@ -126,7 +116,6 @@ export function useOwnerPlayRequests({
         showToast(changedText, 'info');
       }
       if (changes.length > 0) setApplied((current) => [...current, ...changes]);
-      if (rolls.length > 0) setAsks((current) => [...current, ...rolls]);
       await deletePlayRequests(link.characterId, done, false);
       retry.current.wait = AGAIN_MS;
       setPassed(true);
@@ -168,13 +157,6 @@ export function useOwnerPlayRequests({
     void remove(AGAIN_MS);
   }, [settled, applied, link]);
 
-  const dismiss = useCallback(
-    (id: string) => {
-      setAsks((current) => current.filter((ask) => ask.id !== id));
-      if (link) void deletePlayRequests(link.characterId, [id], true).catch((err) => console.error('[play] Removing a roll request failed:', err));
-    },
-    [link],
-  );
   // Without the right to store, nothing is left to do here
-  return { asks, dismiss, idle: !active || (passed && applied.length === 0 && settled) };
+  return { idle: !active || (passed && applied.length === 0 && settled) };
 }

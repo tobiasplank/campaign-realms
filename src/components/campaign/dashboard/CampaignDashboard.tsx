@@ -21,7 +21,7 @@
  *
  * Names are decrypted in the browser; the server sees ids only.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
@@ -34,6 +34,7 @@ import { useSrdPicture } from '../../../lib/srd/useSrdPicture';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/asks';
 import '../../../i18n/parts/dashboards';
 import '../../../i18n/parts/identity';
 import '../../../i18n/parts/logs';
@@ -57,6 +58,7 @@ import { xpForLevel } from '../../../lib/rules/srd521/advancement';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
+import { needsYou, onNeedsYou } from '../../../lib/ui/needsYou';
 import { showToast } from '../../../lib/ui/toast';
 import { usePartyData } from '../workspace/usePartyData';
 import { loadWiki } from '../../../lib/wiki/store';
@@ -529,6 +531,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   /** DM roles: characters whose answers say more than yes to everything (null while checking) */
   const [toRead, setToRead] = useState<Set<string> | null>(null);
   const parties = usePartyData(campaignId, identity, props.lang);
+  // Rolls and offers for own characters: the workspace watches them on every page (OwnRolls.tsx, OwnOffers.tsx)
+  const own = useSyncExternalStore(onNeedsYou, needsYou);
 
   useEffect(() => {
     void openCharacterCards(campaignId, records, identity)
@@ -764,7 +768,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     unapproved: stillApproved ? attention.unapproved.filter((item) => !stillApproved.has(item.characterId)) : [],
     proposals: isDm ? attention.proposals.filter((item) => toRead?.has(item.characterId)) : attention.proposals,
   };
-  const total = open ? attentionCount(open, advancement.length) : 0;
+  const total = (open ? attentionCount(open, advancement.length) : 0) + own.length;
 
   const cardNames = new Map([...npcNames, ...[...cards].flatMap(([id, card]) => (card.name ? [[id, card.name] as const] : []))]);
   const reader = logReader(props.userId, isDm, records);
@@ -837,7 +841,22 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         {showAttention && (
         <Zone drawing={1} icon="bell" title={t.attention.heading} count={total}>
           {attentionFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
-          {open && total > 0 && (
+          {own.length > 0 && (
+            <ul className="space-y-2">
+              {own.map(({ key, icon, text, open: action }) =>
+                typeof action === 'string' ? (
+                  <AttentionRow key={key} icon={icon} text={text} href={action} linkLabel={dictionary.asks.open} />
+                ) : (
+                  <AttentionRow key={key} icon={icon} text={text}>
+                    <Button size="sm" variant="ghost" icon="arrow-right" onClick={action}>
+                      {dictionary.asks.open}
+                    </Button>
+                  </AttentionRow>
+                ),
+              )}
+            </ul>
+          )}
+          {open && total > own.length && (
             <ul className="space-y-2">
               {open.partyRequests.map((request) => {
                 const key = `${request.partyId}:${request.characterId}`;
