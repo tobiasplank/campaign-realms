@@ -10,7 +10,7 @@ import { saveWithRetry } from '../campaignContent/library';
 import type { Identity } from '../crypto/identity';
 import { parseContentRef } from '../srd/content';
 import { parseContentData } from '../srd/schema';
-import { withNamedWearer } from './wearers';
+import { withNamedWearer } from './wearerView';
 
 export async function nameWearer(campaignId: string, keys: CampaignKeys, identity: Identity, itemRef: string, characterId: string, on: boolean): Promise<void> {
   const ref = parseContentRef(itemRef);

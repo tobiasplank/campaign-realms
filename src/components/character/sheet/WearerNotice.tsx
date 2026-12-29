@@ -9,7 +9,7 @@ import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/wearers';
-import { withNamedWearer } from '../../../lib/items/wearers';
+import { withNamedWearer } from '../../../lib/items/wearerView';
 import type { ItemLike } from '../../../lib/play/equipment';
 import { showToast } from '../../../lib/ui/toast';
 import { useDelayedFlag } from '../../../lib/ui/useDelayedFlag';

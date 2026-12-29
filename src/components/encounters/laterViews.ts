@@ -28,3 +28,5 @@ export function preloadViews(view: 'list' | 'fight' | 'history', isDm: boolean):
 }
 /** Only while a fight is paused */
 export const PausedFights = later(() => import('./PausedFights'));
+/** The cards of ended fights below the list */
+export const RecentFights = later(() => import('./RecentFights'), { start: 'idle' });

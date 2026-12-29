@@ -3,7 +3,8 @@ import { parseContentData, type ItemData, type ItemWearers } from '../../srd/sch
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { fighterBuild, srd } from '../../rules/srd521/__tests__/fixtures';
 import { createRulesContent } from '../../rules/srd521/content';
-import { fitsWearers, mayEquip, wearerOf, wearersText, withNamedWearer, type Wearer } from '../wearers';
+import { fitsWearers, mayEquip, wearerOf, type Wearer } from '../wearers';
+import { wearersText, withNamedWearer } from '../wearerView';
 
 const id = (n: number) => `0193a1b2-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const named = (ref: string, name: string) => ({ ref, name: { en: name, de: `${name} (de)` } });

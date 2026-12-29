@@ -7,8 +7,6 @@
  * id among the named ones.
  */
 import type { ItemWearers, Size } from '../srd/schema.ts';
-import { formatMessage } from '../ui/format.ts';
-import { localize } from '../srd/content.ts';
 import { refKey } from '../rules/srd521/content.ts';
 import type { CharacterBuild } from '../rules/srd521/types.ts';
 import type { ItemLike } from '../play/equipment.ts';
@@ -32,7 +30,7 @@ export const wearerOf = (build: Pick<CharacterBuild, 'species' | 'background' | 
 });
 
 /** The fields that name kinds of characters, in the order the texts use */
-const KINDS = ['species', 'classes', 'backgrounds'] as const;
+export const WEARER_KINDS = ['species', 'classes', 'backgrounds'] as const;
 
 /** Whether the character is named itself, so nothing else has to fit */
 export const isNamedWearer = (wearers: ItemWearers | undefined, id: string | null): boolean => id !== null && (wearers?.characters ?? []).includes(id);
@@ -41,7 +39,7 @@ export const isNamedWearer = (wearers: ItemWearers | undefined, id: string | nul
 export function fitsWearers(wearers: ItemWearers | undefined, wearer: Wearer): boolean {
   if (!wearers) return true;
   const own = { species: wearer.species ? [wearer.species] : [], classes: wearer.classes, backgrounds: wearer.background ? [wearer.background] : [] };
-  const asked = KINDS.filter((kind) => wearers[kind]);
+  const asked = WEARER_KINDS.filter((kind) => wearers[kind]);
   // Only certain characters are named
   if (asked.length === 0 && !wearers.sizes) return !wearers.characters;
   // References are compared without their revision: the item may name an older one
@@ -53,35 +51,3 @@ export function fitsWearers(wearers: ItemWearers | undefined, wearer: Wearer): b
 }
 
 export const mayEquip = (item: ItemLike, wearer: Wearer): boolean => isNamedWearer(item?.data.wearers, wearer.id) || fitsWearers(item?.data.wearers, wearer);
-
-/** Words of the list (`wearers` in the dictionaries) */
-export interface WearerTexts {
-  /** Where only certain characters are named; their names stay with the Dungeon Master */
-  named: string;
-  fields: { species: string; classes: string; backgrounds: string; sizes: string };
-}
-
-/**
- * Who it fits: "Dwarf or Goblin", with several fields each under its name.
- * The names stored with the item count, a player may not know the entry itself.
- */
-export function wearersText(wearers: ItemWearers, texts: WearerTexts, sizes: Record<Size, string>, lang: string): string {
-  const either = new Intl.ListFormat(lang, { type: 'disjunction' });
-  const parts = [
-    ...KINDS.flatMap((kind) => (wearers[kind] ? [{ kind, names: either.format(wearers[kind].map((entry) => localize(entry.name, lang, ['en']))) }] : [])),
-    ...(wearers.sizes ? [{ kind: 'sizes' as const, names: either.format(wearers.sizes.map((size) => sizes[size])) }] : []),
-  ];
-  if (parts.length === 0) return texts.named;
-  return parts.map(({ kind, names }) => (parts.length > 1 || kind === 'sizes' ? formatMessage(texts.fields[kind], { names }) : names)).join(' · ');
-}
-
-/** The item with the character named or no longer named; null when nothing changes or nobody would be left */
-export function withNamedWearer(wearers: ItemWearers, id: string, on: boolean): ItemWearers | null {
-  const named = wearers.characters ?? [];
-  if (named.includes(id) === on) return null;
-  const characters = on ? [...named, id] : named.filter((entry) => entry !== id);
-  const { characters: _before, ...rest } = wearers;
-  // An item for certain characters only keeps an empty list out of storage: without anyone it would fit everybody
-  if (characters.length === 0 && Object.keys(rest).length === 0) return null;
-  return characters.length > 0 ? { ...rest, characters } : rest;
-}

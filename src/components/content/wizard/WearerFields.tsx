@@ -17,7 +17,7 @@ import type { CampaignKeys } from '../../../lib/campaign/keys';
 import type { CampaignLibrary } from '../../../lib/campaignContent/library';
 import { srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
 import type { Identity } from '../../../lib/crypto/identity';
-import { wearersText } from '../../../lib/items/wearers';
+import { wearersText } from '../../../lib/items/wearerView';
 import { npcNames } from '../../../lib/npcs/client';
 import { refKey } from '../../../lib/rules/srd521/content';
 import { localize, parseContentRef, type LocalizedText } from '../../../lib/srd/content';

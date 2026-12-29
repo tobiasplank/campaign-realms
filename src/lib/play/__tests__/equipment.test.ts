@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bothHands, equip, fitsSlot, handednessOf, healingOf, isConsumable, parseEquipped, setGrip, slotFor, stowFuel, unequip, wornFromLines, wornFromState, wornNow } from '../equipment';
+import { bothHands, equip, fitsSlot, handednessOf, healingOf, isConsumable, parseEquipped, setGrip, stowFuel, unequip, wornFromLines, wornFromState, wornNow } from '../equipment';
+import { slotFor } from '../slotFor';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { fighterBuild, ref, srd } from '../../rules/srd521/__tests__/fixtures';
 
