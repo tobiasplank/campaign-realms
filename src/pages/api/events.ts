@@ -5,12 +5,13 @@
  */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
-import { listen, realtimeAvailable } from '../../lib/realtime/hub';
+import { holdTopics, listen, realtimeAvailable } from '../../lib/realtime/hub';
 import { openEventStream, signInEnd } from '../../lib/realtime/eventStream';
 import { NO_MEMBER_HEADER } from '../../lib/realtime/access';
 import { readCampaignRole, readStreamRole } from '../../lib/campaign/currentRole';
 import { errorCode } from '../../lib/api/errors';
 import { isUuid } from '../../lib/validate';
+import { isUnclear } from '../../lib/auth/sessionEnd';
 import { ownBuild } from '../../lib/realtime/signal';
 import { serverVersions } from '../../lib/versions/current';
 import type { CampaignRole } from '../../types/database.types';
@@ -32,6 +33,9 @@ const ROLE_CHECK_MS = 5 * 60_000;
  *   role     { role }      the reader's role in the campaign, first and after
  *                          every change (realtime/access.ts)
  *   revoked  { campaign }  membership ended; the campaign stream stops
+ *   resync   {}            signals were lost between database and server:
+ *                          everything loads again, as after a gap of the stream
+ *   beat     {}            first and every 25 seconds: the stream is alive
  *   client   { version, minClient }  first event of every stream: which pages
  *                          may still write (plan 01, section 6)
  *   build    { id }        second event: the server's build, so open pages
@@ -41,8 +45,10 @@ export const GET: APIRoute = async (context) => {
   const supabase = createSupabaseServerClient(context);
   const {
     data: { user },
+    error: signInError,
   } = await supabase.auth.getUser();
-  if (!user) return new Response(null, { status: 401 });
+  // No answer is no sign-out; the page asks again later (client.ts)
+  if (!user) return new Response(null, { status: signInError && isUnclear(signInError) ? 503 : 401 });
   if (!realtimeAvailable()) return new Response(null, { status: 503 });
 
   const campaignParam = context.url.searchParams.get('campaign');
@@ -67,10 +73,16 @@ export const GET: APIRoute = async (context) => {
   let readAt = Date.now() - Math.random() * ROLE_CHECK_MS;
   let checkRole = async (): Promise<void> => {};
 
+  const signedInUntil = await signInEnd(supabase);
+  const userTopic = `user:${user.id}`;
+  const campaignTopic = campaignParam ? `campaign:${campaignParam}` : null;
+  // The page loads what it missed when the stream opens: from then on nothing may get lost
+  const letGo = await holdTopics(campaignTopic ? [userTopic, campaignTopic] : [userTopic]);
   const response = openEventStream({
     userId: user.id,
-    signedInUntil: await signInEnd(supabase),
+    signedInUntil,
     kind: 'signals',
+    campaignId: role ? campaignParam : null,
     signal: context.request.signal,
     retryMs: 5000,
     start: ({ send, end }) => {
@@ -79,6 +91,7 @@ export const GET: APIRoute = async (context) => {
       send('build', { id: ownBuild() });
       if (role) send('role', { role });
 
+      const resync = () => send('resync', {});
       let stopCampaign: (() => void) | null = null;
       checkRole = async () => {
         // Platform admins have no role, and there is nothing to take from them
@@ -93,13 +106,13 @@ export const GET: APIRoute = async (context) => {
         stopCampaign = null;
         send('revoked', { campaign: campaignParam });
       };
-      const stopUser = listen(`user:${user.id}`, (signal) => {
+      const stopUser = listen(userTopic, (signal) => {
         send('change', signal);
         if (signal.table !== 'campaign_members' || signal.campaign !== campaignParam) return;
         // Not known: the browser connects again and is told then
         checkRole().catch(end);
-      });
-      if (campaignParam) stopCampaign = listen(`campaign:${campaignParam}`, (signal) => send('change', signal));
+      }, resync);
+      if (campaignTopic) stopCampaign = listen(campaignTopic, (signal) => send('change', signal), resync);
       return () => {
         stopUser();
         stopCampaign?.();
@@ -112,6 +125,7 @@ export const GET: APIRoute = async (context) => {
       return true;
     },
   });
+  letGo();
   // The page asks again later (client.ts)
   return response ?? new Response(null, { status: 429 });
 };

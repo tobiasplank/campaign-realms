@@ -4,7 +4,8 @@
  * GET   open items of the "Needs you" zone as plaintext ids (RLS applies;
  *       DM roles get party requests, unapproved characters and answered
  *       proposals, players the proposals sent to their characters); DM roles
- *       also get every member's last heartbeat for the readiness overview (S7),
+ *       also get when every member was seen last for the readiness overview (S7;
+ *       whoever has a page of the campaign open is there now),
  *       players their own completed characters still waiting for approval
  * POST  records that the member is online (dashboard and every campaign
  *       page) and returns the start of the "since your last visit" window
@@ -18,6 +19,7 @@ import { listUnapprovedCharacters, loadCampaignAttention } from '../../../../lib
 import { campaignRoleOf } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { isUuid } from '../../../../lib/validate';
+import { whoIsOn } from '../../../../lib/realtime/openStreams';
 import { errorCode } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 
@@ -44,7 +46,10 @@ export const GET: APIRoute = async (context) => {
       isDm ? Promise.resolve([]) : listUnapprovedCharacters(supabase, campaignId, userId),
     ]);
     if (visits.error) throw visits.error;
-    const presence = (visits.data ?? []).map((row) => ({ userId: row.user_id, seenAt: row.seen_at }));
+    // An open page counts, also a sheet or one in the background; the heartbeat only knows campaign pages in front
+    const seen = new Map((visits.data ?? []).map((row) => [row.user_id, row.seen_at]));
+    if (isDm) for (const id of whoIsOn(campaignId)) seen.set(id, new Date().toISOString());
+    const presence = [...seen].map(([id, seenAt]) => ({ userId: id, seenAt }));
     return json({ success: true, attention, presence, waiting });
   } catch (err) {
     console.error('[dashboard] Loading open items failed:', errorCode(err));

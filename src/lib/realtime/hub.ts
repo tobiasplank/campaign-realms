@@ -10,15 +10,34 @@
  * here, without a service in between that may be missing or too old
  * (2026-12-29). The app runs as one process; with a second one these
  * packets need a way between them.
+ *
+ * The connection to Realtime breaks now and then (its service restarts, the
+ * network fails). The streams to the browsers stay open then, so nobody would
+ * notice: listeners hear of the gap through `onGap`, once the topic is heard
+ * again and every `DEAF_MS` until then (2026-12-29).
  */
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '../supabase';
 import { parseChangeSignal, type ChangeSignal } from './signal';
 
 interface Topic {
-  channel: RealtimeChannel;
-  listeners: Set<(payload: unknown) => void>;
+  channel: RealtimeChannel | null;
+  listeners: Map<(payload: unknown) => void, (() => void) | undefined>;
+  /** Realtime said that signals of the topic arrive */
+  joined: boolean;
+  /** Somebody listened while the topic was not heard */
+  missed: boolean;
+  /** Who waits for the topic to be heard */
+  waiting: Set<() => void>;
+  timers: { deaf?: ReturnType<typeof setInterval>; again?: ReturnType<typeof setTimeout> };
 }
+
+/** While a topic is not heard its listeners load by themselves this often */
+export const DEAF_MS = 30_000;
+/** A channel that Realtime closed is opened again after this time; after errors the library tries by itself */
+const REOPEN_MS = 5_000;
+/** How long a new stream waits for its topics; later it opens anyway and hears of the gap */
+const HEARD_MAX_MS = 2_000;
 
 let client: SupabaseClient | null | undefined;
 const topics = new Map<string, Topic>();
@@ -44,45 +63,103 @@ function notifyAll(listeners: Iterable<(payload: unknown) => void>, payload: unk
   }
 }
 
+const tellGap = (topic: Topic) => notifyAll([...topic.listeners.values()].filter((onGap) => onGap !== undefined), undefined);
+
+function connect(supabase: SupabaseClient, name: string, topic: Topic): void {
+  const deaf = () => {
+    topic.joined = false;
+    topic.missed = true;
+    topic.timers.deaf ??= setInterval(() => tellGap(topic), DEAF_MS);
+  };
+  const channel = supabase
+    .channel(name, { config: { private: true } })
+    .on('broadcast', { event: 'change' }, ({ payload }) => notifyAll([...topic.listeners.keys()], payload))
+    .subscribe((status, err) => {
+      // Left with its last listener
+      if (topics.get(name) !== topic) return;
+      if (status === 'SUBSCRIBED') {
+        clearInterval(topic.timers.deaf);
+        topic.timers.deaf = undefined;
+        topic.joined = true;
+        for (const heard of topic.waiting) heard();
+        topic.waiting.clear();
+        if (topic.missed) tellGap(topic);
+        topic.missed = false;
+        return;
+      }
+      console.warn('[realtime] Channel failed:', status, err?.name ?? 'unknown');
+      deaf();
+      if (status !== 'CLOSED') return;
+      topic.channel = null;
+      topic.timers.again ??= setTimeout(() => {
+        topic.timers.again = undefined;
+        connect(supabase, name, topic);
+      }, REOPEN_MS);
+    });
+  topic.channel = channel;
+}
+
 /** Listens to the changes of a private topic; the channel closes with its last listener */
-function listenChanges(topicName: string, listener: (payload: unknown) => void): () => void {
+function listenChanges(topicName: string, listener: (payload: unknown) => void, onGap?: () => void): () => void {
   const supabase = serviceClient();
   if (!supabase) return () => {};
 
   let topic = topics.get(topicName);
   if (!topic) {
-    const listeners = new Set<(payload: unknown) => void>();
-    const channel = supabase
-      .channel(topicName, { config: { private: true } })
-      .on('broadcast', { event: 'change' }, ({ payload }) => notifyAll(listeners, payload))
-      .subscribe((status, err) => {
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn('[realtime] Channel failed:', status, err?.name ?? 'unknown');
-      });
-    topic = { channel, listeners };
+    topic = { channel: null, listeners: new Map(), joined: false, missed: false, waiting: new Set(), timers: {} };
     topics.set(topicName, topic);
+    connect(supabase, topicName, topic);
   }
-  topic.listeners.add(listener);
+  const listened = topic;
+  listened.listeners.set(listener, onGap);
+  if (onGap && !listened.joined) listened.missed = true;
 
   return () => {
-    const current = topics.get(topicName);
-    if (!current) return;
-    current.listeners.delete(listener);
-    if (current.listeners.size === 0) {
-      topics.delete(topicName);
-      void supabase.removeChannel(current.channel);
-    }
+    if (!listened.listeners.delete(listener) || listened.listeners.size > 0) return;
+    if (topics.get(topicName) === listened) topics.delete(topicName);
+    clearInterval(listened.timers.deaf);
+    clearTimeout(listened.timers.again);
+    if (listened.channel) void supabase.removeChannel(listened.channel);
   };
 }
 
 /**
- * Listens to change signals of a private topic (`campaign:<uuid>` or
- * `user:<uuid>`). Returns the unsubscribe function.
+ * Opens topics and waits until their signals arrive, so a stream that opens
+ * afterwards misses nothing. Returns what lets go of them; whoever wants to
+ * hear them listens before.
  */
-export function listen(topicName: string, listener: (signal: ChangeSignal) => void): () => void {
-  return listenChanges(topicName, (payload) => {
-    const signal = parseChangeSignal(payload);
-    if (signal) listener(signal);
-  });
+export async function holdTopics(topicNames: readonly string[]): Promise<() => void> {
+  const stops = topicNames.map((name) => listenChanges(name, () => undefined));
+  await Promise.all(
+    topicNames.map((name) => {
+      const topic = topics.get(name);
+      if (!topic || topic.joined) return undefined;
+      return new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, HEARD_MAX_MS);
+        topic.waiting.add(() => {
+          clearTimeout(timer);
+          resolve();
+        });
+      });
+    }),
+  );
+  return () => stops.forEach((stop) => stop());
+}
+
+/**
+ * Listens to change signals of a private topic (`campaign:<uuid>` or
+ * `user:<uuid>`). `onGap`: signals were lost, everything may have changed.
+ * Returns the unsubscribe function.
+ */
+export function listen(topicName: string, listener: (signal: ChangeSignal) => void, onGap: () => void): () => void {
+  return listenChanges(
+    topicName,
+    (payload) => {
+      const signal = parseChangeSignal(payload);
+      if (signal) listener(signal);
+    },
+    onGap,
+  );
 }
 
 /** Listens to the raw packets of a planning topic (`planning:<uuid>`); callers validate them */

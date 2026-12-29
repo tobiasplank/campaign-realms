@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 class FakeSource extends EventTarget {
   static readonly CLOSED = 2;
+  static readonly OPEN = 1;
   static all: FakeSource[] = [];
   readyState = 0;
   constructor(readonly url: string) {
@@ -17,6 +18,9 @@ class FakeSource extends EventTarget {
   breaks(readyState: 0 | 2) {
     this.readyState = readyState;
     this.dispatchEvent(new Event('error'));
+  }
+  says(event: string) {
+    this.dispatchEvent(Object.assign(new Event(event), { data: '{}' }));
   }
   close() {
     this.readyState = 2;
@@ -48,6 +52,7 @@ let stop: () => void = () => undefined;
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
   vi.stubGlobal('EventSource', FakeSource);
   FakeSource.all = [];
   answers = [200];
@@ -98,15 +103,17 @@ describe('a live stream the browser gave up on', () => {
     expect(FakeSource.all).toHaveLength(2);
   });
 
-  it.each([401, 403, 404])('stays closed after %i; a new subscription tries again', async (status) => {
+  it.each([401, 403, 404])('is asked for only now and then after %i, and those who listen hear again', async (status) => {
     answers = [status];
-    stop = subscribeRealtime('c', listener());
+    const one = listener();
+    stop = subscribeRealtime('c', one);
     last().breaks(2);
     await vi.advanceTimersByTimeAsync(3_600_000);
-    expect([asked.mock.calls.length, FakeSource.all.length]).toEqual([1, 1]);
-    const again = subscribeRealtime('c', listener());
-    expect(FakeSource.all).toHaveLength(2);
-    again();
+    expect([asked.mock.calls.length, FakeSource.all.length]).toEqual([12, 1]);
+    answers = [200];
+    await vi.advanceTimersByTimeAsync(300_000);
+    last().opens();
+    expect(one.onChange.mock.calls).toEqual([[null]]);
   });
 
   it('is not asked for when nobody listens any more, or the browser tries itself', async () => {
@@ -123,6 +130,72 @@ describe('a live stream the browser gave up on', () => {
   it('waits 5 seconds at first and 5 minutes at most', () => {
     expect([0, 1, 2, 40].map((tries) => retryDelay(tries, () => 1))).toEqual([5_000, 10_000, 20_000, 300_000]);
     expect(retryDelay(0, () => 0)).toBe(2_500);
+  });
+});
+
+describe('a live stream that died without a word', () => {
+  it('is replaced when the beats stay out, and everyone loads what they missed', async () => {
+    const one = listener();
+    stop = subscribeRealtime('c', one);
+    const first = last();
+    first.opens();
+    for (let beats = 0; beats < 10; beats++) {
+      first.says('beat');
+      await vi.advanceTimersByTimeAsync(25_000);
+    }
+    expect(FakeSource.all).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect([FakeSource.all.length, first.readyState]).toEqual([2, 2]);
+    last().opens();
+    expect(one.onChange.mock.calls).toEqual([[null]]);
+    // Nothing is known about the new one until it beats
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(FakeSource.all).toHaveLength(2);
+  });
+
+  it('is replaced at once when the page comes back after a long sleep, not after a short look elsewhere', async () => {
+    stop = subscribeRealtime('c', listener());
+    last().opens();
+    last().says('beat');
+    vi.setSystemTime(Date.now() + 40_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(FakeSource.all).toHaveLength(1);
+    vi.setSystemTime(Date.now() + 3_600_000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(FakeSource.all).toHaveLength(2);
+  });
+
+  it('is replaced when the device is online again, and a page in front does not wait for its next try', async () => {
+    answers = [503];
+    stop = subscribeRealtime('c', listener());
+    last().opens();
+    window.dispatchEvent(new Event('online'));
+    expect(FakeSource.all).toHaveLength(2);
+    last().breaks(2);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(FakeSource.all).toHaveLength(2);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(FakeSource.all).toHaveLength(3);
+    asked.mockClear();
+    last().opens();
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect([asked.mock.calls.length, FakeSource.all.length]).toEqual([0, 3]);
+  });
+
+  it('leaves nothing behind when nobody listens any more', async () => {
+    subscribeRealtime('c', listener())();
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(FakeSource.all).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('loads everything when the server lost signals', () => {
+    const one = listener();
+    stop = subscribeRealtime('c', one);
+    last().opens();
+    last().says('resync');
+    expect(one.onChange.mock.calls).toEqual([[null]]);
   });
 });
 

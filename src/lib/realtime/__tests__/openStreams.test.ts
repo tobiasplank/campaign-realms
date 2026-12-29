@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { closeStreamsOf, trackStream } from '../openStreams';
+import { closeStreamsOf, trackStream, whoIsOn } from '../openStreams';
 
 describe('open streams', () => {
   it('closes every stream of one account and no other', () => {
@@ -13,6 +13,15 @@ describe('open streams', () => {
     expect(other).not.toHaveBeenCalled();
     expect(closeStreamsOf('a')).toBe(0);
     forgetOther();
+  });
+
+  it('knows who has a page of a campaign open', () => {
+    const leave = [trackStream('a', vi.fn(), 'signals', 'c'), trackStream('a', vi.fn(), 'signals', 'c'), trackStream('b', vi.fn(), 'signals', 'other'), trackStream('d', vi.fn())];
+    expect([...whoIsOn('c')]).toEqual(['a']);
+    leave[0]();
+    expect(whoIsOn('c').size).toBe(1);
+    leave.forEach((stop) => stop());
+    expect(whoIsOn('c').size).toBe(0);
   });
 
   it('forgets streams that ended by themselves, also while closing', () => {

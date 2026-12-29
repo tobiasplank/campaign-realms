@@ -8,9 +8,9 @@ const USER = '01a2aa57-8822-71e2-9d4f-a23a1256e1aa';
 const OTHER = '01a2aa57-8822-71e2-9d4f-a23a1256e1bb';
 
 /** What the database holds; `down`: it does not answer */
-const db = { signedInUntil: 0, readable: true, member: 'dm' as string | null, down: false, asked: [] as string[], signedOut: [] as unknown[] };
+const db = { signedInUntil: 0, readable: true, member: 'dm' as string | null, down: false, asked: [] as string[], signedOut: [] as unknown[], signIn: null as null | { status: number } };
 const client = (name: string) => ({
-  auth: { getUser: async () => ({ data: { user: { id: USER } } }), getSession: async () => ({ data: { session: { expires_at: 9e9, access_token: `h.${Buffer.from(JSON.stringify({ exp: db.signedInUntil / 1000 })).toString('base64url')}.s` } } }), signOut: async (how?: unknown) => (db.signedOut.push(how), { error: null }) },
+  auth: { getUser: async () => (db.signIn ? { data: { user: null }, error: db.signIn } : { data: { user: { id: USER } }, error: null }), getSession: async () => ({ data: { session: { expires_at: 9e9, access_token: `h.${Buffer.from(JSON.stringify({ exp: db.signedInUntil / 1000 })).toString('base64url')}.s` } } }), signOut: async (how?: unknown) => (db.signedOut.push(how), { error: null }) },
   from: (table: string) => {
     db.asked.push(name);
     const query = {
@@ -27,14 +27,23 @@ const client = (name: string) => ({
 });
 vi.mock('../../supabase', () => ({ dropSessionCookies: () => undefined, createSupabaseServerClient: () => client('page'), createSupabaseServiceClient: () => client('service') }));
 const topics = new Map<string, (signal: ChangeSignal) => void>();
+const gaps = new Map<string, () => void>();
+const held = { now: 0, whileListening: 0 };
 vi.mock('../hub', () => ({
   realtimeAvailable: () => true,
-  listen: (topic: string, listener: (signal: ChangeSignal) => void) => {
+  holdTopics: async (names: string[]) => {
+    held.now += names.length;
+    return () => void (held.now = 0);
+  },
+  listen: (topic: string, listener: (signal: ChangeSignal) => void, onGap: () => void) => {
+    held.whileListening = held.now;
     topics.set(topic, listener);
+    gaps.set(topic, onGap);
     return () => void topics.delete(topic);
   },
 }));
 
+const { whoIsOn } = await import('../openStreams');
 const { GET } = await import('../../../pages/api/events');
 const { POST: signOut } = await import('../../../pages/api/auth/logout');
 
@@ -49,7 +58,7 @@ async function open() {
     const read = async (): Promise<void> => {
       const { done, value } = await reader.read();
       if (done) return void (ended = true);
-      const [, event, data] = /^event: (role|revoked)\ndata: (.*)\n\n$/.exec(new TextDecoder().decode(value)) ?? [];
+      const [, event, data] = /^event: (role|revoked|resync)\ndata: (.*)\n\n$/.exec(new TextDecoder().decode(value)) ?? [];
       if (event) said.push(`${event} ${data}`);
       return read();
     };
@@ -67,7 +76,7 @@ const REVOKED = `revoked {"campaign":"${CAMPAIGN}"}`;
 beforeEach(() => {
   vi.useFakeTimers();
   close = new AbortController();
-  Object.assign(db, { signedInUntil: Date.now() + 3_600_000, readable: true, member: 'dm', down: false, asked: [], signedOut: [] });
+  Object.assign(db, { signedInUntil: Date.now() + 3_600_000, readable: true, member: 'dm', down: false, asked: [], signedOut: [], signIn: null });
 });
 afterEach(() => {
   close.abort();
@@ -92,6 +101,28 @@ describe('the campaign stream and its reader', () => {
     await signal('DELETE');
     expect(said).toEqual(['role {"role":"dm"}', REVOKED]);
     expect(topics.has(`campaign:${CAMPAIGN}`)).toBe(false);
+  });
+
+  it('hears its topics before it opens, and says when signals got lost on the way', async () => {
+    const { said } = await open();
+    expect(held).toEqual({ now: 0, whileListening: 2 });
+    gaps.get(`campaign:${CAMPAIGN}`)?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(said).toEqual(['role {"role":"dm"}', 'resync {}']);
+  });
+
+  it('makes its reader online in the campaign, only while it is open', async () => {
+    await open();
+    expect([...whoIsOn(CAMPAIGN)]).toEqual([USER]);
+    close.abort();
+    expect(whoIsOn(CAMPAIGN).size).toBe(0);
+  });
+
+  it('takes no answer of the sign-in service for a sign-out', async () => {
+    db.signIn = { status: 503 };
+    expect((await open()).response.status).toBe(503);
+    db.signIn = { status: 401 };
+    expect((await open()).response.status).toBe(401);
   });
 
   it('notices it by itself when no signal came', async () => {

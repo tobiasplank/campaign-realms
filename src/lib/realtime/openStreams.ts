@@ -3,6 +3,7 @@
  * ends them at once (audit 2a, A2-F-3 and A2-A2-4) instead of when the tab
  * closes, and so an account opens only so many of a kind (eventStream.ts).
  * After a ban the browser reconnects and the middleware refuses it.
+ * They also say who is online in a campaign.
  */
 /** `signals` are the change signals of a page, `live` the sealed packets of documents edited together */
 export type StreamKind = 'signals' | 'live';
@@ -10,12 +11,17 @@ export type StreamKind = 'signals' | 'live';
 /** `replaced`: a newer stream of the account takes its place */
 type Close = (reason?: 'replaced') => void;
 
-const open = new Map<string, Map<Close, StreamKind>>();
+interface OpenStream {
+  kind: StreamKind;
+  campaignId: string | null;
+}
+
+const open = new Map<string, Map<Close, OpenStream>>();
 
 /** Remembers how to close a stream; returns the function that forgets it again */
-export function trackStream(userId: string, close: Close, kind: StreamKind = 'signals'): () => void {
-  const streams = open.get(userId) ?? new Map<Close, StreamKind>();
-  streams.set(close, kind);
+export function trackStream(userId: string, close: Close, kind: StreamKind = 'signals', campaignId: string | null = null): () => void {
+  const streams = open.get(userId) ?? new Map<Close, OpenStream>();
+  streams.set(close, { kind, campaignId });
   open.set(userId, streams);
   return () => {
     streams.delete(close);
@@ -25,12 +31,17 @@ export function trackStream(userId: string, close: Close, kind: StreamKind = 'si
 
 /** How many streams of a kind an account has open */
 export function countStreams(userId: string, kind: StreamKind): number {
-  return [...(open.get(userId)?.values() ?? [])].filter((other) => other === kind).length;
+  return [...(open.get(userId)?.values() ?? [])].filter((other) => other.kind === kind).length;
+}
+
+/** The accounts that have a page of the campaign open right now, whichever page it is and whether it is in front or not */
+export function whoIsOn(campaignId: string): Set<string> {
+  return new Set([...open].filter(([, streams]) => [...streams.values()].some((stream) => stream.campaignId === campaignId)).map(([userId]) => userId));
 }
 
 /** Closes the stream of a kind an account opened first */
 export function closeOldestStream(userId: string, kind: StreamKind): void {
-  const oldest = [...(open.get(userId) ?? [])].find(([, other]) => other === kind);
+  const oldest = [...(open.get(userId) ?? [])].find(([, other]) => other.kind === kind);
   oldest?.[0]('replaced');
 }
 
