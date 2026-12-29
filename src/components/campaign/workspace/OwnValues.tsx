@@ -38,10 +38,17 @@ interface Opened {
 export default function OwnValues({ lang, userId, campaignId, characters, fights }: OwnValuesProps) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [looks, setLooks] = useState({ count: 0, all: false });
-  useDmAutomat(userId, campaignId, TABLES, async (keys, identity) => {
-    setOpened({ keys, identity });
-    setLooks(({ count }) => ({ count: count + 1, all: count > 0 || performance.now() > FRESH_MS }));
-  });
+  useDmAutomat(
+    userId,
+    campaignId,
+    TABLES,
+    async (keys, identity, first) => {
+      setOpened({ keys, identity });
+      setLooks(({ count }) => ({ count: count + 1, all: !first || performance.now() > FRESH_MS }));
+    },
+    // A change between the page's answer and the stream is announced to nobody
+    { catchUp: 'always' },
+  );
   if (!opened) return null;
   return characters.filter(({ changes }) => changes || looks.all).map(({ id }) => <OwnValue key={id} characterId={id} campaignId={campaignId} lang={lang} fights={fights} opened={opened} look={looks.count} />);
 }
