@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SubmitEvent } from 'react';
 import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import SegmentedControl from '../../base/SegmentedControl';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
@@ -23,12 +24,16 @@ import { useCampaignStreams } from './useCampaignStreams';
 import { OPEN_COCKPIT_EVENT, cockpitTabOf, type CockpitTab } from '../../../lib/ui/cockpit';
 import '../../../styles/campaign.css';
 
+const AskRolls = later(() => import('./AskRolls'));
+
 interface CockpitChatProps {
   lang: Locale;
   userId: string;
   campaignId: string;
   /** Encounters module on: shows the "Encounter only" tab */
   encounters: boolean;
+  /** DM roles ask for rolls here, where the answers come in */
+  asks: boolean;
 }
 
 /** Pixels from the end that still count as reading the newest message */
@@ -39,7 +44,7 @@ type StreamItem =
   | { kind: 'roll'; at: string; id: string; roll: StreamRoll }
   | { kind: 'encounter'; at: string; id: string; line: EventLine };
 
-export default function CockpitChat({ lang, userId, campaignId, encounters }: CockpitChatProps) {
+export default function CockpitChat({ lang, userId, campaignId, encounters, asks }: CockpitChatProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.cockpitChat;
   const { identity, chat, rolls, encounterLines, encounterCombatants, failed, reload } = useCampaignStreams(campaignId, userId, encounters, dictionary);
@@ -160,6 +165,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters }: Co
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+      {asks && identity && rolls !== null && <AskRolls dictionary={dictionary} lang={lang} campaignId={campaignId} userId={userId} identity={identity} rolls={rolls} />}
       <SegmentedControl options={tabs} value={tab} onChange={chooseTab} label={t.tabsLabel} className="realm-segmented--fill" />
 
       <div className="min-h-0 flex-1 overflow-hidden">

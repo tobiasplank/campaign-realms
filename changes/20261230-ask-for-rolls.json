@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "streams": "minor",
+    "encounters": "patch",
+    "character-sheet": "patch"
+  },
+  "summary": "Ask several characters for a check at once from the cockpit, find it by typing, and see who made it"
+}
