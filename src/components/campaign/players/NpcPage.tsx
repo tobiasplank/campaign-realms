@@ -6,10 +6,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
-import BackLink from '../../base/BackLink';
 import Icon from '../../base/Icon';
 import { later } from '../../base/Later';
-import { KeptArea, PlaceholderBar, PlaceholderRows } from '../../base/Placeholder';
+import { KeptArea } from '../../base/Placeholder';
 import { withRules } from '../../base/withRules';
 import { createRulesLabels } from '../../character/labels';
 import PortraitImage from '../../character/PortraitImage';
@@ -41,6 +40,7 @@ import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast, showToast } from '../../../lib/ui/toast';
 import NpcHead, { type NpcActions } from './NpcHead';
+import NpcPlaceholder, { NpcBackLink, NpcPageFallback } from './NpcPlaceholder';
 import NpcPicture, { type PictureActions } from './NpcPicture';
 import NpcStory, { type StoryEdits } from './NpcStory';
 import type { HeadParts, NpcSheetProps } from './npcSheet';
@@ -89,28 +89,10 @@ interface Loaded {
 
 const openedOf = <T,>(result: ({ ok: true } & Opened<T>) | { ok: false } | null): Opened<T> | null => (result?.ok ? { value: result.value, handle: result.handle } : null);
 
-/** The page in the size it will have */
-function NpcPlaceholder() {
-  return (
-    <div className="space-y-6" aria-hidden="true">
-      <div className="flex flex-wrap items-center gap-5 rounded-xl border border-line realm-surface p-6">
-        <PlaceholderBar className="size-24 shrink-0" />
-        <div className="min-w-0 flex-1 space-y-3">
-          <PlaceholderBar className="h-6 w-1/2" />
-          <PlaceholderBar className="h-3 w-1/3" />
-        </div>
-      </div>
-      <div className="rounded-xl border border-line realm-surface p-5">
-        <PlaceholderRows count={8} />
-      </div>
-    </div>
-  );
-}
-
 function NpcPage(props: NpcPageProps) {
   const dictionary = getTranslations(props.lang);
   return (
-    <IdentityGate userId={props.userId} labels={dictionary.identity}>
+    <IdentityGate userId={props.userId} labels={dictionary.identity} placeholder={<NpcPageFallback lang={props.lang} campaignPublicId={props.campaignPublicId} />}>
       {(identity) => <Inner {...props} identity={identity} dictionary={dictionary} />}
     </IdentityGate>
   );
@@ -201,7 +183,7 @@ function Inner(props: InnerProps) {
     [reload],
   );
 
-  const back = <BackLink labels={dictionary.ui} fallback={`${campaignPlayersPath(props.campaignPublicId)}?tab=npcs`} fallbackName={dictionary.players.tabs.npcs} />;
+  const back = <NpcBackLink lang={props.lang} campaignPublicId={props.campaignPublicId} />;
   if (state === 'failed' || state === 'missing') {
     return (
       <div className="space-y-4">
@@ -214,12 +196,7 @@ function Inner(props: InnerProps) {
     <KeptArea
       area={`npc:${props.npcPublicId}`}
       ready={loaded !== null}
-      placeholder={
-        <div className="space-y-6">
-          {back}
-          <NpcPlaceholder />
-        </div>
-      }
+      placeholder={<NpcPageFallback lang={props.lang} campaignPublicId={props.campaignPublicId} />}
     >
       {loaded && <NpcView {...props} loaded={loaded} back={back} onStored={stored} onChanged={reload} />}
     </KeptArea>

@@ -17,10 +17,10 @@ export class NpcProfileChanged extends Error {
   override name = 'NpcProfileChanged';
 }
 
-/** A text typed over the one that was `shown`; both are compared without spaces around them */
+/** A text typed over the one that was `shown`; all are compared without spaces around them. One left as shown is nobody's change */
 export function typedOver(stored: string, shown: string, text: string): string {
   const next = text.trim();
-  if (stored.trim() === next) return stored;
+  if (next === shown.trim() || stored.trim() === next) return stored;
   if (stored.trim() !== shown.trim()) throw new NpcProfileChanged();
   return next;
 }
