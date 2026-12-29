@@ -17,6 +17,10 @@ import type { SplitMode } from '../../../lib/campaign/distribution';
 import { xpChange } from '../../../lib/rules/srd521/advancement';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Recipient } from './shared';
+import styles from '../../../styles/shares.late.css?url';
+
+/** Loaded with the view (`later`) */
+export { styles };
 
 interface XpSharesProps {
   recipients: readonly Recipient[];

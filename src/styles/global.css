@@ -2553,32 +2553,7 @@
   box-shadow: var(--realm-progress-glow);
 }
 
-/* A change being entered: the way the value goes stands behind the bar */
-.realm-progress--change {
-  position: relative;
-  height: 0.625rem;
-}
-
-.realm-progress--change .realm-progress__fill {
-  position: relative;
-  border-radius: 0;
-  transition-duration: 250ms;
-}
-
-.realm-progress__change {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--realm-progress-value, 0%);
-  background: var(--realm-text-gold);
-  transition: width 250ms ease;
-}
-
-.realm-progress__change[data-less] {
-  background: repeating-linear-gradient(135deg, var(--realm-status-danger-text) 0 4px, transparent 4px 8px);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .realm-progress__change,
   .realm-progress__fill {
     transition: none;
   }
@@ -2871,11 +2846,6 @@
   box-shadow: var(--input-inset-shadow);
   outline: none;
   transition: border-color 150ms, box-shadow 150ms;
-}
-
-/* Room for the unit at the end */
-.realm-input--unit {
-  padding-right: 2.5rem;
 }
 
 .realm-input::placeholder {

@@ -32,7 +32,6 @@ import RecipientPicker from '../shared/RecipientPicker';
 import CoinIcon from '../currency/CoinIcon';
 import { coinAbbr, coinName, currencyName, formatPurse } from '../currency/labels';
 import { usePartyData } from '../workspace/usePartyData';
-import XpShares from './XpShares';
 import { ShareControls, SharePreview, itemsText, shareModeOf, signedPurse, type Recipient, type ShareChoice } from './shared';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
@@ -74,7 +73,7 @@ import { needsConsent, rereadUnread, unreadIds, unreadOf, type UnreadHolders } f
 import { CURRENCY_LIMITS, STANDARD_CURRENCY, activeCoins, coinKey, currencyOf, largestCoins, splitCoinKey, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import { percentsValid, shareAmount, shareCoins, shareItem, type ItemMode } from '../../../lib/campaign/distribution';
-import { loadStartingEquipment, type StartingEquipment } from '../../../lib/campaign/startingEquipment';
+import type { StartingEquipment } from '../../../lib/campaign/startingEquipment';
 import { fetchRoster, type Roster } from '../../../lib/campaign/roster';
 import { membersOf } from '../../../lib/campaign/parties';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
@@ -87,6 +86,7 @@ import { createRulesContent, type ContentSource } from '../../../lib/rules/srd52
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
+import { codeFile } from '../../../lib/ui/codeFile';
 import { focusTarget } from '../../../lib/ui/focusTarget';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
@@ -101,6 +101,9 @@ import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
 import { useChestGap } from './useChestGap';
 import '../../../styles/campaign.css';
+
+// Its bars and pictures come after the first step
+const XpShares = later(() => import('./XpShares'), { ahead: true, spinner: true });
 
 export interface DistributionWizardProps {
   lang: Locale;
@@ -363,7 +366,8 @@ function Loader(props: Inner) {
             [...props.records.map((record) => record.id), ...npcs.map((npc) => npc.id)],
             [...new Set(partyIds)],
           ),
-          loadStartingEquipment(campaignId, props.records, keys, identity, props.sources),
+          // Works out whole sheets, which party leaders never need
+          codeFile(() => import('../../../lib/campaign/startingEquipment')).then((file) => file.loadStartingEquipment(campaignId, props.records, keys, identity, props.sources)),
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const opened = await openInventory(campaignId, response, { kind: 'dm', keys });
