@@ -1,5 +1,5 @@
 {
-  "parts": { "content": "major", "inventory": "minor", "character-sheet": "minor", "shops": "minor", "srd-content": "none" },
+  "parts": { "content": "major", "inventory": "minor", "character-sheet": "minor", "shops": "minor", "assistant": "patch", "srd-content": "none" },
   "summary": "Let campaign items name who can equip them, and equip items from their details",
   "minClient": true,
   "reason": "The SRD items stay as they are, only the check of campaign items knows a new field",
