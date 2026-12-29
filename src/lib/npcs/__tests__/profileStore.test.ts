@@ -65,6 +65,13 @@ describe('changeNpcCard', () => {
     expect(saved.value).toEqual({ ...card, name: 'Garrick Rotmantel', art: 'species-human-2' });
   });
 
+  it('takes the name of one DM role and the role of another', async () => {
+    store.value = { ...card, classLabel: 'Hehler' };
+    store.revision = 2;
+    const saved = await changeNpcCard(record, { value: card, handle: handle(1) }, (stored) => renamed(stored, { name: 'Garrick', role: 'Wirt' }, { name: 'Garrick Rotmantel', role: 'Wirt' }), keys, identity);
+    expect(saved.value).toEqual({ ...card, name: 'Garrick Rotmantel', classLabel: 'Hehler' });
+  });
+
   it('gives up when it is overtaken again and again', async () => {
     store.value = card;
     const late = { value: card, handle: handle(9) };
@@ -80,5 +87,6 @@ describe('changeNpcCard', () => {
 it('typedOver takes a text both typed alike', () => {
   expect(typedOver('Neu', 'Alt', 'Neu ')).toBe('Neu');
   expect(typedOver('Alt', 'Alt', 'Neu')).toBe('Neu');
+  expect(typedOver('Anders', 'Alt', 'Alt ')).toBe('Anders');
   expect(() => typedOver('Anders', 'Alt', 'Neu')).toThrow(NpcProfileChanged);
 });

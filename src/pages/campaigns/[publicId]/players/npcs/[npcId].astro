@@ -6,6 +6,7 @@
  * campaign membership.
  */
 import CampaignAreaLayout from '../../../../../layouts/CampaignAreaLayout.astro';
+import { NpcPageFallback } from '../../../../../components/campaign/players/NpcPlaceholder';
 import NpcPage from '../../../../../components/campaign/players/NpcPage';
 import { memberPage } from '../../../../../lib/campaignContent/pages';
 import { isCampaignDm } from '../../../../../lib/rbac';
@@ -32,5 +33,7 @@ const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro
     npcPublicId={npcId}
     isDm={isCampaignDm(page.role)}
     rulesFiles={rulesFiles}
-  />
+  >
+    <NpcPageFallback slot="fallback" lang={locale} campaignPublicId={publicId} />
+  </NpcPage>
 </CampaignAreaLayout>
