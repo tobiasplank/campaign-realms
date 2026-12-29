@@ -229,7 +229,7 @@ both "Skipped, and handed out at the same moment" "$(skip byhand)" "$(hand loot-
 expect "It counts as handed out, once" "$(settled byhand) $(of loot-6)" "loot-6 1"
 expect "Sent again after a lost answer" "$(as dm2 "$(hand loot-6 null "" byhand)") $(of loot-6)" "false 1"
 expect "Handed out can't be skipped" "$(as dm "$(skip byhand)")" "40001 loot_distributed"
-expect "It goes with its fight" "$(sql -c "delete from public.campaign_encounters where id = once.id('fight')" -c "select count(*) from public.campaign_encounter_loot")" 0
+expect "It goes with its fight" "$(sql -c "delete from public.campaign_encounters where id = once.id('fight')" -c "select count(*) from public.campaign_encounter_loot where encounter_id = once.id('fight')")" 0
 
 # --- The same distribution id in two campaigns ---
 # A member runs a campaign of their own and writes entries there under the ids
