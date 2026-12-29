@@ -15,6 +15,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { emptyPlayState, normalizePlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { ownRebase, showSheetConflict } from '../play/ownPlayState';
+import { useFittedPlay } from '../play/useFittedPlay';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from '../play/usePlayState';
 import { useEncounterLink } from './useEncounterLink';
 
@@ -24,6 +25,8 @@ interface CharacterLinkProps {
   campaignId: string;
   record: CharacterRecord;
   derived: DerivedSheet;
+  /** Of the sheet `derived` comes from; goes up when a DM role changes the character during the fight */
+  sheetRevision: number;
   identity: Identity;
   dictionary: TranslationDictionary;
   /** Reports the play state, so spells in the encounter spend slots like on the sheet (phase E5) */
@@ -58,7 +61,7 @@ export default function CharacterLink(props: CharacterLinkProps) {
   return opened ? <Linked {...props} opened={opened} /> : null;
 }
 
-function Linked({ campaignId, record, derived, identity, dictionary, opened, onPlay }: CharacterLinkProps & { opened: Opened }) {
+function Linked({ campaignId, record, derived, sheetRevision, identity, dictionary, opened, onPlay }: CharacterLinkProps & { opened: Opened }) {
   const limits = useMemo(() => playLimits(derived.sheet, derived.content), [derived]);
   const stateKey = useRef<string | null>(record.sections.state?.wrappedKey ?? null);
   const store = useCallback<PlayStateWriter>(
@@ -83,6 +86,7 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     channel: `character:${record.id}`,
     parse: parsePlayState,
   });
+  useFittedPlay(play, limits, sheetRevision, writable);
   // Only the page that stores this character books the fight (S2: one writer per browser)
   useEncounterLink({
     link: { campaignId, characterId: record.id, identity },

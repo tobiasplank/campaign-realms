@@ -65,11 +65,13 @@ export default function OwnCharacterLinks({ props, sheets, loaded, paused, onPla
   // A link stays for the page's life: opened again, it would start from the play state the page was loaded with
   const linked = useRef(new Set<string>());
   for (const id of present) linked.current.add(id);
+  // The same goes for a character changed since: its link keeps the first record and gets the new sheet
+  const [first] = useState(() => new Map(props.ownRecords.map((record) => [record.id, record])));
   return (
     <>
       {props.ownRecords.map((record) => {
         const derived = sheets.get(record.id);
-        return derived && linked.current.has(record.id) ? <CharacterLink key={record.id} campaignId={props.campaignId} record={record} derived={derived} identity={props.identity} dictionary={props.dictionary} onPlay={onPlay} /> : null;
+        return derived && linked.current.has(record.id) ? <CharacterLink key={record.id} campaignId={props.campaignId} record={first.get(record.id) ?? record} derived={derived} sheetRevision={record.sections.sheet?.envelope.revision ?? 0} identity={props.identity} dictionary={props.dictionary} onPlay={onPlay} /> : null;
       })}
     </>
   );

@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "encounters": "minor", "dashboard": "patch", "players": "patch", "documents": "patch", "character-wizard": "patch" },
+  "summary": "Let an open sheet, fight or campaign page take over what a DM role changes on a character by itself, without loading again"
+}

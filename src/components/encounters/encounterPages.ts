@@ -53,6 +53,9 @@ export interface EncountersAppProps {
 /** Props of a page once the reader's identity is open */
 export type OpenEncountersProps = EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary };
 
+/** The encounter the wizard is open for (`?encounter=`) */
+export const ENCOUNTER_PARAM = 'encounter';
+
 export const fightHref = (base: string) => `${base}/fight`;
 export const listHref = (base: string) => `${base}/encounters`;
 export const historyHref = (base: string) => `${base}/encounters/history`;

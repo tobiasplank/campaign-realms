@@ -14,7 +14,7 @@ import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPu
 import type { CampaignKeys } from '../../campaign/keys';
 import { fighterBuild } from '../../rules/srd521/__tests__/fixtures';
 import { askAgain, putOffEdit } from '../editLater';
-import { declineEdit, fetchEdit, isUnsure, openEditAsDm, saveEdit, takeOverEdit, withdrawEdit, type EditOutcome } from '../editStore';
+import { declineEdit, fetchEdit, holdEditing, isUnsure, openEditAsDm, saveEdit, takeOverEdit, takeOverWhenFree, withdrawEdit, type EditOutcome } from '../editStore';
 import { makeEdit, type EditableSections, type EditKeys } from '../edits';
 import type { EditResponse, EditWrite, StoredEdit } from '../editWire';
 import type { CharacterRecord } from '../wire';
@@ -34,6 +34,8 @@ const server = vi.hoisted(() => ({
   lost: null as 'before' | 'after' | null,
   offline: false,
   full: false,
+  /** Another device of the owner takes the edit over just before the next write */
+  overtaken: false,
 }));
 
 vi.mock('../client', async (original) => {
@@ -52,6 +54,7 @@ vi.mock('../client', async (original) => {
       server.edit = { ...rest, id: former?.id ?? `edit-${++server.made}`, revision, author: { id: DM, name: 'Mira', signingKeys: dmSigning }, updatedAt: '2026-12-29T12:00:00Z' };
       return { revision, logId: 'log' };
     }
+    if (server.overtaken) server.edit = null;
     const query = new URLSearchParams(path.split('?')[1]);
     const body = init.method === 'POST' ? (parse(init.body) as unknown as { edit: { id: string; revision: number }; sections: { section: 'sheet'; envelope: SectionEnvelope }[] | null; unkept?: true }) : null;
     if (!matches(body?.edit ?? { id: query.get('edit') ?? '', revision: Number(query.get('revision')) })) throw new CharacterApiError(409, 'conflict');
@@ -140,7 +143,7 @@ const asked = (outcome: EditOutcome) => {
 };
 
 beforeEach(async () => {
-  Object.assign(server, { edit: null, writes: [], lost: null, offline: false, full: false, owner: { id: owner.userId, signingKeys: serializeSigningPublicKeys(ownerSigning), publicKeys: serializePublicKeys(ownerPair) } });
+  Object.assign(server, { edit: null, writes: [], lost: null, offline: false, full: false, overtaken: false, owner: { id: owner.userId, signingKeys: serializeSigningPublicKeys(ownerSigning), publicKeys: serializePublicKeys(ownerPair) } });
   sectionKeys = { sheet: generateRawAesKey(), story: null };
   cardKey = generateRawAesKey();
   await store(start(), 1);
@@ -149,7 +152,7 @@ beforeEach(async () => {
 describe('taking an edit over', () => {
   it('takes it over unasked, once', async () => {
     expect(await save(notes('From the DM.'))).toBe('log');
-    expect(await take()).toEqual({ kind: 'taken', author: 'Mira', kept: false });
+    expect(await take()).toEqual({ kind: 'taken', author: 'Mira', kept: false, parts: ['notes'] });
     expect(await take()).toEqual({ kind: 'gone' });
   });
 
@@ -159,7 +162,7 @@ describe('taking an edit over', () => {
     const question = asked(await take());
     expect(question).toMatchObject({ question: 'conflict', parts: ['notes'] });
     expect([question.mine.sheet.notes, question.theirs.sheet.notes]).toEqual(['Mine.', 'From the DM.']);
-    expect(await take({ edit: question.edit, version: 'theirs', parts: question.parts })).toEqual({ kind: 'taken', author: 'Mira', kept: false });
+    expect(await take({ edit: question.edit, version: 'theirs', parts: question.parts })).toEqual({ kind: 'taken', author: 'Mira', kept: false, parts: ['notes'] });
   });
 
   it('says so when the own version stays, alone or beside the rest', async () => {
@@ -175,7 +178,7 @@ describe('taking an edit over', () => {
       draft.card.name = 'Bram';
     });
     question = asked(await take());
-    expect(await take({ edit: question.edit, version: 'mine', parts: question.parts })).toEqual({ kind: 'taken', author: 'Mira', kept: true });
+    expect(await take({ edit: question.edit, version: 'mine', parts: question.parts })).toEqual({ kind: 'taken', author: 'Mira', kept: true, parts: ['name'] });
   });
 
   it('counts an answer only for the edit it was given to', async () => {
@@ -201,7 +204,7 @@ describe('taking an edit over', () => {
     vi.stubGlobal('window', { sessionStorage: { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value), removeItem: (key: string) => kept.delete(key) } });
     await save(notes('First.'));
     putOffEdit(CHARACTER, server.edit as StoredEdit);
-    expect(await take()).toEqual({ kind: 'none' });
+    expect(await take()).toEqual({ kind: 'later', author: 'Mira' });
     askAgain(CHARACTER);
     expect((await take()).kind).toBe('taken');
     await save(notes('Second.'));
@@ -222,6 +225,33 @@ describe('taking an edit over', () => {
   });
 });
 
+describe('several pages at once', () => {
+  it('leaves it to the device that was faster', async () => {
+    await save(notes('From the DM.'));
+    server.overtaken = true;
+    expect(await take()).toEqual({ kind: 'gone' });
+  });
+
+  it('takes it over once in two tabs', async () => {
+    await save(notes('From the DM.'));
+    const outcomes = await Promise.all([takeOverWhenFree(CHARACTER, CAMPAIGN, owner), takeOverWhenFree(CHARACTER, CAMPAIGN, owner)]);
+    expect(outcomes.map(({ kind }) => kind).sort()).toEqual(['gone', 'taken']);
+    expect(server.writes.filter((method) => method === 'POST')).toHaveLength(1);
+  });
+
+  it('waits while the character is edited in another tab', async () => {
+    await save(notes('From the DM.'));
+    const done = [holdEditing(CHARACTER), holdEditing(CHARACTER)];
+    let outcome: EditOutcome | null = null;
+    const taking = takeOverWhenFree(CHARACTER, CAMPAIGN, owner).then((value) => (outcome = value));
+    done[0]();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect([outcome, server.edit !== null]).toEqual([null, true]);
+    done[1]();
+    expect((await taking).kind).toBe('taken');
+  });
+});
+
 describe('what can not be opened', () => {
   it('is unreadable only for good', async () => {
     await save(notes('From the DM.'));
@@ -237,7 +267,7 @@ describe('lost answers', () => {
   it('finds out what was done', async () => {
     server.lost = 'after';
     expect(await save(notes('From the DM.'))).toBeNull();
-    expect(await take()).toEqual({ kind: 'taken', author: 'Mira', kept: false });
+    expect(await take()).toEqual({ kind: 'taken', author: 'Mira', kept: false, parts: ['notes'] });
     server.lost = null;
     await save(notes('Second.'));
     server.lost = 'after';

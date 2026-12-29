@@ -37,6 +37,7 @@ import { activeConditions, speedWithConditions } from '../../lib/play/conditions
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import ConditionsBar from './ConditionsBar';
 import { showSheetConflict } from './ownPlayState';
+import { useFittedPlay } from './useFittedPlay';
 import { useExternal, type ExternalState } from './useExternal';
 import { usePlayState, type PlayStateRebase, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import type { EncounterLinkTarget } from '../encounters/useEncounterLink';
@@ -90,6 +91,7 @@ export function PlaySession({
   userId,
   opened,
   sheet,
+  sheetRevision = 0,
   content,
   dictionary,
   name,
@@ -130,6 +132,8 @@ export function PlaySession({
   userId: string;
   opened: PlayOpened;
   sheet: CharacterSheet;
+  /** The owner's page: the stored sheet's revision, which goes up when a DM role changes it live */
+  sheetRevision?: number;
   content: RulesContent;
   dictionary: TranslationDictionary;
   name: string;
@@ -150,6 +154,7 @@ export function PlaySession({
     ...(channel ? { channel, parse: parsePlayState } : {}),
   });
   const { state, update, leader } = play;
+  useFittedPlay(play, limits, sheetRevision, !opened.stateDamaged && writable);
   const [fighting, setFighting] = useState(false);
   const characterId = encounterLink?.characterId ?? null;
   const fight = useMemo<SheetFight | null>(

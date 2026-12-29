@@ -847,7 +847,7 @@ function CharacterWizard({ userId, ...props }: CharacterWizardProps) {
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <EditGate record={props.record} identity={identity} lang={props.lang}>
+        <EditGate record={props.record} identity={identity} lang={props.lang} edits>
           {campaignId ? (
             <CampaignBody {...props} identity={identity} dictionary={dictionary} campaignId={campaignId} />
           ) : (

@@ -281,6 +281,17 @@ export function normalizePlayState(state: CharacterPlayState, limits: PlayLimits
   };
 }
 
+/**
+ * The state on a sheet that changed while it was in use: what is spent stays
+ * within the new limits, and hit points a lower maximum still allows are not
+ * lost (damage counts from the maximum, so it would take them otherwise).
+ */
+export function fitPlayState(state: CharacterPlayState, before: PlayLimits, after: PlayLimits): CharacterPlayState {
+  if (after.maxHp >= before.maxHp) return normalizePlayState(state, after);
+  const left = Math.min(before.maxHp - clamp(state.damage, 0, before.maxHp), after.maxHp);
+  return normalizePlayState({ ...state, damage: after.maxHp - left }, after);
+}
+
 // ---------------------------------------------------------------------------
 // Hit points and death saves
 // ---------------------------------------------------------------------------

@@ -21,9 +21,12 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/identity';
 import type { EncountersAppProps } from './encounterPages';
+import { useLiveCharacters } from './useLiveCharacters';
 import { DmEncounters, HistoryEncounters, PlayerEncounters, preloadViews } from './laterViews';
 
-function EncountersApp(props: EncountersAppProps) {
+function EncountersApp(pageProps: EncountersAppProps) {
+  const live = useLiveCharacters(pageProps.campaignId, pageProps, pageProps.view !== 'history');
+  const props = { ...pageProps, records: live.records, ownRecords: live.ownRecords };
   const dictionary = getTranslations(props.lang);
   useEffect(() => preloadViews(props.view, props.isDm), [props.view, props.isDm]);
   return (
