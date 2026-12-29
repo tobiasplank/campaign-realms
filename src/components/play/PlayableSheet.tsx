@@ -19,7 +19,6 @@ import type { CompanionEdit } from '../character/sheet/CompanionsTab';
 import type { SpellbookEdit } from '../character/sheet/CopySpell';
 import type { Locale } from '../../i18n';
 import '../../i18n/parts/characters';
-import '../../i18n/parts/encounters';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { SectionHandle, SectionValues } from '../../lib/characters/client';
 import type { RulesContent } from '../../lib/rules/srd521/content';
@@ -278,7 +277,7 @@ export function PlaySession({
           limits={limits}
           enabled={!opened.stateDamaged && writable && leader}
           settled={play.settled}
-          bookedText={dictionary.encounters.run.booked}
+          dictionary={dictionary}
           onFighting={setFighting}
         />
       )}

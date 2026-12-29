@@ -35,7 +35,6 @@ import PortraitImage from './PortraitImage';
 import { createRulesLabels, trainingKindLabel, trainingLabel, type RulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
-import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/identity';
@@ -76,14 +75,15 @@ import { approvalRequiredPicks } from '../../lib/campaignContent/characterConten
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
 import DetailDrawer from '../base/DetailDrawer';
-import EditWaiting from './EditWaiting';
-import ProposalNotice from './ProposalNotice';
 import { useCreatureNames } from './sheet/useCreatureNames';
 import { later } from '../base/Later';
 import '../../styles/sheet.css';
 
 // Loaded when they are shown (fix plan S8); most sheets have no open points
 const RulePoints = later(() => import('./RulePoints'), { spinner: true });
+// DM roles only; both ask the server first, so nothing on the page waits for them
+const EditWaiting = later(() => import('./EditWaiting'));
+const ProposalNotice = later(() => import('./ProposalNotice'));
 const AssignCompanion = later(() => import('./AssignCompanion'), { spinner: true });
 
 interface CharacterReviewProps {
@@ -587,7 +587,7 @@ function Review({
         <Alert tone="danger">{dictionary.characters.card.damaged}</Alert>
       )}
 
-      {isDm && !ownCharacter && <EditWaiting campaignId={record.campaignId} characterId={record.id} ownerName={ownerName} userId={identity.userId} t={dictionary.characterEdits} />}
+      {isDm && !ownCharacter && <EditWaiting campaignId={record.campaignId} characterId={record.id} ownerName={ownerName} userId={identity.userId} dictionary={dictionary} />}
       {isDm && (
         <ProposalNotice campaignId={record.campaignId} characterId={record.id} identity={identity} build={sheetValue?.build ?? null} content={content} labels={labels} dictionary={dictionary} lang={lang} />
       )}

@@ -5,15 +5,18 @@
  * documentation/20261223_audit_2a_fixplan.md, S8).
  */
 import { useEffect } from 'react';
+import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/encounters';
 import { useEncounterLink, type EncounterLinkInput } from './useEncounterLink';
 
-interface EncounterLinkProps extends EncounterLinkInput {
+interface EncounterLinkProps extends Omit<EncounterLinkInput, 'bookedText'> {
+  dictionary: TranslationDictionary;
   /** Whether the character fights in the running encounter */
   onFighting: (fighting: boolean) => void;
 }
 
-export default function EncounterLink({ onFighting, ...input }: EncounterLinkProps) {
-  const fighting = useEncounterLink(input);
+export default function EncounterLink({ onFighting, dictionary, ...input }: EncounterLinkProps) {
+  const fighting = useEncounterLink({ ...input, bookedText: dictionary.encounters.run.booked });
   useEffect(() => {
     onFighting(fighting);
   }, [fighting, onFighting]);
