@@ -57,7 +57,6 @@ import {
   type SectionHandle,
   type SectionValues,
 } from '../../lib/characters/client';
-import { fresher } from '../../lib/characters/freshRecords';
 import type { Companion } from '../../lib/rules/srd521/companions';
 import type { CompanionEdit } from './sheet/CompanionsTab';
 import type { SpellbookEdit } from './sheet/CopySpell';
@@ -68,6 +67,7 @@ import { later } from '../base/Later';
 import EditGate from './EditGate';
 import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
+import { useOwnRecord } from './useOwnRecord';
 import { useGiftBooking } from './useGiftBooking';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { whenIdle } from '../../lib/ui/whenIdle';
@@ -570,14 +570,10 @@ const APPROVAL_TABLES = ['character_approvals'] as const;
 function CharacterPage({ lang, userId, sources, record: initialRecord, campaign, approvals: initialApprovals }: CharacterPageProps) {
   const dictionary = getTranslations(lang);
   const [approvals, setApprovals] = useState(initialApprovals);
-  // What a DM role changes stands here at once, without loading the page again
-  const [record, setRecord] = useState(initialRecord);
+  // What a DM role or another device of the owner changes stands here at once, without loading the page again
+  const [record, reloadRecord] = useOwnRecord(initialRecord, dictionary);
   const [look, setLook] = useState(initialRecord.editWaits ? 1 : 0);
   useRealtime(record.campaignId, EDIT_TABLES, () => setLook((count) => count + 1), { throttleMs: 1500, enabled: record.campaignId !== null });
-  const reloadRecord = useCallback(async () => {
-    const loaded = await fetchOwnCharacter(initialRecord.id);
-    setRecord((held) => fresher(held, loaded));
-  }, [initialRecord.id]);
   // A change may arrive while there is no network: its code is here by then
   useEffect(() => whenIdle(LiveEdit.preload), []);
 

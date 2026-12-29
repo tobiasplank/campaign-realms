@@ -14,11 +14,11 @@ import { fakeDocument } from './fakeReact';
 import { usePlayState, type PlayStateRebase, type PlayStateStore } from '../usePlayState';
 
 const page = await vi.hoisted(async () => (await import('./fakeReact')).fakePage());
-const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, opening: null as Promise<void> | null, /** How often loading them fails */ fails: 0, /** How often removing a request fails */ keeps: 0 }));
+const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, /** Something of the player's characters was stored */ stored: () => {}, opening: null as Promise<void> | null, /** How often loading them fails */ fails: 0, /** How often removing a request fails */ keeps: 0 }));
 
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...page.hooks }));
 vi.mock('../../../lib/ui/toast', () => ({ showToast: () => undefined }));
-vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: (_campaign: unknown, _tables: unknown, reload: () => void) => void (server.signal = reload) }));
+vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: (_campaign: unknown, tables: readonly string[], reload: () => void) => void (server[tables.includes('characters') ? 'stored' : 'signal'] = reload) }));
 vi.mock('../../../lib/play/requests', async (original) => ({
   ...(await original<object>()),
   fetchPlayRequests: async () => {
@@ -45,6 +45,8 @@ let stored: { value: CharacterPlayState; revision: number; keyVersion?: number }
 let failing: Error[] = [];
 /** The next save arrives, only its answer is lost */
 let answerLost = false;
+/** The answer to a save takes until then */
+let slow: Promise<void> | null = null;
 /** How often the page said that it can't store any more */
 let conflicts = 0;
 /** Whether the last one lost something the player changed here */
@@ -65,7 +67,9 @@ const store = async (value: CharacterPlayState, handle: SectionHandle): Promise<
     answerLost = false;
     throw new Error('network');
   }
-  return { ...handle, revision: stored.revision };
+  const { revision } = stored;
+  await slow;
+  return { ...handle, revision };
 };
 const rebase: PlayStateRebase<CharacterPlayState> = async (local) => {
   reads++;
@@ -452,5 +456,75 @@ describe('a sheet the player comes back to', () => {
     shown.comeBack();
     await wait(3000);
     expect([conflicts, view.play.leader]).toEqual([0, true]);
+  });
+});
+
+describe('a sheet that stays open while another device stores', () => {
+  /** The other device stores, and the owner's topic tells */
+  const storedElsewhere = (patch: Partial<CharacterPlayState>) => {
+    elsewhere(patch);
+    server.stored();
+  };
+
+  it('shows it without anybody coming back, and stores nothing for it', async () => {
+    storedElsewhere({ spentSlots: [2, 0, 0, 0, 0, 0, 0, 0, 0] });
+    await wait(1000);
+    expect(view.play.state.spentSlots[0]).toBe(2);
+    await wait(5000);
+    expect([stored.revision, conflicts]).toEqual([4, 0]);
+  });
+
+  it('puts what the player just changed on top', async () => {
+    change({ inspiration: true });
+    storedElsewhere({ damage: 4 });
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 4, inspiration: true });
+    expect(view.play.state).toMatchObject({ damage: 4, inspiration: true });
+    expect(conflicts).toBe(0);
+  });
+
+  it('stores what the player changed in time while others store all the while', async () => {
+    change({ inspiration: true });
+    for (let second = 0; second < 5; second++) {
+      server.stored();
+      await wait(500);
+      server.stored();
+      await wait(500);
+    }
+    expect(stored.value.inspiration).toBe(true);
+  });
+
+  it('waits while the player is typing', async () => {
+    shown.focus();
+    storedElsewhere({ damage: 4 });
+    await wait(3000);
+    expect([reads, view.play.state.damage]).toEqual([0, 0]);
+    shown.blur();
+    await wait(1000);
+    expect(view.play.state.damage).toBe(4);
+  });
+
+  it('asks once more for what was stored while it asked', async () => {
+    storedElsewhere({ damage: 4 });
+    // The answer is on its way when the next save arrives
+    await vi.advanceTimersByTimeAsync(60);
+    server.stored();
+    elsewhere({ damage: 6 });
+    server.stored();
+    await wait(1000);
+    expect(view.play.state.damage).toBe(6);
+  });
+
+  it('asks once more for what was stored while it saved', async () => {
+    let arrive: () => void = () => undefined;
+    slow = new Promise((resolve) => (arrive = resolve));
+    change({ inspiration: true });
+    await wait(1500);
+    storedElsewhere({ damage: 4 });
+    arrive();
+    slow = null;
+    await wait(2000);
+    expect(view.play.state).toMatchObject({ damage: 4, inspiration: true });
+    expect(conflicts).toBe(0);
   });
 });

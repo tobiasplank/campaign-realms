@@ -111,6 +111,9 @@ let watched: UnsavedText | null = null;
 /** What the member wrote on this page and has not saved, without fields that held text of the campaign before or hold text of others; empty when there is nothing */
 export const ownTypedText = (): string => watched?.collect(true) ?? '';
 
+/** Whether text stands on this page that was typed and may not be saved */
+export const hasTypedText = (): boolean => !!watched && watched.collect() !== '';
+
 /** Text typed into `before` stands in `now` from here on and is still unsaved (MentionField.tsx) */
 export const fieldReplaced = (before: HTMLElement, now: HTMLElement): void => watched?.replaced(before, now, sourceOf(now));
 
@@ -119,7 +122,7 @@ export const fieldReplaced = (before: HTMLElement, now: HTMLElement): void => wa
  * whoever stays can copy it.
  */
 export function reloadPage(): void {
-  if (watched && watched.collect() !== '') window.addEventListener('beforeunload', (event) => event.preventDefault(), { once: true });
+  if (hasTypedText()) window.addEventListener('beforeunload', (event) => event.preventDefault(), { once: true });
   window.location.reload();
 }
 

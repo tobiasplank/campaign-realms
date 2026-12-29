@@ -20,7 +20,8 @@ export const samePlayState = (a: CharacterPlayState, b: CharacterPlayState): boo
  * Hit points and what a fight has booked into them only make sense together.
  * So does `trackers`, the maximum they were counted on: `catchUp` brings both
  * sides to the same one first, and the sum goes on top of theirs, which may
- * know a newer sheet
+ * know a newer sheet. Only a change from a DM role can bring a newer one here
+ * than this device has (`countsAnew`): then ours stays with the damage
  */
 const HIT_POINTS = ['damage', 'tempHp', 'tempMax', 'deathSaves', 'encounter', 'fights'] as const satisfies readonly (keyof CharacterPlayState)[];
 /** Exhaustion counts the levels a pursuit cost among its own */
@@ -55,6 +56,10 @@ function added(base: number, mine: number, theirs: number, repeated: boolean): n
 const bookedAlike = (base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState) =>
   changedKeys(['encounter', 'fights'], base, mine).length > 0 && changedKeys(['encounter', 'fights'], mine, theirs).length === 0;
 
+/** Our damage was counted on the maximum of a newer sheet than the other device's */
+const countsAnew = (base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState) =>
+  mine.trackers !== undefined && mine.trackers.sheet > Math.max(base.trackers?.sheet ?? -1, theirs.trackers?.sheet ?? -1);
+
 /** The fights a state has booked something of */
 const bookedFights = ({ encounter, fights = [] }: CharacterPlayState): string[] => [...(encounter ? [encounter.id] : []), ...fights.map((item) => item.id)];
 
@@ -63,21 +68,25 @@ const bookedFights = ({ encounter, fights = [] }: CharacterPlayState): string[] 
  * both. `forgotten`: the other device may have booked a fight and taken its marker away again (`withoutFights`)
  */
 function withHitPoints(base: CharacterPlayState, mine: CharacterPlayState, theirs: CharacterPlayState, once: boolean, forgotten: boolean): CharacterPlayState | null {
-  const ours = changedKeys(HIT_POINTS, base, mine);
+  const anew = countsAnew(base, mine, theirs);
+  // The same number on another maximum is another damage
+  const ours = HIT_POINTS.filter((key) => (anew && key === 'damage') || !sameValue(base[key], mine[key]));
   const other = changedKeys(HIT_POINTS, base, theirs);
+  /** Theirs, with the maximum the damage counts on now */
+  const onto = anew ? { ...theirs, trackers: mine.trackers } : theirs;
   if (ours.length === 0) return theirs;
   const onlyDamage = (keys: readonly Key[]) => keys.length === 1 && keys[0] === 'damage';
   // A fight booked here for the first time: without its marker its damage looks like damage by hand there, and healed
   // again like nothing at all. A fight `base` knows already shows there by its marker, changed or not
   if (forgotten && (other.length === 0 || onlyDamage(other)) && bookedFights(mine).some((id) => !bookedFights(base).includes(id))) return null;
-  if (other.length === 0) return takeKeys(theirs, HIT_POINTS, mine);
-  if (once) return changedKeys(HIT_POINTS, mine, theirs).length === 0 ? theirs : null;
+  if (other.length === 0) return takeKeys(onto, HIT_POINTS, mine);
+  if (once) return !anew && changedKeys(HIT_POINTS, mine, theirs).length === 0 ? theirs : null;
   // Healing ends dying, so its order with a Death Saving Throw counts
   if (ours.includes('deathSaves') || other.includes('deathSaves')) return null;
   const damage = Math.max(0, theirs.damage + mine.damage - base.damage);
   // What a fight booked on one side stays as it was booked; the other side only healed or took damage by hand
-  if (onlyDamage(ours)) return { ...theirs, damage };
-  return onlyDamage(other) ? { ...takeKeys(theirs, HIT_POINTS, mine), damage } : null;
+  if (onlyDamage(ours)) return { ...onto, damage };
+  return onlyDamage(other) ? { ...takeKeys(onto, HIT_POINTS, mine), damage } : null;
 }
 
 /** `onto` with the slots, Hit Dice and uses both sides spent or got back */

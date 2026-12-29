@@ -16,16 +16,20 @@
  * (src/lib/play/rebase.ts); where that can't be told, the page stops storing
  * and says so (`onConflict`), because only loading it again helps. A page
  * the member comes back to asks for the newest state the same way
- * (`whenBack.ts`), so it does not show what is long past.
+ * (`whenBack.ts`), and so does every open page as soon as one of the owner's
+ * characters is stored, so two devices side by side show the same.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CharacterApiError, newSectionHandle, type SectionHandle } from '../../lib/characters/client';
 import type { CaughtUp, LocalChanges } from '../../lib/play/rebase';
 import { normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { useRealtime } from '../../lib/realtime/useRealtime';
 import { isInt, isObject } from '../../lib/validate';
 import { whenBack, type Watch } from './whenBack';
 
 const SAVE_DELAY_MS = 1200;
+/** Every stored section changes its character, which the owner's topic tells */
+const OWN_TABLES = ['characters'] as const;
 /**
  * "Saving" shows only while a request runs and only when it takes longer
  * than this; the wait that collects quick clicks doesn't count, and a quick
@@ -201,6 +205,8 @@ export function usePlayState<T = CharacterPlayState>({
   const running = useRef(false);
   /** Asking for the newest state; saves wait for the answer */
   const looking = useRef(false);
+  /** Something was stored while this page asked or saved, so its answer may be older */
+  const lookAgain = useRef(false);
   const timer = useRef<number | null>(null);
   const lastSave = useRef(0);
 
@@ -262,6 +268,7 @@ export function usePlayState<T = CharacterPlayState>({
   const enabledRef = useRef(enabled);
   enabledRef.current = enabled;
 
+  const askAgain = useRef(() => {});
   const flush = useCallback(async () => {
     timer.current = null;
     if (running.current || looking.current || !pending.current) return;
@@ -312,6 +319,7 @@ export function usePlayState<T = CharacterPlayState>({
     running.current = false;
     leaving.current?.();
     leaving.current = null;
+    askAgain.current();
   }, [takeHandle, catchUp]);
 
   /** Stores the value soon when this page leads; otherwise the leader does */
@@ -367,14 +375,19 @@ export function usePlayState<T = CharacterPlayState>({
   /** The member is back: whether another device stored meanwhile. False when the server was not reached */
   const look = useRef<() => Promise<boolean>>(async () => true);
   look.current = async () => {
-    if (!enabled || conflict.current || !rebaseRef.current || running.current || looking.current || handle.current.revision === 0) return true;
+    if (!enabled || conflict.current || !rebaseRef.current || handle.current.revision === 0) return true;
+    if (running.current || looking.current) {
+      lookAgain.current = true;
+      return true;
+    }
     if (!leading.current) {
       bus.current?.postMessage({ type: 'look' } satisfies ChannelMessage<T>);
       return true;
     }
     // Saving what is left brings both together
     if (dirty.current) {
-      schedule(latest.current);
+      // One that waits for its time already is not put off by every signal
+      if (timer.current === null) schedule(latest.current);
       return true;
     }
     looking.current = true;
@@ -387,11 +400,19 @@ export function usePlayState<T = CharacterPlayState>({
     } finally {
       looking.current = false;
       if (pending.current && here.current) void flush();
+      else askAgain.current();
     }
   };
   const here = useRef(true);
   const watch = useRef<Watch | null>(null);
+  askAgain.current = () => {
+    if (!lookAgain.current) return;
+    lookAgain.current = false;
+    watch.current?.ask();
+  };
   const follows = !!rebase;
+  // The page that stores asks for all windows
+  useRealtime(null, OWN_TABLES, () => leading.current && watch.current?.ask(), { enabled: follows && enabled, throttleMs: 1000, catchUp: true });
   useEffect(() => {
     if (!follows) return;
     here.current = true;

@@ -333,6 +333,13 @@ export const texts: typeof english = {
       rekeying: "Der Charakter wird neu verschlüsselt...",
       rekeyFailed: "Der Charakter konnte nicht neu verschlüsselt werden. Lade die Seite neu, um es erneut zu versuchen.",
     },
+    live: {
+      gone: "Dieser Charakter gehört dir nicht mehr: Er wurde übergeben oder gelöscht.",
+      npc: "Dieser Charakter ist jetzt ein NPC der Kampagne. Du findest ihn dort bei den NPCs.",
+      toDashboard: "Zum Dashboard",
+      moved: "Dein Charakter hat die Kampagne gewechselt oder verlassen oder wurde neu verschlüsselt. Lade die Seite neu, um weiterzumachen, und kopiere vorher, was du getippt hast.",
+      movedLoaded: "Dein Charakter hat die Kampagne gewechselt oder verlassen oder wurde neu verschlüsselt. Die Seite wurde neu geladen.",
+    },
     handover: {
       title: "An ein Mitglied übergeben",
       text: "Der Charakter gehört sofort dem Spieler, den du wählst. Sein Browser verschlüsselt ihn beim nächsten Öffnen mit seinen Schlüsseln neu. Inventar-Einträge bleiben im Verlauf.",
