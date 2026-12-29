@@ -726,7 +726,6 @@ export const texts: typeof english = {
     },
     /** Open points on one's own sheet, each with its solution */
     fixes: {
-      choose: "Jetzt wählen",
       change: "Jetzt ändern",
       title: "Hier passt noch etwas nicht",
       approvalNote: "Danach schaut dein DM noch einmal darüber.",

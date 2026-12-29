@@ -1,9 +1,9 @@
 /**
- * Open points on one's own sheet, a card each: what doesn't fit and a button
- * that solves it, and in one quiet list what nobody has chosen yet
- * (`OpenChoices`). The increases of the background are chosen right here;
- * everything else opens the step of the wizard where it is chosen. What a DM
- * role allows is no open point, the sheet only mentions it.
+ * Open points on one's own sheet. The increases of the background have a card
+ * of their own, they are chosen right here; everything else, missing or not
+ * fitting, stands in one quiet list (`OpenChoices`) that opens the step of
+ * the wizard where it is chosen. What a DM role allows is no open point, the
+ * sheet only mentions it.
  */
 import { useMemo, useState } from 'react';
 import Alert from '../base/Alert';
@@ -15,7 +15,7 @@ import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/players';
 import { describeProblem } from '../campaign/players/problemText';
 import { splitProblems } from '../../lib/characters/allowances';
-import { issueTarget, type ChecklistStep } from '../../lib/characters/wizardChecklist';
+import { issueTarget } from '../../lib/characters/wizardChecklist';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import { characterProblems, isAsked } from '../../lib/rules/srd521/problems';
@@ -26,6 +26,7 @@ import { storeHandoff, takeHandoff } from '../../lib/ui/handoff';
 import IncreaseQuestions from './IncreaseQuestions';
 import type { RulesLabels } from './labels';
 import OpenChoices from './OpenChoices';
+import { openPoint } from './openPoints';
 import PointCard from './PointCard';
 import { useAllowances } from './useAllowances';
 import { increaseAction, useIncreases } from './useIncreases';
@@ -82,50 +83,39 @@ export default function SheetFixes({ characterId, build, content, options, label
     }
   };
   const textOf = (problem: (typeof problems)[number]) => describeProblem(problem.issue, issues, resolved, labels, dictionary, lang, { kind: 'own' });
-  const toWizard = (step: ChecklistStep, label: string) => (
-    <a className="realm-btn realm-btn--primary realm-btn--md" href={`${editHref}?step=${step}`}>
-      <Icon name="arrow-right" />
-      {label}
-    </a>
-  );
   const points = problems.filter((problem) => !isAsked(problem, handled));
-  const slotOf = (problem: (typeof problems)[number]) => (problem.issue.code === 'choice.incomplete' ? resolved.slots.find((slot) => slot.id === problem.slotId) : undefined);
-  const choices = points.flatMap((problem) => {
-    const slot = slotOf(problem);
-    return slot ? [{ slot, picked: resolved.picks.get(slot.id)?.length ?? 0, href: `${editHref}?step=${issueTarget(problem.issue, resolved).step}` }] : [];
-  });
+  const increases = points.find((problem) => problem.issue.path === 'backgroundBonus');
+  const aboutIncreases = increases && textOf(increases);
+  const others = points
+    .filter((problem) => problem !== increases)
+    .map((problem) => ({ ...openPoint(problem, issues, resolved, content, labels, dictionary, lang, textOf(problem)), href: `${editHref}?step=${issueTarget(problem.issue, resolved).step}` }));
 
   return (
     <>
       {done && <PointCard settled title={problems.length === 0 ? t.doneTitle : t.donePartTitle} text={done} />}
       {problems.length > 0 && allowances.unknown && <Alert tone="warning">{t.allowedUnknown}</Alert>}
-      {points.filter((problem) => !slotOf(problem)).map((problem) => {
-        const about = textOf(problem);
-        return (
-          <PointCard key={`${problem.issue.code}|${problem.issue.path}`} title={about.headline} text={[about.text, about.meaning].filter(Boolean).join(' ')}>
-            {problem.issue.path === 'backgroundBonus' && question.stuck ? (
-              <>
-                <IncreaseQuestions question={question} labels={labels} dictionary={dictionary} lang={lang} />
-                {toWizard(question.stuck.step, t.change)}
-              </>
-            ) : problem.issue.path === 'backgroundBonus' ? (
-              <>
-                <IncreaseQuestions question={question} labels={labels} dictionary={dictionary} lang={lang} />
-                {failed && <Alert tone="danger">{t.failed}</Alert>}
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button variant="primary" icon="check" busy={busy} disabled={!question.value || busy} onClick={() => void apply()}>
-                    {increaseAction(question, labels, dictionary, lang)}
-                  </Button>
-                  {question.value && needsApproval && <span className="text-xs text-fg-muted">{t.approvalNote}</span>}
-                </div>
-              </>
-            ) : (
-              toWizard(issueTarget(problem.issue, resolved).step, problem.issue.severity === 'incomplete' ? t.choose : t.change)
-            )}
-          </PointCard>
-        );
-      })}
-      {choices.length > 0 && <OpenChoices choices={choices} labels={labels} dictionary={dictionary} />}
+      {aboutIncreases && (
+        <PointCard title={aboutIncreases.headline} text={[aboutIncreases.text, aboutIncreases.meaning].filter(Boolean).join(' ')}>
+          <IncreaseQuestions question={question} labels={labels} dictionary={dictionary} lang={lang} />
+          {question.stuck ? (
+            <a className="realm-btn realm-btn--primary realm-btn--md" href={`${editHref}?step=${question.stuck.step}`}>
+              <Icon name="arrow-right" />
+              {t.change}
+            </a>
+          ) : (
+            <>
+              {failed && <Alert tone="danger">{t.failed}</Alert>}
+              <div className="flex flex-wrap items-center gap-3">
+                <Button variant="primary" icon="check" busy={busy} disabled={!question.value || busy} onClick={() => void apply()}>
+                  {increaseAction(question, labels, dictionary, lang)}
+                </Button>
+                {question.value && needsApproval && <span className="text-xs text-fg-muted">{t.approvalNote}</span>}
+              </div>
+            </>
+          )}
+        </PointCard>
+      )}
+      {others.length > 0 && <OpenChoices points={others} dictionary={dictionary} />}
       {allowed.length > 0 && (
         <p className="flex items-start gap-2 text-xs text-fg-muted">
           <Icon name="check" className="mt-0.5 shrink-0" />

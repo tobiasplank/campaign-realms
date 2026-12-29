@@ -724,7 +724,6 @@ export const texts = {
     },
     /** Open points on one's own sheet, each with its solution */
     fixes: {
-      choose: "Choose now",
       change: "Change now",
       title: "Something here does not fit yet",
       approvalNote: "Your DM then takes another look at it.",
