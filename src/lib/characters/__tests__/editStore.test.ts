@@ -294,6 +294,21 @@ describe('lost answers', () => {
   });
 });
 
+describe('a DM role who goes on from an edit the player takes over meanwhile', () => {
+  it('stores what is new, and the player is not asked about what the DM role saw', async () => {
+    const shown = { ...start(), sheet: { ...start().sheet, notes: 'First.' } };
+    await save(notes('First.'));
+    const seen = await fetchEdit(CAMPAIGN, CHARACTER);
+    await take();
+    await expect(save((draft) => void (draft.card.name = 'Bram'), shown, seen)).rejects.toMatchObject({ status: 409 });
+    await save((draft) => {
+      draft.card.name = 'Bram';
+      draft.sheet.notes = 'Second.';
+    }, shown);
+    expect(await take()).toEqual({ kind: 'taken', author: 'Mira', kept: false, parts: ['notes', 'name'] });
+  });
+});
+
 describe('two DM roles', () => {
   it('never write over an edit they have not seen', async () => {
     await save(notes('First.'));
