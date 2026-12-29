@@ -59,6 +59,7 @@ import { refKey, type ContentSource, type RulesContent } from '../../lib/rules/s
 import CampaignRulesGate from './CampaignRulesGate';
 import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterContent';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
+import { characterProblems } from '../../lib/rules/srd521/problems';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
 import { useApprovalNeed } from './useApprovalNeed';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
@@ -324,11 +325,12 @@ function Review({
   });
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, { ...toRulesOptions(rules), ...(approval ? { maxLevel: approval.maxLevel } : {}) }) : []), [sheetValue, content, rules, approval]);
-  const issues = checked.filter((issue) => issue.severity === 'error');
+  const points = useMemo(() => (resolved ? characterProblems(resolved, checked, content).map((problem) => problem.issue) : []), [resolved, checked, content]);
+  const issues = points.filter((issue) => issue.severity === 'error');
   // Choices nobody made: no violation, but approving them unseen would settle a half-finished character
   const openPoints = [
     ...new Set(
-      checked
+      points
         .filter((issue) => issue.severity === 'incomplete')
         .map((issue) => {
           const slot = resolved?.slots.find((entry) => entry.id === issue.path);

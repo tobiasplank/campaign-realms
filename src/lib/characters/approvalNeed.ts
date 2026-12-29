@@ -18,11 +18,13 @@ import { fetchWire } from '../api/client';
 import { shared } from '../api/shared';
 import { looseObject, narrowed } from '../api/wire';
 import { levelForXp, xpForLevel } from '../rules/srd521/advancement';
+import { resolveBuild } from '../rules/srd521/choices';
 import type { RulesContent } from '../rules/srd521/content';
 import { MAX_LEVEL, MIN_LEVEL } from '../rules/srd521/levels';
+import { characterProblems } from '../rules/srd521/problems';
 import type { CharacterSheetSection } from '../rules/srd521/parse';
 import type { CharacterBuild, Issue } from '../rules/srd521/types';
-import { validateCharacterBuild } from '../rules/srd521/validate';
+import { validateResolved } from '../rules/srd521/validate';
 import { CharacterApiError, type SectionHandle } from './client';
 import { approvalState, approvedSheet, type ApprovalState, type ApprovalTarget } from './sharing';
 
@@ -96,9 +98,9 @@ const isCampaignRef = (value: string | null): value is string => value !== null 
 export function approvalReasons(build: CharacterBuild, content: RulesContent, rules: CampaignCharacterRules, maxLevel: number): Set<string> {
   const reasons = new Set<string>();
   const add = (issue: Issue, decision: unknown) => reasons.add(JSON.stringify([issue.code, issue.path ?? '', issue.params ?? {}, decision]));
-  for (const issue of validateCharacterBuild(build, content, { ...toRulesOptions(rules), maxLevel })) {
-    // Hints wait for nobody, scores typed in by hand included: a campaign that doesn't want them forbids the method
-    if (issue.severity === 'warning') continue;
+  // The open points of the sheet, as its owner sees them: hints and free places among prepared spells ask for nothing
+  const resolved = resolveBuild(build, content);
+  for (const { issue } of characterProblems(resolved, validateResolved(resolved, content, { ...toRulesOptions(rules), maxLevel }), content)) {
     if (issue.code === 'content.homebrew-not-allowed') {
       const refs = [build.class, build.background, build.species, ...(build.multiclass ?? []).map((entry) => entry.class), ...Object.values(build.choices).flat(), ...build.purchases.map((entry) => entry.item), ...Object.values(build.training ?? {}).flat()];
       for (const ref of refs) if (isCampaignRef(ref)) add(issue, ref);

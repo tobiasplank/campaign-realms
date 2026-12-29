@@ -7,9 +7,9 @@ import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPu
 import { addLedgerEntry, emptyLedger, type LedgerEntry } from '../../campaign/advancements';
 import { DEFAULT_CHARACTER_RULES } from '../../campaign/rules';
 import { createRulesContent } from '../../rules/srd521/content';
-import { fighterBuild, loadSrdSources, ref } from '../../rules/srd521/__tests__/fixtures';
+import { fighterBuild, loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 import type { CharacterBuild } from '../../rules/srd521/types';
-import { allowedLevel, approvalNeed, STRICT_APPROVAL, type ApprovalRules } from '../approvalNeed';
+import { allowedLevel, approvalNeed, approvalReasons, STRICT_APPROVAL, type ApprovalRules } from '../approvalNeed';
 import type { ApprovalTarget } from '../sharing';
 
 const CHARACTER = '0193a1b2-0000-7000-8000-00000000c001';
@@ -85,6 +85,23 @@ describe('a sheet that breaks a rule', () => {
     const sheet = sheetOf(changed({ alignment: 'neutral' }), 2);
     const rekeyed = { ...sheet, handle: { ...sheet.handle, keyVersion: 2 } };
     expect((await approvalNeed(of, rekeyed, content, POINTS)).settled).toBe(false);
+  });
+});
+
+describe('spells nobody prepared yet', () => {
+  const open = (slug: string, picks: Record<string, string[]> = {}) => [...approvalReasons(makeBuild({ level: 1, class: ref('class', slug), choices: picks }), content, rules.rules, 1)].map((reason) => (JSON.parse(reason) as string[]).slice(0, 2).join('|'));
+
+  it('wait for nobody where a Long Rest changes them, but do where only a level does', () => {
+    for (const slug of ['wizard', 'cleric', 'druid']) {
+      expect(open(slug)).toContain('choice.incomplete|class.skills');
+      expect(open(slug)).toContain('choice.incomplete|class.cantrips');
+      expect(open(slug)).not.toContain('choice.incomplete|class.spells');
+    }
+    expect(open('bard')).toContain('choice.incomplete|class.spells');
+  });
+
+  it('still wait when one of them is not allowed', () => {
+    expect(open('cleric', { 'class.spells': [ref('spell', 'fireball')] })).toContain('choice.invalid|class.spells');
   });
 });
 

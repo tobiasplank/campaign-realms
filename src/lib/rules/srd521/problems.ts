@@ -5,6 +5,8 @@
  * feats), so fixing the first problem re-evaluates the rest.
  */
 import type { ResolvedBuild } from './choices.ts';
+import type { RulesContent } from './content.ts';
+import { preparedSpellSlots } from './restChoices.ts';
 import { isClassSpellSlotId, isSubclassSlotId } from './multiclass.ts';
 import type { ChoiceSlot, Issue } from './types.ts';
 
@@ -38,12 +40,16 @@ function stageOf(issue: Issue, slot: ChoiceSlot | null): ProblemStage {
   return 'other';
 }
 
+/** Free places among prepared spells ask for nothing: the spellbook shows them */
+const FREE_PLACES: ReadonlySet<string> = new Set(['choice.incomplete', 'choice.not-enough-options']);
+
 /** Open issues (errors and incomplete choices), one per place and code, in dependency order */
-export function characterProblems(resolved: ResolvedBuild, issues: readonly Issue[]): Problem[] {
+export function characterProblems(resolved: ResolvedBuild, issues: readonly Issue[], content: RulesContent): Problem[] {
+  const prepared = preparedSpellSlots(resolved, content);
   const seen = new Set<string>();
   const problems: Problem[] = [];
   for (const issue of issues) {
-    if (issue.severity === 'warning') continue;
+    if (issue.severity === 'warning' || (FREE_PLACES.has(issue.code) && prepared.has(issue.path))) continue;
     const key = `${issue.code}|${issue.path ?? ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
