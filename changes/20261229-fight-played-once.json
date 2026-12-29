@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "A prepared encounter that was played leaves the list of prepared ones; the status filter brings it back"
+}

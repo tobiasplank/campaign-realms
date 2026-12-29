@@ -138,7 +138,7 @@ export const texts = {
       showAll: "Show all",
     },
     card: {
-      status: { running: "Running", paused: "Paused", prepared: "Prepared", victory: "Victory", defeat: "Defeat", draw: "Draw", pursuit: "Pursuit" },
+      status: { running: "Running", paused: "Paused", prepared: "Prepared", played: "Played", victory: "Victory", defeat: "Defeat", draw: "Draw", pursuit: "Pursuit" },
       party: "Characters: {names}",
       against: { none: "No opponents yet", one: "against 1 opponent", many: "against {count} opponents", unknown: "against the unknown" },
       difficulty: "Difficulty: {difficulty}",
@@ -528,6 +528,8 @@ export const texts = {
       sort: "Sort by",
       sorts: { changed: "Last changed", name: "Name", played: "Last played" },
       tags: "Filter by tag",
+      allPlayed: "Every prepared encounter has been played.",
+      showPlayed: "Show played ones",
       noMatches: "No encounter matches the filters.",
       reset: "Reset filters",
       playedOn: "Played on {date}",
