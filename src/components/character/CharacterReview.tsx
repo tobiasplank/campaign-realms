@@ -568,7 +568,7 @@ function Review({
 
       {/* What DM roles check before approving: approval state with changes and the rules */}
       {(isDm || ownerIsDm || approval) && (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           {ownerIsDm ? (
             <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
               <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
