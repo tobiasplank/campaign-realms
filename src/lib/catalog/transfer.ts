@@ -108,6 +108,8 @@ export type CopyPlan =
       steps: CopyStep[];
       /** Dependencies the target already has (source id -> target reference) */
       reused: Map<string, string>;
+      /** Names of items that said whom they fit and fit everybody in the target */
+      unruled: string[];
       /** SRD variants among the copies (`srd:<kind>:<slug>` -> new id), for the target's manifest */
       variants: Record<string, string>;
     }
@@ -125,7 +127,7 @@ export function planCopy(rootId: string, source: readonly CopyRow[], target: rea
   const reused = new Map<string, string>();
   const planned = new Map<string, string>();
   const problems: { reason: 'missing-dependency' | 'foreign-dependency'; name: string }[] = [];
-  const nameOf = (row: CopyRow) => Object.values(row.payload.name).find(Boolean) ?? '';
+  const nameOf = (row: Pick<CopyRow, 'payload'>) => Object.values(row.payload.name).find(Boolean) ?? '';
 
   const visit = (id: string, isRoot: boolean) => {
     if (planned.has(id) || reused.has(id)) return;
@@ -172,8 +174,10 @@ export function planCopy(rootId: string, source: readonly CopyRow[], target: rea
     if (there) known.set(row.id, `campaign:${there.id}@${there.revision}`);
   }
   const variants: Record<string, string> = {};
+  const unruled: string[] = [];
   for (const step of steps) {
     const own = step.kind === 'item' && step.payload.data ? { ...step.payload, data: wearersFor(step.payload.data, known) } : step.payload;
+    if (step.payload.data?.wearers && !own.data?.wearers) unruled.push(nameOf(step));
     let payload = remapCampaignRefs(own, refs);
     const profile = payload.data?.profile;
     if (isCommonerPart(step as unknown as CopyRow, 'gm') && typeof profile === 'string' && planned.has(profile)) {
@@ -182,7 +186,7 @@ export function planCopy(rootId: string, source: readonly CopyRow[], target: rea
     step.payload = payload;
     if (step.payload.lineageId.startsWith('srd:')) variants[step.payload.lineageId] = step.newId;
   }
-  return { ok: true, steps, reused, variants };
+  return { ok: true, steps, reused, variants, unruled };
 }
 
 // ---------------------------------------------------------------------------

@@ -82,6 +82,7 @@ export default function WearerFields({ value, onChange, srd, library, excluded, 
   const people = [...(characters ?? []), ...npcs].map(({ id, name }): ComboboxOption => ({ value: id, label: name })).sort((a, b) => compareLabels(a.label, b.label, lang));
   const sizes = value?.sizes ?? [];
   const asks = value !== null && (value.species || value.classes || value.backgrounds || value.sizes);
+  const ownNamed = FIELDS.some(([key]) => value?.[key]?.some((entry) => parseContentRef(entry.ref)?.source === 'campaign'));
   return (
     <div className="space-y-3">
       <Toggle checked={on} onChange={(next) => onChange(next ? {} : null)} label={t.toggle} description={t.toggleHint} />
@@ -133,6 +134,7 @@ export default function WearerFields({ value, onChange, srd, library, excluded, 
           <div role="status" className="space-y-1 text-xs text-fg-secondary">
             <p>{asks || value.characters ? formatMessage(dictionary.wearers.only, { who: wearersText(value, dictionary.wearers.who, dictionary.rules.sizes, lang) }) : t.nothing}</p>
             {asks && Object.keys(value).filter((key) => key !== 'characters').length > 1 && <p>{t.all}</p>}
+            {ownNamed && <p>{t.namesShown}</p>}
           </div>
         </div>
       )}

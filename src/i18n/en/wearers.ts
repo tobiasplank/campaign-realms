@@ -36,6 +36,7 @@ export const texts = {
       remove: "Remove {name}",
       noMatches: "Nothing found",
       gone: "Character no longer in the campaign",
+      namesShown: "Players also read the names of your own species, classes and backgrounds here, even ones they don't know yet.",
       nothing: "Nothing chosen yet, so the item fits everyone.",
       all: "All of it has to fit. Within a field, one match is enough.",
     },

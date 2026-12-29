@@ -68,6 +68,8 @@ describe('planCopy', () => {
     expect(known.steps[0].payload.data?.wearers).toEqual({ species: wearers.species, classes: [{ ref: `campaign:${id(50)}@7`, name: { en: 'Tidewarden' } }] });
     const named = planCopy(id(7), [row(7, 'item', { wearers: { characters: [id(70)] } })], [], ME, counter());
     expect(named.ok && named.steps[0].payload.data).toEqual({});
+    // Only that one fits everybody now
+    expect([alone, known, named].map((plan) => plan.ok && plan.unruled)).toEqual([[], [], ['Row 7']]);
   });
 
   it('brings the DM part of a commoner and names SRD variants for the manifest', () => {

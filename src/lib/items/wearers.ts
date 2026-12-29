@@ -6,6 +6,7 @@
  * worn already stays on. The Dungeon Master's exception is the character's
  * id among the named ones.
  */
+import { parseContentRef } from '../srd/content.ts';
 import type { ItemWearers, Size } from '../srd/schema.ts';
 import { refKey } from '../rules/srd521/content.ts';
 import type { CharacterBuild } from '../rules/srd521/types.ts';
@@ -51,3 +52,14 @@ export function fitsWearers(wearers: ItemWearers | undefined, wearer: Wearer): b
 }
 
 export const mayEquip = (item: ItemLike, wearer: Wearer): boolean => isNamedWearer(item?.data.wearers, wearer.id) || fitsWearers(item?.data.wearers, wearer);
+
+/**
+ * Whether the sheet may take armor for worn before the paper doll was used.
+ * A line names the revision it came with: if the item was changed since, the
+ * character had it before and keeps it on, like anything already worn.
+ */
+export function assumedWorn(item: ItemLike & { ref: string }, held: string, wearer: Wearer): boolean {
+  if (mayEquip(item, wearer)) return true;
+  const [now, then] = [parseContentRef(item.ref), parseContentRef(held)];
+  return now?.source === 'campaign' && then?.source === 'campaign' && then.revision < now.revision;
+}

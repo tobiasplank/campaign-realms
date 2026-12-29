@@ -98,15 +98,19 @@ describe('the stored field', () => {
 
 describe('Armor Class before the paper doll was used', () => {
   const armor = (wearers?: ItemWearers): ItemData => ({ armor: { training: 'heavy', baseArmorClass: 18, dexterity: 'none', stealthDisadvantage: true }, ...(wearers ? { wearers } : {}) });
-  const acWith = (data: ItemData, worn = false) => {
-    const ref = `campaign:${id(5)}@1`;
+  const acWith = (data: ItemData, worn = false, held = 4) => {
+    const ref = `campaign:${id(5)}@4`;
     const content = createRulesContent([...srd.list('species'), ...srd.list('class'), ...srd.list('background'), ...srd.list('item'), ...srd.list('feat'), { ref, kind: 'item', name: { en: 'Ferry Mail' }, description: { en: '' }, data }]);
-    return deriveCharacterSheet(fighterBuild(), content, { carried: [{ item: ref, quantity: 1 }], ...(worn ? { worn: { armor: { ref }, shield: null } } : {}) }).armorClass.armor;
+    return deriveCharacterSheet(fighterBuild(), content, { carried: [{ item: `campaign:${id(5)}@${held}`, quantity: 1 }], ...(worn ? { worn: { armor: { ref }, shield: null } } : {}) }).armorClass.armor;
   };
   it('never assumes armor that does not fit, but counts it once it is worn', () => {
     expect(acWith(armor())).not.toBeNull();
     expect(acWith(armor({ species: [goblin] }))).toBeNull();
     expect(acWith(armor({ species: [goblin] }), true)).not.toBeNull();
+  });
+  it('keeps armor on that the character had before the item was changed', () => {
+    expect(acWith(armor({ species: [goblin] }), false, 2)).not.toBeNull();
+    expect(acWith(armor({ species: [goblin] }), false, 4)).toBeNull();
   });
   it('builds the wearer from every class', () => {
     expect(wearerOf({ ...fighterBuild(), multiclass: [{ class: 'srd:class:wizard', level: 1 }] } as never, 'small', null).classes).toEqual(['srd:class:fighter', 'srd:class:wizard']);

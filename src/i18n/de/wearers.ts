@@ -37,6 +37,7 @@ export const texts: typeof english = {
       remove: "{name} entfernen",
       noMatches: "Nichts gefunden",
       gone: "Charakter, der nicht mehr in der Kampagne ist",
+      namesShown: "Spieler lesen hier auch die Namen eigener Spezies, Klassen und Hintergründe, die sie sonst noch nicht kennen.",
       nothing: "Noch nichts gewählt, der Gegenstand passt allen.",
       all: "Alles davon muss passen. Innerhalb eines Felds reicht ein Treffer.",
     },

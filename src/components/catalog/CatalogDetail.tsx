@@ -198,6 +198,7 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
       </section>
 
       <ReusePanel
+        locale={locale}
         group={group}
         dictionary={dictionary}
         identity={identity}
