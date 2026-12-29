@@ -412,7 +412,8 @@ function Review({
       {record.status === 'complete' && !record.handoverPending && (
         <OwnerActions dictionary={dictionary} complete editHref={campaignCharacterEditPath(campaignPublicId, record.publicId)} />
       )}
-      <ConfirmButton variant="ghost" size="sm" icon="log-out" className="justify-center" confirmLabel={t.releaseConfirm} busy={busy} disabled={busy} onConfirm={release}>
+      {/* Handed over while this page stays open: the owner leaves from their own page */}
+      <ConfirmButton variant="ghost" size="sm" icon="log-out" className="justify-center" confirmLabel={t.releaseConfirm} busy={busy} disabled={busy || record.owner.id === identity.userId} onConfirm={release}>
         {t.release}
       </ConfirmButton>
     </>
