@@ -7,8 +7,9 @@
  * never happened, death included: the owner's browser books the result as
  * values, never as a heal that a dead character would refuse.
  */
-import { addChased, applyDamage, applyDeathSave, correctDeath, currentHp, heal, isDead, isDying, setCondition, setDeathSaves, setExhaustion, setHitPointsByDm, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
+import { addChased, applyDamage, applyDeathSave, correctDeath, currentHp, heal, isDead, isDying, isStable, setCondition, setDeathSaves, setExhaustion, setHitPointsByDm, setTempHp, type CharacterPlayState, type PlayLimits } from '../play/state';
 import type { OwnChange, TrackFields } from '../play/encounterTrack';
+import type { PcHitPoints } from './events';
 import type { OwnEffect } from './stateTypes';
 
 export function trackFields(state: CharacterPlayState): TrackFields {
@@ -131,4 +132,17 @@ export function pcTrack(base: CharacterPlayState, limits: PlayLimits, start: Tra
   }
   while (next < own.length) state = applyOwn(state, limits, own[next++]);
   return trackFields(state);
+}
+
+/** What the owner's browser reports to the encounter */
+export function pcHitPoints(state: CharacterPlayState, limits: PlayLimits): PcHitPoints {
+  return {
+    hp: currentHp(state, limits),
+    hpMax: limits.maxHp,
+    temp: state.tempHp,
+    dying: isDying(state, limits) && !isDead(state) && !isStable(state),
+    dead: isDead(state),
+    conditions: [...(state.conditions ?? [])],
+    deathSaves: { ...state.deathSaves },
+  };
 }

@@ -23,7 +23,8 @@ import type { LoadedEncounter, PausedFight, UnbookedFight } from '../../lib/enco
 import { booksFor, confirmBooking, loadPausedEncounters, loadUnbookedEncounters, openFights } from '../../lib/encounters/pastFights';
 import { appendEvents } from '../../lib/encounters/sending';
 import { fightsToBook } from '../../lib/encounters/fightsToBook';
-import { bookEncounterChanges, bookedThrough, pcHitPoints, sameHitPoints } from '../../lib/encounters/pcSync';
+import { bookEncounterChanges, bookedThrough, sameHitPoints } from '../../lib/encounters/pcSync';
+import { pcHitPoints } from '../../lib/encounters/pcTrack';
 import { closedFights, withoutFights } from '../../lib/encounters/markers';
 import { everOf, stateOf } from '../../lib/encounters/openedFights';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';

@@ -12,10 +12,11 @@ import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import type { EncounterResult } from '../../lib/encounters/events';
 import { srdItemSlugs } from '../../lib/encounters/gear';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
-import { computeReward, rewardXp } from '../../lib/encounters/reward';
+import { rewardXp } from '../../lib/encounters/reward';
 import type { EncounterState } from '../../lib/encounters/state';
 import { storeLootPrefill, type LootFight } from '../../lib/items/lootPrefill';
 import type { MonsterData } from '../../lib/srd/schema';
+import { codeFile } from '../../lib/ui/codeFile';
 import type { OpenEncountersProps } from './encounterPages';
 import type { LootContext } from './useLootContext';
 
@@ -58,7 +59,8 @@ export function useFightLoot({ campaignId, campaignBase, identity }: OpenEncount
       if (!keys) return;
       const defeated = defeatedOf(state);
       const sources = sourcesOf(defeated);
-      const [items, creatures] = await Promise.all([loadItems(), defeatedCreatures(sources, keys)]);
+      // With the items comes the code that works the loot out
+      const [{ computeReward }, items, creatures] = await Promise.all([codeFile(() => import('./lootItems')), loadItems(), defeatedCreatures(sources, keys)]);
       const facts = await loadOpponentFacts(sources, creatures, srdItemSlugs(items.items));
       const reward = computeReward({
         defeated: defeated.map((item) => ({ pid: item.pid, source: item.source })),

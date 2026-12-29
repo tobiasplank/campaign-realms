@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
-import { bookEncounterChanges, pcHitPoints } from '../pcSync';
+import { bookEncounterChanges } from '../pcSync';
+import { pcHitPoints } from '../pcTrack';
 import { deriveState } from '../state';
 import { applyDamage, applyDeathSave, currentHp, emptyPlayState, isDead, parsePlayState, setExhaustion, type PlayLimits } from '../../play/state';
 

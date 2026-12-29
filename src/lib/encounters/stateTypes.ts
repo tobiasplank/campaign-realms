@@ -23,6 +23,14 @@ export interface FightFaction extends Faction {
 /** A change of the factions during the fight, for the log; `secret` ones only DM roles read */
 export type FactionMark = { seq: number; secret: boolean } & ({ kind: 'relation'; a: string; b: string; relation: FactionRelation } | { kind: 'reveal'; faction: string });
 
+/** What a player character's owner reported: the values and the last event booked into them */
+export interface PcReport {
+  applied: number;
+  pc: PcHitPoints;
+  /** The changes booked into them, as they stood then; null when one was corrected before the report came */
+  effects: readonly PcEffect[] | null;
+}
+
 export interface Combatant {
   pid: string;
   name: string;
@@ -47,6 +55,10 @@ export interface Combatant {
   hp: HitPoints | null;
   /** Player characters: hit points the owner's browser last reported (phase P6b) */
   pc: PcHitPoints | null;
+  /** Player characters: every report that says how far it was booked, for what is shown meanwhile (shownHitPoints.ts) */
+  reports: readonly PcReport[];
+  /** Only in what `shownState` gives: `pc` holds the changes not booked yet, this the report the rules go by */
+  booked?: PcHitPoints | null;
   /** Player characters: changes by DM roles the owner's browser hasn't confirmed yet */
   pendingHp: number;
   /** Player characters: the last event the owner's browser said it booked */
