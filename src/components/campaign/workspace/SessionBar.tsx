@@ -20,6 +20,8 @@ import { postSessionAction } from '../../../lib/campaign/sessionsClient';
 import { OPEN_SESSION_END_EVENT } from '../../../lib/ui/campaignEvents';
 import '../../../styles/campaign.css';
 
+export { styles } from './SessionClock';
+
 interface SessionBarProps {
   lang: Locale;
   campaignId: string;

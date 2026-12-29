@@ -1,4 +1,5 @@
 {
-  "parts": { "dashboard": "minor" },
-  "summary": "Show everyone how long the running session lasts and what time it is"
+  "parts": { "dashboard": "minor", "character-sheet": "patch", "design-system": "none" },
+  "summary": "Show everyone how long the running session lasts and what time it is",
+  "reason": "The navbar and the page shell only gain an empty place in the middle"
 }

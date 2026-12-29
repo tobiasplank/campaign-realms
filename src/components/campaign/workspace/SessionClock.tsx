@@ -1,6 +1,6 @@
 /**
  * How long the running session lasts and what time it is, for every member on
- * all campaign pages (plan 20261221_plan_next_stage/02_interface_polish.md):
+ * all campaign pages and on the sheets of characters in it (plan 20261221_plan_next_stage/02_interface_polish.md):
  * in the middle of the header on wide windows, below the session bar on
  * narrow ones, where it folds away. The device remembers that it is folded.
  */
@@ -11,7 +11,9 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
 import { nextClockChange, playedParts } from '../../../lib/campaign/sessionTimer';
 import { formatMessage } from '../../../lib/ui/format';
-import '../../../styles/campaign.css';
+import styles from '../../../styles/session-clock.late.css?url';
+
+export { styles };
 
 const FOLDED_KEY = 'realm:session-clock';
 

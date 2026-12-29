@@ -4,6 +4,7 @@
  */
 import WizardLayout from '../../../layouts/WizardLayout.astro';
 import CharacterPage from '../../../components/character/CharacterPage';
+import SheetClock from '../../../components/campaign/workspace/SheetClock';
 import { characterPage, loadApprovals, loadOwnCharacters } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { isCharacterPublicId } from '../../../lib/characters/paths';
@@ -28,7 +29,7 @@ const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections:
 if (!record) return new Response(null, { status: 404 });
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const [rulesFiles, campaignRow, approvals, ownRole] = await Promise.all([
+const [rulesFiles, campaignRow, approvals, ownRole, runningSession] = await Promise.all([
   pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
   record.campaignId
     ? page.supabase.from('campaigns').select('id, public_id, title, character_rules, module_settings, modules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
@@ -36,6 +37,9 @@ const [rulesFiles, campaignRow, approvals, ownRole] = await Promise.all([
   record.campaignId ? loadApprovals(page.supabase, [record.id]) : Promise.resolve(new Map()),
   record.campaignId
     ? page.supabase.from('campaign_members').select('role').eq('campaign_id', record.campaignId).eq('user_id', page.userId).maybeSingle().then(({ data }) => toCampaignRole(data?.role))
+    : Promise.resolve(null),
+  record.campaignId
+    ? page.supabase.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', record.campaignId).is('ended_at', null).maybeSingle().then(({ data }) => data && { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at })
     : Promise.resolve(null),
 ]);
 const campaignRules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
@@ -56,5 +60,6 @@ const campaign =
 ---
 
 <WizardLayout title={`${t('dashboard.charactersHeading')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaignRow?.module_settings)}>
+  {record.campaignId && <SheetClock slot="clock" client:only="react" lang={locale} campaignId={record.campaignId} initial={runningSession} />}
   <CharacterPage client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
 </WizardLayout>
