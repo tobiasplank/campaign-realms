@@ -84,13 +84,13 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
       challengeRating: sheet.statBlock.challengeRating,
       load: async () => {
         // What a DM linked or took away at the other NPC stays so
-        const data = sheet.assigned ? sheet.statBlock : await linkedValues(null, sheet.statBlock);
+        const values = sheet.assigned ? { data: sheet.statBlock } : await linkedValues(null, sheet.statBlock);
         // Without it the copy is complete, only its creature stays unknown
         const base = await loadNpcBase(entry.campaignId, entry.id, keys, identity).catch((err: unknown) => {
           console.error('[npc] Reading the creature failed:', err instanceof Error ? err.name : 'unknown');
           return null;
         });
-        return { name: sheet.name, data, origin: base && base.assigned === sheet.assigned ? { ref: base.ref, ...(base.print ? { print: base.print } : {}) } : null };
+        return { name: sheet.name, ...values, origin: base && base.assigned === sheet.assigned ? { ref: base.ref, ...(base.print ? { print: base.print } : {}) } : null };
       },
     });
   }

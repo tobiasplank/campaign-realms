@@ -12,11 +12,15 @@
  * attack of every SRD monster and fails for one that is in none of the groups.
  *
  * What an entry says itself (`item`, `crumbles`) counts before its name.
+ *
+ * Creatures of a campaign may stand there in German only: then their German
+ * words are read (`textOf`), where the page has German item names.
  */
-import { gearItems, slugOf } from '../encounters/gear';
+import { gearItems, germanGearItems, slugOf, type ItemWords } from '../encounters/gear';
 import type { LootLine } from '../encounters/prepared';
 import { itemUse } from '../items/use';
 import { creatureAttack } from '../play/companions';
+import type { LocalizedText } from '../srd/content';
 import { MONSTER_SECTIONS, type ItemData, type ItemSlot, type MonsterData, type MonsterSection } from '../srd/schema';
 
 /** Attacks with a weapon that falls apart with its bearer, by monster and English name */
@@ -66,7 +70,9 @@ export interface CarriedItem extends LootLine {
 
 export interface AttackLink {
   section: MonsterSection;
-  /** The attack's English name, unique in a stat block */
+  /** Its place among the section's entries: names may repeat */
+  index: number;
+  /** The attack's English name, else the German one */
   name: string;
   /** The item the attack is made with, written like the stat block's `gear` ("scimitar"); absent for the body, spells and what crumbles */
   item?: string;
@@ -88,27 +94,50 @@ const SRD_ITEM = 'srd:item:';
 export const gearRef = (value: string) => (value.startsWith('campaign:') ? value : `${SRD_ITEM}${value}`);
 const gearValue = (ref: string) => (ref.startsWith(SRD_ITEM) ? ref.slice(SRD_ITEM.length) : ref);
 
-/** The gear an attack's name speaks of, written like `gear`: "Scimitar", "Ritual Sickle", "Tusk" none */
-export function itemOfAttack(name: string, gear: readonly { ref: string }[]): string | null {
-  const words = slugOf(name.replace(/\([^)]*\)/g, ''));
-  const fits = gear.filter(({ ref }) => {
-    const slug = ref.startsWith(SRD_ITEM) ? ref.slice(SRD_ITEM.length) : '';
-    return slug !== '' && (words === slug || words === `${slug}s` || words.endsWith(`-${slug}`) || words.startsWith(`${slug}-`));
-  });
-  // "Light Hammer" before "Hammer"
-  const best = fits.sort((a, b) => b.ref.length - a.ref.length)[0];
-  return best ? gearValue(best.ref) : null;
+/** Languages the lines of a stat block are understood in, the SRD's own first */
+const LANGS = ['en', 'de'] as const;
+
+/** What a line says in a language that can be read here; null when there is none */
+function textOf(line: LocalizedText | undefined, words: ItemWords): { lang: (typeof LANGS)[number]; text: string } | null {
+  for (const lang of LANGS) {
+    const text = line?.[lang];
+    if (text && words.reads(lang)) return { lang, text };
+  }
+  return null;
 }
 
+/** Whether everything the links are made from could be read. Lines nobody wrote are no obstacle */
+export function readable(data: Block, words: ItemWords): boolean {
+  const known = (line: LocalizedText | undefined) => !Object.values(line ?? {}).some(Boolean) || textOf(line, words) !== null;
+  return (Boolean(data.gear?.length) || known(data.details?.gear)) && MONSTER_SECTIONS.every((section) => (data.sections[section]?.entries ?? []).every((entry) => known(entry.name) && known(entry.text)));
+}
+
+/** The SRD item among the gear that fits; the longer name counts: "Light Hammer" before "Hammer" */
+function fitting(gear: readonly { ref: string }[], fits: (slug: string) => boolean): string | null {
+  const slugs = gear.flatMap(({ ref }) => (ref.startsWith(SRD_ITEM) && ref.length > SRD_ITEM.length ? [gearValue(ref)] : [])).filter(fits);
+  return slugs.sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+/** The gear an attack's English name speaks of, written like `gear`: "Scimitar", "Ritual Sickle", "Tusk" none */
+export function itemOfAttack(name: string, gear: readonly { ref: string }[]): string | null {
+  const words = slugOf(withoutBrackets(name));
+  return fitting(gear, (slug) => words === slug || words === `${slug}s` || words.endsWith(`-${slug}`) || words.startsWith(`${slug}-`));
+}
+
+const itemOfGermanAttack = (name: string, gear: readonly { ref: string }[], items: ItemWords): string | null => fitting(gear, (slug) => items.speaksOf(withoutBrackets(name), slug));
+
+const withoutBrackets = (name: string) => name.replace(/\([^)]*\)/g, '');
+
 /** The gear lines of a stat block: its references when it has them (campaign creatures), else the printed line */
-function linesOf(slug: string | null, data: Block, known: (slug: string) => boolean): LootLine[] {
+function linesOf(slug: string | null, data: Block, words: ItemWords): LootLine[] {
   const counted = new Map<string, number>();
   for (const value of data.gear ?? []) {
     const ref = gearRef(value);
     counted.set(ref, (counted.get(ref) ?? 0) + 1);
   }
-  const printed = data.details?.gear?.en;
-  const lines = counted.size > 0 ? [...counted].map(([ref, quantity]) => ({ ref, quantity })) : printed ? gearItems(printed, { has: known }).lines : [];
+  const printed = textOf(data.details?.gear, words);
+  const lines =
+    counted.size > 0 ? [...counted].map(([ref, quantity]) => ({ ref, quantity })) : printed ? (printed.lang === 'en' ? gearItems(printed.text, words) : germanGearItems(printed.text, words)).lines : [];
   const unlisted = slug && Object.hasOwn(UNLISTED, slug) ? UNLISTED[slug] : [];
   return [...lines, ...unlisted.filter((extra) => !lines.some((line) => line.ref === extra.ref))];
 }
@@ -143,31 +172,32 @@ function placed(lines: readonly LootLine[], attacks: readonly AttackLink[], item
   return lines.map((line) => ({ ...line, slot: slots.get(line.ref) ?? null }));
 }
 
-/** The attacks of a stat block with the items they need; `slug` as below, `known` tells the SRD items there are */
-export const attackLinks = (slug: string | null, data: Block, known: (slug: string) => boolean): AttackLink[] => linked(slug, data, linesOf(slug, data, known));
+/** The attacks of a stat block with the items they need; `slug` as below */
+export const attackLinks = (slug: string | null, data: Block, words: ItemWords): AttackLink[] => linked(slug, data, linesOf(slug, data, words), words);
 
 /**
  * Items and links of a stat block. `slug` is the SRD monster it is or was
  * copied from, null for others: without it nothing is known to crumble.
  * `itemOf` answers null for items the reader doesn't have.
  */
-export function creatureGear(slug: string | null, data: Block, itemOf: (ref: string) => ItemData | null): CreatureGear {
-  const lines = linesOf(slug, data, (item) => itemOf(`${SRD_ITEM}${item}`) !== null);
-  const attacks = linked(slug, data, lines);
+export function creatureGear(slug: string | null, data: Block, itemOf: (ref: string) => ItemData | null, words: ItemWords): CreatureGear {
+  const lines = linesOf(slug, data, words);
+  const attacks = linked(slug, data, lines, words);
   return { items: placed(lines, attacks, itemOf), attacks };
 }
 
-function linked(slug: string | null, data: Block, lines: readonly LootLine[]): AttackLink[] {
+function linked(slug: string | null, data: Block, lines: readonly LootLine[], words: ItemWords): AttackLink[] {
   const crumbling = slug && Object.hasOwn(CRUMBLING, slug) ? CRUMBLING[slug] : [];
   return MONSTER_SECTIONS.flatMap((section) =>
-    (data.sections[section]?.entries ?? []).flatMap((entry): AttackLink[] => {
-      const name = entry.name.en ?? '';
-      if (entry.crumbles) return [{ section, name, crumbles: true }];
-      if (entry.item) return [{ section, name, item: entry.item }];
-      if (!creatureAttack(entry.text.en ?? '')) return [];
-      if (crumbling.includes(name)) return [{ section, name, crumbles: true }];
-      const item = itemOfAttack(name, lines);
-      return [{ section, name, ...(item ? { item } : {}) }];
+    (data.sections[section]?.entries ?? []).flatMap((entry, index): AttackLink[] => {
+      const called = textOf(entry.name, words);
+      const attack = { section, index, name: called?.text ?? '' };
+      if (entry.crumbles) return [{ ...attack, crumbles: true }];
+      if (entry.item) return [{ ...attack, item: entry.item }];
+      if (!creatureAttack(textOf(entry.text, words)?.text ?? '')) return [];
+      if (called?.lang === 'en' && crumbling.includes(called.text)) return [{ ...attack, crumbles: true }];
+      const item = called && (called.lang === 'en' ? itemOfAttack(called.text, lines) : itemOfGermanAttack(called.text, lines, words));
+      return [{ ...attack, ...(item ? { item } : {}) }];
     }),
   );
 }
@@ -179,8 +209,8 @@ export function withAttackLinks(data: MonsterData, attacks: readonly AttackLink[
       key,
       {
         ...section,
-        entries: section.entries.map((entry) => {
-          const link = attacks.find((attack) => attack.section === key && attack.name === (entry.name.en ?? ''));
+        entries: section.entries.map((entry, index) => {
+          const link = attacks.find((attack) => attack.section === key && attack.index === index);
           if (!link || entry.item || entry.crumbles) return entry;
           return { ...entry, ...(link.crumbles ? { crumbles: true as const } : link.item ? { item: link.item } : {}) };
         }),

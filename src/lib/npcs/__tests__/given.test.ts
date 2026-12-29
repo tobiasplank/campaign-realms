@@ -21,6 +21,8 @@ const NAME = { en: 'Goblin Warrior' };
 const goblin = () => parseContentData('monster', monsterTable.find((row) => row.slug === 'goblin-warrior')!.data)!;
 const links = (data: MonsterData) => (data.sections.actions?.entries ?? []).map((entry) => entry.item);
 const bare = (data: MonsterData) => ({ ...data, sections: { ...data.sections, actions: { ...data.sections.actions, entries: (data.sections.actions?.entries ?? []).map(({ item: _item, ...entry }) => entry) } } }) as MonsterData;
+/** As the creature editor stores it on a German page */
+const german = (data: MonsterData): MonsterData => JSON.parse(JSON.stringify(data), (_key, value) => (value && typeof value === 'object' && 'en' in value && 'de' in value ? { de: value.de } : value)) as MonsterData;
 
 beforeEach(() => {
   srd.items = new Map(itemTable.map((row) => [row.slug, row]));
@@ -64,5 +66,22 @@ describe('values an NPC is given', () => {
     expect(sheet).not.toHaveProperty('assigned');
     expect([sheet.statBlock, base]).toEqual([goblin(), null]);
     await expect(copyOf('srd:goblin-warrior', NAME, goblin())).rejects.toThrow('offline');
+  });
+
+  it('links a creature that stands there in German only', async () => {
+    const { sheet, base } = givenValues(await copyOf('campaign:0193a1b2-0000-7000-8000-00000000beef', { de: 'Goblin-Krieger' }, german(goblin())), 'creature', ASSIGNED);
+    expect(links(sheet.statBlock)).toEqual(expect.arrayContaining(['scimitar', 'shortbow']));
+    expect([sheet.assigned, base?.assigned]).toEqual([ASSIGNED, ASSIGNED]);
+  });
+
+  it('leaves one unmarked that can not be read here, so the next edit links it', async () => {
+    srd.items = new Map(itemTable.map((row) => [row.slug, { ...row, name: { en: row.name.en } }]));
+    const { sheet, base } = givenValues(await copyOf('campaign:0193a1b2-0000-7000-8000-00000000beef', { de: 'Goblin-Krieger' }, german(goblin())), 'creature', ASSIGNED);
+    expect(sheet).not.toHaveProperty('assigned');
+    expect(base).toBeNull();
+    srd.items = new Map(itemTable.map((row) => [row.slug, row]));
+    const again = await ownValues(sheet.name, sheet.statBlock, sheet.source, ASSIGNED);
+    expect(links(again.sheet.statBlock)).toContain('scimitar');
+    expect(again.sheet.assigned).toBe(ASSIGNED);
   });
 });
