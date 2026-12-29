@@ -10,6 +10,8 @@
  * are `crumbles` (Frost Axe); no name tells them apart from a bite, so
  * `CRUMBLING` lists them. The test beside this file goes through every
  * attack of every SRD monster and fails for one that is in none of the groups.
+ *
+ * What an entry says itself (`item`, `crumbles`) counts before its name.
  */
 import { gearItems, slugOf } from '../encounters/gear';
 import type { LootLine } from '../encounters/prepared';
@@ -66,7 +68,7 @@ export interface AttackLink {
   section: MonsterSection;
   /** The attack's English name, unique in a stat block */
   name: string;
-  /** The item the attack is made with; absent for the body, spells and what crumbles */
+  /** The item the attack is made with, written like the stat block's `gear` ("scimitar"); absent for the body, spells and what crumbles */
   item?: string;
   /** Made with a weapon that falls apart when the creature is defeated: never loot, never missing */
   crumbles?: true;
@@ -82,7 +84,11 @@ type Block = Pick<MonsterData, 'sections'> & Partial<Pick<MonsterData, 'details'
 
 const SRD_ITEM = 'srd:item:';
 
-/** The gear an attack's name speaks of: "Scimitar", "Ritual Sickle", "Tusk" none */
+/** The reference of an item as inventories name it, from the way stat blocks write it */
+export const gearRef = (value: string) => (value.startsWith('campaign:') ? value : `${SRD_ITEM}${value}`);
+const gearValue = (ref: string) => (ref.startsWith(SRD_ITEM) ? ref.slice(SRD_ITEM.length) : ref);
+
+/** The gear an attack's name speaks of, written like `gear`: "Scimitar", "Ritual Sickle", "Tusk" none */
 export function itemOfAttack(name: string, gear: readonly { ref: string }[]): string | null {
   const words = slugOf(name.replace(/\([^)]*\)/g, ''));
   const fits = gear.filter(({ ref }) => {
@@ -90,14 +96,15 @@ export function itemOfAttack(name: string, gear: readonly { ref: string }[]): st
     return slug !== '' && (words === slug || words === `${slug}s` || words.endsWith(`-${slug}`) || words.startsWith(`${slug}-`));
   });
   // "Light Hammer" before "Hammer"
-  return fits.sort((a, b) => b.ref.length - a.ref.length)[0]?.ref ?? null;
+  const best = fits.sort((a, b) => b.ref.length - a.ref.length)[0];
+  return best ? gearValue(best.ref) : null;
 }
 
 /** The gear lines of a stat block: its references when it has them (campaign creatures), else the printed line */
 function linesOf(slug: string | null, data: Block, itemOf: (ref: string) => ItemData | null): LootLine[] {
   const counted = new Map<string, number>();
   for (const value of data.gear ?? []) {
-    const ref = value.startsWith('campaign:') ? value : `${SRD_ITEM}${value}`;
+    const ref = gearRef(value);
     counted.set(ref, (counted.get(ref) ?? 0) + 1);
   }
   const printed = data.details?.gear?.en;
@@ -123,7 +130,7 @@ function placed(lines: readonly LootLine[], attacks: readonly AttackLink[], item
     taken.add(slot);
   };
   for (const { ref } of lines) if (itemOf(ref)?.armor) put(ref, itemUse({ ref, data: itemOf(ref)! }).slots?.[0]);
-  const weapons = attacks.flatMap(({ item }) => (item && isWeapon(item) ? [item] : []));
+  const weapons = attacks.flatMap(({ item }) => (item && isWeapon(gearRef(item)) && lines.some(({ ref }) => ref === gearRef(item)) ? [gearRef(item)] : []));
   const fitting = weapons.filter((ref) => !taken.has('offHand') || !twoHanded(ref));
   // Several of a kind are there to be thrown (Javelins): the blade beside them is what the hand holds
   const held = fitting.find((ref) => lines.some((line) => line.ref === ref && line.quantity === 1)) ?? fitting[0];
@@ -148,6 +155,8 @@ export function creatureGear(slug: string | null, data: Block, itemOf: (ref: str
   const attacks = MONSTER_SECTIONS.flatMap((section) =>
     (data.sections[section]?.entries ?? []).flatMap((entry): AttackLink[] => {
       const name = entry.name.en ?? '';
+      if (entry.crumbles) return [{ section, name, crumbles: true }];
+      if (entry.item) return [{ section, name, item: entry.item }];
       if (!creatureAttack(entry.text.en ?? '')) return [];
       if (crumbling.includes(name)) return [{ section, name, crumbles: true }];
       const item = itemOfAttack(name, lines);
@@ -155,4 +164,22 @@ export function creatureGear(slug: string | null, data: Block, itemOf: (ref: str
     }),
   );
   return { items: placed(lines, attacks, itemOf), attacks };
+}
+
+/** The stat block with the links of its attacks written into its entries, as the sheet of an NPC stores them; what they say already stays */
+export function withAttackLinks(data: MonsterData, attacks: readonly AttackLink[]): MonsterData {
+  const sections = Object.fromEntries(
+    Object.entries(data.sections).map(([key, section]) => [
+      key,
+      {
+        ...section,
+        entries: section.entries.map((entry) => {
+          const link = attacks.find((attack) => attack.section === key && attack.name === (entry.name.en ?? ''));
+          if (!link || entry.item || entry.crumbles) return entry;
+          return { ...entry, ...(link.crumbles ? { crumbles: true as const } : link.item ? { item: link.item } : {}) };
+        }),
+      },
+    ]),
+  );
+  return { ...data, sections };
 }

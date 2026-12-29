@@ -4,7 +4,8 @@ import monsterTable from '../../../data/srd/5.2.1/monsters.json';
 import { itemUse } from '../../items/use';
 import { creatureAttack } from '../../play/companions';
 import { parseContentData, type ItemData, type MonsterData } from '../../srd/schema';
-import { creatureGear, CRUMBLING, itemOfAttack, UNLISTED } from '../creatureGear';
+import { npcStatBlockSheet, parseNpcStatBlockSheet } from '../statBlock';
+import { creatureGear, CRUMBLING, gearRef, itemOfAttack, UNLISTED, withAttackLinks } from '../creatureGear';
 
 const items = new Map<string, ItemData>(itemTable.map((row) => [`srd:item:${row.slug}`, parseContentData('item', row.data)!]));
 const itemOf = (ref: string) => items.get(ref) ?? null;
@@ -58,8 +59,8 @@ describe('gear of every SRD monster', () => {
       }
       for (const { name, item } of attacks) {
         if (!item) continue;
-        expect(refs, `${slug}: ${name}`).toContain(item);
-        const data = itemOf(item)!;
+        expect(refs, `${slug}: ${name}`).toContain(gearRef(item));
+        const data = itemOf(gearRef(item))!;
         expect(Boolean(data.weapon) || data.armor?.training === 'shield', `${slug}: ${name}`).toBe(true);
       }
       expect(new Set(attacks.map(({ name }) => name)).size, slug).toBe(attacks.length);
@@ -67,7 +68,7 @@ describe('gear of every SRD monster', () => {
   });
 
   it('has an attack for every weapon of the Gear line', () => {
-    const idle = all.flatMap(({ slug, items: carried, attacks }) => carried.filter((line) => itemOf(line.ref)!.weapon && !attacks.some(({ item }) => item === line.ref)).map((line) => `${slug}: ${line.ref}`));
+    const idle = all.flatMap(({ slug, items: carried, attacks }) => carried.filter((line) => itemOf(line.ref)!.weapon && !attacks.some(({ item }) => item && gearRef(item) === line.ref)).map((line) => `${slug}: ${line.ref}`));
     expect(idle).toEqual([]);
   });
 
@@ -101,8 +102,8 @@ describe('single creatures', () => {
         { ref: ref('shortbow'), quantity: 1, slot: null },
       ],
       attacks: [
-        { section: 'actions', name: 'Scimitar', item: ref('scimitar') },
-        { section: 'actions', name: 'Shortbow', item: ref('shortbow') },
+        { section: 'actions', name: 'Scimitar', item: 'scimitar' },
+        { section: 'actions', name: 'Shortbow', item: 'shortbow' },
       ],
     });
   });
@@ -116,12 +117,12 @@ describe('single creatures', () => {
       ]),
     );
     expect(gearOf('goblin-minion').items).toEqual([{ ref: ref('dagger'), quantity: 3, slot: 'mainHand' }]);
-    expect(gearOf('cultist').attacks).toContainEqual({ section: 'actions', name: 'Ritual Sickle', item: ref('sickle') });
+    expect(gearOf('cultist').attacks).toContainEqual({ section: 'actions', name: 'Ritual Sickle', item: 'sickle' });
     expect(gearOf('srd51-lizardfolk').attacks).toEqual(
       expect.arrayContaining([
         { section: 'actions', name: 'Bite' },
-        { section: 'actions', name: 'Heavy Club', item: ref('club') },
-        { section: 'actions', name: 'Spiked Shield', item: ref('shield') },
+        { section: 'actions', name: 'Heavy Club', item: 'club' },
+        { section: 'actions', name: 'Spiked Shield', item: 'shield' },
       ]),
     );
   });
@@ -145,8 +146,41 @@ describe('single creatures', () => {
       { ref: 'campaign:a@1', quantity: 1, slot: null },
     ]);
     expect(own.attacks).toEqual([
-      { section: 'actions', name: 'Scimitar', item: ref('scimitar') },
+      { section: 'actions', name: 'Scimitar', item: 'scimitar' },
       { section: 'actions', name: 'Shortbow' },
     ]);
+  });
+
+  it('follows what an entry says itself before its name', () => {
+    const block = monsters.get('goblin-warrior')!;
+    const [scimitar, shortbow] = block.sections.actions!.entries;
+    const own = creatureGear('goblin-warrior', { ...block, sections: { actions: { entries: [{ ...scimitar, item: 'campaign:a@1' }, { ...shortbow, crumbles: true }] } } }, itemOf);
+    expect(own.attacks).toEqual([
+      { section: 'actions', name: 'Scimitar', item: 'campaign:a@1' },
+      { section: 'actions', name: 'Shortbow', crumbles: true },
+    ]);
+    // Linked with an item it doesn't carry: nothing is put into its hand for it
+    expect(own.items.find((line) => line.slot === 'mainHand')).toBeUndefined();
+  });
+});
+
+describe('links written into the stat block', () => {
+  it('are read back by the strict parser for every SRD monster', () => {
+    for (const { slug, attacks } of all) {
+      const linked = withAttackLinks(monsters.get(slug)!, attacks);
+      const read = parseNpcStatBlockSheet(JSON.parse(JSON.stringify(npcStatBlockSheet({ en: slug }, linked, 'srd', { ref: `srd:${slug}` }))));
+      expect(read?.statBlock, slug).toEqual(linked);
+      // Reading them needs no table: without the slug the answer stays the same
+      expect(creatureGear(null, linked, itemOf).attacks, slug).toEqual(attacks);
+    }
+  });
+
+  it('never write both, and leave what is there', () => {
+    const giant = withAttackLinks(monsters.get('frost-giant')!, gearOf('frost-giant').attacks).sections.actions!.entries;
+    expect(giant.filter((entry) => entry.crumbles)).toHaveLength(2);
+    expect(giant.some((entry) => entry.item && entry.crumbles)).toBe(false);
+    const block = monsters.get('goblin-warrior')!;
+    const own = { ...block, sections: { ...block.sections, actions: { entries: block.sections.actions!.entries.map((entry) => ({ ...entry, crumbles: true as const })) } } };
+    expect(withAttackLinks(own, gearOf('goblin-warrior').attacks)).toEqual(own);
   });
 });
