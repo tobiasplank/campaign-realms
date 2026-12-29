@@ -406,7 +406,7 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
                                 <td className="whitespace-pre-line px-3 py-2 text-fg">{valueText(field.after, field.path) || dictionary.contentHistory.emptyValue}</td>
                                 <td className="whitespace-pre-line px-3 py-2 text-fg-secondary">{valueText(field.target, field.path) || dictionary.contentHistory.emptyValue}</td>
                                 <td className="space-y-1.5 px-3 py-2">
-                                  <Tag variant={STATE_TAG[field.state]}>{t.states[field.state]}</Tag>
+                                  <Tag variant={STATE_TAG[field.state]}>{field.state === 'blocked' && field.after === undefined ? t.staysClosed : t.states[field.state]}</Tag>
                                   {field.state === 'conflict' && !manual.has(key) && (
                                     <Checkbox
                                       label={t.takeConflict}

@@ -196,7 +196,9 @@ export default function ShopCart(props: ShopCartProps) {
     if (!priced || !payment || priced.problems.length > 0) return;
     setBusy(true);
     try {
-      await requestShopTrade(props.campaignId, context.keys, props.identity, shop.id, characterId, order, priced, payment);
+      // What is bought today comes in today's version, however old the shop's line is
+      const bought = priced.bought.map((line) => ({ ...line, ref: context.currentRef(line.ref) }));
+      await requestShopTrade(props.campaignId, context.keys, props.identity, shop.id, characterId, order, { ...priced, bought }, payment);
       showToast(t.sent);
       setBuy({});
       setSell({});
