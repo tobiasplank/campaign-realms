@@ -14,7 +14,7 @@ import Dialog from '../base/Dialog';
 import SelectField from '../base/SelectField';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
-import '../../i18n/parts/characters';
+import '../../i18n/parts/handover';
 import type { Identity } from '../../lib/crypto/identity';
 import { handoverError } from './changeReserve';
 import { keyTrust } from '../../lib/crypto/keyTrust';
@@ -39,7 +39,7 @@ interface HandoverDialogProps {
 }
 
 export default function HandoverDialog({ characterId, onClose, identity, campaignId, onDone, dictionary }: HandoverDialogProps) {
-  const t = dictionary.characters.handover;
+  const t = dictionary.handover;
   const [members, setMembers] = useState<MemberKeys[] | null>(null);
   const [record, setRecord] = useState<CharacterRecord | null>(null);
   const [choice, setChoice] = useState('');
