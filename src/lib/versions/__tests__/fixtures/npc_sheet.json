@@ -128,10 +128,7 @@
         ]
       },
       "source": "srd",
-      "base": {
-        "ref": "srd:crypt-warden",
-        "print": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-      }
+      "assigned": "00000000-0000-7000-8000-0000000000d1"
     }
   },
   {
@@ -214,9 +211,7 @@
         }
       },
       "source": "commoner",
-      "base": {
-        "ref": "commoner"
-      }
+      "assigned": "00000000-0000-7000-8000-0000000000d2"
     }
   }
 ]
