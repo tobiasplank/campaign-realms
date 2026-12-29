@@ -16,6 +16,10 @@ import { knownDevice } from './devices';
 const MINUTE_MS = 60 * 1000;
 /** Above this many counted places the oldest go, so made-up names can't fill the memory */
 const PLACES_MAX = 50_000;
+/** Wrong tries are forgotten this often, also when nobody tries again */
+const SWEEP_MS = MINUTE_MS;
+/** No try is kept longer than an hour (privacy policy), the wait for the next sweep included */
+const KEPT_MS = 60 * MINUTE_MS - SWEEP_MS;
 
 interface Rule {
   tries: number;
@@ -61,6 +65,8 @@ export class GuessLimit {
   /** Times of the wrong tries by place, the place used last at the end */
   private readonly places = new Map<string, number[]>();
 
+  private sweeping: ReturnType<typeof setTimeout> | null = null;
+
   constructor(private readonly placesMax = PLACES_MAX) {}
 
   /** How many places it remembers */
@@ -86,6 +92,7 @@ export class GuessLimit {
       this.places.set(place, [...recent, now]);
     }
     this.makeRoom();
+    this.sweepLater();
 
     const giveBack = () => {
       for (const { place } of counted) {
@@ -108,6 +115,25 @@ export class GuessLimit {
 
   private placeOf(...parts: string[]): string {
     return createHmac('sha256', this.secret).update(JSON.stringify(parts)).digest('base64url');
+  }
+
+  /** Runs only while something is kept, and never keeps the process alive */
+  private sweepLater(): void {
+    if (this.sweeping || this.places.size === 0) return;
+    this.sweeping = setTimeout(() => {
+      this.sweeping = null;
+      this.sweep(Date.now());
+      this.sweepLater();
+    }, SWEEP_MS);
+    this.sweeping.unref();
+  }
+
+  private sweep(now: number): void {
+    for (const [place, times] of this.places) {
+      const kept = times.filter((time) => now - time < KEPT_MS);
+      if (kept.length === 0) this.places.delete(place);
+      else if (kept.length < times.length) this.places.set(place, kept);
+    }
   }
 
   /** The map keeps the order of use, so the first ones are the oldest */

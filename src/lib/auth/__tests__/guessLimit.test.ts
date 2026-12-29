@@ -74,6 +74,22 @@ describe('GuessLimit', () => {
     expect(wrong(5, 'password', 'mira', () => at('198.51.100.2'))).toBe(1);
   });
 
+  it('forgets every try within an hour, also when nobody tries again', () => {
+    vi.useFakeTimers();
+    try {
+      wrong(3, 'password', 'mira', () => at('192.0.2.1'), Date.now());
+      vi.advanceTimersByTime(30 * MINUTE);
+      wrong(1, 'code', 'ben', () => at('192.0.2.2'), Date.now());
+      expect(limit.size).toBe(5);
+      vi.advanceTimersByTime(30 * MINUTE);
+      expect(limit.size).toBe(2);
+      vi.advanceTimersByTime(30 * MINUTE);
+      expect([limit.size, vi.getTimerCount()]).toEqual([0, 0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stays small when somebody makes names up', () => {
     limit = new GuessLimit(100);
     for (let index = 0; index < 1000; index += 1) limit.take('password', `name ${index}`, at(null), 0);
