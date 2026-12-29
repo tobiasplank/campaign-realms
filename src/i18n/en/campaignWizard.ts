@@ -228,7 +228,7 @@ export const texts = {
         "standard-array": "15, 14, 13, 12, 10, 8",
         "point-buy": "27 points, scores from 8 to 15",
         rolled: "4d6, drop the lowest, visible to everyone in the campaign. Local rolls in the wizard never count.",
-        manual: "Players type in any scores, for example from a character they bring along. You check them in your review.",
+        manual: "Players type in any scores, for example from a character they bring along. The rules check then shows you a hint.",
       },
       levelLabel: "Allow a higher starting level",
       levelHint: "Off: new characters start at level 1. On: players may start up to the level you choose.",

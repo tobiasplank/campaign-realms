@@ -86,6 +86,18 @@ describe('a sheet that breaks a rule', () => {
   });
 });
 
+describe('scores typed in by hand', () => {
+  const typed = (str: number) => changed({ abilities: { method: 'manual', base: { str, dex: 14, con: 13, int: 8, wis: 10, cha: 12 } } });
+
+  it('are a hint where the campaign allows them, and wait where it forbids the method', async () => {
+    expect(await settled(typed(18))).toBe(true);
+    expect(await settled(typed(18), target, POINTS)).toBe(false);
+    const of = await approved(typed(18));
+    expect(await settled({ ...typed(18), alignment: 'neutral' }, of, POINTS)).toBe(true);
+    expect(await settled(typed(17), of, POINTS)).toBe(false);
+  });
+});
+
 describe('what only a DM role gives', () => {
   it('waits: training beyond the rules', async () => {
     const training = { weapons: [ref('item', 'longbow')] };

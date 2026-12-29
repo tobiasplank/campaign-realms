@@ -230,7 +230,7 @@ export const texts: typeof english = {
         "standard-array": "15, 14, 13, 12, 10, 8",
         "point-buy": "27 Punkte, Werte von 8 bis 15",
         rolled: "4W6, der niedrigste Würfel entfällt, für alle in der Kampagne sichtbar. Lokale Würfe im Wizard zählen nie.",
-        manual: "Spielende tragen beliebige Werte ein, etwa von einem mitgebrachten Charakter. Du prüfst sie bei deiner Prüfung.",
+        manual: "Spielende tragen beliebige Werte ein, etwa von einem mitgebrachten Charakter. Bei der Regelprüfung steht dann ein Hinweis für dich.",
       },
       levelLabel: "Höhere Startstufe erlauben",
       levelHint: "Aus: Neue Charaktere beginnen auf Stufe 1. An: Spieler dürfen bis zur gewählten Stufe beginnen.",

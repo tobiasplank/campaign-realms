@@ -97,6 +97,7 @@ export function approvalReasons(build: CharacterBuild, content: RulesContent, ru
   const reasons = new Set<string>();
   const add = (issue: Issue, decision: unknown) => reasons.add(JSON.stringify([issue.code, issue.path ?? '', issue.params ?? {}, decision]));
   for (const issue of validateCharacterBuild(build, content, { ...toRulesOptions(rules), maxLevel })) {
+    // Hints wait for nobody, scores typed in by hand included: a campaign that doesn't want them forbids the method
     if (issue.severity === 'warning') continue;
     if (issue.code === 'content.homebrew-not-allowed') {
       const refs = [build.class, build.background, build.species, ...(build.multiclass ?? []).map((entry) => entry.class), ...Object.values(build.choices).flat(), ...build.purchases.map((entry) => entry.item), ...Object.values(build.training ?? {}).flat()];
