@@ -9,7 +9,7 @@ import type { CampaignLibrary } from '../campaignContent/library';
 import { loadStatBlock } from '../companions/creatures';
 import type { LocalizedText } from '../srd/content';
 import { MONSTER_SECTIONS, type CommonerGmData, type MonsterData } from '../srd/schema';
-import { copyOf, type GivenValues, type StatBlockCopy } from './given';
+import { copyOf, valuesPrint, type GivenValues, type StatBlockCopy } from './given';
 import type { NpcBase } from './secret';
 import { npcStatBlockSheet, type NpcStatBlockSheet } from './statBlock';
 import { validMonster } from './statBlockSources';
@@ -29,7 +29,7 @@ const CAMPAIGN = 'campaign:';
 
 /** Null when the creature is gone or nobody can read it: the NPC's values stay, there is only nothing to go back to */
 export async function loadTemplate(ref: string, library: Pick<CampaignLibrary, 'entries'>): Promise<NpcTemplate | null> {
-  const found = ref.startsWith(SRD) ? await srdTemplate(ref.slice(SRD.length)) : ref.startsWith(CAMPAIGN) ? campaignTemplate(ref.slice(CAMPAIGN.length), library) : null;
+  const found = ref.startsWith(SRD) ? await srdTemplate(ref.slice(SRD.length)) : campaignTemplate(ref, library);
   if (!found) return null;
   const copy = await copyOf(ref, found.name, found.data);
   return { ref, kind: found.kind, name: found.name, copy, print: copy.origin!.print! };
@@ -42,12 +42,15 @@ async function srdTemplate(slug: string): Promise<Found | null> {
   return block && { kind: 'srd', name: block.name, data: block.data };
 }
 
-function campaignTemplate(id: string, { entries }: Pick<CampaignLibrary, 'entries'>): Found | null {
+/** Only SRD creatures and commoners noted without their id have none */
+export function campaignTemplate(ref: string, { entries }: Pick<CampaignLibrary, 'entries'>): (Found & { id: string }) | null {
+  if (!ref.startsWith(CAMPAIGN)) return null;
+  const id = ref.slice(CAMPAIGN.length);
   const entry = entries.find((other) => other.id === id);
-  if (entry?.kind === 'creature' && validMonster(entry.payload.data)) return { kind: 'creature', name: entry.payload.name, data: entry.payload.data };
+  if (entry?.kind === 'creature' && validMonster(entry.payload.data)) return { id, kind: 'creature', name: entry.payload.name, data: entry.payload.data };
   if (entry?.kind !== 'commoner' || entry.payload.data.part !== 'gm') return null;
   const { statBlock, profile } = entry.payload.data as unknown as CommonerGmData;
-  return statBlock && validMonster(statBlock) ? { kind: 'commoner', name: entries.find((other) => other.id === profile)?.payload.name ?? entry.payload.name, data: statBlock } : null;
+  return statBlock && validMonster(statBlock) ? { id, kind: 'commoner', name: entries.find((other) => other.id === profile)?.payload.name ?? entry.payload.name, data: statBlock } : null;
 }
 
 /** The note counts only beside the values it was written for */
@@ -56,8 +59,13 @@ export const baseOf = (sheet: Pick<NpcStatBlockSheet, 'assigned'>, base: NpcBase
 /** Whether the creature changed since the NPC got its values, or since a DM left them as they are */
 export const templateChanged = (base: NpcBase, template: Pick<NpcTemplate, 'print'>): boolean => base.print !== undefined && base.print !== template.print;
 
-/** "So lassen": nobody is asked about this state of the creature again */
-export const leftAlone = (base: NpcBase, template: Pick<NpcTemplate, 'print'>): NpcBase => ({ ...base, print: template.print });
+/** The creature of the campaign when it changed since. SRD creatures change only with a release, so the page doesn't load them to ask */
+export async function changedTemplate(base: NpcBase, library: Pick<CampaignLibrary, 'entries'>): Promise<Pick<NpcTemplate, 'name' | 'print'> | null> {
+  const found = campaignTemplate(base.ref, library);
+  if (!found) return null;
+  const print = await valuesPrint(found.data);
+  return templateChanged(base, { print }) ? { name: found.name, print } : null;
+}
 
 /** Whether the NPC's values are the creature's */
 export const likeTemplate = (sheet: Pick<NpcStatBlockSheet, 'name' | 'statBlock'>, { copy }: Pick<NpcTemplate, 'copy'>): boolean =>

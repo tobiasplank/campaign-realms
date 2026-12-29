@@ -10,11 +10,11 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/vocabulary';
-import { localize, type LocalizedText } from '../../lib/srd/content';
-import { ABILITIES, MONSTER_DETAILS, MONSTER_SECTIONS, type MonsterData } from '../../lib/srd/schema';
-import { formatMessage } from '../../lib/ui/format';
+import type { LocalizedText } from '../../lib/srd/content';
+import { ABILITIES, MONSTER_SECTIONS, type MonsterData } from '../../lib/srd/schema';
 import RulesText from '../base/RulesText';
 import Tag from '../base/Tag';
+import { blockText, signed, statBlockLines } from './statBlockLines';
 
 interface StatBlockProps {
   name: LocalizedText;
@@ -26,33 +26,10 @@ interface StatBlockProps {
   srd?: { modified?: boolean };
 }
 
-const FRACTIONS: Record<number, string> = { 0.125: '1/8', 0.25: '1/4', 0.5: '1/2' };
-
-/** "1/4" for 0.25, "17" for 17 */
-export const formatChallengeRating = (value: number): string => FRACTIONS[value] ?? String(value);
-
-const signed = (value: number) => (value >= 0 ? `+${value}` : `−${Math.abs(value)}`);
-
 export default function StatBlock({ name, data, locale, dictionary, className, srd }: StatBlockProps) {
   const t = dictionary.statBlock;
-  const text = (value: LocalizedText) => localize(value, locale, ['en']);
-  const number = new Intl.NumberFormat(locale);
-  const challenge = formatMessage(data.xpLair !== undefined ? t.challengeValueLair : t.challengeValue, {
-    cr: formatChallengeRating(data.challengeRating),
-    xp: number.format(data.xp),
-    lair: data.xpLair !== undefined ? number.format(data.xpLair) : '',
-    pb: signed(data.proficiencyBonus),
-  });
-  const vitals: [string, string][] = [
-    [t.armorClass, String(data.armorClass)],
-    [t.initiative, `${signed(data.initiative)} (${10 + data.initiative})`],
-    [t.hitPoints, `${data.hitPoints.average} (${data.hitPoints.formula.replace('d', t.die).replace(/([+-])/, ' $1 ')})`],
-    [t.speed, text(data.speedText)],
-  ];
-  const details = MONSTER_DETAILS.flatMap((key) => {
-    const value = data.details[key];
-    return value ? [[t.details[key], text(value)] as const] : [];
-  });
+  const text = (value: LocalizedText) => blockText(value, locale);
+  const { vitals, details, challenge } = statBlockLines(data, locale, dictionary);
 
   return (
     <article className={`@container rounded-xl border border-line bg-surface p-4 sm:p-5 space-y-4 ${className ?? ''}`}>

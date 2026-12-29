@@ -4,14 +4,15 @@
  * tabs, with the printed values (`blockSheet.ts`) and the entries of the stat
  * block as actions. The play state stays the stat block's own.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
 import CharacterSheetTabs from '../../character/sheet/CharacterSheetTabs';
 import CoreStats from '../../character/sheet/CoreStats';
 import SrdNotice from '../../content/SrdNotice';
-import StatBlock, { formatChallengeRating } from '../../content/StatBlock';
+import StatBlock from '../../content/StatBlock';
+import { formatChallengeRating } from '../../content/statBlockLines';
 import ConditionsBar from '../../play/ConditionsBar';
 import PlayPanel, { RollModeSwitch } from '../../play/PlayPanel';
 import { showSheetConflict } from '../../play/ownPlayState';
@@ -48,6 +49,7 @@ export default function NpcBlockSheet({
   store,
   rebase,
   editHref,
+  notice,
   name,
   userId,
   lang,
@@ -71,6 +73,8 @@ export default function NpcBlockSheet({
   rebase: PlayStateRebase<NpcStatBlockPlay>;
   /** The editor of the stat block; null for whoever may not change it */
   editHref: string | null;
+  /** What DM roles are told about the stat block, below its line */
+  notice: ReactNode;
 }) {
   const t = dictionary.npcs;
   const p = dictionary.characters.play;
@@ -195,6 +199,7 @@ export default function NpcBlockSheet({
         toolbar={
           <div className="space-y-4">
             {bar}
+            {notice}
             <RollModeSwitch roller={roller} dictionary={dictionary} />
           </div>
         }

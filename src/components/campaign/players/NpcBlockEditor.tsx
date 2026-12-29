@@ -19,7 +19,8 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import PortraitImage from '../../character/PortraitImage';
 import IdentityGate from '../../identity/IdentityGate';
-import StatBlock, { formatChallengeRating } from '../../content/StatBlock';
+import StatBlock from '../../content/StatBlock';
+import { formatChallengeRating } from '../../content/statBlockLines';
 import { searchable } from '../../content/workspace';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from '../../content/wizard/CreatureFields';
 import { statBlockChoices } from '../../content/wizard/statBlockRefs';
@@ -46,11 +47,16 @@ import { localize, type LocalizedText } from '../../../lib/srd/content';
 import type { SrdName } from '../../../lib/srd/load';
 import type { MonsterData } from '../../../lib/srd/schema';
 import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcStatBlock } from '../../../lib/npcs/client';
-import { givenValues, ownValues, type BaseOrigin, type StatBlockCopy } from '../../../lib/npcs/given';
+import { givenValues, ownValues, valuesPrint, type BaseOrigin, type StatBlockCopy } from '../../../lib/npcs/given';
 import { giveNpcValues } from '../../../lib/npcs/giveStore';
 import { campaignCandidates, srdCandidates, type Candidate } from '../../../lib/npcs/statBlockSources';
 import { npcStatBlockSheet, parseNpcStatBlockSheet, type NpcStatBlockSheet, type StatBlockSource } from '../../../lib/npcs/statBlock';
+import type { NpcBase } from '../../../lib/npcs/secret';
+import { loadNpcBase, saveTemplatePrint } from '../../../lib/npcs/secretStore';
+import { baseOf, campaignTemplate, templateChanged } from '../../../lib/npcs/template';
+import { npcsLike, saveTemplate, TemplateMoved } from '../../../lib/npcs/templateStore';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
+import NpcTemplateSave, { type TemplateChoice } from './NpcTemplateSave';
 
 interface NpcBlockEditorProps extends NpcEditorProps {
   /** Other values are wanted: the first step offers stat blocks to copy, also when there is one */
@@ -67,6 +73,8 @@ interface Loaded {
   library: CampaignLibrary;
   card: CharacterCardSection | null;
   sheet: { value: NpcStatBlockSheet; handle: SectionHandle } | null;
+  /** The creature its values were copied from; null when nobody knows it */
+  base: NpcBase | null;
   /** The sheet holds class levels, which the stat block replaces */
   replacesBuild: boolean;
   /** Only for new values */
@@ -125,11 +133,20 @@ function Loader(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
         const [index, own] = await Promise.all([loadMonsterIndex(), campaignCandidates(record, list, library, keys, identity, lang)]);
         return [...own, ...srdCandidates(index, library, lang)];
       };
+      // Without it the values are changed for the NPC alone
+      const base =
+        sheet.ok && !anew
+          ? await loadNpcBase(campaignId, record.id, keys, identity).catch((err: unknown) => {
+              console.error('[npc stat block] Reading the creature failed:', err instanceof Error ? err.name : 'unknown');
+              return null;
+            })
+          : null;
       return {
         record,
         list,
         keys,
         library,
+        base: sheet.ok ? baseOf(sheet.value, base) : null,
         card: card.ok ? card.value : null,
         sheet: sheet.ok ? { value: sheet.value, handle: sheet.handle } : null,
         replacesBuild: Boolean(build?.ok),
@@ -179,6 +196,8 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
   }, []);
   const [data, setData] = useState<Draft>(initial);
   const [submitting, setSubmitting] = useState(false);
+  /** The question where the change applies, with the state of the creature it shows */
+  const [scope, setScope] = useState<(TemplateChoice & { print: string }) | null>(null);
   const [notice, setNotice] = useState<WizardNotice | null>(null);
   const update = (patch: Partial<Draft>) => {
     setNotice(null);
@@ -275,12 +294,36 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
     ),
   });
 
-  const submit = async () => {
+  /** Null when nobody has to choose: the values stay, or come from no creature of the campaign */
+  const askScope = async (values: MonsterData): Promise<(TemplateChoice & { print: string }) | null> => {
+    const { base, sheet, list, keys } = loaded;
+    if (!editing || !base || values === sheet?.value.statBlock) return null;
+    const found = campaignTemplate(base.ref, await loadCampaignLibrary(props.campaignId, keys, identity));
+    if (!found) return null;
+    const print = await valuesPrint(found.data);
+    const others = await npcsLike(props.campaignId, base.ref, record.id, list, keys, identity).catch((err: unknown) => {
+      console.error('[npc stat block] Looking for other NPCs failed:', err instanceof Error ? err.name : 'unknown');
+      return [];
+    });
+    return { template: localize(found.name, lang), changed: templateChanged(base, { print }), others, print };
+  };
+
+  /** `both`: the answer of the question */
+  const submit = async (both?: boolean) => {
     const block = result(data);
     if (!block) return;
     setSubmitting(true);
     setNotice(null);
     try {
+      const asked = both === undefined ? await askScope(block.data) : null;
+      if (asked) {
+        setScope(asked);
+        setSubmitting(false);
+        return;
+      }
+      // The creature first: when the NPC can't be saved then, its page tells about the creature
+      const { base } = loaded;
+      const print = both && base && scope ? await saveTemplate(props.campaignId, base.ref, block.data, scope.print, loaded.keys, identity) : null;
       if (data.assigned) await saveNpcStatBlock(record, npcStatBlockSheet(block.name, block.data, data.source, data.assigned), loaded.sheet, rebased(data), loaded.list, loaded.keys, identity);
       else {
         const assigned = crypto.randomUUID();
@@ -288,11 +331,17 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
         const given = data.basedOn !== null ? givenValues({ ...block, origin: data.origin, unread: data.unread }, data.source, assigned) : await ownValues(block.name, block.data, data.source, assigned);
         await giveNpcValues(record, given, loaded.sheet, rebased(data), loaded.list, loaded.keys, identity);
       }
+      if (base && print) {
+        await saveTemplatePrint(props.campaignId, record.id, base, print, loaded.keys, identity).catch((err: unknown) =>
+          console.error('[npc stat block] Noting the creature failed:', err instanceof Error ? err.name : 'unknown'),
+        );
+      }
       queueToast(s.saved);
       window.location.assign(npcHref);
     } catch (err) {
       console.error('[npc stat block] Saving failed:', err);
-      setNotice({ tone: 'danger', message: n.failedAction });
+      setScope(null);
+      setNotice({ tone: 'danger', message: err instanceof TemplateMoved ? s.scopeStale : n.failedAction });
       setSubmitting(false);
     }
   };
@@ -320,24 +369,27 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
   );
 
   return (
-    <Wizard
-      title={formatMessage(loaded.sheet ? s.editTitle : s.createTitle, { name: npcName })}
-      subtitle={editing ? s.editSubtitle : s.subtitle}
-      icon="scroll-text"
-      steps={steps}
-      data={data}
-      onUpdate={update}
-      labels={dictionary.wizard}
-      submitLabel={editing ? dictionary.wizard.save : s.submit}
-      saveAnytime={editing}
-      submittingLabel={dictionary.characterWizard.submitting}
-      isSubmitting={submitting}
-      onSubmit={() => void submit()}
-      cancelHref={npcHref}
-      isDirty={dirty && !submitting}
-      notice={notice}
-      aside={aside}
-    />
+    <>
+      <Wizard
+        title={formatMessage(loaded.sheet ? s.editTitle : s.createTitle, { name: npcName })}
+        subtitle={editing ? s.editSubtitle : s.subtitle}
+        icon="scroll-text"
+        steps={steps}
+        data={data}
+        onUpdate={update}
+        labels={dictionary.wizard}
+        submitLabel={editing ? dictionary.wizard.save : s.submit}
+        saveAnytime={editing}
+        submittingLabel={dictionary.characterWizard.submitting}
+        isSubmitting={submitting}
+        onSubmit={() => void submit()}
+        cancelHref={npcHref}
+        isDirty={dirty && !submitting}
+        notice={notice}
+        aside={aside}
+      />
+      {scope && <NpcTemplateSave name={npcName} choice={scope} busy={submitting} onSave={(both) => void submit(both)} onClose={() => setScope(null)} lang={lang} dictionary={dictionary} />}
+    </>
   );
 }
 

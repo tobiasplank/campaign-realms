@@ -94,7 +94,7 @@ const key = new Uint8Array(32).fill(3);
 const keys = { keys: { dm: { key, version: 1 } } } as unknown as CampaignKeys;
 const dm = { userId: 'dm' } as unknown as Identity;
 const settle = () => settleNpcStories('c', keys, dm);
-const note = () => loadNpcSecret('c', NPC, keys, dm);
+const note = async () => (await loadNpcSecret('c', NPC, keys, dm)).text;
 const row = (over: Partial<Row> & { text?: string } = {}): Row => ({ id: 'row', revision: 1, createdAt: '0', payload: { v: 1, npcId: NPC, text: over.text ?? 'Is a spy.' }, ...over });
 
 beforeEach(() => {

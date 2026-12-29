@@ -32,6 +32,8 @@ export interface NpcActions {
   /** It has values, but they can't be read here */
   unread: boolean;
   onValues: () => void;
+  /** Null while nobody knows a creature its values come from */
+  onCompare: (() => void) | null;
   onReveal: () => Promise<void>;
   onAssign: () => void;
   onDelete: () => Promise<void>;
@@ -106,7 +108,7 @@ export default function NpcHead({
             <ConfirmButton variant="secondary" tone="danger-hover" size="sm" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={actions.onDelete}>
               {t.delete}
             </ConfirmButton>
-            {(actions.editHref || actions.unread) && <ActionMenu label={formatMessage(p.more, { name })} items={[{ id: 'values', label: p.otherValues, icon: 'swap', onSelect: actions.onValues }]} />}
+            {(actions.editHref || actions.unread) && <ActionMenu label={formatMessage(p.more, { name })} items={[...(actions.onCompare ? [{ id: 'compare', label: p.templateMenu, icon: 'scroll-text' as const, onSelect: actions.onCompare }] : []), { id: 'values', label: p.otherValues, icon: 'swap', onSelect: actions.onValues }]} />}
           </>
         )
       }

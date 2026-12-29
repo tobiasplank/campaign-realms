@@ -28,16 +28,18 @@ import { textBoardPath } from '../../../lib/campaign/invites';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { campaignPlayersPath, npcPath } from '../../../lib/campaign/paths';
 import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
+import type { CampaignLibrary } from '../../../lib/campaignContent/library';
 import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import type { SectionHandle } from '../../../lib/characters/client';
 import { assignNpc, NpcNotesKept, fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat, setNpcRevealed } from '../../../lib/npcs/client';
-import { withSheetText } from '../../../lib/npcs/secret';
+import { withSheetText, type NpcBase } from '../../../lib/npcs/secret';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import type { CharacterPlayState } from '../../../lib/play/state';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../../../lib/rules/srd521/parse';
+import type { LocalizedText } from '../../../lib/srd/content';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast, showToast } from '../../../lib/ui/toast';
 import NpcHead, { type NpcActions } from './NpcHead';
@@ -54,6 +56,8 @@ const NpcBuildSheet = later(() => import('./NpcBuildSheet'), { placeholder: NpcP
 const NpcPlainSheet = later(() => import('./NpcPlainSheet'), { placeholder: NpcPlaceholder });
 const NpcAssignDialog = later(() => import('./NpcAssignDialog'));
 const NpcValuesDialog = later(() => import('./NpcValuesDialog'));
+const NpcTemplateDialog = later(() => import('./NpcTemplateDialog'));
+const NpcTemplateNotice = later(() => import('./NpcTemplateNotice'));
 
 export interface NpcPageProps {
   lang: Locale;
@@ -84,11 +88,25 @@ interface Loaded {
   state: Opened<CharacterPlayState> | null;
   stateDamaged: boolean;
   /** The sheet and play state when the NPC has a stat block */
-  statBlock: { sheet: NpcStatBlockSheet; state: Opened<NpcStatBlockPlay> | null; stateDamaged: boolean } | null;
+  statBlock: { sheet: NpcStatBlockSheet; handle: SectionHandle; state: Opened<NpcStatBlockPlay> | null; stateDamaged: boolean } | null;
+  /** The creature its stat block comes from, for DM roles; `changed` while they haven't decided about its new state */
+  template: { base: NpcBase; changed: { name: LocalizedText; print: string } | null } | null;
+  library: CampaignLibrary;
   content: RulesContent;
 }
 
 const openedOf = <T,>(result: ({ ok: true } & Opened<T>) | { ok: false } | null): Opened<T> | null => (result?.ok ? { value: result.value, handle: result.handle } : null);
+
+/** Only creatures of the campaign are asked about here; without an answer the page shows no hint */
+const changeOf = async (base: NpcBase, library: CampaignLibrary) =>
+  base.ref.startsWith('campaign:')
+    ? await import('../../../lib/npcs/template')
+        .then(({ changedTemplate }) => changedTemplate(base, library))
+        .catch((err: unknown) => {
+          console.error('[npc] Checking the creature failed:', err instanceof Error ? err.name : 'unknown');
+          return null;
+        })
+    : null;
 
 function NpcPage(props: NpcPageProps) {
   const dictionary = getTranslations(props.lang);
@@ -137,6 +155,7 @@ function Inner(props: InnerProps) {
       ]);
       const opened = openedOf(card);
       if (!opened) return null;
+      const base = note?.base ?? null;
       return {
         record,
         list,
@@ -144,17 +163,20 @@ function Inner(props: InnerProps) {
         card: opened,
         story: openedOf(story),
         // A text that could not be moved yet stands in the story
-        secret: note === null ? null : withSheetText(note, story.ok ? story.value.fields.secrets : ''),
+        secret: note === null ? null : withSheetText(note.text, story.ok ? story.value.fields.secrets : ''),
         sheet: openedOf(sheet),
         state: openedOf(playState),
         stateDamaged: playState ? !playState.ok && playState.reason === 'damaged' : false,
         statBlock: blockSheet?.ok
           ? {
               sheet: blockSheet.value,
+              handle: blockSheet.handle,
               state: openedOf(blockState),
               stateDamaged: blockState ? !blockState.ok && blockState.reason === 'damaged' : false,
             }
           : null,
+        template: base && blockSheet?.ok && base.assigned === blockSheet.value.assigned ? { base, changed: await changeOf(base, context.library) } : null,
+        library: context.library,
         // NPCs are DM content: every campaign option counts as unlocked, as for commoners
         content: createRulesContent(commonerContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions)),
       };
@@ -230,7 +252,7 @@ function NpcView({
   const name = storedName || t.unnamed;
   const playing = plays(record, identity, isDm);
   const carried = isDm || leads(record, identity);
-  const [dialog, setDialog] = useState<'values' | 'assign' | null>(null);
+  const [dialog, setDialog] = useState<'values' | 'assign' | 'template' | null>(null);
   const closeDialog = () => setDialog(null);
   const [edits, setEdits] = useState<StoryEdits>({});
 
@@ -268,12 +290,29 @@ function NpcView({
     }
   };
 
+  const template = loaded.template;
+  const changed = template?.changed ?? null;
+  const leaveTemplate =
+    template && changed
+      ? async () => {
+          try {
+            await (await import('../../../lib/npcs/secretStore')).saveTemplatePrint(campaignId, record.id, template.base, changed.print, keys, identity);
+            onStored({ template: { base: { ...template.base, print: changed.print }, changed: null } });
+            closeDialog();
+          } catch (err) {
+            console.error('[npc] Leaving the values as they are failed:', err instanceof Error ? err.name : 'unknown');
+            showToast(t.failedAction, 'danger');
+          }
+        }
+      : null;
+
   const actions: NpcActions | null = isDm
     ? {
         revealed: settings.revealed,
         editHref,
         unread,
         onValues: () => setDialog('values'),
+        onCompare: loaded.template && (() => setDialog('template')),
         onReveal: async () => void (await act(() => setNpcRevealed(record, !settings.revealed, list, keys, identity), settings.revealed ? t.hiddenToast : t.revealedToast)),
         onAssign: () => setDialog('assign'),
         onDelete: async () => {
@@ -368,7 +407,7 @@ function NpcView({
     <div className="space-y-6">
       {isDm && unread && <Alert tone="warning">{dictionary.npcPage.valuesUnread}</Alert>}
       {playing && loaded.statBlock ? (
-        <NpcBlockSheet {...shared} npcId={record.id} sheet={loaded.statBlock.sheet} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} />
+        <NpcBlockSheet {...shared} npcId={record.id} sheet={loaded.statBlock.sheet} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} notice={changed && leaveTemplate && <NpcTemplateNotice template={labels.text(changed.name)} onLeave={leaveTemplate} onCompare={() => setDialog('template')} dictionary={dictionary} />} />
       ) : playing && loaded.sheet ? (
         <NpcBuildSheet {...shared} opened={{ sheet: loaded.sheet.value, story: shared.story, state: loaded.state, stateDamaged: loaded.stateDamaged }} keyVersion={record.keyVersion} store={storeBuild} rebase={rebase.build} />
       ) : (
@@ -383,6 +422,23 @@ function NpcView({
           hrefs={hrefs}
           onNone={async () => void (await act(() => setNpcCombat(record, 'none'), formatMessage(dictionary.npcPage.valuesRemoved, { name })))}
           onClose={closeDialog}
+          dictionary={dictionary}
+        />
+      )}
+      {dialog === 'template' && template && loaded.statBlock && (
+        <NpcTemplateDialog
+          name={name}
+          sheet={loaded.statBlock.sheet}
+          origin={template.base.ref}
+          library={loaded.library}
+          onLeave={leaveTemplate}
+          onTake={async (given) => {
+            const { handle } = loaded.statBlock!;
+            const { giveNpcValues } = await import('../../../lib/npcs/giveStore');
+            if (await act(() => giveNpcValues(record, given, { handle }, false, list, keys, identity), formatMessage(dictionary.npcPage.templateTaken, { name }))) closeDialog();
+          }}
+          onClose={closeDialog}
+          lang={lang}
           dictionary={dictionary}
         />
       )}

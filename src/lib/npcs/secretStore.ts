@@ -55,7 +55,10 @@ async function openSecret(campaignId: string, npcId: string, keys: CampaignKeys,
 /** The creature the NPC's values were copied from; it counts only beside a sheet with the same `assigned` */
 export const loadNpcBase = async (campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<NpcBase | null> => (await openSecret(campaignId, npcId, keys, identity)).base ?? null;
 
-export const loadNpcSecret = async (campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<string> => (await openSecret(campaignId, npcId, keys, identity)).text;
+export async function loadNpcSecret(campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<{ text: string; base: NpcBase | null }> {
+  const { text, base } = await openSecret(campaignId, npcId, keys, identity);
+  return { text, base: base ?? null };
+}
 
 /** Applies a change to the newest note; what the values were copied from stays */
 export const changeNpcSecret = (campaignId: string, npcId: string, change: (text: string) => string, keys: CampaignKeys, identity: Identity): Promise<void> =>
@@ -64,6 +67,16 @@ export const changeNpcSecret = (campaignId: string, npcId: string, change: (text
 /** Notes what the NPC's values were copied from, null for values made from nothing; the text stays */
 export const saveNpcBase = (campaignId: string, npcId: string, base: NpcBase | null, keys: CampaignKeys, identity: Identity): Promise<void> =>
   changeSecret(campaignId, npcId, ({ text }) => ({ text, base: base ?? undefined }), keys, identity);
+
+/** Notes the state of the creature a DM decided about, so nobody is asked about it again. Values given meanwhile keep their own note */
+export const saveTemplatePrint = (campaignId: string, npcId: string, known: NpcBase, print: string, keys: CampaignKeys, identity: Identity): Promise<void> =>
+  changeSecret(campaignId, npcId, ({ text, base }) => ({ text, base: base && base.assigned === known.assigned && base.ref === known.ref ? { ...base, print } : base }), keys, identity);
+
+/** Ids of the other NPCs a creature's values were noted for, with the mark of those values */
+export async function npcsWithBase(campaignId: string, ref: string, keys: CampaignKeys, identity: Identity): Promise<{ npcId: string; base: NpcBase }[]> {
+  const opened = await Promise.all((await fetchCampaignContent(campaignId, ['npc_secret'])).map((record) => openCampaignContent(NPC_CONTENT, record, keys, identity)));
+  return opened.flatMap((row) => (row.ok && row.value.payload.base?.ref === ref ? [{ npcId: row.value.payload.npcId, base: row.value.payload.base }] : []));
+}
 
 type Held = Pick<NpcSecretPayload, 'text'> & { base: NpcBase | undefined };
 

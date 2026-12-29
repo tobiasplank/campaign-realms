@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "minor", "content": "patch" },
+  "summary": "Changed values of an NPC can go to its creature too, and an NPC page tells when that creature changed, shows the differences and takes its values over"
+}

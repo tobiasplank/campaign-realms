@@ -5,7 +5,7 @@ import { parseContentData, type MonsterData } from '../../srd/schema';
 import type { CampaignLibrary } from '../../campaignContent/library';
 import { valuesPrint } from '../given';
 import { npcStatBlockSheet } from '../statBlock';
-import { baseOf, fromTemplate, leftAlone, likeTemplate, loadTemplate, templateChanged } from '../template';
+import { baseOf, changedTemplate, fromTemplate, likeTemplate, loadTemplate, templateChanged } from '../template';
 
 vi.mock('../../srd/entries', async (original) => ({ ...(await original<typeof import('../../srd/entries')>()), srdEntries: async () => new Map(itemTable.map((row) => [row.slug, row])) }));
 afterEach(() => vi.restoreAllMocks());
@@ -44,10 +44,13 @@ describe('the creature an NPC was made from', () => {
     expect(templateChanged(base, await template())).toBe(false);
     const changed = await template({ ...captain, armorClass: 17 });
     expect(templateChanged(base, changed)).toBe(true);
-    const left = leftAlone(base, changed);
+    const left = { ...base, print: changed.print };
     expect(templateChanged(left, changed)).toBe(false);
     expect(templateChanged(left, await template({ ...captain, armorClass: 18 }))).toBe(true);
     expect(templateChanged({ assigned: ASSIGNED, ref: `campaign:${ID}` }, changed)).toBe(false);
+    expect(await changedTemplate(base, creature({ ...captain, armorClass: 17 }))).toEqual({ name, print: changed.print });
+    for (const none of [creature(captain), library()]) expect(await changedTemplate(base, none)).toBeNull();
+    expect(await changedTemplate({ ...base, ref: 'srd:bandit-captain' }, library())).toBeNull();
   });
 });
 
