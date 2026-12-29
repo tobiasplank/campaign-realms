@@ -11,7 +11,7 @@ import { approvalRequiredPicks } from '../campaignContent/characterContent';
 import { openRequests, standingOf, type AdvancementLedger, type OpenRequest } from '../campaign/advancements';
 import { loadAdvancementRequests, loadLedger } from '../campaign/advancementStore';
 import { parseApprovalMode, type ApprovalMode } from '../campaign/approvalMode';
-import { loadOlderCampaignKeys, type CampaignKeys } from '../campaign/keys';
+import type { CampaignKeys } from '../campaign/keys';
 import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput, toRulesOptions, type CampaignCharacterRules } from '../campaign/rules';
 import type { Identity } from '../crypto/identity';
 import { fetchWire } from '../api/client';
@@ -29,7 +29,7 @@ import { validateResolved } from '../rules/srd521/validate';
 import { CharacterApiError, type SectionHandle } from './client';
 import { withoutAllowed, type Allowance } from './allowances';
 import { loadAllowances, type AllowancePoints } from './allowanceStore';
-import { isGiven, looksGiven } from './givenCompanions';
+import { givenBy } from './givenCompanions';
 import { allowsTypedValues, hasRolls, loadRollProofs, rollIssues, type StreamedRoll } from './rollProof';
 import { approvalState, approvedSheet, type ApprovalState, type ApprovalTarget } from './sharing';
 
@@ -58,12 +58,7 @@ export async function loadApprovalRules(campaignId: string, keys: CampaignKeys, 
   const { rules, approval: mode = 'always' } = await shared(`approval-rules:${campaignId}`, { campaignId, tables: ['campaigns'] }, () =>
     fetchWire(`/api/campaigns/${campaignId}/character-rules`, undefined, rulesWire, (status, message) => new CharacterApiError(status, message ?? '')),
   );
-  const given: ApprovalRules['given'] = async (companion, characterId) => {
-    if (!looksGiven(companion) || !keys.state.isDm) return looksGiven(companion);
-    if (keys.keys.dm && (await isGiven(companion, characterId, keys.keys.dm.key))) return true;
-    for (const [name, key] of await loadOlderCampaignKeys(campaignId, identity)) if (name.startsWith('dm:') && (await isGiven(companion, characterId, key))) return true;
-    return false;
-  };
+  const given = givenBy(keys.state.isDm, keys.keys.dm?.key ?? null);
   const allowancesOf = await loadAllowances(campaignId, keys, identity).catch((err: unknown) => {
     console.error('[characters] Loading what is allowed on the sheets failed:', err);
     return () => null;

@@ -14,7 +14,7 @@ import { validateResolved } from '../../rules/srd521/validate';
 import type { CharacterBuild } from '../../rules/srd521/types';
 import { allowanceOf } from '../allowances';
 import { allowedLevel, approvalNeed, approvalReasons, checkedLevel, STRICT_APPROVAL, type ApprovalRules } from '../approvalNeed';
-import { givenCompanionId, isGiven, looksGiven } from '../givenCompanions';
+import { givenBy, givenCompanionId, isGiven, looksGiven } from '../givenCompanions';
 import type { StreamedRoll } from '../rollProof';
 import type { ApprovalTarget } from '../sharing';
 
@@ -244,6 +244,19 @@ describe('companions', () => {
     expect(await isGiven(given, OWNER, dmKey)).toBe(false);
     expect(await isGiven(given, CHARACTER, generateRawAesKey())).toBe(false);
     expect(looksGiven(horse)).toBe(false);
+  });
+
+  it('count as assigned with the DM key in use now', async () => {
+    const [before, now] = [generateRawAesKey(), generateRawAesKey()];
+    const given = { ...horse, id: await givenCompanionId(before, CHARACTER, horse.creature) };
+    const by = (isDm: boolean, dmKey: Uint8Array | null): ApprovalRules => ({ ...rules, given: givenBy(isDm, dmKey) });
+    expect((await need([given], target, by(true, before))).settled).toBe(true);
+    expect((await need([given], target, by(true, now))).settled).toBe(false);
+    expect((await need([given], target, by(true, null))).settled).toBe(false);
+    expect((await need([given], await approved(fighterBuild(), [given]), by(true, now))).settled).toBe(true);
+    // The owner's browser holds no DM key and goes by the form
+    expect((await need([given], target, by(false, null))).settled).toBe(true);
+    expect((await need([horse], target, by(false, null))).settled).toBe(false);
   });
 
   it('wait when nobody can tell where they come from', async () => {
