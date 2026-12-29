@@ -4,7 +4,7 @@ import monsterTable from '../../../data/srd/5.2.1/monsters.json';
 import { itemUse } from '../../items/use';
 import { creatureAttack } from '../../play/companions';
 import { parseContentData, type ItemData, type MonsterData } from '../../srd/schema';
-import { itemWords } from '../../encounters/gear';
+import { itemWords } from '../../encounters/germanGear';
 import { npcStatBlockSheet, parseNpcStatBlockSheet } from '../statBlock';
 import { creatureGear as gearIn, CRUMBLING, gearRef, itemOfAttack, readable, UNLISTED, withAttackLinks } from '../creatureGear';
 

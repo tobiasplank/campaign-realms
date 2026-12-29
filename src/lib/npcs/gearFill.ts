@@ -9,7 +9,7 @@
 import { applyInventoryChanges, type CountedChange, type ItemChange } from '../campaign/inventory';
 import type { CurrencyBook } from '../campaign/currency';
 import { bytesToHex, toBufferSource, utf8ToBytes } from '../crypto/encoding';
-import { itemWords } from '../encounters/gear';
+import { itemWords } from '../encounters/germanGear';
 import type { Equipped } from '../play/equipment';
 import type { RulesContent } from '../rules/srd521/content';
 import type { MonsterData } from '../srd/schema';

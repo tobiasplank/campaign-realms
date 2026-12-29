@@ -9,7 +9,7 @@
 import { canonicalJson } from '../catalog/model';
 import { bytesToHex, toBufferSource, utf8ToBytes } from '../crypto/encoding';
 import type { LocalizedText } from '../srd/content';
-import { itemWords } from '../encounters/gear';
+import { itemWords } from '../encounters/germanGear';
 import { srdEntries } from '../srd/entries';
 import type { MonsterData } from '../srd/schema';
 import { attackLinks, readable, withAttackLinks } from './creatureGear';

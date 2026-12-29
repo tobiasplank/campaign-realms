@@ -16,7 +16,8 @@
  * Creatures of a campaign may stand there in German only: then their German
  * words are read (`textOf`), where the page has German item names.
  */
-import { gearItems, germanGearItems, slugOf, type ItemWords } from '../encounters/gear';
+import { gearItems, slugOf } from '../encounters/gear';
+import { germanGearItems, type ItemWords } from '../encounters/germanGear';
 import type { LootLine } from '../encounters/prepared';
 import { itemUse } from '../items/use';
 import { creatureAttack } from '../play/companions';
