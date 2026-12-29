@@ -79,16 +79,13 @@ describe('NPC stat block sheet', () => {
   });
 });
 
-describe('what an NPC was made from', () => {
+describe('what an NPC was given', () => {
   const sheet = npcStatBlockSheet({ en: 'Goblin Warrior' }, goblin, 'srd');
-  const read = (base: unknown) => parseNpcStatBlockSheet({ ...sheet, base });
 
-  it('reads the creature, with or without a fingerprint', () => {
-    for (const base of [{ ref: 'srd:goblin-warrior', print: 'ab'.repeat(32) }, { ref: 'campaign:00000000-0000-7000-8000-000000000001' }, { ref: 'commoner' }]) expect(read(base)?.base).toEqual(base);
-  });
-
-  it('rejects names and anything else', () => {
-    for (const base of [null, 'srd:wolf', {}, { ref: 'Goblin Warrior' }, { ref: 'srd:Wolf' }, { ref: 'campaign:1' }, { ref: `srd:${'a'.repeat(200)}` }, { ref: 'srd:wolf', print: 'ab' }, { ref: 'srd:wolf', name: 'Wolf' }]) expect(read(base)).toBeNull();
+  it('reads the id its values were given with, and nothing that says where they come from', () => {
+    const assigned = '00000000-0000-7000-8000-000000000001';
+    expect(parseNpcStatBlockSheet({ ...sheet, assigned })?.assigned).toBe(assigned);
+    for (const wrong of [{ assigned: null }, { assigned: 'srd:wolf' }, { base: { ref: 'srd:wolf' } }]) expect(parseNpcStatBlockSheet({ ...sheet, ...wrong })).toBeNull();
   });
 
   it('links attacks with items', () => {

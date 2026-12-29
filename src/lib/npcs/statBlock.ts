@@ -10,14 +10,14 @@
  * Action uses (regained at the start of the creature's turn) and Legendary
  * Resistance (per day). Their limits are read from the stat block text.
  *
- * The creature an NPC was made from (`base`) and what it wears and carries
+ * What an NPC was given (`assigned`) and what it wears and carries
  * belong to plan 20261229_plan_npc_like_characters.md, section 8.
  */
 import { parseLocalizedText, type LocalizedText } from '../srd/content';
 import { MONSTER_SECTIONS, parseContentData, type MonsterData, type MonsterEntry, type MonsterSection } from '../srd/schema';
 import { parseBookedFights, parseCarriedPlay, parseEncounterMarker, type BookedFight, type CarriedPlay } from '../play/state';
 import { creatureAttack, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
-import { hasOnly, isObject } from '../validate';
+import { hasOnly, isObject, isUuid } from '../validate';
 
 export const NPC_STATBLOCK_VERSION = 1;
 export const STATBLOCK_SOURCES = ['new', 'srd', 'creature', 'commoner', 'npc'] as const;
@@ -25,27 +25,6 @@ export type StatBlockSource = (typeof STATBLOCK_SOURCES)[number];
 
 /** Highest legendary counter accepted (the SRD peaks at 6) */
 export const LEGENDARY_LIMIT = 20;
-
-/** The creature a stat block was copied from. Holds no name: whoever leads the NPC reads this, too */
-export interface StatBlockBase {
-  /** `srd:<slug>`, `campaign:<content id>`, or `commoner` for a commoner of the campaign */
-  ref: string;
-  /** Keyed fingerprint of the values taken over, to notice that the creature changed since; absent where nobody compares, as for hidden creatures */
-  print?: string;
-}
-
-const BASE_REF = /^(?:srd:[a-z0-9]+(?:-[a-z0-9]+)*|campaign:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|commoner)$/;
-const BASE_REF_MAX = 120;
-/** 32 bytes as hex digits */
-const BASE_PRINT = /^[0-9a-f]{64}$/;
-
-export function parseStatBlockBase(value: unknown): StatBlockBase | null {
-  if (!isObject(value) || !hasOnly(value, ['ref', 'print'])) return null;
-  const { ref, print } = value;
-  if (typeof ref !== 'string' || ref.length > BASE_REF_MAX || !BASE_REF.test(ref)) return null;
-  if (print !== undefined && (typeof print !== 'string' || !BASE_PRINT.test(print))) return null;
-  return { ref, ...(print !== undefined ? { print } : {}) };
-}
 
 export interface NpcStatBlockSheet {
   version: typeof NPC_STATBLOCK_VERSION;
@@ -55,8 +34,11 @@ export interface NpcStatBlockSheet {
   statBlock: MonsterData;
   /** Where the stat block was copied from */
   source: StatBlockSource;
-  /** The very creature it was copied from; absent on older sheets and for values made from nothing */
-  base?: StatBlockBase;
+  /**
+   * Random id of the moment these values were given to the NPC; absent on older sheets. What they were copied from
+   * stands beside the same id in the note of DM roles (`NpcBase`, secret.ts): whoever leads the NPC reads this sheet
+   */
+  assigned?: string;
 }
 
 export interface NpcStatBlockPlay extends CompanionPlay, CarriedPlay {
@@ -81,23 +63,22 @@ const USED_LIMITS = { entries: 64, key: 160, item: 100 } as const;
 
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;
 
-export function npcStatBlockSheet(name: LocalizedText, statBlock: MonsterData, source: StatBlockSource, base?: StatBlockBase): NpcStatBlockSheet {
-  return { version: NPC_STATBLOCK_VERSION, kind: 'statblock', name, statBlock, source, ...(base ? { base } : {}) };
+export function npcStatBlockSheet(name: LocalizedText, statBlock: MonsterData, source: StatBlockSource, assigned?: string): NpcStatBlockSheet {
+  return { version: NPC_STATBLOCK_VERSION, kind: 'statblock', name, statBlock, source, ...(assigned ? { assigned } : {}) };
 }
 
 /** Strict parser of the sealed stat block; the stat block passes the content schema */
 export function parseNpcStatBlockSheet(value: unknown): NpcStatBlockSheet | null {
   if (!isObject(value)) return null;
   const required = ['version', 'kind', 'name', 'statBlock', 'source'];
-  if (!hasOnly(value, [...required, 'base']) || !required.every((key) => Object.hasOwn(value, key))) return null;
+  if (!hasOnly(value, [...required, 'assigned']) || !required.every((key) => Object.hasOwn(value, key))) return null;
   if (value.version !== NPC_STATBLOCK_VERSION || value.kind !== 'statblock') return null;
   const source = STATBLOCK_SOURCES.find((entry) => entry === value.source);
   const name = parseLocalizedText(value.name);
   const statBlock = parseContentData('monster', value.statBlock);
   if (!source || !name || !statBlock) return null;
-  const base = value.base === undefined ? undefined : parseStatBlockBase(value.base);
-  if (base === null) return null;
-  return npcStatBlockSheet(name, statBlock, source, base);
+  if (value.assigned !== undefined && !isUuid(value.assigned)) return null;
+  return npcStatBlockSheet(name, statBlock, source, value.assigned);
 }
 
 export const emptyStatBlockPlay = (): NpcStatBlockPlay => ({ version: NPC_STATBLOCK_VERSION, kind: 'statblock', damage: 0, tempHp: 0, tempMax: 0 });
