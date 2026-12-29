@@ -3283,6 +3283,18 @@ begin
   perform pg_temp.expect('without the app''s code it ends', (select count(*)::text from auth.sessions where user_id = v_user), '0');
   delete from public.confirmed_sessions where user_id = v_user;
 
+  -- Whatever fails while it looks, the session ends: nobody is kept from signing out, and nobody stays in
+  insert into auth.sessions (id, user_id, aal) values (gen_random_uuid(), v_user, 'aal1');
+  insert into public.confirmed_sessions (session_id, user_id, method) select s.id, v_user, 'app-device' from auth.sessions s where s.user_id = v_user;
+  insert into auth.sessions (id, user_id, aal) values (v_session, v_user, 'aal2');
+  insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method) values (gen_random_uuid(), v_session, now(), now(), 'totp');
+  alter table public.confirmed_sessions rename column method to another_name;
+  delete from auth.sessions where user_id = v_user and aal < 'aal2';
+  alter table public.confirmed_sessions rename column another_name to method;
+  perform pg_temp.expect('an error ends the remembered one, too', (select string_agg(aal::text, ',') from auth.sessions where user_id = v_user), 'aal2');
+  delete from auth.sessions where user_id = v_user;
+  delete from public.confirmed_sessions where user_id = v_user;
+
   -- What ends a device, and what stays
   delete from public.sign_in_attempts;
   insert into auth.sessions (id, user_id, aal) values (v_session, v_user, 'aal1');

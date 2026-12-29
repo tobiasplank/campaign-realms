@@ -300,7 +300,11 @@ $$;
 -- An app's code makes the sign-in service end every session of the account that
 -- has shown no app, in the same step. One on a remembered device has shown it
 -- before, so it stays; every other end (signing out, a new password, a ban)
--- ends it as before.
+-- ends it as before. The tables belong to the sign-in service and may change
+-- with it: whatever goes wrong here, the session ends as the service wants it,
+-- and the device asks for a code again. So no error keeps anyone from signing
+-- in or out, and none keeps a session. No column of the service stands in the
+-- trigger itself, that would block a change of its type.
 create or replace function private.keep_remembered_session()
 returns trigger
 language plpgsql
@@ -308,7 +312,8 @@ security definer
 set search_path = ''
 as $$
 begin
-  if exists (select 1 from public.confirmed_sessions c where c.session_id = old.id and c.user_id = old.user_id and c.method = 'app-device')
+  if old.aal::text is distinct from 'aal2'
+    and exists (select 1 from public.confirmed_sessions c where c.session_id = old.id and c.user_id = old.user_id and c.method = 'app-device')
     and exists (
       select 1 from auth.mfa_amr_claims m
       join auth.sessions s on s.id = m.session_id
@@ -318,13 +323,24 @@ begin
     return null;
   end if;
   return old;
+exception when others then
+  raise warning 'keep_remembered_session: %', sqlstate;
+  return old;
 end;
 $$;
 
-create trigger keep_remembered_session
-  before delete on auth.sessions
-  for each row when (old.aal is distinct from 'aal2')
-  execute function private.keep_remembered_session();
+-- Without the right to it, remembered devices with an app ask for a code more often
+do $$
+begin
+  if has_table_privilege('auth.sessions', 'TRIGGER') then
+    create trigger keep_remembered_session
+      before delete on auth.sessions
+      for each row execute function private.keep_remembered_session();
+  else
+    raise warning 'keep_remembered_session: no right to a trigger on auth.sessions';
+  end if;
+end;
+$$;
 
 -- What a new password, another second factor or signing out everywhere ends:
 -- every remembered device, the sessions that rest on one, and codes on their way
