@@ -11,6 +11,7 @@ import { loadCampaignLibrary, saveWithRetry } from '../campaignContent/library';
 import type { Identity } from '../crypto/identity';
 import type { MonsterData } from '../srd/schema';
 import { openNpcSection, openNpcSectionWith } from './client';
+import { withoutUses } from './blockUses';
 import { valuesPrint } from './given';
 import { npcsWithBase } from './secretStore';
 import { parseNpcStatBlockSheet } from './statBlock';
@@ -27,7 +28,8 @@ export class TemplateMoved extends Error {
  * fingerprint of the values the DM decided about. A second try after a later
  * step failed finds them stored and writes nothing.
  */
-export async function saveTemplate(campaignId: string, ref: string, data: MonsterData, shown: string, keys: CampaignKeys, identity: Identity): Promise<string> {
+export async function saveTemplate(campaignId: string, ref: string, values: MonsterData, shown: string, keys: CampaignKeys, identity: Identity): Promise<string> {
+  const data = withoutUses(values);
   const library = await loadCampaignLibrary(campaignId, keys, identity);
   const found = campaignTemplate(ref, library);
   const entry = found && library.entries.find((row) => row.id === found.id);

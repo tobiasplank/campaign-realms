@@ -23,6 +23,8 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/npcPage';
 import type { SectionHandle } from '../../../lib/characters/client';
+import { campaignSheetContext } from '../../../lib/items/carried';
+import { blockWeapons } from '../../../lib/npcs/blockUses';
 import { asSheetPlay, blockLimits, blockSheet, fromSheetPlay, shortRestStatBlock } from '../../../lib/npcs/blockSheet';
 import { emptyStatBlockPlay, normalizeStatBlockPlay, restStatBlock, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import { activeConditions, speedWithConditions } from '../../../lib/play/conditions';
@@ -32,8 +34,9 @@ import { attacksWithout, goneItems, blockGear, withoutAssumed } from '../../../l
 import { showToast } from '../../../lib/ui/toast';
 import Button from '../../base/Button';
 import { itemsText } from '../distribution/shared';
+import { useBlockUses, type BlockWriter } from './useBlockUses';
 import { useNpcGear } from './useNpcGear';
-import NpcBlockActions, { blockEntries } from './NpcBlockActions';
+import NpcBlockActions, { blockEntries, ownEntries } from './NpcBlockActions';
 import type { NpcSheetProps } from './npcSheet';
 
 /** A stat block has no class features and no spells of its own list; its creatures are nobody's companions */
@@ -42,7 +45,9 @@ const HIDDEN = ['spells', 'features', 'companions'] as const;
 
 export default function NpcBlockSheet({
   npcId,
-  sheet: { name: blockName, statBlock: data, source, assigned },
+  sheet: { name: blockName, statBlock, source, assigned },
+  handle,
+  onUses,
   state: opened,
   stateDamaged,
   keyVersion,
@@ -65,6 +70,9 @@ export default function NpcBlockSheet({
 }: NpcSheetProps & {
   npcId: string;
   sheet: NpcStatBlockSheet;
+  handle: SectionHandle;
+  /** Stores what rests and which attacks have the values of their weapon; null for whoever may not change it */
+  onUses: BlockWriter | null;
   state: { value: NpcStatBlockPlay; handle: SectionHandle } | null;
   /** The play state exists but can't be read */
   stateDamaged: boolean;
@@ -79,6 +87,10 @@ export default function NpcBlockSheet({
   const t = dictionary.npcs;
   const p = dictionary.characters.play;
   const enabled = !stateDamaged;
+  const { data, change: changeUses } = useBlockUses(statBlock, handle, onUses, (err) => {
+    console.error('[npc] Storing the attacks failed:', err instanceof Error ? err.name : 'unknown');
+    showToast(t.failedAction, 'danger');
+  });
   const play = usePlayState<NpcStatBlockPlay>({
     keyVersion,
     initial: opened?.value ?? emptyStatBlockPlay(),
@@ -101,6 +113,10 @@ export default function NpcBlockSheet({
   }, [state, gear]);
   const offer = useNpcGear(npcId, assigned ?? null, gear.items, inventory, dictionary.npcPage.gearReason, dictionary.npcPage.gearDismissed);
   const weaponless = useMemo(() => (inventory && inventory.unreadable === 0 ? attacksWithout(gear.attacks, goneItems(inventory.changes, inventory.book)) : NOTHING_GONE), [inventory, gear]);
+  const weapons = useMemo(
+    () => blockWeapons(data, sheet, gear, inventory ? campaignSheetContext({ items: [], coins: 0 }, inventory) : {}, state.attuned ?? [], content),
+    [data, sheet, gear, inventory, state.attuned, content],
+  );
   const [adding, setAdding] = useState<'add' | 'dismiss' | null>(null);
   const answerOffer = async (answer: 'add' | 'dismiss') => {
     setAdding(answer);
@@ -131,7 +147,7 @@ export default function NpcBlockSheet({
   const down = state.damage >= limits.maxHp;
   const conditions = useMemo(() => ({ active: activeConditions(state.conditions ?? [], 0, down), exhaustion: 0 }), [state.conditions, down]);
   const roller = useRoller(userId, name, dictionary, conditions);
-  const entries = useMemo(() => blockEntries(data), [data]);
+  const entries = useMemo(() => [...blockEntries(data, onUses !== null), ...ownEntries(weapons, (ref) => content.get('item', ref)?.name)], [data, onUses, weapons, content]);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const blockTitle = labels.text(blockName);
@@ -224,12 +240,12 @@ export default function NpcBlockSheet({
               </div>
             </div>
           ),
-          actions: <NpcBlockActions data={data} weaponless={weaponless} state={state} update={update} enabled={enabled} roller={roller} dictionary={dictionary} lang={lang} />,
+          actions: <NpcBlockActions data={data} weaponless={weaponless} state={state} update={update} enabled={enabled} roller={roller} name={name} weapons={weapons} onUses={onUses && changeUses} labels={labels} dictionary={dictionary} lang={lang} />,
         }}
       />
       <DetailDrawer open={open} title={name} subtitle={blockTitle} onClose={close} closeLabel={dictionary.ui.close}>
         {/* Copied from the SRD and changed in the campaign: adapted SRD text (audit WP-07) */}
-        <StatBlock name={blockName} data={data} locale={lang} dictionary={dictionary} />
+        <StatBlock name={blockName} data={statBlock} locale={lang} dictionary={dictionary} />
         {source === 'srd' && <SrdNotice dictionary={dictionary} taken edition={data.edition} />}
       </DetailDrawer>
     </>

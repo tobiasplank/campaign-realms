@@ -3,6 +3,7 @@ import monsterTable from '../../../data/srd/5.2.1/monsters.json';
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import { parseContentData } from '../../srd/schema';
+import { allResting } from '../blockUses';
 import { valuesPrint } from '../given';
 import type { NpcBase } from '../secret';
 import { npcsLike, saveTemplate, TemplateMoved } from '../templateStore';
@@ -39,6 +40,12 @@ describe('writing values back to the creature', () => {
     store({ part: 'gm', profile: 'p', secrets: 'Is a spy.', statBlock: captain }, 'commoner');
     await save();
     expect(server.saved[0].payload.data).toEqual({ part: 'gm', profile: 'p', secrets: 'Is a spy.', statBlock: next });
+  });
+
+  it('says nothing there about what rests at the NPC', async () => {
+    store(captain);
+    await saveTemplate('c', ref, allResting(next), await valuesPrint(captain), keys, dm);
+    expect(server.saved[0].payload.data).toEqual(next);
   });
 
   it('writes nothing over a state nobody has seen, and nothing twice', async () => {

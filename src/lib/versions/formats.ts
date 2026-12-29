@@ -80,7 +80,7 @@ import type { NoteContent } from '../releases/notes';
 import type { ShopOrder } from '../shops/order';
 import type { ShelfCopyPicture, ShelfCopyText } from '../shops/shelfCopy';
 import type { RepairRecord, ShopEvent, ShopPayload, ShopSecretPayload, StockLine, TradeLine } from '../shops/shop';
-import type { CommonerData, ContentDataByKind, ItemUse, MonsterEntry } from '../srd/schema';
+import type { CommonerData, ContentDataByKind, ItemUse, MonsterEntry, NpcBlockEntry } from '../srd/schema';
 import type { TextFragmentPayload } from '../textFragments/fragment';
 import type { WikiCommentPayload } from '../wiki/comments';
 import type { WikiLinks, WikiOriginRef, WikiPayload } from '../wiki/entry';
@@ -184,7 +184,7 @@ interface OptionalFields {
     | Inside<'equipped.*', WornItem>
     | Inside<'packs.*', Pack>;
   npc_secret: OptionalKeys<NpcSecretPayload> | Inside<'base', NpcBase>;
-  npc_sheet: OptionalKeys<NpcStatBlockSheet> | Inside<'statBlock.sections.*.entries[]', MonsterEntry>;
+  npc_sheet: OptionalKeys<NpcStatBlockSheet> | Inside<'statBlock.sections.*.entries[]', NpcBlockEntry>;
   npc_play: OptionalKeys<NpcStatBlockPlay>;
   character_proposal: OptionalKeys<DmProposal> | Inside<'items[]', ProposalItem> | Inside<'items[].change', BuildChange>;
   proposal_answers: OptionalKeys<PlayerAnswers>;
@@ -321,7 +321,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   character_story: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.17.0-alpha'), optional: { profile: true } },
   character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261224-pursuit-rounds' }, optional: { fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
   npc_secret: { part: 'players', file: 'src/lib/npcs/secret.ts', writes: 1, reads: [1], changed: { entry: '20261229-npc-fields' }, optional: { base: true, 'base.print': true } },
-  npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), changed: { entry: '20261229-npc-fields' }, optional: { assigned: true, 'statBlock.sections.*.entries[].item': true, 'statBlock.sections.*.entries[].crumbles': true } },
+  npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), changed: { entry: '20261230-npc-weapons' }, optional: { assigned: true, 'statBlock.sections.*.entries[].use': true, 'statBlock.sections.*.entries[].item': true, 'statBlock.sections.*.entries[].crumbles': true } },
   npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), changed: { entry: '20261229-npc-fields' }, optional: { fights: true, notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true, attuned: true, wear: true, repairs: true, equipped: true, packs: true, liquids: true, stowedFuel: true, doses: true } },
   character_proposal: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-gaps' }, optional: { 'items[].key': true, 'items[].change.reset': true } },
   proposal_answers: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.5.0-alpha'), optional: {} },

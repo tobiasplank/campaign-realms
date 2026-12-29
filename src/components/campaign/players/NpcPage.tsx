@@ -47,6 +47,7 @@ import NpcPlaceholder, { NpcBackLink, NpcPageFallback } from './NpcPlaceholder';
 import NpcPicture, { type PictureActions } from './NpcPicture';
 import NpcStory, { type StoryEdits } from './NpcStory';
 import type { HeadParts, NpcSheetProps } from './npcSheet';
+import type { BlockWriter } from './useBlockUses';
 import { npcRebase } from './npcPlayState';
 import '../../../styles/sheet.css';
 
@@ -268,6 +269,20 @@ function NpcView({
   newest.current = loaded;
   const rebase = useMemo(() => npcRebase(() => newest.current, identity), [identity]);
 
+  const storeUses = useCallback<BlockWriter>(
+    async (statBlock, handle) => {
+      const now = newest.current.statBlock!;
+      const sheet = { ...now.sheet, statBlock };
+      const stored = await saveNpcSection(campaignId, record.id, 'sheet', sheet, handle, keys, identity).catch((err: unknown) => {
+        onChanged();
+        throw err;
+      });
+      onStored({ statBlock: { ...newest.current.statBlock!, sheet, handle: stored } });
+      return stored;
+    },
+    [campaignId, record.id, keys, identity, onStored, onChanged],
+  );
+
   const page = npcPath(campaignPublicId, record.publicId);
   const hrefs = { statblock: `${page}/edit?values=statblock`, build: `${page}/edit?values=build` };
   const hasValues = loaded.statBlock !== null || loaded.sheet !== null;
@@ -407,7 +422,7 @@ function NpcView({
     <div className="space-y-6">
       {isDm && unread && <Alert tone="warning">{dictionary.npcPage.valuesUnread}</Alert>}
       {playing && loaded.statBlock ? (
-        <NpcBlockSheet {...shared} npcId={record.id} sheet={loaded.statBlock.sheet} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} notice={changed && leaveTemplate && <NpcTemplateNotice template={labels.text(changed.name)} onLeave={leaveTemplate} onCompare={() => setDialog('template')} dictionary={dictionary} />} />
+        <NpcBlockSheet {...shared} npcId={record.id} sheet={loaded.statBlock.sheet} handle={loaded.statBlock.handle} onUses={isDm ? storeUses : null} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} notice={changed && leaveTemplate && <NpcTemplateNotice template={labels.text(changed.name)} onLeave={leaveTemplate} onCompare={() => setDialog('template')} dictionary={dictionary} />} />
       ) : playing && loaded.sheet ? (
         <NpcBuildSheet {...shared} opened={{ sheet: loaded.sheet.value, story: shared.story, state: loaded.state, stateDamaged: loaded.stateDamaged }} keyVersion={record.keyVersion} store={storeBuild} rebase={rebase.build} />
       ) : (

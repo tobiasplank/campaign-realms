@@ -26,7 +26,8 @@ import {
   type CurableCondition,
   CURABLE_CONDITIONS,
   type MonsterData,
-  type MonsterEntry,
+  type NpcBlock,
+  type EntryUse,
   type SrdEdition,
   type MonsterDetail,
   type MonsterSection,
@@ -122,6 +123,8 @@ export interface EntryForm {
   /** Kept from the stat block, see attackLink */
   item?: string;
   crumbles?: true;
+  /** Only in stat blocks of NPCs */
+  use?: EntryUse;
 }
 
 /** Detail lines generated from structured values (phase F7) */
@@ -259,9 +262,9 @@ function structuredValues(data: MonsterData, lang: string, names: StatBlockNames
 }
 
 /** What an attack is made with; no field shows it yet, editing keeps it (plan 20261229_plan_npc_like_characters.md) */
-const attackLink = ({ item, crumbles }: Pick<MonsterEntry, 'item' | 'crumbles'>): Pick<MonsterEntry, 'item' | 'crumbles'> => ({ ...(item ? { item } : {}), ...(crumbles ? { crumbles } : {}) });
+const attackLink = ({ item, crumbles, use }: Pick<EntryForm, 'item' | 'crumbles' | 'use'>): Pick<EntryForm, 'item' | 'crumbles' | 'use'> => ({ ...(item ? { item } : {}), ...(crumbles ? { crumbles } : {}), ...(use ? { use } : {}) });
 
-export function creatureFromMonster(data: MonsterData, lang: string, names: StatBlockNames = NO_STAT_BLOCK_NAMES): CreatureForm {
+export function creatureFromMonster(data: NpcBlock, lang: string, names: StatBlockNames = NO_STAT_BLOCK_NAMES): CreatureForm {
   const sections = emptySections();
   for (const key of MONSTER_SECTIONS) {
     const section = data.sections[key];
@@ -329,14 +332,14 @@ export function formSpeed(form: CreatureForm): MonsterData['speed'] {
   return speed;
 }
 
-export function creatureToMonster(form: CreatureForm, lang: string): MonsterData {
+export function creatureToMonster(form: CreatureForm, lang: string): NpcBlock {
   const speed = formSpeed(form);
   const details: MonsterData['details'] = {};
   for (const key of MONSTER_DETAILS) {
     const text = optional(form.details[key], lang);
     if (text) details[key] = text;
   }
-  const sections: MonsterData['sections'] = {};
+  const sections: NpcBlock['sections'] = {};
   for (const key of MONSTER_SECTIONS) {
     const entries = form.sections[key].entries
       .filter((entry) => entry.name.trim() || entry.text.trim())

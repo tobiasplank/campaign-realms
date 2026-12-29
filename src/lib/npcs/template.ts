@@ -9,6 +9,7 @@ import type { CampaignLibrary } from '../campaignContent/library';
 import { loadStatBlock } from '../companions/creatures';
 import type { LocalizedText } from '../srd/content';
 import { MONSTER_SECTIONS, type CommonerGmData, type MonsterData } from '../srd/schema';
+import { keepUses, withoutUses } from './blockUses';
 import { copyOf, valuesPrint, type GivenValues, type StatBlockCopy } from './given';
 import type { NpcBase } from './secret';
 import { npcStatBlockSheet, type NpcStatBlockSheet } from './statBlock';
@@ -69,7 +70,7 @@ export async function changedTemplate(base: NpcBase, library: Pick<CampaignLibra
 
 /** Whether the NPC's values are the creature's */
 export const likeTemplate = (sheet: Pick<NpcStatBlockSheet, 'name' | 'statBlock'>, { copy }: Pick<NpcTemplate, 'copy'>): boolean =>
-  canonicalJson(sheet.statBlock) === canonicalJson(copy.data) && canonicalJson(sheet.name) === canonicalJson(copy.name);
+  canonicalJson(withoutUses(sheet.statBlock)) === canonicalJson(copy.data) && canonicalJson(sheet.name) === canonicalJson(copy.name);
 
 /** What a stat block carries and fights with, as far as its gear depends on it */
 const gearLines = (data: MonsterData): string =>
@@ -78,11 +79,12 @@ const gearLines = (data: MonsterData): string =>
 /**
  * The NPC with the values of its creature. They stay the same values
  * (`assigned`) while the creature carries the same: what the NPC gave away
- * isn't offered again. `renewed` is a new random id for the other case, so
+ * isn't offered again. What rests goes on resting. `renewed` is a new random id for the other case, so
  * the new gear is offered.
  */
 export function fromTemplate(sheet: NpcStatBlockSheet, { ref, copy, print }: NpcTemplate, renewed: string): GivenValues {
-  if (copy.unread) return { sheet: npcStatBlockSheet(copy.name, copy.data, sheet.source), base: null };
+  const data = keepUses(sheet.statBlock, copy.data);
+  if (copy.unread) return { sheet: npcStatBlockSheet(copy.name, data, sheet.source), base: null };
   const assigned = sheet.assigned && gearLines(sheet.statBlock) === gearLines(copy.data) ? sheet.assigned : renewed;
-  return { sheet: npcStatBlockSheet(copy.name, copy.data, sheet.source, assigned), base: { assigned, ref, print } };
+  return { sheet: npcStatBlockSheet(copy.name, data, sheet.source, assigned), base: { assigned, ref, print } };
 }

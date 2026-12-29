@@ -72,7 +72,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   const npcStatsFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatStats>> => {
     if (!keys || !participants.some((item) => item.source === 'npc')) return new Map();
     const { loadNpcCombatStats } = await npcCode();
-    return loadNpcCombatStats({ campaignId: props.campaignId, keys, identity, sources: props.sources, locale: props.lang, unarmedName: dictionary.characters.play.unarmedStrike }).catch((err: unknown) => {
+    return loadNpcCombatStats({ campaignId: props.campaignId, keys, identity, sources: props.sources, locale: props.lang, npcIds: participants.flatMap((item) => (item.source === 'npc' ? [item.ref] : [])), unarmedName: dictionary.characters.play.unarmedStrike }).catch((err: unknown) => {
       console.error('[encounters] Loading NPC values failed:', err);
       return new Map<string, CombatStats>();
     });

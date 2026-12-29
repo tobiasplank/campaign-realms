@@ -5,6 +5,7 @@ import { parseContentData, type MonsterData } from '../../srd/schema';
 import type { CampaignLibrary } from '../../campaignContent/library';
 import { valuesPrint } from '../given';
 import { npcStatBlockSheet } from '../statBlock';
+import { withUse } from '../blockUses';
 import { baseOf, changedTemplate, fromTemplate, likeTemplate, loadTemplate, templateChanged } from '../template';
 
 vi.mock('../../srd/entries', async (original) => ({ ...(await original<typeof import('../../srd/entries')>()), srdEntries: async () => new Map(itemTable.map((row) => [row.slug, row])) }));
@@ -62,6 +63,14 @@ describe('going back to the creature', () => {
     const { sheet, base } = fromTemplate(own, found, RENEWED);
     expect(sheet).toMatchObject({ assigned: ASSIGNED, source: 'creature', name });
     expect(base).toEqual({ assigned: ASSIGNED, ref: found.ref, print: found.print });
+    expect(likeTemplate(sheet, found)).toBe(true);
+  });
+
+  it('lets what rests go on resting, which is no difference to the creature', async () => {
+    const found = await template({ ...captain, armorClass: 17 });
+    const own = npcStatBlockSheet(name, withUse(captain, 'actions:1', 'rest'), 'creature', ASSIGNED);
+    const { sheet } = fromTemplate(own, found, RENEWED);
+    expect(sheet.statBlock).toEqual(withUse(found.copy.data, 'actions:1', 'rest'));
     expect(likeTemplate(sheet, found)).toBe(true);
   });
 

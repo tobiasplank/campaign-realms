@@ -11,6 +11,7 @@ import { loadStatBlock, type MonsterIndexEntry } from '../companions/creatures';
 import type { Identity } from '../crypto/identity';
 import { localize } from '../srd/content';
 import { validateContentData, type CommonerGmData, type MonsterData } from '../srd/schema';
+import { withoutUses } from './blockUses';
 import { openNpcSection, openNpcSectionWith } from './client';
 import { copyOf, givenValues, linkedValues, type GivenValues, type StatBlockCopy } from './given';
 import { loadNpcBase } from './secretStore';
@@ -84,7 +85,8 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
       challengeRating: sheet.statBlock.challengeRating,
       load: async () => {
         // What a DM linked or took away at the other NPC stays so
-        const values = sheet.assigned ? { data: sheet.statBlock } : await linkedValues(null, sheet.statBlock);
+        const own = withoutUses(sheet.statBlock);
+        const values = sheet.assigned ? { data: own } : await linkedValues(null, own);
         // Without it the copy is complete, only its creature stays unknown
         const base = await loadNpcBase(entry.campaignId, entry.id, keys, identity).catch((err: unknown) => {
           console.error('[npc] Reading the creature failed:', err instanceof Error ? err.name : 'unknown');

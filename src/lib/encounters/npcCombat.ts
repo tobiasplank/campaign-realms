@@ -9,7 +9,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { commonerContentSources } from '../campaignContent/characterContent';
 import { loadCampaignLibrary } from '../campaignContent/library';
 import type { Identity } from '../crypto/identity';
-import { UNARMED_STRIKE, weaponAttacks } from '../play/attacks';
+import { UNARMED_STRIKE, weaponAttacks, type WeaponAttack } from '../play/attacks';
 import { createRulesContent, type ContentSource, type RulesContent } from '../rules/srd521/content';
 import type { CharacterSheet } from '../rules/srd521/types';
 import { localize } from '../srd/content';
@@ -20,6 +20,17 @@ export function sheetWeaponName(ref: string, content: RulesContent, locale: stri
   const item = ref === UNARMED_STRIKE ? null : content.get('item', ref);
   return clip(item ? localize(item.name, locale) : unarmedName, ATTACK_NAME_MAX);
 }
+
+/** A weapon's attack as an encounter attack option */
+export const weaponOption = (attack: WeaponAttack, name: string): AttackOption => ({
+  name,
+  toHit: attack.attackBonus,
+  damage: attack.damage === '0' ? null : attack.damage,
+  ...(attack.ranged ? { ranged: true as const } : {}),
+  ...(attack.reach ? { reach: attack.reach } : {}),
+  ...(attack.distance ? { range: [attack.distance[0], attack.distance[1]] as [number, number] } : {}),
+  ...(attack.mastery ? { mastery: attack.mastery } : {}),
+});
 
 /**
  * Weapon attacks of a derived sheet as encounter attack options; with
@@ -32,7 +43,7 @@ export function sheetAttackOptions(sheet: CharacterSheet, content: RulesContent,
     .flatMap((attack): AttackOption[] => {
       const item = attack.ref === UNARMED_STRIKE ? null : content.get('item', attack.ref);
       const weapon = item ? localize(item.name, locale) : unarmedName;
-      const main: AttackOption = { name: sheetWeaponName(attack.ref, content, locale, unarmedName), toHit: attack.attackBonus, damage: attack.damage === '0' ? null : attack.damage, ...(attack.ranged ? { ranged: true as const } : {}), ...(attack.reach ? { reach: attack.reach } : {}), ...(attack.distance ? { range: [attack.distance[0], attack.distance[1]] as [number, number] } : {}), ...(attack.mastery ? { mastery: attack.mastery } : {}) };
+      const main = weaponOption(attack, sheetWeaponName(attack.ref, content, locale, unarmedName));
       if (!offHandName || !attack.offHand) return [main];
       return [main, { ...main, name: clip(formatMessage(offHandName, { weapon }), ATTACK_NAME_MAX), damage: attack.offHand === '0' ? null : attack.offHand, cost: 'bonus' }];
     })
