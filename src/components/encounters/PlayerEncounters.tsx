@@ -20,7 +20,7 @@ import { useCharacterPortraits } from './useCharacterPortraits';
 import { useCharacterSheets } from './useCharacterSheets';
 import { useEncounterNotes } from './useEncounterNotes';
 import { useEndedFight } from './useEndedFight';
-import { useHiddenRolls } from './useHiddenRolls';
+import { useFightSettings } from './useFightSettings';
 import { usePausedFights } from './usePausedFights';
 import { useSheetCombat } from './useSheetCombat';
 
@@ -28,7 +28,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
   const { identity, dictionary, ...props } = allProps;
   const t = dictionary.encounters;
   const running = useRunningFight(props.campaignId, identity);
-  const [hiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
+  const { hiddenRolls, reactionSeconds, pursuitRules } = useFightSettings(props.campaignId, props, t.settings.failed);
   const { keys } = useCampaignKeys(props.campaignId, identity);
   const { sheets } = useCharacterSheets(props, identity, keys, true);
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
@@ -95,12 +95,12 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
         pcArmor={combat.armor}
         pcSpeed={combat.speed}
         pcSheets={sheets}
-        reactionSeconds={props.reactionSeconds}
+        reactionSeconds={reactionSeconds}
         hiddenRolls={hiddenRolls}
         pcSaves={combat.saves}
         pcFeatures={combat.features}
         pcChase={combat.chase}
-          pursuitRules={props.pursuitRules}
+          pursuitRules={pursuitRules}
         ownPlay={ownPlay}
         blockedPlay={blockedPlay}
         portraits={portraits}

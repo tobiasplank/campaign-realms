@@ -50,7 +50,7 @@ import { useEndedFight } from './useEndedFight';
 import { useFightLoot } from './useFightLoot';
 import { pastTitle, useFightManager } from './useFightManager';
 import { useReportWriter } from './useFightReports';
-import { useHiddenRolls } from './useHiddenRolls';
+import { useFightSettings } from './useFightSettings';
 import { useLootContext } from './useLootContext';
 import { useNpcBooking } from './useNpcBooking';
 import { useParticipants } from './useParticipants';
@@ -129,7 +129,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
   const combat = useSheetCombat(sheets, dictionary, props.lang);
-  const [hiddenRolls, changeHiddenRolls] = useHiddenRolls(props.campaignId, props.hiddenRolls, t.settings.failed);
+  const { hiddenRolls, reactionSeconds, pursuitRules, changeHiddenRolls } = useFightSettings(props.campaignId, props, t.settings.failed);
   const { countXp, prepareLoot } = useFightLoot(allProps, keys, loot.load);
   const participants = useParticipants(allProps, sources, parties, sheets);
   const { options, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf } = participants;
@@ -358,13 +358,13 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           pcArmor={combat.armor}
         pcSpeed={combat.speed}
         pcSheets={sheets}
-        reactionSeconds={props.reactionSeconds}
+        reactionSeconds={reactionSeconds}
         hiddenRolls={hiddenRolls}
         onHiddenRolls={(on) => void changeHiddenRolls(on)}
           pcSaves={combat.saves}
           pcFeatures={combat.features}
           pcChase={combat.chase}
-          pursuitRules={props.pursuitRules}
+          pursuitRules={pursuitRules}
           ownPlay={ownPlay}
           blockedPlay={blockedPlay}
           portraits={portraits}
@@ -404,7 +404,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         {banner}
         <EncounterWizard
           lang={props.lang}
-          pursuitRules={props.pursuitRules}
+          pursuitRules={pursuitRules}
           key={quick ? (editing.pursuit ? 'quick-pursuit' : 'quick') : (editing.id ?? 'new')}
           dictionary={dictionary}
           campaignId={props.campaignId}

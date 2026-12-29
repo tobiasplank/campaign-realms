@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "characters": "patch" },
+  "summary": "Let open fights take in new characters, changed sheets and settings by themselves, and end with the corrected hit points"
+}

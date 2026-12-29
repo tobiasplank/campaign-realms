@@ -32,7 +32,8 @@ import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { reducePlayState } from '../play/detach';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
 import type { OwnerCheckpointReason } from './checkpoints';
-import { approvalRecordWire, campaignCharacterRecordWire, characterRecordWire, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
+import { approvalRecordWire, campaignCharacterRecordWire, characterRecordWire, toCharacterStatus, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
+import type { CharacterOutline } from './freshRecords';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, raw, record, str, type Parser } from '../api/wire';
 import { toCampaignRole } from '../campaign/roles';
@@ -457,6 +458,13 @@ export function fetchCampaignPlayers(campaignId: string): Promise<{ members: Cam
 /** Every character of the campaign (cards readable by members, sections granted to the reader) */
 export async function fetchCampaignRecords(campaignId: string): Promise<CampaignCharacterRecord[]> {
   return (await fetchCampaignPlayers(campaignId)).records;
+}
+
+const outlineWire = looseObject({ characters: arr(obj({ id: str, status: narrowed(toCharacterStatus), keyVersion: int, card: int, sheet: int })) });
+
+/** Status and revisions of the campaign's characters: whether an open page has the newest */
+export async function fetchCharacterOutline(campaignId: string): Promise<CharacterOutline[]> {
+  return (await request(`/api/campaigns/${campaignId}/characters?outline=1`, { method: 'GET' }, outlineWire)).characters;
 }
 
 /** The caller's own characters with owner grants */

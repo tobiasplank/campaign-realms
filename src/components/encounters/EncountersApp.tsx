@@ -25,7 +25,7 @@ import { useLiveCharacters } from './useLiveCharacters';
 import { DmEncounters, HistoryEncounters, PlayerEncounters, preloadViews } from './laterViews';
 
 function EncountersApp(pageProps: EncountersAppProps) {
-  const live = useLiveCharacters(pageProps.campaignId, pageProps, pageProps.view !== 'history');
+  const live = useLiveCharacters(pageProps.campaignId, pageProps.userId, pageProps, pageProps.view !== 'history');
   const props = { ...pageProps, records: live.records, ownRecords: live.ownRecords };
   const dictionary = getTranslations(props.lang);
   useEffect(() => preloadViews(props.view, props.isDm), [props.view, props.isDm]);

@@ -18,6 +18,7 @@ import type { Database } from '../../types/supabase.generated';
 import { canBringCharacters, isCampaignDm } from '../rbac';
 import { parseCharacterRules } from '../campaign/rules';
 import type { CharacterSectionName } from '../crypto/characterSections';
+import type { CharacterOutline } from './freshRecords';
 import { CHECKPOINT_SECTIONS, sameRevisions, toCheckpointReason, type StoredCheckpoint } from './checkpoints';
 import {
   sectionRowToEnvelope,
@@ -361,6 +362,24 @@ export async function loadCampaignCharacters(
       record.sections[section] = { envelope, grants: keys };
     }
     return [record];
+  });
+}
+
+/** Status and revisions of the campaign's characters, without content: an open page asks this at every change signal and loads the rest only when something is new */
+export async function loadCharacterOutline(supabase: ServerClient, campaignId: string): Promise<CharacterOutline[]> {
+  const { data: characters, error } = await supabase.from('characters').select('id, status, key_version').eq('campaign_id', campaignId).eq('kind', 'pc');
+  noteUnread(true, error);
+  if (!characters?.length) return [];
+  const { data: sections, error: sectionError } = await supabase
+    .from('character_sections')
+    .select('character_id, section, revision')
+    .in('character_id', characters.map((character) => character.id))
+    .in('section', ['card', 'sheet']);
+  noteUnread(true, sectionError);
+  const revisionOf = new Map((sections ?? []).map((row) => [`${row.character_id} ${row.section}`, row.revision]));
+  return characters.flatMap(({ id, status: stored, key_version: keyVersion }) => {
+    const status = toCharacterStatus(stored);
+    return status ? [{ id, status, keyVersion, card: revisionOf.get(`${id} card`) ?? 0, sheet: revisionOf.get(`${id} sheet`) ?? 0 }] : [];
   });
 }
 
