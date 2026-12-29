@@ -23,8 +23,8 @@ const COLORS = {
   muted: '#a8b9ad',
 } as const;
 
-/** The wordmark; where Cinzel isn't installed the serif stands in */
-const BRAND = "Cinzel, 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif";
+/** The wordmark, in the heading font of the pages; where Alegreya isn't installed the serif stands in */
+const BRAND = "Alegreya, 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif";
 const SERIF = "'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif";
 const SANS = "Inter, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
@@ -68,7 +68,7 @@ export function mailDocument({ locale, heading, paragraphs, button, footer }: Ma
     `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(paragraphs[0] ?? heading)}</div>`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${COLORS.canvas}" style="background-color:${COLORS.canvas};"><tr><td align="center" style="padding:32px 12px;">`,
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">',
-    `<tr><td align="center" style="padding:0 0 22px;font-family:${BRAND};font-size:24px;font-weight:700;letter-spacing:2px;color:${COLORS.goldLight};">CampaignRealms</td></tr>`,
+    `<tr><td align="center" style="padding:0 0 22px;font-family:${BRAND};font-size:24px;font-weight:700;color:${COLORS.sprout};">Campaign Realms</td></tr>`,
     `<tr><td bgcolor="${COLORS.card}" style="background-color:${COLORS.card};border:1px solid ${COLORS.line};border-top:3px solid ${COLORS.gold};border-radius:14px;padding:32px 28px;">`,
     `<h1 style="margin:0 0 14px;font-family:${SERIF};font-size:24px;font-weight:700;line-height:1.3;color:${COLORS.heading};">${escapeHtml(heading)}</h1>`,
     `<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td height="2" bgcolor="${COLORS.gold}" style="height:2px;line-height:2px;font-size:0;background-color:${COLORS.gold};">&nbsp;</td></tr></table>`,

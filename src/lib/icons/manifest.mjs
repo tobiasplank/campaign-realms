@@ -17,10 +17,9 @@
 export const ICON_MANIFEST = {
   // ---------------------------------------------------------------------------
   // Emblems (Game Icons): detailed fantasy artwork. Only for large display
-  // sizes (>= 32px: brand badge, empty states, cover placeholders); at text
+  // sizes (>= 32px: empty states, cover placeholders); at text
   // size they lose their detail. Use Lucide symbols for buttons and labels.
   // ---------------------------------------------------------------------------
-  brand: 'game-icons:crossed-swords',
   'emblem-castle': 'game-icons:castle',
   'emblem-map': 'game-icons:treasure-map',
   'emblem-chest': 'game-icons:chest',

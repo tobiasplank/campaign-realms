@@ -14,6 +14,7 @@
  * - Loads only the frame drawings in force, each from its own stylesheet
  *   (src/lib/frameFiles.ts); the head script adds another one when the
  *   device's choice differs or a member picks it.
+ * - Shows the seal in the tab in the wax of the theme (src/lib/brand/seal.ts).
  * - Asks for the heading font and the page's first data
  *   (`Astro.locals.early`, src/lib/api/early.ts) before anything else.
  */
@@ -26,9 +27,10 @@ import alegreyaFont from '@fontsource-variable/alegreya/files/alegreya-latin-wgh
 import cinzelFont from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2?url';
 import garamondFont from '@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2?url';
 import interFont from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
-import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, DEFAULT_FRAMES, DEFAULT_SMALL_FRAMES, FRAME_SETS, LARGE_FRAMES, SMALL_FRAMES, appearanceToAttributes, resolveAppearance, type AppearanceKey, type HeadingFontSetting } from '../lib/appearance';
+import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, DEFAULT_FRAMES, DEFAULT_SMALL_FRAMES, FRAME_SETS, LARGE_FRAMES, SMALL_FRAMES, THEMES, appearanceToAttributes, resolveAppearance, type AppearanceKey, type HeadingFontSetting } from '../lib/appearance';
 import { FRAME_FILES, frameFilesFor } from '../lib/frameFiles';
 import { CLIENT_HEADER } from '../lib/versions/client';
+import { TAB_ICON_PREFIX, tabIconPath } from '../lib/brand/seal';
 import { ownVersion } from '../lib/versions/current';
 import type { Locale } from '../i18n';
 import type { UnitSystem } from '../lib/ui/units';
@@ -67,6 +69,8 @@ const shownFrames = frameFilesFor(appearanceAttributes);
 const headingFonts: Record<HeadingFontSetting, string | null> = { alegreya: alegreyaFont, cinzel: cinzelFont, garamond: garamondFont, inter: interFont, serif: null };
 const headingFont = headingFonts[appearance.headingFont];
 const early = Astro.locals.early ?? [];
+const tabIconPrefix = TAB_ICON_PREFIX;
+const themes = THEMES;
 const pageVersion = ownVersion();
 const clientHeader = CLIENT_HEADER;
 ---
@@ -76,8 +80,10 @@ const clientHeader = CLIENT_HEADER;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href={tabIconPath(appearance.theme)} data-tab-icon />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/app.webmanifest" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
     {headingFont && <link rel="preload" as="font" type="font/woff2" href={headingFont} crossorigin />}
@@ -94,7 +100,7 @@ const clientHeader = CLIENT_HEADER;
         }
       </script>
     )}
-    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, defaultFrames, frameSets, defaultSmallFrames, smallFrames, largeFrames, frameFiles, shownFrames }}>
+    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, defaultFrames, frameSets, defaultSmallFrames, smallFrames, largeFrames, frameFiles, shownFrames, tabIconPrefix, themes }}>
       try {
         // Heading font values stored by earlier versions
         const legacyHeadingFonts = { sans: 'inter' };
@@ -133,6 +139,20 @@ const clientHeader = CLIENT_HEADER;
         new MutationObserver(resolve).observe(root, { attributes: true, attributeFilter: ['data-color-mode'] });
       } catch {
         // Old browsers without matchMedia listeners: the dark mode set by the server stays
+      }
+      // The symbol in the browser's tab has the color of the theme
+      try {
+        const root = document.documentElement;
+        const link = document.querySelector('[data-tab-icon]');
+        const paintTab = () => {
+          const theme = root.getAttribute('data-theme');
+          const href = tabIconPrefix + (themes.includes(theme) ? theme : themes[0]) + '.svg';
+          if (link.getAttribute('href') !== href) link.setAttribute('href', href);
+        };
+        paintTab();
+        new MutationObserver(paintTab).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+      } catch {
+        // The symbol the server chose stays
       }
       // Resolved frame set: the one chosen for the active theme, else the theme's default;
       // the drawing of cards and lists likewise, by default the one of the frame set,

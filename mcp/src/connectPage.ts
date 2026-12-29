@@ -15,6 +15,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { loadTranslations, type Locale } from '../../src/i18n';
 import type { TranslationDictionary } from '../../src/i18n/en';
 import { localeFromAcceptLanguage } from '../../src/i18n/negotiate';
+import { SEAL, SEAL_VIEW_BOX, sealBody } from '../../src/lib/brand/seal';
 import { ICONS } from '../../src/lib/icons/registry.generated';
 import { CONNECT_STYLE } from './connectStyle';
 import type { Session, SessionPhase } from './session';
@@ -39,7 +40,8 @@ interface PageState {
   withCode?: boolean;
 }
 
-const icon = (name: 'brand' | 'check', size: number): string =>
+const seal = `<svg viewBox="${SEAL_VIEW_BOX}" width="48" height="48" aria-hidden="true">${sealBody(SEAL, { wax: 'var(--wax)', shade: 'var(--wax-shade)', shine: 'var(--wax-shine)', mark: 'var(--wax-mark)' })}</svg>`;
+const icon = (name: 'check', size: number): string =>
   `<svg viewBox="${ICONS[name].viewBox}" width="${size}" height="${size}" aria-hidden="true">${ICONS[name].body}</svg>`;
 
 /** Every page has the same frame: painting, wordmark and card */
@@ -47,7 +49,7 @@ function documentOf(texts: Texts, lang: Locale, title: string, body: string): st
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(`${title} | ${texts.nav.brand}`)}</title>
 <style>${CONNECT_STYLE}</style></head>
 <body><div class="page"><figure class="scene"><figcaption>${escapeHtml(texts.auth.scenes['auth-tavern'])}</figcaption></figure>
-<div class="side"><div class="brand"><span>${icon('brand', 32)}</span>${escapeHtml(texts.nav.brand)}</div>
+<div class="side"><div class="brand">${seal}${escapeHtml(texts.nav.wordmark)}</div>
 <main><h1>${escapeHtml(title)}</h1>${body}</main></div></div></body></html>`;
 }
 

@@ -88,8 +88,6 @@
        (switched via data-body-font). Numbers use the narrative face with
        lining, tabular figures (.realm-num). */
     --realm-font-heading: var(--realm-font-family-alegreya);
-    /* Wordmark only (BrandLogo), independent of the heading font setting */
-    --realm-font-brand: var(--realm-font-family-cinzel);
     --realm-font-body: var(--realm-font-family-inter);
     --realm-font-narrative: var(--realm-font-family-garamond);
     --realm-font-numeric: var(--realm-font-family-garamond);
@@ -432,11 +430,12 @@
     --tag-success-border: rgba(45, 106, 79, 0.45);
     --tag-success-color: #74c69d;
 
-    /* Brand Logo / Icon Badge */
-    --brand-badge-bg: linear-gradient(135deg, #40916c 0%, #1b4332 100%);
-    --brand-badge-border: rgba(116, 198, 157, 0.4);
-    --brand-badge-shadow: 0 4px 12px rgba(6, 18, 11, 0.5);
-    --brand-badge-text: #06120b;
+    /* The seal (BrandSeal): wax in the color of the theme, the raised picture like parchment in every theme.
+       The tab symbols (scripts/generate-brand.ts) are painted from the same values: `pnpm brand` after a change */
+    --brand-seal-wax: color-mix(in srgb, var(--realm-forest-light) 65%, var(--realm-forest));
+    --brand-seal-shade: color-mix(in srgb, var(--realm-forest) 55%, var(--realm-forest-deep));
+    --brand-seal-shine: color-mix(in srgb, var(--realm-forest-leaf) 85%, var(--realm-forest-light));
+    --brand-seal-mark: #f8ecd0;
 
     /* Legacy CSS Variable Compatibility */
     --color-realm-forest: var(--realm-forest-dark);
@@ -541,11 +540,6 @@
     --input-focus-border: rgba(197, 160, 89, 0.85);
     --input-focus-ring: rgba(197, 160, 89, 0.25);
 
-    --brand-badge-bg: linear-gradient(135deg, #c5a059 0%, #7a581e 100%);
-    --brand-badge-border: rgba(226, 194, 117, 0.5);
-    --brand-badge-shadow: 0 4px 12px rgba(33, 21, 4, 0.5);
-    --brand-badge-text: #1a1205;
-
     /* Session timer bar under the navbar: theme color while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
     --realm-session-bar-start: #c5a059;
@@ -634,11 +628,6 @@
 
     --input-focus-border: rgba(59, 130, 246, 0.85);
     --input-focus-ring: rgba(59, 130, 246, 0.25);
-
-    --brand-badge-bg: linear-gradient(135deg, #2563eb 0%, #0d1b40 100%);
-    --brand-badge-border: rgba(96, 165, 250, 0.4);
-    --brand-badge-shadow: 0 4px 12px rgba(6, 10, 24, 0.5);
-    --brand-badge-text: #060911;
 
     /* Session timer bar under the navbar: theme color while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
@@ -729,11 +718,6 @@
 
     --input-focus-border: rgba(139, 92, 196, 0.85);
     --input-focus-ring: rgba(139, 92, 196, 0.25);
-
-    --brand-badge-bg: linear-gradient(135deg, #6d43a3 0%, #2a1840 100%);
-    --brand-badge-border: rgba(167, 139, 219, 0.4);
-    --brand-badge-shadow: 0 4px 12px rgba(16, 10, 24, 0.5);
-    --brand-badge-text: #0b0910;
 
     /* Session timer bar under the navbar: theme color while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
@@ -918,7 +902,7 @@
     --tag-success-border: rgba(29, 115, 80, 0.35);
     --tag-success-color: var(--realm-status-success-text);
 
-    --brand-badge-shadow: 0 3px 10px rgba(40, 32, 18, 0.22);
+    --brand-seal-wax: color-mix(in srgb, var(--realm-forest-light) 35%, var(--realm-forest));
     --realm-session-bar-track: rgba(40, 32, 18, 0.1);
 
     /* Veils: brighter spots and a softer edge on parchment */
@@ -984,14 +968,6 @@
   min-height: 1rem;
 }
 
-.realm-text-brand {
-  color: var(--realm-text-brand);
-}
-
-.realm-text-brand:hover {
-  color: var(--realm-text-brand-hover);
-}
-
 .realm-text-accent {
   color: var(--realm-text-accent);
 }
@@ -1000,11 +976,20 @@
   color: var(--realm-text-gold);
 }
 
-.realm-brand-badge {
-  background: var(--brand-badge-bg);
-  border: 1px solid var(--brand-badge-border);
-  box-shadow: var(--brand-badge-shadow);
-  color: var(--brand-badge-text);
+.realm-brand-seal [data-tone="wax"] {
+  fill: var(--brand-seal-wax);
+}
+
+.realm-brand-seal [data-tone="shade"] {
+  fill: var(--brand-seal-shade);
+}
+
+.realm-brand-seal [data-tone="shine"] {
+  fill: var(--brand-seal-shine);
+}
+
+.realm-brand-seal [data-tone="mark"] {
+  fill: var(--brand-seal-mark);
 }
 
 .realm-ambient-glow {
@@ -2238,11 +2223,6 @@
 .realm-character-card:hover,
 .realm-character-card:focus-within {
   border-color: var(--realm-border-accent);
-}
-
-/* Brand wordmark (BrandLogo) */
-.realm-font-brand {
-  font-family: var(--realm-font-brand);
 }
 
 /* ==========================================================================
