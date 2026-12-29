@@ -17,7 +17,7 @@ export const CONNECT_STYLE = `${face('Realm Heading', garamond, '400 800')}${fac
 --canvas:light-dark(#f2efdc,#0c140b);--card:light-dark(#f7f4e6,#172016);--sunken:light-dark(#e4dfc8,#222b20);
 --line:light-dark(#0818111f,#f2efdc2e);--control:light-dark(#4b5a50,#8d977f);
 --brand:light-dark(#1b4332,#d8f3dc);--heading:light-dark(#0c1a13,#f8fafc);--text:light-dark(#263029,#d2ddd5);--muted:light-dark(#454f47,#a8b9ad);
---accent:light-dark(#235540,#74c69d);--gold:light-dark(#77540f,#e2c275);
+--accent:light-dark(#235540,#74c69d);--wax:light-dark(#347859,#398362);--wax-shade:#1f4c36;--wax-shine:#4fb184;--wax-mark:#f8ecd0;--gold:light-dark(#77540f,#e2c275);
 --danger:light-dark(#a3261f,#fca5a5);--danger-surface:light-dark(#be302a1a,#7f1d1d4d);--danger-line:light-dark(#b4302a61,#b91c1c80)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--canvas);color:var(--text);font:1rem/1.5 'Realm Text',system-ui,sans-serif}
@@ -26,7 +26,6 @@ body{margin:0;background:var(--canvas);color:var(--text);font:1rem/1.5 'Realm Te
 .scene figcaption{display:none}
 .side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.25rem;padding:1.5rem 1.5rem 3rem}
 .brand{display:flex;align-items:center;gap:.5rem;font:700 1.5rem/1.2 'Realm Heading',serif;letter-spacing:.05em;color:var(--brand)}
-.brand span{display:grid;place-items:center;width:2.5rem;height:2.5rem;border-radius:.5rem;border:1px solid #74c69d66;background:linear-gradient(135deg,#40916c,#1b4332);color:#06120b}
 main{position:relative;width:100%;max-width:28rem;padding:1.75rem;border-radius:.75rem;background:var(--card)}
 main>*{position:relative;z-index:1}
 .steps{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem 1.1rem;margin:0 0 1rem;padding:0;list-style:none;font-size:.9375rem;color:var(--muted)}

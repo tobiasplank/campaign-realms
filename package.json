@@ -12,6 +12,7 @@
     "astro": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro",
     "icons": "node scripts/generate-icons.mjs",
     "themes": "node scripts/generate-themes.ts",
+    "brand": "node scripts/generate-brand.ts",
     "art": "node scripts/build-art.mjs",
     "mails": "vitest run src/lib/mail -u",
     "db:types": "scripts/gen-types.sh",

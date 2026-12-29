@@ -4,6 +4,7 @@ import type { texts as english } from '../en/server';
 export const texts: typeof english = {
   nav: {
     brand: "CampaignRealms",
+    wordmark: "Campaign Realms",
     home: "Startseite",
     login: "Anmelden",
     register: "Registrieren",
