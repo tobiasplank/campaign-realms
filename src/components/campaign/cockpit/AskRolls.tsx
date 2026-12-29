@@ -49,7 +49,7 @@ export default function AskRolls({ dictionary, lang, campaignId, userId, identit
         {t.open}
       </Button>
       {asking.asked.length > 0 && (
-        <ul className="max-h-60 space-y-2 overflow-y-auto" aria-label={t.asked}>
+        <ul className="max-h-36 space-y-2 overflow-y-auto" aria-label={t.asked}>
           {asking.asked.map((asked) => (
             <li key={asked.people[0].requestId}>
               <Answers dictionary={dictionary} title={asked.dc === null ? labelOf(asked.check) : formatMessage(t.askedDc, { check: labelOf(asked.check), dc: asked.dc })} asked={asked} asking={asking} />

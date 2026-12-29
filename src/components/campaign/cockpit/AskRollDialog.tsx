@@ -6,11 +6,11 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../../base/Alert';
+import BottomSearch from '../../base/BottomSearch';
 import Button from '../../base/Button';
 import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
 import NumberField from '../../base/NumberField';
-import SearchField from '../../base/SearchField';
 import CharacterAvatar from '../../character/CharacterAvatar';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/askRolls';
@@ -145,10 +145,10 @@ export default function AskRollDialog({ dictionary, lang, campaignId, identity, 
         </Button>
       }
     >
-      <div className="space-y-5">
+      <div className="realm-bottom-search-host">
+        <h3 className="text-sm font-semibold text-heading">{t.what}</h3>
+        <BottomSearch label={t.search} value={query} onChange={setQuery} clearLabel={t.searchClear} />
         <section className="space-y-2.5" aria-label={t.what}>
-          <h3 className="text-sm font-semibold text-heading">{t.what}</h3>
-          <SearchField label={t.search} hideLabel placeholder={t.search} value={query} onChange={setQuery} clearLabel={t.searchClear} />
           {hidden && check && <div className="realm-ask-checks">{chip(check)}</div>}
           {shown.map(({ group, entries }) => (
             <div key={group} className="space-y-1.5" role="group" aria-label={headings[group]}>
@@ -168,7 +168,7 @@ export default function AskRollDialog({ dictionary, lang, campaignId, identity, 
           )}
         </section>
 
-        <section className="space-y-2.5" aria-label={t.who}>
+        <section className="mt-2 space-y-2.5" aria-label={t.who}>
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-sm font-semibold text-heading">{t.who}</h3>
             {askable.length > 1 && (
@@ -202,7 +202,9 @@ export default function AskRollDialog({ dictionary, lang, campaignId, identity, 
           )}
         </section>
 
-        <NumberField label={t.dc} value={dc} onChange={setDc} min={DC_MIN} max={DC_MAX} optional hint={t.dcHint} />
+        <div className="mt-2">
+          <NumberField label={t.dc} value={dc} onChange={setDc} min={DC_MIN} max={DC_MAX} optional hint={t.dcHint} />
+        </div>
       </div>
     </Dialog>
   );

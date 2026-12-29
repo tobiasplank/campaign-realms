@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { afterScroll, atRest, AWAY_AFTER_PX, coveredBelow, type ScrollAway } from '../scrollAway';
+
+const along = (start: ScrollAway, ...tops: number[]) => tops.reduce(afterScroll, start);
+
+describe('a bar that makes room while reading on', () => {
+  it('goes away on the way down and comes back on the way up', () => {
+    const down = along(atRest(0), 5, 10, 40, 200);
+    expect(down.away).toBe(true);
+    expect(along(down, 195, 180).away).toBe(false);
+  });
+
+  it('counts many small steps together', () => {
+    expect(along(atRest(100), ...Array.from({ length: AWAY_AFTER_PX }, (_, step) => 101 + step)).away).toBe(true);
+  });
+
+  it('stays as it is while a finger only trembles', () => {
+    expect(along(atRest(100), 104, 99, 106, 101).away).toBe(false);
+    expect(along({ away: true, from: 300 }, 296, 302, 294).away).toBe(true);
+  });
+
+  it('measures the way back from the furthest point', () => {
+    expect(along({ away: true, from: 300 }, 500, 500 - AWAY_AFTER_PX).away).toBe(false);
+  });
+});
+
+describe('coveredBelow', () => {
+  it('is what the keyboard hides of a box', () => {
+    expect(coveredBelow(760, { offsetTop: 0, height: 460 })).toBe(300);
+    // The browser moved the page up itself, or there is no keyboard
+    expect(coveredBelow(760, { offsetTop: 384, height: 460 })).toBe(0);
+    expect(coveredBelow(760, { offsetTop: 0, height: 844 })).toBe(0);
+  });
+});
