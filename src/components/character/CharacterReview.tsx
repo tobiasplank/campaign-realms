@@ -240,7 +240,7 @@ function Review({
   isDm,
   otherDmExists,
   ownerIsDm,
-  rules,
+  rules: pageRules,
   outcomes,
   openChanges,
   reload,
@@ -278,6 +278,8 @@ function Review({
   const openedSheet = opened?.sheet.ok ? opened.sheet : null;
   const sheetValue = openedSheet?.value ?? null;
   const approval = useApprovalNeed(target, openedSheet, content, identity);
+  // The page's rules are those from when it was opened
+  const rules = approval?.rules ?? pageRules;
   /** null: no earlier approval or no comparable snapshot */
   const [changes, setChanges] = useState<SheetChange[] | null>(null);
   useEffect(() => {
