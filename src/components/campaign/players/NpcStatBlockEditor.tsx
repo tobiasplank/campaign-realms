@@ -79,6 +79,8 @@ interface Draft {
   assigned?: string;
   /** What a stat block picked now was copied from */
   origin: BaseOrigin | null;
+  /** Its attacks could not all be read and linked */
+  unread?: true;
   /** Label of the copied stat block */
   basedOn: string | null;
   form: CreatureForm | null;
@@ -223,9 +225,9 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
             dictionary={dictionary}
             onPick={(candidate, block) => {
               const form = creatureFromMonster(block.data, lang, refs.names);
-              update({ name: localize(block.name, lang), source: candidate.source, assigned: undefined, origin: block.origin, basedOn: candidate.label, form, original: { name: block.name, data: block.data, form: JSON.stringify(form) } });
+              update({ name: localize(block.name, lang), source: candidate.source, assigned: undefined, origin: block.origin, unread: block.unread, basedOn: candidate.label, form, original: { name: block.name, data: block.data, form: JSON.stringify(form) } });
             }}
-            onEmpty={() => update({ source: 'new', assigned: undefined, origin: null, basedOn: null, form: syncCreature(blankCreature(lang), lang, refs.names), original: null })}
+            onEmpty={() => update({ source: 'new', assigned: undefined, origin: null, unread: undefined, basedOn: null, form: syncCreature(blankCreature(lang), lang, refs.names), original: null })}
           />
           {data.form && <TextField label={s.name} hint={s.nameHint} value={data.name} onChange={(name) => update({ name })} required maxLength={120} />}
         </div>
@@ -267,7 +269,7 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
       else {
         const assigned = crypto.randomUUID();
         // A picked stat block came with its attacks linked
-        const given = data.basedOn !== null ? givenValues({ ...block, origin: data.origin }, data.source, assigned) : await ownValues(block.name, block.data, data.source, assigned);
+        const given = data.basedOn !== null ? givenValues({ ...block, origin: data.origin, unread: data.unread }, data.source, assigned) : await ownValues(block.name, block.data, data.source, assigned);
         await giveNpcValues(record, given, loaded.sheet, rebased(data), loaded.list, loaded.keys, identity);
       }
       queueToast(s.saved);
