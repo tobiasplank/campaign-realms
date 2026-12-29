@@ -60,9 +60,10 @@ export const isStrangeDevice = (seen: string | null, createdAt: string, now: num
 
 /**
  * Remembers the device of a completed sign-in (second factor included) and
- * tells the owner about one the account hasn't seen. Never fails the sign-in.
+ * tells the owner about one the account hasn't seen, unless a mail with a code
+ * just did (`told`). Never fails the sign-in.
  */
-export async function noteSignIn(context: Pick<APIContext, 'cookies' | 'request' | 'url'>, user: User): Promise<void> {
+export async function noteSignIn(context: Pick<APIContext, 'cookies' | 'request' | 'url'>, user: User, { told = false } = {}): Promise<void> {
   try {
     const service = createSupabaseServiceClient();
     if (!service) return;
@@ -74,7 +75,7 @@ export async function noteSignIn(context: Pick<APIContext, 'cookies' | 'request'
       return;
     }
     context.cookies.set(DEVICE_COOKIE, device, { path: '/', maxAge: DEVICE_COOKIE_MAX_AGE, httpOnly: true, sameSite: 'lax', secure: context.url.protocol === 'https:' });
-    if (isStrangeDevice(data, user.created_at, Date.now())) {
+    if (!told && isStrangeDevice(data, user.created_at, Date.now())) {
       void sendSecurityMail(user, 'newDevice', { origin: context.url.origin, device: describeDevice(context.request.headers.get('user-agent')) });
     }
   } catch (err) {

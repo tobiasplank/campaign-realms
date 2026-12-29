@@ -5,6 +5,8 @@
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
+import { askForCode, needsMailCode, PROBLEM_STATUS } from '../../../../lib/auth/signInAttempt';
+import { forgetTrust } from '../../../../lib/auth/trustedDevices';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { json } from '../../../../lib/http';
 import { apiError, errorCode, logApiError } from '../../../../lib/api/errors';
@@ -43,6 +45,18 @@ export const POST: APIRoute = async (context) => {
     return json({ success: false, code: 'mfaRequired', error: context.locals.t('auth.guard.mfaRequired') }, 401);
   }
 
+  // An app shuts everybody else out, so a session that never showed a code itself asks for one first; the page goes to it
+  if (assurance.current !== 'aal2') {
+    const { data: stored } = await supabase.auth.getSession();
+    const needsCode = await needsMailCode(currentUser.id, stored.session?.access_token);
+    if (needsCode === undefined || !stored.session) return apiError(context.locals.locale, 'api.serverError', 503);
+    if (needsCode) {
+      const problem = await askForCode(context, currentUser, stored.session, 'mail', { confirms: true });
+      if (problem) return apiError(context.locals.locale, `auth.errors.${problem}`, PROBLEM_STATUS[problem]);
+      return json({ success: false, code: 'mfaRequired', error: context.locals.t('auth.guard.mfaRequired') }, 401);
+    }
+  }
+
   try {
     const friendlyName =
       currentUser.user_metadata?.displayName ||
@@ -63,6 +77,7 @@ export const POST: APIRoute = async (context) => {
       const { data: left, error } = await serviceClient.auth.admin.mfa.listFactors({ userId: currentUser.id });
       if (error || left.factors.some((factor) => factor.status === 'verified')) return apiError(context.locals.locale, 'api.serverError', 503);
     }
+    if (replaces) await forgetTrust(currentUser.id);
     if (replaces) void sendSecurityMail(currentUser, 'mfaReplaced', { origin: context.url.origin });
 
     // 2. Enroll a new TOTP factor

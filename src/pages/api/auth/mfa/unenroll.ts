@@ -6,6 +6,8 @@
  */
 import type { APIRoute } from 'astro';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
+import { confirmSession } from '../../../../lib/auth/confirmedSessions';
+import { forgetTrust } from '../../../../lib/auth/trustedDevices';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
 import { IN_SETTINGS, takeGuess } from '../../../../lib/auth/guessLimit';
@@ -75,6 +77,10 @@ export const POST: APIRoute = async (context) => {
     return fail('disableFailed', 500);
   }
   if (!(await updateProfileAsServer(service, currentUser.id, { mfa_enabled: false }))) return fail('disableFailed', 500);
+  await forgetTrust(currentUser.id);
+  // This session has shown the app until now; without it a mailed code counts, which it needn't show as well
+  const { data: opened } = await supabase.auth.getSession();
+  await confirmSession(service, currentUser.id, opened.session?.access_token, 'app');
   const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: false } });
   if (metadataError) console.error('[auth] Saving the account metadata failed:', metadataError.status ?? 'unknown');
 

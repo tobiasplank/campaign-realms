@@ -11,6 +11,8 @@ import type { EmailOtpType } from '@supabase/supabase-js';
 import { safeRedirectPath } from '../../../lib/http';
 import { VAULT_ONBOARDING_PATH } from '../../../lib/auth/vaultOnboarding';
 import { PASSWORD_FORGOT_PATH, PASSWORD_RESET_PATH } from '../../../lib/auth/passwordReset';
+import { confirmSession } from '../../../lib/auth/confirmedSessions';
+import { forgetTrust } from '../../../lib/auth/trustedDevices';
 import { noteSignIn } from '../../../lib/auth/devices';
 import { sendSecurityMail } from '../../../lib/mail/security';
 import { createSupabaseServiceClient } from '../../../lib/supabase';
@@ -48,6 +50,10 @@ export const GET: APIRoute = async (context) => {
     if (type === 'recovery') return redirect(`${PASSWORD_FORGOT_PATH}?error=resetExpired`, 302);
     return redirect(`/login?error=confirmFailed&redirect=${encodeURIComponent(next)}`, 302);
   }
+  // The link came to the mailbox a code would go to, so it is the second factor;
+  // an account with an app still needs that. Unnoted, the next page asks for a code.
+  if (data.session && data.user) await confirmSession(createSupabaseServiceClient(), data.user.id, data.session.access_token, 'link');
+  if (type === 'email_change' && (data.user || change)) await forgetTrust(data.user?.id ?? change?.userId ?? '');
   // The reset link only ever leads to the new password form
   if (type === 'recovery') return redirect(PASSWORD_RESET_PATH, 302);
   if (change) await tellAddresses(change, url.origin);

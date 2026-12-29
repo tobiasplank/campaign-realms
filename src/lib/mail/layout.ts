@@ -37,6 +37,8 @@ export interface MailContent {
   heading: string;
   /** Paragraphs above the button; the first one also previews the mail in the inbox */
   paragraphs: string[];
+  /** A code to type, large below the first paragraph */
+  code?: string;
   /** `href` is written as it stands: escaped by the caller */
   button?: { label: string; href: string; hint: string };
   /** What to know besides, small below the line */
@@ -47,6 +49,9 @@ export interface MailContent {
 
 const paragraph = (text: string): string => `<p style="margin:0 0 16px;font-family:${SANS};font-size:16px;line-height:1.6;color:${COLORS.text};">${escapeHtml(text)}</p>`;
 
+const codeBlock = (code: string): string =>
+  `<p style="margin:0 0 20px;padding:16px;text-align:center;font-family:Consolas,Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:5px;color:${COLORS.heading};background-color:${COLORS.canvas};border:1px solid ${COLORS.forestLight};border-radius:10px;">${escapeHtml(code)}</p>`;
+
 const buttonBlock = ({ label, href, hint }: NonNullable<MailContent['button']>): string[] => [
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;"><tr><td bgcolor="${COLORS.forest}" style="background-color:${COLORS.forest};border:1px solid ${COLORS.forestLight};border-radius:10px;">`,
   `<a href="${href}" style="display:inline-block;padding:13px 26px;font-family:${SANS};font-size:16px;font-weight:600;line-height:1.3;color:${COLORS.heading};text-decoration:none;">${escapeHtml(label)}</a>`,
@@ -56,7 +61,7 @@ const buttonBlock = ({ label, href, hint }: NonNullable<MailContent['button']>):
 ];
 
 /** The whole HTML document of a mail */
-export function mailDocument({ locale, heading, paragraphs, button, footer, seal = ATTACHED_SEAL }: MailContent): string {
+export function mailDocument({ locale, heading, paragraphs, code, button, footer, seal = ATTACHED_SEAL }: MailContent): string {
   return [
     '<!doctype html>',
     `<html lang="${locale}">`,
@@ -79,7 +84,9 @@ export function mailDocument({ locale, heading, paragraphs, button, footer, seal
     `<tr><td bgcolor="${COLORS.card}" style="background-color:${COLORS.card};border:1px solid ${COLORS.line};border-top:3px solid ${COLORS.gold};border-radius:14px;padding:32px 28px;">`,
     `<h1 style="margin:0 0 14px;font-family:${SERIF};font-size:24px;font-weight:700;line-height:1.3;color:${COLORS.heading};">${escapeHtml(heading)}</h1>`,
     `<table role="presentation" width="72" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;"><tr><td height="2" bgcolor="${COLORS.gold}" style="height:2px;line-height:2px;font-size:0;background-color:${COLORS.gold};">&nbsp;</td></tr></table>`,
-    ...paragraphs.map(paragraph),
+    ...paragraphs.slice(0, 1).map(paragraph),
+    ...(code ? [codeBlock(code)] : []),
+    ...paragraphs.slice(1).map(paragraph),
     ...(button ? buttonBlock(button) : []),
     '</td></tr>',
     `<tr><td align="center" style="padding:20px 24px 0;font-family:${SANS};font-size:13px;line-height:1.6;color:${COLORS.muted};">${escapeHtml(footer)}</td></tr>`,

@@ -102,7 +102,7 @@ as $$
 $$;
 
 -- Starts an attempt; false when the account got too many mails
-create or replace function public.open_sign_in_attempt(p_user_id uuid, p_session_id uuid, p_known boolean, p_secret_hash text, p_code_hash text, p_sealed_session text)
+create or replace function public.open_sign_in_attempt(p_user_id uuid, p_session_id uuid, p_known boolean, p_secret_hash text, p_code_hash text default null, p_sealed_session text default null)
 returns boolean
 language plpgsql
 security definer

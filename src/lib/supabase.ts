@@ -131,6 +131,23 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
   return client;
 }
 
+/**
+ * For the return from a sign-in provider: reads what the way there left in the
+ * browser (the PKCE verifier) and writes no session, because that waits for
+ * the second factor (auth/signInAttempt.ts).
+ */
+export function createSupabaseExchangeClient(context: { cookies: AstroCookies; request: Request }): ServerClient {
+  const { supabaseUrl, supabaseAnonKey } = getSupabaseConfig();
+  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll: () => parseCookieHeader(context.request.headers.get('Cookie') ?? '').flatMap(({ name, value }) => (name.includes('-code-verifier') ? [{ name, value: value ?? '' }] : [])),
+      setAll: (cookies) => {
+        for (const { name, value } of cookies) if (!value && name.includes('-code-verifier')) context.cookies.delete(name, { path: '/' });
+      },
+    },
+  });
+}
+
 const sessionCookies = (request: Request) => parseCookieHeader(request.headers.get('Cookie') ?? '').filter(({ name, value }) => value && /^sb-.+-auth-token(?:\.\d+)?$/.test(name));
 
 /** Whether the browser sent a sign-in along, a good one or not */
