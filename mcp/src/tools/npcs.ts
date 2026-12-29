@@ -14,13 +14,13 @@ import type { Locale } from '../../../src/i18n';
 import { npcPath } from '../../../src/lib/campaign/paths';
 import { loadCampaignLibrary } from '../../../src/lib/campaignContent/library';
 import { loadMonsterIndex } from '../../../src/lib/companions/creatures';
-import { completeNpc, createNpcRow, fetchNpcs, nextNpcHandle, npcCard, openNpcSection, openNpcSectionWith, saveNpcSection, saveNpcStatBlock } from '../../../src/lib/npcs/client';
-import { parseNpcStatBlockSheet, type NpcStatBlockSheet } from '../../../src/lib/npcs/statBlock';
+import { completeNpc, createNpcRow, fetchNpcs, npcCard, openNpcSection, openNpcSectionWith, saveNpcSection, saveNpcStatBlock, setNpcCombat } from '../../../src/lib/npcs/client';
+import { emptyStatBlockPlay, parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockSheet } from '../../../src/lib/npcs/statBlock';
 import { campaignCandidates, copiedStatBlock, srdCandidates, type Candidate } from '../../../src/lib/npcs/statBlockSources';
 import type { NpcListResponse, NpcRecord } from '../../../src/lib/npcs/wire';
 import { isCampaignDm } from '../../../src/lib/rbac';
-import { newSectionHandle, type SectionHandle } from '../../../src/lib/characters/client';
-import { SECTION_VERSION, STORY_FIELDS, type CharacterStorySection } from '../../../src/lib/rules/srd521/parse';
+import { newSectionHandle } from '../../../src/lib/characters/client';
+import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../../../src/lib/rules/srd521/parse';
 import { localize } from '../../../src/lib/srd/content';
 import { ABILITIES } from '../../../src/lib/srd/vocabulary';
 import { isUuid, type PlainObject } from '../../../src/lib/validate';
@@ -106,21 +106,25 @@ async function chooseStatBlock(open: OpenCampaign, wanted: string, record: NpcRe
 }
 
 /**
- * Stores the first stat block of an NPC, or goes on where storing the same one
- * stopped before. False when the NPC holds other values that are switched off:
- * those stay as they are.
+ * Stores the first stat block of an NPC, or adds what is missing where storing
+ * the same one stopped before; what is stored is never written again (that is
+ * the app's, `makesNpc` in runtime.ts). False when the NPC holds other values
+ * that are switched off: those stay as they are.
  */
 async function giveStatBlock({ summary, keys, identity }: OpenCampaign, npcId: string, sheet: NpcStatBlockSheet): Promise<boolean> {
   const list = await fetchNpcs(summary.id);
   const record = list.records.find((entry) => entry.id === npcId);
   if (!record) throw new Error('The NPC is gone.');
-  let begun: { handle: SectionHandle } | null = null;
-  if (record.sections.sheet) {
-    const stored = await openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity);
-    if (!stored.ok || JSON.stringify(stored.value) !== JSON.stringify(parseNpcStatBlockSheet(sheet))) return false;
-    begun = { handle: stored.handle };
-  } else if (record.sections.state) return false;
-  await saveNpcStatBlock(record, sheet, begun, false, list, keys, identity);
+  if (!record.sections.sheet && !record.sections.state) {
+    await saveNpcStatBlock(record, sheet, null, false, list, keys, identity);
+    return true;
+  }
+  const stored = await openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity);
+  if (!stored.ok || JSON.stringify(stored.value) !== JSON.stringify(parseNpcStatBlockSheet(sheet))) return false;
+  const state = await openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity);
+  if (!state.ok && state.reason !== 'missing') return false;
+  if (!state.ok) await saveNpcSection(summary.id, npcId, 'state', emptyStatBlockPlay(), newSectionHandle(record.keyVersion), keys, identity);
+  await setNpcCombat(record, 'statblock');
   return true;
 }
 
@@ -130,53 +134,59 @@ const IN_PROGRESS_MS = 2 * 60_000;
 /** NPCs a call of this server began and could not finish: nobody else works on them */
 const startedHere = new Set<string>();
 
-/**
- * The member's own draft a new attempt goes on with: one of this name, or one
- * that never got a name. `busy`: it may still be written by another window.
- */
-export function unfinishedNpc(npcs: readonly OpenNpc[], name: string, userId: string, now: number, ours: ReadonlySet<string> = startedHere): { npc: OpenNpc; busy: boolean } | null {
-  const drafts = npcs.filter(({ record }) => record.status === 'draft' && record.ownerId === userId && !record.settings.controllerId);
-  const busy = ({ record }: OpenNpc) => !ours.has(record.id) && now - Date.parse(record.updatedAt) < IN_PROGRESS_MS;
-  const named = drafts.find((npc) => npc.name !== null && sameName(npc.name, name));
-  if (named) return { npc: named, busy: busy(named) };
-  const nameless = drafts.find((npc) => Object.keys(npc.record.sections).length === 0 && !busy(npc));
-  return nameless ? { npc: nameless, busy: false } : null;
+interface Unfinished {
+  npc: OpenNpc;
+  /** It carries the name of the new NPC; otherwise it never got one */
+  named: boolean;
+  /** Another window may still be writing it */
+  busy: boolean;
 }
 
-/**
- * Writes card and story and completes the NPC, a new one or a draft. What a
- * draft already holds stays: its portrait, its secrets and every text this
- * call doesn't give.
- */
-async function writeNpc(open: OpenCampaign, given: { name: string; role: string; story: CharacterStorySection }, draft: OpenNpc | null, list: NpcListResponse, linkOf: (publicId: string) => string): Promise<{ id: string; publicId: string }> {
+/** The member's own draft a new attempt goes on with: one of this name, or else one that never got a name */
+export function unfinishedNpc(npcs: readonly OpenNpc[], name: string, userId: string, now: number, ours: ReadonlySet<string> = startedHere): Unfinished | null {
+  const drafts = npcs.filter(({ record }) => record.status === 'draft' && record.ownerId === userId && !record.settings.controllerId);
+  const busy = ({ record }: OpenNpc) => !ours.has(record.id) && now - Date.parse(record.updatedAt) < IN_PROGRESS_MS;
+  const same = drafts.find((npc) => npc.name !== null && sameName(npc.name, name));
+  if (same) return { npc: same, named: true, busy: busy(same) };
+  const nameless = drafts.find((npc) => Object.keys(npc.record.sections).length === 0 && !busy(npc));
+  return nameless ? { npc: nameless, named: false, busy: false } : null;
+}
+
+/** What this call gives and a stored draft holds differently; the draft keeps its own, since stored texts are changed in the app */
+export function keptParts(stored: { card: CharacterCardSection | null; story: CharacterStorySection | null }, given: { role: string; story: CharacterStorySection }): string[] {
+  const role = stored.card && given.role && stored.card.classLabel !== given.role ? ['role'] : [];
+  const fields = stored.story?.fields;
+  return [...role, ...(fields ? NPC_STORY_FIELDS.filter((field) => given.story.fields[field].trim() && given.story.fields[field] !== fields[field]).map((field) => `story: ${field}`) : [])];
+}
+
+/** Writes what a new NPC, or a draft of one, still lacks and completes it. `kept`: what the draft holds otherwise than this call gives */
+async function writeNpc(
+  open: OpenCampaign,
+  given: { name: string; role: string; story: CharacterStorySection },
+  draft: OpenNpc | null,
+  list: NpcListResponse,
+  linkOf: (publicId: string) => string,
+): Promise<{ id: string; publicId: string; kept: string[] }> {
   const { summary, keys, identity } = open;
   const row = draft?.record ?? (await createNpcRow(summary.id));
   startedHere.add(row.id);
   let missing = 'name, story';
   try {
     const card = draft ? await openNpcSection(draft.record, 'card', list, keys, identity) : null;
-    if (!card?.ok) await saveNpcSection(summary.id, row.id, 'card', npcCard(given.name, given.role), draft ? await nextNpcHandle(draft.record, 'card', keys, identity) : newSectionHandle(row.keyVersion), keys, identity);
-    else if (given.role && card.value.classLabel !== given.role) await saveNpcSection(summary.id, row.id, 'card', { ...card.value, classLabel: given.role }, card.handle, keys, identity);
+    if (card && !card.ok && card.reason !== 'missing') throw new Error('Its name can not be read.');
+    if (!card?.ok) await saveNpcSection(summary.id, row.id, 'card', npcCard(given.name, given.role), newSectionHandle(row.keyVersion), keys, identity);
     missing = 'story';
     const story = draft ? await openNpcSection(draft.record, 'story', list, keys, identity) : null;
     if (story && !story.ok && story.reason !== 'missing') throw new Error('Its story can not be read.');
     if (!story?.ok) await saveNpcSection(summary.id, row.id, 'story', given.story, newSectionHandle(row.keyVersion), keys, identity);
-    else {
-      const fields = mergedStory(story.value.fields, given.story.fields);
-      if (JSON.stringify(fields) !== JSON.stringify(story.value.fields)) await saveNpcSection(summary.id, row.id, 'story', { ...story.value, fields }, story.handle, keys, identity);
-    }
     missing = 'last step that completes it';
     await completeNpc(summary.id, row.id);
+    startedHere.delete(row.id);
+    return { id: row.id, publicId: row.publicId, kept: keptParts({ card: card?.ok ? card.value : null, story: story?.ok ? story.value : null }, given) };
   } catch (err) {
     throw new Error(`The NPC ${row.id} was begun but is unfinished. Still missing: ${missing}; no stat block was stored. ${explain(err)} Call npc_create again with the same values: it finishes this NPC instead of creating another. ${linkOf(row.publicId)}`, { cause: err });
   }
-  startedHere.delete(row.id);
-  return { id: row.id, publicId: row.publicId };
 }
-
-/** Texts of this call over the stored ones; a field left out stays */
-export const mergedStory = (stored: CharacterStorySection['fields'], given: CharacterStorySection['fields']): CharacterStorySection['fields'] =>
-  Object.fromEntries(STORY_FIELDS.map((field) => [field, given[field].trim() ? given[field] : stored[field]])) as CharacterStorySection['fields'];
 
 /** One creation after the other, so two calls at once never take the same draft */
 let turn: Promise<unknown> = Promise.resolve();
@@ -207,7 +217,7 @@ export function npcTools({ session, origin }: ToolContext): Tool[] {
     const { list, npcs } = await loadNpcs(open);
     const unfinished = unfinishedNpc(npcs, given.name, open.identity.userId, Date.now());
     if (unfinished?.busy) return fail(`Nothing was written: an NPC of this name, ${unfinished.npc.record.id}, was begun moments ago and is not finished. Look with npc_list; if it is still unfinished in two minutes, call npc_create again and it is completed.`);
-    const known = allowDuplicate || unfinished ? undefined : npcs.find((npc) => npc.name !== null && sameName(npc.name, given.name));
+    const known = allowDuplicate || unfinished?.named ? undefined : npcs.find((npc) => npc.name !== null && sameName(npc.name, given.name));
     if (known) return { text: `Nothing was written: an NPC of this name exists already, ${known.record.id} (${COMBAT[known.record.settings.combat]}). Use this id, or allowDuplicate for another one.` };
     // Chosen first, so an unknown stat block leaves no NPC behind
     const sheet = wanted ? await chooseStatBlock(open, wanted, null, list) : null;
@@ -215,14 +225,15 @@ export function npcTools({ session, origin }: ToolContext): Tool[] {
     return finishing(async () => {
       const created = await writeNpc(open, given, unfinished?.npc ?? null, list, (id) => linkOf(campaign, id));
       const link = linkOf(campaign, created.publicId);
+      const kept = created.kept.length ? ` It already held other texts, which stayed as they were (${created.kept.join(', ')}); tell the user, who changes them in the app.` : '';
       if (sheet) {
         try {
           if (!(await giveStatBlock(open, created.id, sheet))) throw new Error('It holds other combat values.');
         } catch (err) {
-          return fail(`The NPC ${created.id} was created with name and story, but its stat block is not finished: ${explain(err)} Do not create the NPC again; call npc_statblock with the same stat block, it goes on from here. ${link}`);
+          return fail(`The NPC ${created.id} was created with name and story, but its stat block is not finished: ${explain(err)} Do not create the NPC again; call npc_statblock with the same stat block, it goes on from here.${kept} ${link}`);
         }
       }
-      return { text: `${unfinished ? 'Finished the NPC an earlier attempt had begun,' : 'Created NPC'} ${created.id}${sheet ? ' with its stat block' : ''}, hidden from the players. Revealing, assigning, a portrait and changes are done in the app: ${link}` };
+      return { text: `${unfinished ? 'Finished the NPC an earlier attempt had begun,' : 'Created NPC'} ${created.id}${sheet ? ' with its stat block' : ''}, hidden from the players.${kept} Revealing, assigning, a portrait and changes are done in the app: ${link}` };
     });
   }
 

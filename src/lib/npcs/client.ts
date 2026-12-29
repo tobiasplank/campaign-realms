@@ -122,7 +122,7 @@ export async function openNpcSection<S extends CharacterSectionName>(
  * its key and last revision, or a new key when the section doesn't exist.
  * Used when a section changes its kind (class levels and stat block).
  */
-export async function nextNpcHandle(record: NpcRecord, section: CharacterSectionName, keys: CampaignKeys, identity: Identity): Promise<SectionHandle> {
+async function nextHandle(record: NpcRecord, section: CharacterSectionName, keys: CampaignKeys, identity: Identity): Promise<SectionHandle> {
   const stored = record.sections[section];
   if (!stored) return newSectionHandle(record.keyVersion);
   const key = await sectionKey(record, section, keys, identity);
@@ -302,13 +302,13 @@ async function saveCombat<Sheet extends NpcSectionValue<'sheet'>, State extends 
 ): Promise<void> {
   const { campaignId, id, keyVersion } = record;
   const created: { section: CharacterSectionName; key: Uint8Array }[] = [];
-  const sheetHandle = sheet.handle ?? (await nextNpcHandle(record, 'sheet', keys, identity));
+  const sheetHandle = sheet.handle ?? (await nextHandle(record, 'sheet', keys, identity));
   await saveNpcSection(campaignId, id, 'sheet', sheet.value, sheetHandle, keys, identity);
   if (!record.sections.sheet) created.push({ section: 'sheet', key: sheetHandle.key });
 
   const current = record.sections.state && !state.reset ? await openNpcSectionWith(record, 'state', state.parse, list, keys, identity) : null;
   if (!current?.ok) {
-    const stateHandle = await nextNpcHandle(record, 'state', keys, identity);
+    const stateHandle = await nextHandle(record, 'state', keys, identity);
     await saveNpcSection(campaignId, id, 'state', state.empty(), stateHandle, keys, identity);
     if (!record.sections.state) created.push({ section: 'state', key: stateHandle.key });
   }
