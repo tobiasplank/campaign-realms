@@ -26,6 +26,14 @@ describe('writing a picture', () => {
     expect(encode).toHaveBeenCalledWith(expect.anything(), { quality: 85 });
   });
 
+  it('asks a browser that refused only once', async () => {
+    const write = vi.fn(withoutWebp);
+    const tools: EncodeTools = { write, encoder: async () => async () => new ArrayBuffer(7) };
+    await encodePicture(canvasOf().canvas, 0.8, tools);
+    expect((await encodePicture(canvasOf().canvas, 0.8, tools)).type).toBe('image/webp');
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it('writes JPEG on a white ground when the encoder does not load', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { canvas, context } = canvasOf();

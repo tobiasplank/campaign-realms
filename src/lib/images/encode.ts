@@ -3,7 +3,7 @@
  * Some browsers can't write WebP and answer with a PNG many times its size,
  * without an error, so the answer's type decides. Then an encoder of our own
  * writes the WebP; it loads only here. Every picture a member uploads passes
- * through `encodePicture`, except map tiles (src/lib/maps/cut.ts).
+ * through `encodePicture`, map tiles too.
  */
 type Canvas = HTMLCanvasElement | OffscreenCanvas;
 type Encoder = (pixels: ImageData, options: { quality: number }) => Promise<ArrayBuffer>;
@@ -11,6 +11,8 @@ type Encoder = (pixels: ImageData, options: { quality: number }) => Promise<Arra
 export interface EncodeTools {
   write: (canvas: Canvas, type: string, quality: number) => Promise<Blob | null>;
   encoder: () => Promise<Encoder>;
+  /** This browser answered with something else before: it is not asked again */
+  refused?: boolean;
 }
 
 const TOOLS: EncodeTools = {
@@ -25,9 +27,11 @@ const contextOf = (canvas: Canvas): CanvasRenderingContext2D | OffscreenCanvasRe
 };
 
 /** The picture as WebP; as JPEG only where neither the browser nor the encoder can write one. `quality` from 0 to 1 */
-export async function encodePicture(canvas: Canvas, quality: number, { write, encoder }: EncodeTools = TOOLS): Promise<Blob> {
-  const own = await write(canvas, 'image/webp', quality).catch(() => null);
+export async function encodePicture(canvas: Canvas, quality: number, tools: EncodeTools = TOOLS): Promise<Blob> {
+  const { write, encoder } = tools;
+  const own = tools.refused ? null : await write(canvas, 'image/webp', quality).catch(() => null);
   if (own?.type === 'image/webp') return own;
+  if (own) tools.refused = true;
   const context = contextOf(canvas);
   try {
     const encode = await encoder();
