@@ -22,6 +22,7 @@ import { texts as checkpoints } from './en/checkpoints';
 import { texts as restChoices } from './en/restChoices';
 import { texts as wearers } from './en/wearers';
 import { texts as handover } from './en/handover';
+import { texts as supplies } from './en/supplies';
 import { texts as toNpc } from './en/toNpc';
 import { texts as advancing } from './en/advancing';
 import { texts as items } from './en/items';
@@ -77,6 +78,7 @@ export const en = {
   ...restChoices,
   ...wearers,
   ...handover,
+  ...supplies,
   ...toNpc,
   ...advancing,
   ...items,

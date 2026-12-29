@@ -11,7 +11,7 @@
 import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import Icon, { type IconName } from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/characters';
+import '../../../i18n/parts/supplies';
 import { formatMessage } from '../../../lib/ui/format';
 import { formatMeasure, formatUnits } from '../../../lib/ui/units';
 import '../../../styles/play.css';
@@ -32,7 +32,7 @@ interface NeedsBarsProps {
 }
 
 export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, dictionary, lang, onSetFood, onSetWater }: NeedsBarsProps) {
-  const t = dictionary.characters.needs;
+  const t = dictionary.needs;
   const over = weight > capacity;
   const load = capacity > 0 ? Math.min(100, (weight / capacity) * 100) : 0;
   return (

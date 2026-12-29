@@ -26,6 +26,7 @@ import type { RestKind } from '../../lib/srd/schema';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
+import '../../i18n/parts/supplies';
 import {
   applyDamage,
   applyDeathSave,
@@ -553,7 +554,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
         if (entry) regained[use.key] = entry.total;
       }
       // The rest ends the day: a Constitution save when the day had some food but less than half (asked rolls count as passed)
-      const n = dictionary.characters.needs;
+      const n = dictionary.needs;
       let foodSave: number | undefined;
       if (dayNeeds && state.sustenance && !roller.asks && endDay(state.sustenance, dayNeeds).foodSave) foodSave = roller.d20('save', n.foodSave, dayNeeds.conSave)?.total;
       const { state: rested, day } = longRestEndingDay(state, limits, dayNeeds ?? null, regained, foodSave);
