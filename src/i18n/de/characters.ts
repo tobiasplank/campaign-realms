@@ -221,6 +221,7 @@ export const texts: typeof english = {
     },
     needs: {
       heading: "Traglast und Vorräte",
+      load: "Traglast",
       ofCapacity: "von {capacity} Traglast",
       unburdened: "Unbelastet",
       ofNeed: "{amount} von {need}",
@@ -519,6 +520,7 @@ export const texts: typeof english = {
       armorClassShield: "Schild: {name}",
       armorClassUnarmored: "Ungerüstete Verteidigung",
       armorClassBase: "Ohne Rüstung: 10 + Geschicklichkeitsmodifikator",
+      fromStatBlock: "Aus dem Werteblock",
       armorClassHint: "Die Rüstungsklasse folgt deiner angelegten Rüstung und deinem Schild. Ändern lassen sie sich im Charakter-Editor.",
       abilityChecks: "Attributswürfe",
       savingThrows: "Rettungswürfe",

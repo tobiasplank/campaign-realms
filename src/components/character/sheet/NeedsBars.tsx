@@ -25,13 +25,15 @@ interface NeedsBarsProps {
   weight: number;
   capacity: number;
   fasting: number;
+  /** Stat blocks keep no food and water: only the load shows */
+  loadOnly?: boolean;
   dictionary: TranslationDictionary;
   lang: string;
   onSetFood?: (pounds: number) => void;
   onSetWater?: (gallons: number) => void;
 }
 
-export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, dictionary, lang, onSetFood, onSetWater }: NeedsBarsProps) {
+export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, capacity, fasting, loadOnly = false, dictionary, lang, onSetFood, onSetWater }: NeedsBarsProps) {
   const t = dictionary.characters.needs;
   const over = weight > capacity;
   const load = capacity > 0 ? Math.min(100, (weight / capacity) * 100) : 0;
@@ -61,6 +63,8 @@ export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, ca
           <span>{formatMeasure(capacity, 'pound', lang)}</span>
         </div>
       </div>
+      {!loadOnly && (
+      <>
       <FillSlider
         label={t.foodToday}
         icon="utensils"
@@ -84,6 +88,8 @@ export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, ca
       />
       {fasting > 0 && <p className="text-2xs text-warning">{formatMessage(t.fasting, { days: fasting })}</p>}
       {onSetFood && <p className="text-2xs text-fg-muted">{t.dayHint}</p>}
+      </>
+      )}
     </div>
   );
 }

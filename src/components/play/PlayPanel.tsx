@@ -87,6 +87,8 @@ interface PlayPanelProps {
   correctsDeath?: boolean;
   /** Food and water a day needs and the Constitution save bonus: the Long Rest ends the day (plan 20261220, 4.3) */
   dayNeeds?: { food: number; water: number; conSave: number };
+  /** A stat block: its rests are its own, it has no hit dice and makes no death saves */
+  creature?: { shortRest: () => void; longRest: () => void };
 }
 
 const PIP_LIMIT = 10;
@@ -500,7 +502,7 @@ function ShortRestPanel({
   );
 }
 
-export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, stats, className, onLongRest, onShortRest, correctsDeath = false, variant = 'panel', dayNeeds }: PlayPanelProps) {
+export default function PlayPanel({ state, limits, onChange, roller, dictionary, labels, stats, className, onLongRest, onShortRest, correctsDeath = false, variant = 'panel', dayNeeds, creature }: PlayPanelProps) {
   const t = dictionary.characters.play;
   const [amount, setAmount] = useState('');
   const [critical, setCritical] = useState(false);
@@ -541,6 +543,11 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
 
   const longRestButton = (
     <ConfirmButton variant="ghost" size="sm" icon="bed" confirmLabel={t.longRestConfirm} disabled={dead} onConfirm={async () => {
+      if (creature) {
+        creature.longRest();
+        showToast(t.longRestDone);
+        return;
+      }
       // Item charges that come back by a roll ("1d6 + 1 daily at dawn") are rolled now; asked rolls
       // can't come back here, so then they all come back
       const regained: Record<string, number> = {};
@@ -569,7 +576,11 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
   );
   const rests = (
     <div className="realm-vitals__controls">
-      <Button variant="ghost" size="sm" icon="hourglass" disabled={dead} aria-expanded={resting} onClick={() => setResting((value) => !value)}>
+      <Button variant="ghost" size="sm" icon="hourglass" disabled={dead} aria-expanded={creature ? undefined : resting} onClick={() => {
+        if (!creature) return setResting((value) => !value);
+        creature.shortRest();
+        showToast(t.shortRestDone);
+      }}>
         {t.shortRest}
       </Button>
       {longRestButton}
@@ -663,10 +674,10 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
         />
       )}
 
-      {dying && !dead && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
+      {dying && !dead && !creature && <Toggle checked={critical} onChange={setCritical} label={t.critical} size="sm" />}
       {dead && <CorrectDeath state={state} limits={limits} onChange={onChange} corrects={correctsDeath} dictionary={dictionary} />}
 
-      {dying && (
+      {dying && !creature && (
         <div className="space-y-2">
           <h3 className={heading}>{t.deathSaves}</h3>
           <div className="flex flex-wrap items-center gap-6">

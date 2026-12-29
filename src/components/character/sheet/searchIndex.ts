@@ -13,7 +13,8 @@ import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
 import type { TranslationDictionary } from '../../../i18n/en';
-import { ABILITIES, SKILLS } from '../../../lib/srd/schema';
+import { ABILITIES, SKILLS, type MonsterSection } from '../../../lib/srd/schema';
+import type { LocalizedText } from '../../../lib/srd/content';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { STORY_FIELDS, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
@@ -43,8 +44,17 @@ export interface SheetIndexInput {
   limits: PlayLimits | null;
   /** Labels of every language with a dictionary */
   locales: readonly LocaleLabels[];
+  /** The entries of a stat block, in place of the actions of a class */
+  creature?: readonly CreatureEntryTerms[];
   /** Companion names, their creature in every language, and the player's notes on them */
   companions?: readonly { id: string; names: string[]; notes: string }[];
+}
+
+export interface CreatureEntryTerms {
+  /** Section and place in it */
+  key: string;
+  section: MonsterSection;
+  name: LocalizedText;
 }
 
 /** The training rows of the Features tab, shared with FeaturesTab */
@@ -70,7 +80,7 @@ export function trainingRows(sheet: CharacterSheet, labels: RulesLabels, diction
   ];
 }
 
-export function buildSheetIndex({ sheet, content, build, story, notes, playNotes = '', limits, locales, companions = [] }: SheetIndexInput): SearchIndex {
+export function buildSheetIndex({ sheet, content, build, story, notes, playNotes = '', limits, locales, companions = [], creature }: SheetIndexInput): SearchIndex {
   const entries: SearchEntry[] = [];
   const modules: SearchModule[] = [];
 
@@ -122,7 +132,7 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
   add(searchId.sense('insight'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passiveInsight]);
   add(searchId.sense('investigation'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passiveInvestigation]);
   if (sheet.darkvision > 0) add(searchId.sense('darkvision'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.darkvision]);
-  for (const sense of OTHER_SENSES) if (sheet.traits?.senses[sense]) add(searchId.sense(sense), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet[sense]]);
+  for (const sense of OTHER_SENSES) if ((sheet.creature?.senses ?? sheet.traits?.senses)?.[sense]) add(searchId.sense(sense), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet[sense]]);
   add(searchId.resistances, 'abilities', 'defenses', ({ dictionary }) => {
     const types = dictionary.vocabulary.damageTypes;
     return [dictionary.characters.sheet.resistances, ...sheet.resistances.map((type) => types[type as keyof typeof types])];
@@ -131,13 +141,17 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
 
   // Actions
   module('attacks', 'actions', ({ dictionary }) => [dictionary.characters.play.attacks]);
-  module('uses', 'actions', ({ dictionary }) => [dictionary.characters.sheet.uses]);
-  module('standard', 'actions', ({ dictionary }) => [dictionary.characters.sheet.standardActions]);
-  for (const ref of new Set(weaponAttacks(sheet, content).map((attack) => attack.ref))) {
-    add(searchId.attack(ref), 'actions', 'attacks', ({ labels, dictionary }) => [ref === UNARMED_STRIKE ? dictionary.characters.play.unarmedStrike : labels.entry('item', ref)]);
+  if (creature) {
+    for (const { key, section, name } of creature) add(searchId.entry(key), 'actions', 'attacks', ({ labels, dictionary }) => [labels.text(name), dictionary.statBlock.sections[section]]);
+  } else {
+    module('uses', 'actions', ({ dictionary }) => [dictionary.characters.sheet.uses]);
+    module('standard', 'actions', ({ dictionary }) => [dictionary.characters.sheet.standardActions]);
+    for (const ref of new Set(weaponAttacks(sheet, content).map((attack) => attack.ref))) {
+      add(searchId.attack(ref), 'actions', 'attacks', ({ labels, dictionary }) => [ref === UNARMED_STRIKE ? dictionary.characters.play.unarmedStrike : labels.entry('item', ref)]);
+    }
+    for (const use of limits?.uses ?? []) add(searchId.use(use.key), 'actions', 'uses', ({ labels }) => [labels.text(use.name) || use.key]);
+    for (const action of STANDARD_ACTIONS) add(searchId.action(action), 'actions', 'standard', ({ dictionary }) => [dictionary.characters.sheet.actions[action].name]);
   }
-  for (const use of limits?.uses ?? []) add(searchId.use(use.key), 'actions', 'uses', ({ labels }) => [labels.text(use.name) || use.key]);
-  for (const action of STANDARD_ACTIONS) add(searchId.action(action), 'actions', 'standard', ({ dictionary }) => [dictionary.characters.sheet.actions[action].name]);
 
   // Spellbook
   if (hasSpells(sheet)) {

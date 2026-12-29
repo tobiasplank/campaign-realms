@@ -57,7 +57,7 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed, po
   const close = useCallback(() => setDetail(null), []);
   const ac = sheet.armorClass;
   const parts = [
-    ac.armor ? formatMessage(t.armorClassArmor, { name: labels.entry('item', ac.armor) }) : ac.unarmoredDefense ? t.armorClassUnarmored : t.armorClassBase,
+    sheet.creature ? t.fromStatBlock : ac.armor ? formatMessage(t.armorClassArmor, { name: labels.entry('item', ac.armor) }) : ac.unarmoredDefense ? t.armorClassUnarmored : t.armorClassBase,
     ...(ac.shield ? [formatMessage(t.armorClassShield, { name: labels.entry('item', ac.shield) })] : []),
     // Worn armor and shields lose part of their protection (phase L house rule)
     ...(ac.conditionLoss ? [formatMessage(dictionary.itemConditions.armorLoss, { loss: ac.conditionLoss })] : []),
@@ -125,7 +125,7 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed, po
               ))}
             </ul>
             <p className="text-sm text-fg-secondary">{info.stats.ac}</p>
-            <p className="text-xs text-fg-muted">{t.armorClassHint}</p>
+            {!sheet.creature && <p className="text-xs text-fg-muted">{t.armorClassHint}</p>}
           </div>
         )}
         {detail === 'initiative' && (
@@ -136,14 +136,14 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed, po
         )}
         {detail === 'speed' && (
           <div className="space-y-3">
-            <StatFacts rows={[[t.speed, formatMeasure(speed ?? sheet.speed, 'foot')]]} />
+            <StatFacts rows={[[t.speed, sheet.creature ? labels.text(sheet.creature.speedText) : formatMeasure(speed ?? sheet.speed, 'foot')]]} />
             <p className="text-sm text-fg-secondary">{info.stats.speed}</p>
             {reduced && <p className="text-xs text-warning">{formatMessage(info.stats.speedReduced, { speed: formatMeasure(sheet.speed, 'foot') })}</p>}
           </div>
         )}
         {detail === 'proficiency' && (
           <div className="space-y-3">
-            <StatFacts rows={[[t.proficiency, labels.modifier(sheet.proficiencyBonus)], [info.stats.level, String(sheet.level)]]} />
+            <StatFacts rows={[[t.proficiency, labels.modifier(sheet.proficiencyBonus)], ...(sheet.creature ? [] : [[info.stats.level, String(sheet.level)] as [string, string]])]} />
             <p className="text-sm text-fg-secondary">{info.stats.proficiency}</p>
           </div>
         )}

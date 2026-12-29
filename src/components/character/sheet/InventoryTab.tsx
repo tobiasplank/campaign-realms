@@ -551,8 +551,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         )}
         {equipment && (
           <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-supplies space-y-4 lg:only:col-span-2" data-drawing="2">
-            <h3 className="font-serif text-lg font-bold text-heading">{dictionary.characters.needs.heading}</h3>
+            <h3 className="font-serif text-lg font-bold text-heading">{sheet.creature ? dictionary.characters.needs.load : dictionary.characters.needs.heading}</h3>
             <NeedsBars
+              loadOnly={sheet.creature !== undefined}
               food={equipment.sustenance?.food ?? 0}
               foodNeed={needs.food}
               water={equipment.sustenance?.water ?? 0}

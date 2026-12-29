@@ -10,6 +10,7 @@ import { RepairOffersContext, useRepairLink, useRepairOffers } from '../characte
 import { castOptions, castWith, itemSpellGrants, optionFor, spellbookEntries, type CastWay } from '../../lib/play/spellbook';
 import Alert from '../base/Alert';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
+import type { SheetPersona } from '../character/sheet/PersonaTab';
 import CoreStats from '../character/sheet/CoreStats';
 import type { InventoryLedgerView } from '../character/useInventoryLedger';
 import type { RulesLabels } from '../character/labels';
@@ -299,6 +300,7 @@ export function PlayableSheet({
   portrait,
   companionAction,
   countsWear = true,
+  persona,
   head,
   afterHead,
 }: {
@@ -316,6 +318,8 @@ export function PlayableSheet({
    * (audit WP-05, F-A9c-3).
    */
   countsWear?: boolean;
+  /** NPC pages: story and notes of the persona tab */
+  persona?: SheetPersona;
   /** Another action in the Companions tab (DM roles: assign a companion) */
   companionAction?: ReactNode;
   /** The portrait in the middle of the paper doll (inventory tab) */
@@ -445,6 +449,7 @@ export function PlayableSheet({
         inventory={inventory}
         portrait={portrait}
         companionAction={companionAction}
+        persona={persona}
       />
     </RepairOffersContext.Provider>
     </ItemCareContext.Provider>
