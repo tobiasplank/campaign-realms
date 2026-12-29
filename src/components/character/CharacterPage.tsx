@@ -70,6 +70,7 @@ import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useGiftBooking } from './useGiftBooking';
 import { queueToast, showToast } from '../../lib/ui/toast';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { CharacterSheetSection } from '../../lib/rules/srd521/parse';
 import type { CharacterPlayState } from '../../lib/play/state';
@@ -542,7 +543,7 @@ function View({
       rebase={rebase}
       userId={identity.userId}
       opened={opened}
-      sheetRevision={opened.sheetHandle?.revision ?? 0}
+      sheetRevision={opened.sheetHandle?.revision}
       sheet={sheet}
       content={content}
       dictionary={dictionary}
@@ -573,11 +574,12 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
   const [record, setRecord] = useState(initialRecord);
   const [look, setLook] = useState(initialRecord.editWaits ? 1 : 0);
   useRealtime(record.campaignId, EDIT_TABLES, () => setLook((count) => count + 1), { throttleMs: 1500, enabled: record.campaignId !== null });
-  const reloadRecord = useCallback(() => {
-    fetchOwnCharacter(initialRecord.id)
-      .then((loaded) => setRecord((held) => fresher(held, loaded)))
-      .catch((err) => console.error('[characters] Loading the changed character failed:', err));
+  const reloadRecord = useCallback(async () => {
+    const loaded = await fetchOwnCharacter(initialRecord.id);
+    setRecord((held) => fresher(held, loaded));
   }, [initialRecord.id]);
+  // A change may arrive while there is no network: its code is here by then
+  useEffect(() => whenIdle(LiveEdit.preload), []);
 
   // A DM approves while the owner looks at the page (phase F3).
   useRealtime(record.campaignId, APPROVAL_TABLES, () => {

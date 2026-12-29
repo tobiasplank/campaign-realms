@@ -13,7 +13,7 @@ import { openOwnSection, storeSection, type SectionHandle } from '../../lib/char
 import type { CharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { emptyPlayState, normalizePlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { emptyPlayState, openedPlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { ownRebase, showSheetConflict } from '../play/ownPlayState';
 import { useFittedPlay } from '../play/useFittedPlay';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from '../play/usePlayState';
@@ -25,8 +25,6 @@ interface CharacterLinkProps {
   campaignId: string;
   record: CharacterRecord;
   derived: DerivedSheet;
-  /** Of the sheet `derived` comes from; goes up when a DM role changes the character during the fight */
-  sheetRevision: number;
   identity: Identity;
   dictionary: TranslationDictionary;
   /** Reports the play state, so spells in the encounter spend slots like on the sheet (phase E5) */
@@ -61,8 +59,8 @@ export default function CharacterLink(props: CharacterLinkProps) {
   return opened ? <Linked {...props} opened={opened} /> : null;
 }
 
-function Linked({ campaignId, record, derived, sheetRevision, identity, dictionary, opened, onPlay }: CharacterLinkProps & { opened: Opened }) {
-  const limits = useMemo(() => playLimits(derived.sheet, derived.content), [derived]);
+function Linked({ campaignId, record, derived, identity, dictionary, opened, onPlay }: CharacterLinkProps & { opened: Opened }) {
+  const own = useMemo(() => playLimits(derived.sheet, derived.content, derived.revision), [derived]);
   const stateKey = useRef<string | null>(record.sections.state?.wrappedKey ?? null);
   const store = useCallback<PlayStateWriter>(
     async (value, handle) => {
@@ -76,9 +74,9 @@ function Linked({ campaignId, record, derived, sheetRevision, identity, dictiona
   const writable = !opened.damaged && !record.rekeyRequired;
   const play = usePlayState({
     keyVersion: record.keyVersion,
-    initial: normalizePlayState(opened.value ?? emptyPlayState(), limits),
+    initial: openedPlayState(opened.value ?? emptyPlayState(), own),
     handle: opened.handle,
-    limits,
+    limits: own,
     enabled: writable,
     store,
     rebase,
@@ -86,7 +84,7 @@ function Linked({ campaignId, record, derived, sheetRevision, identity, dictiona
     channel: `character:${record.id}`,
     parse: parsePlayState,
   });
-  useFittedPlay(play, limits, sheetRevision, writable);
+  const limits = useFittedPlay(play, own, opened.value, writable);
   // Only the page that stores this character books the fight (S2: one writer per browser)
   useEncounterLink({
     link: { campaignId, characterId: record.id, identity },

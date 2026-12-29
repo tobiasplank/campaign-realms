@@ -12,6 +12,9 @@ import { freshRecords } from '../../lib/characters/freshRecords';
 import { untilCalm } from '../../lib/ui/calm';
 import { ENCOUNTER_PARAM, type HeldCharacters } from './encounterPages';
 
+/** After a failure, mostly without network; the last one repeats */
+const AGAIN_MS = [2_000, 5_000, 20_000, 60_000, 300_000];
+
 const busy = () => document.querySelector('dialog[open]') !== null || new URLSearchParams(window.location.search).has(ENCOUNTER_PARAM);
 
 interface LiveCharactersProps {
@@ -27,19 +30,28 @@ export default function LiveCharacters({ campaignId, own, look, onFresh }: LiveC
   const loads = useRef(0);
   const reload = useCallback(async () => {
     const load = ++loads.current;
-    try {
-      const [records, ownRecords] = await Promise.all([fetchCampaignRecords(campaignId), own ? fetchOwnCharacters() : []]);
-      await untilCalm(busy);
-      // A newer answer is on its way
-      if (load !== loads.current) return;
-      onFresh((held) => {
-        const next = { records: freshRecords(held.records, records), ownRecords: freshRecords(held.ownRecords, ownRecords) };
-        return next.records === held.records && next.ownRecords === held.ownRecords ? held : next;
-      });
-    } catch (err) {
-      console.error('[encounters] Loading the changed characters failed:', err);
+    // Until it worked or a newer change asks
+    for (let failures = 0; load === loads.current; failures++) {
+      try {
+        const [records, ownRecords] = await Promise.all([fetchCampaignRecords(campaignId), own ? fetchOwnCharacters() : []]);
+        await untilCalm(busy);
+        // A newer answer is on its way
+        if (load !== loads.current) return;
+        onFresh((held) => {
+          const next = { records: freshRecords(held.records, records), ownRecords: freshRecords(held.ownRecords, ownRecords) };
+          return next.records === held.records && next.ownRecords === held.ownRecords ? held : next;
+        });
+        return;
+      } catch (err) {
+        console.error('[encounters] Loading the changed characters failed:', err);
+        await new Promise((resolve) => setTimeout(resolve, AGAIN_MS[Math.min(failures, AGAIN_MS.length - 1)]));
+      }
     }
   }, [campaignId, own, onFresh]);
-  useEffect(() => void reload(), [look, reload]);
+  useEffect(() => {
+    const asked = loads;
+    void reload();
+    return () => void asked.current++;
+  }, [look, reload]);
   return null;
 }
