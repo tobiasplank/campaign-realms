@@ -49,7 +49,7 @@ export const texts: typeof english = {
       counted: "EP eingetragen.",
       sent: "An deinen DM gesendet.",
       sendFailed: "Der Eintrag konnte nicht gesendet werden. Bitte versuche es noch einmal.",
-      sendUnclear: "Es kam keine Antwort. Sieh auf dem Bogen nach, ob der Eintrag schon da ist, bevor du ihn noch einmal sendest.",
+      sendUnclear: "Es ist unklar, ob es gespeichert wurde. Sieh auf dem Bogen nach.",
       pending: "Wartet auf deinen DM: {items}",
     },
     grant: {

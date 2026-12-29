@@ -47,7 +47,7 @@ export const texts = {
       counted: "XP entered.",
       sent: "Sent to your DM.",
       sendFailed: "The entry could not be sent. Please try again.",
-      sendUnclear: "No answer came. Check on the sheet whether the entry is already there before you send it again.",
+      sendUnclear: "It is unclear whether this was saved. Check on the sheet.",
       pending: "Waiting for your DM: {items}",
     },
     grant: {
