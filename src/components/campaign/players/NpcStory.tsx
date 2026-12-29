@@ -121,6 +121,7 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
                       </button>
                     )}
                   </div>
+                  {field === 'secrets' && <p className="text-2xs text-fg-muted">{t.page.secretsHint}</p>}
                   {text.trim() ? <p className="whitespace-pre-line break-words text-sm text-fg-secondary">{text}</p> : <p className="text-sm text-fg-faint">{locked ? t.locked : t.page.empty}</p>}
                 </>
               )}
