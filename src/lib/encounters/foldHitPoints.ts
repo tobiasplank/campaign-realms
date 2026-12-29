@@ -88,7 +88,10 @@ export function applyHitPoints(fold: Fold, event: HitPointEvent, seq: number): v
       if (event.applied !== undefined && event.applied < item.reported) break;
       item.reported = Math.max(item.reported, event.applied ?? 0);
       const reported = { hp: event.hp, hpMax: event.hpMax, temp: event.temp, dying: event.dying, dead: event.dead, conditions: event.conditions, deathSaves: event.deathSaves };
-      if (item.setPending === null || event.applied !== undefined) item.reports = [...item.reports, { applied, pc: reported }];
+      if (item.setPending === null || event.applied !== undefined) {
+        const within = state.pcEffects.filter((effect) => effect.pid === item.pid && effect.born <= applied);
+        item.reports = [...item.reports, { applied, pc: reported, effects: within.some((effect) => effect.rev > applied) ? null : within.map((effect) => ({ ...effect })) }];
+      }
       if (item.setPending !== null && (event.applied === undefined || event.applied < item.setPending)) break;
       item.setPending = null;
       item.awaiting = false;

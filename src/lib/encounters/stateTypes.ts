@@ -27,6 +27,8 @@ export type FactionMark = { seq: number; secret: boolean } & ({ kind: 'relation'
 export interface PcReport {
   applied: number;
   pc: PcHitPoints;
+  /** The changes booked into them, as they stood then; null when one was corrected before the report came */
+  effects: readonly PcEffect[] | null;
 }
 
 export interface Combatant {

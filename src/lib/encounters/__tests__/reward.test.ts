@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeReward, type OpponentFacts } from '../reward';
+import { computeReward } from '../fightReward';
+import type { OpponentFacts } from '../reward';
 import { parseRewardPlan } from '../events';
 import { rewardPlan } from '../launch';
 import type { PreparedParticipant } from '../prepared';
