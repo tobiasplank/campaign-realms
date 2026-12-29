@@ -8,12 +8,14 @@ import { createSupabaseServerClient, keepSessionCookies } from '../../supabase';
 const NAME = 'sb-realm-auth-token';
 let answer: { status: number; body: object };
 let written: Record<string, string>;
+let options: Record<string, unknown>[];
 
 beforeEach(() => {
   vi.stubEnv('PUBLIC_SUPABASE_URL', 'https://realm.example');
   vi.stubEnv('PUBLIC_SUPABASE_ANON_KEY', 'anon');
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify(answer.body), { status: answer.status, headers: { 'Content-Type': 'application/json' } }));
   written = {};
+  options = [];
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -26,7 +28,10 @@ function browser(expiresAt = 1) {
   const value = `base64-${Buffer.from(JSON.stringify({ access_token: 'a.b.c', refresh_token: 'old', token_type: 'bearer', expires_in: 3600, expires_at: expiresAt, user })).toString('base64url')}`;
   const cookies = {
     get: (name: string) => (name in written ? { value: written[name] } : undefined),
-    set: (name: string, to: string) => void (written[name] = to),
+    set: (name: string, to: string, how: Record<string, unknown>) => {
+      written[name] = to;
+      options.push(how);
+    },
     delete: (name: string) => void (written[name] = ''),
   } as unknown as AstroCookies;
   const request = new Request('https://realm.example/', { method: 'POST', headers: { Accept: 'application/json', Cookie: `theme=dark; ${NAME}.0=${value.slice(0, 60)}; ${NAME}.1=${value.slice(60)}` } });
@@ -49,6 +54,19 @@ it.each([429, 409])('leaves them to the page when the service answers %i', async
   expect(isUnclear(error)).toBe(true);
   keepSessionCookies(context);
   expect(written).toEqual(context.sent);
+});
+
+it('renews a sign-in from before and keeps it from page scripts', async () => {
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const user = { id: 'mira', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
+  answer = { status: 200, body: { access_token: `${part({ alg: 'HS256' })}.${part({ sub: 'mira', exp })}.${part({})}`, refresh_token: 'new', token_type: 'bearer', expires_in: 3600, expires_at: exp, user, ...user } };
+  const { data, error } = await createSupabaseServerClient(browser()).auth.getUser();
+  expect([error, data.user?.id]).toEqual([null, 'mira']);
+  const stored = Object.entries(written).filter(([, value]) => value);
+  expect(Buffer.from(stored.map(([, value]) => value).join('').replace('base64-', ''), 'base64url').toString()).toContain('"refresh_token":"new"');
+  expect(options.length).toBeGreaterThan(0);
+  for (const how of options) expect(how).toMatchObject({ httpOnly: true, path: '/', sameSite: 'lax' });
 });
 
 it('gives up renewing after a few seconds, not after half a minute', async () => {
