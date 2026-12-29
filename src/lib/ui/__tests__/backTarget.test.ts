@@ -63,6 +63,12 @@ describe('resolveBackTarget', () => {
     expect(kept.get(`realm-back:${current}`)).toBe('/campaigns/y73hj5bsbn');
   });
 
+  it.each(['/dashboard', '/campaigns/y73hj5bsbn', '/campaigns/y73hj5bsbn/fight'])('leads from %s to the sheet and back there, also after its editor', (from) => {
+    const { target, kept } = visit(`${origin}${from}`);
+    expect(target.href).toBe(from);
+    for (const next of [`${origin}${current}/edit`, '']) expect(visit(next, Object.fromEntries(kept)).target.href).toBe(from);
+  });
+
   it('mends a target stored before', () => {
     expect(visit('', { [`realm-back:${current}`]: view }).target.href).toBe('/campaigns/y73hj5bsbn');
     expect(visit('', { [`realm-back:${current}`]: '/campaigns/y73hj5bsbn/players' }).target.href).toBe('/campaigns/y73hj5bsbn/players');
