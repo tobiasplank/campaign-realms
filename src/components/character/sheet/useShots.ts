@@ -21,7 +21,7 @@ export interface Ammo {
   name: string;
 }
 
-function wordsFor(texts: AmmoTexts, slug: string): AmmoTexts['other'] {
+export function wordsFor(texts: AmmoTexts, slug: string): AmmoTexts['other'] {
   if (slug === 'arrows' || slug === 'bolts' || slug === 'needles') return texts[slug];
   return slug === 'firearm-bullets' || slug === 'sling-bullets' ? texts.bullets : texts.other;
 }

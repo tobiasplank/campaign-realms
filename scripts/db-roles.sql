@@ -502,6 +502,8 @@ begin
   perform pg_temp.expect('another player for this character', pg_temp.try_as('player2', v_write), '42501');
   perform pg_temp.expect('a DM in the player''s name', pg_temp.try_as('dm', v_write), '42501');
   perform pg_temp.expect('a stranger', pg_temp.try_as('stranger', v_write), '42501');
+  perform pg_temp.expect('a player picks up ammunition', pg_temp.try_as('player', replace(v_write, 'record_own_inventory_text', 'record_own_inventory_recovery')), 'ok');
+  perform pg_temp.expect('another player for this character', pg_temp.try_as('player2', replace(v_write, 'record_own_inventory_text', 'record_own_inventory_recovery')), '42501');
   perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/a.bin', 1048576, v_camp);
   begin
     perform public.reserve_media(v_player, 'campaign-assets-secure', v_player || '/b.bin', 1048577, v_camp);

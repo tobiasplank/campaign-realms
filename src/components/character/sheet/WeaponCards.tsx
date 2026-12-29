@@ -39,6 +39,7 @@ import { weaponFacts } from '../../content/valueFacts';
 import Tag from '../../base/Tag';
 import { ammoLevel } from '../../../lib/play/ammunition';
 import type { InventoryLedgerView } from '../useInventoryLedger';
+import SpentAmmo from './SpentAmmo';
 import { ammoText, useShots, type Ammo } from './useShots';
 import type { RulesLabels } from '../labels';
 import { useItemCareContext } from '../useItemCare';
@@ -84,6 +85,10 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
     return slug && ammo ? { slug, ref: ammo, name: labels.entry('item', ammo) } : null;
   };
   const attacks = weaponAttacks(sheet, content).filter((attack) => visible(searchId.attack(attack.ref)));
+  const fight = useSheetFight();
+  const recover = ledger?.recover;
+  // One bow or three: the arrows are looked for once
+  const spentKinds = [...new Map(attacks.flatMap(({ ref }) => ammoOf(ref) ?? []).map((ammo) => [ammo.ref, ammo])).values()];
   const [detail, setDetail] = useState<WeaponAttack | null>(null);
   const close = useCallback(() => setDetail(null), []);
   const nameOf = (ref: string) => (ref === UNARMED_STRIKE ? play.unarmedStrike : labels.entry('item', ref));
@@ -91,6 +96,9 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
   return (
     <section>
       <h3 className={heading}>{play.attacks}</h3>
+      {ledger && recover && !fight && (
+        <SpentAmmo ammo={spentKinds} ledger={{ changes: ledger.changes, undo: ledger.undo, recover }} play={play} conditionOf={(ref) => carried.find((line) => line.item === ref)?.condition} />
+      )}
       <ul className="grid gap-3 md:grid-cols-2">
         {attacks.map((attack) => (
           <WeaponCard
