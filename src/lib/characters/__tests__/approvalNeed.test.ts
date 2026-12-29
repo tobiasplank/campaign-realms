@@ -72,6 +72,8 @@ describe('a sheet that breaks a rule', () => {
   it('waits no more once a DM role approved it, until something else breaks a rule', async () => {
     const of = await approved(fighterBuild());
     expect(await settled(changed({ alignment: 'neutral' }), of, POINTS)).toBe(true);
+    expect(await approvalNeed(of, sheetOf(changed({ alignment: 'neutral' }), 2), content, POINTS)).toMatchObject({ settled: true, excused: true });
+    expect(await approvalNeed(of, sheetOf(changed({ alignment: 'neutral' }), 2), content, rules)).toMatchObject({ settled: true, excused: false });
     const other = changed({ abilities: { method: 'standard-array', base: { str: 14, dex: 15, con: 13, int: 8, wis: 10, cha: 12 } } });
     expect(await settled(other, of, POINTS)).toBe(false);
     const { 'class.skills': _open, ...choices } = fighterBuild().choices;

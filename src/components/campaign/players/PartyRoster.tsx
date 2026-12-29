@@ -80,6 +80,8 @@ interface PartyRosterProps {
   npcs: readonly NpcSummary[];
   /** Display names of the members by user id */
   memberNames: ReadonlyMap<string, string>;
+  /** DM roles: characters that wait for them, with what the tag says */
+  waiting?: ReadonlyMap<string, 'pending' | 'changed'>;
   /** Rules content, for the names of items in party storages */
   sources: ContentSource[];
   /** Which papers may lie in the chests, and where mentions on them lead */
@@ -159,6 +161,7 @@ export default function PartyRoster(props: PartyRosterProps) {
     const npc = isNpc ? (npcById.get(characterId) ?? null) : null;
     const key = `${party.id}:${characterId}`;
     const name = nameOf(characterId);
+    const approval = props.waiting?.get(characterId);
     // The row opens the sheet; an NPC the caller can't read has none
     const href = record ? sheetHrefs([record], props.userId, props.campaignPublicId).get(record.id) : npc?.name ? npcPath(props.campaignPublicId, npc.publicId) : undefined;
     const target: MenuCharacter = {
@@ -203,6 +206,7 @@ export default function PartyRoster(props: PartyRosterProps) {
               )}
               {inactive && <Tag variant="neutral">{t.inactive}</Tag>}
               {membership.status === 'requested' && <Tag variant="warning">{p.requested}</Tag>}
+              {approval && <Tag variant="warning">{dictionary.characters.review.status[approval]}</Tag>}
             </p>
             <p className="text-xs text-fg-muted">{facts.filter(Boolean).join(' · ')}</p>
           </div>

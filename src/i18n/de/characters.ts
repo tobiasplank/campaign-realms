@@ -388,6 +388,8 @@ export const texts: typeof english = {
       changedShort: "Seit der Freigabe geändert",
       unknownApprover: "einem ehemaligen Mitglied",
       withinRulesShort: "Hält sich an die Regeln",
+      excusedShort: "Keine neue Freigabe nötig",
+      excused: "Was an diesem Bogen von den Regeln abweicht, hat eine DM-Rolle schon freigegeben.",
       withinRules: "Dieser Bogen hält sich an die Regeln der Kampagne und braucht keine Freigabe.",
       notNeeded: "Charaktere von DM-Rollen brauchen keine Freigabe.",
     },

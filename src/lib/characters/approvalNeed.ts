@@ -116,6 +116,8 @@ export interface ApprovalNeed {
   state: ApprovalState;
   /** The sheet counts as it is: approved, or nothing in it needs an approval */
   settled: boolean;
+  /** Settled although it breaks a rule, because a DM role approved exactly that before */
+  excused: boolean;
   /** The highest level that breaks no rule for this character */
   maxLevel: number;
 }
@@ -130,11 +132,12 @@ export async function approvalNeed(
   const state = await approvalState(target, sheet.plaintext);
   const approved = state.kind === 'approved' ? sheet.value : state.kind === 'changed' ? await approvedSheet(target, state.approval, sheet.handle) : null;
   const maxLevel = allowedLevel(context, target, approved?.build.level ?? null);
-  if (state.kind === 'approved') return { state, settled: true, maxLevel };
-  if (context.mode === 'always') return { state, settled: false, maxLevel };
+  if (state.kind === 'approved') return { state, settled: true, excused: false, maxLevel };
+  if (context.mode === 'always') return { state, settled: false, excused: false, maxLevel };
   const reasons = approvalReasons(sheet.value.build, content, context.rules, maxLevel);
-  if (reasons.size === 0) return { state, settled: true, maxLevel };
-  if (!approved) return { state, settled: false, maxLevel };
+  if (reasons.size === 0) return { state, settled: true, excused: false, maxLevel };
+  if (!approved) return { state, settled: false, excused: false, maxLevel };
   const known = approvalReasons(approved.build, content, context.rules, maxLevel);
-  return { state, settled: [...reasons].every((reason) => known.has(reason)), maxLevel };
+  const excused = [...reasons].every((reason) => known.has(reason));
+  return { state, settled: excused, excused, maxLevel };
 }

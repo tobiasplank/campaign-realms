@@ -69,9 +69,9 @@ function ApprovalStatus({ summary, heading }: { summary: ApprovalSummary; headin
 }
 
 /** The approval state of a character; one that breaks no rule waits for nobody */
-export function ApprovalLine({ need: { state, settled }, dictionary, lang }: { need: Pick<ApprovalNeed, 'state' | 'settled'>; dictionary: TranslationDictionary; lang: string }) {
+export function ApprovalLine({ need: { state, settled, excused }, dictionary, lang }: { need: Pick<ApprovalNeed, 'state' | 'settled' | 'excused'>; dictionary: TranslationDictionary; lang: string }) {
   const labels = dictionary.characters.approval;
-  if (settled && state.kind !== 'approved') return <ApprovalStatus summary={{ icon: 'check-circle', tone: 'text-success', short: labels.withinRulesShort, full: labels.withinRules }} heading={labels.heading} />;
+  if (settled && state.kind !== 'approved') return <ApprovalStatus summary={{ icon: 'check-circle', tone: 'text-success', ...(excused ? { short: labels.excusedShort, full: labels.excused } : { short: labels.withinRulesShort, full: labels.withinRules }) }} heading={labels.heading} />;
   return <ApprovalStatus summary={approvalSummary(state, labels, lang)} heading={labels.heading} />;
 }
 

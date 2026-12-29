@@ -386,6 +386,8 @@ export const texts = {
       changedShort: "Changed since approval",
       unknownApprover: "a former member",
       withinRulesShort: "Within the rules",
+      excusedShort: "No new approval needed",
+      excused: "A Dungeon Master already approved what breaks the rules on this sheet.",
       withinRules: "This sheet follows the campaign's rules and needs no approval.",
       notNeeded: "Characters of DM roles need no approval.",
     },
