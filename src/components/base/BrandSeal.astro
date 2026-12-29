@@ -1,0 +1,20 @@
+---
+/**
+ * BrandSeal: the emblem of CampaignRealms (src/lib/brand/seal.ts) in the wax
+ * of the active theme. Decorative: the name stands beside it, or the page
+ * says where one is.
+ */
+import { SEAL, SEAL_VIEW_BOX } from '../../lib/brand/seal';
+
+interface Props {
+  /** Edge in pixels */
+  size: number;
+  class?: string;
+}
+
+const { size, class: className } = Astro.props;
+---
+
+<svg viewBox={SEAL_VIEW_BOX} width={size} height={size} class:list={['realm-brand-seal shrink-0', className]} aria-hidden="true">
+  {SEAL.map(({ d, tone, transform }) => <path data-tone={tone} fill-rule="evenodd" transform={transform} d={d} />)}
+</svg>

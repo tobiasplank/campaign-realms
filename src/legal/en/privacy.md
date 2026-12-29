@@ -1,8 +1,8 @@
-In this privacy policy, "we" and "us" refer to the operator of CampaignRealms named above. For questions about data protection or to exercise your rights, you can reach us at any time at the email address given.
+In this privacy policy, "we" and "us" refer to the operator of Campaign Realms named above. For questions about data protection or to exercise your rights, you can reach us at any time at the email address given.
 
 ## 1. Overview
 
-CampaignRealms is a browser-based application for managing campaigns and characters of tabletop role-playing games and for playing together. This privacy policy explains which personal data we process, for which purposes, on which legal basis, and which rights you have. Personal data is any information relating to an identified or identifiable natural person.
+Campaign Realms is a browser-based application for managing campaigns and characters of tabletop role-playing games and for playing together. This privacy policy explains which personal data we process, for which purposes, on which legal basis, and which rights you have. Personal data is any information relating to an identified or identifiable natural person.
 
 The key points:
 
@@ -13,7 +13,7 @@ The key points:
 
 ## 2. Hosting
 
-We operate CampaignRealms on our own server rented from netcup GmbH. The application and the database run exclusively on this server; the database cannot be reached directly from the internet. In providing the server, netcup may process technical data such as IP addresses, access times and error logs.
+We operate Campaign Realms on our own server rented from netcup GmbH. The application and the database run exclusively on this server; the database cannot be reached directly from the internet. In providing the server, netcup may process technical data such as IP addresses, access times and error logs.
 
 The processing serves the provision of the service (Art. 6(1)(b) GDPR) and is based on our legitimate interest in reliable and secure operation (Art. 6(1)(f) GDPR).
 
@@ -29,7 +29,7 @@ We use services of Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, 
 
 Requests from your browser are routed through Cloudflare's network to our server. In doing so, Cloudflare processes technical data such as your IP address, browser and device details, the requested addresses and information about the traffic. Cloudflare cannot read end-to-end encrypted content.
 
-The legal basis is our legitimate interest in the availability and security of CampaignRealms (Art. 6(1)(f) GDPR). Transfers to the USA are based on the European Commission's Standard Contractual Clauses. Cloudflare is also certified under the EU-US Data Privacy Framework:<br>
+The legal basis is our legitimate interest in the availability and security of Campaign Realms (Art. 6(1)(f) GDPR). Transfers to the USA are based on the European Commission's Standard Contractual Clauses. Cloudflare is also certified under the EU-US Data Privacy Framework:<br>
 <https://www.dataprivacyframework.gov/participant/5666>
 
 More information: <https://www.cloudflare.com/privacypolicy/>
@@ -38,13 +38,13 @@ More information: <https://www.cloudflare.com/privacypolicy/>
 
 We only send emails your account requires: confirming your email address at registration and when you change it, and notifications about the security of your account (sign-in from a new device, changes to the email address, login password, two-factor authentication and vault) and a message when a DM asks to take over one of your campaigns because you have been away for a while. We do not send newsletters or advertising.
 
-We use Resend, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA ("Resend") for delivery. Resend receives your email address and the content of the respective email, such as the confirmation link, for security notices the time and, where relevant, browser and operating system or the old and new email address or, for a request about a campaign, your name, the campaign's title, the name of the member asking, for how many days you have been away and the deadline. Delivery runs on servers in the European Union (Ireland); open and click tracking is disabled.
+We use Resend, Inc., 2261 Market Street #5039, San Francisco, CA 94114, USA ("Resend") for delivery. Resend receives your email address and the content of the respective email, such as the confirmation link, for security notices the time and, where relevant, browser and operating system or the old and new email address or, for a request about a campaign, your name, the campaign's title, the name of the member asking, for how many days you have been away and the deadline. Delivery runs on servers in the European Union (Ireland); open and click tracking is disabled. Some emails about your account load our logo from campaign-realms.eu when your mail program shows pictures. The address of the picture is the same for everyone; we do not evaluate who opens an email. Only the technical data that arises with every request is processed.
 
 The legal basis is the provision of your account (Art. 6(1)(b) GDPR). We have concluded a data processing agreement with Resend. Where data is transferred to the USA, this is based on the European Commission's Standard Contractual Clauses.
 
 More information: <https://resend.com/legal/privacy-policy>
 
-## 5. Data processing in CampaignRealms
+## 5. Data processing in Campaign Realms
 
 ### Registration and user account
 
@@ -96,7 +96,7 @@ We delete feedback and bug reports once they have been handled.
 
 ### Assistant (own AI agents)
 
-DMs can switch on an assistant for their campaign. Members can then connect an AI agent of their own choice to the campaign, for example Claude by Anthropic or another agent that speaks the Model Context Protocol (MCP). It helps with writing, for example to summarize, word, extend notes, create character sheets or move existing documents into the campaign. The connection is a program that runs on the device of the member who uses it. CampaignRealms offers no AI service of its own, has no contract with AI providers and transfers no data to them itself.
+DMs can switch on an assistant for their campaign. Members can then connect an AI agent of their own choice to the campaign, for example Claude by Anthropic or another agent that speaks the Model Context Protocol (MCP). It helps with writing, for example to summarize, word, extend notes, create character sheets or move existing documents into the campaign. The connection is a program that runs on the device of the member who uses it. Campaign Realms offers no AI service of its own, has no contract with AI providers and transfers no data to them itself.
 
 When a member uses it, the program reads the campaign content this member can also read in the app, decrypts it on their device and sends the parts a request needs to the AI service this member chose, which produces the answer. This can include content other members wrote, such as party journal entries or comments. Our servers see no plaintext in the process; roles and visibility of the campaign apply unchanged.
 
@@ -116,7 +116,7 @@ We do not use analytics, advertising or tracking cookies.
 
 ### Server logs
 
-When CampaignRealms is accessed, technical data such as IP address, time, requested address, status code and browser details is processed in the logs of Cloudflare and our server. This serves to provide the service, analyse errors and prevent abuse, for example by limiting sign-in attempts. The legal basis is our legitimate interest (Art. 6(1)(f) GDPR). Logs are kept only as long as necessary for these purposes and are not analysed for other purposes.
+When Campaign Realms is accessed, technical data such as IP address, time, requested address, status code and browser details is processed in the logs of Cloudflare and our server. This serves to provide the service, analyse errors and prevent abuse, for example by limiting sign-in attempts. The legal basis is our legitimate interest (Art. 6(1)(f) GDPR). Logs are kept only as long as necessary for these purposes and are not analysed for other purposes.
 
 ### Backups
 
@@ -132,7 +132,7 @@ We keep personal data only as long as necessary for the respective purpose, unle
 
 We process personal data on the following legal bases:
 
-- **Art. 6(1)(b) GDPR** to provide your account and the features of CampaignRealms,
+- **Art. 6(1)(b) GDPR** to provide your account and the features of Campaign Realms,
 - **Art. 6(1)(f) GDPR** based on our legitimate interest in secure and stable operation,
 - **Art. 6(1)(a) GDPR** based on your consent, such as voluntary contact details with feedback,
 - **Art. 6(1)(c) GDPR** to comply with legal obligations,
@@ -162,8 +162,8 @@ WHERE WE PROCESS PERSONAL DATA ON THE BASIS OF OUR LEGITIMATE INTEREST UNDER ART
 
 ## 9. Data security
 
-CampaignRealms is only available over an encrypted connection (HTTPS). We also take technical and organisational measures to protect your data, in particular end-to-end encryption of content, access restrictions at database level and isolating the database from the internet.
+Campaign Realms is only available over an encrypted connection (HTTPS). We also take technical and organisational measures to protect your data, in particular end-to-end encryption of content, access restrictions at database level and isolating the database from the internet.
 
 ## 10. Changes
 
-We update this privacy policy when CampaignRealms or the legal requirements change. The version published here applies; the date of the last change is shown at the top.
+We update this privacy policy when Campaign Realms or the legal requirements change. The version published here applies; the date of the last change is shown at the top.

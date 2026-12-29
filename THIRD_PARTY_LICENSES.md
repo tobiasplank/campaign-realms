@@ -6,7 +6,7 @@ All fonts and icons are bundled with the application and served from our own
 origin. No font or icon is loaded from an external service at runtime.
 
 Rules content is limited to the System Reference Document 5.2.1 and, for a few creatures, 5.1 (CC-BY-4.0).
-CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.
+Campaign Realms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.
 
 ## Fonts
 
@@ -67,7 +67,7 @@ CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by
 
 Attribution (required by CC BY 3.0): Icons by Lorc, Delapouite and contributors, from https://game-icons.net, licensed under CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Icons are used unmodified except for color (currentColor) and size.
 
-Icons used: `castle`, `chest`, `crossed-swords`, `hood`, `person`, `shield`, `treasure-map`
+Icons used: `castle`, `chest`, `hood`, `person`, `shield`, `treasure-map`
 
 ### Simple Icons
 
@@ -178,7 +178,7 @@ The objects of drawn maps in public/maps/objects are our own renderings, from ab
 
 ## Artwork
 
-The default pictures in public/art are AI-generated for CampaignRealms; the prompts follow our brief (no official D&D content, no imitation of named artists).
+The default pictures in public/art are AI-generated for Campaign Realms; the prompts follow our brief (no official D&D content, no imitation of named artists).
 
 ### `auth-tower`, `auth-tavern`, `auth-camp`, `auth-gate`
 

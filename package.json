@@ -11,6 +11,7 @@
     "preview": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro preview",
     "astro": "NODE_OPTIONS='--require ./scripts/node-compat.cjs' astro",
     "icons": "node scripts/generate-icons.mjs",
+    "brand": "node scripts/generate-brand.ts",
     "frames": "node scripts/generate-frames.mjs",
     "art": "node scripts/build-art.mjs",
     "mails": "vitest run src/lib/mail -u",

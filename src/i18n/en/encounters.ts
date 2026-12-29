@@ -462,7 +462,7 @@ export const texts = {
       xpTotalHint: "Empty: the sum of the opponents ({xp} XP).",
       difficulties: { trivial: "Trivial", low: "Low", moderate: "Moderate", high: "High", deadly: "Beyond High" },
       difficultyLine: "{difficulty}: {xp} XP against a budget of {low} (Low), {moderate} (Moderate) and {high} (High) for {count} characters.",
-      difficultyOwnBand: "Trivial and Beyond High are bands of CampaignRealms (house rule); the SRD names Low, Moderate and High.",
+      difficultyOwnBand: "Trivial and Beyond High are bands of Campaign Realms (house rule); the SRD names Low, Moderate and High.",
       noCharacters: "Add characters to our side to see the difficulty.",
       reviewXp: "{xp} XP, difficulty {difficulty}",
     },
