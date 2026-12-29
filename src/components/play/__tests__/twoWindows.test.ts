@@ -21,6 +21,10 @@ const react = await vi.hoisted(async () => {
 });
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...react.hooks }));
 
+/** What each window does when something of the player's characters was stored */
+const told = vi.hoisted(() => [] as (() => void)[]);
+vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: (_campaign: unknown, _tables: unknown, reload: () => void) => void (told[react.pages.indexOf(react.now.page as Page)] = reload) }));
+
 /** Messages reach the other window at once, or wait here while they are held back */
 let late: (() => void)[] | null = null;
 class FakeChannel {
@@ -66,6 +70,8 @@ const key = new Uint8Array(32);
 const limits: PlayLimits = { maxHp: 40, conModifier: 2, slots: [4, 2, 0, 0, 0, 0, 0, 0, 0], pact: null, hitDice: [], uses: [], freeCasts: [] };
 let stored: { value: CharacterPlayState; revision: number };
 let answerLost = false;
+/** Which windows asked for the newest state */
+const asked: number[] = [];
 const closed = new Set<number>();
 const store = (index: number) => async (value: CharacterPlayState, handle: SectionHandle): Promise<SectionHandle> => {
   // A closed window does nothing any more
@@ -101,7 +107,7 @@ const draw = (index: number) => {
       store: stores[index],
       channel: 'character:bram',
       parse: parsePlayState,
-      rebase: async (local) => catchUp(local, { value: stored.value, handle: { key, keyVersion: 1, revision: stored.revision } }),
+      rebase: async (local) => (asked.push(index), catchUp)(local, { value: stored.value, handle: { key, keyVersion: 1, revision: stored.revision } }),
     });
   });
 };
@@ -135,6 +141,7 @@ beforeEach(async () => {
   held = false;
   answerLost = false;
   late = null;
+  asked.length = 0;
   closed.clear();
   gone.clear();
   FakeChannel.open.clear();
@@ -290,5 +297,13 @@ describe('the second window of a sheet', () => {
     expect([views[1].state.damage, views[1].settled]).toEqual([12, false]);
     await wait(2000);
     expect([views[1].state.damage, views[1].settled, stored.value.damage]).toEqual([12, true, 12]);
+  });
+
+  it('takes what another device stored in both windows, asked for by the first one alone', async () => {
+    elsewhere({ damage: 25 });
+    told.forEach((tell) => tell());
+    await wait(1000);
+    expect(views.map((view) => view.state.damage)).toEqual([25, 25]);
+    expect([asked, stored.revision]).toEqual([[0], 4]);
   });
 });

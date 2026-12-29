@@ -331,6 +331,12 @@ export const texts = {
       rekeying: "Re-encrypting the character...",
       rekeyFailed: "The character could not be re-encrypted. Reload the page to try again.",
     },
+    live: {
+      gone: "This character is no longer yours: it was handed over or deleted.",
+      toDashboard: "To the dashboard",
+      moved: "Your character left its campaign, joined one or was encrypted anew. Reload the page to go on; copy what you have typed first.",
+      movedLoaded: "Your character left its campaign, joined one or was encrypted anew. The page was reloaded.",
+    },
     handover: {
       title: "Hand over to a member",
       text: "The character belongs to the player you choose at once. Their browser re-encrypts it with their keys the next time they open it. Inventory entries stay in its history.",

@@ -101,6 +101,17 @@ export interface CharacterRecord {
   editWaits?: true;
 }
 
+/** What tells an open page whether it still shows the character as it is, without any of its content (`GET /api/characters/<id>`) */
+export interface CharacterHead {
+  keyVersion: number;
+  campaignId: string | null;
+  rekeyRequired: boolean;
+  /** Revisions of the sections; 0 for one that does not exist */
+  card: number;
+  sheet: number;
+  story: number;
+}
+
 export const CAMPAIGN_RECIPIENT_KINDS = ['campaign', 'campaign_gm'] as const;
 /** 'campaign': all members (campaign key); 'campaign_gm': DM roles (DM public key) */
 export type CampaignRecipientKind = (typeof CAMPAIGN_RECIPIENT_KINDS)[number];
@@ -300,6 +311,8 @@ export const characterPersonWire: Parser<CharacterPerson> = obj({
 });
 
 /** A section with the key wrapped for its owner */
+export const characterHeadWire: Parser<CharacterHead> = obj({ keyVersion: int, campaignId: nullable(str), rekeyRequired: bool, card: int, sheet: int, story: int });
+
 export const storedSectionWire: Parser<StoredSection> = obj({ envelope: envelopeWire, wrappedKey: nullable(str) });
 
 export const characterRecordWire: Parser<CharacterRecord> = obj(

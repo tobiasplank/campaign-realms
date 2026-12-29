@@ -23,7 +23,7 @@ vi.mock('../../../lib/play/requests', async (original) => ({
   ...(await original<object>()),
   fetchPlayOutcomes: async (_id: string, ids: string[]) => Object.fromEntries(ids.map((id) => [id, server.outcomes.get(id) ?? 'unknown'])),
 }));
-vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: (_campaign: string, _tables: unknown, reload: () => void) => void (server.signal = reload) }));
+vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: (campaign: string | null, _tables: unknown, reload: () => void) => void (campaign && (server.signal = reload)) }));
 
 const record = { id: 'c', campaignId: 'k', publicId: 'p' } as CampaignCharacterRecord;
 const limits: PlayLimits = { maxHp: 30, conModifier: 2, slots: [2, 0, 0, 0, 0, 0, 0, 0, 0], pact: null, hitDice: [{ die: 8, count: 3 }], uses: [], freeCasts: [] };
