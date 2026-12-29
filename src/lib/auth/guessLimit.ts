@@ -28,7 +28,7 @@ interface Rule {
 
 /**
  * `near`: one device or connection on one account. `address`: one connection
- * over all accounts; people at one table share it. `account`: all devices
+ * over all accounts that don't know the device; people at one table share it. `account`: all devices
  * together that the account doesn't know.
  */
 const RULES = {
@@ -79,7 +79,7 @@ export class GuessLimit {
     const near = device ?? address;
     const counted: { place: string; rule: Rule; whom: 'here' | 'account' }[] = [];
     if (near) counted.push({ place: this.placeOf(kind, 'near', account, device ? 'device' : 'address', near), rule: rules.near, whom: 'here' });
-    if (address && rules.address) counted.push({ place: this.placeOf(kind, 'address', address), rule: rules.address, whom: 'here' });
+    if (!device && address && rules.address) counted.push({ place: this.placeOf(kind, 'address', address), rule: rules.address, whom: 'here' });
     if (!device) counted.push({ place: this.placeOf(kind, 'account', account), rule: rules.account, whom: 'account' });
 
     for (const { place, rule, whom } of counted) {

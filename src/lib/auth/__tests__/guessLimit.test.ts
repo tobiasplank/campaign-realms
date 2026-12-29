@@ -1,4 +1,5 @@
 /** How many wrong passwords and codes are checked, and who waits then */
+import { readFileSync } from 'node:fs';
 import type { APIContext } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as confirm } from '../../../pages/api/auth/mfa/challenge';
@@ -51,6 +52,13 @@ describe('GuessLimit', () => {
   it('gives known devices a count of their own, wherever they are', () => {
     expect(wrong(20, 'password', 'mira', (index) => at(`192.0.2.${index}`, 'phone'))).toBe(10);
     expect(limit.take('password', 'mira', at('192.0.2.1', 'laptop'), 0).refused).toBeNull();
+  });
+
+  it('lets known devices in however many tries came from their connection', () => {
+    wrong(80, 'password', 'mira', () => at('192.0.2.1'));
+    Array.from({ length: 80 }, (_, index) => limit.take('password', `name ${index}`, at('192.0.2.1'), 0));
+    expect(limit.take('password', 'ben', at('192.0.2.1'), 0).refused).toBe('here');
+    expect(limit.take('password', 'mira', at('192.0.2.1', 'phone'), 0).refused).toBeNull();
   });
 
   it('counts per account only while no address arrives, so nobody waits for a stranger', () => {
@@ -143,6 +151,14 @@ vi.mock('../../supabase', () => {
     },
   };
   return { createSupabaseServerClient: () => client, createSupabaseServiceClient: () => client, createSupabaseAnonClient: () => client };
+});
+
+it('the settings have a text for every refusal of the profile', () => {
+  const [route, tab] = ['../../../pages/api/user/profile.ts', '../../../components/settings/AccountSettingsTab.astro'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'));
+  const known: string[] = /PROFILE_ERRORS = \[(.*)\]/.exec(tab)?.[1].match(/\w+/g) ?? [];
+  const answered = [...route.matchAll(/\bfail\((?:\w+ \? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap(([, one, other]) => [one, ...(other ? [other] : [])]);
+  expect(answered).toContain('tooManyPasswords');
+  expect(answered.filter((code) => !known.includes(code))).toEqual([]);
 });
 
 describe('the routes', () => {
