@@ -181,9 +181,10 @@ export function CoinStacks({ purse, before, book, labels: t, lang, noTotal = fal
     const value = purseValue(held, currency) / main.value;
     return { key: currency.id, name: currencies.length > 1 ? currencyName(currency, t) : null, text: `${totalText(value, lang)} ${coinAbbr(currency, main, t)}` };
   });
+  const compared = !!before && lines.some((line) => (purse[line.key] ?? 0) !== (before[line.key] ?? 0));
   return (
     <div className="space-y-4">
-      <ul className="realm-coin-stacks">
+      <ul className="realm-coin-stacks" data-compared={compared || undefined}>
         {lines.map((line) => {
           const name = line.currency && line.coin ? coinName(line.currency, line.coin, t) : t.unknownCoin;
           const tone = line.coin?.icon.kind === 'set' ? line.coin.icon.tone : 'neutral';
@@ -204,7 +205,12 @@ export function CoinStacks({ purse, before, book, labels: t, lang, noTotal = fal
               </span>
               {before !== null && <span className="realm-num text-xl font-bold text-heading">{count.toLocaleString(lang)}</span>}
               <span className="text-2xs text-fg-muted">{name}</span>
-              {change !== 0 && before && <span className="text-2xs text-fg-muted">{formatMessage(t.before, { count: start.toLocaleString(lang) })}</span>}
+              {compared && (
+                // Also without a change, unseen: the numbers of all stacks stand on one line
+                <span className={change === 0 ? 'invisible text-2xs' : 'text-2xs text-fg-muted'} aria-hidden={change === 0}>
+                  {formatMessage(t.before, { count: start.toLocaleString(lang) })}
+                </span>
+              )}
             </li>
           );
         })}

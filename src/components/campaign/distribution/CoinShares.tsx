@@ -48,7 +48,7 @@ export default function CoinShares({ shares, faces, currencyId, book, remainder,
           const now = ofCurrency(change);
           const empty = Object.keys(before ?? {}).length === 0 && Object.keys(now).length === 0;
           return (
-            <ShareCard key={recipient.key} recipient={recipient} face={faces.get(recipient.key)} aside={short && <span className="text-2xs font-semibold text-warning">{t.notEnoughFor}</span>}>
+            <ShareCard key={recipient.key} recipient={recipient} face={faces.get(recipient.key)} about={short && <span className="text-2xs font-semibold text-warning">{t.notEnoughFor}</span>}>
               <div aria-live="polite">
                 {!before && <p className="text-2xs text-fg-muted">{t.xpBar.unknown}</p>}
                 {empty ? before && <p className="text-2xs text-fg-muted">{c.noCoins}</p> : <CoinStacks purse={addPurses(before ?? {}, now)} before={before} book={book} labels={c} lang={lang} noTotal />}

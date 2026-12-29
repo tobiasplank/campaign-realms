@@ -28,6 +28,11 @@
   padding-right: 2.5rem;
 }
 
+/* The framed ones have this inside their frame */
+.realm-coin-stacks[data-compared] .realm-coin-stack:not([data-change]) {
+  padding-bottom: calc(0.375rem + 1px);
+}
+
 /* The stack that grows or shrinks: gold frame for more, dashed for less; its number carries the sign */
 .realm-coin-stack[data-change] {
   --realm-share: var(--realm-text-gold);
