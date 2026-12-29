@@ -18,6 +18,12 @@ import { combatantOf } from './useFight';
 export function useFightPrompts({ dictionary, lang, isDm, state, loaded, reactionSeconds, mine, pcSheets, pcSpells, pcFeatures, ownPlay, blockedPlay }: Fight) {
   /** Players: what a reaction prompt chose for the panel (G5); outside their turn the panel shows their Reactions (S2) */
   const [reactionPreset, setReactionPreset] = useState<ReactionPreset | undefined>(undefined);
+  /** Only a new choice opens the panel anew; when one ends with its turn, whatever is being prepared in the panel stays */
+  const [panelKey, setPanelKey] = useState('panel');
+  const openPanel = (preset: ReactionPreset) => {
+    setReactionPreset(preset);
+    setPanelKey(preset.key);
+  };
   /** Players: reaction prompts answered or dismissed, and when each one first showed */
   const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set());
   const [reactionsSince] = useState(() => reactionStart(state, loaded.events, reactionSeconds, Date.now()));
@@ -40,12 +46,12 @@ export function useFightPrompts({ dictionary, lang, isDm, state, loaded, reactio
       const key = `sheet:${act.kind}:${act.ref}:${Date.now()}`;
       if (act.kind === 'attack') {
         const derived = pcSheets.get(characterId)!;
-        setReactionPreset({ key, actor: item.pid, attack: sheetWeaponName(act.ref, derived.content, lang, dictionary.characters.play.unarmedStrike) });
+        openPanel({ key, actor: item.pid, attack: sheetWeaponName(act.ref, derived.content, lang, dictionary.characters.play.unarmedStrike) });
       } else if (act.kind === 'feature') {
-        setReactionPreset({ key, actor: item.pid, feature: act.ref });
+        openPanel({ key, actor: item.pid, feature: act.ref });
       } else {
         const spell = pcSpells.get(characterId)?.find((entry) => entry.entry.ref === act.ref);
-        if (spell) setReactionPreset({ key, actor: item.pid, spell: spell.name });
+        if (spell) openPanel({ key, actor: item.pid, spell: spell.name });
       }
       return;
     }
@@ -93,11 +99,11 @@ export function useFightPrompts({ dictionary, lang, isDm, state, loaded, reactio
     if (chosen && isDm && 'feature' in chosen) {
       // Stat block Reactions: effects like Parry act on the creature itself, attacks aim at the attacker
       const option = combatantOf(state, trigger.target)?.attacks.find((item) => item.name === chosen.feature);
-      setReactionPreset({ key: trigger.key, actor: trigger.target, attack: chosen.feature, ...(option?.effect ? {} : { target: trigger.actor }) });
+      openPanel({ key: trigger.key, actor: trigger.target, attack: chosen.feature, ...(option?.effect ? {} : { target: trigger.actor }) });
       return;
     }
-    setReactionPreset({ key: trigger.key, actor: trigger.target, ...(chosen ? { ...chosen, target: trigger.actor } : {}) });
+    openPanel({ key: trigger.key, actor: trigger.target, ...(chosen ? { ...chosen, target: trigger.actor } : {}) });
   };
 
-  return { preset: reactionPreset, prompts, offersOf, choose, dismiss: answer };
+  return { preset: reactionPreset, panelKey, prompts, offersOf, choose, dismiss: answer };
 }

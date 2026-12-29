@@ -102,7 +102,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   useEffect(() => whenIdle(PursuitView.preload), []);
   const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, you, say, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause, rollDamage } = fight;
   const initiative = useInitiativeCall(fight);
-  const { preset, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
+  const { preset, panelKey, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
   useFightAutomation(fight);
   const sides = dictionary.encounters.sides;
   /** Attacks per Attack action of the characters whose sheets the reader holds (Extra Attack, G4) */
@@ -218,7 +218,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   /** `distance`: in a pursuit, how far a target is */
   const attackPanel = (distance?: ComponentProps<typeof AttackPanel>['distance']) => (
         <AttackPanel
-          key={preset?.key ?? 'panel'}
+          key={panelKey}
           preset={preset}
           noted={noted}
           onNote={setNoted}

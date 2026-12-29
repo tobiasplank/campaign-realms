@@ -41,6 +41,7 @@ import { plainTerm, termText } from '../../lib/terms/terms';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { checkEntries, findChecks } from '../../lib/encounters/checks';
 import { bySpellRank, groupOf, secondAttack, secondGroup, type FieldTurn } from '../../lib/encounters/fieldGroups';
+import { panelAfterTurn } from '../../lib/encounters/panelTurn';
 import { opensSecond, weaponFacts, type WeaponFacts } from '../../lib/encounters/weaponFacts';
 import { activeConditions } from '../../lib/play/conditions';
 import { SKILL_ABILITY } from '../../lib/srd/vocabulary';
@@ -107,17 +108,27 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   useEffect(() => {
     if (preferred && !actors.some((item) => item.pid === actorPid)) setActorPid(preferred.pid);
   }, [preferred, actors, actorPid]);
+  const lastTurn = useRef<string | null>(null);
   useEffect(() => {
     // A preset (reaction prompt, the sheet) names its own actor, also outside its turn (DM roles reacting with a creature)
     const wanted = presetRef.current;
-    if (wanted && actors.some((item) => item.pid === wanted.actor)) return;
+    if (wanted && actors.some((item) => item.pid === wanted.actor)) {
+      lastTurn.current = state.turn;
+      return;
+    }
     const mine = state.turn !== null && actors.some((item) => item.pid === state.turn);
-    if (mine && state.turn) setActorPid(state.turn);
-    if (mine && actorPid === state.turn && openNoted()) return;
-    // Whoever is choosing a target as the own turn begins goes on with it
-    setStep((now) => (now === 'target' && mine && actorPid === state.turn ? now : 'field'));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the turn only; a manual choice stays until the next turn
-  }, [state.turn]);
+    const change = panelAfterTurn({ before: lastTurn.current, now: state.turn, actor: actorPid, mine, aiming: step === 'target' });
+    lastTurn.current = state.turn;
+    setQueue(null);
+    if (change.ended) {
+      setMode('normal');
+      setGrabbing(null);
+    }
+    setActorPid(change.actor);
+    if (mine && change.actor === actorPid && openNoted()) return;
+    if (!change.stays) setStep('field');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- follow the turn only (the same combatant may be up twice in a row); a manual choice stays until the next turn
+  }, [state.turn, state.turnSeq]);
 
   const actor = state.combatants.find((item) => item.pid === actorPid);
   const options = useMemo(() => (actor ? (actor.characterId ? (pcAttacks.get(actor.characterId) ?? []) : actor.attacks) : []), [actor, pcAttacks]);
