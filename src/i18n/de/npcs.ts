@@ -60,7 +60,6 @@ export const texts: typeof english = {
     locked: "Nicht lesbar",
     combat: { none: "Kein Kampf", build: "Klassenstufen", statblock: "Werteblock" },
     columns: { name: "Name", role: "Rolle", assigned: "Zugewiesen", parties: "Gruppen", state: "Sichtbarkeit", actions: "Aktionen" },
-    back: "Zurück zu den NPCs",
     notFound: "Diesen NPC gibt es nicht oder er ist vor dir verborgen.",
     tabs: { label: "NPC-Bereiche", profile: "Profil", sheet: "Kampfbogen", inventory: "Inventar" },
     combatLabel: "Wie der NPC kämpft",

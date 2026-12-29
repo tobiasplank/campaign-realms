@@ -176,16 +176,8 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page; reload only for another NPC, role or signal
   }, [campaignId, identity, props.npcPublicId, isDm, run]);
 
-  const backHref = `${campaignPlayersPath(props.campaignPublicId)}?tab=npcs`;
-  const back = (
-    <a className="realm-btn realm-btn--ghost realm-btn--sm" href={backHref}>
-      <Icon name="arrow-left" />
-      {t.back}
-    </a>
-  );
-
-  if (state === 'failed') return <div className="space-y-4">{back}<Alert tone="danger">{t.failed}</Alert></div>;
-  if (state === 'missing') return <div className="space-y-4">{back}<Alert tone="warning">{t.notFound}</Alert></div>;
+  if (state === 'failed') return <Alert tone="danger">{t.failed}</Alert>;
+  if (state === 'missing') return <Alert tone="warning">{t.notFound}</Alert>;
   if (!loaded || !loaded.card) {
     return (
       <p className="flex items-center gap-2 text-sm text-fg-muted">
@@ -209,7 +201,6 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
 
   return (
     <div className="space-y-6">
-      {back}
       <header className="space-y-1">
         <h1 className="font-serif text-2xl sm:text-3xl font-bold text-heading">{card.value.name || t.unnamed}</h1>
         {card.value.classLabel && <p className="text-sm text-fg-secondary">{card.value.classLabel}</p>}

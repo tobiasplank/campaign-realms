@@ -10,6 +10,9 @@
  * The link names that page ("Back to Moonfall"): every page stores its name
  * on load (`rememberPageName`, called by BaseDocument), taken from its
  * document title before the first " | ". No page needs its own back label.
+ *
+ * Names and origins belong to the account that visited the pages: a page of
+ * another account, or one seen signed out, forgets them first.
  */
 import { safeRedirectPath } from '../http';
 
@@ -18,6 +21,8 @@ export const BACK_ORIGINS = ['/dashboard', '/campaigns/'] as const;
 
 const STORAGE_PREFIX = 'realm-back:';
 const NAME_PREFIX = 'realm-page-name:';
+/** The account names and origins belong to */
+const OWNER_KEY = 'realm-back-owner';
 /** Separates the page name from the rest of a document title */
 const TITLE_SEPARATOR = ' | ';
 const MAX_NAME_LENGTH = 80;
@@ -28,12 +33,25 @@ export function pageNameFromTitle(title: string): string | null {
   return name || null;
 }
 
+/** The tab's storage for names and origins, without those of another account; throws where it is blocked */
+function ownStorage(): Storage {
+  const storage = window.sessionStorage;
+  const account = document.documentElement.dataset.account ?? null;
+  if (storage.getItem(OWNER_KEY) !== account) {
+    const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+    for (const key of keys) if (key?.startsWith(STORAGE_PREFIX) || key?.startsWith(NAME_PREFIX)) storage.removeItem(key);
+    if (account) storage.setItem(OWNER_KEY, account);
+    else storage.removeItem(OWNER_KEY);
+  }
+  return storage;
+}
+
 /** Stores the name of the current page for back links on later pages */
 export function rememberPageName(): void {
   const name = pageNameFromTitle(document.title);
   if (!name) return;
   try {
-    sessionStorage.setItem(`${NAME_PREFIX}${window.location.pathname}`, name);
+    ownStorage().setItem(`${NAME_PREFIX}${window.location.pathname}`, name);
   } catch {
     // sessionStorage can be blocked (privacy settings)
   }
@@ -41,7 +59,7 @@ export function rememberPageName(): void {
 
 function storedPageName(path: string): string | null {
   try {
-    return sessionStorage.getItem(`${NAME_PREFIX}${new URL(path, window.location.origin).pathname}`);
+    return ownStorage().getItem(`${NAME_PREFIX}${pathOf(path)}`);
   } catch {
     return null;
   }
@@ -78,6 +96,25 @@ export function withoutOwnView(path: string, currentPath: string): string {
   return own && view && own[1] === view[2] ? view[1] : path;
 }
 
+const pathOf = (path: string): string => new URL(path, window.location.origin).pathname;
+
+/**
+ * Whether the back links from the page the visitor just left lead here, over
+ * however many pages: they came back, so this page keeps the origin it had.
+ * Otherwise these pages would send the visitor round in a circle.
+ */
+function leadsBackHere(storage: Storage, referrer: string, currentPath: string): boolean {
+  const passed = new Set<string>();
+  for (let path = pathOf(referrer); !passed.has(path); ) {
+    passed.add(path);
+    const target = storage.getItem(`${STORAGE_PREFIX}${path}`);
+    if (target === null) return false;
+    path = pathOf(target);
+    if (path === currentPath || withoutOwnView(path, currentPath) !== path) return true;
+  }
+  return false;
+}
+
 export interface BackTarget {
   href: string;
   /** Name of the target page, null when unknown */
@@ -87,16 +124,17 @@ export interface BackTarget {
 /** Resolves the back target in the browser and remembers it for this page */
 export function resolveBackTarget(fallback: string): BackTarget {
   if (typeof window === 'undefined') return { href: fallback, name: null };
-  const key = `${STORAGE_PREFIX}${window.location.pathname}`;
   const { pathname } = window.location;
+  const key = `${STORAGE_PREFIX}${pathname}`;
   const origin = backPathFromReferrer(document.referrer, window.location.origin, pathname);
   const fromReferrer = origin && withoutOwnView(origin, pathname);
   let href = fromReferrer ?? fallback;
   try {
-    if (fromReferrer) sessionStorage.setItem(key, fromReferrer);
+    const storage = ownStorage();
+    if (fromReferrer && !leadsBackHere(storage, fromReferrer, pathname)) storage.setItem(key, fromReferrer);
     else {
-      const stored = sessionStorage.getItem(key);
-      if (stored) href = withoutOwnView(safeRedirectPath(stored, fallback), pathname);
+      const stored = storage.getItem(key);
+      href = stored ? withoutOwnView(safeRedirectPath(stored, fallback), pathname) : fallback;
     }
   } catch {
     // sessionStorage can be blocked (privacy settings)
