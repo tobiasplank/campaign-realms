@@ -4,7 +4,8 @@
  * GET   open items of the "Needs you" zone as plaintext ids (RLS applies;
  *       DM roles get party requests, unapproved characters and answered
  *       proposals, players the proposals sent to their characters); DM roles
- *       also get every member's last heartbeat for the readiness overview (S7),
+ *       also get when every member was seen last for the readiness overview (S7;
+ *       whoever has a page of the campaign open is there now),
  *       players their own completed characters still waiting for approval
  * POST  records that the member is online (dashboard and every campaign
  *       page) and returns the start of the "since your last visit" window
@@ -18,6 +19,8 @@ import { listUnapprovedCharacters, loadCampaignAttention } from '../../../../lib
 import { campaignRoleOf } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { isUuid } from '../../../../lib/validate';
+import { lastOn } from '../../../../lib/realtime/openStreams';
+import { presenceOf } from '../../../../lib/campaign/readiness';
 import { errorCode } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 
@@ -38,13 +41,24 @@ export const GET: APIRoute = async (context) => {
 
   const isDm = isCampaignDm(role);
   try {
-    const [attention, visits, waiting] = await Promise.all([
+    const [attention, visits, members, waiting] = await Promise.all([
       loadCampaignAttention(supabase, campaignId, userId, isDm),
       isDm ? supabase.from('campaign_member_visits').select('user_id, seen_at').eq('campaign_id', campaignId) : Promise.resolve({ data: [], error: null }),
+      isDm ? supabase.from('campaign_members').select('user_id').eq('campaign_id', campaignId) : Promise.resolve({ data: [], error: null }),
       isDm ? Promise.resolve([]) : listUnapprovedCharacters(supabase, campaignId, userId),
     ]);
     if (visits.error) throw visits.error;
-    const presence = (visits.data ?? []).map((row) => ({ userId: row.user_id, seenAt: row.seen_at }));
+    if (members.error) throw members.error;
+    const presence = isDm
+      ? presenceOf({
+          // A removed member's page may still be open for a moment
+          members: [campaign.owner_id, ...(members.data ?? []).map((row) => row.user_id)],
+          visits: (visits.data ?? []).map((row) => ({ userId: row.user_id, seenAt: row.seen_at })),
+          pages: lastOn(campaignId),
+          reader: userId,
+          now: Date.now(),
+        })
+      : [];
     return json({ success: true, attention, presence, waiting });
   } catch (err) {
     console.error('[dashboard] Loading open items failed:', errorCode(err));

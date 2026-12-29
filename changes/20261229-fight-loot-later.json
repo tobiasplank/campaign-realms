@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "The code that starts a fight, adds someone to it and hands its loot over loads when it is needed instead of with the page of the encounters"
+}

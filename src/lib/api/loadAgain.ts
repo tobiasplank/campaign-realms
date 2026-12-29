@@ -18,7 +18,7 @@ const ANSWER_MAX_MS = 90_000;
 const LOOK_MS = 1_000;
 
 const RETRY_FIRST_MS = 5_000;
-const RETRY_MAX_MS = 300_000;
+export const RETRY_MAX_MS = 300_000;
 /** Doubles with every try; up to half of it is chance, so pages don't all come back at once after a deploy */
 export const retryDelay = (tries: number, random: () => number = Math.random): number => Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** Math.min(tries, 16)) * (0.5 + random() / 2);
 

@@ -136,3 +136,37 @@ export async function answerProposal(ctx: ProposalContext, opened: OpenProposal,
 export async function closeProposal(ctx: ProposalContext, revision?: number): Promise<void> {
   await request(`${url(ctx.campaignId, ctx.characterId)}${revision === undefined ? '' : `&revision=${revision}`}`, { method: 'DELETE' });
 }
+
+/** DM roles have the answers to this revision before them; they stay readable but wait for nobody any more */
+export async function markAnswersSeen(ctx: ProposalContext, revision: number): Promise<void> {
+  await request(url(ctx.campaignId), { method: 'PATCH', body: JSON.stringify({ characterId: ctx.characterId, revision }) });
+}
+
+/** Whether answers say more than yes to every point */
+export function answersSaySomething({ proposal, answers }: Pick<OpenProposal, 'proposal' | 'answers'>): boolean {
+  const given = new Map((answers?.answers ?? []).map((answer) => [answer.id, answer]));
+  return proposal.items.some((item) => {
+    const answer = given.get(item.id);
+    return !answer?.accepted || answer.comment.trim() !== '';
+  });
+}
+
+/**
+ * Which of these characters have answers a DM role should read: a point
+ * declined or commented on. What can't be opened stays in, so nothing gets
+ * lost unseen.
+ */
+export async function answersToRead(campaignId: string, characterIds: readonly string[], keys: CampaignKeys): Promise<Set<string>> {
+  const left = await Promise.all(
+    characterIds.map(async (characterId) => {
+      try {
+        const opened = await openProposalAsDm(await fetchProposal(campaignId, characterId), { campaignId, characterId }, keys);
+        return opened?.status === 'answered' && answersSaySomething(opened) ? [characterId] : [];
+      } catch (err) {
+        console.warn('[proposals] Looking into the answers failed:', err);
+        return [characterId];
+      }
+    }),
+  );
+  return new Set(left.flat());
+}
