@@ -6,17 +6,17 @@
  * server stores and returns envelopes only.
  *
  * GET   ?type=roll|advancement|chat: the latest messages, newest first (RLS:
- *       campaign members)
+ *       campaign members); rolls also with &sender=<id>: those of one member
  * POST  { type, keyVersion, iv, ciphertext }: the triggers set time and
  *       session, check the key version, the campaign rules for players'
  *       advancement entries and limit the rate
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonOrNull, SEALED_BODY_BYTES } from '../../../../lib/http';
-import { objectWith } from '../../../../lib/validate';
+import { isUuid, objectWith } from '../../../../lib/validate';
 import { loadPeople } from '../../../../lib/characters/server';
 import { contentError, contentRequest, contentWriteError } from '../../../../lib/campaignContent/server';
-import { ROLL_STREAM_LIMIT, type MessageEnvelope } from '../../../../lib/campaign/rollStream';
+import { MEMBER_ROLLS_LIMIT, ROLL_STREAM_LIMIT, type MessageEnvelope } from '../../../../lib/campaign/rollStream';
 import { CHAT_STREAM_LIMIT } from '../../../../lib/campaign/chat';
 
 /** Advancement entries wait for an answer; the ledger remembers up to 1000 handled ones */
@@ -35,13 +35,15 @@ export const GET: APIRoute = async (context) => {
   const { supabase, locale, campaignId } = request;
   const type = context.url.searchParams.get('type') ?? 'roll';
   if (!isMessageType(type)) return contentError('invalidRequest', 400, locale);
-  const { data, error } = await supabase
+  const sender = context.url.searchParams.get('sender');
+  if (sender !== null && (type !== 'roll' || !isUuid(sender))) return contentError('invalidRequest', 400, locale);
+  let query = supabase
     .from('campaign_messages')
     .select('id, sender_id, created_at, key_version, iv, encrypted_content')
     .eq('campaign_id', campaignId)
-    .eq('message_type', type)
-    .order('created_at', { ascending: false })
-    .limit(LIMITS[type]);
+    .eq('message_type', type);
+  if (sender !== null) query = query.eq('sender_id', sender);
+  const { data, error } = await query.order('created_at', { ascending: false }).limit(sender === null ? LIMITS[type] : MEMBER_ROLLS_LIMIT);
   if (error) {
     console.error('[messages] Loading failed:', error.code);
     return contentError('loadFailed', 500, locale);

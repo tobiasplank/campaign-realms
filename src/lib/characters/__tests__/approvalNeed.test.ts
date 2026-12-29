@@ -8,8 +8,11 @@ import { addLedgerEntry, emptyLedger, type LedgerEntry } from '../../campaign/ad
 import { DEFAULT_CHARACTER_RULES } from '../../campaign/rules';
 import { createRulesContent } from '../../rules/srd521/content';
 import { fighterBuild, loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
+import type { Companion } from '../../rules/srd521/companions';
 import type { CharacterBuild } from '../../rules/srd521/types';
 import { allowedLevel, approvalNeed, approvalReasons, STRICT_APPROVAL, type ApprovalRules } from '../approvalNeed';
+import { givenCompanionId, isGiven, looksGiven } from '../givenCompanions';
+import type { StreamedRoll } from '../rollProof';
 import type { ApprovalTarget } from '../sharing';
 
 const CHARACTER = '0193a1b2-0000-7000-8000-00000000c001';
@@ -24,18 +27,18 @@ const sources = loadSrdSources();
 const alert = sources.find((entry) => entry.ref === ref('feat', 'alert') || entry.slug === 'alert');
 const content = createRulesContent(sources);
 
-const rules: ApprovalRules = { mode: 'violations', rules: { ...DEFAULT_CHARACTER_RULES, maxStartingLevel: 1, advancement: 'xp' }, ledger: emptyLedger(), requests: [] };
+const rules: ApprovalRules = { mode: 'violations', rules: { ...DEFAULT_CHARACTER_RULES, maxStartingLevel: 1, advancement: 'xp' }, ledger: emptyLedger(), requests: [], rollsOf: async () => [], given: async () => false };
 const target: ApprovalTarget = { characterId: CHARACTER, campaignId: CAMPAIGN, ruleset: 'srd-5.2.1', ownerId: OWNER, approvals: [] };
 
-const sheetOf = (build: CharacterBuild, revision = 1) => {
-  const value = { version: 1 as const, build, notes: '' };
+const sheetOf = (build: CharacterBuild, revision = 1, companions?: Companion[]) => {
+  const value = { version: 1 as const, build, notes: '', ...(companions ? { companions } : {}) };
   return { value, plaintext: utf8ToBytes(JSON.stringify(value)), handle: { key, keyVersion: 1, revision } };
 };
 const changed = (patch: Partial<CharacterBuild>) => ({ ...fighterBuild(), ...patch });
 
 /** The target with this build approved by a DM role */
-async function approved(build: CharacterBuild): Promise<ApprovalTarget> {
-  const { plaintext } = sheetOf(build);
+async function approved(build: CharacterBuild, companions?: Companion[]): Promise<ApprovalTarget> {
+  const { plaintext } = sheetOf(build, 1, companions);
   const sheetHash = await hashSheetPlaintext(plaintext);
   const signature = signApproval({ characterId: CHARACTER, campaignId: CAMPAIGN, revision: 1, ruleset: 'srd-5.2.1', sheetHash }, serializeSigningPrivateKeys(dm));
   const snapshot = await sealApprovalSnapshot(key, { characterId: CHARACTER, campaignId: CAMPAIGN, keyVersion: 1, revision: 1 }, plaintext);
@@ -89,7 +92,7 @@ describe('a sheet that breaks a rule', () => {
 });
 
 describe('spells nobody prepared yet', () => {
-  const open = (slug: string, picks: Record<string, string[]> = {}) => [...approvalReasons(makeBuild({ level: 1, class: ref('class', slug), choices: picks }), content, rules.rules, 1)].map((reason) => (JSON.parse(reason) as string[]).slice(0, 2).join('|'));
+  const open = (slug: string, picks: Record<string, string[]> = {}) => [...approvalReasons({ build: makeBuild({ level: 1, class: ref('class', slug), choices: picks }) }, content, rules.rules, 1, [])].map((reason) => (JSON.parse(reason) as string[]).slice(0, 2).join('|'));
 
   it('wait for nobody where a Long Rest changes them, but do where only a level does', () => {
     for (const slug of ['wizard', 'cleric', 'druid']) {
@@ -147,10 +150,96 @@ describe('the highest level that needs no approval', () => {
     expect(allowedLevel(having(entry({ kind: 'level', amount: 4 })), target, null)).toBe(4);
     expect(allowedLevel({ ...rules, rules: { ...rules.rules, maxStartingLevel: 5 } }, target, null)).toBe(5);
     expect(allowedLevel(rules, target, 7)).toBe(7);
+    expect(allowedLevel({ ...rules, rules: { ...rules.rules, maxStartingLevel: 5 } }, target, 2)).toBe(2);
     expect(allowedLevel({ ...rules, rules: { ...rules.rules, advancement: 'free' } }, target, null)).toBe(20);
   });
 
   it('stays at what is known when the ledger can not be read', () => {
     expect(allowedLevel({ ...having(entry({})), ledger: null }, target, 2)).toBe(2);
+  });
+});
+
+describe('the starting level', () => {
+  const from5: ApprovalRules = { ...rules, rules: { ...rules.rules, maxStartingLevel: 5 } };
+  const at = (level: number) => makeBuild({ level });
+  const levels = async (of: ApprovalTarget, level: number, keyVersion = 1) => {
+    const sheet = sheetOf(at(level), 2);
+    return (await approvalNeed(of, { ...sheet, handle: { ...sheet.handle, keyVersion } }, content, from5)).maxLevel;
+  };
+
+  it('is for characters nobody approved yet, not for one that plays already', async () => {
+    expect(await levels(target, 5)).toBe(5);
+    expect(await levels(await approved(at(2)), 5)).toBe(2);
+    expect(await levels(await approved(at(2)), 5, 2)).toBe(1);
+  });
+});
+
+describe('several violations at one place', () => {
+  it('each wait, also beside one that was approved', async () => {
+    const levels = { level: 3, multiclass: [{ class: ref('class', 'cleric'), level: 1 }, { class: ref('class', 'wizard'), level: 1 }] };
+    const scored = (int: number) => changed({ ...levels, abilities: { method: 'manual', base: { str: 15, dex: 14, con: 13, int, wis: 8, cha: 10 } } });
+    const reasons = (int: number) => [...approvalReasons({ build: scored(int) }, content, { ...rules.rules, multiclass: true }, 20, [])].filter((reason) => reason.includes('multiclass.prerequisite'));
+    expect(reasons(14)).toHaveLength(1);
+    expect(reasons(8)).toHaveLength(2);
+    const by = { ...rules, rules: { ...rules.rules, multiclass: true } };
+    const need = await approvalNeed(await approved(scored(14)), sheetOf(scored(8), 2), content, by);
+    expect(need.settled).toBe(false);
+  });
+});
+
+describe('companions', () => {
+  const dragon: Companion = { id: 'abc123', creature: 'srd:monster:adult-red-dragon', name: 'Rex' };
+  const horse: Companion = { id: 'def456', creature: 'srd:monster:riding-horse', name: 'Star' };
+  const need = async (companions: Companion[], of: ApprovalTarget = target, by: ApprovalRules = rules) => approvalNeed(of, sheetOf(fighterBuild(), 2, companions), content, by);
+
+  it('wait when they are new or another creature, not when renamed or removed', async () => {
+    expect(await need([dragon])).toMatchObject({ settled: false, companions: [dragon] });
+    const of = await approved(fighterBuild(), [horse]);
+    expect((await need([{ ...horse, name: 'Moon' }], of)).settled).toBe(true);
+    expect((await approvalNeed(of, sheetOf(fighterBuild(), 2), content, rules)).settled).toBe(true);
+    expect(await need([horse, dragon], of)).toMatchObject({ settled: false, companions: [dragon] });
+    expect((await need([{ ...horse, creature: dragon.creature }], of)).settled).toBe(false);
+  });
+
+  it('do not wait when a DM role assigned exactly this creature to this character', async () => {
+    const dmKey = generateRawAesKey();
+    const by: ApprovalRules = { ...rules, given: (companion, id) => isGiven(companion, id, dmKey) };
+    const given = { ...horse, id: await givenCompanionId(dmKey, CHARACTER, horse.creature) };
+    expect(looksGiven(given)).toBe(true);
+    expect(given.id).toMatch(/^[a-z0-9]{24}$/);
+    expect((await need([given], target, by)).settled).toBe(true);
+    expect((await need([{ ...given, name: 'Moon' }], target, by)).settled).toBe(true);
+    expect((await need([{ ...given, creature: dragon.creature }], target, by)).settled).toBe(false);
+    expect(await isGiven(given, OWNER, dmKey)).toBe(false);
+    expect(await isGiven(given, CHARACTER, generateRawAesKey())).toBe(false);
+    expect(looksGiven(horse)).toBe(false);
+  });
+
+  it('wait when nobody can tell where they come from', async () => {
+    expect((await need([dragon], target, { ...rules, given: () => Promise.reject(new Error('offline')) })).settled).toBe(false);
+  });
+});
+
+describe('rolled values', () => {
+  const dice = [[6, 6, 6, 1], [5, 5, 5, 1], [5, 4, 4, 1], [4, 4, 4, 1], [4, 3, 3, 1], [3, 3, 2, 1]];
+  const rolled = changed({ abilities: { method: 'rolled', base: { str: 18, dex: 15, con: 13, int: 8, wis: 10, cha: 12 }, rolls: dice } });
+  const only: ApprovalRules = { ...rules, rules: { ...rules.rules, abilityMethods: ['rolled'] } };
+  const stream = (...rolls: StreamedRoll[]): ApprovalRules => ({ ...only, rollsOf: async (id) => (id === OWNER ? rolls : []) });
+  const scores = (groups: number[][]): StreamedRoll => ({ occasion: { kind: 'ability-scores' }, formula: '4d6', groups });
+
+  it('count when the stream shows them, wait otherwise where typed values are forbidden', async () => {
+    expect(await settled(rolled, target, stream(scores(dice)))).toBe(true);
+    expect(await settled(rolled, target, only)).toBe(false);
+    expect(await settled(rolled, target, stream(scores([[6, 6, 6, 6], ...dice.slice(1)])))).toBe(false);
+    expect(await settled(rolled, target, { ...only, rollsOf: () => Promise.reject(new Error('offline')) })).toBe(false);
+    const typed: ApprovalRules = { ...only, rules: { ...only.rules, abilityMethods: ['rolled', 'manual'] } };
+    expect(await settled(rolled, target, typed)).toBe(true);
+  });
+
+  it('stay approved once a DM role approved them, also after the stream forgot the roll', async () => {
+    const of = await approved(rolled);
+    expect(await settled({ ...rolled, alignment: 'neutral' }, of, only)).toBe(true);
+    const others = { ...rolled, abilities: { method: 'rolled' as const, base: { str: 18, dex: 18, con: 18, int: 18, wis: 18, cha: 18 }, rolls: dice.map(() => [6, 6, 6, 1]) } };
+    expect(await settled(others, of, only)).toBe(false);
   });
 });

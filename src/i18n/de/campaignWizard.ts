@@ -229,7 +229,7 @@ export const texts: typeof english = {
       methodsHint: {
         "standard-array": "15, 14, 13, 12, 10, 8",
         "point-buy": "27 Punkte, Werte von 8 bis 15",
-        rolled: "4W6, der niedrigste Würfel entfällt, für alle in der Kampagne sichtbar. Lokale Würfe im Wizard zählen nie.",
+        rolled: "4W6, der niedrigste Würfel entfällt, für alle in der Kampagne sichtbar. Andere Würfe gelten wie von Hand eingetragen.",
         manual: "Spielende tragen beliebige Werte ein, etwa von einem mitgebrachten Charakter. Bei der Regelprüfung steht dann ein Hinweis für dich.",
       },
       levelLabel: "Höhere Startstufe erlauben",

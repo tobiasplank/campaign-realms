@@ -300,11 +300,12 @@ function View({
     });
   };
   const companionsBefore = opened.sheet?.companions ?? [];
-  // Companions change the sheet: a campaign may want every new revision approved
+  // A new companion always waits for a DM role (approvalNeed.ts)
+  const companionWaits = inCampaign && !ownerIsDm;
   const companionEdit: CompanionEdit | undefined =
     opened.sheet && opened.sheetHandle && !opened.damaged && !record.rekeyRequired
       ? {
-          needsApproval: everyChangeWaits,
+          needsApproval: companionWaits,
           save: async (next: Companion[]) => {
             const current = opened.sheet;
             const handle = opened.sheetHandle;
@@ -312,7 +313,7 @@ function View({
             const { companions: _previous, ...rest } = current;
             await saveSheet(current, { ...rest, ...(next.length > 0 ? { companions: next } : {}) }, handle);
             const c = t.companions;
-            queueToast(next.length > companionsBefore.length ? (everyChangeWaits ? c.addedApproval : c.added) : next.length < companionsBefore.length ? c.removed : c.renamed);
+            queueToast(next.length > companionsBefore.length ? (companionWaits ? c.addedApproval : c.added) : next.length < companionsBefore.length ? c.removed : c.renamed);
             window.location.reload();
           },
         }
