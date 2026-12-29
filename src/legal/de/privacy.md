@@ -54,6 +54,8 @@ Für dein Konto speichern wir deine E-Mail-Adresse, deinen Benutzernamen, option
 
 Damit wir dich auf eine Anmeldung mit einem neuen Gerät hinweisen können, speichern wir zu jedem Gerät, mit dem du dich angemeldet hast, eine zufällige Kennung als nicht umkehrbaren Hashwert sowie den Zeitpunkt der ersten und letzten Anmeldung. IP-Adresse, Browser und Betriebssystem speichern wir dabei nicht; die beiden letzten stehen nur in der E-Mail. Die Einträge löschen wir 400 Tage nach der letzten Anmeldung mit dem Gerät oder mit deinem Konto. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
 
+Zum Schutz vor dem Ausprobieren von Passwörtern zählen wir fehlgeschlagene Anmeldungen je Konto und Internetanschluss. Dafür merken wir uns deine IP-Adresse und dein Konto in unkenntlicher Form im Arbeitsspeicher, höchstens 60 Minuten. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
+
 Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO. Wir speichern dein Konto, bis du seine Löschung verlangst. Während der Alpha-Phase steht noch keine Löschfunktion in der Anwendung zur Verfügung; die Löschung kannst du formlos per E-Mail beantragen. Dabei werden deine Charaktere, Chatnachrichten, Mitgliedschaften sowie die Kampagnen, deren Owner du bist, einschließlich ihrer Inhalte gelöscht. Hast du in einer Kampagne einen Co-Owner bestimmt, wird sie nicht gelöscht, sondern geht an dieses Mitglied über. Inhalte, die du in Kampagnen anderer Personen angelegt hast (etwa Wiki- oder Journaleinträge), bleiben dort erhalten, werden jedoch nicht mehr deinem Konto zugeordnet.
 
 ### Ende-zu-Ende-Verschlüsselung

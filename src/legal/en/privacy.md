@@ -54,6 +54,8 @@ For your account we store your email address, your username, optionally a displa
 
 So that we can tell you about a sign-in from a new device, we store for each device you signed in with a random identifier as an irreversible hash and the times of the first and last sign-in. We do not store the IP address, browser or operating system for this; the latter two appear only in the email. We delete the entries 400 days after the last sign-in with the device or together with your account. The legal basis is our legitimate interest in the security of accounts (Art. 6(1)(f) GDPR).
 
+To protect accounts against the guessing of passwords, we count failed sign-ins per account and internet connection. For this we keep your IP address and your account in unrecognisable form in the server's memory, for 60 minutes at most. The legal basis is our legitimate interest in the security of the accounts (Art. 6(1)(f) GDPR).
+
 The legal basis is Art. 6(1)(b) GDPR. We keep your account until you request its deletion. During the alpha phase, the application does not yet offer a delete function; you can request deletion informally by email. This deletes your characters, chat messages, memberships and the campaigns you own, including their content. A campaign for which you named a Co-Owner is not deleted but passes on to that member. Content you created in other people's campaigns (such as wiki or journal entries) remains there but is no longer associated with your account.
 
 ### End-to-end encryption

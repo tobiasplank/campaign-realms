@@ -8,7 +8,9 @@ import { getSystemSettings } from '../../../lib/settings';
 import { readTextFields, safeRedirectPath } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
-import { noteSignIn } from '../../../lib/auth/devices';
+import { DEVICE_COOKIE, noteSignIn } from '../../../lib/auth/devices';
+import { takeGuess, visitorOf } from '../../../lib/auth/guessLimit';
+import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { errorCode } from '../../../lib/api/errors';
 
 export const POST: APIRoute = async (context) => {
@@ -44,32 +46,36 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
+    // Email addresses live only in auth.users; find_user_by_identifier is
+    // executable by the service role only. An email needs it just to tell
+    // whether the account knows this device.
     const isEmail = identifier.includes('@');
-    let emailToUse = identifier;
+    let account: { id: string; email: string } | null = null;
+    if (serviceClient && (!isEmail || context.cookies.has(DEVICE_COOKIE))) {
+      const { data: match, error: lookupError } = await serviceClient
+        .rpc('find_user_by_identifier', { p_identifier: identifier })
+        .maybeSingle();
+      if (lookupError) console.warn('[Auth Login] Account lookup failed:', errorCode(lookupError));
+      account = match;
+    } else if (!isEmail) {
+      console.warn('[Auth Login] Username login needs SUPABASE_SERVICE_ROLE_KEY on the server.');
+    }
+    const emailToUse = isEmail ? identifier : account?.email;
 
-    // If identifier is a username, resolve to email. Email addresses live only
-    // in auth.users; find_user_by_identifier is executable by the service role only.
-    if (!isEmail) {
-      let resolvedEmail: string | null = null;
+    // Names without an account count and answer the same, so this never tells whether there is one
+    const guess = takeGuess('password', emailToUse ?? identifier, await visitorOf(context, account?.id ?? null));
+    if (guess.refused) {
+      return new Response(JSON.stringify({ error: guess.refused === 'here' ? 'tooManyPasswords' : 'tooManyPasswordsAccount' }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
 
-      if (serviceClient) {
-        const { data: match, error: lookupError } = await serviceClient
-          .rpc('find_user_by_identifier', { p_identifier: identifier })
-          .maybeSingle();
-        if (lookupError) console.warn('[Auth Login] Username lookup failed:', errorCode(lookupError));
-        resolvedEmail = match?.email ?? null;
-      } else {
-        console.warn('[Auth Login] Username login needs SUPABASE_SERVICE_ROLE_KEY on the server.');
-      }
-
-      if (!resolvedEmail) {
-        return new Response(
-          JSON.stringify({ error: 'invalidCredentials' }),
-          { status: 400, headers: { 'Content-Type': 'application/json' } }
-        );
-      }
-
-      emailToUse = resolvedEmail;
+    if (!emailToUse) {
+      return new Response(
+        JSON.stringify({ error: 'invalidCredentials' }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      );
     }
 
     // Authenticate with Supabase Auth
@@ -77,6 +83,10 @@ export const POST: APIRoute = async (context) => {
       email: emailToUse,
       password,
     });
+
+    // An unconfirmed address is only reported after a correct password
+    if (!error || error.code === 'email_not_confirmed') guess.right();
+    else if (isUnclear(error)) guess.unchecked();
 
     if (error || !data.user) {
       // Only reported after a correct password, so it reveals nothing new

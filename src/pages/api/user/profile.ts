@@ -6,6 +6,8 @@ import type { APIRoute } from 'astro';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { json, readJsonOrNull } from '../../../lib/http';
 import { escapeLike, hasOnly, isObject } from '../../../lib/validate';
+import { IN_SETTINGS, takeGuess } from '../../../lib/auth/guessLimit';
+import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import type { TablesUpdate } from '../../../types/database.types';
 import { logApiError, errorCode } from '../../../lib/api/errors';
@@ -88,11 +90,15 @@ export const POST: APIRoute = async (context) => {
       if (currentUser.email) {
         const verifyClient = createSupabaseAnonClient();
         if (!verifyClient) return fail('failed', 500);
+        const guess = takeGuess('password', currentUser.id, IN_SETTINGS);
+        if (guess.refused) return fail('tooManyPasswords', 429);
         const { error: verifyPassError } = await verifyClient.auth.signInWithPassword({
           email: currentUser.email,
           password: currentPassword,
         });
 
+        if (!verifyPassError) guess.right();
+        else if (isUnclear(verifyPassError)) guess.unchecked();
         if (verifyPassError) {
           return fail('passwordInvalid', 403);
         }
