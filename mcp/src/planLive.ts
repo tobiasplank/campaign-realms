@@ -36,6 +36,9 @@ import { deriveLiveKey, newLiveSession, openLive, parseRelayedPacket, sealLive, 
 import { appendBlocks, seedDoc } from '../../src/lib/planning/liveText';
 import type { PlanDoc } from '../../src/lib/planning/doc';
 
+const FAILURES: Record<number, LiveFailure> = { 401: 'signed-out', 403: 'forbidden', 412: 'outdated', 429: 'too-many' };
+const refused = (status: number): LiveUnavailableError => new LiveUnavailableError(FAILURES[status] ?? (status >= 500 ? 'server' : 'not-understood'), status);
+
 /** How long the relay may take to say it listens */
 const READY_MS = 5000;
 /** How long editors may take to send the document after `hello` (the browser waits 700 ms) */
@@ -47,8 +50,25 @@ const LINGER_MS = 2000;
 /** A packet without an answer by then may or may not have arrived */
 const POST_MS = 10_000;
 
+/**
+ * Why the assistant could not look or hand the addition over; each has its own
+ * sentence for the user (`liveFailure`): the network, the server's own live
+ * channel, a channel that opened but stayed silent or ended, a packet the
+ * server does not understand, too many of them, a sign-in or role that ended,
+ * and an entry somebody stored meanwhile.
+ */
+export type LiveFailure = 'unreachable' | 'server' | 'silent' | 'ended' | 'not-understood' | 'too-many' | 'outdated' | 'signed-out' | 'forbidden' | 'stored';
+
 export class LiveBusyError extends Error {}
-export class LiveUnavailableError extends Error {}
+export class LiveUnavailableError extends Error {
+  constructor(
+    readonly reason: LiveFailure,
+    /** What the server answered, for the user's report; null without an answer */
+    readonly status: number | null = null,
+  ) {
+    super(`Live channel: ${reason}${status === null ? '' : ` (${status})`}`);
+  }
+}
 /** The open editors have the addition, but it could not be stored */
 export class LiveUnsavedError extends Error {}
 /** Nobody knows whether the packet arrived */
@@ -124,9 +144,9 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
 
   const post = async (packet: LivePacket) => {
     const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(packet), signal: AbortSignal.timeout(POST_MS) }).catch(() => {
-      throw new UnansweredError('The live channel did not answer.');
+      throw new UnansweredError('unreachable');
     });
-    if (!response.ok) throw new LiveUnavailableError(`The live channel refused a packet (${response.status}).`);
+    if (!response.ok) throw refused(response.status);
   };
   const send = async (type: Exclude<LiveType, 'bye'>, bytes: Uint8Array) => post(await sealLive(key, entry, type, session, input.dm.version, bytes));
 
@@ -192,7 +212,9 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
 
   try {
     const response = await fetch(`${url}?entry=${entry}`, { headers: { Accept: 'text/event-stream' }, signal: abort.signal }).catch(() => null);
-    if (!response?.ok || !response.body) throw new LiveUnavailableError('The live channel of the planning is not available.');
+    if (!response) throw new LiveUnavailableError('unreachable');
+    if (!response.ok) throw refused(response.status);
+    if (!response.body) throw new LiveUnavailableError('silent');
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -214,7 +236,7 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
       .finally(() => (ended = true));
 
     for (let waited = 0; !ready; waited += 50) {
-      if (waited >= timing.ready) throw new LiveUnavailableError('The live channel of the planning did not answer.');
+      if (waited >= timing.ready) throw new LiveUnavailableError(ended ? 'ended' : 'silent');
       await wait(50);
     }
     const silentPeers = () => [...peers].filter((peer) => !joiners.has(peer) || changed.has(peer));
@@ -229,11 +251,11 @@ export async function appendWhileLive(input: LiveAppendInput): Promise<LiveOutco
     if (!synced && silent.length > 0) throw new LiveBusyError('The entry is open in a browser that did not share its text.');
     // Whoever opens the entry later would get no answer; nobody has the addition yet, so another try is safe
     const listening = () => {
-      if (ended) throw new LiveUnavailableError('The live channel of the planning ended.');
+      if (ended) throw new LiveUnavailableError('ended');
     };
     listening();
     if (synced) {
-      if (held > input.revision) throw new LiveUnavailableError('The entry was stored in a browser meanwhile.');
+      if (held > input.revision) throw new LiveUnavailableError('stored');
       await tell(held);
       await share('update', appendBlocks(doc, input.blocks));
     } else {
