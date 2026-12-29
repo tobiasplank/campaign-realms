@@ -1,0 +1,38 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "encounters",
+  "title": {
+    "en": "Spells and Sneak Attack in fights",
+    "de": "Zauber und Hinterhältiger Angriff im Kampf"
+  },
+  "points": [
+    {
+      "en": "In a fight you can now cast your campaign's own spells at a target. The app reads attack, saving throw and damage from the spell's text.",
+      "de": "Eigene Zauber der Kampagne kannst du im Kampf jetzt auf ein Ziel wirken. Angriff, Rettungswurf und Schaden liest die App aus ihrem Text."
+    },
+    {
+      "en": "When you write a spell as a DM, you see at once what the app has read from your text, and you can change the values.",
+      "de": "Schreibst du als DM einen Zauber, siehst du gleich, was die App aus deinem Text gelesen hat, und kannst die Werte ändern."
+    },
+    {
+      "en": "If you can also cast a spell without a spell slot, that way now comes first.",
+      "de": "Kannst du einen Zauber auch ohne Zauberplatz wirken, steht dieser Weg jetzt an erster Stelle."
+    },
+    {
+      "en": "As a Rogue you have a checkbox for Sneak Attack above the attack button. With Advantage it is already ticked.",
+      "de": "Als Schurke hast du über dem Angriff ein Häkchen für den Hinterhältigen Angriff. Bei Vorteil ist es schon gesetzt."
+    }
+  ],
+  "image": {
+    "de": "/releases/20261229-fight-spells-and-sneak-attack/sneak-de.webp"
+  },
+  "alt": {
+    "en": "The attack with a Shortsword in a fight: Sneak Attack is ticked, below it Advantage is chosen",
+    "de": "Der Angriff mit einem Kurzschwert im Kampf: Hinterhältiger Angriff ist angehakt, darunter ist Vorteil gewählt"
+  },
+  "details": {
+    "en": "The damage of Sneak Attack is added on a hit, once per turn.",
+    "de": "Der Schaden des Hinterhältigen Angriffs kommt bei einem Treffer dazu, einmal pro Zug."
+  }
+}
