@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "content": "patch", "inventory": "patch" },
+  "summary": "See the damage of weapons and spells and the range of weapons, with its unit, in their details in the inventory, the library and mentions"
+}

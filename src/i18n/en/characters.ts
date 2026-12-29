@@ -1059,11 +1059,6 @@ export const texts = {
       weaknesses: "Vulnerability doubles damage of that type. No SRD rule gives player characters a Vulnerability, but magic, curses or the DM can.",
       weapon: {
         category: "Category",
-        damage: "Damage",
-        versatile: "With two hands",
-        range: "Range",
-        rangeValue: "{normal} / {long}",
-        melee: "Melee",
         properties: "Properties",
         mastery: "Mastery",
         masteryKnown: "You know this mastery.",

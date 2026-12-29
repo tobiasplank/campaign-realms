@@ -16,14 +16,14 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
-import { entryTextFacts } from '../../../lib/srd/spellFactsWire';
-import { spellAt, spellFacts, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
+import { spellAt, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
 import type { CastChoice, CastingStats, SheetCast, SpellbookEntry } from '../../../lib/play/spellbook';
 import type { FreeCast } from '../../../lib/rules/srd521/types';
 import type { PlayResource } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import { localDice } from '../../../lib/play/dice';
+import { factsOfSpell } from '../../content/valueFacts';
 import type { RulesLabels } from '../labels';
 import { InfoMarker } from './InfoDot';
 import SearchAlias from './SearchAlias';
@@ -43,9 +43,7 @@ const factsCache = new Map<string, SpellFacts>();
 export function factsOf(content: RulesContent, ref: string): SpellFacts {
   const cached = factsCache.get(ref);
   if (cached) return cached;
-  const spell = content.get('spell', ref);
-  const description = spell?.description;
-  const facts = spellFacts(description?.en ?? Object.values(description ?? {})[0], spell?.data.facts, entryTextFacts(spell));
+  const facts = factsOfSpell(content.get('spell', ref));
   factsCache.set(ref, facts);
   return facts;
 }

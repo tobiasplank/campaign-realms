@@ -66,6 +66,7 @@ import { activeStages, conditionLevel, stageName } from '../../../lib/items/cond
 import { defaultConditionOf } from '../../../lib/items/carried';
 import type { ItemFilter } from '../../../lib/campaign/offerPicker';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
+import { weaponAttacks } from '../../../lib/play/attacks';
 import { unequip, assumedEquipped, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { assignPack, containersOf, isContainer, packedCount, packItem, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import PacksPanel, { readDragged, type DraggedLine } from './PacksPanel';
@@ -502,7 +503,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
   const factsOf = (ref: string, condition: string | undefined, rules: NonNullable<typeof item>): [string, string][] => {
     const held = heldOfLine({ ref, ...(condition ? { condition } : {}) });
-    return itemFacts(rules, { held: held > 0 ? amountText(ref, held, rules) : null, condition: conditionName(condition), durability: care?.durability(ref, condition)?.stageTotal, labels, book, dictionary, lang });
+    const attack = rules.data.weapon ? weaponAttacks(sheet, content).find((entry) => entry.ref === ref && (entry.condition ?? null) === (condition ?? null)) : undefined;
+    return itemFacts(rules, { held: held > 0 ? amountText(ref, held, rules) : null, condition: conditionName(condition), durability: care?.durability(ref, condition)?.stageTotal, attack, labels, book, dictionary, lang });
   };
 
   const detailImage = entryImage(item);

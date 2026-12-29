@@ -22,6 +22,8 @@ export interface SrdEntryResponse {
   data: SrdData;
   modified?: true;
   image?: SrdImage;
+  /** Spells in other languages: what the server read from the English text, parsed by `entryTextFacts` */
+  textFacts?: unknown;
 }
 
 export class SrdRequestError extends Error {

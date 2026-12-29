@@ -1061,11 +1061,6 @@ export const texts: typeof english = {
       weaknesses: "Verwundbarkeit verdoppelt Schaden dieser Art. Keine SRD-Regel gibt Spielercharakteren eine Verwundbarkeit, Magie, Flüche oder der DM aber schon.",
       weapon: {
         category: "Kategorie",
-        damage: "Schaden",
-        versatile: "Mit zwei Händen",
-        range: "Reichweite",
-        rangeValue: "{normal} / {long}",
-        melee: "Nahkampf",
         properties: "Eigenschaften",
         mastery: "Meisterschaft",
         masteryKnown: "Du kennst diese Meisterschaft.",
