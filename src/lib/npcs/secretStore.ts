@@ -16,6 +16,7 @@ import type { Identity } from '../crypto/identity';
 import { keyedRowId } from '../crypto/rowId';
 import { confirmNpcStory, deleteNpc, fetchNpcs, openNpcSection, saveNpcSection } from './client';
 import { NPC_CONTENT } from './kinds';
+import { setPlayNotes } from '../play/state';
 import { withSheetText, type NpcBase, type NpcSecretPayload } from './secret';
 import type { NpcListResponse, NpcRecord } from './wire';
 
@@ -121,11 +122,17 @@ async function settle(record: NpcRecord, list: NpcListResponse, keys: CampaignKe
   const story = await openNpcSection(record, 'story', list, keys, identity);
   // Damaged or locked stays unmarked, so the member doesn't get what nobody has looked at
   if (!story.ok && story.reason !== 'missing') throw new Error(`npc-story-${story.reason}`);
+  const secrets = story.ok ? story.value.fields.secrets : '';
+  // Notes of the player from before: whoever leads the NPC gets sheet and play state, and what they note from now on stays there
+  const [sheet, state] = await Promise.all([openNpcSection(record, 'sheet', list, keys, identity), openNpcSection(record, 'state', list, keys, identity)]);
+  for (const part of [sheet, state]) if (!part.ok && part.reason === 'locked') throw new Error('npc-notes-locked');
+  const texts = [secrets, sheet.ok ? sheet.value.notes : '', state.ok ? (state.value.notes ?? '') : ''].filter((text) => text.trim());
+  if (texts.length > 0) await changeNpcSecret(campaignId, id, (text) => texts.reduce(withSheetText, text), keys, identity);
+  if (sheet.ok && sheet.value.notes) await saveNpcSection(campaignId, id, 'sheet', { ...sheet.value, notes: '' }, sheet.handle, keys, identity);
+  if (state.ok && state.value.notes) await saveNpcSection(campaignId, id, 'state', setPlayNotes(state.value, ''), state.handle, keys, identity);
   if (!story.ok) return confirmNpcStory(campaignId, id, 0);
   let { handle } = story;
-  const { secrets } = story.value.fields;
   if (secrets) {
-    if (secrets.trim()) await changeNpcSecret(campaignId, id, (text) => withSheetText(text, secrets), keys, identity);
     handle = await saveNpcSection(campaignId, id, 'story', { ...story.value, fields: { ...story.value.fields, secrets: '' } }, handle, keys, identity);
   }
   await confirmNpcStory(campaignId, id, handle.revision);
@@ -151,11 +158,10 @@ export async function settleNpcStories(campaignId: string, keys: CampaignKeys, i
 
 /** The NPCs for the page of one of them, whose story is settled first: afterwards its revision stays while a DM writes */
 export async function fetchSettledNpcs(campaignId: string, publicId: string, keys: CampaignKeys, identity: Identity): Promise<NpcListResponse> {
-  const list = await fetchNpcs(campaignId);
-  const record = list.records.find((entry) => entry.publicId === publicId);
-  const story = record && (await openNpcSection(record, 'story', list, keys, identity));
-  if (!record || !story?.ok || !story.value.fields.secrets) return list;
-  await settleNpcStory(record, list, keys, identity).catch((err: unknown) => console.error('[npc] Checking a story failed:', err instanceof Error ? err.name : 'unknown'));
+  const [list, unchecked] = await Promise.all([fetchNpcs(campaignId), keys.keys.dm ? fetchNpcs(campaignId, { uncheckedOnly: true }) : null]);
+  const record = unchecked?.records.find((entry) => entry.publicId === publicId);
+  if (!unchecked || !record) return list;
+  await settleNpcStory(record, unchecked, keys, identity).catch((err: unknown) => console.error('[npc] Checking a story failed:', err instanceof Error ? err.name : 'unknown'));
   return fetchNpcs(campaignId);
 }
 

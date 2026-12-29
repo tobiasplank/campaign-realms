@@ -409,8 +409,8 @@ export function PlayableSheet({
           head({ vitals: panel('hero'), conditions: conditionsBar(true) })
         ) : (
           // Hit points with the core values; the conditions take the rest of the row
-          <div className="flex flex-wrap 2xl:flex-nowrap items-stretch gap-3">
-            {panel('panel', 'max-w-full 2xl:shrink-0')}
+          <div className="flex flex-wrap items-stretch gap-3">
+            {panel('panel', 'max-w-full')}
             {conditionsBar(false)}
           </div>
         );
