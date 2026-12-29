@@ -23,8 +23,8 @@ import { showToast } from '../../../lib/ui/toast';
 export interface SpellbookEdit {
   /** The approved build: copies go into it, not into the rest choices of the play state */
   build: CharacterBuild;
-  /** Stores the new build in the sheet; `message` is shown once it is stored */
-  save: (next: CharacterBuild, message: string) => Promise<void>;
+  /** Stores the new build in the sheet; `message` is shown once it is stored, null when the caller says it itself */
+  save: (next: CharacterBuild, message: string | null) => Promise<void>;
   /** The character plays in a campaign: the DM approves the copy */
   needsApproval: boolean;
 }

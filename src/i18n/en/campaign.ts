@@ -64,6 +64,7 @@ export const texts = {
     send: "Send",
     sendFailed: "The message could not be sent. Please try again.",
     loadFailed: "The chat could not be loaded.",
+    encounterFailed: "The running fight could not be loaded.",
     locked: "Unlock your key vault to read the chat.",
     someone: "Someone",
     emptyAll: "No messages yet. Say hello to your table.",

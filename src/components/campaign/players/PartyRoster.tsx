@@ -7,7 +7,7 @@
  * manage parties, characters, leaders and the inactive state; players manage
  * their own characters and vote for a leader.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
 import Icon from '../../base/Icon';
@@ -18,6 +18,7 @@ import ConfirmBar, { type Confirmation } from '../../base/ConfirmBar';
 import CharacterAvatar from '../../character/CharacterAvatar';
 import { useWikiImage } from '../../codex/useWikiImage';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';
@@ -25,6 +26,7 @@ import '../../../i18n/parts/players';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CardSummary } from '../../../lib/campaign/characterCards';
+import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
 import { acceptPartyRequest, joinParty, type OpenParty, type PartyMembership } from '../../../lib/campaign/parties';
 import {
   changeRoster,
@@ -88,6 +90,8 @@ interface PartyRosterProps {
   modules: CampaignModules;
   /** Which parties to show; new parties get this cast */
   cast: PartyCast;
+  /** DM roles: what waits for them about a player character, below its row */
+  pointsOf: ((characterId: string, asksToJoin: boolean) => ReactNode) | null;
   /** Reloads the characters after a handover or a reserve change */
   onChanged: () => void;
   dictionary: TranslationDictionary;
@@ -144,6 +148,11 @@ export default function PartyRoster(props: PartyRosterProps) {
       parties.reload();
       reload();
     } catch (err) {
+      if (err instanceof AlreadyDecidedError) {
+        showToast(dictionary.ui.alreadyDecided, 'info');
+        parties.reload();
+        return;
+      }
       console.error('[roster] Action failed:', err);
       showToast(t.failed, 'danger');
     } finally {
@@ -214,6 +223,7 @@ export default function PartyRoster(props: PartyRosterProps) {
             <ActionMenu label={formatMessage(t.characterActions, { character: name })} items={items} busy={busy === key} />
           </div>
         </div>
+        {!isNpc && props.pointsOf?.(characterId, membership.status === 'requested')}
         {menu.panel(key, target, party.id)}
       </li>
     );

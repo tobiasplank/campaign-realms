@@ -36,6 +36,9 @@ interface CampaignSharingProps {
 
 const shareKey = (share: CharacterShare) => `${share.section}:${share.recipientKind}`;
 
+/** Pages of one sheet do not open without its approvals */
+type KnownApproval = Exclude<ApprovalState, { kind: 'unread' }>;
+
 interface ApprovalSummary {
   icon: IconName;
   tone: string;
@@ -45,7 +48,7 @@ interface ApprovalSummary {
   full: string;
 }
 
-function approvalSummary(state: ApprovalState, labels: TranslationDictionary['characters']['approval'], lang: string): ApprovalSummary {
+function approvalSummary(state: KnownApproval, labels: TranslationDictionary['characters']['approval'], lang: string): ApprovalSummary {
   if (state.kind === 'pending') return { icon: 'clock', tone: 'text-warning', short: labels.pendingShort, full: labels.pending };
   const values = {
     name: state.approval.approver.name || labels.unknownApprover,
@@ -72,6 +75,7 @@ function ApprovalStatus({ summary, heading }: { summary: ApprovalSummary; headin
 export function ApprovalLine({ need: { state, settled, excused }, dictionary, lang }: { need: Pick<ApprovalNeed, 'state' | 'settled' | 'excused'>; dictionary: TranslationDictionary; lang: string }) {
   const labels = dictionary.characters.approval;
   if (settled && state.kind !== 'approved') return <ApprovalStatus summary={{ icon: 'check-circle', tone: 'text-success', ...(excused ? { short: labels.excusedShort, full: labels.excused } : { short: labels.withinRulesShort, full: labels.withinRules }) }} heading={labels.heading} />;
+  if (state.kind === 'unread') return null;
   return <ApprovalStatus summary={approvalSummary(state, labels, lang)} heading={labels.heading} />;
 }
 

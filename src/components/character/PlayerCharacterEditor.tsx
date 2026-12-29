@@ -15,6 +15,7 @@ import { draftOf, Editor, toSections, type ForPlayer, type Stored } from './wiza
 import type { CharacterDraft } from './wizard/types';
 import { createRulesLabels, type RulesLabels } from './labels';
 import { reportSheetSave } from './logReport';
+import { useAllowances } from './useAllowances';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characterEdits';
@@ -95,6 +96,7 @@ function PlayerEditor({ loaded, ...props }: LoaderProps & { loaded: Loaded }) {
   const { lang, record, rules, doneHref, identity, content, dictionary } = props;
   const t = dictionary.characterEdits;
   const { name } = record.owner;
+  const { points: allowed } = useAllowances();
   const initialStored = useMemo((): Stored => ({ id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {} }), [record]);
 
   const forPlayer = useMemo((): ForPlayer => {
@@ -126,6 +128,7 @@ function PlayerEditor({ loaded, ...props }: LoaderProps & { loaded: Loaded }) {
         dictionary,
         options: { ...toRulesOptions(rules), maxStartingLevel: undefined, maxLevel: after.sheet.build.level },
         conform: toConformRules(rules, false),
+        allowed,
       });
       queueToast(formatMessage(t.saved, { name }));
     };

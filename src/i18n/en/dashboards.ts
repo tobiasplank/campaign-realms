@@ -35,6 +35,7 @@ export const texts = {
     noDescription: "No campaign description provided yet.",
     languagesLabel: "Languages",
     unassignedCharacter: "Unassigned",
+    unreadCampaign: "Campaign not loaded just now",
   },
   campaignDashboard: {
     banner: {
@@ -112,6 +113,7 @@ export const texts = {
     details: "Details",
     accepted: "Accepted.",
     declined: "Declined.",
+    levelUnknown: "The level of this character can't be read, so nothing can be booked.",
     answerFailed: "The answer could not be saved. Please try again.",
     unknownParty: "an adventuring party",
     loadFailed: "The dashboard could not be loaded.",

@@ -46,6 +46,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import type { ContentKind } from '../../lib/srd/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath } from '../../lib/campaign/invites';
+import { closedSheet } from '../../lib/characters/closedSheet';
 import { campaignCharacterEditPath, characterCheckpointsPath, characterEditPath, characterPath } from '../../lib/characters/paths';
 import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
@@ -57,12 +58,17 @@ import {
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { refKey, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
+import { useAllowances } from './useAllowances';
+import { allowanceOf, splitProblems } from '../../lib/characters/allowances';
+import { changeAllowance } from '../../lib/characters/allowanceStore';
+import RulePoints from './RulePoints';
 import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterContent';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
-import { openIssues } from '../../lib/rules/srd521/problems';
+import { characterProblems, type Problem } from '../../lib/rules/srd521/problems';
+import { MAX_LEVEL } from '../../lib/rules/srd521/levels';
 import type { Issue } from '../../lib/rules/srd521/types';
 import { hasRolls, loadRollProofs, rollIssues } from '../../lib/characters/rollProof';
-import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
+import { validateResolved } from '../../lib/rules/srd521/validate';
 import { useApprovalNeed } from './useApprovalNeed';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
@@ -349,24 +355,23 @@ function Review({
       active = false;
     };
   }, [isDm, ownerIsDm, resolved, record.campaignId, record.owner.id, identity, rules]);
+  // Characters of DM roles need no approval, so no level holds them
+  const maxLevel = ownerIsDm ? MAX_LEVEL : approval?.maxLevel;
   const checked = useMemo(
-    () => [...(sheetValue ? validateCharacterBuild(sheetValue.build, content, { ...toRulesOptions(rules), ...(approval ? { maxLevel: approval.maxLevel } : {}) }) : []), ...unproven],
-    [sheetValue, content, rules, approval, unproven],
+    () => [...(resolved ? validateResolved(resolved, content, { ...toRulesOptions(rules), ...(maxLevel === undefined ? {} : { maxLevel }) }) : []), ...unproven],
+    [resolved, content, rules, maxLevel, unproven],
   );
-  const points = useMemo(() => (resolved ? openIssues(resolved, checked, content) : []), [resolved, checked, content]);
-  // Several violations at one place can read the same
-  const issues = [...new Set(points.filter((issue) => issue.severity === 'error').map((issue) => labels.issue(issue)))];
+  const loadedAllowances = useAllowances();
+  // Allowing a point shows at once; the page's own load follows
+  const [allowances, setAllowances] = useState(loadedAllowances);
+  useEffect(() => setAllowances(loadedAllowances), [loadedAllowances]);
+  const { open: points, allowed } = useMemo(
+    () => (resolved ? splitProblems(characterProblems(resolved, checked, content), checked, resolved, allowances.points) : { open: [], allowed: [] }),
+    [resolved, checked, content, allowances],
+  );
+  const violations = points.filter(({ issue }) => issue.severity === 'error').length;
   // Choices nobody made: no violation, but approving them unseen would settle a half-finished character
-  const openPoints = [
-    ...new Set(
-      points
-        .filter((issue) => issue.severity === 'incomplete')
-        .map((issue) => {
-          const slot = resolved?.slots.find((entry) => entry.id === issue.path);
-          return slot ? labels.slotTitle(slot) : labels.issue(issue);
-        }),
-    ),
-  ];
+  const missing = points.length - violations;
   // No violation, but the Dungeon Master should know that nobody bought these values or saw them rolled
   const hints = checked.filter((issue) => issue.severity === 'warning' && HINTS.has(issue.code)).map((issue) => labels.issue(issue));
   const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
@@ -391,6 +396,14 @@ function Review({
   const selfBlocked = ownCharacter && otherDmExists;
   const approved = approval?.state.kind === 'approved';
   const canApprove = isDm && !ownerIsDm && record.status === 'complete' && opened.sheet.ok && approval !== null && !approved && !selfBlocked;
+
+  /** Allows a point as it stands or takes that back */
+  const changePoint = async (problem: Problem, on: boolean) => {
+    if (!resolved) return;
+    const keys = await ensureCampaignKeys(record.campaignId, identity);
+    const point = allowanceOf(problem.issue, checked, resolved);
+    setAllowances({ points: await changeAllowance(record.campaignId, { id: record.id, ownerId: record.owner.id, ownerIsDm }, [{ point, on }], keys, identity), unknown: false });
+  };
 
   const approve = async () => {
     if (!opened.sheet.ok) return;
@@ -425,14 +438,14 @@ function Review({
   // DM roles get their actions in place of the owner's; other members see the owner's greyed out
   const actions = isDm ? (
     <>
-      {!ownerIsDm && openPoints.length > 0 && canApprove && (
-        <ConfirmButton variant="secondary" size="sm" icon="shield-check" className="justify-center" busy={busy} confirmLabel={formatMessage(t.approveOpenConfirm, { count: openPoints.length })} onConfirm={approve}>
+      {!ownerIsDm && missing > 0 && canApprove && (
+        <ConfirmButton variant="secondary" size="sm" icon="shield-check" className="justify-center" busy={busy} confirmLabel={formatMessage(t.approveOpenConfirm, { count: missing })} onConfirm={approve}>
           {busy ? t.approving : t.approveOpen}
         </ConfirmButton>
       )}
-      {!ownerIsDm && !(openPoints.length > 0 && canApprove) && (
+      {!ownerIsDm && !(missing > 0 && canApprove) && (
         <Button
-          variant={issues.length > 0 || approval?.settled ? 'secondary' : 'primary'}
+          variant={violations > 0 || approval?.settled ? 'secondary' : 'primary'}
           size="sm"
           icon="shield-check"
           className="justify-center"
@@ -441,7 +454,7 @@ function Review({
           title={selfBlocked ? t.selfApprovalBlocked : record.status !== 'complete' ? t.notComplete : approved ? t.alreadyApproved : undefined}
           onClick={() => void approve()}
         >
-          {busy ? t.approving : issues.length > 0 ? t.approveWithIssues : t.approve}
+          {busy ? t.approving : violations > 0 ? t.approveWithIssues : t.approve}
         </Button>
       )}
       {/* The same button and wizard as the player's */}
@@ -542,7 +555,8 @@ function Review({
       {(opened.card.ok ? opened.card.rollback : false) || (opened.sheet.ok && opened.sheet.rollback) ? (
         <Alert tone="warning">{dictionary.characters.card.rollback}</Alert>
       ) : null}
-      {[opened.card, opened.sheet, opened.story].some((section) => !section.ok && section.reason === 'damaged') && (
+      {/* A damaged sheet is named where it would stand */}
+      {[opened.card, opened.story].some((section) => !section.ok && section.reason === 'damaged') && (
         <Alert tone="danger">{dictionary.characters.card.damaged}</Alert>
       )}
 
@@ -596,27 +610,21 @@ function Review({
                   {hint}
                 </Alert>
               ))}
-              {openPoints.length > 0 && (
-                <Alert tone="warning">
-                  <p>{t.openPoints}</p>
-                  <ul className="mt-1 list-disc pl-5">
-                    {openPoints.map((point) => (
-                      <li key={point}>{point}</li>
-                    ))}
-                  </ul>
-                </Alert>
-              )}
-              {issues.length === 0 ? (
-                openPoints.length === 0 && !approval?.companions.length && <Alert tone="success">{t.rulesOk}</Alert>
-              ) : (
-                <ul className="space-y-2">
-                  {issues.map((issue) => (
-                    <li key={issue} className="flex gap-2 text-xs text-danger">
-                      <Icon name="alert-circle" className="shrink-0 mt-0.5" />
-                      {issue}
-                    </li>
-                  ))}
-                </ul>
+              {points.length === 0 && !approval?.companions.length && <Alert tone="success">{t.rulesOk}</Alert>}
+              {resolved && (
+                <RulePoints
+                  points={points}
+                  allowed={allowed}
+                  issues={checked}
+                  resolved={resolved}
+                  unknown={allowances.unknown ? (allowances.damaged ? 'damaged' : 'unread') : null}
+                  characterName={name}
+                  playerName={ownerName}
+                  labels={labels}
+                  dictionary={dictionary}
+                  lang={lang}
+                  onChange={changePoint}
+                />
               )}
             </section>
           )}
@@ -626,6 +634,7 @@ function Review({
     </>
   );
 
+  const closed = closedSheet(opened.sheet.ok ? 'missing' : opened.sheet.reason, record.sections.sheet?.grants, { own: ownCharacter, isDm });
   const body = (session: PlaySessionValue | null) => (
     <div className="space-y-6">
       <BackLink labels={dictionary.ui} fallback={campaignPath(campaignPublicId)} />
@@ -696,8 +705,17 @@ function Review({
           />
         </div>
       ) : (
-        <section className="p-5 rounded-xl border border-line realm-surface">
-          <p className="text-sm text-fg-muted">{t.sheetLocked}</p>
+        <section className="space-y-2 rounded-xl border border-line p-5 realm-surface">
+          <p className="font-semibold text-fg">{formatMessage(t.closed[closed].title, { name: ownerName })}</p>
+          <p className="text-sm text-fg-secondary">
+            {formatMessage(t.closed[closed].text, { name: ownerName, step: dictionary.characterWizard.steps.sharing, toggle: dictionary.characters.sharing.sheetForPlayers })}
+          </p>
+          {closed === 'own' && (
+            <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterPath(record.publicId)}>
+              <Icon name="user" />
+              {t.openOwn}
+            </a>
+          )}
         </section>
       )}
     </div>

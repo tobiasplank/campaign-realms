@@ -52,6 +52,8 @@ export interface RulesLabels {
   abilityShort: (key: string) => string;
   skill: (key: string) => string;
   slotTitle: (slot: ChoiceSlot) => string;
+  /** The same in two parts: what is chosen, and the class, feature or trait that asks for it (null where the title says it) */
+  slotParts: (slot: ChoiceSlot) => { title: string; source: string | null };
   pick: (slot: ChoiceSlot, value: string, resolved: ResolvedBuild) => string;
   /** Why an option is taken: "From background: Criminal", "Already chosen: Skills" */
   takenSource: (source: TakenSource, resolved: ResolvedBuild) => string;
@@ -149,6 +151,14 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
     return label && label !== kind ? `${label}: ${kind}` : kind;
   };
 
+  const slotParts = (slot: ChoiceSlot) => {
+    const kind = lookup(rules.choiceKinds, slot.kind);
+    const label = text(slot.label);
+    if (!label || label === kind) return { title: kind, source: null };
+    // "Option" alone says nothing: there the feature is the title
+    return slot.kind === 'option' || slot.kind === 'species-option' || slot.kind === 'class-option' ? { title: label, source: null } : { title: kind, source: label };
+  };
+
   const takenSource = (source: TakenSource, resolved: ResolvedBuild): string => {
     if (source.kind === 'always-prepared') return choices.takenAlwaysPrepared;
     if (source.kind === 'slot') {
@@ -176,6 +186,7 @@ export function createRulesLabels(dictionary: TranslationDictionary, locale: str
     abilityShort: (key) => lookup(rules.abilityShort, key),
     skill: (key) => lookup(rules.skills, key),
     slotTitle,
+    slotParts,
     pick,
     equipmentLines,
     issue: (issue) => {

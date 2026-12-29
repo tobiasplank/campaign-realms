@@ -66,7 +66,7 @@ Deine Schlüssel liegen in einem Tresor, der durch dein Tresor-Passwort und dein
 
 Verteilt die Spielleitung die Beute oder die Erfahrungspunkte eines beendeten Kampfes, speichern wir zu diesem Kampf, wann das zuletzt geschehen ist und welche Einträge im Inventar dazugehören, also auch, welche Charaktere und Gruppen etwas bekommen haben. So wird die Beute nicht versehentlich doppelt verteilt. In der Kampagne sieht das nur die Spielleitung. Was verteilt wurde, können wir nicht lesen. Die Angabe wird mit dem Kampf gelöscht.
 
-Ändert die Spielleitung etwas am Bogen deines Charakters, merken wir uns danach etwa zwei Tage lang, ob die Änderung übernommen oder verworfen wurde, von wem sie kam, zu welchem Charakter und welcher Kampagne sie gehört und wann das war. So zählt sie auch bei einer abgebrochenen Verbindung nur einmal. Was geändert wurde, können wir nicht lesen.
+Ändert die Spielleitung etwas am Bogen deines Charakters, merken wir uns danach etwa zwei Tage lang, ob die Änderung übernommen oder verworfen wurde, von wem sie kam, zu welchem Charakter und welcher Kampagne sie gehört und wann das war. So zählt sie auch bei einer abgebrochenen Verbindung nur einmal. Was geändert wurde, können wir nicht lesen. Erlaubt die Spielleitung eine Abweichung auf deinem Charakterbogen, sehen wir, zu welchem Charakter das gehört, wer es wann erlaubt hat und welches Mitglied es lesen kann. Was erlaubt wurde, können wir nicht lesen.
 
 Bei Karten mit Nebel sehen wir außerdem, zu welcher Karte und zu welcher Gruppe oder welchem Charakter eine Ansicht gehört, welche verschlüsselten Bilddateien sie gerade verwendet und wer sie zuletzt wann geändert hat. Was darauf zu sehen oder aufgedeckt ist, sehen wir nicht.
 

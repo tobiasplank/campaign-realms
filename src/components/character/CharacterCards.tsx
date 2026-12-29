@@ -38,7 +38,8 @@ interface CharacterCardsProps {
   lang: Locale;
   userId: string;
   records: CharacterRecord[];
-  campaigns: CampaignLink[];
+  /** Null when they could not be loaded: the cards then neither name one nor offer to join one */
+  campaigns: CampaignLink[] | null;
 }
 
 type Message = { tone: 'success' | 'danger' | 'info'; text: string };
@@ -56,7 +57,7 @@ function CharacterCard({
   record: CharacterRecord;
   identity: Identity;
   campaign: CampaignLink | null;
-  campaigns: CampaignLink[];
+  campaigns: CampaignLink[] | null;
   dictionary: TranslationDictionary;
   onMessage: (message: Message) => void;
 }) {
@@ -93,7 +94,7 @@ function CharacterCard({
   };
 
   const assign = async () => {
-    const chosen = campaigns.find((entry) => entry.id === target);
+    const chosen = campaigns?.find((entry) => entry.id === target);
     if (!chosen) return;
     setBusy('assign');
     try {
@@ -122,8 +123,8 @@ function CharacterCard({
     }
   };
 
-  const targets = campaigns.filter((entry) => entry.canBringCharacters);
-  const canAssign = !record.campaignId && !record.rekeyRequired && record.status === 'complete' && state.kind === 'ready';
+  const targets = (campaigns ?? []).filter((entry) => entry.canBringCharacters);
+  const canAssign = campaigns !== null && !record.campaignId && !record.rekeyRequired && record.status === 'complete' && state.kind === 'ready';
 
   return (
     <article className="relative flex flex-col gap-3 p-4 rounded-xl border border-line realm-surface hover:border-line-accent transition-colors">
@@ -205,8 +206,8 @@ function CharacterCard({
           </Button>
         ) : (
           <span className="flex items-center gap-1.5">
-            <Icon name="link-off" />
-            {dictionary.dashboard.unassignedCharacter}
+            <Icon name={campaigns || !record.campaignId ? 'link-off' : 'castle'} />
+            {campaigns || !record.campaignId ? dictionary.dashboard.unassignedCharacter : dictionary.dashboard.unreadCampaign}
           </span>
         )}
         <Button variant="ghost" size="sm" icon="files" busy={busy === 'duplicate'} disabled={state.kind !== 'ready' || busy !== null} onClick={() => void duplicate()}>
@@ -230,7 +231,7 @@ export default function CharacterCards({ lang, userId, records: initialRecords, 
       .then(setRecords)
       .catch((err) => console.error('[characters] Reloading characters failed:', err));
   }, { throttleMs: 1500 });
-  const byId = new Map(campaigns.map((campaign) => [campaign.id, campaign]));
+  const byId = new Map((campaigns ?? []).map((campaign) => [campaign.id, campaign]));
   // Characters a DM role parked in reserve are grouped by campaign, so they don't read as their own characters
   const reserveCampaigns = [...new Set(records.flatMap((record) => (record.reserveCampaignId ? [record.reserveCampaignId] : [])))];
   const reserveHeading = (campaignId: string) => {

@@ -59,7 +59,7 @@ interface WizardProps<TData> {
   navFooterNote?: ReactNode;
   /**
    * Opens a step as soon as it exists, e.g. the first sub-step after an action
-   * created it. A new object (new `nonce`) requests the jump again.
+   * created it, also when earlier steps are still open. A new object (new `nonce`) requests the jump again.
    */
   requestedStep?: { key: string; nonce: number } | null;
   /**
@@ -115,13 +115,13 @@ export default function Wizard<TData>({
 
   // Jump to a requested step once it is part of the flow.
   const handledRequest = useRef<number | null>(null);
-  const { flow, goTo } = wizard;
+  const { flow, open } = wizard;
   useEffect(() => {
     if (!requestedStep || handledRequest.current === requestedStep.nonce) return;
     if (!flow.some((candidate) => candidate.key === requestedStep.key)) return;
     handledRequest.current = requestedStep.nonce;
-    goTo(requestedStep.key);
-  }, [requestedStep, flow, goTo]);
+    open(requestedStep.key);
+  }, [requestedStep, flow, open]);
 
   // Warn before closing the tab or navigating away with unsaved changes; whoever
   // confirmed Cancel was asked already.

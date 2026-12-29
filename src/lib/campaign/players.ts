@@ -8,6 +8,7 @@
  * plus proposals waiting for the caller. Names are decrypted in the browser.
  */
 import { campaignApprovalMode } from './approvalMode';
+import { noteUnread } from '../characters/server';
 import type { createSupabaseServerClient } from '../supabase';
 import { isCampaignDm } from '../rbac';
 import { toCampaignRole } from './roles';
@@ -48,18 +49,20 @@ export interface CampaignAttention {
  */
 export async function listUnapprovedCharacters(supabase: ServerClient, campaignId: string, ownerId?: string): Promise<AttentionCharacter[]> {
   const characterQuery = supabase.from('characters').select('id, public_id, key_version, owner_id').eq('campaign_id', campaignId).eq('kind', 'pc').eq('status', 'complete');
-  const [{ data: rows }, { data: members }] = await Promise.all([
+  const [{ data: rows, error: rowsError }, { data: members, error: membersError }] = await Promise.all([
     ownerId ? characterQuery.eq('owner_id', ownerId) : characterQuery,
     supabase.from('campaign_members').select('user_id, role').eq('campaign_id', campaignId),
   ]);
+  noteUnread(rowsError, membersError);
   const dms = new Set((members ?? []).filter((member) => isCampaignDm(toCampaignRole(member.role))).map((member) => member.user_id));
   const characters = (rows ?? []).filter((character) => !dms.has(character.owner_id));
   const ids = characters.map((character) => character.id);
   if (ids.length === 0) return [];
-  const [{ data: sheets }, { data: approvals }] = await Promise.all([
+  const [{ data: sheets, error: sheetsError }, { data: approvals, error: approvalsError }] = await Promise.all([
     supabase.from('character_sections').select('character_id, key_version, revision, updated_at').eq('section', 'sheet').in('character_id', ids),
     supabase.from('character_approvals').select('character_id, key_version, revision').in('character_id', ids),
   ]);
+  noteUnread(sheetsError, approvalsError);
   const byId = new Map(characters.map((character) => [character.id, character]));
   const result: AttentionCharacter[] = [];
   for (const sheet of sheets ?? []) {
@@ -80,7 +83,7 @@ export async function listUnapprovedCharacters(supabase: ServerClient, campaignI
  * (`realm:ribbon-badge`).
  */
 export async function countPlayerAttention(supabase: ServerClient, campaignId: string): Promise<number> {
-  const [{ count: requests }, { count: items }, unapproved] = await Promise.all([
+  const [{ count: requests, error: requestsError }, { count: items, error: itemsError }, unapproved] = await Promise.all([
     supabase.from('campaign_party_members').select('party_id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('status', 'requested'),
     supabase.from('campaign_inventory_entries').select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('is_request', true).eq('status', 'pending'),
     supabase
@@ -90,6 +93,7 @@ export async function countPlayerAttention(supabase: ServerClient, campaignId: s
       .maybeSingle()
       .then(({ data }) => (campaignApprovalMode(data?.module_settings) === 'always' ? listUnapprovedCharacters(supabase, campaignId) : [])),
   ]);
+  noteUnread(requestsError, itemsError);
   return (requests ?? 0) + (items ?? 0) + unapproved.length;
 }
 
@@ -110,14 +114,15 @@ export async function loadCampaignAttention(supabase: ServerClient, campaignId: 
     .eq('is_request', true)
     .eq('status', 'pending')
     .order('created_at');
-  const [{ data: requests }, unapproved, { data: proposals }, { data: items }] = await Promise.all([
+  const [{ data: requests, error: requestsError }, unapproved, { data: proposals, error: proposalsError }, { data: items, error: itemsError }] = await Promise.all([
     isDm
       ? supabase.from('campaign_party_members').select('party_id, character_id, created_at').eq('campaign_id', campaignId).eq('status', 'requested')
-      : Promise.resolve({ data: [] as { party_id: string; character_id: string; created_at: string }[] }),
+      : Promise.resolve({ data: [] as { party_id: string; character_id: string; created_at: string }[], error: null }),
     isDm ? listUnapprovedCharacters(supabase, campaignId) : Promise.resolve([]),
     proposalsQuery,
-    isDm ? itemRequestsQuery : Promise.resolve({ data: [] as { created_at: string; campaign_inventory_parties: { character_id: string | null }[] }[] }),
+    isDm ? itemRequestsQuery : Promise.resolve({ data: [] as { created_at: string; campaign_inventory_parties: { character_id: string | null }[] }[], error: null }),
   ]);
+  noteUnread(requestsError, proposalsError, itemsError);
   return {
     partyRequests: (requests ?? []).map((row) => ({ partyId: row.party_id, characterId: row.character_id, createdAt: row.created_at })),
     unapproved,

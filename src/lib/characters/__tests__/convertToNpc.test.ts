@@ -154,6 +154,33 @@ describe('turning a character into an NPC', () => {
     expect(sent[1].body).toHaveProperty('absent', [{ id: FIGHT, seq: 12 }]);
   });
 
+  it('removes the old portrait after the change, the copy only when the server said no', async () => {
+    const fileKey = generateRawAesKey();
+    const stored = await encryptPortrait(new Uint8Array([1, 2, 3]), fileKey);
+    const { keys, record } = await setUp({ card: { ...card, portrait: { path: '0193a1b2-0000-7000-8000-0000000000aa/old.bin', key: bytesToBase64(fileKey) } }, sheet, state });
+    const removed = async (answer: () => Response) => {
+      const paths: string[] = [];
+      vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+        if (init.method === 'DELETE') paths.push(url.split('/').slice(-2).join('/'));
+        if (init.method === 'DELETE') return Response.json({ success: true });
+        if (url.endsWith('old.bin')) return new Response(stored.slice().buffer);
+        return url.endsWith('/upload') ? Response.json({ success: true, path: '0193a1b2-0000-7000-8000-000000000001/new.bin' }) : answer();
+      });
+      await convertToNpc(record, dm, keys).catch(() => undefined);
+      return paths;
+    };
+    expect(await removed(() => Response.json({ success: false, error: 'in a fight' }, { status: 409 }))).toEqual(['0193a1b2-0000-7000-8000-000000000001/new.bin']);
+    // The answer got lost or came as an error of the way there: the NPC may be stored and name the copy
+    expect(await removed(() => Response.json({}, { status: 502 }))).toEqual([]);
+    expect(
+      await removed(() => {
+        throw new TypeError('Failed to fetch');
+      }),
+    ).toEqual([]);
+    // Last: from then on the browser knows the newer revisions
+    expect(await removed(() => Response.json({ success: true, publicId: 'abcdefghjk' }))).toEqual(['0193a1b2-0000-7000-8000-0000000000aa/old.bin']);
+  });
+
   it('reads only blockers it knows', async () => {
     const check = { blockers: [{ reason: 'fight_paused', refId: FIGHT }, { reason: 'request', refId: null }], untracked: [FIGHT] };
     stubApi({ success: true, ...check });

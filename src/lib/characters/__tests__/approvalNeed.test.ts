@@ -9,7 +9,10 @@ import { DEFAULT_CHARACTER_RULES } from '../../campaign/rules';
 import { createRulesContent } from '../../rules/srd521/content';
 import { fighterBuild, loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 import type { Companion } from '../../rules/srd521/companions';
+import { resolveBuild } from '../../rules/srd521/choices';
+import { validateResolved } from '../../rules/srd521/validate';
 import type { CharacterBuild } from '../../rules/srd521/types';
+import { allowanceOf } from '../allowances';
 import { allowedLevel, approvalNeed, approvalReasons, STRICT_APPROVAL, type ApprovalRules } from '../approvalNeed';
 import { givenCompanionId, isGiven, looksGiven } from '../givenCompanions';
 import type { StreamedRoll } from '../rollProof';
@@ -27,7 +30,7 @@ const sources = loadSrdSources();
 const alert = sources.find((entry) => entry.ref === ref('feat', 'alert') || entry.slug === 'alert');
 const content = createRulesContent(sources);
 
-const rules: ApprovalRules = { mode: 'violations', rules: { ...DEFAULT_CHARACTER_RULES, maxStartingLevel: 1, advancement: 'xp' }, ledger: emptyLedger(), requests: [], rollsOf: async () => [], given: async () => false };
+const rules: ApprovalRules = { mode: 'violations', rules: { ...DEFAULT_CHARACTER_RULES, maxStartingLevel: 1, advancement: 'xp' }, ledger: emptyLedger(), requests: [], rollsOf: async () => [], given: async () => false, allowancesOf: () => [] };
 const target: ApprovalTarget = { characterId: CHARACTER, campaignId: CAMPAIGN, ruleset: 'srd-5.2.1', ownerId: OWNER, approvals: [] };
 
 const sheetOf = (build: CharacterBuild, revision = 1, companions?: Companion[]) => {
@@ -53,6 +56,23 @@ describe('a sheet within the rules', () => {
   it('waits for nobody, also after a change', async () => {
     expect(await settled(fighterBuild())).toBe(true);
     expect(await settled(changed({ alignment: 'neutral' }), await approved(fighterBuild()))).toBe(true);
+  });
+
+  it('waits for nobody once a DM role allowed what breaks the rules, as long as it stands like that', async () => {
+    const build = changed({ level: 3 });
+    const resolved = resolveBuild(build, content);
+    const issues = validateResolved(resolved, content, { maxLevel: 1 });
+    const allowed = issues.filter((issue) => issue.severity !== 'warning').map((issue) => allowanceOf(issue, issues, resolved));
+    const by: ApprovalRules = { ...rules, allowancesOf: (id) => (id === CHARACTER ? allowed : []) };
+    expect(await settled(build)).toBe(false);
+    expect(await settled(build, target, by)).toBe(true);
+    expect(await settled({ ...build, level: 4 }, target, by)).toBe(false);
+    for (const unknown of [null, 'locked', 'damaged'] as const) expect(await settled(build, target, { ...rules, allowancesOf: () => unknown })).toBe(false);
+  });
+
+  it('says nothing about the level while the approvals could not be loaded', async () => {
+    const need = await approvalNeed({ ...target, approvalsUnread: true }, sheetOf(changed({ level: 3 }), 2), content, rules);
+    expect([need.state.kind, need.maxLevel]).toEqual(['unread', 20]);
   });
 
   it('waits after every change where the campaign wants that, and when its rules are unknown', async () => {

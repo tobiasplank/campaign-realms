@@ -7,9 +7,11 @@
  * /api/campaigns/<id>/parties. Parties structure roleplay; they have no keys
  * and are no security boundary.
  */
+import { ALREADY_DECIDED, AlreadyDecidedError } from './alreadyDecided';
 import type { CampaignKeys } from './keys';
 import type { Identity } from '../crypto/identity';
 import type { LocalizedText } from '../srd/content';
+import { isObject } from '../validate';
 import { PARTY_MEMBER_STATUSES, type PartyMemberStatus } from '../../types/database.types';
 import { fetchWire } from '../api/client';
 import { shared } from '../api/shared';
@@ -132,9 +134,15 @@ export async function joinParty(campaignId: string, partyId: string, characterId
   return (await request(partiesUrl(campaignId), { method: 'POST', body: JSON.stringify({ partyId, characterId }) }, looseObject({ membership: membershipWire }))).membership;
 }
 
-export async function acceptPartyRequest(campaignId: string, partyId: string, characterId: string): Promise<void> {
-  await request(partiesUrl(campaignId), { method: 'PATCH', body: JSON.stringify({ partyId, characterId }) }, looseObject({}));
-}
+/** A DM role's answer to a request that still waits; the route names it when it doesn't any more */
+const answerRequest = async (campaignId: string, method: 'PATCH' | 'DELETE', body: Record<string, string | boolean>): Promise<void> => {
+  await fetchWire(partiesUrl(campaignId), { method, body: JSON.stringify(body) }, looseObject({}), (status, message, answer) => (isObject(answer) && answer.code === ALREADY_DECIDED ? new AlreadyDecidedError() : new Error(message ?? String(status))));
+};
+
+export const acceptPartyRequest = (campaignId: string, partyId: string, characterId: string): Promise<void> => answerRequest(campaignId, 'PATCH', { partyId, characterId });
+
+/** Unlike `leaveParty` it never takes out a character another DM role accepted in the meantime */
+export const declinePartyRequest = (campaignId: string, partyId: string, characterId: string): Promise<void> => answerRequest(campaignId, 'DELETE', { partyId, characterId, onlyRequest: true });
 
 export async function leaveParty(campaignId: string, partyId: string, characterId: string): Promise<void> {
   await request(partiesUrl(campaignId), { method: 'DELETE', body: JSON.stringify({ partyId, characterId }) }, looseObject({}));

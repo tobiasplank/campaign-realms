@@ -959,13 +959,15 @@ export async function decideShopOrder(
   approve: boolean,
   results: readonly string[] = [],
   random: () => number = Math.random,
-): Promise<'booked' | 'declined' | null> {
+): Promise<Booked> {
   const open = await openRequests(campaignId, keys, identity);
   const request = open?.requests.find((item) => item.entry.distributionId === distributionId);
-  if (!request) return !approve && open?.closed.some(({ entry }) => entry.distributionId === distributionId) ? declineOnly(campaignId, distributionId) : null;
+  if (!request) {
+    if (!open?.closed.some(({ entry }) => entry.distributionId === distributionId)) return null;
+    return approve ? 'waiting' : declineOnly(campaignId, distributionId);
+  }
   const context = await bookingContext(campaignId, keys, identity, [request]);
-  const outcome = await bookRequest(campaignId, keys, identity, context, request, approve ? 'approve' : 'decline', random, results);
-  return outcome === 'waiting' ? null : outcome;
+  return bookRequest(campaignId, keys, identity, context, request, approve ? 'approve' : 'decline', random, results);
 }
 
 // ---------------------------------------------------------------------------

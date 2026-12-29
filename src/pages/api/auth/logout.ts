@@ -10,7 +10,7 @@ import { dropSessionCookies } from '../../../lib/supabase';
 import { errorCode } from '../../../lib/api/errors';
 import { ACCOUNT_HEADER } from '../../../lib/auth/accountGuard';
 import { readTextFields } from '../../../lib/http';
-import { closeStreamsOf } from '../../../lib/realtime/openStreams';
+import { closeStreamsOf, closeStreamsWith } from '../../../lib/realtime/openStreams';
 
 /* Signs out through POST only, so a link or image elsewhere can't end a session (audit WP-11). */
 
@@ -27,7 +27,7 @@ export const POST: APIRoute = async (context) => {
       return new Response(JSON.stringify({ error: 'accountChanged' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
     }
     const { auth } = locals.supabase;
-    // 'local' forgets the sign-in before it asks the service, so a second try needs the token from before
+    // 'local' forgets the sign-in before it asks the service, so a second try and the streams need the token from before
     const token = everywhere ? undefined : (await auth.getSession()).data.session?.access_token;
     let { error } = await auth.signOut({ scope: everywhere ? 'global' : 'local' });
     if (error && everywhere) ({ error } = await auth.signOut({ scope: 'global' }));
@@ -40,6 +40,8 @@ export const POST: APIRoute = async (context) => {
     dropSessionCookies(context);
     // After it, so the ones that come back are asked for a sign-in that still counts ([SEC-15])
     if (locals.user) closeStreamsOf(locals.user.id);
+    // Nobody can say whose sign-in it was: the other tabs of this browser hear nothing more
+    else if (token) closeStreamsWith(token);
 
     const contentType = request.headers.get('content-type') || '';
     const accept = request.headers.get('accept') || '';

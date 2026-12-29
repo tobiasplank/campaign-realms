@@ -18,6 +18,7 @@ import Tabs, { tabPanelProps, type TabItem } from '../../base/Tabs';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/identity';
+import '../../../i18n/parts/characters';
 import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
@@ -25,19 +26,22 @@ import { formatMessage } from '../../../lib/ui/format';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import type { CampaignModules } from '../../../types/database.types';
-import type { Problem } from '../../../lib/rules/srd521/problems';
+import { describeProblem } from './problemText';
+import { splitProblems } from '../../../lib/characters/allowances';
 import { checkCharacter } from '../../../lib/characters/campaignCheck';
 import { contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { approvalNeed, loadApprovalRules } from '../../../lib/characters/approvalNeed';
 import { approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import { canBringCharacters, isCampaignDm } from '../../../lib/rbac';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
+import { MAX_LEVEL } from '../../../lib/rules/srd521/levels';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
 import { useAdvancementFlags } from './useAdvancementFlags';
 import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { usePartyData } from '../workspace/usePartyData';
 import CharacterOverview, { type OverviewCharacter } from './CharacterOverview';
+import CharacterPoints, { type SheetPoints } from './OpenPoints';
 import PartyRoster from './PartyRoster';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { fetchOpenItemRequests } from '../../../lib/campaign/inventoryStore';
@@ -75,14 +79,14 @@ interface PlayerManagementProps {
   records: CampaignCharacterRecord[];
 }
 
-type Status = 'draft' | 'pending' | 'changed' | 'approved';
+type Status = 'unread' | 'draft' | 'pending' | 'changed' | 'approved';
 
 interface CharacterRow {
   record: CampaignCharacterRecord;
   card: CharacterCardSection | null;
   status: Status;
   /** null when the sheet can't be opened */
-  problems: { list: Problem[]; messages: string[] } | null;
+  problems: SheetPoints | null;
 }
 
 const LIVE_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_content', 'campaign_party_members', 'campaign_members', 'campaigns'] as const;
@@ -108,17 +112,25 @@ async function openRows(
       if (sheet.ok) {
         const value: CharacterSheetSection = sheet.value;
         const content = contentForCharacter(props.sources, context, record.id);
-        let maxLevel: number | undefined;
+        // Characters of DM roles need no approval, so no level holds them
+        const ownerIsDm = isCampaignDm(props.members.find((member) => member.id === record.owner.id)?.role);
+        let maxLevel = ownerIsDm ? MAX_LEVEL : undefined;
         if (record.status === 'complete') {
-          // Characters of DM roles need no approval
-          const ownerIsDm = isCampaignDm(props.members.find((member) => member.id === record.owner.id)?.role);
           const need = await approvalNeed(approvalTarget(record), sheet, content, approvals);
-          maxLevel = need.maxLevel;
+          maxLevel ??= need.maxLevel;
           status = ownerIsDm || need.settled ? 'approved' : need.state.kind;
         }
-        const list = checkCharacter(value.build, content, props.rules, maxLevel).problems;
+        const { problems: found, issues, resolved } = checkCharacter(value.build, content, props.rules, maxLevel);
         const labels = createRulesLabels(dictionary, props.lang, content, value.references);
-        problems = { list, messages: list.map((problem) => labels.issue(problem.issue)) };
+        const points = approvals.allowancesOf(record.id);
+        const { open: list, allowed } = splitProblems(found, issues, resolved, Array.isArray(points) ? points : []);
+        const voice = { kind: 'dm' as const, name: (card.ok && card.value.name) || dictionary.characters.card.unnamed };
+        problems = {
+          list,
+          messages: list.map((problem) => describeProblem(problem.issue, issues, resolved, labels, dictionary, props.lang, voice).text),
+          allowed: allowed.length,
+          unknown: !Array.isArray(points),
+        };
       }
       return { record, card: card.ok ? card.value : null, status, problems };
     }),
@@ -233,6 +245,12 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
   ];
   const [tab, setTab] = useTab(tabs.map((item) => item.id));
 
+  const byId = new Map(overview.map((character) => [character.id, character]));
+  const pointsOf = (id: string, asksToJoin: boolean) => {
+    const character = byId.get(id);
+    return character && rowById.has(id) ? <CharacterPoints asksToJoin={asksToJoin} character={character} campaignPublicId={props.campaignPublicId} dictionary={dictionary} /> : null;
+  };
+
   /** Parties of one cast; parties created here get that cast */
   const roster = (cast: PartyCast) => (
     <PartyRoster
@@ -252,6 +270,7 @@ function Manager({ identity, dictionary, ...props }: PlayerManagementProps & { i
       sources={props.sources}
       modules={props.modules}
       cast={cast}
+      pointsOf={props.isDm ? pointsOf : null}
       onChanged={() => void reload()}
     />
   );

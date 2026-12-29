@@ -59,6 +59,7 @@ const GAPS: Record<SheetGap, string> = {
 
 const APPROVALS: Record<SheetApproval, string> = {
   settled: 'none needed, nothing new on the sheet breaks the campaign rules',
+  unread: 'could not be loaded: not known whether it is approved',
   pending: 'waits for the first approval by a DM',
   approved: 'approved by a DM',
   changed: 'changed since the last approval, waits for a DM',

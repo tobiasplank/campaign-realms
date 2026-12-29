@@ -3,9 +3,10 @@
  * Level-up wizard of an own character.
  */
 import WizardLayout from '../../../layouts/WizardLayout.astro';
+import SheetUnread from '../../../components/character/SheetUnread.astro';
 import LevelUpWizard from '../../../components/character/levelUp/LevelUpWizard';
-import { characterPage, loadOwnCharacters } from '../../../lib/characters/server';
-import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
+import { characterPage } from '../../../lib/characters/server';
+import { pageRead, readOwnCharacter } from '../../../lib/characters/pages';
 import { characterPath, isCharacterPublicId } from '../../../lib/characters/paths';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
 import { SOURCE_PARTS } from '../../../lib/srd/rulesFiles';
@@ -19,22 +20,25 @@ if (page instanceof Response) return page;
 const { publicId } = Astro.params;
 if (!isCharacterPublicId(publicId)) return new Response(null, { status: 404 });
 
-const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS, publicId });
-if (!record) return new Response(null, { status: 404 });
+const loaded = await pageRead(Astro, () => readOwnCharacter(page.supabase, page.userId, publicId));
+if (loaded && !loaded.value) return new Response(null, { status: 404 });
+const own = loaded?.value;
 // Drafts choose their level in the character wizard; sections under a rekey can't be written yet
-if (record.status !== 'complete' || record.rekeyRequired) return Astro.redirect(characterPath(record.publicId));
+if (own && (own.record.status !== 'complete' || own.record.rekeyRequired)) return Astro.redirect(characterPath(publicId));
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const [rulesFiles, campaignRow] = await Promise.all([
-  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
-  record.campaignId
-    ? page.supabase.from('campaigns').select('id, character_rules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
-    : Promise.resolve(null),
-]);
+const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS);
+const campaignRow = own?.campaign;
 const rules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
 const campaign = campaignRow && rules ? { id: campaignRow.id, advancement: rules.advancement, playerAdvancement: rules.playerAdvancement, multiclass: rules.multiclass, homebrew: rules.homebrew } : null;
 ---
 
-<WizardLayout title={`${t('levelUp.pageTitle')} | ${t('nav.brand')}`}>
-  <LevelUpWizard client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} campaign={campaign} />
-</WizardLayout>
+{
+  own ? (
+    <WizardLayout title={`${t('levelUp.pageTitle')} | ${t('nav.brand')}`}>
+      <LevelUpWizard client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={own.record} campaign={campaign} />
+    </WizardLayout>
+  ) : (
+    <SheetUnread />
+  )
+}

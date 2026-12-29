@@ -11,6 +11,7 @@ import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
 import Icon from '../base/Icon';
+import { later } from '../base/Later';
 import IdentityGate from '../identity/IdentityGate';
 import { RollStreamProvider } from '../play/RollStream';
 import { RepairLinkContext } from './useRepairOffers';
@@ -63,8 +64,8 @@ import type { SpellbookEdit } from './sheet/CopySpell';
 import { collectReferences } from '../../lib/rules/srd521/references';
 import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
-import { later } from '../base/Later';
 import EditGate from './EditGate';
+import { useAllowances } from './useAllowances';
 import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useApprovalNeed } from './useApprovalNeed';
@@ -82,6 +83,8 @@ import { ownRebase } from '../play/ownPlayState';
 import type { PlayStateWriter } from '../play/usePlayState';
 import '../../styles/sheet.css';
 
+const SheetFixes = later(() => import('./SheetFixes'));
+
 interface CharacterPageProps {
   lang: Locale;
   userId: string;
@@ -91,6 +94,8 @@ interface CharacterPageProps {
   campaign: ({ id: string; publicId: string; title: string; rules: CampaignCharacterRules; ownerIsDm?: boolean; spellsAfterRest?: boolean; modules: CampaignModules } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
   approvals: ApprovalRecord[];
 }
+
+const NOTHING_ASKED: ReadonlySet<string> = new Set();
 
 interface Opened {
   card: SectionValues['card'] | null;
@@ -147,11 +152,14 @@ function View({
   const t = dictionary.characters;
   const [opened, setOpened] = useState<Opened | null>(null);
   const references = opened?.sheet?.references;
+  const allowances = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState<'duplicate' | 'delete' | null>(null);
   // The record with the latest play state envelope: rekey and reshare re-encrypt every section
   const [liveRecord, setLiveRecord] = useState(record);
+  // Points an open proposal of the DM shows; null until that is known, so no point appears twice or jumps
+  const [asked, setAsked] = useState<ReadonlySet<string> | null>(null);
   // The owner grant of the play state comes with its first revision and is kept afterwards
   const stateKey = useRef<string | null>(record.sections.state?.wrappedKey ?? null);
   const storeState = useCallback<PlayStateWriter>(
@@ -297,6 +305,7 @@ function View({
       // These saves keep the level; the level-up wizard checks earned levels
       options: { ...toRulesOptions(campaign.rules), maxStartingLevel: undefined, maxLevel: next.build.level },
       conform: toConformRules(campaign.rules, false),
+      allowed: allowances.points,
     });
   };
   const companionsBefore = opened.sheet?.companions ?? [];
@@ -331,7 +340,7 @@ function View({
             const { references: _previous, ...rest } = current;
             const collected = collectReferences(next, content, current.references ?? {});
             await saveSheet(current, { ...rest, build: next, ...(Object.keys(collected).length > 0 ? { references: collected } : {}) }, handle);
-            queueToast(message);
+            if (message) queueToast(message);
             window.location.reload();
           },
         }
@@ -345,6 +354,10 @@ function View({
   // The DM changed the campaign's rules since the character was approved (plan level-up, section 6)
   const needsConform = playable && build !== null && inCampaign && campaign !== null && !record.rekeyRequired && hasRuleConflicts(build, toConformRules(campaign.rules, false));
   // Sharing toggles are a step of the edit wizard; the header shows the approval
+  // The level a character reached by playing is no open point
+  const fixOptions = { ...(inCampaign && campaign ? toRulesOptions(campaign.rules) : {}), maxStartingLevel: undefined, maxLevel: earned ?? build?.level };
+  const handled = record.campaignId && !record.rekeyRequired ? asked : NOTHING_ASKED;
+  const needsApproval = inCampaign && campaign?.ownerIsDm !== true;
   const showApproval = inCampaign && !record.rekeyRequired && record.status === 'complete';
   const canLevelUp = playable && build !== null && !record.rekeyRequired && !needsConform && earned !== null && levelUpAvailable(build, earned);
 
@@ -450,6 +463,21 @@ function View({
           </span>
         </Alert>
       )}
+      {spellbookEdit && !needsConform && handled && (
+        <SheetFixes
+          characterId={record.id}
+          build={spellbookEdit.build}
+          content={content}
+          options={fixOptions}
+          labels={labels}
+          dictionary={dictionary}
+          lang={lang}
+          editHref={characterEditPath(record.publicId)}
+          needsApproval={needsApproval}
+          handled={handled}
+          save={spellbookEdit.save}
+        />
+      )}
       <RekeyNotice record={liveRecord} identity={identity} labels={t.campaign} handoverLabels={t.handover} />
       {record.campaignId && !record.rekeyRequired && (
         <ProposalPanel
@@ -460,6 +488,10 @@ function View({
           labels={labels}
           dictionary={dictionary}
           lang={lang}
+          editHref={characterEditPath(record.publicId)}
+          options={fixOptions}
+          needsApproval={needsApproval}
+          onPoints={setAsked}
           onApplied={() => window.location.reload()}
         />
       )}

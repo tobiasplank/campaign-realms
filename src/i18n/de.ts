@@ -7,6 +7,8 @@ import { texts as base } from './de/base';
 import { texts as settings } from './de/settings';
 import { texts as identity } from './de/identity';
 import { texts as campaign } from './de/campaign';
+import { texts as aiMark } from './de/aiMark';
+import { texts as openChoices } from './de/openChoices';
 import { texts as assistant } from './de/assistant';
 import { texts as crowns } from './de/crowns';
 import { texts as dashboards } from './de/dashboards';
@@ -36,6 +38,7 @@ import { texts as codex } from './de/codex';
 import { texts as world } from './de/world';
 import { texts as maps } from './de/maps';
 import { texts as mapDrawing } from './de/mapDrawing';
+import { texts as unnamed } from './de/unnamed';
 import { texts as mapFog } from './de/mapFog';
 import { texts as mapFigures } from './de/mapFigures';
 import { texts as quests } from './de/quests';
@@ -55,6 +58,8 @@ export const de: TranslationDictionary = {
   ...settings,
   ...identity,
   ...campaign,
+  ...aiMark,
+  ...openChoices,
   ...assistant,
   ...crowns,
   ...dashboards,
@@ -86,6 +91,7 @@ export const de: TranslationDictionary = {
   ...mapDrawing,
   ...mapFog,
   ...mapFigures,
+  ...unnamed,
   ...quests,
   ...documents,
   ...presentation,

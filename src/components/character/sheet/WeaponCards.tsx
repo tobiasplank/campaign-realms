@@ -21,7 +21,7 @@ import { InfoMarker } from './InfoDot';
 import Button from '../../base/Button';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/content';
@@ -283,7 +283,7 @@ function WeaponDetails({ attack, sheet, content, labels, dictionary }: { attack:
   ];
   return (
     <div className="space-y-4">
-      <AiStageTag labels={dictionary.assistant} marked={item?.ai} />
+      <AiStageTag labels={dictionary.aiMark} marked={item?.ai} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
         {rows.map(([term, value]) => (
           <div key={term} className="contents">

@@ -27,6 +27,8 @@ import type { CharacterSheetSection } from '../rules/srd521/parse';
 import type { CharacterBuild, Issue } from '../rules/srd521/types';
 import { validateResolved } from '../rules/srd521/validate';
 import { CharacterApiError, type SectionHandle } from './client';
+import { withoutAllowed, type Allowance } from './allowances';
+import { loadAllowances, type AllowancePoints } from './allowanceStore';
 import { isGiven, looksGiven } from './givenCompanions';
 import { allowsTypedValues, hasRolls, loadRollProofs, rollIssues, type StreamedRoll } from './rollProof';
 import { approvalState, approvedSheet, type ApprovalState, type ApprovalTarget } from './sharing';
@@ -42,10 +44,12 @@ export interface ApprovalRules {
   rollsOf: (ownerId: string) => Promise<readonly StreamedRoll[]>;
   /** Whether a DM role assigned the companion to the character */
   given: (companion: Companion, characterId: string) => Promise<boolean>;
+  /** What DM roles allow on a sheet as it stands; null when it can't be loaded, so nothing counts as allowed */
+  allowancesOf: (characterId: string) => AllowancePoints | null;
 }
 
 /** When the campaign's rules can't be loaded, only a real approval counts */
-export const STRICT_APPROVAL: ApprovalRules = { mode: 'always', rules: DEFAULT_CHARACTER_RULES, ledger: null, requests: [], rollsOf: async () => [], given: async () => false };
+export const STRICT_APPROVAL: ApprovalRules = { mode: 'always', rules: DEFAULT_CHARACTER_RULES, ledger: null, requests: [], rollsOf: async () => [], given: async () => false, allowancesOf: () => null };
 
 const rulesWire = looseObject({ rules: narrowed(parseCharacterRulesInput) }, { approval: narrowed((raw) => parseApprovalMode(raw) ?? null) });
 
@@ -60,7 +64,11 @@ export async function loadApprovalRules(campaignId: string, keys: CampaignKeys, 
     for (const [name, key] of await loadOlderCampaignKeys(campaignId, identity)) if (name.startsWith('dm:') && (await isGiven(companion, characterId, key))) return true;
     return false;
   };
-  const proofs = { rollsOf: (ownerId: string) => loadRollProofs(campaignId, ownerId, keys, identity), given };
+  const allowancesOf = await loadAllowances(campaignId, keys, identity).catch((err: unknown) => {
+    console.error('[characters] Loading what is allowed on the sheets failed:', err);
+    return () => null;
+  });
+  const proofs = { allowancesOf, rollsOf: (ownerId: string) => loadRollProofs(campaignId, ownerId, keys, identity), given };
   if (rules.advancement === 'free') return { mode, rules, ledger: null, requests: [], ...proofs };
   const [opened, requests] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys)]);
   return { mode, rules, ledger: opened.unreadable ? null : opened.ledger, requests, ...proofs };
@@ -116,14 +124,14 @@ const isCampaignRef = (value: string | null): value is string => value !== null 
 /** Its name is the player's to change */
 const companionReason = ({ id, creature }: Companion): string => `companion:${id}:${creature}`;
 
-/** Everything about a sheet a DM role has to approve, each as one comparable text; `companions` leaves out those a DM role assigned */
-export function approvalReasons({ build, companions = [] }: Pick<CharacterSheetSection, 'build' | 'companions'>, content: RulesContent, rules: CampaignCharacterRules, maxLevel: number, rolls: readonly StreamedRoll[]): Set<string> {
+/** Everything about a sheet a DM role has to approve, each as one comparable text; `companions` leaves out those a DM role assigned, `allowed` settles points as they stand */
+export function approvalReasons({ build, companions = [] }: Pick<CharacterSheetSection, 'build' | 'companions'>, content: RulesContent, rules: CampaignCharacterRules, maxLevel: number, rolls: readonly StreamedRoll[], allowed: readonly Allowance[] = []): Set<string> {
   const reasons = new Set<string>();
   const add = (issue: Issue, decision: unknown) => reasons.add(JSON.stringify([issue.code, issue.path ?? '', issue.params ?? {}, decision]));
   // The open points of the sheet, as its owner sees them: hints and free places among prepared spells ask for nothing
   const resolved = resolveBuild(build, content);
   const issues = [...validateResolved(resolved, content, { ...toRulesOptions(rules), maxLevel }), ...rollIssues(resolved, rolls, rules)];
-  for (const issue of openIssues(resolved, issues, content)) {
+  for (const issue of openIssues(resolved, withoutAllowed(issues, resolved, allowed), content)) {
     if (issue.code === 'content.homebrew-not-allowed') {
       const refs = [build.class, build.background, build.species, ...(build.multiclass ?? []).map((entry) => entry.class), ...Object.values(build.choices).flat(), ...build.purchases.map((entry) => entry.item), ...Object.values(build.training ?? {}).flat()];
       for (const ref of refs) if (isCampaignRef(ref)) add(issue, ref);
@@ -175,15 +183,17 @@ export async function approvalNeed(
 ): Promise<ApprovalNeed> {
   const state = await approvalState(target, sheet.plaintext);
   const approved = state.kind === 'approved' ? sheet.value : state.kind === 'changed' ? await approvedSheet(target, state.approval, sheet.handle) : null;
-  // After an approval nobody can read any more its level is unknown, so only what was earned counts
-  const maxLevel = allowedLevel(context, target, approved?.build.level ?? (state.kind === 'pending' ? null : MIN_LEVEL));
+  // After an approval nobody can read any more its level is unknown, so only what was earned counts.
+  // Approvals that didn't load say nothing about a level approved long ago
+  const maxLevel = state.kind === 'unread' ? MAX_LEVEL : allowedLevel(context, target, approved?.build.level ?? (state.kind === 'pending' ? null : MIN_LEVEL));
   const answer = { state, settled: false, excused: false, maxLevel, companions: [] };
   if (state.kind === 'approved') return { ...answer, settled: true };
   if (context.mode === 'always') return answer;
   const { build, companions = [] } = sheet.value;
   const [rolls, given] = await Promise.all([rollsFor(target.ownerId, build, context), Promise.all(companions.map((companion) => givenTo(target.characterId, companion, context)))]);
   const taken = companions.filter((_, index) => !given[index]);
-  const reasons = approvalReasons({ build, companions: taken }, content, context.rules, maxLevel, rolls);
+  const allowed = context.allowancesOf(target.characterId);
+  const reasons = approvalReasons({ build, companions: taken }, content, context.rules, maxLevel, rolls, Array.isArray(allowed) ? allowed : []);
   if (reasons.size === 0) return { ...answer, settled: true };
   const known = approved ? approvalReasons(approved, content, context.rules, maxLevel, []) : new Set<string>();
   const excused = [...reasons].every((reason) => known.has(reason));

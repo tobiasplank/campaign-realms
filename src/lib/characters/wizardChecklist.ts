@@ -63,6 +63,15 @@ export function issueTarget(issue: Issue, resolved: ResolvedBuild): { step: Chec
   return { step: 'class', selector: null };
 }
 
+/** Address of the edit wizard at the place an issue is fixed: its step, and the single choice behind `#` (never sent to the server) */
+export function issueHref(editHref: string, issue: Issue, resolved: ResolvedBuild): string {
+  const { step, selector } = issueTarget(issue, resolved);
+  return `${editHref}?step=${step}${selector ?? ''}`;
+}
+
+/** The anchor `issueHref` put into an address, null for anything else */
+export const anchorOf = (hash: string): string | null => (/^#[a-zA-Z][a-zA-Z0-9_-]{0,199}$/.test(hash) ? hash : null);
+
 export type ChecklistState = 'done' | 'open' | 'warning';
 
 export type ChecklistTask =
@@ -102,8 +111,9 @@ export function wizardChecklist(resolved: ResolvedBuild, issues: readonly Issue[
   items.push({ id: 'class', step: 'class', task: { kind: 'class' }, state: stateOf(!!build.class, claim((issue) => issue.path === 'class' || isClassLevel(issue))), selector: null });
   for (const slot of resolved.slots) {
     if (slot.options === null) continue;
+    // Places that may stay free come as a warning (`freePlacesAsHints`)
     const claimed = claim((issue) => slotOf(resolved.slots, issue.path ?? '') === slot);
-    items.push({ id: `slot:${slot.id}`, step: slotStep(slot), task: { kind: 'slot', slot }, state: stateOf(!isSlotOpen(slot, resolved.picks), claimed), selector: `#${slotAnchorId(slot.id)}` });
+    items.push({ id: `slot:${slot.id}`, step: slotStep(slot), task: { kind: 'slot', slot }, state: stateOf(!isSlotOpen(slot, resolved.picks) || claimed.warning, claimed), selector: `#${slotAnchorId(slot.id)}` });
   }
   items.push({ id: 'background', step: 'origin', task: { kind: 'background' }, state: stateOf(!!build.background, claim((issue) => issue.path === 'background')), selector: null });
   items.push({ id: 'species', step: 'species', task: { kind: 'species' }, state: stateOf(!!build.species, claim((issue) => issue.path === 'species')), selector: null });

@@ -23,6 +23,7 @@ import WorkspaceParts from '../components/campaign/workspace/WorkspaceParts';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
 import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
 import { campaignKeysUrl, campaignPath } from '../lib/campaign/invites';
+import { loadRunningSession } from '../lib/campaign/runningSession';
 import { countPlayerAttention } from '../lib/campaign/players';
 import { storageNotice, type StorageNotice as StorageNoticeData } from '../lib/storage/quota';
 import { ownDocumentIds } from '../lib/documents/server';
@@ -126,8 +127,8 @@ if (campaign.id) {
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
   const db = createSupabaseServerClient(Astro);
   const isDm = isCampaignDm(userRole);
-  const [{ data }, { data: settings }, usage, limits, edits] = await Promise.all([
-    db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
+  const [running, { data: settings }, usage, limits, edits] = await Promise.all([
+    loadRunningSession(db, campaign.id),
     db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
@@ -138,7 +139,7 @@ if (campaign.id) {
   // Without an answer they wait for the next page
   if (edits?.error) logApiError('campaign', 'Loading waiting edits failed', edits.error);
   ownEdits = (edits?.data ?? []).map((row) => row.character_id);
-  if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
+  runningSession = running;
   units = campaignUnitSystem(settings?.module_settings);
   assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
   if (settings) {

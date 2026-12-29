@@ -3,14 +3,14 @@
  * Character sheet of an own character.
  */
 import WizardLayout from '../../../layouts/WizardLayout.astro';
+import SheetUnread from '../../../components/character/SheetUnread.astro';
 import CharacterPage from '../../../components/character/CharacterPage';
-import { characterPage, loadApprovals, loadOwnCharacters } from '../../../lib/characters/server';
-import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
+import { characterPage } from '../../../lib/characters/server';
+import { pageRead, readOwnSheet } from '../../../lib/characters/pages';
 import { isCharacterPublicId } from '../../../lib/characters/paths';
 import { SOURCE_PARTS } from '../../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../../lib/srd/rulesFilesServer';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
-import { toCampaignRole } from '../../../lib/campaign/roles';
 import { parseCampaignModules } from '../../../lib/campaign/modules';
 import { campaignUnitSystem } from '../../../lib/campaign/units';
 import { spellsOnlyAfterRest } from '../../../lib/campaign/spellRule';
@@ -25,20 +25,13 @@ const { publicId } = Astro.params;
 if (!isCharacterPublicId(publicId)) return new Response(null, { status: 404 });
 
 // Owners only; campaign members review characters under /campaigns/<id>/characters/<id>.
-const [record] = await loadOwnCharacters(page.supabase, page.userId, { sections: CHARACTER_SECTIONS, publicId });
-if (!record) return new Response(null, { status: 404 });
+const loaded = await pageRead(Astro, () => readOwnSheet(page.supabase, page.userId, publicId));
+if (loaded && !loaded.value) return new Response(null, { status: 404 });
+const own = loaded?.value;
+const campaignRow = own?.campaign;
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const [rulesFiles, campaignRow, approvals, ownRole] = await Promise.all([
-  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
-  record.campaignId
-    ? page.supabase.from('campaigns').select('id, public_id, title, character_rules, module_settings, modules').eq('id', record.campaignId).maybeSingle().then(({ data }) => data)
-    : Promise.resolve(null),
-  record.campaignId ? loadApprovals(page.supabase, [record.id]) : Promise.resolve(new Map()),
-  record.campaignId
-    ? page.supabase.from('campaign_members').select('role').eq('campaign_id', record.campaignId).eq('user_id', page.userId).maybeSingle().then(({ data }) => toCampaignRole(data?.role))
-    : Promise.resolve(null),
-]);
+const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS);
 const campaignRules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
 const campaign =
   campaignRow && campaignRules
@@ -51,12 +44,18 @@ const campaign =
         rules: campaignRules,
         modules: parseCampaignModules(campaignRow.modules),
         // Characters of DM roles need no approval
-        ownerIsDm: isCampaignDm(ownRole),
-        spellsAfterRest: !isCampaignDm(ownRole) && spellsOnlyAfterRest(campaignRow.module_settings),
+        ownerIsDm: isCampaignDm(own?.ownRole ?? null),
+        spellsAfterRest: !isCampaignDm(own?.ownRole ?? null) && spellsOnlyAfterRest(campaignRow.module_settings),
       }
     : null;
 ---
 
-<WizardLayout title={`${t('dashboard.charactersHeading')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaignRow?.module_settings)}>
-  <CharacterPage client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
-</WizardLayout>
+{
+  own ? (
+    <WizardLayout title={`${t('dashboard.charactersHeading')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaignRow?.module_settings)}>
+      <CharacterPage client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={own.record} campaign={campaign} approvals={own.approvals} />
+    </WizardLayout>
+  ) : (
+    <SheetUnread />
+  )
+}

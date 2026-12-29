@@ -171,6 +171,8 @@ export interface CampaignCharacterRecord {
   updatedAt: string;
   sections: Partial<Record<CharacterSectionName, GrantedSection>>;
   approvals: ApprovalRecord[];
+  /** The approvals could not be read: whether the sheet is approved is not known, it is not waiting */
+  approvalsUnread?: true;
   /** Parked by its owner (a DM role) for a later player */
   reserve?: true;
   /** Handed over, not yet re-encrypted by the new owner (`owner.signingKeys` are the former owner's until then) */
@@ -273,7 +275,7 @@ export interface WizardCampaign extends WizardCampaignLink {
 // ---------------------------------------------------------------------------
 
 export const envelopeWire: Parser<SectionEnvelope> = narrowed(parseSectionEnvelope);
-const trueWire: Parser<true> = (value, path) => {
+export const trueWire: Parser<true> = (value, path) => {
   if (value !== true) throw new WireError(path ?? '');
   return true;
 };
@@ -342,5 +344,5 @@ export const campaignCharacterRecordWire: Parser<CampaignCharacterRecord> = obj(
     sections: sectionMap(obj({ envelope: envelopeWire, grants: arr(obj({ recipientKind: oneOf(CAMPAIGN_RECIPIENT_KINDS), campaignKeyVersion: int, wrappedKey: str })) })),
     approvals: arr(approvalRecordWire),
   },
-  { reserve: trueWire, handoverPending: trueWire },
+  { approvalsUnread: trueWire, reserve: trueWire, handoverPending: trueWire },
 );

@@ -15,6 +15,7 @@
  * - Nothing is saved before the last step; payloads are checked with the
  *   strict parser first.
  */
+import { later } from '../../base/Later';
 import { withSrdNames } from '../../base/withRules';
 import { grantProblem } from '../../../lib/campaignContent/grantDrafts';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -117,6 +118,8 @@ import { CONTENT_NAME_MAX, contentNameTarget, contentTemplateTarget, storeHandof
 import { parseContentData, problemFields } from '../../../lib/srd/schema';
 
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
+
+const AffectedCharacters = later(() => import('./AffectedCharacters'));
 
 interface ContentWizardProps {
   lang: Locale;
@@ -902,7 +905,11 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   if (kind === 'background') {
     const setBackground = setForm('background');
     steps.push(
-      basicsStep(<BackgroundFields form={data.background} onChange={setBackground} dictionary={dictionary} feats={featsWithVariants} choiceFeats={allFeats} />, (draft) =>
+      basicsStep(<BackgroundFields form={data.background} onChange={setBackground} dictionary={dictionary} feats={featsWithVariants} choiceFeats={allFeats} affected={
+          storedId && session.initial.background.abilityScores.some((ability) => !data.background.abilityScores.includes(ability)) ? (
+            <AffectedCharacters campaignId={props.campaignId} keys={keys} contentId={storedId} allowed={data.background.abilityScores} dictionary={dictionary} lang={lang} />
+          ) : null
+        } />, (draft) =>
         backgroundProblem(draft.background, dictionary, featsWithVariants),
       ),
       step('equipment', t.steps.toolsEquipment, equipmentFields(data.background, setBackground, true), (draft) => equipmentProblem(draft.background)),

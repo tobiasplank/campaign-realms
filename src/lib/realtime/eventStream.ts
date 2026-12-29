@@ -10,7 +10,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isObject } from '../validate';
-import { closeOldestStream, countStreams, trackStream, type StreamKind } from './openStreams';
+import { closeOldestStream, countStreams, signInMark, trackStream, type StreamKind } from './openStreams';
 
 const HEARTBEAT_MS = 25_000;
 /** How long the last words of a stream may take to reach its reader */
@@ -39,6 +39,8 @@ interface Options {
   userId: string;
   /** When the sign-in the stream was opened with runs out (`signInEnd`). The browser then connects again, and that request renews the sign-in or is refused */
   signedInUntil: number;
+  /** The mark of that sign-in (`signInOf`), so signing out finds the stream also while nobody can say whose it is */
+  signIn: string | null;
   kind: StreamKind;
   /** The request's signal: the stream ends with its connection */
   signal: AbortSignal;
@@ -64,8 +66,14 @@ export async function signInEnd(supabase: Pick<SupabaseClient, 'auth'>): Promise
   }
 }
 
+/** The mark of this request's sign-in (openStreams.ts); under the same condition as `signInEnd` */
+export async function signInOf(supabase: Pick<SupabaseClient, 'auth'>): Promise<string | null> {
+  const token = (await supabase.auth.getSession()).data.session?.access_token;
+  return token ? signInMark(token) : null;
+}
+
 /** Null when the account has too many streams of this kind open and none makes room */
-export function openEventStream({ userId, signedInUntil, kind, signal, retryMs, start, stillAllowed }: Options): Response | null {
+export function openEventStream({ userId, signedInUntil, signIn, kind, signal, retryMs, start, stillAllowed }: Options): Response | null {
   const limits = STREAM_LIMITS[kind];
   if (countStreams(userId, kind) >= limits.streams) {
     if (limits.full === 'refuse') return null;
@@ -102,7 +110,7 @@ export function openEventStream({ userId, signedInUntil, kind, signal, retryMs, 
           } else controller.enqueue(chunk);
         };
 
-        const forget = trackStream(userId, end, kind);
+        const forget = trackStream(userId, end, kind, signIn);
         const heartbeat = setInterval(() => {
           // Never renewed from here: the new sign-in could not reach the browser
           if (Date.now() >= signedInUntil) return end();

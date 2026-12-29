@@ -6,7 +6,7 @@
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
--- became of a play request; and edits of DM roles on characters of players. Works on accounts and campaigns of its own and rolls
+-- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -860,6 +860,73 @@ begin
   raise notice 'Documents and seals hold.';
 end
 $test$;
+
+-- What DM roles allow on a sheet (documentation/rules/characters.md)
+do $allowed$
+declare
+  v_player uuid := pg_temp.uid('player');
+  v_other uuid := pg_temp.uid('player2');
+  v_camp uuid;
+  v_char uuid;
+  v_theirs uuid;
+  v_name text;
+  v_read text := 'select 1 from public.campaign_content where id = %L';
+  v_row text := 'select count(*)::text from public.campaign_content where id = %L';
+  v_left text;
+begin
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select pg_temp.uid('dm'), 'Allowances test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('dm'), 'dm'), (v_camp, v_player, 'player'), (v_camp, v_other, 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+  insert into public.characters (owner_id, campaign_id, status) values (v_player, v_camp, 'complete') returning id into v_char;
+  insert into public.characters (owner_id, status) values (v_other, 'complete') returning id into v_theirs;
+
+  foreach v_name in array array['player', 'player2', 'guest'] loop
+    perform pg_temp.expect(v_name || ' allows something', pg_temp.try_as(v_name, pg_temp.save_doc(v_camp, v_char, 'sheet_allowance', 'selected', 1, 1, array[v_player])), '42501');
+  end loop;
+  foreach v_name in array array['party', 'gm'] loop
+    perform pg_temp.expect('for ' || v_name, left(pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_char, 'sheet_allowance', v_name, 1, 1, null)), 5), '23514');
+  end loop;
+  perform pg_temp.expect('for no character', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, gen_random_uuid(), 'sheet_allowance', 'selected', 1, 1, array[v_player])), '23514 character_not_in_campaign');
+  perform pg_temp.expect('for a character elsewhere', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_theirs, 'sheet_allowance', 'selected', 1, 1, array[v_player])), '23514 character_not_in_campaign');
+
+  perform pg_temp.expect('a DM allows it', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_char, 'sheet_allowance', 'selected', 1, 1, array[v_player])), 'ok');
+  foreach v_name in array array['dm', 'player'] loop
+    perform pg_temp.expect(v_name || ' reads it', pg_temp.try_as(v_name, format(v_read, v_char)), 'ok');
+  end loop;
+  foreach v_name in array array['player2', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_name || ' reads it', pg_temp.try_as(v_name, format(v_read, v_char)), 'nothing');
+  end loop;
+  perform pg_temp.expect('the player changes it', pg_temp.try_as('player', pg_temp.save_doc(v_camp, v_char, 'sheet_allowance', 'selected', 1, 2, array[v_player])), '42501');
+  perform pg_temp.expect('the player deletes it', pg_temp.try_as('player', format('delete from public.campaign_content where id = %L', v_char)), 'nothing');
+
+  -- It goes with the character and with whoever played it
+  foreach v_left in array array['another owner', 'out of the campaign', 'deleted'] loop
+    if v_left <> 'another owner' then
+      perform pg_temp.expect('allowed again', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_char, 'sheet_allowance', 'selected', 1, 1, array[v_player])), 'ok');
+    end if;
+    execute format(v_row, v_char) into v_name;
+    perform pg_temp.expect('there before: ' || v_left, v_name, '1');
+    if v_left = 'another owner' then
+      update public.characters set owner_id = v_other where id = v_char;
+    elsif v_left = 'out of the campaign' then
+      update public.characters set campaign_id = null where id = v_char;
+    else
+      delete from public.characters where id = v_char;
+    end if;
+    execute format(v_row, v_char) into v_name;
+    perform pg_temp.expect('gone: ' || v_left, v_name, '0');
+    if v_left = 'out of the campaign' then
+      update public.characters set campaign_id = v_camp where id = v_char;
+    end if;
+  end loop;
+  delete from public.campaigns where id = v_camp;
+  raise notice 'What DM roles allow on a sheet stays between them and its player.';
+end;
+$allowed$;
 
 -- Passing documents on without a DM role (documentation/20261224_plan_document_handover.md)
 do $test$

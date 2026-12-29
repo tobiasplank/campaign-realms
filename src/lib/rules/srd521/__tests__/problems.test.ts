@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveBuild } from '../choices.ts';
-import { characterProblems } from '../problems.ts';
+import { characterProblems, isAsked } from '../problems.ts';
 import { formerRef } from '../references.ts';
 import { validateCharacterBuild } from '../validate.ts';
 import { fighterBuild, makeBuild, ref, srd } from './fixtures.ts';
@@ -37,5 +37,13 @@ describe('characterProblems', () => {
     expect(slots).not.toContain('class.spells');
     // A Bard's spells change only with a level, so a missing one stays an open choice
     expect(problemsOf(makeBuild({ level: 1, class: ref('class', 'bard'), choices: {} })).map((problem) => problem.slotId)).toContain('class.spells');
+  });
+
+  it('finds the problem a proposal names, the increases as one point', () => {
+    const [problem] = problemsOf(makeBuild({ ...fighterBuild(), class: null }));
+    expect(isAsked(problem, [`${problem.issue.code}|${problem.issue.path}`])).toBe(true);
+    expect(isAsked(problem, ['choice.incomplete|class.skills'])).toBe(false);
+    const increases = problemsOf(makeBuild({ ...fighterBuild(), backgroundBonus: {} })).find((entry) => entry.issue.path === 'backgroundBonus');
+    expect(increases && isAsked(increases, ['background-bonus.ability-not-allowed|backgroundBonus'])).toBe(true);
   });
 });

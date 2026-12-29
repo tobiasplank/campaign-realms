@@ -68,6 +68,7 @@ import type { Pack } from '../play/packs';
 import type { PlayRequestBody, RollAsk } from '../play/requests';
 import type { CharacterPlayState, EncounterMarker, RestWindow } from '../play/state';
 import type { ScenePicturePayload, StagePiece } from '../presentation/piece';
+import type { Allowance, SheetAllowance } from '../characters/allowances';
 import type { StagePayload, StageQueuePayload } from '../presentation/stage';
 import type { QuestBoardPayload } from '../quests/board';
 import type { BoardPlacePayload } from '../quests/boardPlace';
@@ -165,6 +166,7 @@ interface OptionalFields {
   scene_picture: OptionalKeys<ScenePicturePayload>;
   stage: OptionalKeys<StagePayload> | Inside<'shown', StagePiece> | Inside<'today[]', StagePiece>;
   stage_queue: OptionalKeys<StageQueuePayload>;
+  sheet_allowance: OptionalKeys<SheetAllowance> | Inside<'points[]', Allowance>;
   shop: OptionalKeys<ShopPayload> | Inside<'stock[]', StockLine> | Inside<'adjustments[]', ShopPayload['adjustments'][number]>;
   shop_paper: OptionalKeys<ShelfCopyText | ShelfCopyPicture>;
   shop_secret: OptionalKeys<ShopSecretPayload> | Inside<'journal[]', ShopEvent> | Inside<'journal[].sold[]', TradeLine> | Inside<'journal[].repaired[]', RepairRecord>;
@@ -315,6 +317,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   stage_queue: { part: 'presentation', file: 'src/lib/presentation/stage.ts', writes: 1, reads: [1], changed: { entry: '20261227-table' }, optional: {} },
 
   // Characters: sections, NPC stat blocks and what Dungeon Masters and players send each other
+  sheet_allowance: { part: 'character-sheet', file: 'src/lib/characters/allowances.ts', writes: 1, reads: [1], changed: { entry: '20261228-background-increases' }, optional: {} },
   character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), optional: { art: true, 'portrait.crop': true, 'portrait.cropTall': true } },
   character_sheet: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-gaps' }, optional: { references: true, companions: true, 'build.training': true, 'build.multiclass': true, 'build.levelOrder': true, 'build.abilities.rolls': true, 'build.abilities.final': true } },
   character_story: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.17.0-alpha'), optional: { profile: true } },

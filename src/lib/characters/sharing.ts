@@ -176,9 +176,12 @@ export interface ApprovalTarget {
   ruleset: string;
   ownerId: string;
   approvals: ApprovalRecord[];
+  approvalsUnread?: true;
 }
 
 export type ApprovalState =
+  /** The approvals could not be loaded; never an approval */
+  | { kind: 'unread' }
   | { kind: 'pending' }
   | { kind: 'approved'; approval: ApprovalRecord; selfApproved: boolean }
   | { kind: 'changed'; approval: ApprovalRecord; selfApproved: boolean };
@@ -189,6 +192,7 @@ export const approvalTarget = (record: CampaignCharacterRecord): ApprovalTarget 
   ruleset: record.ruleset,
   ownerId: record.owner.id,
   approvals: record.approvals,
+  ...(record.approvalsUnread ? { approvalsUnread: true as const } : {}),
 });
 
 const statementOf = (target: ApprovalTarget, approval: ApprovalRecord) => ({
@@ -212,6 +216,7 @@ function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
  * have invented them).
  */
 export async function approvalState(target: ApprovalTarget, sheetPlaintext: Uint8Array): Promise<ApprovalState> {
+  if (target.approvalsUnread) return { kind: 'unread' };
   const approval = target.approvals.find(
     (candidate) =>
       candidate.approver.signingKeys !== null &&
