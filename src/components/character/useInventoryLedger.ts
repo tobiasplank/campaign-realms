@@ -117,8 +117,8 @@ export interface InventoryLedgerView {
   gifts: GiftBooking[];
   /** The owner books a gift the approved build owes; it waits for a DM browser's check */
   bookGift: (gift: OwedGift) => Promise<void>;
-  /** DM roles: one DM entry (coins and items, negative counts take away) that counts at once; null for others */
-  dmChange: ((coins: Purse, items: ItemChange[], reason: string) => Promise<void>) | null;
+  /** DM roles: one DM entry (coins and items, negative counts take away) that counts at once, with the same `changeId` only once; null for others */
+  dmChange: ((coins: Purse, items: ItemChange[], reason: string, changeId?: string) => Promise<void>) | null;
   /** DM roles: the overview of the text items, where one is replaced with a real item (plan 06); null for others */
   textBoardHref: string | null;
   /** When each exchange of a text item was written, by change id (for the notice on the owner's sheet) */

@@ -112,6 +112,11 @@ export const texts = {
       block: "Stat block:",
       blockShow: "Show the whole stat block of {name}",
       secretsHint: "Only DM roles read this.",
+      dmOnly: "DMs only",
+      gearOffer: "In the stat block but not in the inventory yet: {items}",
+      gearAdd: "Put into inventory",
+      gearAdded: "The gear is in the inventory now.",
+      gearReason: "Gear of the stat block",
     },
     statBlock: {
       createTitle: "Stat block for {name}",

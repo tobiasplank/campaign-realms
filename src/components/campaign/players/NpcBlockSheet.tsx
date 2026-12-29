@@ -26,6 +26,11 @@ import { emptyStatBlockPlay, normalizeStatBlockPlay, restStatBlock, type NpcStat
 import { activeConditions, speedWithConditions } from '../../../lib/play/conditions';
 import { setCondition } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
+import { blockGear } from '../../../lib/npcs/gearFill';
+import { showToast } from '../../../lib/ui/toast';
+import Button from '../../base/Button';
+import { itemsText } from '../distribution/shared';
+import { useNpcGear } from './useNpcGear';
 import NpcBlockActions, { blockEntries } from './NpcBlockActions';
 import type { NpcSheetProps } from './npcSheet';
 
@@ -33,7 +38,8 @@ import type { NpcSheetProps } from './npcSheet';
 const HIDDEN = ['spells', 'features', 'companions'] as const;
 
 export default function NpcBlockSheet({
-  sheet: { name: blockName, statBlock: data, source },
+  npcId,
+  sheet: { name: blockName, statBlock: data, source, assigned },
   state: opened,
   stateDamaged,
   keyVersion,
@@ -53,6 +59,7 @@ export default function NpcBlockSheet({
   top,
   head,
 }: NpcSheetProps & {
+  npcId: string;
   sheet: NpcStatBlockSheet;
   state: { value: NpcStatBlockPlay; handle: SectionHandle } | null;
   /** The play state exists but can't be read */
@@ -80,7 +87,26 @@ export default function NpcBlockSheet({
   const { state, update } = play;
   const sheet = useMemo(() => blockSheet(data, { skill: labels.skill, sense: (sense) => dictionary.characters.sheet[sense] }), [data, labels, dictionary]);
   const limits = useMemo(() => blockLimits(data), [data]);
-  const shown = useMemo(() => asSheetPlay(state), [state]);
+  const gear = useMemo(() => blockGear(data, content), [data, content]);
+  // Worn and held as the stat block has it, until somebody changes it
+  const shown = useMemo(() => {
+    const play = asSheetPlay(state);
+    return play.equipped ? play : { ...play, equipped: gear.equipped };
+  }, [state, gear]);
+  const offer = useNpcGear(npcId, assigned ?? null, gear.items, inventory, t.page.gearReason);
+  const [adding, setAdding] = useState(false);
+  const addGear = async () => {
+    setAdding(true);
+    try {
+      await offer?.add();
+      showToast(t.page.gearAdded);
+    } catch (err) {
+      console.error('[npc] Adding the gear failed:', err instanceof Error ? err.name : 'unknown');
+      showToast(t.failedAction, 'danger');
+    } finally {
+      setAdding(false);
+    }
+  };
   /** A change of the sheet's shared parts, in the stat block's play state */
   const change = useCallback(
     (next: Change, repeated?: boolean, back?: boolean) =>
@@ -173,7 +199,20 @@ export default function NpcBlockSheet({
         portrait={portrait}
         hiddenTabs={HIDDEN}
         persona={persona}
-        creature={{ entries, actions: <NpcBlockActions data={data} state={state} update={update} enabled={enabled} roller={roller} dictionary={dictionary} lang={lang} /> }}
+        creature={{
+          entries,
+          gear: offer && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-4 py-3">
+              <p className="min-w-0 flex-1 basis-64 text-sm text-fg-secondary">
+                {formatMessage(t.page.gearOffer, { items: itemsText(offer.items, (line) => ('ref' in line ? labels.entry('item', line.ref) : line.name), lang) })}
+              </p>
+              <Button variant="secondary" size="sm" icon="package" busy={adding} onClick={() => void addGear()}>
+                {t.page.gearAdd}
+              </Button>
+            </div>
+          ),
+          actions: <NpcBlockActions data={data} state={state} update={update} enabled={enabled} roller={roller} dictionary={dictionary} lang={lang} />,
+        }}
       />
       <DetailDrawer open={open} title={name} subtitle={blockTitle} onClose={close} closeLabel={dictionary.ui.close}>
         {/* Copied from the SRD and changed in the campaign: adapted SRD text (audit WP-07) */}

@@ -386,7 +386,7 @@ function NpcView({
   return (
     <div className="space-y-6">
       {playing && loaded.statBlock ? (
-        <NpcBlockSheet {...shared} sheet={loaded.statBlock.sheet} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} />
+        <NpcBlockSheet {...shared} npcId={record.id} sheet={loaded.statBlock.sheet} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} />
       ) : playing && loaded.sheet ? (
         <NpcBuildSheet {...shared} opened={{ sheet: loaded.sheet.value, story: shared.story, state: loaded.state, stateDamaged: loaded.stateDamaged }} keyVersion={record.keyVersion} store={storeBuild} rebase={rebase.build} />
       ) : (

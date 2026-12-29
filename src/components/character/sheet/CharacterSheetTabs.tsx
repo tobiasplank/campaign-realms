@@ -108,7 +108,7 @@ interface CharacterSheetTabsProps {
   /** NPC pages: story and notes of the persona tab */
   persona?: SheetPersona;
   /** NPCs with a stat block: its entries in place of the actions of a class */
-  creature?: { actions: ReactNode; entries: readonly CreatureEntryTerms[] };
+  creature?: { actions: ReactNode; entries: readonly CreatureEntryTerms[]; /** Above the inventory */ gear?: ReactNode };
   /** The tab shown first, when it isn't the first there is */
   start?: SheetTab;
 }
@@ -287,6 +287,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                   />)}
               {available.includes('inventory') && panel(
                 'inventory',
+                <>
+                {creature?.gear}
                 <InventoryTab
                   sheet={sheet}
                   content={content}
@@ -328,7 +330,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                         }
                       : undefined
                   }
-                />,
+                />
+                </>,
               )}
               {available.includes('features') && panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
               {panel(

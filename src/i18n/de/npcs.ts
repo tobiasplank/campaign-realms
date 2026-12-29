@@ -114,6 +114,11 @@ export const texts: typeof english = {
       block: "Werteblock:",
       blockShow: "Ganzen Werteblock von {name} zeigen",
       secretsHint: "Das lesen nur DM-Rollen.",
+      dmOnly: "Nur DMs",
+      gearOffer: "Im Werteblock, aber noch nicht im Inventar: {items}",
+      gearAdd: "Ins Inventar legen",
+      gearAdded: "Die Ausrüstung liegt jetzt im Inventar.",
+      gearReason: "Ausrüstung aus dem Werteblock",
     },
     statBlock: {
       createTitle: "Werteblock für {name}",
