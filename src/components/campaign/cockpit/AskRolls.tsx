@@ -10,6 +10,7 @@ import { later } from '../../base/Later';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/askRolls';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/vocabulary';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';
 import { checkEntries } from '../../../lib/encounters/checks';
@@ -41,7 +42,7 @@ export default function AskRolls({ dictionary, lang, campaignId, userId, identit
     [checks, play],
   );
   const labelOf = useCallback((check: string) => labels.get(check) ?? check, [labels]);
-  const asking = useAskedChecks({ campaignId, userId, identity, lang, rolls, choosing, labelOf });
+  const asking = useAskedChecks({ campaignId, userId, identity, lang, rolls, choosing });
 
   return (
     <div className="space-y-2">
@@ -83,7 +84,7 @@ function Answers({ dictionary, title, asked, asking }: { dictionary: Translation
           return (
             <li key={person.requestId} className="flex min-h-6 items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-fg">{name}</span>
-              <Answer answer={answer} t={t} />
+              <Answer answer={answer} dictionary={dictionary} />
               {answer.kind === 'waiting' && <Button size="sm" variant="ghost" icon="close" aria-label={formatMessage(t.withdraw, { name })} onClick={() => void withdraw(person)} />}
             </li>
           );
@@ -93,7 +94,8 @@ function Answers({ dictionary, title, asked, asking }: { dictionary: Translation
   );
 }
 
-function Answer({ answer, t }: { answer: AskAnswer; t: TranslationDictionary['askRolls'] }) {
+function Answer({ answer, dictionary }: { answer: AskAnswer; dictionary: TranslationDictionary }) {
+  const t = dictionary.askRolls;
   if (answer.kind === 'waiting')
     return (
       <span className="flex items-center gap-1 text-fg-secondary">
@@ -101,7 +103,14 @@ function Answer({ answer, t }: { answer: AskAnswer; t: TranslationDictionary['as
         {t.waiting}
       </span>
     );
-  if (answer.kind === 'none') return <span className="text-fg-secondary">{t.noRoll}</span>;
+  if (answer.kind === 'none' || answer.kind === 'declined') return <span className="text-fg-secondary">{answer.kind === 'none' ? t.noRoll : t.declined}</span>;
+  if (answer.kind === 'fails')
+    return (
+      <span className="flex min-w-0 items-center gap-1 text-danger">
+        <Icon name="close" />
+        <span className="min-w-0 break-words">{formatMessage(t.missedBy, { reasons: answer.conditions.map((condition) => dictionary.vocabulary.conditions[condition]).join(', ') })}</span>
+      </span>
+    );
   return (
     <span className="flex items-center gap-1.5">
       {answer.made !== null && (

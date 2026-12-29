@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StreamRoll } from '../../campaign/rollStream';
-import { answerOf, askedAgain, askOf, parseAskedChecks, type Asked } from '../askedChecks';
+import { answerIn, askOf, parseAskedChecks, shownAnswer, withAnswers } from '../askedChecks';
 import { parseRollAsk } from '../requests';
 
 const CHARACTER = '01900000-0000-7000-8000-000000000001';
@@ -26,39 +26,49 @@ const roll = (more: Partial<StreamRoll> & { label?: string; after?: number } = {
     ...rest,
   };
 };
-const asked = (more: Partial<Asked> = {}): Asked => ({ label: 'Wahrnehmung', dc: 15, person: person(), name: 'Tamsin Rohr', ownerId: OWNER, until: null, waiting: false, ...more });
+const answer = (rolls: StreamRoll[]) => answerIn(REQUEST, OWNER, rolls);
 
 describe('the answer to an asked roll', () => {
-  it('waits while the request is on the server or nobody knows', () => {
-    expect(answerOf(asked({ waiting: true }), [roll()])).toEqual({ kind: 'waiting' });
-    expect(answerOf(asked({ waiting: null }), [])).toEqual({ kind: 'waiting' });
+  it('is the roll that names the request', () => {
+    expect(answer([roll({ ask: REQUEST })])).toEqual({ kind: 'rolled', total: 15 });
+    expect(answer([])).toBeNull();
   });
 
-  it('is the total, and whether it meets the Difficulty Class', () => {
-    expect(answerOf(asked(), [roll()])).toEqual({ kind: 'rolled', total: 15, made: true });
-    expect(answerOf(asked({ dc: 16 }), [roll()])).toEqual({ kind: 'rolled', total: 15, made: false });
-    expect(answerOf(asked({ dc: null }), [roll()])).toEqual({ kind: 'rolled', total: 15, made: null });
+  it('is never a roll of the own, before, meanwhile or later', () => {
+    const missed = roll({ ask: REQUEST, total: 8 });
+    expect(answer([roll({ total: 19 })])).toBeNull();
+    expect(answer([roll({ total: 19, after: 600 }), missed, roll({ total: 20, after: 1 })])).toEqual({ kind: 'rolled', total: 8 });
+    expect(answer([roll({ ask: CHARACTER })])).toBeNull();
+    expect(answer([roll({ ask: REQUEST, senderId: CHARACTER })])).toBeNull();
   });
 
   it('takes a repeated die, in whatever order the stream comes', () => {
-    const again = roll({ label: 'Wahrnehmung, wiederholt', total: 22, after: 9 });
-    expect(answerOf(asked(), [again, roll()])).toMatchObject({ total: 22 });
-    expect(answerOf(asked(), [roll(), again])).toMatchObject({ total: 22 });
+    const again = roll({ ask: REQUEST, label: 'Wahrnehmung, wiederholt', total: 22, after: 9 });
+    const first = roll({ ask: REQUEST });
+    expect(answer([again, first])).toMatchObject({ total: 22 });
+    expect(answer([first, again])).toMatchObject({ total: 22 });
   });
 
-  it('leaves out rolls of others, of other checks and from before or after', () => {
-    const none = { kind: 'none' };
-    expect(answerOf(asked(), [roll({ characterName: 'Bram Eisenhand' })])).toEqual(none);
-    expect(answerOf(asked(), [roll({ senderId: CHARACTER })])).toEqual(none);
-    expect(answerOf(asked(), [roll({ label: 'Heimlichkeit' })])).toEqual(none);
-    expect(answerOf(asked(), [roll({ after: -5 })])).toEqual(none);
-    expect(answerOf(asked({ until: NOON + 3000 }), [roll()])).toEqual(none);
+  it('says why nothing was rolled', () => {
+    const none = { ask: REQUEST, formula: '', groups: [], modifier: undefined, total: undefined };
+    expect(answer([roll({ ...none, occasion: { kind: 'unrolled', label: 'x' } })])).toEqual({ kind: 'declined' });
+    expect(answer([roll({ ...none, occasion: { kind: 'unrolled', label: 'x', fails: ['stunned'] } })])).toEqual({ kind: 'fails', conditions: ['stunned'] });
   });
 
-  it('ends where the same character is asked for the same check again', () => {
-    const list = [{ check: 'skill:perception', dc: null, people: [person(NOON + 60_000)] }, { check: 'skill:stealth', dc: null, people: [person(NOON + 30_000)] }, { check: 'skill:perception', dc: 15, people: [person()] }];
-    expect(askedAgain(list, 'skill:perception', person())).toBe(NOON + 60_000);
-    expect(askedAgain(list, 'skill:perception', person(NOON + 60_000))).toBeNull();
+  it('meets the Difficulty Class or not', () => {
+    expect(shownAnswer({ kind: 'rolled', total: 15 }, 15)).toEqual({ kind: 'rolled', total: 15, made: true });
+    expect(shownAnswer({ kind: 'rolled', total: 15 }, 16)).toMatchObject({ made: false });
+    expect(shownAnswer({ kind: 'rolled', total: 15 }, null)).toMatchObject({ made: null });
+    expect(shownAnswer({ kind: 'declined' }, 15)).toEqual({ kind: 'declined' });
+  });
+
+  it('stays in the list when the roll has left the stream', () => {
+    const list = [{ check: 'skill:perception', dc: 15, people: [person()] }];
+    const kept = withAnswers(list, () => answer([roll({ ask: REQUEST })]));
+    expect(kept[0].people[0].answer).toEqual({ kind: 'rolled', total: 15 });
+    expect(withAnswers(kept, () => null)).toBe(kept);
+    expect(withAnswers(kept, () => ({ kind: 'rolled', total: 15 }))).toBe(kept);
+    expect(parseAskedChecks(JSON.parse(JSON.stringify(kept)))).toEqual(kept);
   });
 });
 
@@ -86,6 +96,9 @@ describe('the list this tab keeps', () => {
     [[{ ...kept, people: [] }]],
     [[{ ...kept, people: [{ ...person(), at: -1 }] }]],
     [[{ ...kept, people: [{ ...person(), requestId: 'x' }] }]],
+    [[{ ...kept, people: [{ ...person(), answer: { kind: 'none' } }] }]],
+    [[{ ...kept, people: [{ ...person(), answer: { kind: 'rolled', total: 1.5 } }] }]],
+    [[{ ...kept, people: [{ ...person(), answer: { kind: 'fails', conditions: ['sleepy'] } }] }]],
     [Array.from({ length: 6 }, () => kept)],
   ])('refuses anything else', (value) => {
     expect(parseAskedChecks(value)).toBeNull();

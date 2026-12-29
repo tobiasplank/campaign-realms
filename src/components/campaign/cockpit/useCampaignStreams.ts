@@ -9,7 +9,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { loadChat, type ChatEntry } from '../../../lib/campaign/chat';
-import { loadRolls, type StreamRoll } from '../../../lib/campaign/rollStream';
+import { loadRolls, showsInStream, type StreamRoll } from '../../../lib/campaign/rollStream';
 import type { EventLine } from '../../../lib/encounters/describe';
 import type { Combatant } from '../../../lib/encounters/state';
 import { useRunningFight } from '../../../lib/encounters/useRunningFight';
@@ -25,6 +25,8 @@ export interface CampaignStreams {
   /** Null while loading */
   chat: ChatEntry[] | null;
   rolls: StreamRoll[] | null;
+  /** With the answers only the asking DM role sees (a declined roll) */
+  rollMessages: StreamRoll[] | null;
   encounterLines: EventLine[];
   /** Combatants of the running encounter by pid, for the lines' pictures */
   encounterCombatants: ReadonlyMap<string, Combatant>;
@@ -98,5 +100,6 @@ export function useCampaignStreams(campaignId: string, userId: string, encounter
   // The fight's lines come with the first chat, so the list is drawn once; a failing fight must not hide the chat
   const ready = !encounters || fight.failed || (fight.loaded !== null && (!fighting || lines !== null || linesFailed));
 
-  return { identity, locked, chat: ready ? chat : null, rolls: ready ? rolls : null, encounterLines, encounterCombatants, failed, reload };
+  const shownRolls = useMemo(() => rolls?.filter(showsInStream) ?? null, [rolls]);
+  return { identity, locked, chat: ready ? chat : null, rolls: ready ? shownRolls : null, rollMessages: ready ? rolls : null, encounterLines, encounterCombatants, failed, reload };
 }

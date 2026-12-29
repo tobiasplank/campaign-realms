@@ -5,10 +5,10 @@
  * rolled. The Difficulty Class goes nowhere; it is kept with the list in this
  * tab, which holds ids and numbers only.
  */
-import type { StreamRoll } from '../campaign/rollStream';
+import { parseConditions, type StreamRoll } from '../campaign/rollStream';
 import type { CheckEntry } from '../encounters/checks';
 import type { RollAsk } from './requests';
-import { ABILITIES, SKILLS } from '../srd/vocabulary';
+import { ABILITIES, SKILLS, type Condition } from '../srd/vocabulary';
 import { hasOnly, isInt, isObject, isUuid } from '../validate';
 
 export const DC_MIN = 1;
@@ -20,11 +20,19 @@ const KEEP_MS = 6 * 60 * 60 * 1000;
 /** Characters asked at once */
 const PEOPLE_MAX = 40;
 
+/** What came back, as the tab keeps it: the roll leaves the stream after fifty others */
+export type KeptAnswer =
+  | { kind: 'rolled'; total: number }
+  /** Conditions fail the save by themselves */
+  | { kind: 'fails'; conditions: Condition[] }
+  | { kind: 'declined' };
+
 export interface AskedPerson {
   characterId: string;
   requestId: string;
   /** When the server stored the request, in ms */
   at: number;
+  answer?: KeptAnswer;
 }
 
 export interface AskedCheck {
@@ -38,7 +46,8 @@ export type AskAnswer =
   | { kind: 'waiting' }
   /** `made`: null without a Difficulty Class */
   | { kind: 'rolled'; total: number; made: boolean | null }
-  /** Declined, withdrawn, or a condition fails the save without a roll */
+  | Exclude<KeptAnswer, { kind: 'rolled' }>
+  /** The request is gone and nothing says why */
   | { kind: 'none' };
 
 const CHECK_KEYS: ReadonlySet<string> = new Set([...SKILLS.map((skill) => `skill:${skill}`), ...ABILITIES.flatMap((ability) => [`check:${ability}`, `save:${ability}`])]);
@@ -46,43 +55,49 @@ const CHECK_KEYS: ReadonlySet<string> = new Set([...SKILLS.map((skill) => `skill
 /** The roll as the sheet of the asked character makes it; null where its value is not known */
 export const askOf = (entry: CheckEntry, label: string): RollAsk | null => (entry.modifier === null ? null : { type: 'd20', kind: entry.kind, label, modifier: entry.modifier, ability: entry.ability });
 
-export interface Asked {
-  /** Text of the roll as it was sent */
-  label: string;
-  dc: number | null;
-  person: AskedPerson;
-  name: string;
-  ownerId: string;
-  /** The same character was asked for the same check again at this time */
-  until: number | null;
-  /** The request is still on the server; null while that is not known */
-  waiting: boolean | null;
+/**
+ * What came of one asked roll. Only messages that name the request count, so
+ * neither an own roll meanwhile nor a later one is taken for the answer; the
+ * last of them counts, so a repeated d20 replaces the first.
+ */
+export function answerIn(requestId: string, ownerId: string, rolls: readonly StreamRoll[]): KeptAnswer | null {
+  let last: StreamRoll | null = null;
+  for (const roll of rolls) if (roll.ask === requestId && roll.senderId === ownerId && (!last || Date.parse(roll.createdAt) >= Date.parse(last.createdAt))) last = roll;
+  if (!last) return null;
+  if (last.occasion.kind === 'unrolled') return last.occasion.fails ? { kind: 'fails', conditions: last.occasion.fails } : { kind: 'declined' };
+  return last.total === undefined ? null : { kind: 'rolled', total: last.total };
 }
 
-/** What came of one asked roll; the last roll counts, so a repeated d20 replaces the first */
-export function answerOf({ label, dc, person, name, ownerId, until, waiting }: Asked, rolls: readonly StreamRoll[]): AskAnswer {
-  if (waiting !== false) return { kind: 'waiting' };
-  let last: { at: number; total: number } | null = null;
-  for (const roll of rolls) {
-    const at = Date.parse(roll.createdAt);
-    if (roll.senderId !== ownerId || roll.characterName !== name || roll.occasion.kind !== 'sheet' || roll.total === undefined) continue;
-    // "Perception, repeated"
-    if (!roll.occasion.label.includes(label) || at < person.at || (until !== null && at >= until)) continue;
-    if (!last || at >= last.at) last = { at, total: roll.total };
-  }
-  return last ? { kind: 'rolled', total: last.total, made: dc === null ? null : last.total >= dc } : { kind: 'none' };
+export const shownAnswer = (answer: KeptAnswer, dc: number | null): AskAnswer => (answer.kind === 'rolled' ? { ...answer, made: dc === null ? null : answer.total >= dc } : answer);
+
+/** The list with the answers that came; the same list when none did */
+export function withAnswers(list: readonly AskedCheck[], find: (person: AskedPerson) => KeptAnswer | null): readonly AskedCheck[] {
+  let changed = false;
+  const next = list.map((asked) => ({
+    ...asked,
+    people: asked.people.map((person) => {
+      const answer = find(person);
+      if (!answer || JSON.stringify(answer) === JSON.stringify(person.answer)) return person;
+      changed = true;
+      return { ...person, answer };
+    }),
+  }));
+  return changed ? next : list;
 }
 
-/** When the same character was asked for the same check the next time */
-export function askedAgain(list: readonly AskedCheck[], check: string, person: AskedPerson): number | null {
-  const later = list.flatMap((asked) => (asked.check === check ? asked.people.filter((other) => other.characterId === person.characterId && other.at > person.at).map(({ at }) => at) : []));
-  return later.length > 0 ? Math.min(...later) : null;
+function parseAnswer(value: unknown): KeptAnswer | null {
+  if (!isObject(value)) return null;
+  if (value.kind === 'declined') return hasOnly(value, ['kind']) ? { kind: 'declined' } : null;
+  if (value.kind === 'rolled') return hasOnly(value, ['kind', 'total']) && isInt(value.total, -10_000, 10_000) ? { kind: 'rolled', total: value.total } : null;
+  const conditions = value.kind === 'fails' && hasOnly(value, ['kind', 'conditions']) ? parseConditions(value.conditions) : null;
+  return conditions && { kind: 'fails', conditions };
 }
 
 function parsePerson(value: unknown): AskedPerson | null {
-  if (!isObject(value) || !hasOnly(value, ['characterId', 'requestId', 'at'])) return null;
+  if (!isObject(value) || !hasOnly(value, ['characterId', 'requestId', 'at', 'answer'])) return null;
   const { characterId, requestId, at } = value;
-  return isUuid(characterId) && isUuid(requestId) && isInt(at, 0, Number.MAX_SAFE_INTEGER) ? { characterId, requestId, at } : null;
+  const answer = value.answer === undefined ? undefined : parseAnswer(value.answer);
+  return answer !== null && isUuid(characterId) && isUuid(requestId) && isInt(at, 0, Number.MAX_SAFE_INTEGER) ? { characterId, requestId, at, ...(answer ? { answer } : {}) } : null;
 }
 
 function parseAsked(value: unknown): AskedCheck | null {

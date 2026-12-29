@@ -15,6 +15,8 @@ const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: 
 const ui = vi.hoisted(() => ({ occupied: false, hints: new Map<string, { message: string; run: () => void }>(), said: [] as string[], closed: new Set<string>() }));
 
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...page.hooks }));
+const announced = vi.hoisted(() => [] as unknown[]);
+vi.mock('../RollStream', () => ({ useRollStream: () => (roll: unknown) => void announced.push(roll) }));
 vi.mock('../RollAskDialog', () => ({ default: () => null }));
 vi.mock('../../../lib/ui/occupied', () => ({ isOccupied: () => ui.occupied }));
 vi.mock('../../../lib/campaign/closedOffers', () => ({ closedOffers: () => ui.closed, rememberClosed: (_user: string, id: string) => void ui.closed.add(id) }));
@@ -43,7 +45,9 @@ const link = { campaignId: 'c', characterId: 'bram' };
 const stateKey = { key: new Uint8Array(32), keyVersion: 1 };
 const rolled: string[] = [];
 const healed: number[] = [];
-const roller = { d20: (_kind: string, label: string) => void rolled.push(label), formula: (_kind: string, label: string) => (rolled.push(label), { total: 7 }) } as unknown as Roller;
+/** Request ids the rolls named */
+const answered: unknown[] = [];
+const roller = { d20: (...[, label, , , , ask]: unknown[]) => void (rolled.push(String(label)), answered.push(ask)), formula: (_kind: string, label: string) => (rolled.push(label), { total: 7 }) } as unknown as Roller;
 type Shown = Parameters<typeof RollAskDialog>[0];
 let dialog: Shown | null = null;
 const render = () =>
@@ -77,7 +81,7 @@ beforeEach(async () => {
   Object.assign(ui, { occupied: false, said: [] });
   ui.hints.clear();
   ui.closed.clear();
-  rolled.length = healed.length = 0;
+  rolled.length = healed.length = answered.length = announced.length = 0;
   render();
   await settle();
 });
@@ -97,6 +101,7 @@ describe('rolls a DM role asks for', () => {
     dialog?.onRoll();
     await settle();
     expect([rolled, dialog?.roll.label, server.requests.map(({ id }) => id)]).toEqual([['Stealth'], 'Arcana', ['Arcana']]);
+    expect(answered).toEqual(['Stealth']);
   });
 
   it('are not rolled here when another window was faster', async () => {
@@ -142,6 +147,7 @@ describe('rolls a DM role asks for', () => {
     dialog?.onDecline();
     await settle();
     expect([dialog, rolled, server.requests.length]).toEqual([null, [], 0]);
+    expect(announced).toEqual([{ occasion: { kind: 'unrolled', label: 'Stealth' }, formula: '', dice: [], ask: 'Stealth' }]);
   });
 
   it('put aside, they only hint on the next page', async () => {

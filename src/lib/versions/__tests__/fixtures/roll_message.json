@@ -48,5 +48,33 @@
       "formula": "",
       "groups": []
     }
+  },
+  {
+    "name": "answer to an asked roll",
+    "value": {
+      "v": 1,
+      "characterName": "Mira",
+      "occasion": {"kind": "sheet", "roll": "skill", "label": "Stealth"},
+      "formula": "1d20+4",
+      "groups": [[7]],
+      "modifier": 4,
+      "total": 11,
+      "ask": "01900000-0000-7000-8000-000000000002"
+    }
+  },
+  {
+    "name": "asked save that conditions fail",
+    "value": {
+      "v": 1,
+      "characterName": "Mira",
+      "occasion": {"kind": "unrolled", "label": "Dexterity saving throw", "fails": ["stunned"]},
+      "formula": "",
+      "groups": [],
+      "ask": "01900000-0000-7000-8000-000000000002"
+    }
+  },
+  {
+    "name": "asked roll that was declined",
+    "value": {"v": 1, "characterName": "Mira", "occasion": {"kind": "unrolled", "label": "Stealth"}, "formula": "", "groups": [], "ask": "01900000-0000-7000-8000-000000000002"}
   }
 ]

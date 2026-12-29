@@ -8,12 +8,14 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/asks';
+import { unrolledAnnouncement } from '../../lib/campaign/rollStream';
 import { closedOffers, rememberClosed } from '../../lib/campaign/closedOffers';
 import { formatMessage } from '../../lib/ui/format';
 import { setNeedsYou } from '../../lib/ui/needsYou';
 import { isOccupied } from '../../lib/ui/occupied';
 import { dismissToast, showLastingToast, showToast } from '../../lib/ui/toast';
 import RollAskDialog from './RollAskDialog';
+import { useRollStream } from './RollStream';
 import type { AskedRoll } from './useAskedRolls';
 import type { Roller } from './useRoller';
 
@@ -37,6 +39,7 @@ const topicOf = (id: string) => `roll:${id}`;
 
 export default function AskedRolls({ userId, asks, onTake, roller, onHeal, character, dictionary }: AskedRollsProps) {
   const t = dictionary.asks;
+  const stream = useRollStream();
   /** Rolls in the dialog; the others wait as hints */
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -107,7 +110,7 @@ export default function AskedRolls({ userId, asks, onTake, roller, onHeal, chara
   if (!ask) return null;
   const { roll } = ask;
   const rollNow = () => {
-    if (roll.type === 'd20') roller.d20(roll.kind, roll.label, roll.modifier, roll.ability);
+    if (roll.type === 'd20') roller.d20(roll.kind, roll.label, roll.modifier, roll.ability, undefined, ask.id);
     else {
       const entry = roller.formula(roll.kind, roll.label, roll.formula, { ...(roll.critical ? { critical: true } : {}), ...(roll.percent !== undefined ? { percent: roll.percent } : {}) });
       if (entry && roll.then === 'heal') onHeal(entry.total);
@@ -120,5 +123,5 @@ export default function AskedRolls({ userId, asks, onTake, roller, onHeal, chara
       hint(item);
     }
   };
-  return <RollAskDialog key={ask.id} roll={roll} more={inDialog.length - 1} character={character} roller={roller} busy={busy || settled !== ask.id} onRoll={() => void take(ask.id, rollNow)} onDecline={() => void take(ask.id, () => undefined)} onClose={aside} dictionary={dictionary} />;
+  return <RollAskDialog key={ask.id} roll={roll} more={inDialog.length - 1} character={character} roller={roller} busy={busy || settled !== ask.id} onRoll={() => void take(ask.id, rollNow)} onDecline={() => void take(ask.id, () => stream?.(unrolledAnnouncement(ask.id, roll.label)))} onClose={aside} dictionary={dictionary} />;
 }

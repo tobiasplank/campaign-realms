@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';
 import type { CheckEntry } from '../../../lib/encounters/checks';
-import { answerOf, ASKED_MAX, askedAgain, askOf, storeAskedChecks, storedAskedChecks, type AskAnswer, type AskedCheck, type AskedPerson } from '../../../lib/play/askedChecks';
+import { answerIn, ASKED_MAX, askOf, shownAnswer, storeAskedChecks, storedAskedChecks, withAnswers, type AskAnswer, type AskedCheck, type AskedPerson } from '../../../lib/play/askedChecks';
 import { loadAskPeople, type AskPerson, type AskValues } from '../../../lib/play/askPeople';
 import { envelopeFor, fetchPlayRequests, postPlayRequest, takeRollRequest } from '../../../lib/play/requests';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -39,10 +39,9 @@ interface Options {
   rolls: readonly StreamRoll[];
   /** The dialog is open: it needs the people even when nothing was asked */
   choosing: boolean;
-  labelOf: (check: string) => string;
 }
 
-export function useAskedChecks({ campaignId, userId, identity, lang, rolls, choosing, labelOf }: Options): AskedChecks {
+export function useAskedChecks({ campaignId, userId, identity, lang, rolls, choosing }: Options): AskedChecks {
   const [people, setPeople] = useState<AskPerson[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [asked, setAsked] = useState<readonly AskedCheck[]>(() => storedAskedChecks(userId, campaignId));
@@ -51,8 +50,6 @@ export function useAskedChecks({ campaignId, userId, identity, lang, rolls, choo
   const [now, setNow] = useState(() => Date.now());
   const [run, setRun] = useState(0);
   const [look, setLook] = useState(0);
-  /** Rolls leave the stream after a while, their answers stay */
-  const known = useRef(new Map<string, AskAnswer>());
   const needed = choosing || asked.length > 0;
   useRealtime(campaignId, PEOPLE_TABLES, () => setRun((count) => count + 1), { enabled: needed, throttleMs: 5_000 });
 
@@ -79,13 +76,14 @@ export function useAskedChecks({ campaignId, userId, identity, lang, rolls, choo
     (next: (list: readonly AskedCheck[]) => readonly AskedCheck[]) =>
       setAsked((list) => {
         const changed = next(list);
+        if (changed === list) return list;
         storeAskedChecks(userId, campaignId, changed);
         return changed;
       }),
     [userId, campaignId],
   );
 
-  const waitingFor = useMemo(() => asked.flatMap((item) => item.people).filter(({ requestId }) => !gone.has(requestId)), [asked, gone]);
+  const waitingFor = useMemo(() => asked.flatMap((item) => item.people).filter(({ requestId, answer }) => !answer && !gone.has(requestId)), [asked, gone]);
   const characters = useMemo(() => [...new Set(waitingFor.map(({ characterId }) => characterId))].sort().join(','), [waitingFor]);
   useRealtime(campaignId, TABLES, () => setLook((count) => count + 1), { enabled: characters !== '', throttleMs: 300, catchUp: true });
   const latest = useRef(waitingFor);
@@ -116,23 +114,24 @@ export function useAskedChecks({ campaignId, userId, identity, lang, rolls, choo
     return () => window.clearTimeout(timer);
   }, [gone]);
 
+  useEffect(() => {
+    const owners = new Map(people?.map(({ id, owner }) => [id, owner.id]));
+    change((list) =>
+      withAnswers(list, ({ characterId, requestId }) => {
+        const owner = owners.get(characterId);
+        return owner === undefined ? null : answerIn(requestId, owner, rolls);
+      }),
+    );
+  }, [people, rolls, asked, change]);
+
   const answers = useMemo(() => {
-    const byId = new Map(people?.map((person) => [person.id, person]));
-    const result = new Map<string, AskAnswer>();
-    for (const { check, dc, people: ones } of asked) {
-      for (const one of ones) {
-        const person = byId.get(one.characterId);
-        const missing = gone.get(one.requestId);
-        const answer: AskAnswer = person
-          ? answerOf({ label: labelOf(check), dc, person: one, name: person.name, ownerId: person.owner.id, until: askedAgain(asked, check, one), waiting: missing === undefined ? null : false }, rolls)
-          : { kind: 'waiting' };
-        if (answer.kind === 'rolled') known.current.set(one.requestId, answer);
-        const kept = known.current.get(one.requestId) ?? answer;
-        result.set(one.requestId, kept.kind === 'none' && missing !== undefined && now - missing < ROLL_COMES_MS ? { kind: 'waiting' } : kept);
-      }
-    }
-    return result;
-  }, [asked, people, gone, rolls, labelOf, now]);
+    const answer = ({ requestId, answer: kept }: AskedPerson, dc: number | null): AskAnswer => {
+      if (kept) return shownAnswer(kept, dc);
+      const missing = gone.get(requestId);
+      return missing === undefined || now - missing < ROLL_COMES_MS || people === null ? { kind: 'waiting' } : { kind: 'none' };
+    };
+    return new Map(asked.flatMap(({ dc, people: ones }) => ones.map((one): [string, AskAnswer] => [one.requestId, answer(one, dc)])));
+  }, [asked, people, gone, now]);
 
   const send = useCallback<AskedChecks['send']>(
     async (check, label, dc, chosen, values) => {

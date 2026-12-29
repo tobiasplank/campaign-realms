@@ -47,7 +47,7 @@ type StreamItem =
 export default function CockpitChat({ lang, userId, campaignId, encounters, asks }: CockpitChatProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.cockpitChat;
-  const { identity, chat, rolls, encounterLines, encounterCombatants, failed, reload } = useCampaignStreams(campaignId, userId, encounters, dictionary);
+  const { identity, chat, rolls, rollMessages, encounterLines, encounterCombatants, failed, reload } = useCampaignStreams(campaignId, userId, encounters, dictionary);
   const [tab, setTab] = useState<CockpitTab>('all');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -165,7 +165,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-      {asks && identity && rolls !== null && <AskRolls dictionary={dictionary} lang={lang} campaignId={campaignId} userId={userId} identity={identity} rolls={rolls} />}
+      {asks && identity && rollMessages !== null && <AskRolls dictionary={dictionary} lang={lang} campaignId={campaignId} userId={userId} identity={identity} rolls={rollMessages} />}
       <SegmentedControl options={tabs} value={tab} onChange={chooseTab} label={t.tabsLabel} className="realm-segmented--fill" />
 
       <div className="min-h-0 flex-1 overflow-hidden">
