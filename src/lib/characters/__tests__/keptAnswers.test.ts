@@ -59,6 +59,21 @@ describe('answers to a proposal that are not sent yet', () => {
     expect(next.x).toEqual(held.a);
     expect(next.y).toMatchObject({ accepted: null, comment: '' });
   });
+
+  it('are never copied to a second point that says the same', () => {
+    const held = answered(items, { a: { accepted: true, comment: 'Nice' } });
+    const next = keptAnswers([...items, story('c', 'Raised by the sea')], held, []);
+    expect(next.a).toEqual(held.a);
+    expect(next.c).toMatchObject({ accepted: null, comment: '' });
+  });
+
+  it('stay away where nobody can tell which of two alike points was meant', () => {
+    const one = answered(items, { a: { accepted: true } });
+    const twice = keptAnswers([story('x', 'Raised by the sea'), story('y', 'Raised by the sea')], one, []);
+    expect([twice.x.accepted, twice.y.accepted]).toEqual([null, null]);
+    const both = answered([story('a', 'Same'), story('b', 'Same')], { a: { accepted: true }, b: { accepted: false } });
+    expect(keptAnswers([story('x', 'Same')], both, []).x.accepted).toBeNull();
+  });
 });
 
 describe('the proposal an answer is meant for', () => {

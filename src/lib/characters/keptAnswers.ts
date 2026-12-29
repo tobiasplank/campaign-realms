@@ -22,12 +22,19 @@ const aboutOf = (item: ProposalItem): string => JSON.stringify([item.change, ite
 
 /** Answers to the points as they are now; `stored`: what the player had sent for an earlier state of the proposal */
 export function keptAnswers(items: readonly ProposalItem[], held: Readonly<Record<string, DraftAnswer>>, stored: readonly ProposalAnswer[]): Record<string, DraftAnswer> {
-  const known = new Map(Object.values(held).map((answer) => [answer.about, answer]));
+  const ids = new Set(items.map((item) => item.id));
+  const fresh = items.filter((item) => !held[item.id]).map(aboutOf);
+  const left = Object.entries(held).flatMap(([id, answer]) => (ids.has(id) ? [] : [answer]));
+  /** The answer to a point that is gone and says the same; none where several could be meant */
+  const moved = (about: string): DraftAnswer | undefined => {
+    const same = left.filter((answer) => answer.about === about);
+    return same.length === 1 && fresh.filter((other) => other === about).length === 1 ? same[0] : undefined;
+  };
   const sent = new Map(stored.map((answer) => [answer.id, answer]));
   return Object.fromEntries(
     items.map((item) => {
       const about = aboutOf(item);
-      const own = held[item.id] ?? known.get(about);
+      const own = held[item.id] ?? moved(about);
       if (!own || (own.accepted === null && own.comment === '' && !own.again)) {
         const before = sent.get(item.id);
         return [item.id, { accepted: before?.accepted ?? null, comment: before?.comment ?? '', about }];
