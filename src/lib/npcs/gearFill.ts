@@ -11,6 +11,7 @@ import type { CurrencyBook } from '../campaign/currency';
 import { bytesToHex, toBufferSource, utf8ToBytes } from '../crypto/encoding';
 import { itemWords } from '../encounters/germanGear';
 import type { Equipped } from '../play/equipment';
+import type { CharacterPlayState } from '../play/state';
 import type { RulesContent } from '../rules/srd521/content';
 import type { MonsterData } from '../srd/schema';
 import { creatureGear, gearRef } from './creatureGear';
@@ -56,6 +57,27 @@ export async function gearChangeId(npcId: string, assigned: string | null): Prom
   const hex = bytesToHex(bytes);
   return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
 }
+
+export interface KnownGear {
+  npcId: string;
+  assigned: string | null;
+  id: string;
+}
+
+/** The id once it belongs to these values: new values may arrive while the page still holds the id of the old ones */
+export const idOfGear = (known: KnownGear | null, npcId: string, assigned: string | null): string | null => (known?.npcId === npcId && known.assigned === assigned ? known.id : null);
+
+/** What the stat block wears is only shown until somebody changes it, so a change of something else (notes) doesn't store it */
+export function withoutAssumed(before: CharacterPlayState, after: CharacterPlayState, assumed: Equipped): CharacterPlayState {
+  if (before.equipped || !after.equipped || !sameEquipped(after.equipped, assumed)) return after;
+  const { equipped: _assumed, ...rest } = after;
+  return rest;
+}
+
+const sameEquipped = (a: Equipped, b: Equipped): boolean => {
+  const slots = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof Equipped>;
+  return [...slots].every((slot) => a[slot]?.ref === b[slot]?.ref && a[slot]?.condition === b[slot]?.condition);
+};
 
 export type GearStep = 'done' | 'fill' | 'offer';
 

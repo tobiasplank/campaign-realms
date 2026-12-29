@@ -271,6 +271,8 @@ function NpcView({
   const page = npcPath(campaignPublicId, record.publicId);
   const hrefs = { statblock: `${page}/statblock`, build: `${page}/sheet` };
   const hasValues = loaded.statBlock !== null || loaded.sheet !== null;
+  /** There are values, but they can't be read here: never offered as an NPC without any */
+  const unread = settings.combat !== 'none' && !hasValues;
   const editHref = isDm && hasValues && settings.combat !== 'none' ? hrefs[settings.combat] : null;
 
   /** True when it worked; the toast says both */
@@ -292,6 +294,7 @@ function NpcView({
     ? {
         revealed: settings.revealed,
         editHref,
+        unread,
         onValues: () => setDialog('values'),
         onReveal: async () => void (await act(() => setNpcRevealed(record, !settings.revealed, list, keys, identity), settings.revealed ? t.hiddenToast : t.revealedToast)),
         onAssign: () => setDialog('assign'),
@@ -385,6 +388,7 @@ function NpcView({
 
   return (
     <div className="space-y-6">
+      {isDm && unread && <Alert tone="warning">{t.page.valuesUnread}</Alert>}
       {playing && loaded.statBlock ? (
         <NpcBlockSheet {...shared} npcId={record.id} sheet={loaded.statBlock.sheet} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} />
       ) : playing && loaded.sheet ? (
@@ -396,7 +400,8 @@ function NpcView({
         <NpcValuesDialog
           name={name}
           current={settings.combat}
-          hasValues={hasValues}
+          hasValues={hasValues || unread}
+          unread={unread}
           hrefs={hrefs}
           onNone={async () => void (await act(() => setNpcCombat(record, 'none'), formatMessage(t.page.valuesRemoved, { name })))}
           onClose={closeDialog}

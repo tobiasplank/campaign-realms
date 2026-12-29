@@ -26,7 +26,7 @@ import { emptyStatBlockPlay, normalizeStatBlockPlay, restStatBlock, type NpcStat
 import { activeConditions, speedWithConditions } from '../../../lib/play/conditions';
 import { setCondition } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
-import { blockGear } from '../../../lib/npcs/gearFill';
+import { blockGear, withoutAssumed } from '../../../lib/npcs/gearFill';
 import { showToast } from '../../../lib/ui/toast';
 import Button from '../../base/Button';
 import { itemsText } from '../distribution/shared';
@@ -113,13 +113,13 @@ export default function NpcBlockSheet({
       update(
         (now) => {
           const before = asSheetPlay(now);
-          const after = typeof next === 'function' ? next(before) : next;
+          const after = withoutAssumed(before, typeof next === 'function' ? next(before) : next, gear.equipped);
           return after === before ? now : fromSheetPlay(after, now);
         },
         repeated,
         back,
       ),
-    [update],
+    [update, gear],
   );
   const down = state.damage >= limits.maxHp;
   const conditions = useMemo(() => ({ active: activeConditions(state.conditions ?? [], 0, down), exhaustion: 0 }), [state.conditions, down]);

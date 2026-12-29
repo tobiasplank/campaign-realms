@@ -94,6 +94,7 @@ export const texts: typeof english = {
       valuesBuildText: "Ein voller Bogen wie bei den Charakteren deiner Runde.",
       valuesNone: "Ohne Werte",
       valuesNoneText: "Name, Bild und Geschichte genügen. Werte kannst du jederzeit später geben.",
+      valuesUnread: "Die Werte dieses NPCs lassen sich gerade nicht lesen. Lade die Seite neu. Neue Werte würden die vorhandenen ersetzen.",
       valuesReplace: "Die neuen Werte ersetzen die jetzigen, sobald du sie speicherst.",
       valuesRemoved: "{name} hat jetzt keine Werte.",
       later: "Später",

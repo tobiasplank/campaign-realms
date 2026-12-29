@@ -13,6 +13,7 @@ export default function NpcValuesDialog({
   name,
   current,
   hasValues,
+  unread,
   hrefs,
   onNone,
   onClose,
@@ -22,6 +23,8 @@ export default function NpcValuesDialog({
   current: NpcCombat;
   /** Choosing another kind replaces something */
   hasValues: boolean;
+  /** The values can't be read here, so also the same kind starts anew */
+  unread: boolean;
   hrefs: Record<Exclude<NpcCombat, 'none'>, string>;
   onNone: () => Promise<void>;
   onClose: () => void;
@@ -66,7 +69,7 @@ export default function NpcValuesDialog({
           <OptionCard key={option.id} title={option.title} icon={option.icon} description={option.text} checked={choice === option.id} onSelect={() => setChoice(option.id)} />
         ))}
       </div>
-      {hasValues && choice !== 'none' && choice !== current && <p className="mt-3 text-xs text-warning">{t.valuesReplace}</p>}
+      {hasValues && choice !== 'none' && (unread || choice !== current) && <p className="mt-3 text-xs text-warning">{t.valuesReplace}</p>}
     </Dialog>
   );
 }

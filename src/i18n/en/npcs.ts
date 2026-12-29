@@ -92,6 +92,7 @@ export const texts = {
       valuesBuildText: "A full sheet, like the characters of your group.",
       valuesNone: "No values",
       valuesNoneText: "Name, picture and story are enough. You can give values at any time later.",
+      valuesUnread: "The values of this NPC can't be read right now. Reload the page. New values would replace the ones it has.",
       valuesReplace: "The new values replace the current ones as soon as you save them.",
       valuesRemoved: "{name} has no values now.",
       later: "Later",

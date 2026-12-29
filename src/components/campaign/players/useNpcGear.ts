@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemChange } from '../../../lib/campaign/inventory';
-import { gearChangeId, gearStep, missingGear } from '../../../lib/npcs/gearFill';
+import { gearChangeId, gearStep, idOfGear, missingGear, type KnownGear } from '../../../lib/npcs/gearFill';
 import type { InventoryLedgerView } from '../../character/useInventoryLedger';
 
 export interface GearOffer {
@@ -14,11 +14,11 @@ export interface GearOffer {
 
 /** The offer to show; null while there is none, and for everyone but DM roles */
 export function useNpcGear(npcId: string, assigned: string | null, items: readonly ItemChange[], ledger: InventoryLedgerView | null, reason: string): GearOffer | null {
-  const [changeId, setChangeId] = useState<string | null>(null);
+  const [known, setKnown] = useState<KnownGear | null>(null);
+  const changeId = idOfGear(known, npcId, assigned);
   useEffect(() => {
     let active = true;
-    setChangeId(null);
-    void gearChangeId(npcId, assigned).then((id) => active && setChangeId(id));
+    void gearChangeId(npcId, assigned).then((id) => active && setKnown({ npcId, assigned, id }));
     return () => {
       active = false;
     };

@@ -3,11 +3,12 @@ import itemTable from '../../../data/srd/5.2.1/items.json';
 import monsterTable from '../../../data/srd/5.2.1/monsters.json';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import type { CountedChange } from '../../campaign/inventory';
+import { emptyPlayState } from '../../play/state';
 import { createRulesContent } from '../../rules/srd521/content';
 import { parseContentData } from '../../srd/schema';
 import { isUuid } from '../../validate';
 import { withAttackLinks } from '../creatureGear';
-import { blockGear, gearChangeId, gearStep, missingGear } from '../gearFill';
+import { blockGear, gearChangeId, gearStep, idOfGear, missingGear, withoutAssumed } from '../gearFill';
 
 const NPC = '0193a1b2-0000-7000-8000-000000000001';
 const ASSIGNED = '0193a1b2-0000-7000-8000-00000000c0de';
@@ -48,6 +49,31 @@ describe('the gear of a stat block', () => {
     expect(isUuid(id)).toBe(true);
     expect(await gearChangeId(NPC.toUpperCase(), ASSIGNED)).toBe(id);
     expect(await gearChangeId(NPC, null)).not.toBe(id);
+  });
+});
+
+describe('new values while the page is open', () => {
+  it('never go under the id of the old ones', () => {
+    const old = { npcId: NPC, assigned: ASSIGNED, id: 'old' };
+    const next = '0193a1b2-0000-7000-8000-00000000c0df';
+    expect(idOfGear(old, NPC, ASSIGNED)).toBe('old');
+    expect(idOfGear(old, NPC, next)).toBeNull();
+    expect(idOfGear({ ...old, assigned: null }, NPC, ASSIGNED)).toBeNull();
+    expect(idOfGear(old, next, ASSIGNED)).toBeNull();
+    expect(idOfGear(null, NPC, null)).toBeNull();
+  });
+});
+
+describe('worn as the stat block has it', () => {
+  const assumed = { mainHand: { ref: 'srd:item:scimitar' } };
+  const play = emptyPlayState();
+  it('is not stored with a change of something else', () => {
+    expect(withoutAssumed(play, { ...play, notes: 'x', equipped: { ...assumed } }, assumed)).toEqual({ ...play, notes: 'x' });
+  });
+  it('is stored once somebody changed it, also when taken off', () => {
+    expect(withoutAssumed(play, { ...play, equipped: {} }, assumed).equipped).toEqual({});
+    const chosen = { ...play, equipped: assumed };
+    expect(withoutAssumed(chosen, { ...chosen, notes: 'x' }, assumed).equipped).toEqual(assumed);
   });
 });
 
