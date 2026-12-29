@@ -6,7 +6,7 @@
  *      public signing keys. Decryption happens in the browser.
  * GET  ?outline=1  only id, kind, visibility and pending key change of every
  *      row the caller may read, for runs that mostly find nothing to do;
- *      with ?kind= only of these kinds.
+ *      with ?kind= only of these kinds. Kinds nothing follows come only by name.
  *
  * Saving goes through PUT /api/campaigns/<id>/content/<content id>, because
  * the client chooses the id of new content (it is part of the AAD).

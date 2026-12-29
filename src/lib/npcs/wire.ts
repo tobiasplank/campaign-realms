@@ -89,7 +89,8 @@ export type NpcAction =
   | { action: 'reveal'; revealed: boolean }
   | { action: 'controller'; userId: string | null; canPlay: boolean }
   | { action: 'combat'; combat: NpcCombat }
-  | { action: 'status'; status: CharacterStatus };
+  | { action: 'status'; status: CharacterStatus }
+  | { action: 'storyChecked'; revision: number };
 
 // Response parsers (audit fix plan WP-21, F-A5-11)
 const npcRecordWire: Parser<NpcRecord> = obj({

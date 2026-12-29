@@ -30,8 +30,9 @@ import { npcListWire, type NpcAction, type NpcCombat, type NpcGrantWrite, type N
 
 const base = (campaignId: string) => `/api/campaigns/${campaignId}/npcs`;
 
-export async function fetchNpcs(campaignId: string): Promise<NpcListResponse> {
-  return request(base(campaignId), { method: 'GET' }, npcListWire);
+/** `uncheckedOnly`: those whose story no DM role has looked at since the character became an NPC (secretStore.ts) */
+export async function fetchNpcs(campaignId: string, { uncheckedOnly = false }: { uncheckedOnly?: boolean } = {}): Promise<NpcListResponse> {
+  return request(`${base(campaignId)}${uncheckedOnly ? '?story=unchecked' : ''}`, { method: 'GET' }, npcListWire);
 }
 
 const post = (campaignId: string, npcId: string, action: NpcAction) =>
@@ -377,6 +378,11 @@ export async function copyNpcCombat(campaignId: string, npcId: string, combat: N
   } else {
     await saveNpcSheet(record, { version: SECTION_VERSION, build: combat.build, notes: '' }, null, null, list, keys, identity);
   }
+}
+
+/** The story at `revision` (0: there is none) holds nothing the assigned member must not read */
+export async function confirmNpcStory(campaignId: string, npcId: string, revision: number): Promise<void> {
+  await post(campaignId, npcId, { action: 'storyChecked', revision });
 }
 
 export async function deleteNpc(record: NpcRecord): Promise<void> {

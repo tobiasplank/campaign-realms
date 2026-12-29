@@ -1,0 +1,189 @@
+/**
+ * The notes of DM roles about an NPC and the way there from the story of a
+ * character that became one, against a small server in memory that checks
+ * versions like the real one.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+interface Row {
+  id: string;
+  revision: number;
+  createdAt: string;
+  payload: { v: 1; npcId: string; text: string };
+  /** Why it can't be opened */
+  closed?: string;
+}
+
+const { server, RequestError } = vi.hoisted(() => ({
+  server: { rows: [] as unknown[], secrets: '', revision: 1, checked: false, story: 'ok', steps: [] as string[], breakAt: '', gone: false },
+  RequestError: class extends Error {
+    constructor(readonly status: number) {
+      super('');
+    }
+  },
+}));
+const rows = () => server.rows as Row[];
+const step = (name: string) => {
+  if (server.breakAt === name) throw new RequestError(503);
+  server.steps.push(name);
+};
+
+vi.mock('../../campaignContent/client', () => ({
+  ContentRequestError: RequestError,
+  fetchCampaignContent: async () => rows().map((row) => ({ ...row, kind: 'npc_secret', visibility: 'gm', rekeyRequired: false, envelope: { keyVersion: 1, revision: row.revision } })),
+  openCampaignContent: async (kinds: Record<string, (value: unknown) => { ok: boolean; value?: unknown }>, row: Row) => {
+    if (row.closed) return { ok: false, reason: row.closed };
+    const parsed = kinds.npc_secret(row.payload);
+    return parsed.ok ? { ok: true, value: { kind: 'npc_secret', payload: parsed.value }, handle: { id: row.id, revision: row.revision } } : { ok: false, reason: 'damaged' };
+  },
+  saveCampaignContent: async (_kinds: unknown, input: { visibility: string; payload: Row['payload']; id?: string; previous?: { id: string; revision: number } }) => {
+    expect(input.visibility).toBe('gm');
+    const id = input.previous?.id ?? input.id!;
+    const known = rows().find((row) => row.id === id);
+    if ((known?.revision ?? 0) !== (input.previous?.revision ?? 0)) throw new RequestError(409);
+    step('note');
+    server.rows = [...rows().filter((row) => row.id !== id), { id, revision: (known?.revision ?? 0) + 1, createdAt: known?.createdAt ?? String(rows().length), payload: input.payload }];
+  },
+}));
+vi.mock('../../campaignContent/library', () => ({ saveWithRetry: (work: () => Promise<unknown>) => work() }));
+vi.mock('../client', () => {
+  const record = () => ({ id: NPC, publicId: 'npc', campaignId: 'c', revision: server.revision });
+  return {
+    fetchNpcs: async (_campaign: string, options: { uncheckedOnly?: boolean } = {}) => ({ records: options.uncheckedOnly && server.checked ? [] : [record()] }),
+    openNpcSection: async (seen: { revision: number }) =>
+      server.story === 'ok' ? { ok: true, value: { version: 1, fields: { backstory: 'Born at sea.', secrets: server.secrets } }, handle: { revision: seen.revision } } : { ok: false, reason: server.story },
+    saveNpcSection: async (_campaign: string, _npc: string, _section: string, value: { fields: { backstory: string; secrets: string } }, handle: { revision: number }) => {
+      if (handle.revision !== server.revision) throw new RequestError(409);
+      expect(value.fields.backstory).toBe('Born at sea.');
+      step('story');
+      server.secrets = value.fields.secrets;
+      return { revision: (server.revision += 1) };
+    },
+    confirmNpcStory: async (_campaign: string, _npc: string, revision: number) => {
+      if (revision !== (server.story === 'missing' ? 0 : server.revision)) throw new RequestError(409);
+      step('checked');
+      server.checked = true;
+    },
+    deleteNpc: async () => void (server.gone = true),
+  };
+});
+
+const NPC = vi.hoisted(() => '0193a1b2-0000-7000-8000-00000000c0de');
+const OTHER = '0193a1b2-0000-7000-8000-00000000c0df';
+
+import type { CampaignKeys } from '../../campaign/keys';
+import type { Identity } from '../../crypto/identity';
+import { NPC_SECRET_MAX, parseNpcSecret, withSheetText } from '../secret';
+import { changeNpcSecret, deleteNpcWithSecret, fetchSettledNpcs, loadNpcSecret, npcSecretRowId, settleNpcStories } from '../secretStore';
+import type { NpcRecord } from '../wire';
+
+const key = new Uint8Array(32).fill(3);
+const keys = { keys: { dm: { key, version: 1 } } } as unknown as CampaignKeys;
+const dm = { userId: 'dm' } as unknown as Identity;
+const settle = () => settleNpcStories('c', keys, dm);
+const note = () => loadNpcSecret('c', NPC, keys, dm);
+const row = (over: Partial<Row> & { text?: string } = {}): Row => ({ id: 'row', revision: 1, createdAt: '0', payload: { v: 1, npcId: NPC, text: over.text ?? 'Is a spy.' }, ...over });
+
+beforeEach(() => {
+  Object.assign(server, { rows: [], secrets: 'Is a spy.', revision: 1, checked: false, story: 'ok', steps: [], breakAt: '', gone: false });
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+
+describe('the note', () => {
+  it('reads only what it knows', () => {
+    const value = { v: 1, npcId: NPC, text: '' };
+    expect(parseNpcSecret(value)).toEqual(value);
+    for (const wrong of [{ ...value, v: 2 }, { ...value, npcId: 'x' }, { ...value, more: 1 }, { ...value, text: 1 }, { ...value, text: 'a'.repeat(NPC_SECRET_MAX + 1) }]) expect(parseNpcSecret(wrong)).toBeNull();
+  });
+
+  it('takes a text from the sheet once', () => {
+    expect(withSheetText('', ' Is a spy. ')).toBe('Is a spy.');
+    expect(withSheetText('Owes money.', 'Is a spy.')).toBe('Owes money.\n\nIs a spy.');
+    expect(withSheetText('Owes money.\n\nIs a spy.', 'Is a spy.')).toBe('Owes money.\n\nIs a spy.');
+    expect(withSheetText('Owes money.', '  ')).toBe('Owes money.');
+  });
+});
+
+describe('a character that became an NPC', () => {
+  it('has its text in the note before the story loses it, and is marked last', async () => {
+    await settle();
+    expect(server.steps).toEqual(['note', 'story', 'checked']);
+    expect(await note()).toBe('Is a spy.');
+    expect(server.secrets).toBe('');
+    expect(rows()[0].id).toBe(await npcSecretRowId('c', NPC, key));
+    await settle();
+    expect(server.steps).toHaveLength(3);
+  });
+
+  it.each(['note', 'story', 'checked'])('loses nothing when it stops at "%s", and goes on from there', async (at) => {
+    server.breakAt = at;
+    await settle();
+    expect(server.checked).toBe(false);
+    expect([server.secrets, await note()]).toContain('Is a spy.');
+    server.breakAt = '';
+    await settle();
+    expect(server.checked).toBe(true);
+    expect(server.secrets).toBe('');
+    expect(await note()).toBe('Is a spy.');
+  });
+
+  it('is only marked when nothing stands there', async () => {
+    server.secrets = '';
+    await settle();
+    expect(server.steps).toEqual(['checked']);
+    Object.assign(server, { checked: false, story: 'missing', steps: [] });
+    await settle();
+    expect(server.steps).toEqual(['checked']);
+  });
+
+  it.each(['damaged', 'locked'])('stays unmarked while its story is %s', async (story) => {
+    server.story = story;
+    await settle();
+    expect(server.steps).toEqual([]);
+  });
+
+  it('stays as it is while a row of notes is closed to these keys', async () => {
+    server.rows = [row({ closed: 'no-key' })];
+    await settle();
+    expect(server.steps).toEqual([]);
+    expect(server.secrets).toBe('Is a spy.');
+  });
+
+  it('is settled before its page shows it, once for page and background', async () => {
+    const [list] = await Promise.all([fetchSettledNpcs('c', 'npc', keys, dm), settle()]);
+    expect(server.steps).toEqual(['note', 'story', 'checked']);
+    expect(list.records[0]).toMatchObject({ revision: 2 });
+  });
+});
+
+describe('changes of the note', () => {
+  it('writes over the stored row and never touches the one of another NPC', async () => {
+    server.rows = [row({ id: 'other', payload: { v: 1, npcId: OTHER, text: 'Theirs' } }), row()];
+    await changeNpcSecret('c', NPC, () => 'New', keys, dm);
+    expect(rows().map((entry) => entry.payload.text).sort()).toEqual(['New', 'Theirs']);
+  });
+
+  it('applies the change again after another DM role was faster', async () => {
+    const id = await npcSecretRowId('c', NPC, key);
+    let first = true;
+    await changeNpcSecret('c', NPC, (text) => {
+      if (first) server.rows = [row({ id, text: 'Theirs' })];
+      first = false;
+      return withSheetText(text, 'Mine');
+    }, keys, dm);
+    expect(await note()).toBe('Theirs\n\nMine');
+  });
+
+  it('writes over a damaged row that holds the id', async () => {
+    server.rows = [row({ id: await npcSecretRowId('c', NPC, key), closed: 'damaged' })];
+    await changeNpcSecret('c', NPC, () => 'New', keys, dm);
+    expect(await note()).toBe('New');
+  });
+
+  it('is emptied with the NPC', async () => {
+    server.rows = [row()];
+    await deleteNpcWithSecret({ id: NPC, campaignId: 'c' } as NpcRecord, keys, dm);
+    expect(server.gone).toBe(true);
+    expect(await note()).toBe('');
+  });
+});

@@ -130,6 +130,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'stage',
   /** The order pictures are to be shown in (plan 07b, one row, DM roles only) */
   'stage_queue',
+  /** What only DM roles note about an NPC (plan NPCs like characters, phase 1) */
+  'npc_secret',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

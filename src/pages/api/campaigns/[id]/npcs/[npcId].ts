@@ -4,7 +4,7 @@
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../../lib/http';
-import { hasOnly, isObject, objectWith } from '../../../../../lib/validate';
+import { hasOnly, isInt, isObject, objectWith } from '../../../../../lib/validate';
 import { againAfterDeadlock } from '../../../../../lib/api/errors';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
 import { envelopeToSectionColumns, firstSectionArgs, isWrappedKey, MAX_SECTION_BODY_BYTES, resealArgs, toCharacterSection, toCharacterStatus } from '../../../../../lib/characters/wire';
@@ -24,6 +24,7 @@ import { toNpcCombat, toNpcRecipientKind } from '../../../../../lib/npcs/wire';
  * - `controller` assign to a member (or nobody), optionally with play permission.
  * - `combat`   kind of combat sheet.
  * - `status`   draft or complete.
+ * - `storyChecked` a DM role has looked at the story at this revision; the assigned member may read it.
  * DELETE removes the NPC.
  */
 const MAX_GRANTS = 16;
@@ -43,6 +44,7 @@ const ACTION_KEYS = new Map<string, readonly string[]>([
   ['controller', ['userId', 'canPlay']],
   ['combat', ['combat']],
   ['status', ['status']],
+  ['storyChecked', ['revision']],
 ]);
 
 /** The grants of a body as the database functions take them, null when one of them is malformed */
@@ -154,6 +156,13 @@ export const POST: APIRoute = async (context) => {
       const { data, error } = await supabase.from('characters').update({ status }).eq('id', npcId).select('id');
       if (error) return characterWriteError(error, locale);
       if (!data?.length) return errorResponse('forbidden', 403, locale);
+      return json({ success: true });
+    }
+
+    case 'storyChecked': {
+      if (!isInt(value.revision, 0, 2_147_483_647)) return errorResponse('invalidRequest', 400, locale);
+      const { error } = await supabase.rpc('confirm_npc_story', { p_character_id: npcId, p_revision: value.revision });
+      if (error) return characterWriteError(error, locale);
       return json({ success: true });
     }
 

@@ -461,6 +461,7 @@ begin
   set local session_replication_role = origin;
   perform pg_temp.expect('the conversion', pg_temp.try_as('dm', v_absent), 'ok');
   perform pg_temp.expect('the old fight stays as it was', (select e::text from public.campaign_encounters e where e.id = v_old), v_before);
+  perform pg_temp.expect('its story waits for a DM', (select n.story_checked::text from public.campaign_npcs n where n.character_id = v_char), 'false');
   perform pg_temp.expect('an NPC with class levels, hidden', (select c.kind || ' ' || n.combat || ' ' || n.revealed from public.characters c join public.campaign_npcs n on n.character_id = c.id where c.id = v_char), 'npc build false');
   perform pg_temp.expect('keys only for the DM key', (select string_agg(distinct g.recipient_kind || g.key_version, ',') || count(*) from public.character_key_grants g where g.character_id = v_char), 'campaign_gm24');
   perform pg_temp.expect('sealed by the DM', (select count(*)::text from public.character_sections s where s.character_id = v_char and s.signed_by = pg_temp.uid('dm') and s.key_version = 2), '4');
@@ -1743,6 +1744,58 @@ begin
   perform pg_temp.expect('the DM key and the campaign key', (select string_agg(g.recipient_kind, ',' order by g.recipient_kind) from public.character_key_grants g where g.character_id = v_npc), 'campaign,campaign_gm');
   delete from public.campaigns where id = v_camp;
   raise notice 'Sections come with their keys.';
+end
+$test$;
+
+-- Notes of DM roles about an NPC, and the story of a character that became one (20261229160000)
+do $test$
+declare
+  v_camp uuid;
+  v_npc uuid;
+  v_made uuid;
+  v_note text := $q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (gen_random_uuid(), %L, %L, 'npc_secret', %L, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$;
+  v_read text;
+  v_section text;
+begin
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  values (pg_temp.uid('dm'), 'NPC notes test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=')
+  returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('dm'), 'dm'), (v_camp, pg_temp.uid('player'), 'player') on conflict do nothing;
+
+  begin
+    execute format(v_note, v_camp, pg_temp.uid('dm'), 'party');
+    raise exception 'Notes about an NPC are stored for the whole party';
+  exception when check_violation then null;
+  end;
+  execute format(v_note, v_camp, pg_temp.uid('dm'), 'gm');
+  v_read := format($q$select id from public.campaign_content where campaign_id = %L and kind = 'npc_secret'$q$, v_camp);
+  perform pg_temp.expect('a DM reads the notes', pg_temp.try_as('dm', v_read), 'ok');
+  perform pg_temp.expect('a player looks for the notes', pg_temp.try_as('player', v_read), 'nothing');
+
+  insert into public.characters (owner_id, campaign_id, kind) values (pg_temp.uid('dm'), v_camp, 'npc') returning id into v_made;
+  insert into public.characters (owner_id, campaign_id, kind, key_version) values (pg_temp.uid('dm'), v_camp, 'npc', 2) returning id into v_npc;
+  insert into public.campaign_npcs (character_id, campaign_id, controller_id) values (v_made, v_camp, pg_temp.uid('player')), (v_npc, v_camp, pg_temp.uid('player'));
+  perform pg_temp.expect('only the converted one waits', (select string_agg(n.story_checked::text, ' ' order by n.story_checked) from public.campaign_npcs n where n.campaign_id = v_camp), 'false true');
+  foreach v_section in array array['card', 'story'] loop
+    insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature)
+    select c.id, c.owner_id, v_section, c.key_version, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01' from public.characters c where c.id in (v_made, v_npc);
+    insert into public.character_key_grants (character_id, owner_id, section, key_version, recipient_kind, recipient_id, wrapped_key)
+    select c.id, c.owner_id, v_section, c.key_version, 'controller', pg_temp.uid('player'), decode(repeat('11', 1181), 'hex') from public.characters c where c.id in (v_made, v_npc);
+  end loop;
+
+  v_read := 'select revision from public.character_sections where character_id = %L and section = %L';
+  perform pg_temp.expect('the story of an NPC made as one', pg_temp.try_as('player', format(v_read, v_made, 'story')), 'ok');
+  perform pg_temp.expect('the card of the converted one', pg_temp.try_as('player', format(v_read, v_npc, 'card')), 'ok');
+  perform pg_temp.expect('its story waits', pg_temp.try_as('player', format(v_read, v_npc, 'story')), 'nothing');
+  perform pg_temp.expect('not for a DM', pg_temp.try_as('dm', format(v_read, v_npc, 'story')), 'ok');
+  perform pg_temp.expect('the member confirms it', pg_temp.try_as('player', format('select public.confirm_npc_story(%L, 1)', v_npc)), '42501');
+  perform pg_temp.expect('another revision', pg_temp.try_as('dm', format('select public.confirm_npc_story(%L, 2)', v_npc)), '40001');
+  perform pg_temp.expect('still waiting', pg_temp.try_as('player', format(v_read, v_npc, 'story')), 'nothing');
+  perform pg_temp.expect('a DM confirms it', pg_temp.try_as('dm', format('select public.confirm_npc_story(%L, 1)', v_npc)), 'ok');
+  perform pg_temp.expect('the member reads it', pg_temp.try_as('player', format(v_read, v_npc, 'story')), 'ok');
+  delete from public.campaigns where id = v_camp;
+  raise notice 'Notes about an NPC stay with DM roles.';
 end
 $test$;
 
