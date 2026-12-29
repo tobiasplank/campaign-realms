@@ -7,6 +7,7 @@
  */
 import { LOCALES, translate, type Locale } from '../../i18n';
 import { mailDocument } from './layout';
+import { HOSTED_SEAL } from './seal';
 
 /** File name in supabase/templates/ -> texts and, with a link, its type */
 const AUTH_MAILS = {
@@ -31,6 +32,7 @@ function localizedMail(name: AuthMail, locale: Locale): string {
     paragraphs: [text('text'), text('more')],
     ...(link ? { button: { label: text('button'), href: linkOf(link), hint: translate(locale, 'mails.linkHint') } } : {}),
     footer: text('footer'),
+    seal: HOSTED_SEAL,
   });
 }
 

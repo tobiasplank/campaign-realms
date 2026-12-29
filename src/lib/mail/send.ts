@@ -11,6 +11,8 @@
  * stack's test inbox; anywhere else sending fails, and callers say so.
  */
 import { logApiError } from '../api/errors';
+import { MAIL_SEAL_CID } from './seal';
+import { MAIL_SEAL } from './seal.generated';
 
 export interface Mail {
   to: string;
@@ -48,7 +50,7 @@ export function mailRequest(mail: Mail, config: MailConfig): { url: string; init
       init: {
         method: 'POST',
         headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': mail.idempotencyKey },
-        body: JSON.stringify({ from: config.from, to: [mail.to], subject: mail.subject, html: mail.html, text: mail.text }),
+        body: JSON.stringify({ from: config.from, to: [mail.to], subject: mail.subject, html: mail.html, text: mail.text, attachments: [{ content: MAIL_SEAL, filename: 'seal.png', content_type: 'image/png', content_id: MAIL_SEAL_CID }] }),
       },
     };
   }
@@ -58,7 +60,7 @@ export function mailRequest(mail: Mail, config: MailConfig): { url: string; init
     init: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ From: { Email: 'app@example.test', Name: 'Campaign Realms' }, To: [{ Email: mail.to }], Subject: mail.subject, HTML: mail.html, Text: mail.text }),
+      body: JSON.stringify({ From: { Email: 'app@example.test', Name: 'Campaign Realms' }, To: [{ Email: mail.to }], Subject: mail.subject, HTML: mail.html, Text: mail.text, Attachments: [{ Content: MAIL_SEAL, Filename: 'seal.png', ContentType: 'image/png', ContentID: MAIL_SEAL_CID }] }),
     },
   };
 }
