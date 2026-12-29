@@ -825,9 +825,6 @@
   align-items: center;
   gap: 0.4rem;
   min-height: 2.25rem;
-}
-
-.realm-vitals__caption {
   font-size: 0.75rem;
   color: var(--color-fg-muted);
 }
