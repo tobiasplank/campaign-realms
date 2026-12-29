@@ -130,6 +130,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'stage',
   /** The order pictures are to be shown in (plan 07b, one row, DM roles only) */
   'stage_queue',
+  /** Which picture stands in which album (plan 20261229_plan_picture_albums.md, one row, DM roles only) */
+  'picture_albums',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

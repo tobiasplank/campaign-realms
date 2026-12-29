@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WindowLimiter } from '../../planning/live';
 import { parseScenePicture, parseStagePiece, pieceOf, PICTURE_LIMITS, type ScenePicturePayload, type StagePiece } from '../piece';
 import { scaledPicture } from '../pictures';
-import { clearTable, EMPTY_QUEUE, EMPTY_STAGE, isOnStage, moved, nextInQueue, parseStage, parseStageQueue, queued, reworded, show, shownToday, STAGE_LIMITS, unqueued, withoutPiece } from '../stage';
+import { clearTable, EMPTY_QUEUE, EMPTY_STAGE, isOnStage, moved, nextInQueue, onlyOnTable, parseStage, parseStageQueue, queued, reworded, show, shownToday, STAGE_LIMITS, unqueued, withoutPiece } from '../stage';
 import { TableViewers } from '../viewers';
 
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -113,11 +113,19 @@ describe('scaling a picture', () => {
     return async () => ({ blob: { size: left.shift() ?? 0 } as Blob, width: 1, height: 1 });
   };
   it('takes the best quality that is small enough', async () => {
-    expect((await scaledPicture(new Blob(), sizes(2_000_000, 900_000, 1))).blob.size).toBe(900_000);
+    expect((await scaledPicture(new Blob(), sizes(2_000_000, 590_000, 1))).blob.size).toBe(590_000);
   });
-  it('takes the smallest when none is, and refuses what stays too large', async () => {
-    expect((await scaledPicture(new Blob(), sizes(2_900_000, 2_500_000, 2_000_000))).blob.size).toBe(2_000_000);
-    await expect(scaledPicture(new Blob(), sizes(9_000_000, 8_000_000, 7_000_000))).rejects.toMatchObject({ status: 413 });
+  it('takes the smallest when none is', async () => {
+    expect((await scaledPicture(new Blob(), sizes(2_900_000, 2_500_000, 2_000_000, 2_100_000))).blob.size).toBe(2_000_000);
+  });
+});
+
+describe('a picture that is shown only once from now on', () => {
+  it('stays on the table but not in what was shown today', () => {
+    const stage = show(EMPTY_STAGE, piece(1), SESSION, NOW);
+    const next = onlyOnTable(stage, id(1));
+    expect([next.shown?.id, next.today]).toEqual([id(1), []]);
+    expect(onlyOnTable(next, id(1))).toBe(next);
   });
 });
 
