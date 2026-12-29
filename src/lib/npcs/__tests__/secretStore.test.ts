@@ -15,7 +15,7 @@ interface Row {
 }
 
 const { server, RequestError } = vi.hoisted(() => ({
-  server: { rows: [] as unknown[], secrets: '', revision: 1, checked: false, story: 'ok', steps: [] as string[], breakAt: '', gone: false, notes: {} as Record<string, string>, kept: 'ok' },
+  server: { rows: [] as unknown[], secrets: '', revision: 1, checked: false, story: 'ok', steps: [] as string[], breakAt: '', gone: false, notes: {} as Record<string, string>, more: {} as Record<string, object>, kept: 'ok' },
   RequestError: class extends Error {
     constructor(readonly status: number) {
       super('');
@@ -54,21 +54,22 @@ vi.mock('../client', () => {
     openNpcSection: async (seen: { revision: number }, section: string) =>
       section !== 'story'
         ? server.kept === 'ok' && section in server.notes
-          ? { ok: true, value: { version: 1, kept: section, notes: server.notes[section] }, handle: { revision: 1 } }
+          ? { ok: true, value: { version: 1, kept: section, notes: server.notes[section], ...server.more[section] }, handle: { revision: 1 } }
           : { ok: false, reason: server.kept === 'ok' ? 'missing' : server.kept }
         :
       server.story === 'ok' ? { ok: true, value: { version: 1, fields: { backstory: 'Born at sea.', secrets: server.secrets } }, handle: { revision: seen.revision } } : { ok: false, reason: server.story },
-    saveNpcSection: async (_campaign: string, _npc: string, section: string, value: { fields: { backstory: string; secrets: string }; kept?: string; notes?: string }, handle: { revision: number }) => {
+    saveNpcSection: async (_campaign: string, _npc: string, section: string, { fields, kept, notes, version, ...more }: { version: number; fields: { backstory: string; secrets: string }; kept?: string; notes?: string }, handle: { revision: number }) => {
       if (section !== 'story') {
-        expect(value.kept).toBe(section);
+        expect([kept, version]).toEqual([section, 1]);
         step(section);
-        server.notes[section] = value.notes ?? '';
+        server.notes[section] = notes ?? '';
+        server.more[section] = more;
         return { revision: 2 };
       }
       if (handle.revision !== server.revision) throw new RequestError(409);
-      expect(value.fields.backstory).toBe('Born at sea.');
+      expect(fields.backstory).toBe('Born at sea.');
       step('story');
-      server.secrets = value.fields.secrets;
+      server.secrets = fields.secrets;
       return { revision: (server.revision += 1) };
     },
     confirmNpcStory: async (_campaign: string, _npc: string, revision: number) => {
@@ -86,7 +87,7 @@ const OTHER = '0193a1b2-0000-7000-8000-00000000c0df';
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import { NPC_SECRET_MAX, parseNpcSecret, withSheetText, type NpcBase } from '../secret';
-import { changeNpcSecret, deleteNpcWithSecret, loadNpcBase, saveNpcBase, saveNpcSecret, fetchSettledNpcs, loadNpcSecret, npcSecretRowId, settleNpcStories } from '../secretStore';
+import { changeNpcSecret, deleteNpcWithSecret, loadNpcBase, saveNpcBase, saveNpcSecret, fetchSettledNpcs, loadNpcSecret, npcSecretRowId, settleNpc, settleNpcStories } from '../secretStore';
 import type { NpcRecord } from '../wire';
 
 const key = new Uint8Array(32).fill(3);
@@ -97,7 +98,7 @@ const note = () => loadNpcSecret('c', NPC, keys, dm);
 const row = (over: Partial<Row> & { text?: string } = {}): Row => ({ id: 'row', revision: 1, createdAt: '0', payload: { v: 1, npcId: NPC, text: over.text ?? 'Is a spy.' }, ...over });
 
 beforeEach(() => {
-  Object.assign(server, { rows: [], secrets: 'Is a spy.', revision: 1, checked: false, story: 'ok', steps: [], breakAt: '', gone: false, notes: {}, kept: 'ok' });
+  Object.assign(server, { rows: [], secrets: 'Is a spy.', revision: 1, checked: false, story: 'ok', steps: [], breakAt: '', gone: false, notes: {}, more: {}, kept: 'ok' });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -167,6 +168,35 @@ describe('a character that became an NPC', () => {
     await settle();
     expect(await note()).toBe('Is a spy.\n\nOwes money.\n\nFears the baron.');
     expect(server.notes).toEqual({ sheet: '', state: '' });
+  });
+
+  it('takes along what was noted about companions and for the next turn, each with its name', async () => {
+    server.secrets = '';
+    server.notes = { sheet: '', state: '' };
+    server.more = {
+      sheet: { companions: [{ id: 'a', creature: 'srd:monster:wolf', name: 'Fang' }] },
+      state: { turnNote: 'Flee.', summons: [{ id: 'b', creature: 'srd:monster:owl', name: 'Hoot', spell: 'find-familiar' }], companions: { a: { damage: 3, tempHp: 0, tempMax: 0, notes: 'Stolen.' }, b: { damage: 0, tempHp: 0, tempMax: 0, notes: 'Listens.' }, c: { damage: 1, tempHp: 0, tempMax: 0, notes: 'Gone.' } } },
+    };
+    server.breakAt = 'state';
+    await settle();
+    server.breakAt = '';
+    await settle();
+    expect(await note()).toBe('Flee.\n\nFang: Stolen.\n\nHoot: Listens.\n\nGone.');
+    expect(server.steps).toEqual(['note', 'state', 'checked']);
+    expect(JSON.stringify(server.more.state)).not.toMatch(/notes|turnNote/);
+    expect(server.more.state).toMatchObject({ companions: { a: { damage: 3 }, c: { damage: 1 } }, summons: [{ name: 'Hoot' }] });
+  });
+
+  it('is settled before its sheet is given away, and says when that fails', async () => {
+    await settleNpc('c', OTHER, keys, dm);
+    expect(server.steps).toEqual([]);
+    server.breakAt = 'note';
+    await expect(settleNpc('c', NPC, keys, dm)).rejects.toThrow();
+    server.breakAt = '';
+    await settleNpc('c', NPC, keys, dm);
+    expect(server.checked).toBe(true);
+    server.breakAt = 'note';
+    await settleNpc('c', NPC, keys, dm);
   });
 
   it('waits while its sheet is locked, and goes on without a damaged one', async () => {
