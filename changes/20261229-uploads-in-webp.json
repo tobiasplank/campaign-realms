@@ -1,4 +1,4 @@
 {
-  "parts": { "codex": "patch", "quests": "patch", "documents": "patch", "shops": "patch", "character-sheet": "patch", "inventory": "patch", "maps": "patch", "design-system": "patch" },
+  "parts": { "codex": "patch", "quests": "patch", "documents": "patch", "shops": "patch", "character-sheet": "patch", "inventory": "patch", "maps": "patch", "design-system": "patch", "players": "patch", "encounters": "patch", "presentation": "patch" },
   "summary": "Store uploaded pictures as WebP in browsers that can't write it themselves"
 }
