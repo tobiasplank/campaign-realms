@@ -18,11 +18,14 @@ const AGAIN_MAX_MS = 60_000;
 export interface ReviewRecord {
   record: CampaignCharacterRecord;
   outcomes: Record<string, PlayOutcome>;
+  /** The server answered it in full; the page itself renders without a part that could not be read */
+  confirmed: boolean;
 }
 
 /** `open`: set by the sheet, names the changes to ask for */
-export function useReviewRecord(initial: CampaignCharacterRecord, isDm: boolean): ReviewRecord & { open: { current: () => string[] }; reload: () => void } {
-  const [loaded, setLoaded] = useState<ReviewRecord>({ record: initial, outcomes: {} });
+export function useReviewRecord(initial: CampaignCharacterRecord, isDm: boolean): ReviewRecord & { failed: boolean; open: { current: () => string[] }; reload: () => void } {
+  const [loaded, setLoaded] = useState<ReviewRecord>({ record: initial, outcomes: {}, confirmed: false });
+  const [failed, setFailed] = useState(false);
   const open = useRef<() => string[]>(() => []);
   const { campaignId, publicId, id } = initial;
   const running = useRef(false);
@@ -41,9 +44,11 @@ export function useReviewRecord(initial: CampaignCharacterRecord, isDm: boolean)
       timer.current = null;
       try {
         const outcomes = await fetchPlayOutcomes(id, open.current());
-        setLoaded({ record: await fetchCampaignCharacter(campaignId, publicId), outcomes });
+        setLoaded({ record: await fetchCampaignCharacter(campaignId, publicId), outcomes, confirmed: true });
+        setFailed(false);
       } catch (err) {
         console.error('[characters] Reloading the character failed:', err);
+        setFailed(true);
         // A change that stays open would hide what the player does after it
         if (open.current().length > 0) timer.current = window.setTimeout(() => void load(Math.min(wait * 2, AGAIN_MAX_MS)), wait);
       } finally {
@@ -65,5 +70,5 @@ export function useReviewRecord(initial: CampaignCharacterRecord, isDm: boolean)
     },
     [],
   );
-  return { ...loaded, open, reload };
+  return { ...loaded, failed, open, reload };
 }
