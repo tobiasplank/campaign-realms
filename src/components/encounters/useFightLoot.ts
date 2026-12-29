@@ -10,7 +10,6 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { fetchCampaignContent, openCampaignContent } from '../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import type { EncounterResult } from '../../lib/encounters/events';
-import { srdItemSlugs } from '../../lib/encounters/gear';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
 import { rewardXp } from '../../lib/encounters/reward';
 import type { EncounterState } from '../../lib/encounters/state';
@@ -57,53 +56,10 @@ export function useFightLoot({ campaignId, campaignBase, identity, sources: rule
   const prepareLoot = useCallback(
     async (state: EncounterState, fight: LootFight, result?: EncounterResult) => {
       if (!keys) return;
-      const defeated = defeatedOf(state);
-      const sources = sourcesOf(defeated);
+      const sources = sourcesOf(defeatedOf(state));
       // With the items comes the code that works the loot out
-      const lost = result === 'defeat';
-      const npcs = lost ? [] : defeated.filter((item) => item.npcId);
-      const npcIds = [...new Set(npcs.flatMap((item) => item.npcId ?? []))];
-      const [{ computeReward, plannedLoot }, items, creatures] = await Promise.all([codeFile(() => import('./lootItems')), loadItems(), defeatedCreatures(sources, keys),
-        // An NPC nobody has looked at yet gets its gear now; without it the loot still holds everything else
-        npcIds.length > 0 &&
-          codeFile(() => import('./npcGear'))
-            .then(({ fillFightGear }) => fillFightGear(campaignId, keys, identity, rules, dictionary, npcIds))
-            .catch((err: unknown) => console.error('[encounters] Filling the inventories failed:', err instanceof Error ? err.name : 'unknown')),
-      ]);
-      const facts = await loadOpponentFacts(sources, creatures, srdItemSlugs(items.items));
-      const reward = computeReward({
-        defeated: defeated.map((item) => ({ pid: item.pid, source: item.source })),
-        plan: state.reward,
-        facts: (source) => facts.get(source) ?? null,
-        stages: items.stages,
-        isArmor: (ref) => items.byRef.get(ref)?.armor ?? false,
-        pool: items.items,
-        random: () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32,
-        ...(items.wearAuto
-          ? {
-              wear: {
-                attacks: state.attacks,
-                durability: (ref: string) => items.byRef.get(ref)?.durability ?? null,
-                weaponName: (ref: string) => (items.byRef.get(ref)?.weapon ? (items.byRef.get(ref)?.label ?? null) : null),
-              },
-            }
-          : {}),
-      });
-      const characters = [...new Set(state.combatants.flatMap((item) => (item.kind === 'pc' && item.characterId ? [item.characterId] : [])))];
-      // A defeat hands over the XP of the defeated opponents only; penalties are a separate distribution
-      storeLootPrefill(campaignId, {
-        v: 1,
-        title: state.title,
-        characters,
-        xp: reward.xp,
-        gear: [],
-        ...(!lost && reward.items.length > 0 ? { items: reward.items } : {}),
-        ...(!lost && Object.keys(reward.coins).length > 0 ? { coins: reward.coins } : {}),
-        ...(!lost && reward.trinket ? { trinkets: [reward.trinket] } : {}),
-        ...(npcIds.length > 0 ? { npcs: { ids: npcIds, planned: plannedLoot(state.reward, new Set(npcs.map((item) => item.pid))) } } : {}),
-        ...(result ? { result } : {}),
-        fight,
-      });
+      const [{ fightLoot }, items, creatures] = await Promise.all([codeFile(() => import('./lootItems')), loadItems(), defeatedCreatures(sources, keys)]);
+      storeLootPrefill(campaignId, await fightLoot({ campaignId, keys, identity, sources: rules, dictionary, state, defeated: defeatedOf(state), items, creatures, fight, result }));
       window.location.assign(`${campaignBase}/players/distribute?loot=1`);
     },
     [keys, campaignId, campaignBase, identity, rules, dictionary, loadItems, defeatedCreatures],

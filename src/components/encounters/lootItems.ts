@@ -21,7 +21,7 @@ import { createEntryNames } from '../character/entryNames';
 import type { LootItemOption, LootItems } from './useLootContext';
 
 /** What a won fight yields: comes with the items, only the end of a fight needs it */
-export { computeReward, plannedLoot } from '../../lib/encounters/fightReward';
+export { fightLoot } from './fightLoot';
 
 export async function loadLootItems(
   campaignId: string,
