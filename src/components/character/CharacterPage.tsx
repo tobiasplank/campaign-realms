@@ -34,7 +34,7 @@ import '../../i18n/parts/players';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
-import { PLAY_STATE_SHARE, type ApprovalRecord, type CharacterRecord } from '../../lib/characters/wire';
+import { isStateShared, PLAY_STATE_SHARE, type ApprovalRecord, type CharacterRecord } from '../../lib/characters/wire';
 import { shareSection } from '../../lib/characters/sharing';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath, textBoardPath } from '../../lib/campaign/invites';
@@ -225,7 +225,7 @@ function View({
   );
   const requestLink = useMemo(() => (inCampaign && record.campaignId && !record.rekeyRequired ? { campaignId: record.campaignId, characterId: record.id } : null), [inCampaign, record.campaignId, record.id, record.rekeyRequired]);
   // In a campaign the play state goes to the DM key as well, so DM roles see and manage the sheet at the table
-  const stateShared = liveRecord.shares.some((share) => share.section === PLAY_STATE_SHARE.section && share.recipientKind === PLAY_STATE_SHARE.recipientKind);
+  const stateShared = isStateShared(liveRecord);
   const sharing = useRef(false);
   useEffect(() => {
     if (!requestLink || stateShared || !liveRecord.sections.state || sharing.current) return;

@@ -1,8 +1,8 @@
 /**
  * The sheets of a fight page as the characters stand there now (feedback of
  * 2026-12-29): own ones follow their play state and inventory at once, the
- * others follow, for DM roles, when their play state was stored anew. Works
- * in the background, shows nothing.
+ * others follow, for DM roles, when their play state was stored anew or
+ * someone was given or lost something. Works in the background, shows nothing.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CampaignKeys } from '../../lib/campaign/keys';
@@ -34,11 +34,27 @@ export default function WornSheets({ campaignId, sources, ownRecords, records, i
   const own = useMemo(() => new Set(ownRecords.map((record) => record.id)), [ownRecords]);
   const keep = useCallback((record: { id: string }, derived: DerivedSheet) => setRenewed((now) => new Map(now).set(record.id, { record, derived })), []);
 
+  // Given or taken away: what everyone carries is read again, and worn as it is known now
+  const others = useMemo(() => (isDm && complete ? records.filter((record) => !own.has(record.id)) : []), [isDm, complete, records, own]);
+  const latest = useRef(base);
+  latest.current = base;
   useRealtime(campaignId, TABLES, () => {
-    loadCharacterSheets({ campaignId, keys, identity, sources, own: ownRecords, shared: [], ledgers: 'own' })
-      .then((loaded) => ownRecords.forEach((record) => loaded.has(record.id) && keep(record, loaded.get(record.id)!)))
+    loadCharacterSheets({ campaignId, keys, identity, sources, own: ownRecords, shared: others, ledgers: others.length > 0 ? 'all' : 'own' })
+      .then((loaded) =>
+        setRenewed((now) => {
+          const next = new Map(now);
+          for (const record of ownRecords) if (loaded.has(record.id)) next.set(record.id, { record, derived: loaded.get(record.id)! });
+          for (const record of others) {
+            const derived = loaded.get(record.id);
+            const known = now.get(record.id);
+            const play = (known?.record === record ? known.derived : latest.current.get(record.id))?.play;
+            if (derived) next.set(record.id, { record, derived: play ? rewear(derived, play) : derived });
+          }
+          return next;
+        }),
+      )
       .catch((err: unknown) => console.error('[encounters] Reading the inventory again failed:', err));
-  }, { throttleMs: 3000, enabled: ownRecords.length > 0 });
+  }, { throttleMs: 3000, enabled: ownRecords.length + others.length > 0 });
 
   const current = useCallback(
     (id: string, derived: DerivedSheet): DerivedSheet => {

@@ -11,8 +11,8 @@ import type { PageCharacters } from '../../lib/encounters/newerCharacters';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { ENCOUNTER_PARAM } from './encounterPages';
 
-/** Changes with every stored section, so also with every hit point */
-const TABLES = ['characters'] as const;
+/** The first changes with every stored section, so also with every hit point; the second when DM roles may read another one */
+const TABLES = ['characters', 'character_key_grants'] as const;
 
 const NONE: ReadonlyMap<string, number> = new Map();
 
