@@ -249,7 +249,7 @@ export const texts = {
     percentInvalid: "The percentages must be whole numbers and add up to 100.",
     percentEven: "Share evenly",
     preview: "Preview",
-    previewRemainder: "Can't be split, stays with you: {remainder}",
+    previewRemainder: "Can't be split, is left over: {remainder}",
     previewRemainderLeader: "Can't be split, stays in the chest: {remainder}",
     nothingShared: "nothing",
     coinsIntro: "Enter coins of one currency. Shares use the largest coins; electrum and other coins without change are skipped.",

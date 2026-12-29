@@ -20,7 +20,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/npcPage';
 import '../../../i18n/parts/vocabulary';
-import { gearRef } from '../../../lib/npcs/creatureGear';
+import { entryKey } from '../../../lib/npcs/gearFill';
 import { entryAttack, legendaryLimits, limitedEntries, limitIn, setInLair, setUsed, spendLegendary, startTurn, usesOf, type LimitedEntry, type NpcStatBlockPlay } from '../../../lib/npcs/statBlock';
 import { localDice } from '../../../lib/play/dice';
 import { localize, type LocalizedText } from '../../../lib/srd/content';
@@ -35,14 +35,13 @@ const SECTIONS = ['actions', 'bonusActions', 'reactions', 'legendaryActions', 't
 /** An entry name without its usage note: "Fire Breath (Recharge 5–6)" becomes "Fire Breath" */
 const plainName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, '');
 const signed = (value: number) => (value >= 0 ? `+${value}` : `-${Math.abs(value)}`);
-const entryKey = (section: MonsterSection, index: number) => `${section}:${index}`;
 
 /** What the sheet's search finds in this tab */
 export const blockEntries = (data: MonsterData): CreatureEntryTerms[] => SECTIONS.flatMap((section) => (data.sections[section]?.entries ?? []).map((entry, index) => ({ key: entryKey(section, index), section, name: entry.name })));
 
 export default function NpcBlockActions({
   data,
-  gone,
+  weaponless,
   state,
   update,
   enabled,
@@ -52,7 +51,7 @@ export default function NpcBlockActions({
 }: {
   data: MonsterData;
   /** Items the NPC had and has no more: attacks with them stay usable, only marked */
-  gone: ReadonlySet<string>;
+  weaponless: ReadonlySet<string>;
   state: NpcStatBlockPlay;
   update: (next: Change<NpcStatBlockPlay>) => void;
   enabled: boolean;
@@ -157,7 +156,7 @@ export default function NpcBlockActions({
                       <h4 className="min-w-0 font-semibold text-heading">
                         {name}
                         <SearchAlias id={searchId.entry(key)} />
-                        {entry.item && gone.has(gearRef(entry.item)) && (
+                        {weaponless.has(key) && (
                           <Tag variant="warning" className="ml-2">
                             {dictionary.npcPage.weaponMissing}
                           </Tag>

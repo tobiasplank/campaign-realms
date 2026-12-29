@@ -13,13 +13,15 @@ import { itemWords } from '../encounters/germanGear';
 import type { Equipped } from '../play/equipment';
 import type { CharacterPlayState } from '../play/state';
 import type { RulesContent } from '../rules/srd521/content';
-import type { MonsterData } from '../srd/schema';
-import { creatureGear, gearRef } from './creatureGear';
+import type { MonsterData, MonsterSection } from '../srd/schema';
+import { creatureGear, gearRef, type AttackLink } from './creatureGear';
 
 export interface BlockGear {
   items: ItemChange[];
   /** Where they are worn and held while nobody has changed that */
   equipped: Equipped;
+  /** Which item each attack needs, also in values from before the links were stored */
+  attacks: readonly AttackLink[];
 }
 
 const SRD_ITEM = 'srd:item:';
@@ -36,6 +38,7 @@ export function blockGear(data: MonsterData, content: RulesContent): BlockGear {
   return {
     items: [...lines].map(([ref, quantity]) => ({ ref, quantity })),
     equipped: Object.fromEntries(carried.flatMap(({ ref, slot }) => (slot ? [[slot, { ref }]] : []))),
+    attacks,
   };
 }
 
@@ -55,6 +58,13 @@ export function goneItems(changes: readonly CountedChange[], book: CurrencyBook)
   const came = changes.flatMap(({ items }) => items.flatMap((line) => ('ref' in line && items.reduce((sum, other) => sum + ('ref' in other && other.ref === line.ref ? other.quantity : 0), 0) > 0 ? [line.ref] : [])));
   return new Set(came.filter((ref) => !held.has(ref)));
 }
+
+/** Those attacks, by `entryKey` */
+export const attacksWithout = (attacks: readonly AttackLink[], gone: ReadonlySet<string>): ReadonlySet<string> =>
+  new Set(attacks.flatMap(({ section, index, item }) => (item && gone.has(gearRef(item)) ? [entryKey(section, index)] : [])));
+
+/** An entry of a stat block: names may repeat */
+export const entryKey = (section: MonsterSection, index: number) => `${section}:${index}`;
 
 /** Gear a DM doesn't want: it comes and goes in one entry under the id of these values, so nobody is asked about them again */
 export const declinedGear = (missing: readonly ItemChange[]): ItemChange[] => [...missing, ...missing.map((line) => ({ ...line, quantity: -line.quantity }))];

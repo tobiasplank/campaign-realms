@@ -251,7 +251,7 @@ export const texts: typeof english = {
     percentInvalid: "Die Prozente müssen ganze Zahlen sein und zusammen 100 ergeben.",
     percentEven: "Gleichmäßig verteilen",
     preview: "Vorschau",
-    previewRemainder: "Lässt sich nicht teilen, bleibt bei dir: {remainder}",
+    previewRemainder: "Lässt sich nicht teilen, bleibt übrig: {remainder}",
     previewRemainderLeader: "Lässt sich nicht teilen, bleibt in der Truhe: {remainder}",
     nothingShared: "nichts",
     coinsIntro: "Gib Münzen einer Währung ein. Anteile werden in den größten Münzen ausgezahlt; Elektrum und andere Münzen ohne Wechselgeld werden übersprungen.",

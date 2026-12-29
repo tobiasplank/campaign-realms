@@ -27,7 +27,7 @@ import { emptyStatBlockPlay, normalizeStatBlockPlay, restStatBlock, type NpcStat
 import { activeConditions, speedWithConditions } from '../../../lib/play/conditions';
 import { setCondition } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
-import { goneItems, blockGear, withoutAssumed } from '../../../lib/npcs/gearFill';
+import { attacksWithout, goneItems, blockGear, withoutAssumed } from '../../../lib/npcs/gearFill';
 import { showToast } from '../../../lib/ui/toast';
 import Button from '../../base/Button';
 import { itemsText } from '../distribution/shared';
@@ -96,7 +96,7 @@ export default function NpcBlockSheet({
     return play.equipped ? play : { ...play, equipped: gear.equipped };
   }, [state, gear]);
   const offer = useNpcGear(npcId, assigned ?? null, gear.items, inventory, dictionary.npcPage.gearReason, dictionary.npcPage.gearDismissed);
-  const gone = useMemo(() => (inventory && inventory.unreadable === 0 ? goneItems(inventory.changes, inventory.book) : NOTHING_GONE), [inventory]);
+  const weaponless = useMemo(() => (inventory && inventory.unreadable === 0 ? attacksWithout(gear.attacks, goneItems(inventory.changes, inventory.book)) : NOTHING_GONE), [inventory, gear]);
   const [adding, setAdding] = useState<'add' | 'dismiss' | null>(null);
   const answerOffer = async (answer: 'add' | 'dismiss') => {
     setAdding(answer);
@@ -219,7 +219,7 @@ export default function NpcBlockSheet({
               </div>
             </div>
           ),
-          actions: <NpcBlockActions data={data} gone={gone} state={state} update={update} enabled={enabled} roller={roller} dictionary={dictionary} lang={lang} />,
+          actions: <NpcBlockActions data={data} weaponless={weaponless} state={state} update={update} enabled={enabled} roller={roller} dictionary={dictionary} lang={lang} />,
         }}
       />
       <DetailDrawer open={open} title={name} subtitle={blockTitle} onClose={close} closeLabel={dictionary.ui.close}>

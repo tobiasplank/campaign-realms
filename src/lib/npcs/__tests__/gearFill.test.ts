@@ -8,7 +8,7 @@ import { createRulesContent } from '../../rules/srd521/content';
 import { parseContentData } from '../../srd/schema';
 import { isUuid } from '../../validate';
 import { withAttackLinks } from '../creatureGear';
-import { blockGear, declinedGear, gearChangeId, gearStep, goneItems, idOfGear, missingGear, withoutAssumed } from '../gearFill';
+import { attacksWithout, blockGear, declinedGear, gearChangeId, gearStep, goneItems, idOfGear, missingGear, withoutAssumed } from '../gearFill';
 
 const NPC = '0193a1b2-0000-7000-8000-000000000001';
 const ASSIGNED = '0193a1b2-0000-7000-8000-00000000c0de';
@@ -27,8 +27,8 @@ describe('the gear of a stat block', () => {
   });
 
   it('is nothing for a dragon, and leaves out what the campaign does not have', () => {
-    expect(blockGear(monster('adult-red-dragon'), content)).toEqual({ items: [], equipped: {} });
-    expect(blockGear(monster('bandit-captain'), createRulesContent([]))).toEqual({ items: [], equipped: {} });
+    expect(blockGear(monster('adult-red-dragon'), content)).toMatchObject({ items: [], equipped: {} });
+    expect(blockGear(monster('bandit-captain'), createRulesContent([]))).toMatchObject({ items: [], equipped: {} });
   });
 
   it('brings the item of a linked attack the Gear line leaves out', () => {
@@ -102,6 +102,13 @@ describe('gear that is not wanted, and gear that is gone', () => {
     expect(goneItems([declined], book).size).toBe(0);
     const stored = { v: 2, id: ASSIGNED, characterId: NPC, coins: {}, items: declinedGear(missing), reason: '' };
     expect(parseInventoryChange(stored)).toEqual(stored);
+  });
+
+  it('marks the attacks made with it, also in values without stored links', () => {
+    const data = monster('bandit-captain');
+    expect(data.sections.actions!.entries.some((entry) => entry.item)).toBe(false);
+    const at = data.sections.actions!.entries.findIndex((entry) => entry.name.en === 'Scimitar');
+    expect([...attacksWithout(blockGear(data, content).attacks, new Set(['srd:item:scimitar']))]).toEqual([`actions:${at}`]);
   });
 
   it('is gone only once the last piece left', () => {
