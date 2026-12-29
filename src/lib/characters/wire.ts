@@ -97,6 +97,8 @@ export interface CharacterRecord {
    * that person until then.
    */
   handoverFrom?: CharacterPerson;
+  /** On the character's own pages: a DM role edited it, and this browser takes the edit over first (editStore.ts) */
+  editWaits?: true;
 }
 
 export const CAMPAIGN_RECIPIENT_KINDS = ['campaign', 'campaign_gm'] as const;
@@ -313,7 +315,7 @@ export const characterRecordWire: Parser<CharacterRecord> = obj(
     sections: sectionMap(storedSectionWire),
     shares: arr(obj({ section: oneOf(CHARACTER_SECTIONS), recipientKind: oneOf(CAMPAIGN_RECIPIENT_KINDS) })),
   },
-  { reserveCampaignId: str, handoverFrom: characterPersonWire },
+  { reserveCampaignId: str, handoverFrom: characterPersonWire, editWaits: trueWire },
 );
 
 export const approvalRecordWire: Parser<ApprovalRecord> = obj({

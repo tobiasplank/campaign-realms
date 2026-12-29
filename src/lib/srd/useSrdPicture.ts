@@ -9,7 +9,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { onPicturesChange, picturesWanted } from '../ui/pictures';
 import { whenIdle } from '../ui/whenIdle';
-import type { PackKind } from './pictureKinds';
+import { sizedKind, type ViewPackKind } from './pictureKinds';
 
 /** Parts of the loaded packs by kind and path; only shown ones become images */
 const pictures = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -17,7 +17,7 @@ const pictures = new Map<string, Uint8Array<ArrayBuffer>>();
 const current = new Map<string, string>();
 /** Object URLs of pictures shown on this page; they live as long as the page */
 const urls = new Map<string, string>();
-const asked = new Set<PackKind>();
+const asked = new Set<ViewPackKind>();
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void): () => void {
@@ -25,19 +25,22 @@ function subscribe(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
-const keyOf = (kind: PackKind, path: string) => `${kind}:${path}`;
+const keyOf = (kind: ViewPackKind, path: string) => `${kind}:${path}`;
 const entryOf = (path: string) => path.slice(0, path.lastIndexOf('/'));
 /** Kinds whose load has ended, with all packs or without some */
-const ended = new Set<PackKind>();
+const ended = new Set<ViewPackKind>();
 /** Kinds asked for so far, from the moment a view asks until all their packs are there */
-const loading = new Map<PackKind, Promise<void>>();
+const loading = new Map<ViewPackKind, Promise<void>>();
 
-async function load(kind: PackKind, others: readonly Promise<void>[]): Promise<void> {
+/** As from `64rem` on in the styles; asked when the load starts, a page keeps its size */
+const isDesktop = () => window.matchMedia('(min-width: 64rem)').matches;
+
+async function load(kind: ViewPackKind, others: readonly Promise<void>[]): Promise<void> {
   try {
     const { loadPacks } = await import('./picturePacks');
     await Promise.all(others);
     if (!picturesWanted()) return void asked.delete(kind);
-    await loadPacks(kind, (pack) => {
+    await loadPacks(sizedKind(kind, isDesktop()), (pack) => {
       // A pack names the picture in force first, for some entries also the default one
       const entries = new Map([...pack].reverse().map(({ path }) => [keyOf(kind, entryOf(path)), path]));
       for (const [entry, path] of entries) current.set(entry, path);
@@ -59,7 +62,7 @@ async function load(kind: PackKind, others: readonly Promise<void>[]): Promise<v
  * a death and of surroundings wait for every kind asked for before them: the order of the
  * requests must not tell which entry asked ([SEC-1])
  */
-export function askForPictures(kind: PackKind): void {
+export function askForPictures(kind: ViewPackKind): void {
   const last = kind === 'end' || kind === 'death' || kind === 'place';
   if (kind === 'wide') askForPictures('monster');
   if (asked.has(kind)) return;
@@ -72,7 +75,7 @@ export function askForPictures(kind: PackKind): void {
 }
 
 /** Asks for the pictures of a kind; null for what never shows one (player characters). Returns whether pictures are on */
-export function useSrdPictures(kind: PackKind | null): boolean {
+export function useSrdPictures(kind: ViewPackKind | null): boolean {
   const wanted = useSyncExternalStore(onPicturesChange, picturesWanted, () => false);
   useEffect(() => {
     if (kind && wanted) askForPictures(kind);
@@ -81,12 +84,12 @@ export function useSrdPictures(kind: PackKind | null): boolean {
 }
 
 /** Whether the pictures of a kind have loaded or failed: one that isn't there then won't come, and its place shows something else */
-export const usePicturesEnded = (kind: PackKind): boolean => useSyncExternalStore(subscribe, () => ended.has(kind), () => false);
+export const usePicturesEnded = (kind: ViewPackKind): boolean => useSyncExternalStore(subscribe, () => ended.has(kind), () => false);
 
 /** AVIF files (default pictures) name their type from the fifth byte on; admins' pictures are WebP */
 const typeOf = (bytes: Uint8Array): string => (String.fromCharCode(...bytes.subarray(4, 8)) === 'ftyp' ? 'image/avif' : 'image/webp');
 
-function urlOf(kind: PackKind | null, path: string | null | undefined): string | null {
+function urlOf(kind: ViewPackKind | null, path: string | null | undefined): string | null {
   if (!kind || !path) return null;
   const key = keyOf(kind, path);
   const known = urls.get(key);
@@ -99,7 +102,7 @@ function urlOf(kind: PackKind | null, path: string | null | undefined): string |
 }
 
 /** Address of the picture at `path` (`SrdImage.path`) */
-export function useSrdPicture(kind: PackKind | null, path: string | null | undefined): string | null {
+export function useSrdPicture(kind: ViewPackKind | null, path: string | null | undefined): string | null {
   const wanted = useSrdPictures(kind);
   const url = useSyncExternalStore(subscribe, () => urlOf(kind, path), () => null);
   return wanted ? url : null;
@@ -110,7 +113,7 @@ export function useSrdPicture(kind: PackKind | null, path: string | null | undef
  * file is gone; the entry's picture of today shows instead, without the crop,
  * which belongs to the old one.
  */
-export function useStoredPicture<Crop>(kind: PackKind | null, stored: { srd: string; crop?: Crop } | null): { path: string | null; src: string | null; crop: Crop | undefined } {
+export function useStoredPicture<Crop>(kind: ViewPackKind | null, stored: { srd: string; crop?: Crop } | null): { path: string | null; src: string | null; crop: Crop | undefined } {
   const named = stored?.srd ?? null;
   const path = useSyncExternalStore(subscribe, () => (kind && named && !pictures.has(keyOf(kind, named)) ? (current.get(keyOf(kind, entryOf(named))) ?? named) : named), () => named);
   return { path, src: useSrdPicture(kind, path), crop: path === named ? stored?.crop : undefined };

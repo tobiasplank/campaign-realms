@@ -66,7 +66,7 @@ export function trainingRows(sheet: CharacterSheet, labels: RulesLabels, diction
     ['masteries', dictionary.characters.sheet.weaponMasteries, sheet.weaponMasteries.map((ref) => labels.entry('item', ref))],
     ['tools', view.tools, names('item', sheet.proficiencies.tools, added?.tools)],
     ['languages', view.languages, names('language', sheet.proficiencies.languages, added?.languages)],
-    ...(others.length > 0 ? [['added', dictionary.proposals.trainingTitle, others] as [TrainingKind, string, string[]]] : []),
+    ...(others.length > 0 ? [['added', dictionary.characters.trainingFromDm, others] as [TrainingKind, string, string[]]] : []),
   ];
 }
 

@@ -47,7 +47,6 @@ const ONE_STEP = [
   'campaign/distribution/DistributionWizard.tsx',
   // Reads the papers once when the wizard opens; what moves later is read afresh
   'campaign/distribution/PlunderPapers.tsx',
-  'campaign/players/CharacterTakeover.tsx',
   'campaign/players/NpcSheetWizard.tsx',
   'campaign/players/NpcStatBlockEditor.tsx',
   'campaign/welcome/BringCharacter.tsx',
@@ -58,6 +57,8 @@ const ONE_STEP = [
   'character/AssignCompanion.tsx',
   'character/CampaignSharing.tsx',
   'character/CharacterCards.tsx',
+  'character/PlayerCharacterEditor.tsx',
+  'character/ProposalView.tsx',
   'character/CharacterPage.tsx',
   // The record comes with the page and opens with the keys of that moment
   'character/CharacterReview.tsx',
