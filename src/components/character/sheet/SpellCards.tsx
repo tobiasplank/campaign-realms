@@ -18,7 +18,7 @@ import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { entryTextFacts } from '../../../lib/srd/spellFactsWire';
 import { spellAt, spellFacts, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
-import type { CastChoice, CastOption, CastingStats, SpellbookEntry } from '../../../lib/play/spellbook';
+import type { CastChoice, CastingStats, SheetCast, SpellbookEntry } from '../../../lib/play/spellbook';
 import type { FreeCast } from '../../../lib/rules/srd521/types';
 import type { PlayResource } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
@@ -97,9 +97,9 @@ export interface SpellCardProps {
   choices: CastChoice[] | null;
   free: { cast: FreeCast; left: number; max: number; recharge: PlayResource['recharge'] } | null;
   itemName: (ref: string) => string;
-  optionLabel: (option: CastOption) => string;
+  optionLabel: (option: SheetCast) => string;
   roller?: Roller;
-  onCast?: (option: CastOption) => boolean;
+  onCast?: (option: SheetCast) => boolean;
   onDetails: () => void;
   /** Counts toward the prepared spells of this class (name): the card says so */
   preparedFor?: string;
@@ -152,9 +152,9 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
     const result = roller.d20('spell-attack', formatMessage(t.card.attackLabel, { spell: name }), stats.attackBonus);
     setCast({ level, ...(result ? { attack: { total: result.total, critical: result.natural === 'critical' } } : {}) });
   };
-  const doCast = (option: CastOption) => {
+  const doCast = (option: SheetCast) => {
     if (!onCast?.(option)) return;
-    stream?.(castAnnouncement(name, option.level));
+    stream?.(castAnnouncement(option.kind === 'ritual' ? formatMessage(t.card.ritualCast, { spell: name }) : name, option.level));
     if (facts.attack) rollAttack(option.level);
     else setCast({ level: option.level });
   };
@@ -178,7 +178,9 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
 
   const dice = shown.damage.length > 0 ? shown.damage.map((damage) => localDice(damage.dice, rolls)).join(' + ') : shown.heal ? localDice(shown.heal.dice, rolls) : null;
   const critical = cast?.attack?.critical ?? false;
-  const castable = entry.level > 0 && choices !== null && !entry.bookOnly;
+  const castable = entry.level > 0 && choices !== null && (!entry.bookOnly || choices.length > 0);
+  // A Ritual takes too long for a fight: there only the other ways count
+  const fightCast = choices?.find(({ option }) => option.kind !== 'ritual') ?? null;
   // DM roles asking a player to roll don't cast for them
   const cantripCast = entry.level === 0 && !!roller && !roller.asks;
   const cantripRoll = entry.level === 0 && !!roller;
@@ -190,7 +192,7 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
     const changes = [effectText(at, facts, dictionary, abilityModifier), areaText(at.area, t, locale), ...extrasOf(at, t, locale)].filter((value): value is string => !!value);
     return { id: `${option.kind}-${option.level}-${index}`, label: optionLabel(option), hint: changes.join(' · ') || undefined, icon: 'wand', disabled: !usable, onSelect: () => doCast(option) };
   });
-  // The main half is the spell's own way (its lowest level); used up, it stays greyed out and the arrow offers the others
+  // The main half is the first way: at will, as a Ritual, for free or with the lowest slot; used up, it stays greyed out and the arrow offers the others
   const main = choices?.[0] ?? null;
 
   return (
@@ -269,9 +271,9 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
         </div>
       </dl>
       {notes.length > 0 && <p className="text-2xs text-fg-muted">{notes.join(' · ')}</p>}
-      {fight && (castable || entry.level === 0) ? (
+      {fight && ((castable && !entry.bookOnly) || entry.level === 0) ? (
         <div className="realm-cover__keep flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" icon="wand" disabled={castable && !main?.usable} title={play.inFightHint} onClick={() => fight.act({ kind: 'spell', ref: entry.ref })}>
+          <Button size="sm" variant="secondary" icon="wand" disabled={castable && !fightCast?.usable} title={play.inFightHint} onClick={() => fight.act({ kind: 'spell', ref: entry.ref })}>
             {play.inFight}
           </Button>
           {extraActions}

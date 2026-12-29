@@ -17,7 +17,7 @@ import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import type { RulesLabels } from '../labels';
-import { spellLevelLabel } from '../wizard/SpellPicker';
+import { spellSubtitle } from '../SpellPicture';
 import SpellFilterBar from './SpellFilterBar';
 import { compareSpells, emptySpellFilter, matchesSpell, type SpellFilter } from './spellFilters';
 import '../../../styles/sheet.css';
@@ -108,7 +108,7 @@ export default function SpellPreparePanel({ slots, active, onActive, onPrepare, 
                     {name(ref)}
                   </button>
                   <p className="text-2xs text-fg-muted">
-                    {spell ? `${spellLevelLabel(spell.data.level, dictionary)} · ${dictionary.rules.spellSchools[spell.data.school]}` : ''}
+                    {spell ? spellSubtitle(spell, dictionary) : ''}
                   </p>
                 </div>
                 <Button variant="ghost" size="sm" icon="plus" disabled={full} aria-label={formatMessage(t.prepareSpell, { spell: name(ref) })} onClick={() => onPrepare(current.slot.id, ref)} />

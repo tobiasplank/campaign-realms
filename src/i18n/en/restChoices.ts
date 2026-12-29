@@ -1,0 +1,19 @@
+/** English texts of the choices after a rest (the typed source, see ../en.ts). */
+export const texts = {
+  restChoices: {
+    title: "Choices after the long rest",
+    text: "The rules let you change these choices whenever you finish a long rest. They apply at the table at once and need no approval.",
+    titleShort: "Choices after the short rest",
+    textShort: "The rules let you change these choices whenever you finish a short rest. They apply at the table at once and need no approval.",
+    done: "Done",
+    reset: "Back to the approved build",
+    resetDone: "Choices of the approved build restored.",
+    ask: { spells: "Do you want to change your prepared spells?", choices: "Do you want to change some of your choices, such as prepared spells or weapons?", others: { spells: "Do you want to change the prepared spells?", choices: "Do you want to change some of the character's choices, such as prepared spells or weapons?" }, change: "Change", keep: "Keep them" },
+    kept: "Saved. Free places keep earlier choices.",
+    changesAny: "Any number of changes",
+    changesLimited: "{used} of {limit} changes",
+    draft: "{picked} of {count} chosen. A free place keeps one of your earlier choices until you choose a new one.",
+    limitReached: "No further change this rest",
+    hint: "Your DM and the campaign see the choices of the approved build.",
+  },
+};
