@@ -11,11 +11,13 @@ import type { PlayStateStore } from './usePlayState';
 
 /** `opened`: the state as it was stored when the page opened */
 export function useFittedPlay({ state, update, leader }: Pick<PlayStateStore, 'state' | 'update' | 'leader'>, limits: PlayLimits, opened: CharacterPlayState | null | undefined, enabled: boolean): PlayLimits {
-  const fitted = useRef(opened?.trackers?.sheet ?? limits.sheet);
+  /** The page opened with a state fitted only here, not on the server */
+  const unfitted = useRef(!!opened?.trackers && opened.trackers.sheet !== limits.sheet);
   useEffect(() => {
-    if (!leader || !enabled || fitted.current === limits.sheet) return;
-    fitted.current = limits.sheet;
-    update((now) => normalizePlayState(now, limits));
+    if (!leader || !enabled || limits.sheet === undefined) return;
+    const { sheet } = limits;
+    update((now) => (!unfitted.current && now.trackers && now.trackers.sheet >= sheet ? now : normalizePlayState(now, limits)));
+    unfitted.current = false;
   }, [limits, leader, enabled, update]);
   const { maxHp } = limitsOf(state, limits);
   return useMemo(() => (maxHp === limits.maxHp ? limits : { ...limits, maxHp }), [limits, maxHp]);

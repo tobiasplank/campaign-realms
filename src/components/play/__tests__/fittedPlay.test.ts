@@ -123,6 +123,8 @@ describe('a DM role lowers the maximum while the sheet is open on two devices', 
     await wait(10_000);
     expect(reads(PHONE)).toEqual([4, 8]);
     expect(load().value).toMatchObject({ damage: 4, trackers: { maxHp: 8, sheet: 6 } });
+    // Only the first device had anything to store
+    expect(stored.revision).toBe(4);
     open(PC, after);
     await wait(3000);
     expect(reads(PC)).toEqual([4, 8]);
