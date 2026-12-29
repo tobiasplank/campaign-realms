@@ -1,6 +1,6 @@
 /**
  * Asks before a distribution is cancelled: what was entered is lost, and
- * after a fight its reward can still be handed out later.
+ * the reward of a fight can still be handed out later while it is offered.
  */
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/players';
@@ -10,13 +10,13 @@ import Dialog from '../../base/Dialog';
 
 interface CancelDialogProps {
   dictionary: TranslationDictionary;
-  /** The reward of a fight is being handed out */
-  fight: boolean;
+  /** The reward of a fight is being handed out, and the past fights go on offering it */
+  stillOffered: boolean;
   onStay: () => void;
   onLeave: () => void;
 }
 
-export default function CancelDialog({ dictionary, fight, onStay, onLeave }: CancelDialogProps) {
+export default function CancelDialog({ dictionary, stillOffered, onStay, onLeave }: CancelDialogProps) {
   const t = dictionary.distribution.cancel;
   return (
     <Dialog
@@ -38,7 +38,7 @@ export default function CancelDialog({ dictionary, fight, onStay, onLeave }: Can
     >
       <div className="space-y-2 text-sm text-fg">
         <p>{t.lost}</p>
-        {fight && <p>{t.fight}</p>}
+        {stillOffered && <p>{t.fight}</p>}
       </div>
     </Dialog>
   );

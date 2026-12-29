@@ -4,7 +4,7 @@
  * the cards and the history say so to DM roles. Pure.
  */
 import type { PastFight, PastLoot } from './pastFights';
-import type { EncounterReport } from './report';
+import type { EncounterReport, ReportFighter } from './report';
 
 /**
  * Since then every distribution of a fight's loot is noted with the fight.
@@ -18,11 +18,13 @@ export type PastReward =
   | { state: 'untold' }
   | { state: 'given' | 'skipped'; at: string };
 
+/** Whether a fight gave anything. Opponents nobody ever saw aren't in the report, a victory stands for them */
+export const gaveReward = (result: EncounterReport['result'] | undefined, fighters: readonly Pick<ReportFighter, 'kind' | 'side' | 'health'>[]): boolean =>
+  result === 'victory' || fighters.some((item) => item.kind !== 'pc' && item.side === 'enemies' && item.health === 'defeated');
+
 /** Null for a fight that gave nothing, and for one without a report: nobody knows what it gave */
 export function pastReward(fight: Pick<PastFight, 'endedAt'>, report: Pick<EncounterReport, 'result' | 'fighters'> | undefined, loot: PastLoot | undefined): PastReward | null {
   if (loot) return { state: loot.skipped ? 'skipped' : 'given', at: loot.at };
-  // Opponents nobody ever saw aren't in the report, a victory stands for them
-  const beaten = report && (report.result === 'victory' || report.fighters.some((item) => item.kind !== 'pc' && item.side === 'enemies' && item.health === 'defeated'));
-  if (!beaten) return null;
+  if (!report || !gaveReward(report.result, report.fighters)) return null;
   return { state: Date.parse(fight.endedAt) < Date.parse(LOOT_NOTED_SINCE) ? 'untold' : 'open' };
 }

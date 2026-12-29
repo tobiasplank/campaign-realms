@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sendingOf } from '../../campaign/distributionLoot';
-import { sourceToBook, storeLootPrefill } from '../lootPrefill';
+import { lootByHand, sourceToBook, storeLootPrefill } from '../lootPrefill';
 import { takeLootPrefill } from '../lootPrefillRead';
 
 const C = 'campaign-1';
@@ -59,6 +59,16 @@ describe('loot prefill', () => {
     }
     expect(sourceToBook({}, 'give')).toBeNull();
     expect(sourceToBook(null, 'give')).toBeNull();
+  });
+
+  it('settles an old fight handed out by hand, with who took part', () => {
+    stubStorage();
+    const fight = { id: '01a240e4-26d7-79b3-b850-bfdd13a7bc1d', known: null };
+    const report = { title: 'Rats', fighters: [{ kind: 'pc', characterId: 'a' }, { kind: 'pc', characterId: 'a' }, { kind: 'monster' }] };
+    storeLootPrefill(C, lootByHand(fight, report));
+    expect(takeLootPrefill(C)).toEqual({ v: 1, title: 'Rats', characters: ['a'], xp: 0, gear: [], fight, stillOffered: true });
+    // Settled before: a cancelled distribution leaves nothing open
+    expect(lootByHand({ ...fight, known: fight.id }, undefined)).toEqual({ v: 1, title: '', characters: [], xp: 0, gear: [], fight: { ...fight, known: fight.id } });
   });
 
   it('names the fight and the distribution known, and drops anything else', () => {

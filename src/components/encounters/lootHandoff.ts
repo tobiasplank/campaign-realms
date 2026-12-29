@@ -3,10 +3,12 @@
  * (phase L4; split from useFightLoot.ts). Loaded with the items of the
  * campaign (`lootItems.ts`): only the end of a fight needs it.
  */
+import { playerView } from '../../lib/encounters/conceal';
 import type { EncounterResult } from '../../lib/encounters/events';
 import { computeReward } from '../../lib/encounters/fightReward';
 import { srdItemSlugs } from '../../lib/encounters/gear';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
+import { gaveReward } from '../../lib/encounters/pastReward';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { storeLootPrefill, type LootFight } from '../../lib/items/lootPrefill';
 import type { MonsterData } from '../../lib/srd/schema';
@@ -57,5 +59,7 @@ export async function handOverLoot({ campaignId, state, fight, result, defeated,
     ...(!lost && reward.trinket ? { trinkets: [reward.trinket] } : {}),
     ...(result ? { result } : {}),
     fight,
+    // The past fights go by the report, which knows what the players saw
+    ...(fight.known === null && gaveReward(result, playerView(state).combatants) ? { stillOffered: true as const } : {}),
   });
 }

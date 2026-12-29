@@ -71,6 +71,7 @@ export function takeLootPrefill(campaignId: string): LootPrefill | null {
       ...(value.share === 'each' ? { share: 'each' as const } : {}),
       ...(parseBooking(value.booking) ? { booking: parseBooking(value.booking) } : {}),
       ...(parseFight(value.fight) ? { fight: parseFight(value.fight) } : {}),
+      ...(value.stillOffered === true ? { stillOffered: true as const } : {}),
     };
   } catch {
     return null;

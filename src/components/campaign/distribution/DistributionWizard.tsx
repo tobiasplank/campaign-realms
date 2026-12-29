@@ -1350,7 +1350,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       onSubmit={() => void submit()}
       cancelHref={props.backHref}
       isDirty={data !== INITIAL}
-      askDiscard={({ stay, leave }) => <CancelDialog dictionary={dictionary} fight={loot?.fight?.known === null} onStay={stay} onLeave={leave} />}
+      askDiscard={({ stay, leave }) => <CancelDialog dictionary={dictionary} stillOffered={loot?.stillOffered === true} onStay={stay} onLeave={leave} />}
       notice={lackingNotice ?? notice}
       contentTopSays={uncertain.length > 0 ? lockedText : null}
       stopped={!isDm && (locked || context.lacking === true)}

@@ -9,10 +9,11 @@ import { encounterErrorText, encounterErrorTone } from '../../lib/encounters/cli
 import { skipFightLoot } from '../../lib/encounters/pastFights';
 import type { EncounterReport } from '../../lib/encounters/report';
 import { StatBlocksError } from '../../lib/companions/creatures';
+import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import { codeFile, CodeFileError } from '../../lib/ui/codeFile';
 import { showLastingToast, showToast } from '../../lib/ui/toast';
 import { reloadPage } from '../../lib/ui/unsavedText';
-import { handOutHref, lootHref } from './encounterPages';
+import { lootHref } from './encounterPages';
 import type { FightManagerInput } from './useFightManager';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
@@ -23,14 +24,20 @@ export function usePastLoot(input: Omit<FightManagerInput, 'portraits' | 'isDm'>
   /** The fight something is done for; every button waits meanwhile */
   const [working, setWorking] = useState<string | null>(null);
 
-  const distribute = async (fightId: string, report: Pick<EncounterReport, 'title' | 'result'> | undefined) => {
+  const distribute = async (fightId: string, report: Pick<EncounterReport, 'title' | 'result' | 'fighters'> | undefined) => {
     if (!keys || working) return;
     setWorking(fightId);
     try {
       const { preparePastLoot } = await codeFile(() => import('./pastLoot'));
       const outcome = await preparePastLoot({ ...input, keys }, fightId, report);
-      if (outcome === 'ready') window.location.assign(lootHref(campaignBase));
-      else if (outcome === 'gone') showLastingToast(t.gone, { label: t.byHand, run: () => window.location.assign(handOutHref(campaignBase)) }, 'warning');
+      if (outcome.state === 'ready') window.location.assign(lootHref(campaignBase));
+      else if (outcome.state === 'gone') {
+        const byHand = () => {
+          storeLootPrefill(campaignId, outcome.byHand);
+          window.location.assign(lootHref(campaignBase));
+        };
+        showLastingToast(t.gone, { label: t.byHand, run: byHand }, 'warning');
+      }
       else showToast(t.locked, 'warning');
     } catch (err) {
       console.error('[encounters] Opening the distribution of a past fight failed:', err);
