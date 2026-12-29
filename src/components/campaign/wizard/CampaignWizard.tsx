@@ -18,7 +18,7 @@ import StepStorage from './StepStorage';
 import StepSettings from './StepSettings';
 import StepCrowns from './StepCrowns';
 import CampaignPreviewCard from './CampaignPreviewCard';
-import { AssistantSettings } from '../assistant/AssistantConsent';
+import AssistantSettings from '../assistant/AssistantSettings';
 import { getTranslations } from '../../../i18n';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaignWizard';

@@ -127,6 +127,7 @@ export const texts: typeof english = {
         emailInvalid: "Bitte gib eine gültige E-Mail-Adresse ein.",
         passwordRequired: "Gib dein aktuelles Passwort ein, um deine E-Mail-Adresse zu ändern.",
         passwordInvalid: "Das aktuelle Passwort ist falsch. Deine E-Mail-Adresse wurde nicht geändert.",
+        tooManyPasswords: "Zu viele falsche Passwörter. Bitte warte 15 Minuten. Deine E-Mail-Adresse wurde nicht geändert.",
         emailTaken: "Diese E-Mail-Adresse gehört zu einem anderen Konto.",
         emailFailed: "Die E-Mail-Adresse konnte nicht geändert werden.",
         rateLimited: "Zu viele E-Mails in kurzer Zeit. Bitte warte ein paar Minuten.",

@@ -17,7 +17,7 @@ import type { TranslationDictionary } from '../../src/i18n/en';
 import { localeFromAcceptLanguage } from '../../src/i18n/negotiate';
 import { ICONS } from '../../src/lib/icons/registry.generated';
 import { CONNECT_STYLE } from './connectStyle';
-import type { Session, SessionPhase } from './session';
+import { SessionError, type Session, type SessionPhase } from './session';
 
 const BODY_MAX = 4096;
 const FAILURES_MAX = 8;
@@ -148,7 +148,10 @@ export async function openConnectPage(session: Session): Promise<ConnectLink> {
       }
       send(response, 200, page());
       if (session.phase === 'ready') setTimeout(() => server?.close(), 1000);
-    } catch {
+    } catch (err) {
+      if (err instanceof SessionError && err.code === 'wait') {
+        return send(response, 429, page(texts.auth.errors[session.phase === 'second-factor' ? 'tooManyCodes' : 'tooManyPasswords']));
+      }
       failures += 1;
       send(response, 400, page(texts.assistant.connect.failed));
     }

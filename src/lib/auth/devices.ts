@@ -43,6 +43,17 @@ export function describeDevice(userAgent: string | null): string | null {
   return [nameIn(BROWSERS), nameIn(SYSTEMS)].filter(Boolean).join(', ') || null;
 }
 
+/** Digest of this browser's device when the account has signed in with it before; null also when nobody can say */
+export async function knownDevice(context: Pick<APIContext, 'cookies'>, userId: string): Promise<string | null> {
+  const stored = context.cookies.get(DEVICE_COOKIE)?.value;
+  const service = stored && DEVICE_VALUE.test(stored) ? createSupabaseServiceClient() : null;
+  if (!stored || !service) return null;
+  const hash = sha256Hex(stored);
+  const { data, error } = await service.from('account_devices').select('id').eq('user_id', userId).eq('device_hash', hash).maybeSingle();
+  if (error) console.error('[auth] Looking up the device failed:', errorCode(error));
+  return data ? hash : null;
+}
+
 /** Whether a sign-in deserves a mail, from what the database says about the device */
 export const isStrangeDevice = (seen: string | null, createdAt: string, now: number): boolean =>
   seen === 'new' || (seen === 'first' && now - Date.parse(createdAt) > FRESH_ACCOUNT_MS);

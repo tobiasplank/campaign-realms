@@ -8,6 +8,8 @@ import type { APIRoute } from 'astro';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
+import { IN_SETTINGS, takeGuess } from '../../../../lib/auth/guessLimit';
+import { isUnclear } from '../../../../lib/auth/sessionEnd';
 import { getSystemSettings } from '../../../../lib/settings';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { json, readJsonBody } from '../../../../lib/http';
@@ -51,7 +53,11 @@ export const POST: APIRoute = async (context) => {
   if (typeof password !== 'string' || !password || !currentUser.email) return fail('passwordRequired', 400);
 
   // Checked with a separate client so the request's own session stays as it is
+  const guess = takeGuess('password', currentUser.id, IN_SETTINGS);
+  if (guess.refused) return fail('tooManyPasswords', 429);
   const { error: passwordError } = await anon.auth.signInWithPassword({ email: currentUser.email, password });
+  if (!passwordError) guess.right();
+  else if (isUnclear(passwordError)) guess.unchecked();
   if (passwordError) return fail('passwordInvalid', 403);
 
   for (const factor of factors) {
