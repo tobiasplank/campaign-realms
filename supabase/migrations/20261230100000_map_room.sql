@@ -1,9 +1,11 @@
 -- ==============================================================================
 -- Room for maps: 100 MB per campaign instead of 200 (decision of 2026-12-29).
 --
--- * A campaign that already holds more keeps everything. Only new files are
---   refused (PT413, detail campaign_maps); looking, deleting and all edits
---   that store no file go on.
+-- * A campaign that already holds more keeps everything. Only the files of new
+--   maps are refused (PT413, detail campaign_maps); looking and deleting go on.
+-- * Files of a map or a group's view that is stored already have room up to
+--   twice the limit: "Done" on a changed drawing stores the new picture before
+--   the old one goes, and fog is lifted with new pictures while people play.
 -- * Drawings are edited in rows, not in files. Their rows count like before,
 --   but are refused only from twice the limit on, so a campaign above the new
 --   limit keeps editing what it has and the room still has an end.
@@ -50,16 +52,51 @@ end;
 $$;
 revoke all on function private.charge_map_room(uuid, bigint, bigint) from public;
 
--- Files: up to the limit
-create or replace function private.charge_maps(p_campaign_id uuid, p_delta bigint)
-returns void
+-- What a file may fill: a new map up to the limit, a stored map or view of a group up to twice as much
+create function private.map_file_limit(p_campaign_id uuid, p_content_id uuid)
+returns bigint
 language sql
+stable
 security definer
 set search_path = ''
 as $$
-  select private.charge_map_room(p_campaign_id, p_delta, (private.current_plan_limits()).campaign_map_bytes);
+  select (private.current_plan_limits()).campaign_map_bytes * case
+    when exists (
+      select 1 from public.campaign_content c
+      where c.id = p_content_id and c.campaign_id = p_campaign_id and c.kind in ('map', 'map_view')
+    ) then 2 else 1 end;
 $$;
-revoke all on function private.charge_maps(uuid, bigint) from public;
+revoke all on function private.map_file_limit(uuid, uuid) from public;
+
+-- As in 20261224230000_maps.sql, with the limit of each file
+create or replace function private.enforce_media_quota()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  -- Give back first, so a file that moves or changes its size never counts twice
+  if tg_op <> 'INSERT' then
+    if old.bucket_id = 'campaign-maps' then
+      perform private.charge_map_room(old.subject_id, -old.byte_size, 0);
+    elsif tg_op = 'DELETE' or old.subject_type <> new.subject_type or old.subject_id <> new.subject_id then
+      perform private.charge_storage(old.subject_type, old.subject_id, 0, -old.byte_size, 0);
+    end if;
+  end if;
+  if tg_op <> 'DELETE' then
+    if new.bucket_id = 'campaign-maps' then
+      perform private.charge_map_room(new.subject_id, new.byte_size, private.map_file_limit(new.subject_id, new.content_id));
+    elsif tg_op = 'UPDATE' and new.subject_type = old.subject_type and new.subject_id = old.subject_id then
+      perform private.charge_storage(new.subject_type, new.subject_id, 0, new.byte_size - old.byte_size, 0);
+    else
+      perform private.charge_storage(new.subject_type, new.subject_id, 0, new.byte_size, 0);
+    end if;
+  end if;
+  return null;
+end;
+$$;
+revoke all on function private.enforce_media_quota() from public;
 
 -- Rows of drawings, fog and figures: up to twice the limit
 create or replace function private.charge_map_rows()
@@ -87,3 +124,6 @@ begin
 end;
 $$;
 revoke all on function private.charge_map_rows() from public;
+
+-- Only the two triggers above called it
+drop function private.charge_maps(uuid, bigint);

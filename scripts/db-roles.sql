@@ -1562,7 +1562,7 @@ begin
   -- Nobody writes the tables past the functions, not even a DM
   foreach v_what in array array[format('insert into public.campaign_map_drawings (id, campaign_id) values (%L, %L)', v_map, v_camp), 'update public.campaign_map_drawings set map_id = null',
     'delete from public.campaign_map_drawings', 'update public.campaign_map_pieces set revision = 1', 'delete from public.campaign_map_pieces', 'delete from public.campaign_map_copies',
-    'truncate public.campaign_map_pieces', 'select * from private.map_action_counts', format('select private.charge_maps(%L, -5)', v_camp), format('select private.charge_map_room(%L, -5, 1)', v_camp), format('select private.tell_map_drawing(%L)', v_camp)] loop
+    'truncate public.campaign_map_pieces', 'select * from private.map_action_counts', format('select private.map_file_limit(%L, null)', v_camp), format('select private.charge_map_room(%L, -5, 1)', v_camp), format('select private.tell_map_drawing(%L)', v_camp)] loop
     perform pg_temp.expect('a DM runs ' || left(v_what, 50), pg_temp.try_as('dm', v_what), '42501');
   end loop;
 
@@ -1646,22 +1646,41 @@ begin
   perform pg_temp.expect('the nightly check counts drawings', pg_temp.map_room(v_camp)::text, v_bytes::text);
 
   -- Limits: room, and how often per minute
-  -- A campaign above its room, which was 200 MB before: nothing is lost or locked, only new files are refused. All of it is taken back.
+  -- A campaign above its room, which was 200 MB before: nothing is lost or locked, only new maps are refused. All of it is taken back.
   begin
     update public.campaign_map_usage set bytes = (private.current_plan_limits()).campaign_map_bytes * 3 / 2 where campaign_id = v_camp;
     begin
-      perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/above.bin', 1, v_camp, v_map);
-      raise exception 'A campaign above its room stores another file';
+      perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/above.bin', 1, v_camp, gen_random_uuid());
+      raise exception 'A campaign above its room stores another map';
     exception when sqlstate 'PT413' then null;
     end;
+    begin
+      perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/above.bin', 1, v_camp, v_drawing);
+      raise exception 'A file names a drawing to get more room';
+    exception when sqlstate 'PT413' then null;
+    end;
+    begin
+      perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/above.bin', 1, v_camp, v_far_map);
+      raise exception 'A file names the map of another campaign to get more room';
+    exception when sqlstate 'PT413' then null;
+    end;
+    -- The new picture of a stored map comes before the old one goes
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/above.bin', 9, v_camp, v_map);
+    perform pg_temp.expect('a stored map gets its new picture', pg_temp.map_room(v_camp)::text, ((private.current_plan_limits()).campaign_map_bytes * 3 / 2 + 9)::text);
+    perform pg_temp.expect('and loses the old one', pg_temp.try_as('dm', format(v_tidy, v_map, 2, format('{%s/above.bin}', v_owner), format('{%s/drawn-young.bin}', v_owner))), 'ok');
     perform pg_temp.expect('its files are still read', public.can_read_media(v_owner, 'campaign-maps', v_owner || '/drawn-a.bin')::text, 'true');
     perform pg_temp.expect('its drawing changes', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(0, 10)))), 'ok');
     perform pg_temp.expect('and grows', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(1, 1)))), 'ok');
     perform pg_temp.expect('a copy is kept', pg_temp.try_as('dm', format('select public.keep_map_copy(%L)', v_drawing)), 'ok');
     perform public.release_media('campaign-maps', v_owner || '/drawn-a.bin');
     perform pg_temp.expect('a file goes', (select count(*)::text from public.media_objects m where m.object_path = v_owner || '/drawn-a.bin'), '0');
-    -- What gains nothing is stored however full it is
+    -- From twice the room on only what gains nothing is stored
     update public.campaign_map_usage set bytes = (private.current_plan_limits()).campaign_map_bytes * 3 where campaign_id = v_camp;
+    begin
+      perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/far-above.bin', 1, v_camp, v_map);
+      raise exception 'A stored map fills more than twice the room';
+    exception when sqlstate 'PT413' then null;
+    end;
     perform pg_temp.expect('the same size far above', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(0, 11)))), 'ok');
     raise exception 'taken back' using errcode = 'P0004';
   exception when assert_failure then null;
@@ -2084,15 +2103,15 @@ begin
   perform pg_temp.expect('a fog moves to another map', pg_temp.try_as('dm', format(v_save, v_map2, pg_temp.fog(v_a, 3))), '40001 revision_conflict');
 
   -- Covering again, in a campaign far over its room and with a row that grows; pictures are refused as before, also right after it
-  update public.campaign_map_usage set bytes = bytes + (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
+  update public.campaign_map_usage set bytes = bytes + 2 * (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
   perform pg_temp.expect('covering without room', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 3, pg_temp.sees('{a1}'), 4096))), 'ok');
-  perform pg_temp.expect('counted all the same', (select (u.bytes - (private.current_plan_limits()).campaign_map_bytes)::text from public.campaign_map_usage u where u.campaign_id = v_camp), (3 * s + 500 + 3072)::text);
+  perform pg_temp.expect('counted all the same', (select (u.bytes - 2 * (private.current_plan_limits()).campaign_map_bytes)::text from public.campaign_map_usage u where u.campaign_id = v_camp), (3 * s + 500 + 3072)::text);
   begin
     perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/full.bin', 100, v_camp, v_a);
     raise exception 'Pictures of views grow past the room';
   exception when sqlstate 'PT413' then null;
   end;
-  update public.campaign_map_usage set bytes = bytes - (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
+  update public.campaign_map_usage set bytes = bytes - 2 * (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
   perform pg_temp.expect('covered picture', pg_temp.can('player', 'a1') || pg_temp.can('player', 'a2') || pg_temp.can('dm', 'a2'), 'truefalsefalse');
   perform pg_temp.expect('and queued', (select string_agg(r.object_path, ' ') from public.media_removals r where r.object_path in ('old', 'running', 'a1', 'a2')), 'a2');
   perform pg_temp.expect('one signal', (select count(*)::text from realtime.messages m where m.topic = 'user:' || pg_temp.uid('player') and m.payload ->> 'campaign' = v_camp::text and m.payload ->> 'table' = 'campaign_map_views'), '1');
