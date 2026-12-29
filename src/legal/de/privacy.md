@@ -80,6 +80,8 @@ Bei Dokumenten sehen wir außerdem, wer ein Dokument geschrieben und zuletzt ge�
 
 Inhalte, die du in einer Kampagne teilst, sind je nach gewählter Sichtbarkeit für alle Mitglieder, nur für die Spielleitung oder für ausgewählte Personen sichtbar. Über die Mitgliedschaft entscheidet die Spielleitung der Kampagne.
 
+Hast du eine Seite einer Kampagne oder den Bogen eines Charakters aus dieser Kampagne offen, sehen ihre DMs, dass du online bist, auch wenn der Tab im Hintergrund liegt. Bist du nicht online, sehen sie, wann du zuletzt da warst. Welche Seite du offen hast, sehen sie nicht. Rechtsgrundlage ist unser berechtigtes Interesse und das der Mitspielenden daran, eine Session gemeinsam vorzubereiten (Art. 6 Abs. 1 lit. f DSGVO).
+
 Damit eine Kampagne nicht verwaist, prüfen wir anhand deiner letzten Aktivität (Anmeldung, Sitzung oder Besuch einer Kampagne), ob du als Owner länger nicht hier warst. Nach 14 Tagen kann dein Co-Owner, nach 30 Tagen jeder DM der Kampagne um die Übernahme bitten; ab 14 Tagen sehen die DMs, seit wie vielen Tagen du nicht hier warst. Du erhältst dazu eine E-Mail und kannst innerhalb der genannten Frist ablehnen. Rechtsgrundlage ist unser berechtigtes Interesse und das der Mitspielenden daran, dass die Kampagne weitergeführt werden kann (Art. 6 Abs. 1 lit. f DSGVO).
 
 Verlässt du eine Kampagne, bleibt dein privates Journal dieser Kampagne 30 Tage lang auf deinem Dashboard abrufbar und wird anschließend automatisch gelöscht. Chatnachrichten, Würfelwürfe und das Kampagnenprotokoll werden entsprechend den Einstellungen der Kampagne gelöscht oder, sobald ihr Speicherkontingent erschöpft ist, beginnend mit den ältesten Einträgen. Mit dem Löschen einer Kampagne werden alle ihre Inhalte gelöscht.
