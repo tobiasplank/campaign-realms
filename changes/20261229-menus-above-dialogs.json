@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "dashboard": "patch", "encounters": "patch", "quests": "patch" },
+  "summary": "Show three-dot menus whole wherever they open, and take a creature out of an encounter with the trash can once only one is left"
+}

@@ -478,12 +478,6 @@ svg.realm-crown * {
   opacity: 1;
 }
 
-/* An open menu lies above the menus of the rows below */
-.realm-row-link:has([aria-expanded="true"]),
-.realm-character-card:has([aria-expanded="true"]) {
-  z-index: 20;
-}
-
 @media (hover: none) {
   .realm-row-link__menu,
   .realm-character-card__menu {

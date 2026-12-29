@@ -2,7 +2,9 @@
  * NumberStepper: a small integer control with minus and plus buttons
  * (starting level, ability points, repeatable options). The value is
  * announced politely to screen readers when it changes. `typeable` shows a
- * number field instead, for values that are copied from elsewhere.
+ * number field instead, for values that are copied from elsewhere. With
+ * `remove` the minus turns into a trash can at the lowest value and takes the
+ * whole thing out.
  */
 import { useEffect, useState } from 'react';
 import Button from './Button';
@@ -22,6 +24,8 @@ interface NumberStepperProps {
   format?: (value: number) => string;
   /** The value can also be typed in (labelled with `label`) */
   typeable?: boolean;
+  /** Takes out what is counted, in place of the minus at `min` */
+  remove?: { label: string; onRemove: () => void };
   className?: string;
 }
 
@@ -49,10 +53,21 @@ function TypedValue({ value, min, max, onChange, label }: Pick<NumberStepperProp
   );
 }
 
-export default function NumberStepper({ value, min, max, step = 1, onChange, label, decreaseLabel, increaseLabel, format, typeable = false, className }: NumberStepperProps) {
+export default function NumberStepper({ value, min, max, step = 1, onChange, label, decreaseLabel, increaseLabel, format, typeable = false, remove, className }: NumberStepperProps) {
+  const last = remove && value <= min;
   return (
     <div role="group" aria-label={label} className={className ? `inline-flex items-center gap-2 ${className}` : 'inline-flex items-center gap-2'}>
-      <Button size="sm" variant="secondary" icon="minus" aria-label={decreaseLabel} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))} />
+      {/* One button for both, so the focus stays on it when the last step turns it into the trash can */}
+      <Button
+        size="sm"
+        variant="secondary"
+        icon={last ? 'trash' : 'minus'}
+        tone={last ? 'danger-hover' : undefined}
+        aria-label={last ? remove.label : decreaseLabel}
+        title={last ? remove.label : undefined}
+        disabled={value <= min && !remove}
+        onClick={() => (last ? remove.onRemove() : onChange(Math.max(min, value - step)))}
+      />
       {typeable ? (
         <TypedValue value={value} min={min} max={max} onChange={onChange} label={label} />
       ) : (
