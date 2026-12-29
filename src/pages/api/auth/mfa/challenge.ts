@@ -18,7 +18,8 @@ import { readCode } from '../../../../lib/auth/signInCode';
 import { forgetTrust, trustDevice, type DeviceKind, type Factor } from '../../../../lib/auth/trustedDevices';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { json, readTextFields, safeRedirectPath } from '../../../../lib/http';
-import { apiError, errorCode } from '../../../../lib/api/errors';
+import { translate } from '../../../../i18n';
+import { errorCode } from '../../../../lib/api/errors';
 
 interface Wish {
   code: string;
@@ -28,8 +29,8 @@ interface Wish {
   kind: DeviceKind;
 }
 
-/** `restart`: no code helps any more, the page goes back to the password */
-const refused = (error: string, status: number, restart = false): Response => json({ success: false, error, ...(restart ? { restart: true } : {}) }, status);
+/** `restart`: no code helps any more, the page goes back to the password; `code` names the reason for the assistant, which speaks its own language */
+const refused = (error: string, status: number, restart = false, code?: string): Response => json({ success: false, error, ...(code ? { code } : {}), ...(restart ? { restart: true } : {}) }, status);
 
 export const POST: APIRoute = async (context) => {
   const t = context.locals.t;
@@ -74,7 +75,7 @@ async function byMail(context: APIContext, wish: Wish, attempt: OpenAttempt): Pr
   if (!('userId' in tried)) {
     const over = tried.state === 'spent' || tried.state === 'gone';
     if (over) forgetSecret(context);
-    return refused(tryMessage(locale, tried), tried.state === 'tryLater' ? 503 : 400, over);
+    return refused(tryMessage(locale, tried), tried.state === 'tryLater' ? 503 : 400, over, tried.state);
   }
   forgetSecret(context);
   if (own) {
@@ -96,14 +97,17 @@ async function byApp(context: APIContext, wish: Wish, attempt: OpenAttempt | nul
   if (!userId) return refused(t('auth.code.gone'), 401, true);
 
   const guess = takeGuess('code', userId, await visitorOf(context, userId));
-  if (guess.refused) return apiError(locale, guess.refused === 'here' ? 'auth.errors.tooManyCodes' : 'auth.errors.tooManyCodesAccount', 429);
+  if (guess.refused) {
+    const code = guess.refused === 'here' ? 'tooManyCodes' : 'tooManyCodesAccount';
+    return refused(translate(locale, `auth.errors.${code}`), 429, false, code);
+  }
   let tokens = own?.tokens ?? null;
   if (attempt) {
     const tried = await tryCode(context, null);
     if (tried.state !== 'taken' || !tried.tokens) {
       guess.unchecked();
       const over = tried.state === 'spent' || tried.state === 'gone' || 'userId' in tried;
-      return refused('userId' in tried ? t('auth.code.gone') : tryMessage(locale, tried), tried.state === 'tryLater' ? 503 : tried.state === 'tooMany' ? 429 : 400, over);
+      return refused('userId' in tried ? t('auth.code.gone') : tryMessage(locale, tried), tried.state === 'tryLater' ? 503 : tried.state === 'tooMany' ? 429 : 400, over, 'userId' in tried ? 'gone' : tried.state === 'tooMany' ? 'tooManyCodesAccount' : tried.state);
     }
     tokens = tried.tokens;
   }

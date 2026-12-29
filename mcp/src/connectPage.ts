@@ -55,6 +55,15 @@ function documentOf(texts: Texts, lang: Locale, title: string, body: string): st
 <main><h1>${escapeHtml(title)}</h1>${body}</main></div></div></body></html>`;
 }
 
+/** The reason in the page's language, for those that say more than "check your entries" */
+function reasonText({ auth: { errors, code } }: Texts, reason: string | null): string | undefined {
+  const known: Record<string, string> = {
+    tooManyPasswords: errors.tooManyPasswords, tooManyPasswordsAccount: errors.tooManyPasswordsAccount, tooManyCodes: errors.tooManyCodes, tooManyCodesAccount: errors.tooManyCodesAccount,
+    tooManyMails: errors.tooManyMails, codeMailFailed: errors.codeMailFailed, tryLater: errors.tryLater, spent: code.spent, gone: code.gone,
+  };
+  return reason && Object.hasOwn(known, reason) ? known[reason] : undefined;
+}
+
 const alertOf = (message: string | undefined): string => (message ? `<p role="alert">${escapeHtml(message)}</p>` : '');
 
 /** A link that opens nothing (any more): says so, without a form */
@@ -161,11 +170,10 @@ export async function openConnectPage(session: Session): Promise<ConnectLink> {
       send(response, 200, page());
       if (session.phase === 'ready') setTimeout(() => server?.close(), 1000);
     } catch (err) {
-      if (err instanceof SessionError && err.code === 'wait') {
-        return send(response, 429, page(texts.auth.errors[session.phase === 'second-factor' ? 'tooManyCodes' : 'tooManyPasswords']));
-      }
+      const said = err instanceof SessionError ? reasonText(texts, err.reason) : undefined;
+      if (err instanceof SessionError && err.code === 'wait') return send(response, 429, page(said ?? texts.auth.errors.rateLimited));
       failures += 1;
-      send(response, 400, page(texts.assistant.connect.failed));
+      send(response, 400, page(said ?? texts.assistant.connect.failed));
     }
   };
 

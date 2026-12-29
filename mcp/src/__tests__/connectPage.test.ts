@@ -89,12 +89,18 @@ describe('sign-in link over HTTP', () => {
   });
 
   it('says how long to wait after too many wrong passwords, and stays open for it', async () => {
-    const url = await open(async () => { throw new SessionError('wait'); });
+    const url = await open(async () => { throw new SessionError('wait', 'tooManyPasswords'); });
     for (let index = 0; index < 9; index += 1) {
       const response = await post(url, new URL(url).origin);
       expect(response.status).toBe(429);
       expect(await response.text()).toContain(escapeHtml(en.auth.errors.tooManyPasswords));
     }
+  });
+
+  it.each(['tooManyCodes', 'tooManyCodesAccount'] as const)('says the same for codes, with its own time for the whole account (%s)', async (reason) => {
+    const url = await open(async () => { throw new SessionError('wait', reason); });
+    const response = await post(url, new URL(url).origin);
+    expect([response.status, (await response.text()).includes(escapeHtml(en.auth.errors[reason]))]).toEqual([429, true]);
   });
 
   it('refuses other and hidden origins', async () => {

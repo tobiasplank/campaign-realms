@@ -15,6 +15,7 @@ import { cryptoMemoryStore } from '../../src/lib/crypto/memoryStore';
 import { clearIdentitySession } from '../../src/lib/crypto/identitySession';
 import { toCampaignRole } from '../../src/lib/campaign/roles';
 import { loadIdentityState, unlockIdentity, type Identity } from '../../src/lib/crypto/identity';
+import { isObject } from '../../src/lib/validate';
 import type { CampaignModules, CampaignRole } from '../../src/types/database.types';
 import type { DeviceSecret } from './deviceSecret';
 import type { Runtime } from './runtime';
@@ -26,7 +27,8 @@ export type SessionPhase = 'signed-out' | 'second-factor' | 'locked' | 'ready';
 export class SessionError extends Error {
   readonly code: 'credentials' | 'second-factor' | 'vault' | 'no-vault' | 'server' | 'signed-out' | 'locked' | 'not-member' | 'not-ready' | 'idle' | 'ended' | 'wait';
 
-  constructor(code: SessionError['code']) {
+  /** `reason`: what the server named, a key of `auth.errors` or `auth.code` */
+  constructor(code: SessionError['code'], readonly reason: string | null = null) {
     super(`Session: ${code}`);
     this.code = code;
   }
@@ -63,7 +65,12 @@ const campaignsWire = looseObject({
 
 const toError = (code: SessionError['code']) => () => new SessionError(code);
 /** 429: after too many wrong ones nobody looks at what was typed this time */
-const refused = (code: SessionError['code']) => (status: number) => new SessionError(status === 429 ? 'wait' : code);
+const refused = (code: SessionError['code']) => (status: number, _message: string | undefined, body: unknown) => {
+  const { code: named, error } = isObject(body) ? body : {};
+  return new SessionError(status === 429 ? 'wait' : code, typeof named === 'string' ? named : typeof error === 'string' ? error : null);
+};
+/** The sign-in is over: no other code helps */
+const OVER: ReadonlySet<string | null> = new Set(['spent', 'gone']);
 
 export class Session {
   phase: SessionPhase = 'signed-out';
@@ -122,7 +129,10 @@ export class Session {
       { method: 'POST', body: JSON.stringify({ code: trimmed, type, client: 'assistant', ...(remember ? { remember: 'yes' } : {}) }) },
       codeWire,
       refused('second-factor'),
-    );
+    ).catch((err: unknown) => {
+      if (err instanceof SessionError && OVER.has(err.reason)) this.signOut();
+      throw err;
+    });
     // The code was asked for, so an older secret counts no more. A full disk never undoes the sign-in
     await this.device?.write(device ?? null).catch((err: unknown) => console.error('[session] Remembering the device failed:', err instanceof Error && 'code' in err ? err.code : 'unknown'));
     this.phase = 'locked';
