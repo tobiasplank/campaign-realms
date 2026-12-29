@@ -1,4 +1,4 @@
 {
-  "parts": { "campaigns": "minor", "character-sheet": "patch", "encounters": "patch" },
+  "parts": { "dashboard": "minor", "character-sheet": "patch", "encounters": "patch" },
   "summary": "Take over hit points, conditions and slots a DM changed on every campaign page, without opening the character sheet"
 }
