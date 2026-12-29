@@ -45,7 +45,7 @@ export interface EncounterLinkInput {
   /** Null outside a campaign: nothing is linked */
   link: EncounterLinkTarget | null;
   state: CharacterPlayState;
-  update: (next: CharacterPlayState) => void;
+  update: (next: CharacterPlayState, repeated?: boolean, back?: boolean, booked?: boolean) => void;
   limits: PlayLimits;
   /** False while the play state can't be written here (or another page of the character stores it) */
   enabled: boolean;
@@ -100,7 +100,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
       next = result.state;
       booked += result.booked;
     }
-    if (next !== latest.current) update(next);
+    if (next !== latest.current) update(next, false, false, true);
     if (booked > 0) showToast(bookedText);
   }, [fights, limits, characterId, enabled, update, bookedText]);
 
@@ -116,7 +116,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
       .then((requests) => {
         if (!active || requests.some((item) => item.kind === 'change')) return;
         const next = withoutFights(latest.current, closed);
-        if (next !== latest.current) update(next);
+        if (next !== latest.current) update(next, false, false, true);
       })
       .catch((err) => console.error('[encounters] Checking for handed over fights failed:', err));
     return () => {

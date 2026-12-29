@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch", "dashboard": "patch" },
+  "summary": "Warn before leaving a page only when the member's own changes are not stored, and never set a value a DM changed a second time"
+}

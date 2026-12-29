@@ -45,9 +45,10 @@ export interface PlayStateStore<T = CharacterPlayState> {
   /**
    * Whoever waited for something since the state was shown passes a function: it gets the state as it is now, which
    * another device may have changed meanwhile. `repeated`: a change another device of the member may make as well
-   * (what a DM role sent). `back`: takes an earlier change back, so damage that returns is no new hit
+   * (what a DM role sent). `back`: takes an earlier change back, so damage that returns is no new hit. `booked`: nobody
+   * made it by hand, the page takes it from elsewhere (a fight's events) and does so again when it is lost
    */
-  update: (next: Change<T>, repeated?: boolean, back?: boolean) => void;
+  update: (next: Change<T>, repeated?: boolean, back?: boolean, booked?: boolean) => void;
   /** Fits the state to the sheet: stored like a change, but nobody made one, so what other devices stored meanwhile wins */
   fit: (change: (now: T) => T) => void;
   /** What this page last took over from another device or put back as it was, and when it last took over a state */
@@ -334,10 +335,10 @@ export function usePlayState<T = CharacterPlayState>({
   );
 
   const update = useCallback(
-    (next: Change<T>, repeated = false, back = false) => {
+    (next: Change<T>, repeated = false, back = false, booked = false) => {
       // Shown but not stored would be a promise nobody keeps
       if (conflict.current) {
-        conflictRef.current?.(own.current || !repeated);
+        conflictRef.current?.(own.current || !(repeated || booked));
         return;
       }
       const changed = typeof next === 'function' ? (next as (now: T) => T)(latest.current) : next;
@@ -347,9 +348,9 @@ export function usePlayState<T = CharacterPlayState>({
       if (back) taken.current = { ...taken.current, state: value };
       setState(value);
       if (repeated) repeats.current = true;
-      else own.current = true;
+      else if (!booked) own.current = true;
       if (!enabled) return;
-      bus.current?.postMessage({ type: 'state', value, repeated, own: !repeated, taken: back } satisfies ChannelMessage<T>);
+      bus.current?.postMessage({ type: 'state', value, repeated, own: !repeated && !booked, taken: back } satisfies ChannelMessage<T>);
       schedule(value);
     },
     [enabled, normalized, schedule],
@@ -512,11 +513,11 @@ export function usePlayState<T = CharacterPlayState>({
     };
   }, [shared, channel, takeHandle, stop]);
 
-  // Warn before leaving with an unsaved change
+  // Warn before leaving with an unsaved change the member made; what a DM role sent or a fight holds comes again on the next page
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       // Also after a failed save, until a later one works; after a conflict the member knows already
-      if (enabledRef.current && leading.current && (dirty.current || running.current)) event.preventDefault();
+      if (enabledRef.current && leading.current && own.current && (dirty.current || running.current)) event.preventDefault();
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => {

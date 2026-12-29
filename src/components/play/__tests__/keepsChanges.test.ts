@@ -112,7 +112,9 @@ const dmChanges = (id: string, patch: Partial<CharacterPlayState>) => {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+  const kept = new Map<string, string>();
+  const localStorage = { getItem: (name: string) => kept.get(name) ?? null, setItem: (name: string, value: string) => void kept.set(name, value), removeItem: (name: string) => void kept.delete(name) };
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout, localStorage }));
   shown = fakeDocument();
   vi.stubGlobal('document', shown);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -162,6 +164,33 @@ describe('what a DM role changed on an open sheet', () => {
     expect([stored.value.damage, server.requests.length]).toEqual([5, 1]);
     await wait(6000);
     expect(server.requests).toEqual([]);
+  });
+
+  it('does not come over what the player changed since when its request could not be removed', async () => {
+    const id = '0b6f3a2e-51c4-4a4e-9a53-0d7c1f0e8a11';
+    server.keeps = 1;
+    dmChanges(id, { damage: 5 });
+    await wait(3000);
+    expect([stored.value.damage, server.requests.length]).toEqual([5, 1]);
+    change({ damage: 2 });
+    await wait(1500);
+    // The page was left before the request went
+    server.requests = [{ id, kind: 'change', keyVersion: 1, iv: '', ciphertext: '', senderId: 'dm', createdAt: '' }];
+    window.localStorage.setItem('realm-changes-stored:bram', JSON.stringify([id]));
+    open();
+    await wait(3000);
+    expect([stored.value.damage, view.play.state.damage, server.requests.length]).toEqual([2, 2, 0]);
+    expect(window.localStorage.getItem('realm-changes-stored:bram')).toBeNull();
+  });
+
+  it('is remembered on this device until its request is gone', async () => {
+    const id = '0b6f3a2e-51c4-4a4e-9a53-0d7c1f0e8a11';
+    server.keeps = 1;
+    dmChanges(id, { damage: 5 });
+    await wait(2000);
+    expect(window.localStorage.getItem('realm-changes-stored:bram')).toBe(JSON.stringify([id]));
+    await wait(6000);
+    expect([server.requests.length, window.localStorage.getItem('realm-changes-stored:bram')]).toEqual([0, null]);
   });
 
   it('arrives without another signal when loading it failed at first', async () => {
@@ -297,6 +326,21 @@ describe('a sheet another device stored first', () => {
     change({ damage: 6 });
     await wait(3000);
     expect([stored.value.damage, view.play.failed, warns()]).toEqual([6, false, false]);
+  });
+
+  it('lets the page be left while only a change of a DM role or a booking of a fight is not stored', async () => {
+    failing = [new CharacterApiError(500, 'down')];
+    dmChanges('a', { damage: 5 });
+    await wait(3000);
+    expect([view.play.state.damage, view.play.settled, warns()]).toEqual([5, false, false]);
+    view.play.update({ ...view.play.state, damage: 9 }, false, false, true);
+    render();
+    await wait(1000);
+    expect([view.play.settled, warns()]).toEqual([false, false]);
+    change({ inspiration: true });
+    expect(warns()).toBe(true);
+    await wait(6000);
+    expect([stored.value.damage, stored.value.inspiration, warns()]).toEqual([9, true, false]);
   });
 });
 

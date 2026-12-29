@@ -5,20 +5,22 @@
  * (src/lib/play/waitingChanges.ts). Rolls they ask for wait for the sheet.
  * Waits until the vault is open in this tab; it never asks for it.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { later } from '../../base/Later';
 import { useDmAutomat } from './useDmAutomat';
 import type { Locale } from '../../../i18n';
 import type { CampaignKeys } from '../../../lib/campaign/keys';
 import type { Identity } from '../../../lib/crypto/identity';
 import { characterChannel, inOneWindow, isStoredHere } from '../../../lib/play/playLock';
-import { fetchPlayRequests } from '../../../lib/play/requests';
+import { fetchWaitingChanges } from '../../../lib/play/requests';
 import { watchChanges } from '../../../lib/play/waitingChanges';
 
 const ValuesTakeover = later(() => import('./ValuesTakeover'), { failed: ({ onDone }) => onDone() });
 const TABLES = ['character_play_requests'] as const;
 /** This long the page's own answer says which changes wait; a vault opened later may have missed one */
 const FRESH_MS = 15_000;
+/** One signal makes every own character look at the same time: they share the answer. Shorter than the wait before a look (`START_MS`), so no signal gets an older one */
+const ONE_ANSWER_MS = 500;
 
 interface OwnValuesProps {
   lang: Locale;
@@ -42,17 +44,23 @@ export default function OwnValues({ lang, userId, campaignId, characters, fights
     setOpened({ keys, identity });
     setLooks(({ count }) => ({ count: count + 1, all: count > 0 || performance.now() > FRESH_MS }));
   });
+  const asked = useRef<{ at: number; answer: Promise<string[]> } | null>(null);
+  const waiting = useCallback(() => {
+    const now = Date.now();
+    if (!asked.current || now - asked.current.at >= ONE_ANSWER_MS) asked.current = { at: now, answer: fetchWaitingChanges(campaignId) };
+    return asked.current.answer;
+  }, [campaignId]);
   if (!opened) return null;
-  return characters.filter(({ changes }) => changes || looks.all).map(({ id }) => <OwnValue key={id} characterId={id} campaignId={campaignId} lang={lang} fights={fights} opened={opened} look={looks.count} />);
+  return characters.filter(({ changes }) => changes || looks.all).map(({ id }) => <OwnValue key={id} characterId={id} campaignId={campaignId} lang={lang} fights={fights} opened={opened} look={looks.count} waiting={waiting} />);
 }
 
-function OwnValue({ characterId, campaignId, lang, fights, opened, look }: Pick<OwnValuesProps, 'campaignId' | 'lang' | 'fights'> & { characterId: string; opened: Opened; look: number }) {
+function OwnValue({ characterId, campaignId, lang, fights, opened, look, waiting }: Pick<OwnValuesProps, 'campaignId' | 'lang' | 'fights'> & { characterId: string; opened: Opened; look: number; waiting: () => Promise<string[]> }) {
   /** What the takeover under way ends with */
   const [done, setDone] = useState<(() => void) | null>(null);
   const watch = useRef<ReturnType<typeof watchChanges> | null>(null);
   useEffect(() => {
     const watching = watchChanges({
-      waits: async () => (await fetchPlayRequests(characterId)).some(({ kind }) => kind === 'change'),
+      waits: async () => (await waiting()).includes(characterId),
       elsewhere: () => isStoredHere(characterChannel(characterId)),
       takeOver: () =>
         inOneWindow(
@@ -71,7 +79,7 @@ function OwnValue({ characterId, campaignId, lang, fights, opened, look }: Pick<
       watch.current = null;
       watching.stop();
     };
-  }, [characterId]);
+  }, [characterId, waiting]);
   useEffect(() => watch.current?.look(), [look]);
   return done && <ValuesTakeover characterId={characterId} campaignId={campaignId} lang={lang} fights={fights} keys={opened.keys} identity={opened.identity} onDone={done} />;
 }
