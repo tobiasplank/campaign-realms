@@ -15,7 +15,7 @@ const ALIASES: Readonly<Record<string, string>> = {
 };
 
 /** "Thieves’ Tools" as the items name it: `thieves-tools` */
-const slugOf = (word: string) =>
+export const slugOf = (word: string) =>
   word
     .toLowerCase()
     .replace(/[’'`]/g, '')
@@ -32,13 +32,14 @@ export interface GearMatch {
 }
 
 /** Items in an English gear text; `known` are the slugs of the SRD items the campaign has */
-export function gearItems(text: string, known: ReadonlySet<string>): GearMatch {
+export function gearItems(text: string, known: Pick<ReadonlySet<string>, 'has'>): GearMatch {
   const found = new Map<string, number>();
   const unmatched: string[] = [];
   for (const raw of text.split(/[,;]| and /)) {
     const match = /^(.*?)(?:\s*\((\d{1,3})\))?$/.exec(raw.trim());
     const word = match ? slugOf(match[1]) : '';
-    if (!word) continue;
+    // "Shield (0)" in a changed line: the creature has none
+    if (!word || Number(match?.[2] ?? 1) === 0) continue;
     const forms = [word, word.replace(/s$/, ''), word.replace(/es$/, '')];
     const slug = [...forms, ...forms.flatMap((form) => ALIASES[form] ?? [])].find((form) => known.has(form));
     if (!slug) {
