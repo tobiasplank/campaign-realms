@@ -60,6 +60,7 @@ export function sneakStanding(state: EncounterState, actor: Combatant, targets: 
 /** The attack with the extra dice; its name says so in every list */
 export const withSneak = (option: AttackOption, sneak: SneakAttack, nameTemplate: string): AttackOption => ({
   ...option,
-  name: clip(formatMessage(nameTemplate, { weapon: option.name, feature: sneak.name }), ATTACK_NAME_MAX),
+  // The feature stays whole, `sneakSpent` looks for it: a long weapon name gives way
+  name: formatMessage(nameTemplate, { weapon: clip(option.name, ATTACK_NAME_MAX - formatMessage(nameTemplate, { weapon: '', feature: sneak.name }).length), feature: sneak.name }),
   damage: option.damage ? `${option.damage}+${sneak.dice}` : sneak.dice,
 });

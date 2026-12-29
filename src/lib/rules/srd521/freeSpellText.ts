@@ -117,6 +117,45 @@ function damageIn(sentences: readonly string[]): SpellDamage[] {
   return damage;
 }
 
+/** "3. Grad" and "z. B." end no sentence */
+const sentencesOf = (text: string): string[] => text.split(/(?<=\p{L}{2}[.!?])\s+|\n+/u).filter(Boolean);
+
+/** "At the start of its next turn", but not "until the start of its next turn" */
+const LATER = /(?<!(?:bis|until)\s+(?:zum?|the)?\s*)(?:(?:zu|am)\s+(?:beginn|anfang|ende)|at the (?:start|beginning|end))(?=[^.;]*(?<!\p{L})(?:zug|züge|runde|turn|round))/iu;
+/** "Whenever it starts its turn there" */
+const EACH_TURN = /(?<!\p{L})(?:zug|züge|turns?)(?!\p{L})[^.;,]*(?:beginnt|beginnen|beendet|beenden|startet)|(?:starts?|ends?|begins?) (?:its|their|his|her|a|the) turn/iu;
+const FOREIGN_ATTACK = /(?<!\p{L})(?:die|deine?|der|the|your|this|diese)\s+(?:\p{L}+\s+)?(?:waffe|weapon)|(?<!\p{L})(?:deine?|seine?|ihre?|eure|your|its|their|jede[rsmn]?|nächste[rsmn]?|each|every|next)\s+(?:\p{L}+\s+)?(?:nahkampf|fernkampf)?(?:angriff|attack)/iu;
+
+/** What of a sentence the spell deals or heals at once: neither at a later turn nor through other attacks it only strengthens */
+function atOnce(sentence: string, ownAttack: boolean): string {
+  if (EACH_TURN.test(sentence)) return '';
+  if (FOREIGN_ATTACK.test(sentence) && /verursach|zusätzlich|deals?(?!\p{L})|extra|additional/iu.test(sentence) && !/zauberangriff|spell attack/iu.test(sentence) && (!ownAttack || /zusätzlich|extra|additional/iu.test(sentence))) return '';
+  const later = LATER.exec(sentence);
+  if (!later) return sentence;
+  // "takes 2d6 Fire damage and 1d6 at the end of its turn": what stands before another part of the sentence counts
+  const head = sentence.slice(0, later.index);
+  const dice = [...head.matchAll(new RegExp(DICE, 'giu'))];
+  const joint = [...head.matchAll(/[,;:]|(?<!\p{L})(?:und|and|dann|then|sowie|plus)(?!\p{L})/giu)].map((match) => match.index).filter((at) => dice[0] && at > dice[0].index).at(-1);
+  return joint === undefined ? '' : head.slice(0, joint);
+}
+
+const DENIED = /(?<!\p{L})(?:nicht|kein\p{L}*|nie(?:mals)?|not|cannot|never|immun\p{L}*|befrei\p{L}*|beende(?:st|t|n)?\s+(?:den|einen|the))(?!\p{L})(?!\s+(?:besteht|schafft|gelingt|succeed))|n['’]t(?!\p{L})/iu;
+
+/** "Can't be Charmed" and "immune to Poison" name a condition nobody gets */
+function gives(condition: Condition, body: string): boolean {
+  const named = word(CONDITION_WORDS[condition]);
+  return body.split(/[.,;\n]|\s(?:und|and)\s+(?=(?:ist|sind|wird|werden|gilt|is|are|becomes?|has|hat)(?!\p{L}))/iu).some((clause) => {
+    const at = named.exec(clause)?.index;
+    return at !== undefined && !DENIED.test(clause.slice(0, at)) && !/(?<!\p{L})immun/iu.test(clause);
+  });
+}
+
+/** A text without what happens later or through other attacks */
+const nowOnly = (text: string): string => {
+  const clean = text.replaceAll('*', '');
+  return sentencesOf(clean).map((sentence) => atOnce(sentence, attackIn(clean) !== undefined)).filter(Boolean).join(' ');
+};
+
 function healingIn(sentences: readonly string[]): SpellFacts['heal'] {
   for (const sentence of sentences) {
     if (/tempor/iu.test(sentence) || !/trefferpunkt|(?<!\p{L})tp(?!\p{L})|hit points?|(?<!\p{L})hp(?!\p{L})|lebenspunkt/iu.test(sentence)) continue;
@@ -138,23 +177,29 @@ export function freeSpellFacts(text: string | undefined): SpellFacts {
   const upgradeAt = clean.search(UPGRADE);
   const body = upgradeAt > 0 ? clean.slice(0, upgradeAt) : clean;
   const more = upgradeAt > 0 ? clean.slice(upgradeAt) : '';
-  // "3. Grad" and "z. B." end no sentence
-  const sentences = body.split(/(?<=\p{L}{2}[.!?])\s+|\n+/u).filter(Boolean);
+  const sentences = sentencesOf(body);
   const attack = attackIn(body);
   if (attack) facts.attack = attack;
   const save = saveIn(sentences);
   if (save) facts.save = save;
-  facts.damage = damageIn(sentences);
-  const heal = healingIn(sentences.filter((sentence) => damageIn([sentence]).length === 0));
+  const now = sentences.map((sentence) => atOnce(sentence, attack !== undefined));
+  facts.damage = damageIn(now);
+  const heal = healingIn(now.filter((_, index) => damageIn([sentences[index]]).length === 0));
   if (heal) facts.heal = heal;
   if (save && facts.damage.length > 0 && /halb|hälfte|half/iu.test(body.replace(/(?:inner|außer|ober|unter)halb/giu, ''))) facts.half = true;
-  facts.conditions = CONDITIONS.filter((condition) => word(CONDITION_WORDS[condition]).test(body));
+  facts.conditions = CONDITIONS.filter((condition) => gives(condition, body));
   const steps = [...more.matchAll(new RegExp(String.raw`\(\s?${DICE}\s?\)`, 'giu'))].map((match) => diceOf(match[1], match[2], match[3]));
   const extra = new RegExp(`(?<!\\d)${DICE}`, 'iu').exec(more);
   if (steps.length === 3) facts.cantrip = { kind: 'dice', steps: [steps[0], steps[1], steps[2]] };
   else if (extra) facts.upcast = { kind: 'dice', dice: diceOf(extra[1], extra[2]), target: heal && facts.damage.length === 0 ? 'healing' : 'damage' };
   else if (more) facts.upcast = { kind: 'text' };
   return facts;
+}
+
+/** The strict reading takes every die of the text, also those of a later turn */
+function strictDamage(text: string, free: SpellDamage[]): SpellDamage[] {
+  const now = readSpellFacts(nowOnly(text)).damage;
+  return now.length > 0 ? now : free;
 }
 
 /** The facts of a campaign spell without stored ones: the fixed phrases of the SRD first, then what the free reading adds */
@@ -165,8 +210,9 @@ export function campaignSpellFacts(text: string | undefined): SpellFacts {
   return {
     ...free,
     ...strict,
-    damage: strict.damage.length > 0 ? strict.damage : free.damage,
-    conditions: strict.conditions.length > 0 ? strict.conditions : free.conditions,
+    damage: strict.damage.length > 0 && text ? strictDamage(text, free.damage) : free.damage,
+    // The strict reading looks for names only, also in "immune to"
+    conditions: strict.conditions.some((condition) => free.conditions.includes(condition)) ? strict.conditions.filter((condition) => free.conditions.includes(condition)) : free.conditions,
     ...(strict.attack ?? free.attack ? { attack: strict.attack ?? free.attack } : {}),
     ...(strict.save ?? free.save ? { save: strict.save ?? free.save } : {}),
     ...(strict.heal ?? free.heal ? { heal: strict.heal ?? free.heal } : {}),

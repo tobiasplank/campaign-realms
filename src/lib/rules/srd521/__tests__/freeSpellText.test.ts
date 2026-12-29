@@ -68,6 +68,42 @@ describe('spell texts written freely (session feedback of 2026-12-29)', () => {
   });
 });
 
+describe('what a spell does not do at once', () => {
+  const damage = (text: string) => campaignSpellFacts(text).damage.map(({ dice }) => dice);
+  const conditions = (text: string) => campaignSpellFacts(text).conditions;
+
+  it('leaves out damage of a later turn', () => {
+    expect(damage('Zu Beginn seines nächsten Zuges erleidet es 1W6 Giftschaden.')).toEqual([]);
+    expect(damage('Das Ziel erleidet am Ende jedes seiner Züge 2W4 Feuerschaden.')).toEqual([]);
+    expect(damage('Eine Kreatur, die ihren Zug in der Wolke beginnt, erleidet 2W6 Säureschaden.')).toEqual([]);
+    expect(damage('At the start of its next turn it takes 1d6 Poison damage.')).toEqual([]);
+    expect(damage('Das Ziel erleidet 2W6 Feuerschaden und zu Beginn seines nächsten Zuges weitere 1W6 Feuerschaden.')).toEqual(['2d6']);
+  });
+
+  it('keeps damage beside a duration or a later save', () => {
+    expect(damage('Das Ziel erleidet 3W6 Giftschaden und ist bis zum Ende seines nächsten Zuges vergiftet.')).toEqual(['3d6']);
+    expect(damage('It takes 2d8 Cold damage until the end of its turn.')).toEqual(['2d8']);
+    expect(damage('Das Ziel erleidet 2W6 Feuerschaden und kann am Ende jedes seiner Züge den Rettungswurf wiederholen.')).toEqual(['2d6']);
+  });
+
+  it('leaves out what other attacks deal, not its own', () => {
+    expect(damage('Deine Waffenangriffe verursachen zusätzlich 1W6 Feuerschaden.')).toEqual([]);
+    expect(damage('Your weapon attacks deal an extra 1d6 Fire damage.')).toEqual([]);
+    expect(damage('Die Waffe verursacht 1W8 zusätzlichen gleißenden Schaden.')).toEqual([]);
+    expect(damage('Führe einen Fernkampf-Zauberangriff aus. Bei einem Treffer erleidet das Ziel 2W6 Kälteschaden und zusätzlich 1W6 Stichschaden.')).toEqual(['2d6', '1d6']);
+    expect(damage('Waffen regnen herab: Rettungswurf auf Geschicklichkeit oder 3W6 Stichschaden.')).toEqual(['3d6']);
+  });
+
+  it('names only conditions somebody gets', () => {
+    expect(conditions('Das Ziel kann nicht bezaubert werden.')).toEqual([]);
+    expect(conditions('Das Ziel kann nicht bezaubert oder verängstigt werden.')).toEqual([]);
+    expect(conditions("The target can't be charmed and is immune to the Frightened condition.")).toEqual([]);
+    expect(conditions('Du bist immun gegen den Zustand Vergiftet.')).toEqual([]);
+    expect(conditions('Das Ziel kann sich nicht bewegen und ist gelähmt.')).toEqual(['paralyzed']);
+    expect(conditions('Wer den Rettungswurf nicht besteht, ist verängstigt und kann nicht bezaubert werden.')).toEqual(['frightened']);
+  });
+});
+
 describe('damage plus the spellcasting ability modifier', () => {
   it('is read from the SRD text (Spiritual Weapon)', () => {
     const facts = spellFacts(spells.find((spell) => spell.slug === 'spiritual-weapon')!.description.en);

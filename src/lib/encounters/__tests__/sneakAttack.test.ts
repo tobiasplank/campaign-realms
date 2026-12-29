@@ -86,4 +86,10 @@ describe('Sneak Attack (SRD 5.2.1)', () => {
     // Once per turn, so the Reaction in somebody else's turn may use it again
     expect(sneakSpent(deriveState(list, authority), 'rogue', sneak)).toBe(false);
   });
+
+  it('stays in the name of an attack with a very long weapon name', () => {
+    const long = withSneak({ name: 'Dagger of the '.padEnd(80, 'x'), toHit: 5, damage: '1d4+3' }, sneak, template);
+    expect(long.name.length).toBeLessThanOrEqual(80);
+    expect(long.name).toContain(sneak.name);
+  });
 });

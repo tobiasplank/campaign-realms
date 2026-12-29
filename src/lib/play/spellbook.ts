@@ -249,6 +249,20 @@ export function castChoices(entry: SpellbookEntry, state: CharacterPlayState, li
   return choices;
 }
 
+/**
+ * The way a sheet offers first: the first that can be used now, up to the
+ * lowest spell slot. With that slot spent too it stays the choice, greyed
+ * out: a higher slot is only ever spent when the caster picks it.
+ */
+export function mainChoice(choices: readonly CastChoice[]): CastChoice | null {
+  const lowest = choices.findIndex(({ option }) => option.kind === 'slot' || option.kind === 'pact');
+  const cheap = lowest === -1 ? choices : choices.slice(0, lowest + 1);
+  return cheap.find(({ usable }) => usable) ?? cheap.at(-1) ?? null;
+}
+
+/** Whether a spell can be cast in a fight now, by whatever way; a Ritual takes too long for one */
+export const castableNow = (choices: readonly CastChoice[]): boolean => choices.some(({ option, usable }) => usable && option.kind !== 'ritual');
+
 /** Ways to cast a spell at once that can be used now (order of `castChoices`, without the Ritual) */
 export function castOptions(entry: SpellbookEntry, state: CharacterPlayState, limits: PlayLimits): CastOption[] {
   return castChoices(entry, state, limits).flatMap((choice) => (choice.usable && choice.option.kind !== 'ritual' ? [choice.option] : []));
