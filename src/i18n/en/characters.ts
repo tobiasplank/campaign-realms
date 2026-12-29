@@ -388,10 +388,8 @@ export const texts = {
       notNeeded: "Characters of DM roles need no approval.",
     },
     review: {
-      openOwn: "Open my character",
       ownerOnly: "Only {name} can change this character.",
       alreadyApproved: "Already approved.",
-      releaseOwn: "Your own character: leave the campaign from your character page.",
       heading: "Player characters",
       text: "Characters of this campaign. Open one to see its sheet.",
       empty: "No character has joined this campaign yet.",
@@ -419,7 +417,6 @@ export const texts = {
       approvedNow: "The character was approved.",
       approvedNotKept: "The character was approved, but without a checkpoint: the text storage of {name} is full. Let them know that older checkpoints or other content have to be deleted there.",
       approveFailed: "The character could not be approved.",
-      selfApprovalBlocked: "Another DM role has to approve your own character.",
       notComplete: "Drafts can't be approved.",
       myEmpty: "You have no character in this campaign yet.",
       create: "Create character",

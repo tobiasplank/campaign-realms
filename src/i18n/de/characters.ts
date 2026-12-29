@@ -390,10 +390,8 @@ export const texts: typeof english = {
       notNeeded: "Charaktere von DM-Rollen brauchen keine Freigabe.",
     },
     review: {
-      openOwn: "Meinen Charakter öffnen",
       ownerOnly: "Nur {name} kann diesen Charakter ändern.",
       alreadyApproved: "Bereits freigegeben.",
-      releaseOwn: "Dein eigener Charakter: Verlasse die Kampagne über deine Charakterseite.",
       heading: "Spieler-Charaktere",
       text: "Charaktere dieser Kampagne. Öffne einen, um seinen Bogen zu sehen.",
       empty: "Dieser Kampagne ist noch kein Charakter beigetreten.",
@@ -421,7 +419,6 @@ export const texts: typeof english = {
       approvedNow: "Der Charakter wurde freigegeben.",
       approvedNotKept: "Der Charakter wurde freigegeben, aber ohne Sicherungspunkt: Der Textspeicher von {name} ist voll. Gib Bescheid, dass dort ältere Sicherungspunkte oder andere Inhalte gelöscht werden müssen.",
       approveFailed: "Der Charakter konnte nicht freigegeben werden.",
-      selfApprovalBlocked: "Deinen eigenen Charakter muss eine andere Person mit DM-Rolle freigeben.",
       notComplete: "Entwürfe können nicht freigegeben werden.",
       myEmpty: "Du hast noch keinen Charakter in dieser Kampagne.",
       create: "Charakter erstellen",
