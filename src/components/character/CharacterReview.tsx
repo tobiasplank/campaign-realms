@@ -42,7 +42,8 @@ import '../../i18n/parts/identity';
 import '../../i18n/parts/players';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
-import { queueToast, showToast } from '../../lib/ui/toast';
+import { watchCockpitCover } from '../../lib/ui/cockpit';
+import { dismissToast, queueToast, showLastingToast, showToast } from '../../lib/ui/toast';
 import { hasTypedText } from '../../lib/ui/unsavedText';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ContentKind } from '../../lib/srd/content';
@@ -670,6 +671,9 @@ function Review({
 /** Other members see the character's rolls, actions, spells, features and companions */
 const OTHER_MEMBER_HIDDEN_TABS = ['persona', 'inventory'] as const;
 
+/** The message about a character handed over to its reader */
+const RECEIVED_TOPIC = 'character-received';
+
 function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterReviewProps) {
   const dictionary = getTranslations(lang);
   const { record, outcomes, open, reload } = useReviewRecord(initialProps.record, initialProps.isDm);
@@ -682,6 +686,13 @@ function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterRe
     if (hasTypedText()) setStays(true);
     else window.location.replace(characterPath(record.publicId) + window.location.hash);
   }, [received, record.publicId]);
+  // The open cockpit of a phone, where the text may stand, would cover the hint
+  const { received: hint, openOwn } = dictionary.characters.review;
+  useEffect(() => {
+    if (!stays) return;
+    const open = { label: openOwn, run: () => window.location.assign(characterPath(record.publicId)) };
+    return watchCockpitCover((covers) => (covers ? showLastingToast(hint, open, 'info', RECEIVED_TOPIC) : dismissToast(RECEIVED_TOPIC)));
+  }, [stays, hint, openOwn, record.publicId]);
   // Other members don't see what a character carries
   const { campaignPublicId, isDm, modules } = initialProps;
   const papers = useMemo(() => (isDm && record.campaignId ? { id: record.campaignId, publicId: campaignPublicId, modules } : null), [isDm, record.campaignId, campaignPublicId, modules]);
@@ -691,9 +702,9 @@ function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterRe
     {stays && (
       <Alert tone="info" className="mb-4">
         <span className="flex flex-wrap items-center justify-between gap-3">
-          <span>{dictionary.characters.review.received}</span>
+          <span>{hint}</span>
           <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterPath(record.publicId)}>
-            {dictionary.characters.review.openOwn}
+            {openOwn}
           </a>
         </span>
       </Alert>

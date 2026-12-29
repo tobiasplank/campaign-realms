@@ -1824,8 +1824,9 @@ button.realm-pack-list__name:focus-visible {
 }
 
 @media (max-width: 639px) {
+  /* Side by side; one below the other where large text would leave no room for the values */
   .realm-vitals__capsules {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.25rem, 34%)), 1fr));
   }
 }
 

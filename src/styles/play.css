@@ -842,13 +842,16 @@
     justify-content: center;
   }
   .realm-vitals__stack {
-    flex-direction: row;
+    flex-flow: row wrap;
     flex-basis: 100%;
     width: auto;
     height: auto;
   }
-  .realm-vitals__stack > * {
+  /* Narrow screens and large text: what no longer fits beside the amount goes below it */
+  .realm-vitals__stack > *,
+  .realm-vitals__stack > .realm-split-button {
     width: auto;
+    min-width: min-content;
     flex: 1 1 0;
   }
   .realm-vitals__stack > .realm-amount {
@@ -861,8 +864,10 @@
   }
   .realm-vitals__col--capsules {
     flex-basis: 100%;
+    min-width: 0;
   }
   .realm-vitals__col--capsules .realm-vitals__controls {
+    flex-wrap: wrap;
     justify-content: center;
   }
 }
