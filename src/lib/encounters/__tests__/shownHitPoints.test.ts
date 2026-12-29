@@ -28,7 +28,7 @@ function fight() {
   const bram = () => shownState({ events, authority, lockedPublic: 0 }).combatants[0];
   add({ t: 'start', title: 'Ambush' });
   add({ t: 'join', combatants: [{ pid: 'bram', name: 'Bram', side: 'players', kind: 'pc', characterId: BRAM }] });
-  return { events, add, hurt, book, said, report, bram, shown: () => bram().pc, own: () => pcHitPoints(sheet, limits), change: (to: (state: CharacterPlayState) => CharacterPlayState) => (sheet = to(sheet)) };
+  return { events, add, hurt, book, said, report, bram, shown: () => bram().pc, own: () => pcHitPoints(sheet, limits), booked: () => pcHitPoints(bookEncounterChanges(sheet, limits, ENCOUNTER, events, authority, BRAM).state, limits), change: (to: (state: CharacterPlayState) => CharacterPlayState) => (sheet = to(sheet)) };
 }
 
 const alive: Partial<PcHitPoints> = { dying: false, dead: false, deathSaves: { successes: 0, failures: 0 } };
@@ -170,5 +170,92 @@ describe('hit points shown before the owner has booked them', () => {
     f.report();
     f.add({ t: 'pchp', pid: 'bram', change: 'heal', amount: 3 }, PLAYER);
     expect(f.shown()).toMatchObject({ hp: 8 });
+  });
+
+  it('leaves out a killing blow taken back after the player was here in between', () => {
+    const f = fight();
+    f.report();
+    const blow = f.hurt('damage', 30);
+    f.book();
+    f.report();
+    f.add({ t: 'pcundo', event: blow });
+    const hit = f.hurt('damage', 4);
+    expect(f.shown()).toMatchObject({ hp: 7, ...alive });
+    f.book();
+    f.report();
+    f.add({ t: 'pcundo', event: hit });
+    expect(f.shown()).toMatchObject({ hp: 11, ...alive });
+    f.book();
+    expect(f.shown()).toEqual(f.own());
+  });
+
+  /** The same numbers in every run */
+  const numbers = (seed: number) => () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  it.each([['the DM alone', false], ['the player, too', true]])('shows what the sheet books, whatever happens (%s changes something)', (_name, owner) => {
+    let compared = 0;
+    const wrong: string[] = [];
+    for (let seed = 1; seed <= 600; seed++) {
+      const random = numbers(seed);
+      const upTo = (max: number) => 1 + Math.floor(random() * max);
+      const f = fight();
+      f.report();
+      const undoable: number[] = [];
+      const did: string[] = [];
+      for (let step = 0; step < 14; step++) {
+        const roll = random();
+        if (roll < 0.45) {
+          const change = (['damage', 'damage', 'heal', 'temp', 'revive'] as const)[Math.floor(random() * 5)];
+          const amount = upTo(change === 'damage' ? 30 : 8);
+          undoable.push(f.hurt(change, amount));
+          did.push(`${change} ${amount}`);
+        } else if (roll < 0.65 && undoable.length > 0) {
+          const [event] = undoable.splice(Math.floor(random() * undoable.length), 1);
+          f.add({ t: 'pcundo', event });
+          did.push(`undo ${event}`);
+        } else if (roll < 0.8) {
+          f.book();
+          f.report();
+          did.push('report');
+        } else if (owner && roll < 0.9) {
+          f.book();
+          const hp = upTo(11);
+          f.change((state) => setCurrentHp(state, limits, hp));
+          f.report();
+          did.push(`own ${hp}`);
+        }
+        compared++;
+        const [shown, own] = [f.shown(), f.booked()];
+        if (JSON.stringify(shown) !== JSON.stringify(own)) wrong.push(`${seed}: ${did.join(', ')}: ${shown?.hp}/${shown?.dead} for ${own.hp}/${own.dead}`);
+      }
+    }
+    expect(compared).toBe(8400);
+    expect(wrong.length + ' ' + wrong.slice(0, 5).join('; ')).toBe('0 ');
+  });
+
+  it('says nothing about a first report that held the blow, unless only one start leads to it', () => {
+    const f = fight();
+    const blow = f.hurt('damage', 30);
+    f.book();
+    f.report();
+    expect(f.shown()).toMatchObject({ hp: 0, dead: true });
+    f.add({ t: 'pcundo', event: blow });
+    // Nobody but the player's page knows the hit points from before it
+    expect(f.shown()).toBeNull();
+    expect(canMove(f.bram())).toBe(false);
+    f.book();
+    f.report();
+    expect(f.shown()).toMatchObject({ hp: 11, ...alive });
+
+    const g = fight();
+    const hit = g.hurt('damage', 4);
+    g.hurt('damage', 2);
+    g.book();
+    g.report();
+    g.add({ t: 'pcundo', event: hit });
+    expect(g.shown()).toMatchObject({ hp: 9, ...alive });
   });
 });
