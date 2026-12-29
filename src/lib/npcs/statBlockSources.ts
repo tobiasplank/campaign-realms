@@ -29,7 +29,7 @@ export interface Candidate {
   load: () => Promise<StatBlockCopy | null>;
 }
 
-const validMonster = (data: unknown): data is MonsterData => validateContentData('monster', data, []).length === 0;
+export const validMonster = (data: unknown): data is MonsterData => validateContentData('monster', data, []).length === 0;
 
 /** Stat blocks of the campaign: own creatures, commoner stat blocks and other NPCs than `record` */
 export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, list: NpcListResponse, library: CampaignLibrary, keys: CampaignKeys, identity: Identity, lang: string): Promise<Candidate[]> {
