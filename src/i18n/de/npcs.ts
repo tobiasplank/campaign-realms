@@ -35,6 +35,8 @@ export const texts: typeof english = {
     cancel: "Abbrechen",
     created: "Der NPC wurde angelegt.",
     failedAction: "Das hat nicht geklappt. Bitte versuche es erneut.",
+    notesKept:
+      "Es wurde nichts geändert. Bei diesem NPC stehen noch Notizen, die nur für DMs bestimmt sind, und sie ließen sich gerade nicht in die Notiz der DMs verschieben. Versuche es gleich noch einmal oder weise den NPC vorerst ohne Spielerlaubnis zu.",
     changedMeanwhile: "Jemand anderes mit DM-Rolle hat diesen NPC inzwischen geändert. Deine Eingaben stehen noch hier, sind aber nicht alle gespeichert. Kopiere deinen Text, lade die Seite neu und ergänze ihn dort.",
     unnamed: "NPC ohne Namen",
     unknown: "Unbekanntes Mitglied",
