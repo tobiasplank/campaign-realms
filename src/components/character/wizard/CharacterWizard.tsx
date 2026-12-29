@@ -20,13 +20,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import Toggle from '../../base/Toggle';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import EditGate from '../EditGate';
-import RekeyNotice from '../RekeyNotice';
 import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import { StepDetails } from './StepDetails';
@@ -86,6 +86,9 @@ import { isComplete, validateCharacterBuild } from '../../../lib/rules/srd521/va
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { isEmptyProfile, parseCharacterProfile, parseCharacterSheet, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
+
+/** Only for a character whose keys changed; it brings the handover of its inventory */
+const RekeyNotice = later(() => import('../RekeyNotice'), { spinner: true });
 
 const AUTOSAVE_INTERVAL_MS = 2000;
 

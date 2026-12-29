@@ -6,8 +6,7 @@
  * has; without it the ones it has are changed. DM roles only.
  */
 import CampaignAreaLayout from '../../../../../../layouts/CampaignAreaLayout.astro';
-import NpcBlockEditor from '../../../../../../components/campaign/players/NpcBlockEditor';
-import NpcClassEditor from '../../../../../../components/campaign/players/NpcClassEditor';
+import NpcEditor from '../../../../../../components/campaign/players/NpcEditor';
 import { memberPage } from '../../../../../../lib/campaignContent/pages';
 import { npcPath } from '../../../../../../lib/campaign/paths';
 import { npcCombatOf } from '../../../../../../lib/npcs/server';
@@ -35,5 +34,5 @@ const editor = { lang: locale, userId: page.userId, campaignId: campaign.id, cam
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="players" width="wide">
-  {values === 'build' ? <NpcClassEditor client:only="react" {...editor} /> : <NpcBlockEditor client:only="react" {...editor} srdKinds={['item']} srdLanguages={srdLanguages} anew={asked !== null} />}
+  {values === 'build' ? <NpcEditor values="build" client:only="react" {...editor} /> : <NpcEditor values="statblock" client:only="react" {...editor} srdKinds={['item']} srdLanguages={srdLanguages} anew={asked !== null} />}
 </CampaignAreaLayout>

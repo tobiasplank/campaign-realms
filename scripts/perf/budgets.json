@@ -88,6 +88,7 @@
       "css": 66
     },
     "/campaigns/[publicId]/players/npcs/[npcId]/edit": {
+      "views": 400,
       "css": 66
     },
     "/campaigns/[publicId]/quests": {
