@@ -1,0 +1,10 @@
+{
+  "parts": {
+    "shops": "patch",
+    "assistant": "patch",
+    "srd-content": "patch",
+    "inventory": "patch",
+    "encounters": "patch"
+  },
+  "summary": "Show the name of campaign items the assistant put into a shop, also after they were bought"
+}

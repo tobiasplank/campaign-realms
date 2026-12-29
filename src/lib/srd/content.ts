@@ -161,6 +161,18 @@ export const srdRef = (kind: ContentKind, slug: string): string => `srd:${kind}:
 /** `campaign:<content_id>@<revision>` */
 export const campaignRef = (contentId: string, revision: number): string => `campaign:${contentId}@${revision}`;
 
+const BARE_CAMPAIGN_REF = /^campaign:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * Shops and inventories may hold campaign items without a revision, as the
+ * assistant wrote them until 2026-12-29. Readers of those lines name the
+ * first one, which leads to the current entry like every older revision.
+ */
+export const withRevision = (ref: string): string => (BARE_CAMPAIGN_REF.test(ref) ? `${ref.toLowerCase()}@1` : ref);
+
+/** A reference without the revision of campaign content: equal for everything that names the same thing */
+export const contentKey = (ref: string): string => (ref.startsWith('campaign:') ? ref.split('@')[0] : ref);
+
 export function parseContentRef(value: unknown): ContentRef | null {
   if (typeof value !== 'string' || value.length > 128) return null;
   const [source, ...rest] = value.split(':');
