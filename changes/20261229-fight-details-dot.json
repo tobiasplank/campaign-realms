@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "A press on the \"i\" of a creature opens its details while participants of an encounter are chosen"
+}
