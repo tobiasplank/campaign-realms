@@ -99,6 +99,8 @@ describe('a live stream the browser gave up on', () => {
     expect(asked.mock.calls.length).toBeGreaterThan(10);
     expect(asked.mock.calls.length).toBeLessThan(35);
     answers = [200];
+    while (FakeSource.all.length === 1) await vi.advanceTimersByTimeAsync(1_000);
+    last().opens();
     await vi.advanceTimersByTimeAsync(300_000);
     expect(FakeSource.all).toHaveLength(2);
   });
@@ -107,6 +109,8 @@ describe('a live stream the browser gave up on', () => {
     answers = [status];
     const one = listener();
     stop = subscribeRealtime('c', one);
+    last().opens();
+    last().says('beat');
     last().breaks(2);
     await vi.advanceTimersByTimeAsync(3_600_000);
     expect([asked.mock.calls.length, FakeSource.all.length]).toEqual([12, 1]);
@@ -150,6 +154,14 @@ describe('a live stream that died without a word', () => {
     expect(one.onChange.mock.calls).toEqual([[null]]);
     // Nothing is known about the new one until it beats
     await vi.advanceTimersByTimeAsync(600_000);
+    expect(FakeSource.all).toHaveLength(2);
+  });
+
+  it('is replaced when it gets no answer at all, as over a connection that is dead', async () => {
+    stop = subscribeRealtime('c', listener());
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeSource.all).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(40_000);
     expect(FakeSource.all).toHaveLength(2);
   });
 

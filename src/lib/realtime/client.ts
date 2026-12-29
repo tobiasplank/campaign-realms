@@ -33,7 +33,7 @@ interface Connection {
   wasOpen: boolean;
   /** The browser gave up on a stream before this one: listeners may have missed signals even if none was ever open */
   gap: boolean;
-  /** When the stream said something last, once it is known to beat (older servers don't) */
+  /** When the stream began or said something last; null while nothing is to be heard: between two tries, and from a server that does not beat */
   heard: number | null;
   /** How often in a row the page had to ask again */
   tries: number;
@@ -75,6 +75,7 @@ async function askStream(campaignId: string | null): Promise<'open' | 'refused' 
 /** Asks again after a while; ends when nobody listens any more or the person is no member */
 function retryLater(key: string, campaignId: string | null, connection: Connection, delay = retryDelay(connection.tries++)): void {
   const current = () => connections.get(key) === connection;
+  connection.heard = null;
   connection.retry = window.setTimeout(() => {
     connection.retry = null;
     void askStream(campaignId).then((answer) => {
@@ -99,7 +100,7 @@ function connect(key: string, connection: Connection): void {
   connection.source.close();
   if (connection.retry !== null) window.clearTimeout(connection.retry);
   connection.retry = null;
-  connection.heard = null;
+  connection.heard = Date.now();
   connection.gap = true;
   if (campaignId) setCampaignLive(campaignId, false);
   markOld(`stream:${key}`);
@@ -140,7 +141,7 @@ function watchStreams(): void {
 }
 
 function open(key: string, campaignId: string | null): Connection {
-  const connection: Connection = { source: new EventSource(urlFor(campaignId)), listeners: new Set(), wasOpen: false, gap: false, heard: null, tries: 0, retry: null };
+  const connection: Connection = { source: new EventSource(urlFor(campaignId)), listeners: new Set(), wasOpen: false, gap: false, heard: Date.now(), tries: 0, retry: null };
   hear(connection.source, key, campaignId, connection);
   connections.set(key, connection);
   watchStreams();
@@ -150,6 +151,7 @@ function open(key: string, campaignId: string | null): Connection {
 function hear(source: EventSource, key: string, campaignId: string | null, connection: Connection): void {
   source.addEventListener('open', () => {
     markFresh(`stream:${key}`);
+    connection.heard = null;
     if (campaignId) setCampaignLive(campaignId, true);
     // A reopened stream may have missed signals: everyone reloads once.
     if (connection.wasOpen || connection.gap) connection.listeners.forEach((listener) => listener.onChange(null));
