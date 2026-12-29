@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/asks';
+import { closedOffers, rememberClosed } from '../../lib/campaign/closedOffers';
 import { formatMessage } from '../../lib/ui/format';
 import { setNeedsYou } from '../../lib/ui/needsYou';
 import { isOccupied } from '../../lib/ui/occupied';
@@ -16,7 +17,11 @@ import RollAskDialog from './RollAskDialog';
 import type { AskedRoll } from './useAskedRolls';
 import type { Roller } from './useRoller';
 
+/** A roll that just came into the dialog waits this long for a click: it may have been meant for the one before */
+export const SETTLE_MS = 600;
+
 interface AskedRollsProps {
+  userId: string;
   asks: readonly AskedRoll[];
   /** Takes a roll off the list; false when it was gone */
   onTake: (id: string) => Promise<boolean>;
@@ -30,7 +35,7 @@ interface AskedRollsProps {
 
 const topicOf = (id: string) => `roll:${id}`;
 
-export default function AskedRolls({ asks, onTake, roller, onHeal, character, dictionary }: AskedRollsProps) {
+export default function AskedRolls({ userId, asks, onTake, roller, onHeal, character, dictionary }: AskedRollsProps) {
   const t = dictionary.asks;
   /** Rolls in the dialog; the others wait as hints */
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -53,18 +58,28 @@ export default function AskedRolls({ asks, onTake, roller, onHeal, character, di
   );
 
   const dialogOpen = inDialog.length > 0;
+  const currentId = inDialog[0]?.id ?? null;
+  const [settled, setSettled] = useState<string | null>(null);
+  useEffect(() => {
+    if (currentId === null) return;
+    const timer = window.setTimeout(() => setSettled(currentId), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [currentId]);
   useEffect(() => {
     const fresh = asks.filter(({ id }) => !placed.current.has(id));
     for (const { id } of fresh) placed.current.add(id);
-    // One more joins those in the dialog
-    if (fresh.length > 0 && (dialogOpen || !isOccupied())) setOpened((current) => new Set([...current, ...fresh.map(({ id }) => id)]));
-    else fresh.forEach(hint);
+    // One more joins those in the dialog; one put aside on another page only hints
+    const closed = closedOffers(userId);
+    const free = dialogOpen || !isOccupied();
+    const opening = fresh.filter(({ id }) => free && !closed.has(id));
+    if (opening.length > 0) setOpened((current) => new Set([...current, ...opening.map(({ id }) => id)]));
+    fresh.filter((ask) => !opening.includes(ask)).forEach(hint);
     for (const id of hinted.current) {
       if (asks.some((ask) => ask.id === id)) continue;
       hinted.current.delete(id);
       dismissToast(topicOf(id));
     }
-  }, [asks, dialogOpen, hint]);
+  }, [userId, asks, dialogOpen, hint]);
   useEffect(() => setNeedsYou(source, asks.map((ask) => ({ key: topicOf(ask.id), icon: 'dices', text: textOf(ask), openLabel: t.open, open: () => open(ask.id) }))), [source, asks, textOf, open, t.open]);
   useEffect(() => {
     const shown = hinted.current;
@@ -100,7 +115,10 @@ export default function AskedRolls({ asks, onTake, roller, onHeal, character, di
   };
   const aside = () => {
     setOpened(new Set());
-    inDialog.forEach(hint);
+    for (const item of inDialog) {
+      rememberClosed(userId, item.id);
+      hint(item);
+    }
   };
-  return <RollAskDialog key={ask.id} roll={roll} more={inDialog.length - 1} character={character} roller={roller} busy={busy} onRoll={() => void take(ask.id, rollNow)} onDecline={() => void take(ask.id, () => undefined)} onClose={aside} dictionary={dictionary} />;
+  return <RollAskDialog key={ask.id} roll={roll} more={inDialog.length - 1} character={character} roller={roller} busy={busy || settled !== ask.id} onRoll={() => void take(ask.id, rollNow)} onDecline={() => void take(ask.id, () => undefined)} onClose={aside} dictionary={dictionary} />;
 }

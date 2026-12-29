@@ -1,12 +1,14 @@
 /** What a DM role asks or changes while a member's page loads is found, though no signal told the page of it */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RealtimeListener } from '../../../../lib/realtime/client';
+import OwnRolls from '../OwnRolls';
 import OwnValues from '../OwnValues';
 
 const page = await vi.hoisted(async () => (await import('../../../play/__tests__/fakeReact')).fakePage());
 const stream = vi.hoisted(() => ({ open: false, listeners: [] as RealtimeListener[] }));
 
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...page.hooks }));
+vi.mock('../../../../lib/play/requests', async (original) => ({ ...(await original<object>()), fetchPlayRequests: async (id: string) => (id === 'bram' ? [{ kind: 'roll' }] : []) }));
 vi.mock('../../../base/Later', () => ({ later: () => () => null }));
 vi.mock('../../../../lib/crypto/identity', () => ({ loadIdentityState: async () => ({ state: 'unlocked', identity: {} }) }));
 vi.mock('../../../../lib/campaign/keys', () => ({ ensureCampaignKeys: async () => ({}) }));
@@ -51,5 +53,10 @@ describe.each([true, false])('a page whose stream is open before it listens: %s'
 
   it('asks the server for changed values once it listens', async () => {
     expect(await looksAfter(() => OwnValues({ ...base, characters: [{ id: 'bram', changes: false }] }))).toEqual(['bram']);
+  });
+
+  it('finds an asked roll', async () => {
+    const characters = ['bram', 'runa'].map((id) => ({ id, publicId: id, rolls: false }));
+    expect(await looksAfter(() => OwnRolls({ ...base, characters }))).toEqual(['bram']);
   });
 });

@@ -37,20 +37,19 @@ export default function OwnRolls({ lang, userId, campaignId, characters, fights 
   const [asked, setAsked] = useState<Asked | null>(null);
   /** Characters whose rolls show here, each until its last one is done and stored */
   const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
-  const [looks, setLooks] = useState(0);
   useDmAutomat(
     userId,
     campaignId,
     TABLES,
-    async (keys, identity) => {
-      const first = looks === 0 && performance.now() < FRESH_MS;
-      setLooks((count) => count + 1);
-      const found = await Promise.all(characters.map(async ({ id, rolls }) => (first ? rolls : (await fetchPlayRequests(id)).some(({ kind }) => kind === 'roll'))));
+    async (keys, identity, first) => {
+      const fresh = first && performance.now() < FRESH_MS;
+      const found = await Promise.all(characters.map(async ({ id, rolls }) => (fresh ? rolls : (await fetchPlayRequests(id)).some(({ kind }) => kind === 'roll'))));
       const waiting = new Set(characters.filter((_, index) => found[index]).map(({ id }) => id));
       setAsked({ keys, identity, waiting });
       setShown((current) => new Set([...current, ...waiting]));
     },
-    { throttleMs: 300 },
+    // A roll asked between the page's answer and the stream is announced to nobody
+    { throttleMs: 300, catchUp: 'always' },
   );
   const onDone = useCallback((characterId: string) => setShown((current) => new Set([...current].filter((id) => id !== characterId))), []);
   if (!asked) return null;

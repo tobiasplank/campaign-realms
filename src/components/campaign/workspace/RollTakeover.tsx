@@ -115,7 +115,7 @@ function Asked({ play, ready, asked, character, userId, lang }: { play: OwnPlay;
   const dictionary = getTranslations(lang);
   const { state, limits, update } = play;
   const { roller } = useOwnRoller({ userId, name: ready.name, lang, dictionary, sheet: ready.derived.sheet, state, limits, update, writable: true });
-  return <AskedRolls asks={asked.asks} onTake={asked.take} roller={roller} onHeal={(amount) => update((now) => heal(now, limits, amount))} character={character} dictionary={dictionary} />;
+  return <AskedRolls userId={userId} asks={asked.asks} onTake={asked.take} roller={roller} onHeal={(amount) => update((now) => heal(now, limits, amount))} character={character} dictionary={dictionary} />;
 }
 
 /** The sheet can say why the character can't be used here */

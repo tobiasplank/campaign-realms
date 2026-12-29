@@ -5,18 +5,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlayRequestBody, StoredPlayRequest } from '../../../lib/play/requests';
 import type { Roller } from '../useRoller';
-import AskedRolls from '../AskedRolls';
+import AskedRolls, { SETTLE_MS } from '../AskedRolls';
 import RollAskDialog from '../RollAskDialog';
 import { useAskedRolls } from '../useAskedRolls';
 import { en } from '../../../i18n/en';
 
 const page = await vi.hoisted(async () => (await import('./fakeReact')).fakePage());
 const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, down: false }));
-const ui = vi.hoisted(() => ({ occupied: false, hints: new Map<string, { message: string; run: () => void }>(), said: [] as string[] }));
+const ui = vi.hoisted(() => ({ occupied: false, hints: new Map<string, { message: string; run: () => void }>(), said: [] as string[], closed: new Set<string>() }));
 
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...page.hooks }));
 vi.mock('../RollAskDialog', () => ({ default: () => null }));
 vi.mock('../../../lib/ui/occupied', () => ({ isOccupied: () => ui.occupied }));
+vi.mock('../../../lib/campaign/closedOffers', () => ({ closedOffers: () => ui.closed, rememberClosed: (_user: string, id: string) => void ui.closed.add(id) }));
 vi.mock('../../../lib/ui/toast', () => ({
   showToast: (message: string) => void ui.said.push(message),
   showLastingToast: (message: string, action: { run: () => void }, _tone: string, topic: string) => void ui.hints.set(topic, { message, run: action.run }),
@@ -48,7 +49,7 @@ let dialog: Shown | null = null;
 const render = () =>
   page.render(() => {
     const { asks, take } = useAskedRolls({ link, stateKey, enabled: true });
-    const element = AskedRolls({ asks, onTake: take, roller, onHeal: (amount) => void healed.push(amount), character: null, dictionary: en }) as { type: unknown; props: Shown } | null;
+    const element = AskedRolls({ userId: 'u', asks, onTake: take, roller, onHeal: (amount) => void healed.push(amount), character: null, dictionary: en }) as { type: unknown; props: Shown } | null;
     dialog = element?.type === RollAskDialog ? element.props : null;
   });
 const settle = async () => {
@@ -75,6 +76,7 @@ beforeEach(async () => {
   server.bodies.clear();
   Object.assign(ui, { occupied: false, said: [] });
   ui.hints.clear();
+  ui.closed.clear();
   rolled.length = healed.length = 0;
   render();
   await settle();
@@ -142,12 +144,43 @@ describe('rolls a DM role asks for', () => {
     expect([dialog, rolled, server.requests.length]).toEqual([null, [], 0]);
   });
 
+  it('put aside, they only hint on the next page', async () => {
+    ask('Stealth');
+    await signal();
+    dialog?.onClose();
+    page.reset();
+    ui.hints.clear();
+    render();
+    await settle();
+    expect([dialog, [...ui.hints.keys()]]).toEqual([null, ['roll:Stealth']]);
+    ui.hints.get('roll:Stealth')?.run();
+    render();
+    expect(dialog?.roll.label).toBe('Stealth');
+  });
+
+  it('take no click meant for the one before that went elsewhere', async () => {
+    ask('Stealth');
+    ask('Arcana');
+    await signal();
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    render();
+    expect([dialog?.roll.label, dialog?.busy]).toEqual(['Stealth', false]);
+    server.requests = server.requests.filter(({ id }) => id !== 'Stealth');
+    await signal();
+    expect([dialog?.roll.label, dialog?.busy]).toEqual(['Arcana', true]);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    render();
+    expect(dialog?.busy).toBe(false);
+  });
+
   it('stay when the server does not answer', async () => {
     ask('Stealth');
     await signal();
     server.down = true;
     dialog?.onRoll();
     await settle();
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    render();
     expect([rolled, dialog?.roll.label, dialog?.busy, ui.said]).toEqual([[], 'Stealth', false, [en.asks.rollFailed]]);
   });
 

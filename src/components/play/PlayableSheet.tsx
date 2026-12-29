@@ -260,7 +260,7 @@ export function PlaySession({
           onFighting={setFighting}
         />
       )}
-      {requestLink && asked.asks.length > 0 && <AskedRolls asks={asked.asks} onTake={asked.take} roller={ownRoller} onHeal={(amount) => update((now) => heal(now, limits, amount))} character={null} dictionary={dictionary} />}
+      {requestLink && asked.asks.length > 0 && <AskedRolls userId={userId} asks={asked.asks} onTake={asked.take} roller={ownRoller} onHeal={(amount) => update((now) => heal(now, limits, amount))} character={null} dictionary={dictionary} />}
     </SheetFightContext.Provider>
   );
 }

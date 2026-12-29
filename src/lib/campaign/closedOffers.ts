@@ -1,7 +1,8 @@
 /**
- * Offers whose hint the member closed on this device
- * (src/components/campaign/workspace/OwnOffers.tsx): only ids, the newest
- * ones. Without storage a hint comes back on the next page.
+ * What the member closed on this device: the hint of an offer
+ * (src/components/campaign/workspace/OwnOffers.tsx) and the dialog of an asked
+ * roll (src/components/play/AskedRolls.tsx). Only ids, the newest ones.
+ * Without storage it comes back on the next page.
  */
 import { isUuid } from '../validate';
 
@@ -22,6 +23,6 @@ export function rememberClosed(userId: string, state: string): void {
     const rest = [...closedOffers(userId)].filter((id) => id !== state);
     window.localStorage.setItem(keyOf(userId), JSON.stringify([...rest, state].slice(-KEPT)));
   } catch {
-    // Nothing is lost: the hint shows once more
+    // Nothing is lost: it shows once more
   }
 }

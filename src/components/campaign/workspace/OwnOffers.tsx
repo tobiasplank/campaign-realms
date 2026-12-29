@@ -60,7 +60,7 @@ export default function OwnOffers({ lang, userId, campaignId, named }: OwnOffers
       dismissToast(topic);
     }
     setNeedsYou('offers', offers.map((offer) => ({ key: topicOf(offer), icon: ICONS[offer.kind], text: textOf(offer), openLabel: t.open, open: hrefOf(offer) })));
-  });
+  }, { catchUp: true });
   useEffect(() => {
     const hints = shown.current;
     return () => {
