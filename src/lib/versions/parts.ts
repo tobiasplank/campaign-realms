@@ -187,6 +187,7 @@ export const PARTS = {
       'src/pages/campaigns/join.astro',
       'src/pages/join/',
       `${CAMPAIGN}/players/`,
+      `${CAMPAIGN_API}/character-edits.ts`,
       `${CAMPAIGN_API}/characters.ts`,
       `${CAMPAIGN_API}/invites/`,
       `${CAMPAIGN_API}/crowns.ts`,

@@ -8,17 +8,18 @@
  * stays, and the answer says so.
  */
 import type { Tool, ToolResult } from '../protocol';
-import { campaignArg, InputError, only, optionalId, text } from '../input';
+import { campaignArg, count, InputError, only, optionalId, text } from '../input';
 import { setXpTotal } from '../../../src/lib/campaign/advancementStore';
 import { holdingsCover } from '../../../src/lib/campaign/inventory';
 import { fetchInventory, recordInventoryChanges } from '../../../src/lib/campaign/inventoryStore';
-import { closeProposal, fetchProposal } from '../../../src/lib/characters/proposals';
+import { closeProposal, saveProposal } from '../../../src/lib/characters/proposals';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
 import { defaultConditionOf } from '../../../src/lib/items/carried';
 import { sendPlayRequest } from '../../../src/lib/play/requests';
 import { loadOwnCharacter, loadSharedCharacter, ownCharacter, type LoadedCharacter } from '../characterSource';
 import type { OpenCampaign } from '../session';
 import { counterEntry, playBack, xpWithout, type UndoRecord } from '../undo';
+import { storedProposal } from '../waitingProposal';
 import { isFighting } from './characterUpdate';
 import { explain, requireDm, type ToolContext } from './context';
 
@@ -34,13 +35,19 @@ interface Outcome {
 /** One part: null when it never arrived, otherwise what happened to it */
 type Part = { back: string } | { kept: string } | null;
 
-async function undoProposal(revision: number, character: LoadedCharacter, open: OpenCampaign): Promise<Part> {
-  const { proposal } = await fetchProposal(open.summary.id, character.id);
+async function undoProposal({ revision, former }: NonNullable<UndoRecord['proposal']>, character: LoadedCharacter, open: OpenCampaign): Promise<Part> {
+  const { response, key } = await storedProposal(open, character.id);
+  const { proposal } = response;
   if (!proposal || proposal.revision < revision) return null;
   if (proposal.revision > revision) return { kept: 'the proposal: a DM changed it since' };
   if (proposal.status !== 'sent') return { kept: 'the proposal: the player answered it already. What they accepted is on the sheet; send the former values with character_update if they should come back' };
-  await closeProposal({ campaignId: open.summary.id, characterId: character.id }, revision);
-  return { back: 'the proposal' };
+  const ctx = { campaignId: open.summary.id, characterId: character.id };
+  if (former?.proposal) {
+    await saveProposal(response, ctx, open.keys, open.identity, former.proposal, former.status, key);
+    return { back: 'the points added to the proposal; the one that waited before is back' };
+  }
+  await closeProposal(ctx, revision);
+  return former ? { kept: 'an older proposal it had replaced: nobody could read it any more, so it stays gone. The new proposal is taken back' } : { back: 'the proposal' };
 }
 
 async function undoXp(change: NonNullable<UndoRecord['xp']>, character: LoadedCharacter, open: OpenCampaign, reason: string): Promise<Part> {
@@ -101,12 +108,13 @@ export function characterUndoTools({ session }: ToolContext): Tool[] {
       name: 'character_undo',
       title: 'Take back a character change',
       description:
-        'DM roles: takes back in one step what the last character_update wrote for a character, also when the user cancelled that call half way: the proposal while the player has not answered it, Experience Points, coins and items, hit points and limited uses. Call it when the user cancelled a change or wants it back; call it again for the change before. Only changes of this assistant since signing in; what was changed since stays and is named in the answer.',
+        'DM roles: takes back in one step what the last character_update wrote for a character, also when the user cancelled that call half way: the proposal while the player has not answered it, Experience Points, coins and items, hit points and limited uses. Call it when the user cancelled a change or wants it back; call it again for the change before. Only changes of this assistant since signing in; what was changed since stays and is named in the answer. With "proposal" it takes back the proposal that waits for the player instead, whoever sent it and whenever: read it with character_read, show the user its points and ask first.',
       inputSchema: {
         type: 'object',
         properties: {
           campaign: { type: 'string', description: 'Campaign id from list_campaigns.' },
           id: { type: 'string', description: 'Character id, as given to character_update.' },
+          proposal: { type: 'integer', minimum: 1, description: 'Revision of the waiting proposal as character_read shows it: takes back this proposal and nothing else.' },
           reason: { type: 'string', maxLength: REASON_MAX, description: 'Short reason shown at the XP and inventory entries, in the language of the players.' },
         },
         required: ['campaign', 'id'],
@@ -114,7 +122,7 @@ export function characterUndoTools({ session }: ToolContext): Tool[] {
       },
       writes: () => 5,
       async call(input) {
-        only(input, ['campaign', 'id', 'reason']);
+        only(input, ['campaign', 'id', 'reason', 'proposal']);
         const publicId = campaignArg(input);
         const id = optionalId(input, 'id');
         if (!id) throw new InputError('"id" must be a character id from campaign_roster or character_list.');
@@ -122,6 +130,13 @@ export function characterUndoTools({ session }: ToolContext): Tool[] {
         try {
           const open = await session.open(publicId);
           requireDm(open);
+          if (input.proposal !== undefined) {
+            const revision = count(input, 'proposal', 999_999_999);
+            const { response } = await storedProposal(open, id);
+            if (response.proposal?.status !== 'sent' || response.proposal.revision !== revision) return fail('Nothing was taken back: this proposal does not wait any more, or it changed since. Read the character again.');
+            await closeProposal({ campaignId: open.summary.id, characterId: id }, revision);
+            return { text: 'The proposal is taken back; the player no longer sees it. Nothing on the sheet changed.' };
+          }
           const record = session.undo.last(publicId, id);
           if (!record) return { text: 'Nothing to take back: this assistant has written no change of this character since signing in.' };
           // The request on its way when the user cancelled may still arrive

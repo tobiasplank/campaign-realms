@@ -17,8 +17,8 @@ import { defaultPicturePath, isPictureKind, type PictureKind } from './pictureKi
 
 /** Edge of the square files; those of some kinds are larger and only say more of the same picture */
 const EDGE = 160;
-/** `square` for lists and details, `wide` for monsters on the cards of fights */
-export type PictureFile = 'square' | 'wide';
+/** `square` for lists and details, `wide` for monsters on the cards of fights, `wide-large` for the same on desktops */
+export type PictureFile = 'square' | 'wide' | 'wide-large';
 
 export interface DefaultPicture {
   slug: string;

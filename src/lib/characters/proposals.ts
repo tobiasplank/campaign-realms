@@ -132,7 +132,7 @@ export async function answerProposal(ctx: ProposalContext, opened: OpenProposal,
   await request(url(ctx.campaignId), { method: 'POST', body: JSON.stringify(body) });
 }
 
-/** DM roles end the takeover; with `revision` only while that revision still waits for its answer */
+/** DM roles take a proposal back or remove an answered one; with `revision` only while that revision still waits for its answer */
 export async function closeProposal(ctx: ProposalContext, revision?: number): Promise<void> {
   await request(`${url(ctx.campaignId, ctx.characterId)}${revision === undefined ? '' : `&revision=${revision}`}`, { method: 'DELETE' });
 }

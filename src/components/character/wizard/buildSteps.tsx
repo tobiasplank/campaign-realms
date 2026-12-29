@@ -48,6 +48,7 @@ export interface BuildStepsOptions {
   levelLocked?: boolean;
   /** Portraits the draft gave up (`StepProps`) */
   pictures?: StepProps['pictures'];
+  playerOnly?: StepProps['playerOnly'];
   /** Prefix of the step keys, when the steps join another wizard */
   keyPrefix?: string;
 }
@@ -69,7 +70,7 @@ export interface BuildSteps {
   checklist: WizardTask[];
 }
 
-export function useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked = false, pictures, keyPrefix = '' }: BuildStepsOptions): BuildSteps {
+export function useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked = false, pictures, playerOnly, keyPrefix = '' }: BuildStepsOptions): BuildSteps {
   // With the wizard, not with the step that shows them ([SEC-1])
   useOptionPictures();
   const t = dictionary.characterWizard;
@@ -78,7 +79,7 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
   const issues = useMemo(() => validateResolved(resolved, content, rulesOptions), [resolved, content, rulesOptions]);
   const key = (name: string) => `${keyPrefix}${name}`;
 
-  const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures };
+  const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures, playerOnly };
   const openSlots = (filter: (slot: ChoiceSlot) => boolean) => resolved.slots.filter(filter).some((slot) => isSlotOpen(slot, resolved.picks));
 
   const classChildren: WizardStep<CharacterDraft>[] = [];

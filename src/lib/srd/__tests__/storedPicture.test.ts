@@ -27,6 +27,7 @@ async function shown(path: string, kind: 'monster' | 'wide' = 'monster') {
 
 beforeEach(() => {
   vi.resetModules();
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) });
   pack = [];
 });
 

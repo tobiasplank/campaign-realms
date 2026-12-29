@@ -29,6 +29,7 @@ import type { PaperLook } from '../campaign/paperLook';
 import type { CharacterOptionRule, EntryKind, EntryPayload, NotePayload, RulesetManifest } from '../campaignContent/payload';
 import type { CalendarPayload } from '../calendar/index';
 import type { CatalogIndex } from '../catalog/model';
+import type { CharacterEdit, EditedBuild } from '../characters/edits';
 import type { CharacterSectionName } from '../crypto/characterSections';
 import type { AesEncryptedPayload, HybridPrivateKeys } from '../crypto/types';
 import type { DocumentPayload, DocumentSecretPayload, DocumentTextPayload } from '../documents/document';
@@ -186,6 +187,7 @@ interface OptionalFields {
   npc_play: OptionalKeys<NpcStatBlockPlay>;
   character_proposal: OptionalKeys<DmProposal> | Inside<'items[]', ProposalItem> | Inside<'items[].change', BuildChange>;
   proposal_answers: OptionalKeys<PlayerAnswers>;
+  character_edit: OptionalKeys<CharacterEdit> | Inside<'build.value', EditedBuild> | Inside<'story', NonNullable<CharacterEdit['story']>>;
   advancement_request: OptionalKeys<AdvancementRequest>;
   play_request: OptionalKeys<PlayRequestBody> | Inside<'roll', RollAsk> | Inside<'result', HandedOver> | Inside<'result.effects[]', OwnEffect>;
   repair_offer: OptionalKeys<RepairOfferBody> | Inside<'cast', NonNullable<RepairOfferBody['cast']>>;
@@ -321,6 +323,11 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), changed: { entry: '20261222-pause-fights' }, optional: { fights: true, notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true } },
   character_proposal: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-gaps' }, optional: { 'items[].key': true, 'items[].change.reset': true } },
   proposal_answers: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.5.0-alpha'), optional: {} },
+  character_edit: {
+    ...v1('character-sheet', 'src/lib/characters/edits.ts', ''),
+    changed: { entry: '20261228-edit-for-player' },
+    optional: { build: true, notes: true, name: true, profile: true, story: true, 'build.value.references': true, 'story.appearance': true, 'story.personality': true, 'story.ideals': true, 'story.bonds': true, 'story.flaws': true, 'story.backstory': true, 'story.secrets': true },
+  },
   advancement_request: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.8.0-alpha'), optional: {} },
   play_request: { part: 'character-sheet', file: 'src/lib/play/requests.ts', writes: null, reads: [], changed: { entry: '20261226-fight-handover' }, optional: { merge: true, fight: true, result: true, 'result.edit': true, 'result.effects[].chased': true, 'result.effects[].temp': true, 'result.effects[].deathSaves': true, 'result.effects[].voided': true, 'result.effects[].attack': true, 'roll.critical': true, 'roll.percent': true, 'roll.ability': true, 'roll.then': true } },
   repair_offer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.20.0-alpha'), optional: { cast: true, 'cast.ref': true } },

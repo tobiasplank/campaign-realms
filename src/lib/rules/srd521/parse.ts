@@ -347,6 +347,9 @@ function parseReferences(value: unknown): CharacterReferences | null {
   return result;
 }
 
+/** The notes on the sheet; null when malformed */
+export const parseNotes = (value: unknown): string | null => (isText(value, LIMITS.notes, true) ? value : null);
+
 export function parseCharacterSheet(value: unknown): CharacterSheetSection | null {
   if (!isObject(value) || !hasKeys(value, ['version', 'build', 'notes', 'references', 'companions'], ['version', 'build', 'notes'])) return null;
   if (value.version !== SECTION_VERSION || !isText(value.notes, LIMITS.notes, true)) return null;

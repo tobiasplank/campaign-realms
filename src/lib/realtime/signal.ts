@@ -20,6 +20,7 @@ export const REALTIME_TABLES = [
   'campaign_content',
   'campaign_party_members',
   'character_proposals',
+  'character_edits',
   'notifications',
   'campaign_messages',
   'campaign_logs',
