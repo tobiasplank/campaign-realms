@@ -9,6 +9,7 @@ import { texts as identity } from './de/identity';
 import { texts as campaign } from './de/campaign';
 import { texts as aiMark } from './de/aiMark';
 import { texts as openChoices } from './de/openChoices';
+import { texts as takeover } from './de/takeover';
 import { texts as assistant } from './de/assistant';
 import { texts as crowns } from './de/crowns';
 import { texts as dashboards } from './de/dashboards';
@@ -60,6 +61,7 @@ export const de: TranslationDictionary = {
   ...campaign,
   ...aiMark,
   ...openChoices,
+  ...takeover,
   ...assistant,
   ...crowns,
   ...dashboards,

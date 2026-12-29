@@ -66,7 +66,6 @@ import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content
 import CampaignRulesGate from './CampaignRulesGate';
 import EditGate from './EditGate';
 import { useAllowances } from './useAllowances';
-import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useApprovalNeed } from './useApprovalNeed';
 import { useGiftBooking } from './useGiftBooking';
@@ -84,6 +83,8 @@ import type { PlayStateWriter } from '../play/usePlayState';
 import '../../styles/sheet.css';
 
 const SheetFixes = later(() => import('./SheetFixes'));
+// Without it nobody knows which points it shows, so the sheet shows them all itself
+const ProposalPanel = later(() => import('./ProposalPanel'), { failed: ({ onPoints }) => onPoints(NOTHING_ASKED) });
 
 interface CharacterPageProps {
   lang: Locale;
@@ -179,6 +180,12 @@ function View({
       }),
     [record.id, identity],
   );
+
+  // Both are asked for while the sections are opened, so neither waits for the other
+  useEffect(() => {
+    if (record.campaignId) ProposalPanel.preload();
+    SheetFixes.preload();
+  }, [record.campaignId]);
 
   useEffect(() => {
     setLiveRecord(record);

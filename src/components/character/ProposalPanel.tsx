@@ -17,7 +17,6 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/characterWizard';
-import '../../i18n/parts/players';
 import type { Identity } from '../../lib/crypto/identity';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
 import { createCheckpoint, fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';

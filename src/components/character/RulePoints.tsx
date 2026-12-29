@@ -9,7 +9,7 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
-import '../../i18n/parts/players';
+import '../../i18n/parts/takeover';
 import { describeProblem } from '../campaign/players/problemText';
 import { AllowanceError } from '../../lib/characters/allowanceStore';
 import type { ResolvedBuild } from '../../lib/rules/srd521/choices';

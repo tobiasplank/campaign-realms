@@ -9,6 +9,7 @@ import { texts as identity } from './en/identity';
 import { texts as campaign } from './en/campaign';
 import { texts as aiMark } from './en/aiMark';
 import { texts as openChoices } from './en/openChoices';
+import { texts as takeover } from './en/takeover';
 import { texts as assistant } from './en/assistant';
 import { texts as crowns } from './en/crowns';
 import { texts as dashboards } from './en/dashboards';
@@ -60,6 +61,7 @@ export const en = {
   ...campaign,
   ...aiMark,
   ...openChoices,
+  ...takeover,
   ...assistant,
   ...crowns,
   ...dashboards,

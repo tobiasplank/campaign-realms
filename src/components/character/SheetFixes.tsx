@@ -12,7 +12,6 @@ import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/characterWizard';
-import '../../i18n/parts/players';
 import { describeProblem } from '../campaign/players/problemText';
 import { splitProblems } from '../../lib/characters/allowances';
 import { issueHref } from '../../lib/characters/wizardChecklist';

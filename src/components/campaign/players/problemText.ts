@@ -9,7 +9,7 @@
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/characterWizard';
-import '../../../i18n/parts/players';
+import '../../../i18n/parts/takeover';
 import type { ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { finalAbilityScores } from '../../../lib/rules/srd521/abilities';
 import { slotOfPath } from '../../../lib/rules/srd521/problems';
