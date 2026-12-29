@@ -253,13 +253,26 @@ async function rekeyCard(record: NpcRecord, list: NpcListResponse, keys: Campaig
   recordRevision(record.id, 'card', revision);
 }
 
+/** The NPC still holds notes for DM roles only that could not be moved, so nobody was given its sheet */
+export class NpcNotesKept extends Error {
+  override name = 'NpcNotesKept';
+}
+
 /**
  * Assigns the NPC to a member (or nobody). The member gets card and story,
- * and with play permission also sheet and play state.
+ * and with play permission also sheet and play state. The server keeps only
+ * the story back until a DM role has looked at it, so the notes in sheet and
+ * play state are moved before anybody gets those two.
  */
 export async function assignNpc(record: NpcRecord, userId: string | null, canPlay: boolean, list: NpcListResponse, keys: CampaignKeys, identity: Identity): Promise<void> {
   // Every list of NPCs reads this file and few assign one, so the ledger loads here; before the first write, so nothing stays half done
-  const { shareNpcEntries } = await import('../campaign/inventoryStore');
+  const [{ shareNpcEntries }, { settleNpc }] = await Promise.all([import('../campaign/inventoryStore'), import('./secretStore')]);
+  if (userId && canPlay) {
+    await settleNpc(record.campaignId, record.id, keys, identity).catch((err: unknown) => {
+      console.error('[npc] Checking a story failed:', err instanceof Error ? err.name : 'unknown');
+      throw new NpcNotesKept();
+    });
+  }
   await post(record.campaignId, record.id, { action: 'controller', userId, canPlay });
   // The ledger entries follow the reader: the member, or the owner again
   const readerKeys = list.memberKeys[userId ?? record.ownerId];

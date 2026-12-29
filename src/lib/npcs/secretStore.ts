@@ -18,7 +18,9 @@ import type { PortraitRef } from '../rules/srd521/portrait';
 import { keyedRowId } from '../crypto/rowId';
 import { confirmNpcStory, deleteNpc, fetchNpcs, openNpcSection, saveNpcSection } from './client';
 import { NPC_CONTENT } from './kinds';
-import { setPlayNotes } from '../play/state';
+import { emptyCompanionPlay, setCompanionNotes } from '../play/companions';
+import { setCompanionPlay, setPlayNotes, setTurnNote, type CharacterPlayState } from '../play/state';
+import type { CharacterSheetSection } from '../rules/srd521/parse';
 import { withSheetText, type NpcBase, type NpcSecretPayload } from './secret';
 import type { NpcListResponse, NpcRecord } from './wire';
 
@@ -119,6 +121,18 @@ export const saveNpcSecret = (campaignId: string, npcId: string, { shown, text, 
 /** One run per NPC and page: its own page and the work in the background may both find it */
 const settling = new Map<string, Promise<void>>();
 
+/** What the player noted during play: for themselves, for the next turn and about each companion, whose name stands before it */
+function playNotes(state: CharacterPlayState, sheet: CharacterSheetSection | null): string[] {
+  const names = new Map([...(sheet?.companions ?? []), ...(state.summons ?? [])].map(({ id, name }) => [id, name.trim()]));
+  const companions = Object.entries(state.companions ?? {}).flatMap(([id, { notes }]) => (notes?.trim() ? [names.get(id) ? `${names.get(id)}: ${notes.trim()}` : notes] : []));
+  return [state.notes ?? '', state.turnNote ?? '', ...companions];
+}
+
+function withoutPlayNotes(state: CharacterPlayState): CharacterPlayState {
+  const bare = setTurnNote(setPlayNotes(state, ''), '');
+  return Object.entries(state.companions ?? {}).reduce((next, [id, play]) => (play.notes ? setCompanionPlay(next, id, setCompanionNotes({ ...emptyCompanionPlay(), ...play }, '')) : next), bare);
+}
+
 async function settle(record: NpcRecord, list: NpcListResponse, keys: CampaignKeys, identity: Identity): Promise<void> {
   const { campaignId, id } = record;
   const story = await openNpcSection(record, 'story', list, keys, identity);
@@ -128,10 +142,11 @@ async function settle(record: NpcRecord, list: NpcListResponse, keys: CampaignKe
   // Notes of the player from before: whoever leads the NPC gets sheet and play state, and what they note from now on stays there
   const [sheet, state] = await Promise.all([openNpcSection(record, 'sheet', list, keys, identity), openNpcSection(record, 'state', list, keys, identity)]);
   for (const part of [sheet, state]) if (!part.ok && part.reason === 'locked') throw new Error('npc-notes-locked');
-  const texts = [secrets, sheet.ok ? sheet.value.notes : '', state.ok ? (state.value.notes ?? '') : ''].filter((text) => text.trim());
+  const played = state.ok ? playNotes(state.value, sheet.ok ? sheet.value : null).filter((text) => text.trim()) : [];
+  const texts = [secrets, sheet.ok ? sheet.value.notes : '', ...played].filter((text) => text.trim());
   if (texts.length > 0) await changeNpcSecret(campaignId, id, (text) => texts.reduce(withSheetText, text), keys, identity);
   if (sheet.ok && sheet.value.notes) await saveNpcSection(campaignId, id, 'sheet', { ...sheet.value, notes: '' }, sheet.handle, keys, identity);
-  if (state.ok && state.value.notes) await saveNpcSection(campaignId, id, 'state', setPlayNotes(state.value, ''), state.handle, keys, identity);
+  if (state.ok && played.length > 0) await saveNpcSection(campaignId, id, 'state', withoutPlayNotes(state.value), state.handle, keys, identity);
   if (!story.ok) return confirmNpcStory(campaignId, id, 0);
   let { handle } = story;
   if (secrets) {
@@ -147,6 +162,13 @@ export function settleNpcStory(record: NpcRecord, list: NpcListResponse, keys: C
   const run = settle(record, list, keys, identity).finally(() => settling.delete(record.id));
   settling.set(record.id, run);
   return run;
+}
+
+/** Settles the story of one NPC when nobody has looked at it yet; fails when that is not possible */
+export async function settleNpc(campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const list = await fetchNpcs(campaignId, { uncheckedOnly: true });
+  const record = list.records.find((entry) => entry.id === npcId);
+  if (record) await settleNpcStory(record, list, keys, identity);
 }
 
 /** Every NPC whose story nobody has looked at yet; one that fails doesn't hold up the others */

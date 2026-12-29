@@ -30,7 +30,7 @@ import { localize } from '../../../lib/srd/content';
 import { validateContentData, type CommonerGmData, type CommonerProfileData } from '../../../lib/srd/schema';
 import { parseCharacterBuild } from '../../../lib/rules/srd521/parse';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
-import { assignNpc, createNpc, fetchNpcs, npcCard, openNpcSection, setNpcRevealed } from '../../../lib/npcs/client';
+import { assignNpc, createNpc, fetchNpcs, NpcNotesKept, npcCard, openNpcSection, setNpcRevealed } from '../../../lib/npcs/client';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import type { NpcCombatCopy } from '../../../lib/npcs/giveStore';
 import type { CampaignPlayer } from '../../../lib/characters/server';
@@ -178,7 +178,7 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
       await load();
     } catch (err) {
       console.error('[npcs] Action failed:', err);
-      showToast(t.failedAction, 'danger');
+      showToast(err instanceof NpcNotesKept ? t.notesKept : t.failedAction, 'danger');
     }
   };
 

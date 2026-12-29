@@ -38,8 +38,8 @@ export interface NpcSecretPayload {
   base?: NpcBase;
 }
 
-/** Room for the longest story field and both notes of a character, and what a DM wrote beside them */
-export const NPC_SECRET_MAX = 80_000;
+/** Room for the longest story field and every note of a character and its companions, and what a DM wrote beside them */
+export const NPC_SECRET_MAX = 160_000;
 
 export function parseNpcSecret(value: Record<string, unknown>): NpcSecretPayload | null {
   const { v, npcId, text } = value;
