@@ -375,6 +375,8 @@ export const texts = {
     storage: {
       near: "The room for texts in this campaign is {percent} full.",
       full: "The room for texts in this campaign is {percent} full. Once it is full, no new content can be saved, and chat and log delete their oldest entries. Reading and deleting always work.",
+      nearMaps: "The room for maps in this campaign is {percent} full.",
+      fullMaps: "The room for maps in this campaign is {percent} full. Once it is full, no new maps can be uploaded. Viewing and deleting always work.",
       open: "View storage",
       hide: "Hide this hint",
     },

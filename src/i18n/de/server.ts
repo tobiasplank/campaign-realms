@@ -377,6 +377,8 @@ export const texts: typeof english = {
     storage: {
       near: "Der Platz für Texte in dieser Kampagne ist zu {percent} belegt.",
       full: "Der Platz für Texte in dieser Kampagne ist zu {percent} belegt. Ist er voll, lassen sich keine neuen Inhalte mehr speichern, und Chat und Protokoll löschen ihre ältesten Einträge. Lesen und Löschen geht immer.",
+      nearMaps: "Der Platz für Karten in dieser Kampagne ist zu {percent} belegt.",
+      fullMaps: "Der Platz für Karten in dieser Kampagne ist zu {percent} belegt. Ist er voll, lassen sich keine neuen Karten mehr hochladen. Ansehen und Löschen geht immer.",
       open: "Speicher ansehen",
       hide: "Hinweis ausblenden",
     },

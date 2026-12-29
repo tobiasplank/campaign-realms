@@ -115,8 +115,9 @@ let units: UnitSystem | undefined;
 let assistantOn = false;
 // Own characters: the browser takes over what DM roles change on them, `waits` what they changed before
 let ownCharacters: { id: string; waits: boolean }[] = [];
-// DM roles hear when the room for texts runs out
+// DM roles hear when the room for texts or for maps runs out
 let storage: StorageNoticeData | null = null;
+let mapStorage: StorageNoticeData | null = null;
 // What guests see on the invite, for the preview in the invite dialog
 let inviteCover: InviteCoverData = { src: null, crop: null, banner: null };
 // Requests for the gold crown wait only for the owner
@@ -126,15 +127,17 @@ if (campaign.id) {
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
   const db = createSupabaseServerClient(Astro);
   const isDm = isCampaignDm(userRole);
-  const [{ data }, { data: settings }, usage, limits, own] = await Promise.all([
+  const [{ data }, { data: settings }, usage, mapUsage, limits, own] = await Promise.all([
     db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
     db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
-    isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
+    isDm ? db.from('campaign_map_usage').select('bytes').eq('campaign_id', campaign.id).maybeSingle() : null,
+    isDm ? db.from('plan_limits').select('campaign_text_bytes, campaign_map_bytes').eq('plan', 'free').maybeSingle() : null,
     user && !user.isAdmin ? db.from('characters').select('id, character_edits(character_id)').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
   ]);
   // Without both numbers there is no notice; the page works without it
   if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');
+  if (mapUsage?.data && limits?.data) mapStorage = storageNotice(mapUsage.data.bytes, limits.data.campaign_map_bytes, current === 'overview');
   // Without an answer they wait for the next page
   if (own?.error) logApiError('campaign', 'Loading own characters failed', own.error);
   ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null }));
@@ -240,7 +243,8 @@ if (campaign.id) {
       <!-- Center Main Workspace / Stage -->
       <main class="realm-workspace-main flex-1 overflow-auto relative flex flex-col bg-surface-sunken">
         {campaign.id && user?.id && <KeyNotice client:only="react" lang={locale} userId={user.id} campaignId={campaign.id} isDm={isCampaignDm(userRole)} />}
-        {storage && campaign.public_id && settingsHref && <StorageNotice notice={storage} campaign={campaign.public_id} settingsHref={settingsHref} />}
+        {storage && campaign.public_id && settingsHref && <StorageNotice room="texts" notice={storage} campaign={campaign.public_id} settingsHref={settingsHref} />}
+        {mapStorage && campaign.public_id && settingsHref && <StorageNotice room="maps" notice={mapStorage} campaign={campaign.public_id} settingsHref={settingsHref} />}
         <slot />
       </main>
 
