@@ -141,6 +141,11 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
   const flowIndex = flow.findIndex((step) => step.key === currentKey);
   const currentStep = flow[flowIndex] ?? footer.find((step) => step.key === currentKey) ?? flow[0];
 
+  // What was refused may be put right on the step itself: the message goes with its reason
+  useEffect(() => {
+    if (error && !currentStep?.validate?.(data)) setError(null);
+  }, [error, currentStep, data]);
+
   const navigate = useCallback((key: string) => {
     setError(null);
     setCurrentKey(key);

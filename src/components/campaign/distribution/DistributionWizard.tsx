@@ -877,6 +877,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     coins: negate(Object.values(plan.coins).reduce<Purse>((sum, purse) => addPurses(sum, purse), {})),
     items: Object.values(plan.items).flat().map((item) => ({ ...item, quantity: -item.quantity })),
   };
+  /** As with whoever loses coins: where they don't reach, the stack stays as it is */
+  const chestShort = Object.entries(chestChange.coins).some(([key, count]) => (storageHeld?.coins[key] ?? 0) + count < 0);
   const itemsOf = (key: string, held: Holdings | null, items: readonly ItemChange[]) => ({ items: itemShares(context.unread.has(key) ? null : held, items, context.defaultCondition), known: held !== null && !context.unread.has(key) });
 
   const coinFields = (values: Record<string, number | null>, onChange: (next: Record<string, number | null>) => void, prefix: string) => (
@@ -951,7 +953,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           )}
           <CoinShares
             shares={[
-              ...givingChest.map((chest) => ({ ...chest, held: storageHeld?.coins ?? null, change: chestChange.coins, short: Object.entries(chestChange.coins).some(([key, count]) => (storageHeld?.coins[key] ?? 0) + count < 0) })),
+              ...givingChest.map((chest) => ({ ...chest, held: storageHeld?.coins ?? null, change: chestShort ? {} : chestChange.coins, short: chestShort })),
               ...recipients.map((recipient) => ({
                 ...recipient,
                 held: context.unread.has(recipient.key) ? null : (before(recipient.key)?.coins ?? null),

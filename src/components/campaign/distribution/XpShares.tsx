@@ -72,7 +72,9 @@ interface XpShareProps {
 
 function XpShare({ recipient, card, before, amount, field, t, lang }: XpShareProps) {
   const number = (value: number) => value.toLocaleString(lang);
-  const signed = amount.toLocaleString(lang, { signDisplay: 'exceptZero' });
+  // What really goes: nobody falls below zero
+  const real = before === null ? amount : clampXp(before + amount) - before;
+  const signed = real.toLocaleString(lang, { signDisplay: 'exceptZero' });
   const after = before === null ? null : clampXp(before + amount);
   const change = before !== null && after !== null && card ? xpChange(before, after, card.level) : null;
   const tone = amount < 0 ? 'text-danger' : 'text-gold';
@@ -88,8 +90,10 @@ function XpShare({ recipient, card, before, amount, field, t, lang }: XpSharePro
           : change.reached === null
             ? formatMessage(t.xpBar.highest, { level: change.level })
             : null;
+  const spoken = change === null ? t.xpBar.unknown : [total, reached, way].filter(Boolean).join(' · ');
   return (
     <ShareCard
+      spoken={spoken}
       recipient={recipient}
       face={card}
       about={
@@ -103,15 +107,15 @@ function XpShare({ recipient, card, before, amount, field, t, lang }: XpSharePro
           )}
         </>
       }
-      aside={field ?? (amount !== 0 && <span className={`whitespace-nowrap text-sm font-semibold ${tone}`}>{formatMessage(t.xpAmount, { xp: signed })}</span>)}
+      aside={field ?? (real !== 0 && <span className={`whitespace-nowrap text-sm font-semibold ${tone}`}>{formatMessage(t.xpAmount, { xp: signed })}</span>)}
     >
       {change === null || before === null || after === null ? (
         <p className="text-2xs text-fg-muted">{t.xpBar.unknown}</p>
       ) : (
         <>
-          <ProgressBar label={`${t.xp}: ${recipient.name}`} value={change.after} before={change.before} max={1} valueText={[total, reached, way].filter(Boolean).join(' · ')} />
-          <div className="flex flex-wrap justify-between gap-x-4 text-2xs text-fg-muted" aria-live="polite">
-            {amount === 0 ? (
+          <ProgressBar label={`${t.xp}: ${recipient.name}`} value={change.after} before={change.before} max={1} valueText={spoken} />
+          <div className="flex flex-wrap justify-between gap-x-4 text-2xs text-fg-muted">
+            {real === 0 ? (
               <span>{formatMessage(t.xpBar.same, { xp: number(before) })}</span>
             ) : (
               <span>

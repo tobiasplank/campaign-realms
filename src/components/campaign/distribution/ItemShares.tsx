@@ -26,15 +26,17 @@ interface ItemSharesProps {
 }
 
 export default function ItemShares({ shares, faces, content, labelOf, t, lang }: ItemSharesProps) {
+  const signed = (amount: number) => amount.toLocaleString(lang, { signDisplay: 'exceptZero' });
+  const spokenOf = (items: readonly ItemShare[]) => items.map(({ item, amount, short }) => [`${signed(amount)} ${labelOf(item)}`, short && t.notEnoughFor].filter(Boolean).join(' · ')).join(', ') || t.noChange;
   return (
     <ul className="grid gap-3 xl:grid-cols-2">
       {shares.map(({ items, known, ...recipient }) => (
-        <ShareCard key={recipient.key} recipient={recipient} face={faces.get(recipient.key)}>
+        <ShareCard key={recipient.key} recipient={recipient} face={faces.get(recipient.key)} spoken={spokenOf(items)}>
           {!known && items.length > 0 && <p className="text-2xs text-fg-muted">{t.xpBar.unknown}</p>}
           {items.length === 0 ? (
             <p className="text-2xs text-fg-muted">{t.noChange}</p>
           ) : (
-            <ul className="space-y-2" aria-live="polite">
+            <ul className="space-y-2">
               {items.map(({ key, item, amount, before, after, short }) => (
                 <li key={key} className="realm-item-share" data-less={amount < 0 ? 'true' : undefined}>
                   <span className="relative shrink-0">
@@ -54,7 +56,7 @@ export default function ItemShares({ shares, faces, content, labelOf, t, lang }:
                     )}
                     {short && <span className="block text-2xs font-semibold text-warning">{t.notEnoughFor}</span>}
                   </span>
-                  <span className="tabular-nums shrink-0 text-base font-semibold text-[color:var(--realm-share)]">{amount.toLocaleString(lang, { signDisplay: 'exceptZero' })}</span>
+                  <span className="tabular-nums shrink-0 text-base font-semibold text-[color:var(--realm-share)]">{signed(amount)}</span>
                 </li>
               ))}
             </ul>

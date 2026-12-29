@@ -9,6 +9,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
 import { addPurses, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
+import { formatPurse } from '../currency/labels';
 import ShareCard, { type ShareFace } from './ShareCard';
 import type { Recipient } from './shared';
 import styles from '../../../styles/shares.late.css?url';
@@ -47,11 +48,13 @@ export default function CoinShares({ shares, faces, currencyId, book, remainder,
           const before = held && ofCurrency(held);
           const now = ofCurrency(change);
           const empty = Object.keys(before ?? {}).length === 0 && Object.keys(now).length === 0;
+          const after = addPurses(before ?? {}, now);
+          const spoken = [before ? formatPurse(after, book, c, lang) || c.noCoins : t.xpBar.unknown, short && t.notEnoughFor].filter(Boolean).join(' · ');
           return (
-            <ShareCard key={recipient.key} recipient={recipient} face={faces.get(recipient.key)} about={short && <span className="text-2xs font-semibold text-warning">{t.notEnoughFor}</span>}>
-              <div aria-live="polite">
+            <ShareCard key={recipient.key} recipient={recipient} face={faces.get(recipient.key)} spoken={spoken} about={short && <span className="text-2xs font-semibold text-warning">{t.notEnoughFor}</span>}>
+              <div>
                 {!before && <p className="text-2xs text-fg-muted">{t.xpBar.unknown}</p>}
-                {empty ? before && <p className="text-2xs text-fg-muted">{c.noCoins}</p> : <CoinStacks purse={addPurses(before ?? {}, now)} before={before} book={book} labels={c} lang={lang} noTotal />}
+                {empty ? before && <p className="text-2xs text-fg-muted">{c.noCoins}</p> : <CoinStacks purse={after} before={before} book={book} labels={c} lang={lang} noTotal />}
               </div>
               {field}
             </ShareCard>
