@@ -61,9 +61,7 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { usePartyData } from '../workspace/usePartyData';
-import { loadWiki } from '../../../lib/wiki/store';
 import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/reads';
-import { wikiTitlesOf } from '../../../lib/wiki/titles';
 import { useLogNpcNames, useLogTitles } from '../logs/useLogTitles';
 import { useEncounterTitles } from '../../encounters/useEncounterTitles';
 import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
@@ -606,7 +604,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     if (!props.codex) return;
     let active = true;
     void (async () => {
-      const keys = await ensureCampaignKeys(campaignId, identity);
+      // What opens the wiki is large, and the page stands without it
+      const [{ loadWiki }, { wikiTitlesOf }, keys] = await Promise.all([import('../../../lib/wiki/store'), import('../../../lib/wiki/titles'), ensureCampaignKeys(campaignId, identity)]);
       const [wiki, reads] = await Promise.all([loadWiki(campaignId, keys, identity), fetchWikiReads(campaignId)]);
       if (!active) return;
       const ids = newWikiEntries(wiki.items, wiki.comments, reads, props.userId);
