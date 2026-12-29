@@ -186,6 +186,7 @@ export const texts: typeof english = {
       character_approved: "{actor} hat deinen Charakter in {campaign} freigegeben.",
       character_received: "{actor} hat dir in {campaign} einen Charakter übergeben.",
       checkpoint_missed: "Dein Charakter in {campaign} wurde ohne Sicherungspunkt freigegeben, weil dein Textspeicher voll ist. Lösche ältere Sicherungspunkte oder andere Inhalte und lege dann selbst einen an.",
+      character_edited: "{actor} hat deinen Charakter in {campaign} bearbeitet.",
       party_requested: "{actor} möchte in {campaign} einer Abenteurergruppe beitreten.",
       party_accepted: "Dein Charakter wurde in {campaign} in eine Abenteurergruppe aufgenommen.",
       proposal_received: "{actor} hat dir in {campaign} einen Vorschlag für deinen Charakter geschickt.",
