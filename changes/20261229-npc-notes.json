@@ -1,5 +1,5 @@
 {
-  "parts": { "players": "patch", "encryption": "none", "content": "patch" },
+  "parts": { "players": "patch", "encryption": "none", "content": "patch", "encounters": "none" },
   "summary": "Keep the notes of DM roles about an NPC in an entry of their own",
-  "reason": "Encryption stays as it is, its background work only looks at the story of NPCs as well"
+  "reason": "Encryption stays as it is, its background work only looks at the story of NPCs as well; the fight's reward is counted the same way in a file of its own"
 }
