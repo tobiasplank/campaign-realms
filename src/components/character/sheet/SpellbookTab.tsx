@@ -376,7 +376,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
       <div className="min-w-0 space-y-5">
         {shows('spellcasting') && (
           <div className="realm-spellbook__bar">
-            <div className="flex flex-wrap items-stretch gap-2">
+            <div className="realm-spellbook__stats">
               {distinct.map((entry) => (
                 <div key={entry.key} className="realm-spellbook__stat-group">
                   <div className="realm-spellbook__capsule">
@@ -391,7 +391,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                       onClick={roller ? () => roller.d20('spell-attack', distinct.length > 1 ? `${p.spellAttack} (${sourceName(entry)})` : p.spellAttack, entry.attackBonus) : undefined}
                     />
                   </div>
-                  {distinct.length > 1 && <span className="self-center px-1 text-2xs text-fg-muted">{sourceName(entry)}</span>}
+                  {distinct.length > 1 && <span className="realm-spellbook__source">{sourceName(entry)}</span>}
                   <SearchAlias id={searchId.castingStats(entry.key)} />
                 </div>
               ))}
@@ -400,7 +400,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                   <StatCapsule icon="book-open" value={formatMessage(t.preparedCount, entry)} label={counts.length > 1 ? `${t.prepared} (${entry.title})` : t.prepared} />
                 </div>
               ))}
-              <div className="ml-auto flex flex-wrap items-center gap-2">
+              <div className="realm-spellbook__actions">
                 {prepareSlots.length > 0 && (
                   <Button
                     variant={panelOpen ? 'primary' : 'secondary'}

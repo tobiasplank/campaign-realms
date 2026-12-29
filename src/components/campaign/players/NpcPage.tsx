@@ -236,7 +236,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
               campaignPublicId={props.campaignPublicId}
               identity={identity}
               isDm={isDm}
-            spellsAfterRest={props.spellsAfterRest}
+              spellsAfterRest={props.spellsAfterRest}
               dictionary={dictionary}
               lang={lang}
               onChanged={reload}
