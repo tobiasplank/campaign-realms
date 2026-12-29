@@ -560,6 +560,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       .filter((id) => context.npcs.some((npc) => npc.id === id))
       .map((npcId) => ({ npcId, ...holdingsOf(context.entries, npcId, book, context.equipment.get(npcId), context.conditions) })),
   );
+  const carriers = spoils.filter((npc) => npc.items.length > 0 || Object.keys(npc.coins).length > 0);
   const [start] = useState<DistributionData>(() => {
     if (props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc)) return { ...INITIAL, npcs: [props.preselectNpc] };
     return loot ? lootData(loot, context, spoils, isDm && rules.advancement === 'xp', lang) : INITIAL;
@@ -759,8 +760,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         <WizardStepHeader title={t.steps.recipients} description={t.recipientsIntro} />
         {loot?.result === 'defeat' && <Alert tone="info">{t.afterDefeat}</Alert>}
         {(loot?.trinkets?.length ?? 0) > 0 && <Alert tone="info">{t.trinketFound}</Alert>}
-        {spoils.some((npc) => npc.items.length > 0 || Object.keys(npc.coins).length > 0) && (
-          <Alert tone="info">{formatMessage(t.fromNpcs, { names: new Intl.ListFormat(lang).format(spoils.map(({ npcId }) => nameOf(npcId))) })}</Alert>
+        {carriers.length > 0 && (
+          <Alert tone="info">{formatMessage(t.fromNpcs, { names: new Intl.ListFormat(lang).format(carriers.map(({ npcId }) => nameOf(npcId))) })}</Alert>
         )}
         {!leaderPartyId && !loot && (
           <div className="space-y-2">
