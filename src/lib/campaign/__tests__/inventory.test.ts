@@ -456,3 +456,36 @@ describe('conditionMoveAllowed (audit WP-05, F-A9c-2)', () => {
     expect(conditionMoveAllowed(material, null, false)).toBe(true);
   });
 });
+
+describe('picking ammunition up again', () => {
+  const base = { items: [{ item: 'srd:item:arrows', quantity: 20 }], coins: 0 };
+  const id = (index: number) => `01a25000-0000-7000-8000-0000000002${String(index).padStart(2, '0')}`;
+  const booked = (index: number, kind: string, quantity: number, extra: object = {}) => ({ ...parseInventoryChange({ ...change(id(index), {}, [{ ref: 'srd:item:arrows', quantity }]), kind, ...extra })!, strict: true as const });
+  const shots = (count: number, from = 0) => Array.from({ length: count }, (_, index) => booked(from + index, 'use', -1));
+  const left = (changes: CountedChange[], skipped?: Set<string>) => applyInventoryChanges(base, changes, book, null, skipped).items[0]?.quantity;
+
+  it('gives back at most half of what was shot, rounded down', () => {
+    expect(left([...shots(9), booked(50, 'recover', 4)])).toBe(15);
+    const skipped = new Set<string>();
+    expect(left([...shots(9), booked(50, 'recover', 5)], skipped)).toBe(11);
+    expect([...skipped]).toEqual([id(50)]);
+    expect(left([booked(50, 'recover', 1)])).toBe(20);
+  });
+
+  it('counts every shot once', () => {
+    expect(left([...shots(8), booked(50, 'recover', 2), booked(51, 'recover', 2)])).toBe(14);
+    expect(left([...shots(8), booked(50, 'recover', 4), ...shots(4, 8), booked(51, 'recover', 2)])).toBe(14);
+  });
+
+  it('is only for the owner and only for rules items that come', () => {
+    const parsed = booked(50, 'recover', 4);
+    expect(changeAllowed(parsed, 'owner', book)).toBe(true);
+    expect(changeAllowed(parsed, 'leader', book)).toBe(false);
+    const raw = { ...change(id(50), {}, [{ ref: 'srd:item:arrows', quantity: 4 }]), kind: 'recover' };
+    expect(parseInventoryChange({ ...raw, items: [{ ref: 'srd:item:arrows', quantity: -4 }] })).toBeNull();
+    expect(parseInventoryChange({ ...raw, items: [{ name: 'Arrows', quantity: 4 }] })).toBeNull();
+    expect(parseInventoryChange({ ...raw, coins: { 'srd:gp': 1 } })).toBeNull();
+    expect(parseInventoryChange({ ...raw, characterId: undefined, partyId: CHARACTER })).toBeNull();
+    expect(parseInventoryChange({ ...raw, transfer: { [CHARACTER]: { coins: {}, items: [] } } })).toBeNull();
+  });
+});
