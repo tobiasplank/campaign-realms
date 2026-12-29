@@ -79,6 +79,7 @@ function XpShare({ recipient, card, before, amount, field, t, lang }: XpSharePro
   const change = before !== null && after !== null && card ? xpChange(before, after, card.level) : null;
   const tone = amount < 0 ? 'text-danger' : 'text-gold';
   const total = after === null ? '' : formatMessage(t.xpAmount, { xp: number(after) });
+  const reached = change !== null && change.reached !== null ? formatMessage(t.xpBar.reached, { level: change.reached }) : null;
   const way =
     change === null
       ? null
@@ -95,10 +96,10 @@ function XpShare({ recipient, card, before, amount, field, t, lang }: XpSharePro
       <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <span className="break-words text-sm font-semibold text-fg">{recipient.name}</span>
         {card && <span className="text-2xs text-fg-muted">{formatMessage(t.xpBar.level, { level: card.level })}</span>}
-        {change !== null && change.reached !== null && (
+        {reached && (
           <span className="inline-flex items-center gap-1 text-2xs font-semibold text-gold">
             <Icon name="sparkles" />
-            {formatMessage(t.xpBar.reached, { level: change.reached })}
+            {reached}
           </span>
         )}
       </p>
@@ -108,7 +109,7 @@ function XpShare({ recipient, card, before, amount, field, t, lang }: XpSharePro
           <p className="text-2xs text-fg-muted">{t.xpBar.unknown}</p>
         ) : (
           <>
-            <ProgressBar label={`${t.xp}: ${recipient.name}`} value={change.after} before={change.before} max={1} valueText={[total, way].filter(Boolean).join(' · ')} />
+            <ProgressBar label={`${t.xp}: ${recipient.name}`} value={change.after} before={change.before} max={1} valueText={[total, reached, way].filter(Boolean).join(' · ')} />
             <div className="flex flex-wrap justify-between gap-x-4 text-2xs text-fg-muted" aria-live="polite">
               {amount === 0 ? (
                 <span>{formatMessage(t.xpBar.same, { xp: number(before) })}</span>
