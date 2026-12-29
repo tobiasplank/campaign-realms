@@ -15,12 +15,14 @@
  */
 import type { Tool, ToolResult } from '../protocol';
 import { choice, only, text } from '../input';
-import type { Locale } from '../../../src/i18n';
+import { loadTranslations, type Locale } from '../../../src/i18n';
 import { CharacterApiError, fetchOwnCharacter, fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, type SectionValues } from '../../../src/lib/characters/client';
 import { PLAY_NOTES_MAX, setPlayNotes } from '../../../src/lib/play/state';
 import { LIMITS, STORY_FIELDS, type StoryField } from '../../../src/lib/rules/srd521/parse';
 import { characterEditPath } from '../../../src/lib/characters/paths';
-import { campaignOfOwn, loadOwnCharacter, loadSharedCharacter, ownCharacter, viewOf } from '../characterSource';
+import { campaignOfOwn, loadOwnCharacter, loadSharedCharacter, ownCharacter, viewOf, type LoadedCharacter } from '../characterSource';
+import { storedProposal, waitingText } from '../waitingProposal';
+import { isCampaignDm } from '../../../src/lib/rbac';
 import { sheetText } from '../sheetText';
 import { explain, type ToolContext } from './context';
 
@@ -111,7 +113,7 @@ export function sheetTools({ session, origin }: ToolContext): Tool[] {
       name: 'character_read',
       title: 'Read a character sheet',
       description:
-        'Reads a whole character sheet with the values the character page shows: abilities with base, background and other increases, saves, Armor Class, hit points, hit dice, attacks, every skill, proficiencies, all choices with their slot ids, features, limited uses, spells with source and state, equipment with quantities, coins, Experience Points and approval. Stored values stand in square brackets (references such as srd:spell:light, slot ids, use keys); the writing tools take them. Limited uses read "left of maximum" with the rest that brings them back. For the member\'s own characters also the sheet notes, play notes and story; the story of other members\' characters only when the player shares it (the answer says so when not). DM roles read the characters of a campaign shared with them: pass the campaign and the id from campaign_roster. A character in a campaign is read only while the assistant is active there.',
+        'Reads a whole character sheet with the values the character page shows: abilities with base, background and other increases, saves, Armor Class, hit points, hit dice, attacks, every skill, proficiencies, all choices with their slot ids, features, limited uses, spells with source and state, equipment with quantities, coins, Experience Points, approval and the points of a proposal that waits for the player. Stored values stand in square brackets (references such as srd:spell:light, slot ids, use keys); the writing tools take them. Limited uses read "left of maximum" with the rest that brings them back. For the member\'s own characters also the sheet notes, play notes and story; the story of other members\' characters only when the player shares it (the answer says so when not). DM roles read the characters of a campaign shared with them: pass the campaign and the id from campaign_roster. A character in a campaign is read only while the assistant is active there.',
       readOnly: true,
       inputSchema: {
         type: 'object',
@@ -131,10 +133,24 @@ export function sheetTools({ session, origin }: ToolContext): Tool[] {
         const lang: Locale = choice(input, 'language', ['en', 'de'] as const, 'en');
         try {
           const own = await ownCharacter(id.toLowerCase());
-          if (own) return { text: `${sheetText(viewOf(await loadOwnCharacter(session, own, lang)))}\n\nId: ${own.id}\nEdit in the app: ${origin}${characterEditPath(own.publicId)}` };
+          /** What waits for the player, so nobody proposes it twice */
+          const waits = async (character: LoadedCharacter): Promise<string> => {
+            if (!character.campaign || (character.proposal !== 'sent' && character.proposal !== 'draft')) return '';
+            const { open } = character.campaign;
+            const asOwner = character.own !== null && !isCampaignDm(open.summary.role);
+            try {
+              const [{ waiting }, dictionary] = await Promise.all([storedProposal(open, character.id, asOwner), loadTranslations(lang)]);
+              return waitingText(waiting, { build: character.section.build, content: character.content, labels: character.labels, dictionary });
+            } catch (err) {
+              console.error('[characters] Reading the waiting proposal failed:', err instanceof Error ? err.name : 'unknown');
+              return '';
+            }
+          };
+          const mine = own && (await loadOwnCharacter(session, own, lang));
+          if (mine) return { text: `${sheetText(viewOf(mine))}${await waits(mine)}\n\nId: ${mine.id}\nEdit in the app: ${origin}${characterEditPath(mine.publicId)}` };
           if (!publicId) return fail('This is not one of the member\'s characters. For a character of another member pass the campaign.');
           const shared = await loadSharedCharacter(await session.open(publicId), id.toLowerCase(), lang);
-          return { text: `${sheetText(viewOf(shared))}\n\nId: ${shared.id}` };
+          return { text: `${sheetText(viewOf(shared))}${await waits(shared)}\n\nId: ${shared.id}` };
         } catch (err) {
           return fail(explain(err));
         }

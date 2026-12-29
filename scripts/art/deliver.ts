@@ -7,7 +7,9 @@
  *   node scripts/art/deliver.ts --remove monster/wolf,item/...
  *
  * Writes `src/data/srd-pictures/<kind>/<slug>.avif`, a square, for monsters
- * the part chosen as profile picture, for them also as `<slug>.wide.avif`, the whole picture for the cards of fights. `pictures.json` there names them all
+ * the part chosen as profile picture, for them also
+ * as `<slug>.wide.avif` and `<slug>.wide-large.avif`, the whole picture for the
+ * cards of fights on phones and on desktops. `pictures.json` there names them all
  * with their version, sheet, model and day ([ASSET-3]); the server reads it
  * (src/lib/srd/defaultPictures.ts), `pnpm icons` writes the origins into
  * THIRD_PARTY_LICENSES.md. Entries already there keep their picture unless the
@@ -35,6 +37,8 @@ const AVIF = { quality: 55, effort: 6 };
 const LARGER_AVIF = { quality: 45, effort: 6 };
 /** Wide pictures fade out under text; this size with less quality looks better than a smaller one with more */
 const WIDE_AVIF = { quality: 38, effort: 6 };
+/** The cards on desktops: up to 753 px wide, sharp also on screens scaled to 125 % */
+const WIDE_LARGE = { width: 960, height: 540 };
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { leave: { type: 'string' }, remove: { type: 'string' } } });
 if (positionals.length !== (values.remove ? 0 : 1)) throw new Error('Usage: node scripts/art/deliver.ts <cut dir> [--leave <kind>/<slug>,...] or --remove <kind>/<slug>,...');
@@ -50,7 +54,7 @@ const list: Record<string, unknown> = { ...before };
 for (const name of values.remove?.split(',') ?? []) {
   if (!Object.hasOwn(list, name)) throw new Error(`--remove: there is no picture ${name}`);
   delete list[name];
-  for (const end of ['avif', 'wide.avif']) rmSync(join(TARGET, `${name}.${end}`), { force: true });
+  for (const end of ['avif', 'wide.avif', 'wide-large.avif']) rmSync(join(TARGET, `${name}.${end}`), { force: true });
 }
 for (const [name, picture] of Object.entries(cut)) {
   // Other kinds have no view that loads packs yet
@@ -71,6 +75,8 @@ for (const [name, picture] of Object.entries(cut)) {
     const wide = await sharp(source).resize(WIDE).avif(WIDE_AVIF).toBuffer();
     writeFileSync(join(TARGET, `${name}.wide.avif`), wide);
     files.push(wide);
+    // Not part of the version, so another size of it doesn't renew the packs of lists
+    writeFileSync(join(TARGET, `${name}.wide-large.avif`), await sharp(source).resize(WIDE_LARGE).avif(WIDE_AVIF).toBuffer());
   }
   const larger = kind === 'spell' || kind === 'monster';
   const edge = larger ? LARGER_SQUARE : SQUARE;

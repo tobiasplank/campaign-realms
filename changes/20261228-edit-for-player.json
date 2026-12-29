@@ -1,0 +1,16 @@
+{
+  "parts": {
+    "character-sheet": "minor",
+    "character-wizard": "minor",
+    "players": "minor",
+    "assistant": "minor",
+    "dashboard": "patch",
+    "content": "patch",
+    "logs": "patch",
+    "rules-engine": "patch",
+    "encryption": "patch",
+    "realtime": "patch",
+    "accounts": "patch"
+  },
+  "summary": "Let a Dungeon Master edit a player's character with the player's wizard, and let new proposals join one that still waits"
+}

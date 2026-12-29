@@ -1,12 +1,13 @@
 /**
  * What a proposed change says and what it does to the sheet, as plain texts
  * (plan section 7.11, and 20261222_plan_assistant_reading_and_book_content.md,
- * step 6). The player's panel, the DM's takeover, the level-up and the
+ * step 6). The player's panel, the DM's view, the level-up and the
  * assistant show changes with the same words. No React here: the assistant
  * bundles this file.
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterWizard';
+import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/logs';
 import { ABILITIES, type Ability } from '../../lib/srd/schema';
@@ -188,7 +189,7 @@ export function changeTitle(step: ItemStep, content: RulesContent, labels: Rules
     case 'profile':
       return dictionary.characterWizard.detailsStep.profileTitle;
     case 'training':
-      return dictionary.proposals.trainingTitle;
+      return dictionary.characters.trainingFromDm;
     default:
       return '';
   }
