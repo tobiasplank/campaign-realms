@@ -18,7 +18,6 @@ import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters
 import { COMBATANTS_MAX, initChunks, joinChunks, PLACE_MAX, statsChunks, type CombatantImage } from '../../lib/encounters/events';
 import { loadCombatantImages, loadCreatureTypes, loadNpcPortraits } from '../../lib/encounters/images';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { loadNpcCombatStats } from '../../lib/encounters/npcCombat';
 import { isFightStale, reloadedFight } from '../../lib/encounters/liveFight';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
@@ -59,6 +58,7 @@ interface StartContext {
 
 /** Only a start needs these, so the page opens without them */
 const launching = () => codeFile(() => import('../../lib/encounters/launch'));
+const npcCode = () => codeFile(() => import('./npcGear'));
 const sorting = () => codeFile(() => import('../../lib/encounters/factionLaunch'));
 
 export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants: { options, names, levelsOf }, setBusy, onStarted }: StartContext) {
@@ -71,6 +71,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   /** NPC values are read fresh from their sheets on every start, so wounds carry over */
   const npcStatsFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatStats>> => {
     if (!keys || !participants.some((item) => item.source === 'npc')) return new Map();
+    const { loadNpcCombatStats } = await npcCode();
     return loadNpcCombatStats({ campaignId: props.campaignId, keys, identity, sources: props.sources, locale: props.lang, unarmedName: dictionary.characters.play.unarmedStrike }).catch((err: unknown) => {
       console.error('[encounters] Loading NPC values failed:', err);
       return new Map<string, CombatStats>();
@@ -81,7 +82,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   const fillGearOf = async (participants: readonly PreparedParticipant[]): Promise<void> => {
     const ids = participants.flatMap((item) => (item.source === 'npc' ? [item.ref] : []));
     if (!keys || ids.length === 0) return;
-    await codeFile(() => import('./npcGear'))
+    await npcCode()
       .then(({ fillFightGear }) => fillFightGear(props.campaignId, keys, identity, props.sources, dictionary, ids))
       .catch((err: unknown) => console.error('[encounters] Filling the inventories failed:', err instanceof Error ? err.name : 'unknown'));
   };
