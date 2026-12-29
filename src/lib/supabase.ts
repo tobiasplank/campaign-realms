@@ -102,7 +102,7 @@ export function createSupabaseServerClient(context: { cookies: AstroCookies; req
               ...options,
               path: options?.path ?? '/',
               sameSite: options?.sameSite ?? 'lax',
-              // The library asks for cookies its own browser client can read; only the server uses these
+              // Only the server reads the sign-in
               httpOnly: true,
               secure: options?.secure ?? import.meta.env.PROD,
             });

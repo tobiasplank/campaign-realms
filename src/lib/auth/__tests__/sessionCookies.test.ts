@@ -56,7 +56,7 @@ it.each([429, 409])('leaves them to the page when the service answers %i', async
   expect(written).toEqual(context.sent);
 });
 
-it('renews a sign-in from before and keeps it from page scripts', async () => {
+it('renews a sign-in and stores it for the server alone', async () => {
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const user = { id: 'mira', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
