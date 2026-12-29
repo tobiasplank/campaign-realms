@@ -23,7 +23,7 @@ import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
 import { participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
-import { savePreparedEncounter, type CombatStats, type EncounterSources, type OpenEncounter, type SourceOption } from '../../lib/encounters/sources';
+import { markPlayed, type CombatStats, type EncounterSources, type OpenEncounter, type SourceOption } from '../../lib/encounters/sources';
 import type { useRunningFight } from '../../lib/encounters/useRunningFight';
 import type { MonsterData } from '../../lib/srd/schema';
 import { codeFile, CodeFileError } from '../../lib/ui/codeFile';
@@ -175,9 +175,11 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       // The list sorts and filters by when a prepared encounter was last played
       const stored = preparedId ? prepared?.find((item) => item.id === preparedId) : undefined;
       if (stored) {
-        await savePreparedEncounter(props.campaignId, { ...stored.payload, playedAt: new Date().toISOString() }, stored, keys, identity).catch((err: unknown) =>
-          console.error('[encounters] Marking the encounter as played failed:', err),
-        );
+        await markPlayed(props.campaignId, stored, new Date().toISOString(), keys, identity).catch((err: unknown) => {
+          console.error('[encounters] Marking the encounter as played failed:', err);
+          // The fight runs; its page says why the encounter still stands among the prepared ones
+          queueToast(t.markPlayedFailed, 'warning');
+        });
       }
       window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
