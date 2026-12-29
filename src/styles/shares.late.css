@@ -1,4 +1,4 @@
-/* Shares of a distribution (XpShares.tsx): bars that show a change while it is typed, and fields with their unit */
+/* Shares of a distribution (XpShares.tsx, CoinShares.tsx, ItemShares.tsx): bars, coin stacks and items that show a change while it is typed, and fields with their unit */
 /* A change being entered: the way the value goes stands behind the bar */
 .realm-progress.realm-progress--change {
   position: relative;
@@ -26,6 +26,70 @@
 /* Room for the unit at the end */
 .realm-input.realm-input--unit {
   padding-right: 2.5rem;
+}
+
+/* The stack that grows or shrinks: gold frame for more, dashed for less; its number carries the sign */
+.realm-coin-stack[data-change] {
+  --realm-share: var(--realm-text-gold);
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--realm-share);
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--realm-share) 8%, transparent);
+}
+
+.realm-coin-stack[data-change='less'] {
+  --realm-share: var(--realm-status-danger-text);
+  border-style: dashed;
+}
+
+.realm-coin-stack__change {
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+  color: var(--realm-share);
+}
+
+.realm-coin-stack[data-change='more'] .realm-coin-stack__disc[data-new] {
+  outline: 1.5px solid var(--realm-text-gold);
+  outline-offset: 1px;
+}
+
+/* Coins that go: only their outline is left */
+.realm-coin-stack[data-change='less'] .realm-coin-stack__disc[data-new] {
+  border: 1.5px dashed var(--realm-share);
+  background: none;
+  box-shadow: none;
+}
+
+.realm-item-share {
+  --realm-share: var(--realm-status-success-text);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+  border: 1px solid var(--realm-share);
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--realm-share) 8%, transparent);
+}
+
+.realm-item-share[data-less] {
+  --realm-share: var(--realm-status-danger-text);
+  border-style: dashed;
+}
+
+.realm-item-share[data-less] .realm-item-symbol {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.realm-item-share__sign {
+  position: absolute;
+  right: -0.375rem;
+  bottom: -0.375rem;
+  display: flex;
+  border-radius: 9999px;
+  background: var(--realm-share);
+  color: var(--realm-bg-card);
+  font-size: 1rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -332,6 +332,7 @@ export const PARTS = {
       'src/lib/campaign/decisionRules.ts',
       'src/lib/campaign/distribution.ts',
       'src/lib/campaign/distributionLoot.ts',
+      'src/lib/campaign/shareHoldings.ts',
       'src/lib/campaign/distributionAward.ts',
       'src/lib/campaign/distributionSending.ts',
       'src/lib/campaign/distributionUnread.ts',

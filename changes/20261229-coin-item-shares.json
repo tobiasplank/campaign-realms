@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "minor" },
+  "summary": "Show coin stacks and item pictures of everyone with what comes or goes while coins and items are given or taken, and never take more items than someone has"
+}

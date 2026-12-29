@@ -9,13 +9,13 @@ import type { ReactNode } from 'react';
 import Icon from '../../base/Icon';
 import NumberField from '../../base/NumberField';
 import ProgressBar from '../../base/ProgressBar';
-import CharacterAvatar from '../../character/CharacterAvatar';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { CardSummary } from '../../../lib/campaign/characterCards';
 import { ADVANCEMENT_LIMITS, clampXp } from '../../../lib/campaign/advancements';
 import type { SplitMode } from '../../../lib/campaign/distribution';
 import { xpChange } from '../../../lib/rules/srd521/advancement';
 import { formatMessage } from '../../../lib/ui/format';
+import ShareCard from './ShareCard';
 import type { Recipient } from './shared';
 import styles from '../../../styles/shares.late.css?url';
 
@@ -52,9 +52,7 @@ export default function XpShares({ recipients, cards, standingOf, shares, mode, 
     <div className="space-y-2">
       <ul className="grid gap-3 xl:grid-cols-2">
         {recipients.map((recipient) => (
-          <li key={recipient.key} className="rounded-xl border border-line-subtle bg-surface p-3">
-            <XpShare recipient={recipient} card={cards.get(recipient.key)} before={standingOf(recipient.key)} amount={shares[recipient.key] ?? 0} field={fieldOf(recipient)} t={t} lang={lang} />
-          </li>
+          <XpShare key={recipient.key} recipient={recipient} card={cards.get(recipient.key)} before={standingOf(recipient.key)} amount={shares[recipient.key] ?? 0} field={fieldOf(recipient)} t={t} lang={lang} />
         ))}
       </ul>
       {remainder && <p className="text-2xs text-fg-muted">{remainder}</p>}
@@ -91,38 +89,39 @@ function XpShare({ recipient, card, before, amount, field, t, lang }: XpSharePro
             ? formatMessage(t.xpBar.highest, { level: change.level })
             : null;
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
-      <CharacterAvatar portrait={card?.portrait ?? null} art={card?.art} />
-      <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <span className="break-words text-sm font-semibold text-fg">{recipient.name}</span>
-        {card && <span className="text-2xs text-fg-muted">{formatMessage(t.xpBar.level, { level: card.level })}</span>}
-        {reached && (
-          <span className="inline-flex items-center gap-1 text-2xs font-semibold text-gold">
-            <Icon name="sparkles" />
-            {reached}
-          </span>
-        )}
-      </p>
-      {field ?? (amount !== 0 && <span className={`whitespace-nowrap text-sm font-semibold ${tone}`}>{formatMessage(t.xpAmount, { xp: signed })}</span>)}
-      <div className="col-span-3 space-y-1">
-        {change === null || before === null || after === null ? (
-          <p className="text-2xs text-fg-muted">{t.xpBar.unknown}</p>
-        ) : (
-          <>
-            <ProgressBar label={`${t.xp}: ${recipient.name}`} value={change.after} before={change.before} max={1} valueText={[total, reached, way].filter(Boolean).join(' · ')} />
-            <div className="flex flex-wrap justify-between gap-x-4 text-2xs text-fg-muted" aria-live="polite">
-              {amount === 0 ? (
-                <span>{formatMessage(t.xpBar.same, { xp: number(before) })}</span>
-              ) : (
-                <span>
-                  {number(before)} <span className={`font-semibold ${tone}`}>{signed}</span> = <span className="font-semibold text-fg">{total}</span>
-                </span>
-              )}
-              {way && <span>{way}</span>}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+    <ShareCard
+      recipient={recipient}
+      face={card}
+      about={
+        <>
+          {card && <span className="text-2xs text-fg-muted">{formatMessage(t.xpBar.level, { level: card.level })}</span>}
+          {reached && (
+            <span className="inline-flex items-center gap-1 text-2xs font-semibold text-gold">
+              <Icon name="sparkles" />
+              {reached}
+            </span>
+          )}
+        </>
+      }
+      aside={field ?? (amount !== 0 && <span className={`whitespace-nowrap text-sm font-semibold ${tone}`}>{formatMessage(t.xpAmount, { xp: signed })}</span>)}
+    >
+      {change === null || before === null || after === null ? (
+        <p className="text-2xs text-fg-muted">{t.xpBar.unknown}</p>
+      ) : (
+        <>
+          <ProgressBar label={`${t.xp}: ${recipient.name}`} value={change.after} before={change.before} max={1} valueText={[total, reached, way].filter(Boolean).join(' · ')} />
+          <div className="flex flex-wrap justify-between gap-x-4 text-2xs text-fg-muted" aria-live="polite">
+            {amount === 0 ? (
+              <span>{formatMessage(t.xpBar.same, { xp: number(before) })}</span>
+            ) : (
+              <span>
+                {number(before)} <span className={`font-semibold ${tone}`}>{signed}</span> = <span className="font-semibold text-fg">{total}</span>
+              </span>
+            )}
+            {way && <span>{way}</span>}
+          </div>
+        </>
+      )}
+    </ShareCard>
   );
 }

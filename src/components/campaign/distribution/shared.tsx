@@ -137,24 +137,6 @@ export function ShareControls({ choice, onChange, recipients, percents, onPercen
   );
 }
 
-/** Preview of the shares: one line per recipient and what stays */
-export function SharePreview({ lines, remainder, t }: { lines: { key: string; name: string; text: string }[]; remainder: string | null; t: Labels }) {
-  return (
-    <div className="space-y-2 rounded-lg border border-line-subtle bg-surface p-3" aria-live="polite">
-      <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.preview}</p>
-      <ul className="max-w-xl divide-y divide-line-subtle">
-        {lines.map((line) => (
-          <li key={line.key} className="flex justify-between gap-6 py-1 text-xs">
-            <span className="text-fg-secondary">{line.name}</span>
-            <span className="text-fg">{line.text || t.nothingShared}</span>
-          </li>
-        ))}
-      </ul>
-      {remainder && <p className="text-2xs text-fg-muted">{remainder}</p>}
-    </div>
-  );
-}
-
 export interface ItemTexts {
   content: RulesContent;
   labels: RulesLabels;
