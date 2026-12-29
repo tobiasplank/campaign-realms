@@ -564,6 +564,7 @@ function View({
 }
 
 const LiveEdit = later(() => import('./LiveEdit'));
+const TablePill = later(() => import('../presentation/TablePill'), { start: 'idle' });
 const EDIT_TABLES = ['character_edits'] as const;
 const APPROVAL_TABLES = ['character_approvals'] as const;
 
@@ -590,6 +591,7 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
   return (
     <>
     <RollLogButton userId={userId} dictionary={dictionary} lang={lang} />
+    {campaign?.modules.presentation && !campaign.ownerIsDm && <TablePill lang={lang} userId={userId} campaignId={campaign.id} tableHref={`${campaignPath(campaign.publicId)}/table`} />}
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <EditGate record={record} identity={identity} lang={lang}>
