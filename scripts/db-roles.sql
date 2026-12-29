@@ -1562,7 +1562,7 @@ begin
   -- Nobody writes the tables past the functions, not even a DM
   foreach v_what in array array[format('insert into public.campaign_map_drawings (id, campaign_id) values (%L, %L)', v_map, v_camp), 'update public.campaign_map_drawings set map_id = null',
     'delete from public.campaign_map_drawings', 'update public.campaign_map_pieces set revision = 1', 'delete from public.campaign_map_pieces', 'delete from public.campaign_map_copies',
-    'truncate public.campaign_map_pieces', 'select * from private.map_action_counts', format('select private.charge_maps(%L, -5)', v_camp), format('select private.tell_map_drawing(%L)', v_camp)] loop
+    'truncate public.campaign_map_pieces', 'select * from private.map_action_counts', format('select private.charge_maps(%L, -5)', v_camp), format('select private.charge_map_room(%L, -5, 1)', v_camp), format('select private.tell_map_drawing(%L)', v_camp)] loop
     perform pg_temp.expect('a DM runs ' || left(v_what, 50), pg_temp.try_as('dm', v_what), '42501');
   end loop;
 
@@ -1646,7 +1646,29 @@ begin
   perform pg_temp.expect('the nightly check counts drawings', pg_temp.map_room(v_camp)::text, v_bytes::text);
 
   -- Limits: room, and how often per minute
-  update public.campaign_map_usage set bytes = (private.current_plan_limits()).campaign_map_bytes - 100 where campaign_id = v_camp;
+  -- A campaign above its room, which was 200 MB before: nothing is lost or locked, only new files are refused. All of it is taken back.
+  begin
+    update public.campaign_map_usage set bytes = (private.current_plan_limits()).campaign_map_bytes * 3 / 2 where campaign_id = v_camp;
+    begin
+      perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/above.bin', 1, v_camp, v_map);
+      raise exception 'A campaign above its room stores another file';
+    exception when sqlstate 'PT413' then null;
+    end;
+    perform pg_temp.expect('its files are still read', public.can_read_media(v_owner, 'campaign-maps', v_owner || '/drawn-a.bin')::text, 'true');
+    perform pg_temp.expect('its drawing changes', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(0, 10)))), 'ok');
+    perform pg_temp.expect('and grows', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(1, 1)))), 'ok');
+    perform pg_temp.expect('a copy is kept', pg_temp.try_as('dm', format('select public.keep_map_copy(%L)', v_drawing)), 'ok');
+    perform public.release_media('campaign-maps', v_owner || '/drawn-a.bin');
+    perform pg_temp.expect('a file goes', (select count(*)::text from public.media_objects m where m.object_path = v_owner || '/drawn-a.bin'), '0');
+    -- What gains nothing is stored however full it is
+    update public.campaign_map_usage set bytes = (private.current_plan_limits()).campaign_map_bytes * 3 where campaign_id = v_camp;
+    perform pg_temp.expect('the same size far above', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(0, 11)))), 'ok');
+    raise exception 'taken back' using errcode = 'P0004';
+  exception when assert_failure then null;
+  end;
+  -- From twice the room on drawings don't grow any more
+  perform pg_temp.expect('100 MB per campaign', (private.current_plan_limits()).campaign_map_bytes::text, '104857600');
+  update public.campaign_map_usage set bytes = 2 * (private.current_plan_limits()).campaign_map_bytes - 100 where campaign_id = v_camp;
   perform pg_temp.expect('no room left', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(1, 1)))), 'PT413 campaign_maps');
   update public.campaign_map_usage set bytes = v_bytes where campaign_id = v_camp;
   update private.map_action_counts set amount = 320 where campaign_id = v_camp and action = 'pieces';

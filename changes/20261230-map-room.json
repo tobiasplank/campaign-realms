@@ -1,0 +1,4 @@
+{
+  "parts": { "maps": "minor" },
+  "summary": "Give every campaign 100 MB for maps; one that holds more keeps everything and only takes no new files"
+}
