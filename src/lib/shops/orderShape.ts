@@ -3,8 +3,9 @@
  * split from order.ts): the shape and its strict parser. Every reader of the
  * ledger needs these, prices and booking only the shop does.
  */
+import { withRevision } from '../srd/content';
 import { isObject, UUID } from '../validate';
-import { ITEM_REF, SHOP_LIMITS } from './limits';
+import { parseItemRef, SHOP_LIMITS } from './limits';
 
 /** Highest check total a request may report (d20 plus generous bonuses) */
 export const MAX_HAGGLE_TOTAL = 60;
@@ -24,6 +25,12 @@ export interface ShopOrder {
 export const haggleKey = (side: 'buy' | 'sell', id: string, condition?: string): string => (side === 'buy' ? `buy:${id}` : `sell:${id}@${condition ?? ''}`);
 
 export const paperHaggleKey = (id: string): string => `paper:${id}`;
+
+/** `sell:<item>@<stage>` as it reads once the item names its revision; other keys stay */
+function haggleKeyWithRevision(key: string): string {
+  const cut = key.lastIndexOf('@');
+  return key.startsWith('sell:') && cut > 0 ? `sell:${withRevision(key.slice('sell:'.length, cut))}${key.slice(cut)}` : key;
+}
 
 const STAGE_ID = /^[a-z0-9_-]{1,40}$/;
 type Unknown = Record<string, unknown>;
@@ -61,26 +68,29 @@ export function parseShopOrder(value: unknown): ShopOrder | null {
   const parsedSell: ShopOrder['sell'] = [];
   const sold = new Set<string>();
   for (const line of sell) {
-    if (!isObject(line) || !hasOnly(line, ['ref', 'condition', 'quantity']) || typeof line.ref !== 'string' || !ITEM_REF.test(line.ref) || !quantity(line.quantity)) return null;
+    const ref = isObject(line) ? parseItemRef(line.ref) : null;
+    if (!isObject(line) || !hasOnly(line, ['ref', 'condition', 'quantity']) || !ref || !quantity(line.quantity)) return null;
     if (line.condition !== undefined && (typeof line.condition !== 'string' || !STAGE_ID.test(line.condition))) return null;
-    const key = haggleKey('sell', line.ref, line.condition as string | undefined);
+    const key = haggleKey('sell', ref, line.condition as string | undefined);
     if (sold.has(key)) return null;
     sold.add(key);
-    parsedSell.push({ ref: line.ref, ...(line.condition !== undefined ? { condition: line.condition as string } : {}), quantity: line.quantity as number });
+    parsedSell.push({ ref, ...(line.condition !== undefined ? { condition: line.condition as string } : {}), quantity: line.quantity as number });
   }
   const parsedRepair: NonNullable<ShopOrder['repair']> = [];
   const repaired = new Set<string>();
   for (const line of repair) {
-    if (!isObject(line) || !hasOnly(line, ['ref', 'condition', 'target', 'quantity']) || typeof line.ref !== 'string' || !ITEM_REF.test(line.ref) || !quantity(line.quantity)) return null;
+    const ref = isObject(line) ? parseItemRef(line.ref) : null;
+    if (!isObject(line) || !hasOnly(line, ['ref', 'condition', 'target', 'quantity']) || !ref || !quantity(line.quantity)) return null;
     if (line.condition !== undefined && (typeof line.condition !== 'string' || !STAGE_ID.test(line.condition))) return null;
     if (typeof line.target !== 'string' || !STAGE_ID.test(line.target)) return null;
-    const key = `${line.ref}@${line.condition ?? ''}`;
+    const key = `${ref}@${line.condition ?? ''}`;
     if (repaired.has(key)) return null;
     repaired.add(key);
-    parsedRepair.push({ ref: line.ref, ...(line.condition !== undefined ? { condition: line.condition } : {}), target: line.target, quantity: line.quantity as number });
+    parsedRepair.push({ ref, ...(line.condition !== undefined ? { condition: line.condition } : {}), target: line.target, quantity: line.quantity as number });
   }
   const parsedHaggle: Record<string, number> = {};
-  for (const [key, total] of Object.entries(haggle)) {
+  for (const [stored, total] of Object.entries(haggle)) {
+    const key = haggleKeyWithRevision(stored);
     if (!Number.isInteger(total) || (total as number) < -10 || (total as number) > MAX_HAGGLE_TOTAL) return null;
     const known = key.startsWith('buy:') ? stockIds.has(key.slice(4)) : sold.has(key) || papers.some((id) => paperHaggleKey(id) === key);
     if (!known) return null;
