@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import itemTable from '../../../data/srd/5.2.1/items.json';
 import monsterTable from '../../../data/srd/5.2.1/monsters.json';
 import { defaultCurrencyBook } from '../../campaign/currency';
-import type { CountedChange } from '../../campaign/inventory';
+import { parseInventoryChange, type CountedChange } from '../../campaign/inventory';
 import { emptyPlayState } from '../../play/state';
 import { createRulesContent } from '../../rules/srd521/content';
 import { parseContentData } from '../../srd/schema';
 import { isUuid } from '../../validate';
 import { withAttackLinks } from '../creatureGear';
-import { blockGear, gearChangeId, gearStep, idOfGear, missingGear, withoutAssumed } from '../gearFill';
+import { blockGear, declinedGear, gearChangeId, gearStep, goneItems, idOfGear, missingGear, withoutAssumed } from '../gearFill';
 
 const NPC = '0193a1b2-0000-7000-8000-000000000001';
 const ASSIGNED = '0193a1b2-0000-7000-8000-00000000c0de';
@@ -89,5 +89,25 @@ describe('when it is added', () => {
     expect(gearStep(ASSIGNED, 'id', missing, { changes: [change('id', missing), change('x', [item('scimitar', -1)])], unreadable: 0 })).toBe('done');
     expect(gearStep(ASSIGNED, 'id', missing, { changes: [], unreadable: 1 })).toBe('done');
     expect(gearStep(ASSIGNED, 'id', [], { changes: [], unreadable: 0 })).toBe('done');
+  });
+});
+
+describe('gear that is not wanted, and gear that is gone', () => {
+  const missing = [item('scimitar'), item('javelin', 3)];
+  const declined = change('id', declinedGear(missing));
+
+  it('changes nothing and is not offered again', () => {
+    expect(missingGear(missing, [declined], book)).toEqual(missing);
+    expect(gearStep(ASSIGNED, 'id', missing, { changes: [declined], unreadable: 0 })).toBe('done');
+    expect(goneItems([declined], book).size).toBe(0);
+    const stored = { v: 2, id: ASSIGNED, characterId: NPC, coins: {}, items: declinedGear(missing), reason: '' };
+    expect(parseInventoryChange(stored)).toEqual(stored);
+  });
+
+  it('is gone only once the last piece left', () => {
+    const came = change('a', missing);
+    expect(goneItems([came], book).size).toBe(0);
+    expect([...goneItems([came, change('b', [item('scimitar', -1), item('javelin', -2)])], book)]).toEqual(['srd:item:scimitar']);
+    expect(goneItems([came, change('b', [item('scimitar', -1)]), change('c', [item('scimitar')])], book).size).toBe(0);
   });
 });

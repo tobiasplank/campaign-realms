@@ -6,6 +6,7 @@
 import { useMemo, type ReactNode } from 'react';
 import Button from '../../base/Button';
 import RulesText from '../../base/RulesText';
+import Tag from '../../base/Tag';
 import Toggle from '../../base/Toggle';
 import RollButton from '../../character/sheet/RollButton';
 import SearchAlias from '../../character/sheet/SearchAlias';
@@ -18,6 +19,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/vocabulary';
+import { gearRef } from '../../../lib/npcs/creatureGear';
 import { entryAttack, legendaryLimits, limitedEntries, limitIn, setInLair, setUsed, spendLegendary, startTurn, usesOf, type LimitedEntry, type NpcStatBlockPlay } from '../../../lib/npcs/statBlock';
 import { localDice } from '../../../lib/play/dice';
 import { localize, type LocalizedText } from '../../../lib/srd/content';
@@ -39,6 +41,7 @@ export const blockEntries = (data: MonsterData): CreatureEntryTerms[] => SECTION
 
 export default function NpcBlockActions({
   data,
+  gone,
   state,
   update,
   enabled,
@@ -47,6 +50,8 @@ export default function NpcBlockActions({
   lang,
 }: {
   data: MonsterData;
+  /** Items the NPC had and has no more: attacks with them stay usable, only marked */
+  gone: ReadonlySet<string>;
   state: NpcStatBlockPlay;
   update: (next: Change<NpcStatBlockPlay>) => void;
   enabled: boolean;
@@ -151,6 +156,11 @@ export default function NpcBlockActions({
                       <h4 className="min-w-0 font-semibold text-heading">
                         {name}
                         <SearchAlias id={searchId.entry(key)} />
+                        {entry.item && gone.has(gearRef(entry.item)) && (
+                          <Tag variant="warning" className="ml-2">
+                            {dictionary.npcs.page.weaponMissing}
+                          </Tag>
+                        )}
                       </h4>
                       {attack && attackRolls(name, attack)}
                     </div>

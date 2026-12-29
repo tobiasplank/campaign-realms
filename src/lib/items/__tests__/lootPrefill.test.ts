@@ -61,6 +61,18 @@ describe('loot prefill', () => {
     expect(sourceToBook(null, 'give')).toBeNull();
   });
 
+  it('names the defeated NPCs with what was planned, and drops anything malformed', () => {
+    const id = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
+    const read = (npcs: unknown) => {
+      sessionStorage.setItem(`realm-loot:${C}`, JSON.stringify({ v: 1, title: 'x', characters: [], xp: 0, gear: [], npcs }));
+      return takeLootPrefill(C)?.npcs;
+    };
+    const planned = { items: [{ ref: 'srd:item:rope', quantity: 1 }], coins: { gp: 5 } };
+    expect(read({ ids: [id, id, 'x'], planned })).toEqual({ ids: [id], planned });
+    expect(read({ ids: [id], planned: { items: [], coins: {} } })).toEqual({ ids: [id], planned: { items: [], coins: {} } });
+    for (const wrong of [{ ids: [id] }, { ids: [], planned }, { ids: [id], planned, more: 1 }, id]) expect(read(wrong)).toBeUndefined();
+  });
+
   it('names the fight and the distribution known, and drops anything else', () => {
     stubStorage();
     const [fight, last] = ['01a240e4-26d7-79b3-b850-bfdd13a7bc1d', '01a240e4-26d7-79b3-b850-bfdd13a7bc1e'];

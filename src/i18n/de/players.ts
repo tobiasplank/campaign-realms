@@ -195,6 +195,8 @@ export const texts: typeof english = {
     xpAmount: "{xp} EP",
     afterDefeat: "Der Kampf ging verloren: Eingetragen sind nur die EP der besiegten Gegner. Für Strafen startest du danach eine weitere Verteilung mit „Abnehmen“.",
     trinketFound: "Der Kampf brachte ein Requisit aus der SRD-Tabelle; es steht als benannter Gegenstand bei den Gegenständen.",
+    fromNpcs: "In der Beute liegt, was diese NPCs bei sich tragen: {names}. Was du verteilst, verlässt ihr Inventar; was du entfernst, bleibt dort.",
+    leaves: "Verlässt das Inventar: {name}",
     heading: "Verteilen",
     intro: "Erfahrungspunkte, Münzen und Gegenstände in fünf Schritten an Charaktere und Gruppentruhen geben oder ihnen abnehmen.",
     open: "Verteilen",

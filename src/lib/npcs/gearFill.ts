@@ -49,6 +49,16 @@ export function missingGear(items: readonly ItemChange[], changes: readonly Coun
   });
 }
 
+/** Items that were in the inventory once and are gone: an attack made with one is marked. What nobody ever put there is not missing, the gear offer speaks of it */
+export function goneItems(changes: readonly CountedChange[], book: CurrencyBook): ReadonlySet<string> {
+  const held = new Set(applyInventoryChanges({ items: [], coins: 0 }, changes, book).items.flatMap((line) => ('ref' in line ? [line.ref] : [])));
+  const came = changes.flatMap(({ items }) => items.flatMap((line) => ('ref' in line && items.reduce((sum, other) => sum + ('ref' in other && other.ref === line.ref ? other.quantity : 0), 0) > 0 ? [line.ref] : [])));
+  return new Set(came.filter((ref) => !held.has(ref)));
+}
+
+/** Gear a DM doesn't want: it comes and goes in one entry under the id of these values, so nobody is asked about them again */
+export const declinedGear = (missing: readonly ItemChange[]): ItemChange[] => [...missing, ...missing.map((line) => ({ ...line, quantity: -line.quantity }))];
+
 /** The same for every window and DM; `assigned` as in the sheet, null for values from before it */
 export async function gearChangeId(npcId: string, assigned: string | null): Promise<string> {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', toBufferSource(utf8ToBytes(`npc-gear|${npcId.toLowerCase()}|${assigned?.toLowerCase() ?? ''}`)))).slice(0, 16);

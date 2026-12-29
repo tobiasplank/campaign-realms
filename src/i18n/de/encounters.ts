@@ -442,6 +442,7 @@ export const texts: typeof english = {
       carries: "Trägt bei sich:",
       eachCarries: "Jeder von ihnen trägt:",
       fromStatBlock: "Ausrüstung aus dem Werteblock",
+      fromInventory: "Dazu kommt, was {name} am Ende des Kampfes im Inventar hat. Wer es bekommt, entscheidest du dann.",
       backToGear: "Zurück zur Ausrüstung des Werteblocks",
       xpEach: "EP je Gegner",
       extra: "Zusatzbeute",

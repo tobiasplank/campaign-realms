@@ -117,6 +117,9 @@ export const texts: typeof english = {
       gearOffer: "Im Werteblock, aber noch nicht im Inventar: {items}",
       gearAdd: "Ins Inventar legen",
       gearAdded: "Die Ausrüstung liegt jetzt im Inventar.",
+      gearDismiss: "Nicht nötig",
+      gearDismissed: "Ausrüstung aus dem Werteblock nicht nötig",
+      weaponMissing: "Waffe fehlt",
       gearReason: "Ausrüstung aus dem Werteblock",
     },
     statBlock: {

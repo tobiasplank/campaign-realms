@@ -75,6 +75,12 @@ export interface Reward {
   trinket?: number;
 }
 
+/** What the DM entered that NPCs may hold themselves: the lines of their own groups, and the extra loot of the encounter */
+export function plannedLoot(plan: RewardPlan | null, npcPids: ReadonlySet<string>): { items: LootItem[]; coins: Record<string, number> } {
+  const own = (plan?.groups ?? []).flatMap((group) => group.pids.filter((pid) => npcPids.has(pid)).flatMap(() => group.loot ?? []));
+  return { items: [...own, ...(plan?.items ?? [])].map(({ ref, quantity }) => ({ ref, quantity })), coins: { ...(plan?.coins ?? {}) } };
+}
+
 export function computeReward(input: RewardInput): Reward {
   const { plan, stages, random } = input;
   const groupOf = new Map((plan?.groups ?? []).flatMap((group) => group.pids.map((pid) => [pid, group] as const)));

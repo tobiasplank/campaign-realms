@@ -67,7 +67,7 @@ import {
 import type { InventoryResponse } from '../../../lib/campaign/inventoryWire';
 import { isLootDistributed, recordFightLoot, sendingOf, type Sending } from '../../../lib/campaign/distributionLoot';
 import { needsConsent, rereadUnread, unreadIds, unreadOf, type UnreadHolders } from '../../../lib/campaign/distributionUnread';
-import { CURRENCY_LIMITS, STANDARD_CURRENCY, activeCoins, coinKey, currencyOf, largestCoins, splitCoinKey, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
+import { CURRENCY_LIMITS, STANDARD_CURRENCY, activeCoins, addPurses, coinKey, currencyOf, largestCoins, splitCoinKey, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import { percentsValid, shareAmount, shareCoins, shareItem, type ItemMode } from '../../../lib/campaign/distribution';
 import { loadStartingEquipment, type StartingEquipment } from '../../../lib/campaign/startingEquipment';
@@ -78,9 +78,10 @@ import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { loadCampaignContext } from '../../../lib/characters/campaignContext';
-import { characterContentSources } from '../../../lib/campaignContent/characterContent';
+import { characterContentSources, commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type ContentSource } from '../../../lib/rules/srd521/content';
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
+import { npcEquipment } from '../../../lib/npcs/carry';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { focusTarget } from '../../../lib/ui/focusTarget';
@@ -92,6 +93,7 @@ import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot } from '../../../lib/items/loot';
 import { sourceToBook, type LootPrefill } from '../../../lib/items/lootPrefill';
+import { addedByNpcs, takenFromNpcs, type NpcHoldings } from '../../../lib/items/npcLoot';
 import { takeLootPrefill } from '../../../lib/items/lootPrefillRead';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
@@ -169,8 +171,29 @@ const INITIAL: DistributionData = {
   reason: '',
 };
 
+/** Coins by coin key; those the campaign no longer uses are left out */
+const rewardCoins = (coins: Readonly<Record<string, number>>, book: CurrencyBook): Purse =>
+  Object.fromEntries(
+    Object.entries(coins).flatMap(([id, amount]) => {
+      const key = splitCoinKey(id) ? id : coinKey(STANDARD_CURRENCY, id);
+      const parts = splitCoinKey(key);
+      const currency = parts ? currencyOf(book, parts.currencyId) : null;
+      return currency?.coins.some((coin) => coin.id === parts?.coinId && !coin.archived) ? [[key, amount]] : [];
+    }),
+  );
+
+/** One row for the same text item of several NPCs */
+function mergeRows(rows: readonly ItemRow[]): ItemRow[] {
+  const merged = new Map<string, ItemRow>();
+  for (const row of rows) {
+    const same = merged.get(row.key);
+    merged.set(row.key, same ? { ...same, quantity: (same.quantity ?? 0) + (row.quantity ?? 0) } : row);
+  }
+  return [...merged.values()];
+}
+
 /** The wizard after an encounter: its characters, the XP and the gear of the defeated opponents (phase L4) */
-function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean, lang: string): DistributionData {
+function lootData(loot: LootPrefill, context: WizardContext, held: readonly NpcHoldings[], xpUsed: boolean, lang: string): DistributionData {
   const characters = loot.characters.filter((id) => context.names.has(id));
   const armor = new Set(context.itemOptions.filter((option) => option.armor).map((option) => option.ref));
   const random = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -193,8 +216,17 @@ function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean, la
     const name = localize(trinket.name, lang).slice(0, INVENTORY_LIMITS.name);
     return [{ key: `name:${name.toLocaleLowerCase(lang)}`, label: name, name, quantity: 1, mode: 'equal' as const, individual: {} }];
   });
-  const items: ItemRow[] = mergeLoot([...found, ...exact])
-    .slice(0, INVENTORY_LIMITS.items - trinkets.length)
+  // What defeated NPCs hold, except what the DM entered already
+  const planned = { items: loot.npcs?.planned.items ?? [], coins: rewardCoins(loot.npcs?.planned.coins ?? {}, context.book) };
+  const carried = addedByNpcs(held, planned);
+  const things = carried.items.flatMap((item): ItemRow[] =>
+    'name' in item
+      ? [{ key: itemKey({ ...item, condition: undefined }), label: item.name, name: item.name, details: textDetails(item), quantity: item.quantity, mode: 'equal', individual: {} }]
+      : [],
+  );
+  const named = mergeRows([...trinkets, ...things]);
+  const items: ItemRow[] = mergeLoot([...found, ...exact, ...carried.items.flatMap((item) => ('ref' in item && known.has(item.ref) ? [item] : []))])
+    .slice(0, Math.max(0, INVENTORY_LIMITS.items - named.length))
     .map((item): ItemRow => ({
       key: `ref:${item.ref}|${item.condition ?? ''}`,
       label: context.labelOf(item),
@@ -205,16 +237,9 @@ function lootData(loot: LootPrefill, context: WizardContext, xpUsed: boolean, la
       mode: loot.share === 'each' ? ('each' as const) : ('equal' as const),
       individual: {},
     }))
-    .concat(trinkets);
+    .concat(named);
   // Reward coins name coin keys; older tabs sent standard coin ids
-  const coins = Object.fromEntries(
-    Object.entries(loot.coins ?? {}).flatMap(([id, amount]) => {
-      const key = splitCoinKey(id) ? id : coinKey(STANDARD_CURRENCY, id);
-      const parts = splitCoinKey(key);
-      const currency = parts ? currencyOf(context.book, parts.currencyId) : null;
-      return currency?.coins.some((coin) => coin.id === parts?.coinId && !coin.archived) ? [[key, amount]] : [];
-    }),
-  );
+  const coins = addPurses(rewardCoins(loot.coins ?? {}, context.book), rewardCoins(carried.coins, context.book));
   const share: ShareChoice = loot.share === 'each' ? { mode: 'each', split: 'equal' } : { mode: 'split', split: 'equal' };
   return {
     ...INITIAL,
@@ -270,7 +295,7 @@ interface WizardContext {
   entries: OpenedEntry[];
   /** Holders some entries of which don't open */
   unread: UnreadHolders;
-  /** DM roles: starting equipment of each character */
+  /** DM roles: starting equipment of each character and of NPCs with class levels */
   equipment: Map<string, StartingEquipment>;
   /** DM roles in XP campaigns */
   ledger: OpenLedger | null;
@@ -281,6 +306,9 @@ interface WizardContext {
 }
 
 const MATCHES_SHOWN = 8;
+/** So many pieces of a row */
+const changeOf = (row: ItemRow, quantity: number): ItemChange =>
+  row.ref ? { ref: row.ref, quantity, ...(row.condition ? { condition: row.condition } : {}) } : { name: row.name ?? row.label, quantity, ...row.details };
 const positive = (purse: Record<string, number | null>): Purse =>
   Object.fromEntries(Object.entries(purse).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0));
 const negate = (purse: Purse): Purse => Object.fromEntries(Object.entries(purse).map(([key, count]) => [key, -count]));
@@ -351,17 +379,19 @@ function Loader(props: Inner) {
           .filter((npc): npc is { id: string; name: string; role: string } => npc !== null)
           .sort((a, b) => a.name.localeCompare(b.name, lang));
         for (const npc of npcs) names.set(npc.id, npc.name);
-        const [response, equipment, ledger] = await Promise.all([
+        const npcContent = () => createRulesContent(commonerContentSources(props.sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions));
+        const [response, equipment, npcBases, ledger] = await Promise.all([
           fetchInventory(
             campaignId,
             [...props.records.map((record) => record.id), ...npcs.map((npc) => npc.id)],
             [...new Set(partyIds)],
           ),
           loadStartingEquipment(campaignId, props.records, keys, identity, props.sources),
+          npcEquipment(npcList, keys, identity, npcContent),
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const opened = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0, waiting: false };
+        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map([...equipment, ...npcBases]), ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0, waiting: false };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
@@ -524,10 +554,17 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const [loot] = useState<LootPrefill | null>(() =>
     !(props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc)) && isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('loot') ? takeLootPrefill(campaignId) : null,
   );
-  const [data, setData] = useState<DistributionData>(() => {
+  /** What the defeated NPCs hold as the page opens; the steps start with it */
+  const [spoils] = useState<NpcHoldings[]>(() =>
+    (loot?.npcs?.ids ?? [])
+      .filter((id) => context.npcs.some((npc) => npc.id === id))
+      .map((npcId) => ({ npcId, ...holdingsOf(context.entries, npcId, book, context.equipment.get(npcId), context.conditions) })),
+  );
+  const [start] = useState<DistributionData>(() => {
     if (props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc)) return { ...INITIAL, npcs: [props.preselectNpc] };
-    return loot ? lootData(loot, context, isDm && rules.advancement === 'xp', lang) : INITIAL;
+    return loot ? lootData(loot, context, spoils, isDm && rules.advancement === 'xp', lang) : INITIAL;
   });
+  const [data, setData] = useState(start);
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
   const lackingText = context.lacking ? dictionary.partyStorage.gap.waitingLeader : null;
@@ -607,7 +644,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     ) : null;
 
   // Holders whose holdings aren't complete here: their numbers would be wrong, and taking from them waits
-  const givers = leaderPartyId ? [{ key: partyHolder(leaderPartyId), name: storageName(leaderPartyId) }] : direction === 'take' ? recipients : [];
+  const givers = leaderPartyId ? [{ key: partyHolder(leaderPartyId), name: storageName(leaderPartyId) }] : direction === 'take' ? recipients : spoils.map(({ npcId }) => ({ key: npcId, name: nameOf(npcId) }));
   const unread = [...recipients, ...givers.filter((giver) => !recipients.some((recipient) => recipient.key === giver.key))].filter((holder) => context.unread.has(holder.key));
   const uncertain = givers.filter((giver) => context.unread.has(giver.key));
   const locked = needsConsent(context.unread, uncertain.map((giver) => giver.key), accepted);
@@ -637,8 +674,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       const shares = shareItem(row.quantity ?? 0, keys, row.mode, row.individual);
       for (const key of keys) {
         const quantity = shares.shares[key] ?? 0;
-        const stage = row.condition ? { condition: row.condition } : {};
-        if (quantity > 0) items[key].push(row.ref ? { ref: row.ref, quantity: quantity * sign, ...stage } : { name: row.name ?? row.label, quantity: quantity * sign, ...row.details });
+        if (quantity > 0) items[key].push(changeOf(row, quantity * sign));
       }
       if (shares.remainder > 0) itemRemainders.push(`${shares.remainder} ${row.label}`);
     }
@@ -687,6 +723,17 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, of which only the entries change
   }, [data, book, direction, context.entries, characters.join(), npcs.join(), storages.join()]);
 
+  /** What leaves the inventories of the defeated NPCs with this distribution */
+  const fromNpcs =
+    direction === 'give' && spoils.length > 0
+      ? takenFromNpcs(
+          spoils,
+          { coins: positive(start.coins), items: start.items.map((row) => changeOf(row, row.quantity ?? 0)) },
+          { coins: addPurses(...Object.values(plan.coins)), items: Object.values(plan.items).flat() },
+          book,
+        )
+      : [];
+
   const remainderText = (remainder: Record<string, number>) =>
     Object.entries(remainder)
       .map(([id, value]) => {
@@ -712,6 +759,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         <WizardStepHeader title={t.steps.recipients} description={t.recipientsIntro} />
         {loot?.result === 'defeat' && <Alert tone="info">{t.afterDefeat}</Alert>}
         {(loot?.trinkets?.length ?? 0) > 0 && <Alert tone="info">{t.trinketFound}</Alert>}
+        {spoils.some((npc) => npc.items.length > 0 || Object.keys(npc.coins).length > 0) && (
+          <Alert tone="info">{formatMessage(t.fromNpcs, { names: new Intl.ListFormat(lang).format(spoils.map(({ npcId }) => nameOf(npcId))) })}</Alert>
+        )}
         {!leaderPartyId && !loot && (
           <div className="space-y-2">
             <p className="text-sm font-semibold text-fg">{t.direction}</p>
@@ -1207,6 +1257,21 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
               </li>
             );
           })}
+          {fromNpcs.map(({ npcId, coins, items }) => (
+            <li key={`from:${npcId}`}>
+              <ReviewCard
+                name={formatMessage(t.leaves, { name: nameOf(npcId) })}
+                before={context.unread.has(npcId) ? null : before(npcId)}
+                unread={context.unread.has(npcId)}
+                change={{ coins, items }}
+                xp={null}
+                context={context}
+                t={t}
+                c={c}
+                lang={lang}
+              />
+            </li>
+          ))}
         </ul>
         {papers(false)}
         {data.reason.trim() && (
@@ -1279,6 +1344,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           const holder = recipient.key.startsWith('party:') ? { partyId: recipient.key.slice('party:'.length) } : { characterId: recipient.key };
           drafts.push({ id: uuidV7(), ...holder, coins, items, reason } as ChangeDraft);
         }
+        // In the same step, so nothing is in two places
+        for (const { npcId, coins, items } of fromNpcs) drafts.push({ id: uuidV7(), characterId: npcId, coins, items, reason });
         // Taking something away is no loot, so the fight stays open for it
         if (loot?.fight && direction === 'give') {
           if (!stored.current) {

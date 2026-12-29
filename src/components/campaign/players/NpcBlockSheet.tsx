@@ -26,7 +26,7 @@ import { emptyStatBlockPlay, normalizeStatBlockPlay, restStatBlock, type NpcStat
 import { activeConditions, speedWithConditions } from '../../../lib/play/conditions';
 import { setCondition } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
-import { blockGear, withoutAssumed } from '../../../lib/npcs/gearFill';
+import { goneItems, blockGear, withoutAssumed } from '../../../lib/npcs/gearFill';
 import { showToast } from '../../../lib/ui/toast';
 import Button from '../../base/Button';
 import { itemsText } from '../distribution/shared';
@@ -35,6 +35,7 @@ import NpcBlockActions, { blockEntries } from './NpcBlockActions';
 import type { NpcSheetProps } from './npcSheet';
 
 /** A stat block has no class features and no spells of its own list; its creatures are nobody's companions */
+const NOTHING_GONE: ReadonlySet<string> = new Set();
 const HIDDEN = ['spells', 'features', 'companions'] as const;
 
 export default function NpcBlockSheet({
@@ -93,18 +94,19 @@ export default function NpcBlockSheet({
     const play = asSheetPlay(state);
     return play.equipped ? play : { ...play, equipped: gear.equipped };
   }, [state, gear]);
-  const offer = useNpcGear(npcId, assigned ?? null, gear.items, inventory, t.page.gearReason);
-  const [adding, setAdding] = useState(false);
-  const addGear = async () => {
-    setAdding(true);
+  const offer = useNpcGear(npcId, assigned ?? null, gear.items, inventory, t.page.gearReason, t.page.gearDismissed);
+  const gone = useMemo(() => (inventory && inventory.unreadable === 0 ? goneItems(inventory.changes, inventory.book) : NOTHING_GONE), [inventory]);
+  const [adding, setAdding] = useState<'add' | 'dismiss' | null>(null);
+  const answerOffer = async (answer: 'add' | 'dismiss') => {
+    setAdding(answer);
     try {
-      await offer?.add();
-      showToast(t.page.gearAdded);
+      await offer?.[answer]();
+      if (answer === 'add') showToast(t.page.gearAdded);
     } catch (err) {
-      console.error('[npc] Adding the gear failed:', err instanceof Error ? err.name : 'unknown');
+      console.error('[npc] Answering the gear offer failed:', err instanceof Error ? err.name : 'unknown');
       showToast(t.failedAction, 'danger');
     } finally {
-      setAdding(false);
+      setAdding(null);
     }
   };
   /** A change of the sheet's shared parts, in the stat block's play state */
@@ -206,12 +208,17 @@ export default function NpcBlockSheet({
               <p className="min-w-0 flex-1 basis-64 text-sm text-fg-secondary">
                 {formatMessage(t.page.gearOffer, { items: itemsText(offer.items, (line) => ('ref' in line ? labels.entry('item', line.ref) : line.name), lang) })}
               </p>
-              <Button variant="secondary" size="sm" icon="package" busy={adding} onClick={() => void addGear()}>
-                {t.page.gearAdd}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="ghost" size="sm" busy={adding === 'dismiss'} disabled={adding === 'add'} onClick={() => void answerOffer('dismiss')}>
+                  {t.page.gearDismiss}
+                </Button>
+                <Button variant="secondary" size="sm" icon="package" busy={adding === 'add'} disabled={adding === 'dismiss'} onClick={() => void answerOffer('add')}>
+                  {t.page.gearAdd}
+                </Button>
+              </div>
             </div>
           ),
-          actions: <NpcBlockActions data={data} state={state} update={update} enabled={enabled} roller={roller} dictionary={dictionary} lang={lang} />,
+          actions: <NpcBlockActions data={data} gone={gone} state={state} update={update} enabled={enabled} roller={roller} dictionary={dictionary} lang={lang} />,
         }}
       />
       <DetailDrawer open={open} title={name} subtitle={blockTitle} onClose={close} closeLabel={dictionary.ui.close}>

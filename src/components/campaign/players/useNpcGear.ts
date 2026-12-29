@@ -4,16 +4,18 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemChange } from '../../../lib/campaign/inventory';
-import { gearChangeId, gearStep, idOfGear, missingGear, type KnownGear } from '../../../lib/npcs/gearFill';
+import { declinedGear, gearChangeId, gearStep, idOfGear, missingGear, type KnownGear } from '../../../lib/npcs/gearFill';
 import type { InventoryLedgerView } from '../../character/useInventoryLedger';
 
 export interface GearOffer {
   items: ItemChange[];
   add: () => Promise<void>;
+  /** Not wanted: these values are never offered again */
+  dismiss: () => Promise<void>;
 }
 
 /** The offer to show; null while there is none, and for everyone but DM roles */
-export function useNpcGear(npcId: string, assigned: string | null, items: readonly ItemChange[], ledger: InventoryLedgerView | null, reason: string): GearOffer | null {
+export function useNpcGear(npcId: string, assigned: string | null, items: readonly ItemChange[], ledger: InventoryLedgerView | null, reason: string, declined: string): GearOffer | null {
   const [known, setKnown] = useState<KnownGear | null>(null);
   const changeId = idOfGear(known, npcId, assigned);
   useEffect(() => {
@@ -41,5 +43,5 @@ export function useNpcGear(npcId: string, assigned: string | null, items: readon
   }, [step, change, changeId, missing, reason]);
 
   if (!change || !changeId || step === 'done' || (step === 'fill' && failed !== changeId)) return null;
-  return { items: missing, add: () => change({}, missing, reason, changeId) };
+  return { items: missing, add: () => change({}, missing, reason, changeId), dismiss: () => change({}, declinedGear(missing), declined, changeId) };
 }

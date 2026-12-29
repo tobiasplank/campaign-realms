@@ -24,7 +24,7 @@ const defeatedOf = (state: EncounterState) => state.combatants.filter((item) => 
 const sourcesOf = (defeated: readonly { source: string | null }[]) => defeated.flatMap((item) => (item.source ? [item.source] : []));
 
 /** `loadItems` waits for the items of the campaign and rejects when they can't be had: loot is never worked out without them */
-export function useFightLoot({ campaignId, campaignBase, identity }: OpenEncountersProps, keys: CampaignKeys | null, loadItems: () => Promise<LootContext>) {
+export function useFightLoot({ campaignId, campaignBase, identity, sources: rules, dictionary }: OpenEncountersProps, keys: CampaignKeys | null, loadItems: () => Promise<LootContext>) {
   /** The values of campaign creatures among the defeated */
   const defeatedCreatures = useCallback(
     async (sources: readonly string[], campaignKeys: CampaignKeys) => {
@@ -60,7 +60,16 @@ export function useFightLoot({ campaignId, campaignBase, identity }: OpenEncount
       const defeated = defeatedOf(state);
       const sources = sourcesOf(defeated);
       // With the items comes the code that works the loot out
-      const [{ computeReward }, items, creatures] = await Promise.all([codeFile(() => import('./lootItems')), loadItems(), defeatedCreatures(sources, keys)]);
+      const lost = result === 'defeat';
+      const npcs = lost ? [] : defeated.filter((item) => item.npcId);
+      const npcIds = [...new Set(npcs.flatMap((item) => item.npcId ?? []))];
+      const [{ computeReward, plannedLoot }, items, creatures] = await Promise.all([codeFile(() => import('./lootItems')), loadItems(), defeatedCreatures(sources, keys),
+        // An NPC nobody has looked at yet gets its gear now; without it the loot still holds everything else
+        npcIds.length > 0 &&
+          codeFile(() => import('./npcGear'))
+            .then(({ fillFightGear }) => fillFightGear(campaignId, keys, identity, rules, dictionary, npcIds))
+            .catch((err: unknown) => console.error('[encounters] Filling the inventories failed:', err instanceof Error ? err.name : 'unknown')),
+      ]);
       const facts = await loadOpponentFacts(sources, creatures, srdItemSlugs(items.items));
       const reward = computeReward({
         defeated: defeated.map((item) => ({ pid: item.pid, source: item.source })),
@@ -82,7 +91,6 @@ export function useFightLoot({ campaignId, campaignBase, identity }: OpenEncount
       });
       const characters = [...new Set(state.combatants.flatMap((item) => (item.kind === 'pc' && item.characterId ? [item.characterId] : [])))];
       // A defeat hands over the XP of the defeated opponents only; penalties are a separate distribution
-      const lost = result === 'defeat';
       storeLootPrefill(campaignId, {
         v: 1,
         title: state.title,
@@ -92,12 +100,13 @@ export function useFightLoot({ campaignId, campaignBase, identity }: OpenEncount
         ...(!lost && reward.items.length > 0 ? { items: reward.items } : {}),
         ...(!lost && Object.keys(reward.coins).length > 0 ? { coins: reward.coins } : {}),
         ...(!lost && reward.trinket ? { trinkets: [reward.trinket] } : {}),
+        ...(npcIds.length > 0 ? { npcs: { ids: npcIds, planned: plannedLoot(state.reward, new Set(npcs.map((item) => item.pid))) } } : {}),
         ...(result ? { result } : {}),
         fight,
       });
       window.location.assign(`${campaignBase}/players/distribute?loot=1`);
     },
-    [keys, campaignId, campaignBase, loadItems, defeatedCreatures],
+    [keys, campaignId, campaignBase, identity, rules, dictionary, loadItems, defeatedCreatures],
   );
 
   return { countXp, prepareLoot };

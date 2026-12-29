@@ -115,6 +115,9 @@ export const texts = {
       gearOffer: "In the stat block but not in the inventory yet: {items}",
       gearAdd: "Put into inventory",
       gearAdded: "The gear is in the inventory now.",
+      gearDismiss: "Not needed",
+      gearDismissed: "Gear of the stat block not needed",
+      weaponMissing: "Weapon missing",
       gearReason: "Gear of the stat block",
     },
     statBlock: {

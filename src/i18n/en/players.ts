@@ -193,6 +193,8 @@ export const texts = {
     xpAmount: "{xp} XP",
     afterDefeat: "The fight was lost: only the XP of the defeated opponents is filled in. For penalties, start another distribution with \"Take\" afterwards.",
     trinketFound: "The fight yielded a trinket from the SRD table; it is listed with the items as a named item.",
+    fromNpcs: "The loot holds what these NPCs carry: {names}. What you hand out leaves their inventory; what you remove stays there.",
+    leaves: "Leaves the inventory: {name}",
     heading: "Distribute",
     intro: "Give or take Experience Points, coins and items for characters and party chests in five steps.",
     open: "Distribute",

@@ -77,6 +77,15 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     });
   };
 
+  /** NPCs get the gear of their stat block when the fight begins; a failure leaves that to their page */
+  const fillGearOf = async (participants: readonly PreparedParticipant[]): Promise<void> => {
+    const ids = participants.flatMap((item) => (item.source === 'npc' ? [item.ref] : []));
+    if (!keys || ids.length === 0) return;
+    await codeFile(() => import('./npcGear'))
+      .then(({ fillFightGear }) => fillFightGear(props.campaignId, keys, identity, props.sources, dictionary, ids))
+      .catch((err: unknown) => console.error('[encounters] Filling the inventories failed:', err instanceof Error ? err.name : 'unknown'));
+  };
+
   /** The creature type of an SRD monster or campaign creature */
   const creatureType = useCallback(
     async (source: 'srd' | 'creature', ref: string): Promise<string | null> =>
@@ -163,6 +172,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
           console.error('[encounters] Working out the difficulty failed:', err);
           return null;
         }),
+        fillGearOf(payload.participants),
       ]);
       const built = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images, complete));
       // Hidden opponents join without name and picture (G7); with the kind shown players see their creature type
@@ -230,7 +240,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     sending.current = true;
     setAdding(true);
     try {
-      const [{ buildLaunch }, npcStats, images, complete] = await Promise.all([launching(), npcStatsFor([participant]), imagesFor([participant]), completeSheets()]);
+      const [{ buildLaunch }, npcStats, images, complete] = await Promise.all([launching(), npcStatsFor([participant]), imagesFor([participant]), completeSheets(), fillGearOf([participant])]);
       const launch = await buildLaunch([participant], launchContext('none', npcStats, images, complete), present);
       if (launch.combatants.length === 0) {
         showToast(t.alreadyIn);
