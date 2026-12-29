@@ -16,6 +16,7 @@ import type { ConvertTarget } from '../../character/ConvertToNpcDialog';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/toNpc';
 import '../../../i18n/parts/players';
 import type { Identity } from '../../../lib/crypto/identity';
 import { partiesOf } from '../../../lib/campaign/parties';
@@ -82,7 +83,7 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
   const { campaignId, identity, isDm, parties, roster, npcIds, own, nameOf, onRosterChanged, onChanged, lang, dictionary } = options;
   const t = dictionary.roster;
   const h = dictionary.characters.handover;
-  const n = dictionary.characters.toNpc;
+  const n = dictionary.toNpc;
   const [open, setOpen] = useState<{ row: string; kind: PanelKind } | null>(null);
   const [handingOver, setHandingOver] = useState<string | null>(null);
   const [converting, setConverting] = useState<ConvertTarget | null>(null);

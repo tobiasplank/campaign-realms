@@ -36,7 +36,7 @@ interface Names {
 }
 
 /** One sentence per blocker, fights first as the database lists them */
-export function npcBlockerTexts(blockers: readonly NpcBlocker[], names: Names, t: TranslationDictionary['characters']['toNpc']['blockers']): string[] {
+export function npcBlockerTexts(blockers: readonly NpcBlocker[], names: Names, t: TranslationDictionary['toNpc']['blockers']): string[] {
   return blockers.map(({ reason, refId }) => {
     const { character } = names;
     if (reason === 'transfer' || reason === 'request') return formatMessage(t[reason], { character });
@@ -53,7 +53,7 @@ export function npcBlockerTexts(blockers: readonly NpcBlocker[], names: Names, t
 const ENDS_BY_HAND: readonly NpcBlocker['reason'][] = ['fight_running', 'fight_paused', 'fight_unsure', 'trade'];
 
 /** The closing sentence: what to do before the character can become an NPC */
-export function resolveText(blockers: readonly NpcBlocker[], t: Pick<TranslationDictionary['characters']['toNpc'], 'finish' | 'settle'>): string {
+export function resolveText(blockers: readonly NpcBlocker[], t: Pick<TranslationDictionary['toNpc'], 'finish' | 'settle'>): string {
   if (!blockers.every(({ reason }) => ENDS_BY_HAND.includes(reason))) return t.settle;
   if (blockers.length === 1) return t.finish.one;
   return blockers.length === 2 ? t.finish.two : t.finish.other;

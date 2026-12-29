@@ -97,8 +97,9 @@ export function playPatch(before: CharacterPlayState, after: CharacterPlayState)
   const merge: PlayMerge = {};
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]) as Set<keyof CharacterPlayState>;
   for (const key of keys) {
-    const was: unknown = before[key];
-    const now: unknown = after[key];
+    // No choices are the same as an empty map of them: the first change is one entry, too
+    const was: unknown = before[key] ?? (key === 'restChoices' ? {} : undefined);
+    const now: unknown = after[key] ?? (key === 'restChoices' ? {} : undefined);
     if (same(was, now)) continue;
     if (isMapKey(key) && isMap(was) && isMap(now)) {
       const entries: Record<string, unknown> = {};

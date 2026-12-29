@@ -41,6 +41,8 @@ export interface SpellbookEntry {
   prepared: boolean;
   /** Only in the Wizard's spellbook, not prepared: no cast (rituals aside) */
   bookOnly: boolean;
+  /** May be cast as a Ritual: it has the tag and is prepared, or stands in a Wizard's spellbook (SRD 5.2.1 "Rituals", "Ritual Adept") */
+  ritual: boolean;
   /** Key of the save DC and attack that apply (the first source with one) */
   statsKey: string;
 }
@@ -151,18 +153,23 @@ export function distinctStats(stats: readonly CastingStats[]): CastingStats[] {
   return result;
 }
 
+/** What a feature or an item only lets cast is not prepared, so it is no Ritual */
+export const RITUAL_ORIGINS: readonly SpellOrigin[] = ['prepared', 'always', 'book'];
+
 /** Every spell once, with its sources */
 export function spellbookEntries(sheet: CharacterSheet, content: RulesContent, items: readonly ItemSpellGrant[] = []): SpellbookEntry[] {
   const byRef = new Map<string, SpellbookEntry>();
   const add = (ref: string, source: SpellSource) => {
-    const level = content.get('spell', ref)?.data.level ?? 0;
-    const entry = byRef.get(ref) ?? { ref, level, sources: [], always: false, prepared: false, bookOnly: true, statsKey: source.key };
+    const spell = content.get('spell', ref)?.data;
+    const level = spell?.level ?? 0;
+    const entry = byRef.get(ref) ?? { ref, level, sources: [], always: false, prepared: false, bookOnly: true, ritual: false, statsKey: source.key };
     // An item may cast one spell at several levels for more charges (Wand of Fireballs): each is its own way
     const same = (other: SpellSource) => other.key === source.key && other.origin === source.origin && other.ref === source.ref && other.item?.level === source.item?.level && other.item?.charges === source.item?.charges;
     if (!entry.sources.some(same)) entry.sources.push(source);
     if (source.origin === 'always' || source.origin === 'feature' || source.origin === 'item') entry.always = level > 0 || entry.always;
     if (source.origin === 'prepared') entry.prepared = true;
     if (source.origin !== 'book') entry.bookOnly = false;
+    if (spell?.ritual && level > 0 && RITUAL_ORIGINS.includes(source.origin)) entry.ritual = true;
     // The class's own DC wins over an item's
     if (entry.statsKey.startsWith('item:') && source.kind !== 'item') entry.statsKey = source.key;
     byRef.set(ref, entry);
@@ -199,6 +206,9 @@ export type CastOption =
   | { kind: 'item'; key: string; item: string; cost: number; left: number; level: number }
   | { kind: 'at-will'; item: string; level: number };
 
+/** A way to cast on the sheet: also as a Ritual, which takes 10 minutes longer and spends nothing (never in a fight) */
+export type SheetCast = CastOption | { kind: 'ritual'; level: number };
+
 /** Spell levels the character has slots for, those of Pact Magic included, lowest first */
 export function slotLevels(limits: Pick<PlayLimits, 'slots' | 'pact'>): number[] {
   return limits.slots.flatMap((count, index) => (count > 0 || (limits.pact !== null && limits.pact.count > 0 && limits.pact.level === index + 1) ? [index + 1] : []));
@@ -206,20 +216,24 @@ export function slotLevels(limits: Pick<PlayLimits, 'slots' | 'pact'>): number[]
 
 /** A way to cast and whether it can be used now (spent slots stay listed, greyed out) */
 export interface CastChoice {
-  option: CastOption;
+  option: SheetCast;
   usable: boolean;
 }
 
 /**
  * Every way to cast a spell, used up ones included, so the caster chooses
  * the level himself instead of the sheet casting a higher one silently: at
- * will first, then free casts and spell slots (lowest first), then item
- * charges. Spells only in the spellbook get none.
+ * will first, then as a Ritual, then free casts and spell slots (lowest
+ * first), then item charges. Spells only in the spellbook are cast as a
+ * Ritual or not at all.
  */
 export function castChoices(entry: SpellbookEntry, state: CharacterPlayState, limits: PlayLimits): CastChoice[] {
-  if (entry.level < 1 || entry.bookOnly) return [];
+  if (entry.level < 1) return [];
+  const ritual: CastChoice[] = entry.ritual ? [{ option: { kind: 'ritual', level: entry.level }, usable: true }] : [];
+  if (entry.bookOnly) return ritual;
   const choices: CastChoice[] = [];
   for (const source of entry.sources) if (source.item?.atWill) choices.push({ option: { kind: 'at-will', item: source.ref, level: source.item.level }, usable: true });
+  choices.push(...ritual);
   const viaSlots = entry.sources.some((source) => source.kind !== 'item');
   // Item-only spells may still have a free cast from the sheet
   const slots = slotChoices(state, limits, entry.level, entry.ref).filter((option) => viaSlots || option.kind === 'free');
@@ -234,9 +248,9 @@ export function castChoices(entry: SpellbookEntry, state: CharacterPlayState, li
   return choices;
 }
 
-/** Ways to cast a spell that can be used now (order of `castChoices`) */
+/** Ways to cast a spell at once that can be used now (order of `castChoices`, without the Ritual) */
 export function castOptions(entry: SpellbookEntry, state: CharacterPlayState, limits: PlayLimits): CastOption[] {
-  return castChoices(entry, state, limits).flatMap((choice) => (choice.usable ? [choice.option] : []));
+  return castChoices(entry, state, limits).flatMap((choice) => (choice.usable && choice.option.kind !== 'ritual' ? [choice.option] : []));
 }
 
 /** A chosen way to cast, kept apart from its uses left (a repair offer carries it until the answer comes) */
@@ -272,9 +286,9 @@ export function optionFor(options: readonly CastOption[], way: CastWay): CastOpt
   }) ?? null;
 }
 
-/** The state after casting with an option (at will spends nothing) */
-export function castWith(state: CharacterPlayState, limits: PlayLimits, option: CastOption): CharacterPlayState {
-  if (option.kind === 'at-will') return state;
+/** The state after casting with an option (at will and Rituals spend nothing) */
+export function castWith(state: CharacterPlayState, limits: PlayLimits, option: SheetCast): CharacterPlayState {
+  if (option.kind === 'at-will' || option.kind === 'ritual') return state;
   if (option.kind === 'item') return setSpentUses(state, limits, option.key, (state.spentUses[option.key] ?? 0) + option.cost);
   return castWithSlot(state, limits, option);
 }

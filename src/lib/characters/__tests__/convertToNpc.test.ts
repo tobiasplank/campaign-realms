@@ -164,7 +164,7 @@ describe('turning a character into an NPC', () => {
 });
 
 describe('what stands in the way', () => {
-  const t = en.characters.toNpc;
+  const t = en.toNpc;
   const names = { character: 'Ash', fight: (id: string) => (id === FIGHT ? 'Ambush' : null), other: (id: string) => (id === OTHER ? 'Bram' : null) };
 
   it('names fights and the other side of a trade where they can be read', () => {

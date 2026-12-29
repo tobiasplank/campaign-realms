@@ -37,6 +37,7 @@ import '../../i18n/parts/content';
 import '../../i18n/parts/library';
 
 // Loaded when they are shown (fix plan S8)
+const EntryPicture = later(() => import('./EntryPicture'));
 const HistoryPanel = later(() => import('./HistoryPanel'), { spinner: true });
 
 const PAGE_SIZE = 50;
@@ -377,7 +378,7 @@ export default function LibraryTab({ workspace, entries }: LibraryTabProps) {
         </ul>
       )}
 
-      <DetailDrawer open={openEntry !== undefined} title={openEntry ? name(openEntry) : ''} subtitle={openEntry ? facts(openEntry) : undefined} onClose={() => setOpen(null)} closeLabel={dictionary.ui.close}>
+      <DetailDrawer open={openEntry !== undefined} title={openEntry ? name(openEntry) : ''} subtitle={openEntry ? facts(openEntry) : undefined} picture={openEntry && <EntryPicture entry={openEntry} data={library.entries.find((row) => row.id === openEntry.contentId)?.payload.data} />} onClose={() => setOpen(null)} closeLabel={dictionary.ui.close}>
         {openEntry && detailOf(openEntry)}
       </DetailDrawer>
 

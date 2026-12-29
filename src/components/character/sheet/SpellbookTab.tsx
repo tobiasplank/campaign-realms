@@ -31,14 +31,14 @@ import { type PlayLabels } from '../../play/PlayPanel';
 import { showToast } from '../../../lib/ui/toast';
 import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import type { Roller } from '../../play/useRoller';
-import { spellLevelLabel } from '../wizard/SpellPicker';
+import SpellPicture, { spellSubtitle } from '../SpellPicture';
 import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import CopySpell, { type SpellbookEdit } from './CopySpell';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
-import { restOverride, restSwapSlots, withRestChoices } from '../../../lib/rules/srd521/restChoices';
-import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemSpellGrants, optionFor, preparedCounts, spellbookEntries, statsFor, type CastChoice, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
+import { draftPicks, filledPicks, restOverride, restSwapSlots, withRestChoices, type PickDraft, type RestSwap } from '../../../lib/rules/srd521/restChoices';
+import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemSpellGrants, optionFor, RITUAL_ORIGINS, preparedCounts, spellbookEntries, statsFor, type CastChoice, type SheetCast, type CastOption, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
 import { useSrdPictures } from '../../../lib/srd/useSrdPicture';
 import { SpellCard } from './SpellCards';
 import SpellDetailBody from './SpellDetailBody';
@@ -190,7 +190,8 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
     };
   };
   const [activeSlot, setActiveSlot] = useState('');
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, string[]>>(new Map());
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, PickDraft>>(new Map());
+  const draftOf = (swap: RestSwap) => draftPicks(drafts.get(swap.slot.id), swap.picks);
   const name = useCallback((ref: string) => labels.entry('spell', ref), [labels]);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
 
@@ -211,21 +212,23 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const basePicks = useMemo(() => new Map((base ? restSwapSlots(base, content, 'long') : []).map((swap) => [swap.slot.id, swap.picks])), [base, content]);
   const prepareSlots: PrepareSlot[] = swaps.map((swap) => {
     const casting = sheet.spellcastingClasses.find((entry) => swap.slot.id.startsWith(`${entry.prefix}.`));
-    return { slot: swap.slot, title: casting ? labels.entry('class', casting.class) : labels.slotTitle(swap.slot), picks: drafts.get(swap.slot.id) ?? swap.picks, max: swap.slot.count };
+    return { slot: swap.slot, title: casting ? labels.entry('class', casting.class) : labels.slotTitle(swap.slot), picks: draftOf(swap) ?? swap.picks, max: swap.slot.count };
   });
   const setPicks = (slotId: string, picks: string[]) => {
     const swap = swaps.find((entry) => entry.slot.id === slotId);
     if (!swap || !play) return;
     const own = basePicks.get(slotId) ?? [];
-    // Fewer picks than before stay a draft: stored, the build would fill the slot up again
-    const complete = picks.length >= Math.min(swap.slot.count, Math.max(own.length, swap.picks.length));
+    // Fewer picks than before stay a draft; what counts keeps an earlier pick in every free place
+    const count = Math.min(swap.slot.count, Math.max(own.length, swap.picks.length));
+    const complete = picks.length >= count;
+    const stored = filledPicks(picks, swap.picks, count);
     setDrafts((value) => {
       const next = new Map(value);
       if (complete) next.delete(slotId);
-      else next.set(slotId, picks);
+      else next.set(slotId, { picks, stored });
       return next;
     });
-    if (complete) play.onChange(setRestChoice(play.state, slotId, restOverride(own, picks)));
+    play.onChange(setRestChoice(play.state, slotId, restOverride(own, stored)));
   };
   const prepare = (slotId: string, ref: string) => {
     const slot = prepareSlots.find((entry) => entry.slot.id === slotId);
@@ -249,17 +252,17 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
       const casting = sheet.spellcastingClasses.find((entry) => slot.slot.id.startsWith(`${entry.prefix}.`));
       for (const ref of slot.picks) {
         if (stored.includes(ref) || !casting) continue;
-        added.push({ ref, level: content.get('spell', ref)?.data.level ?? 1, sources: [{ kind: 'class', ref: casting.class, key: casting.prefix, origin: 'prepared' }], always: false, prepared: true, bookOnly: false, statsKey: casting.prefix });
+        added.push({ ref, level: content.get('spell', ref)?.data.level ?? 1, sources: [{ kind: 'class', ref: casting.class, key: casting.prefix, origin: 'prepared' }], always: false, prepared: true, bookOnly: false, ritual: content.get('spell', ref)?.data.ritual ?? false, statsKey: casting.prefix });
       }
     }
     const result = entries.flatMap((entry): SpellbookEntry[] => {
       const add = added.find((value) => value.ref === entry.ref);
-      if (add) return [{ ...entry, sources: [...add.sources, ...entry.sources], prepared: true, bookOnly: false }];
+      if (add) return [{ ...entry, sources: [...add.sources, ...entry.sources], prepared: true, bookOnly: false, ritual: add.ritual }];
       if (!removed.has(entry.ref) || entry.always) return [entry];
       const rest = entry.sources.filter((source) => source.origin !== 'prepared');
       if (rest.length === 0) return [];
       // A Wizard's spell put back stays in the spellbook
-      return [{ ...entry, sources: rest, prepared: false, bookOnly: rest.every((source) => source.origin === 'book') }];
+      return [{ ...entry, sources: rest, prepared: false, bookOnly: rest.every((source) => source.origin === 'book'), ritual: entry.ritual && rest.some((source) => RITUAL_ORIGINS.includes(source.origin)) }];
     });
     return [...result, ...added.filter((value) => !entries.some((entry) => entry.ref === value.ref))];
   }, [entries, prepareSlots, swaps, sheet, content]);
@@ -276,7 +279,8 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
     const use = play?.limits.uses.find((entry) => entry.key === key);
     return cast?.counter && use ? labels.text(use.name) : null;
   };
-  const optionLabel = (option: CastOption): string => {
+  const optionLabel = (option: SheetCast): string => {
+    if (option.kind === 'ritual') return t.card.optionRitual;
     const left = 'left' in option ? formatMessage(t.card.optionLeft, { left: option.left }) : null;
     const label =
       option.kind === 'slot'
@@ -298,13 +302,15 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
     return { cast, max, left: Math.max(0, max - (play.state.spentUses[cast.key] ?? 0)), recharge: use?.recharge ?? 'long' };
   };
 
-  const cast = (entry: SpellbookEntry, option: CastOption): boolean => {
+  const cast = (entry: SpellbookEntry, option: SheetCast): boolean => {
     if (!play) return false;
     play.onChange(castWith(play.state, play.limits, option));
     const spell = name(entry.ref);
     const resource = option.kind === 'free' ? counterName(option.key) : null;
     showToast(
-      option.kind === 'at-will'
+      option.kind === 'ritual'
+        ? formatMessage(t.castRitualDone, { spell })
+        : option.kind === 'at-will'
         ? formatMessage(t.castAtWillDone, { spell, item: itemName(option.item) })
         : option.kind === 'item'
           ? formatMessage(t.castItemDone, { spell, item: itemName(option.item), cost: option.cost })
@@ -323,8 +329,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const groups = useMemo(() => {
     const list = shownEntries.filter((entry) => {
       if (!visible(searchId.spell(entry.ref))) return false;
-      const options = optionsOf(entry);
-      return matchesSpell({ ref: entry.ref, always: entry.always, castable: entry.level === 0 || (options?.length ?? 0) > 0, favorite: favorites.has(entry.ref) }, filter, content, name(entry.ref));
+      return matchesSpell({ ref: entry.ref, always: entry.always, castable: entry.level === 0 || (choicesOf(entry) ?? []).some((choice) => choice.usable), favorite: favorites.has(entry.ref) }, filter, content, name(entry.ref));
     });
     const order = (a: SpellbookEntry, b: SpellbookEntry) => compareSpells(a.ref, b.ref, filter.sort, content, name, lang);
     // Favorites first as a group of their own (by level), then the others by level
@@ -458,7 +463,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                         if (!repairSpell) return undefined;
                         const waiting = repairOffers?.sent.filter((offer) => offer.spell === entry.ref) ?? [];
                         // Leveled repair spells: the caster chooses the way like on the cast button; used up ways stay greyed out
-                        const ways = entry.level === 0 ? [] : (choicesOf(entry) ?? []);
+                        const ways = entry.level === 0 ? [] : (choicesOf(entry) ?? []).flatMap(({ option, usable }) => (option.kind === 'ritual' ? [] : [{ option, usable }]));
                         const first = ways[0];
                         const repairLabel = (option: CastOption) => formatMessage(dictionary.itemConditions.mending.repairWith, { option: optionLabel(option) });
                         return (
@@ -541,10 +546,11 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                         characterLevel={sheet.level}
                         stats={own}
                         abilityModifier={modifierOf(own)}
-                        choices={null}
+                        choices={choicesOf(entry)}
                         free={null}
                         itemName={itemName}
                         optionLabel={optionLabel}
+                        onCast={play ? (option) => cast(entry, option) : undefined}
                         onDetails={() => setDetailRef(entry.ref)}
                         onPrepare={slot ? () => prepareRef(entry.ref) : undefined}
                         favorite={favorites.has(entry.ref)}
@@ -574,21 +580,22 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
           labels={labels}
           dictionary={dictionary}
           locale={lang}
-          draft={drafts.has(activeId)}
+          draft={swaps.some((swap) => swap.slot.id === activeId && draftOf(swap) !== null)}
         />
       )}
 
       <DetailDrawer
         open={detailSpell != null}
         title={detailSpell ? labels.text(detailSpell.name) : ''}
-        subtitle={detailSpell ? spellLevelLabel(detailSpell.data.level, dictionary) : undefined}
+        subtitle={detailSpell ? spellSubtitle(detailSpell, dictionary) : undefined}
+        picture={detailSpell && <SpellPicture spell={detailSpell} />}
         onClose={close}
         closeLabel={dictionary.ui.close}
         footer={
           detailEntry && detailChoices && detailEntry.level > 0 ? (
             detailChoices.length > 0 ? (
               <div className="space-y-2">
-                <p className="text-2xs font-semibold text-fg-muted">{p.castHeading}</p>
+                <p className="text-2xs font-semibold text-fg-muted">{detailEntry.ritual ? t.card.cast : p.castHeading}</p>
                 <div className="flex flex-wrap gap-2">
                   {detailChoices.map(({ option, usable }, index) => (
                     <Button

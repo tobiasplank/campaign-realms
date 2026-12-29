@@ -16,6 +16,8 @@ import { texts as vocabulary } from './de/vocabulary';
 import { texts as characterEdits } from './de/characterEdits';
 import { texts as characterWizard } from './de/characterWizard';
 import { texts as checkpoints } from './de/checkpoints';
+import { texts as restChoices } from './de/restChoices';
+import { texts as toNpc } from './de/toNpc';
 import { texts as advancing } from './de/advancing';
 import { texts as items } from './de/items';
 import { texts as trades } from './de/trades';
@@ -62,6 +64,8 @@ export const de: TranslationDictionary = {
   ...characterEdits,
   ...characterWizard,
   ...checkpoints,
+  ...restChoices,
+  ...toNpc,
   ...advancing,
   ...items,
   ...trades,

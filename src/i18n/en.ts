@@ -16,6 +16,8 @@ import { texts as vocabulary } from './en/vocabulary';
 import { texts as characterEdits } from './en/characterEdits';
 import { texts as characterWizard } from './en/characterWizard';
 import { texts as checkpoints } from './en/checkpoints';
+import { texts as restChoices } from './en/restChoices';
+import { texts as toNpc } from './en/toNpc';
 import { texts as advancing } from './en/advancing';
 import { texts as items } from './en/items';
 import { texts as trades } from './en/trades';
@@ -62,6 +64,8 @@ export const en = {
   ...characterEdits,
   ...characterWizard,
   ...checkpoints,
+  ...restChoices,
+  ...toNpc,
   ...advancing,
   ...items,
   ...trades,
