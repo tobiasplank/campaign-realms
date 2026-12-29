@@ -425,6 +425,7 @@ export const texts = {
       add: "Add character",
       release: "Remove from campaign",
       releaseConfirm: "Really remove?",
+      releaseOwn: "You remove your own character on the dashboard, under “Your Characters”.",
       releaseFailed: "The character could not be removed from the campaign.",
       fields: {
         level: "Level",

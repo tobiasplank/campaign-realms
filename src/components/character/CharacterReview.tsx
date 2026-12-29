@@ -412,10 +412,11 @@ function Review({
       {record.status === 'complete' && !record.handoverPending && (
         <OwnerActions dictionary={dictionary} complete editHref={campaignCharacterEditPath(campaignPublicId, record.publicId)} />
       )}
-      {/* Handed over while this page stays open: the owner leaves from their own page */}
+      {/* Handed over while this page stays open: the owner removes it on the dashboard */}
       <ConfirmButton variant="ghost" size="sm" icon="log-out" className="justify-center" confirmLabel={t.releaseConfirm} busy={busy} disabled={busy || record.owner.id === identity.userId} onConfirm={release}>
         {t.release}
       </ConfirmButton>
+      {record.owner.id === identity.userId && <p className="text-2xs text-fg-muted">{t.releaseOwn}</p>}
     </>
   ) : (
     <OwnerActions dictionary={dictionary} complete={record.status === 'complete'} lockedReason={formatMessage(t.ownerOnly, { name: record.owner.name })} />

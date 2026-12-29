@@ -427,6 +427,7 @@ export const texts: typeof english = {
       add: "Charakter hinzufügen",
       release: "Aus Kampagne entfernen",
       releaseConfirm: "Wirklich entfernen?",
+      releaseOwn: "Deinen eigenen Charakter entfernst du im Dashboard unter „Deine Charaktere“.",
       releaseFailed: "Der Charakter konnte nicht aus der Kampagne entfernt werden.",
       fields: {
         level: "Stufe",
