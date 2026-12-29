@@ -39,7 +39,7 @@ export const texts = {
     replaces: "A waiting change can't be read any more. If you save, yours replaces it.",
     changedSince: "{name} has changed something since your last edit: {parts}. When taking it over, they are asked which version should count.",
     parts: {
-      build: "class, scores and choices",
+      build: "build",
       notes: "notes",
       name: "name",
       profile: "characteristics and lifestyle",

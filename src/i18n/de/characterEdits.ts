@@ -41,7 +41,7 @@ export const texts: typeof english = {
     replaces: "Eine wartende Änderung lässt sich nicht mehr lesen. Wenn du speicherst, ersetzt deine sie.",
     changedSince: "{name} hat seit deiner letzten Änderung selbst etwas geändert: {parts}. Beim Übernehmen kommt die Frage, welche Fassung gelten soll.",
     parts: {
-      build: "Klasse, Werte und Auswahlen",
+      build: "Spielwerte",
       notes: "Notizen",
       name: "Name",
       profile: "Merkmale und Lebensstil",
