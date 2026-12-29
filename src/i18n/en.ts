@@ -30,6 +30,7 @@ import { texts as keyNotice } from './en/keyNotice';
 import { texts as onlyKey } from './en/onlyKey';
 import { texts as library } from './en/library';
 import { texts as players } from './en/players';
+import { texts as advancement } from './en/advancement';
 import { texts as npcs } from './en/npcs';
 import { texts as encounters } from './en/encounters';
 import { texts as fightStart } from './en/fightStart';
@@ -83,6 +84,7 @@ export const en = {
   ...onlyKey,
   ...library,
   ...players,
+  ...advancement,
   ...npcs,
   ...encounters,
   ...fightStart,

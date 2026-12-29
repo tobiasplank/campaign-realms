@@ -55,15 +55,15 @@ import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
 import { acceptPartyRequest, declinePartyRequest } from '../../../lib/campaign/parties';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { openRequests, type OpenRequest } from '../../../lib/campaign/advancements';
-import { answerAdvancement as decideAdvancement, LevelUnknownError } from '../../../lib/campaign/answerAdvancement';
+import { answerAdvancement as decideAdvancement } from '../../../lib/campaign/answerAdvancement';
 import { loadAdvancementRequests, loadLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
+import { countsAtOnce, type CampaignCharacterRules } from '../../../lib/campaign/rules';
+import { LevelUnknownError } from '../../../lib/campaign/trustedEntries';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import { usePartyData } from '../workspace/usePartyData';
-import { loadWiki } from '../../../lib/wiki/store';
 import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/reads';
-import { wikiTitlesOf } from '../../../lib/wiki/titles';
 import { useLogNpcNames, useLogTitles } from '../logs/useLogTitles';
 import { useEncounterTitles } from '../../encounters/useEncounterTitles';
 import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
@@ -80,6 +80,7 @@ interface CampaignDashboardProps {
   campaignId: string;
   campaignPublicId: string;
   isDm: boolean;
+  advancement: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>;
   /** Codex module on: show new wiki entries */
   codex: boolean;
   /** Encounters module on: encounter rows lead to the encounters page */
@@ -597,7 +598,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     if (isDm) {
       void (async () => {
         const keys = await ensureCampaignKeys(campaignId, identity);
-        const [loaded, open] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys)]);
+        const [loaded, open] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys, identity)]);
         if (!active) return;
         setLedger(loaded);
         setRequests(open);
@@ -635,7 +636,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     if (!props.codex) return;
     let active = true;
     void (async () => {
-      const keys = await ensureCampaignKeys(campaignId, identity);
+      // What opens the wiki is large, and the page stands without it
+      const [{ loadWiki }, { wikiTitlesOf }, keys] = await Promise.all([import('../../../lib/wiki/store'), import('../../../lib/wiki/titles'), ensureCampaignKeys(campaignId, identity)]);
       const [wiki, reads] = await Promise.all([loadWiki(campaignId, keys, identity), fetchWikiReads(campaignId)]);
       if (!active) return;
       const ids = newWikiEntries(wiki.items, wiki.comments, reads, props.userId);
@@ -721,7 +723,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const time = new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeStyle: 'short' });
   const when = (iso: string) => time.format(new Date(iso));
 
-  const advancement = ledger && !ledger.unreadable ? openRequests(ledger.ledger, requests, owners) : [];
+  // What counts without an answer asks for none; the DM pages take it over (TrustedEntriesAutomat)
+  const advancement = ledger && !ledger.unreadable ? openRequests(ledger.ledger, requests, owners).filter((entry) => !countsAtOnce(props.advancement, entry.request)) : [];
 
   /** Runs an answer with a busy marker on its row and a toast on failure */
   const answer = async (key: string, work: () => Promise<void>, done: string) => {
@@ -737,7 +740,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         return;
       }
       console.error('[dashboard] Answering failed:', err);
-      showToast(err instanceof LevelUnknownError ? t.levelUnknown : t.answerFailed, 'danger');
+      if (err instanceof LevelUnknownError) showToast(t.levelUnknown, 'warning');
+      else showToast(t.answerFailed, 'danger');
     } finally {
       setBusy(null);
     }
@@ -749,7 +753,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       async () => {
         if (!ledger) return;
         const keys = await ensureCampaignKeys(campaignId, identity);
-        setLedger(await decideAdvancement({ campaignId, identity, keys, ledger, records }, request, accepted, cards.get(request.request.characterId)?.level));
+        setLedger(await decideAdvancement({ campaignId, identity, keys, ledger }, request, accepted, cards.get(request.request.characterId)?.level));
       },
       accepted ? t.accepted : t.declined,
     );

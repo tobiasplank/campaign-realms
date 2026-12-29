@@ -30,6 +30,7 @@ import { texts as keyNotice } from './de/keyNotice';
 import { texts as onlyKey } from './de/onlyKey';
 import { texts as library } from './de/library';
 import { texts as players } from './de/players';
+import { texts as advancement } from './de/advancement';
 import { texts as npcs } from './de/npcs';
 import { texts as encounters } from './de/encounters';
 import { texts as fightStart } from './de/fightStart';
@@ -83,6 +84,7 @@ export const de: TranslationDictionary = {
   ...onlyKey,
   ...library,
   ...players,
+  ...advancement,
   ...npcs,
   ...encounters,
   ...fightStart,

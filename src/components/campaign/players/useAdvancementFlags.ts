@@ -45,7 +45,7 @@ export function useAdvancementFlags(
     let active = true;
     (async () => {
       const keys = await ensureCampaignKeys(campaignId, identity);
-      const [ledger, requests] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys)]);
+      const [ledger, requests] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys, identity)]);
       if (ledger.unreadable) return NONE;
       const owners = new Map(candidates.map((character) => [character.id, character.ownerId]));
       const pending = openRequests(ledger.ledger, requests, owners);

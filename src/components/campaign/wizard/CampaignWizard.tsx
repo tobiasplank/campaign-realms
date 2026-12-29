@@ -26,7 +26,7 @@ import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campaign/modules';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
 import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
-import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
+import { countsAtOnce, DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
 import { DEFAULT_APPROVAL_MODE, parseApprovalMode } from '../../../lib/campaign/approvalMode';
 import { parseUnitChoice } from '../../../lib/campaign/units';
 import { DEFAULT_ENCOUNTER_OPTIONS, parseEncounterOptionsInput } from '../../../lib/encounters/settings';
@@ -38,6 +38,7 @@ import { queueToast } from '../../../lib/ui/toast';
 
 // Loaded when they are shown (fix plan S8)
 const ConditionEditor = later(() => import('../conditions/ConditionEditor'), { spinner: true });
+const OpenProposalsNote = later(() => import('./OpenProposalsNote'));
 const CurrencyEditor = later(() => import('../currency/CurrencyEditor'), { spinner: true });
 
 type Data = CampaignWizardFormData;
@@ -186,7 +187,15 @@ export default function CampaignWizard({
       {
         key: 'rules',
         label: t.steps.settings,
-        render: ({ data, update }) => <StepSettings data={data} update={update} t={t} />,
+        render: ({ data, update }) => (
+          <StepSettings
+            data={data}
+            update={update}
+            t={t}
+            // Proposals wait only where a DM role answered them so far
+            playerEntryNote={mode === 'settings' && campaignId && userId && !countsAtOnce(initial.rules, { kind: 'xp' }) ? <OpenProposalsNote campaignId={campaignId} userId={userId} t={t} /> : undefined}
+          />
+        ),
       },
       {
         key: 'summary',
@@ -278,7 +287,7 @@ export default function CampaignWizard({
     }
 
     return list;
-  }, [mode, canDelete, campaignId, publicId, initial.title, t, dictionary, storage, crowns, lang, userId, encountersOn, journalOn, assistantMembers, newParts]);
+  }, [mode, canDelete, campaignId, publicId, initial.title, initial.rules, t, dictionary, storage, crowns, lang, userId, encountersOn, journalOn, assistantMembers, newParts]);
 
   const handleSubmit = async () => {
     setIsSubmitting(true);

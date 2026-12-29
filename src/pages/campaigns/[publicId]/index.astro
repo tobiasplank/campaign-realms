@@ -114,7 +114,7 @@ const { members, records } = players?.value ?? nobody;
 // The islands need the member's keys, so they run in the browser only; the
 // server renders their first state (placeholders) in their place (S3).
 const common = { lang: locale, userId: currentUser.id, campaignId, campaignPublicId: campaign.public_id, isDm };
-const dashboardProps = { ...common, codex: codexOn, encounters: encountersOn, members, records };
+const dashboardProps = { ...common, codex: codexOn, encounters: encountersOn, members, records, advancement: characterRules };
 const characterProps = lists && { ...common, canBring, ...lists.value, advancement: characterRules };
 const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounters: encountersOn };
 ---

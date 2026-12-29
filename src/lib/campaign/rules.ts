@@ -131,3 +131,7 @@ export const toConformRules = (rules: CampaignCharacterRules, joining: boolean):
  * stream (src/lib/campaign/rollStream.ts).
  */
 export const wizardRulesOptions = toRulesOptions;
+
+/** Whether a player's own entry (experience points or a level) counts without an answer of a DM role */
+export const countsAtOnce = (rules: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>, request: { kind: 'xp' | 'level' }): boolean =>
+  rules.advancement === 'xp' && rules.playerAdvancement === 'trusted' && request.kind === 'xp';

@@ -3,9 +3,13 @@ import {
   addLedgerEntry,
   addXpGift,
   advancementWaiting,
+  changeGrantedLevel,
   emptyLedger,
   entryForRequest,
+  foldTrustedEntries,
+  grantedUpTo,
   openRequests,
+  ownEntries,
   parseAdvancementLedger,
   parseAdvancementRequest,
   rejectRequest,
@@ -14,6 +18,7 @@ import {
   type LedgerEntry,
   type OpenRequest,
 } from '../advancements';
+import { countsAtOnce } from '../rules';
 
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const dm = id(1);
@@ -168,5 +173,91 @@ describe('XP gifts (phase M6)', () => {
     expect(parseAdvancementLedger({ ...stored, gifts: { [hero]: ['no level'] } }).ok).toBe(false);
     expect(parseAdvancementLedger({ ...stored, gifts: { 'not-a-uuid': [gift] } }).ok).toBe(false);
     expect(parseAdvancementLedger({ ...stored, extra: 1 }).ok).toBe(false);
+  });
+});
+
+describe('entries that count at once', () => {
+  const trusted = { advancement: 'xp', playerAdvancement: 'trusted' } as const;
+  const sent = (n: number, minute: number, patch: Partial<OpenRequest['request']> = {}): OpenRequest => ({ ...request(n, patch), createdAt: `2026-12-06T20:${String(minute).padStart(2, '0')}:00.000Z` });
+  const metaFrom = (first: number) => {
+    let n = first;
+    return () => ({ id: id(n++), at });
+  };
+
+  it('are only experience points where players enter them themselves', () => {
+    expect(countsAtOnce(trusted, { kind: 'xp' })).toBe(true);
+    expect(countsAtOnce(trusted, { kind: 'level' })).toBe(false);
+    expect(countsAtOnce({ advancement: 'xp', playerAdvancement: 'propose' }, { kind: 'xp' })).toBe(false);
+    expect(countsAtOnce({ advancement: 'milestone', playerAdvancement: 'trusted' }, { kind: 'xp' })).toBe(false);
+  });
+
+  it('are taken over oldest first, by their player, and leave the standing as it was', () => {
+    const open = [sent(2, 5, { amount: 50 }), sent(1, 1), sent(3, 9, { kind: 'level', amount: 3 })];
+    const before = standingOf(emptyLedger(), hero, open, trusted, () => 300);
+    const ledger = foldTrustedEntries(emptyLedger(), open, () => 300, metaFrom(300));
+    expect(before.xp).toBe(450);
+    expect(standingOf(ledger, hero, openRequests(ledger, open, new Map([[hero, player]])), trusted)).toEqual(before);
+    expect(ledger.log.map((item) => [item.amount, item.by, item.request])).toEqual([
+      [100, player, id(201)],
+      [50, player, id(202)],
+    ]);
+    expect(parseAdvancementLedger(ledger)).toEqual({ ok: true, value: ledger });
+  });
+
+  it('count exactly once when two DM pages take them over', () => {
+    const open = [sent(1, 1), sent(2, 2)];
+    const first = foldTrustedEntries(emptyLedger(), [open[0]], () => 0, metaFrom(300));
+    const second = foldTrustedEntries(first, open, () => 0, metaFrom(400));
+    expect(second.characters[hero].xp).toBe(200);
+    expect(foldTrustedEntries(second, open, () => 0, metaFrom(500))).toBe(second);
+  });
+
+  it('do not count twice after the player used them to level up', () => {
+    const open = [sent(1, 1, { amount: 300, level: 1 })];
+    // Level 2 by now, so the sheet alone would start at 300
+    const start = () => 300;
+    expect(standingOf(emptyLedger(), hero, open, trusted, start).xp).toBe(300);
+    const later = [...open, sent(2, 5, { amount: 50, level: 2 })];
+    expect(foldTrustedEntries(emptyLedger(), later, start, metaFrom(300)).characters[hero].xp).toBe(350);
+    // A level above the sheet's lifts nothing
+    expect(standingOf(emptyLedger(), hero, [sent(1, 1, { amount: 10, level: 9 })], trusted, start).xp).toBe(310);
+  });
+
+  it('are listed for DM roles, newest first', () => {
+    const ledger = addLedgerEntry(foldTrustedEntries(emptyLedger(), [sent(1, 1), sent(2, 2, { amount: 20 }), sent(3, 3, { amount: 30 })], () => 0, metaFrom(300)), entry({ id: id(400) }));
+    expect(ownEntries(ledger, hero, player, 2).map((item) => item.amount)).toEqual([30, 20]);
+    expect(ownEntries(ledger, rogue, player, 2)).toEqual([]);
+  });
+
+  it('read the level of the sheet strictly', () => {
+    expect(parseAdvancementRequest({ ...request(1).request, level: 4 })).toMatchObject({ level: 4 });
+    expect(parseAdvancementRequest({ ...request(1).request, level: 0 })).toBeNull();
+    expect(parseAdvancementRequest({ ...request(1).request, level: '4' })).toBeNull();
+  });
+});
+
+describe('levels granted on the sheet', () => {
+  const meta = { id: id(500), at, by: dm, reason: '' };
+  const change = (from: number, to: number, sheetLevel = 3) => ({ characterId: hero, sheetLevel, from, to });
+
+  it('grant the next level and answer the requests it covers', () => {
+    const open = [request(1, { kind: 'level', amount: 4 }), request(2, { kind: 'level', amount: 5 })];
+    const ledger = changeGrantedLevel(emptyLedger(), change(3, 4), open, meta);
+    expect(grantedUpTo(ledger.characters[hero], 3)).toBe(4);
+    expect(ledger.characters[hero].xp).toBe(900);
+    expect(ledger.handled).toEqual([id(201)]);
+  });
+
+  it('take a level back while the sheet does not have it', () => {
+    const granted = changeGrantedLevel(emptyLedger(), change(3, 4), [], meta);
+    expect(grantedUpTo(changeGrantedLevel(granted, change(4, 3), [], { ...meta, id: id(501) }).characters[hero], 3)).toBe(3);
+    // The player has levelled up: nothing below the sheet
+    expect(changeGrantedLevel(granted, change(4, 3, 4), [], meta)).toBe(granted);
+  });
+
+  it('change nothing when the level is another one by now', () => {
+    const granted = changeGrantedLevel(emptyLedger(), change(3, 4), [], meta);
+    expect(changeGrantedLevel(granted, change(3, 4), [], meta)).toBe(granted);
+    expect(changeGrantedLevel(emptyLedger(), change(4, 3), [], meta).log).toEqual([]);
   });
 });

@@ -32,6 +32,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/dashboards';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/players';
+import '../../i18n/parts/advancement';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
@@ -41,6 +42,8 @@ import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath, textBoardPath } from '../../lib/campaign/invites';
 import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath, characterCheckpointsPath } from '../../lib/characters/paths';
 import { earnedLevel, levelUpAvailable, xpForLevel } from '../../lib/rules/srd521/advancement';
+import AdvancementEntry from '../play/AdvancementEntry';
+import LevelGrant from '../play/LevelGrant';
 import XpBar from '../play/XpBar';
 import { toConformRules, toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import { reportSheetSave } from './logReport';
@@ -368,11 +371,16 @@ function View({
   const showApproval = inCampaign && !record.rekeyRequired && record.status === 'complete';
   const canLevelUp = playable && build !== null && !record.rekeyRequired && !needsConform && earned !== null && levelUpAvailable(build, earned);
 
-  // XP bar: the DM's ledger in an XP campaign, the player's own count outside a campaign
+  // Advancement: the DM's ledger in a campaign with what the member may enter, the player's own count outside a campaign
   const xpBar = (session: PlaySessionValue | null, level: number) => {
     const bar = dictionary.advancement.bar;
     if (inCampaign) {
-      if (advancementRules.advancement !== 'xp' || !standing) return null;
+      if (!standing) return null;
+      const entry = !campaign?.ownerIsDm && <AdvancementEntry state={advancementState} rules={advancementRules} level={level} labels={dictionary.advancement} closeLabel={dictionary.ui.close} lang={lang} />;
+      if (advancementRules.advancement === 'milestone') {
+        return <div className="pt-2 max-w-md">{campaign?.ownerIsDm ? <LevelGrant state={advancementState} level={level} own labels={dictionary.advancement} /> : entry}</div>;
+      }
+      if (advancementRules.advancement !== 'xp') return null;
       // DM roles keep the XP of their own characters in the ledger, like the players' ones
       const setDmXp = campaign?.ownerIsDm
         ? (xp: number) =>
@@ -385,8 +393,9 @@ function View({
             )
         : undefined;
       return (
-        <div className="pt-2 max-w-md">
+        <div className="pt-2 max-w-md space-y-3">
           <XpBar xp={standing.xp} level={level} labels={bar} lang={lang} onChange={setDmXp} />
+          {entry}
         </div>
       );
     }

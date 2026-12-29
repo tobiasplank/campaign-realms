@@ -251,7 +251,7 @@ export const texts = {
       },
       advancementHint: {
         xp: "Characters gain levels with Experience Points, following the Character Advancement table. You award XP to characters or parties.",
-        milestone: "You decide when characters gain a level and grant it to single characters or parties.",
+        milestone: "You decide when characters gain a level and grant it on their sheet.",
         free: "Players level up their characters whenever they like.",
       },
       freeTextItemsLabel: "Text items",
@@ -278,6 +278,9 @@ export const texts = {
         propose: "Players may record XP themselves. It counts once a Dungeon Master confirms it.",
         trusted: "Players record XP themselves and it counts at once. You see every entry.",
       },
+      openProposals: "{count} XP proposals still wait for you. They count at once as soon as you save. Answer them on the overview first if you don't want that.",
+      openProposalsOne: "One XP proposal still waits for you. It counts at once as soon as you save. Answer it on the overview first if you don't want that.",
+      openProposalsUnknown: "If XP proposals still wait for you, they count at once as soon as you save.",
       playerAdvancementHintMilestone: {
         none: "Only Dungeon Masters grant levels.",
         propose: "Players may ask for a level. It counts once a Dungeon Master confirms it.",

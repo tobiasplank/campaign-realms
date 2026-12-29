@@ -6,5 +6,9 @@
   {
     "name": "a level",
     "value": {"v": 1, "kind": "level", "characterId": "00000000-0000-7000-8000-0000000000c1", "amount": 4, "reason": "End of the chapter"}
+  },
+  {
+    "name": "experience points with the level of the sheet",
+    "value": {"v": 1, "kind": "xp", "characterId": "00000000-0000-7000-8000-0000000000c1", "amount": 75, "reason": "", "level": 2}
   }
 ]

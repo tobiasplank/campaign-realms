@@ -65,7 +65,7 @@ export async function loadApprovalRules(campaignId: string, keys: CampaignKeys, 
   });
   const proofs = { allowancesOf, rollsOf: (ownerId: string) => loadRollProofs(campaignId, ownerId, keys, identity), given };
   if (rules.advancement === 'free') return { mode, rules, ledger: null, requests: [], ...proofs };
-  const [opened, requests] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys)]);
+  const [opened, requests] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys, identity)]);
   return { mode, rules, ledger: opened.unreadable ? null : opened.ledger, requests, ...proofs };
 }
 

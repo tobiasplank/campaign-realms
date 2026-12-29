@@ -1,18 +1,21 @@
 /** Accepting experience for a character whose card can't be opened never starts from a guessed level */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CampaignCharacterRecord } from '../../characters/wire';
 import { xpForLevel } from '../../rules/srd521/advancement';
 import { AlreadyDecidedError } from '../alreadyDecided';
 import type { AdvancementLedger, OpenRequest } from '../advancements';
 import type { OpenLedger } from '../advancementStore';
-import { answerAdvancement, LevelUnknownError } from '../answerAdvancement';
+import { answerAdvancement } from '../answerAdvancement';
+import { DEFAULT_CHARACTER_RULES } from '../rules';
+import { LevelUnknownError } from '../trustedEntries';
 
 const sheet = vi.hoisted(() => ({ level: null as number | null }));
 const told = vi.hoisted(() => vi.fn(async () => undefined));
 /** `stored`: what the server holds; `lost`: the next save is stored, but its answer never comes */
 const server = vi.hoisted(() => ({ stored: null as OpenLedger | null, lost: false, reachable: true }));
 vi.mock('../../characters/sharing', () => ({ openGrantedSection: async () => (sheet.level === null ? { ok: false } : { ok: true, value: { build: { level: sheet.level } } }) }));
+vi.mock('../../characters/client', () => ({ fetchCampaignRecords: async () => [{ id: ID, sections: {}, owner: {} }] }));
 vi.mock('../advancementStore', () => ({
+  fetchCharacterRules: async () => DEFAULT_CHARACTER_RULES,
   notifyAdvancement: told,
   loadLedger: async () => {
     if (!server.reachable || !server.stored) throw new Error('unreachable');
@@ -31,7 +34,7 @@ const ID = '0193a1b2-0000-7000-8000-0000000000a1';
 const request = { id: 'r', senderId: 'tam', createdAt: '2026-12-28T00:00:00Z', request: { v: 1, kind: 'xp', characterId: ID, amount: 50, reason: '' } } as unknown as OpenRequest;
 const accept = async (characters: AdvancementLedger['characters'], cardLevel?: number) => {
   const ledger = { ledger: { v: 1, characters, log: [], handled: [] }, handle: null, unreadable: false } as unknown as OpenLedger;
-  const input = { campaignId: ID, ledger, records: [{ id: ID, sections: {}, owner: {} }] as unknown as CampaignCharacterRecord[] } as unknown as Parameters<typeof answerAdvancement>[0];
+  const input = { campaignId: ID, ledger } as unknown as Parameters<typeof answerAdvancement>[0];
   return (await answerAdvancement(input, request, true, cardLevel)).ledger.characters[ID].xp;
 };
 
@@ -50,14 +53,14 @@ it('fails when neither says the level, unless there is a total already', async (
 it.each([true, false])('says when another DM role was faster, and tells the player nothing (accepting: %s)', async (accepting) => {
   told.mockClear();
   const ledger = { ledger: { v: 1, characters: {}, log: [], handled: ['r'] }, handle: null, unreadable: false } as unknown as OpenLedger;
-  const input = { campaignId: ID, ledger, records: [] } as unknown as Parameters<typeof answerAdvancement>[0];
+  const input = { campaignId: ID, ledger } as unknown as Parameters<typeof answerAdvancement>[0];
   await expect(answerAdvancement(input, request, accepting, 3)).rejects.toBeInstanceOf(AlreadyDecidedError);
   expect(told).not.toHaveBeenCalled();
 });
 
 describe('a booking whose answer got lost', () => {
   const empty = { ledger: { v: 1, characters: { [ID]: { xp: 900, level: null } }, log: [], handled: [] }, handle: null, unreadable: false } as unknown as OpenLedger;
-  const input = { campaignId: ID, ledger: empty, records: [] } as unknown as Parameters<typeof answerAdvancement>[0];
+  const input = { campaignId: ID, ledger: empty } as unknown as Parameters<typeof answerAdvancement>[0];
   const xp = (ledger: OpenLedger) => ledger.ledger.characters[ID].xp;
   const lose = (id: string, reachable: boolean) => {
     told.mockClear();

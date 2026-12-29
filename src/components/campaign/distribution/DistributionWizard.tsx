@@ -45,8 +45,9 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { OPEN_INVITES_EVENT } from '../../../lib/ui/campaignEvents';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
-import { ADVANCEMENT_LIMITS, addLedgerEntry, standingOf } from '../../../lib/campaign/advancements';
-import { loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
+import { ADVANCEMENT_LIMITS, standingOf } from '../../../lib/campaign/advancements';
+import { loadLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
+import { LevelUnknownError } from '../../../lib/campaign/trustedEntries';
 import { INVENTORY_LIMITS, applyInventoryChanges, itemKey, mayCreateFreeText, negateLine, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails, type TransferLine } from '../../../lib/campaign/inventory';
 import {
   fetchInventory,
@@ -65,7 +66,9 @@ import {
   type OpenedEntry,
 } from '../../../lib/campaign/inventoryStore';
 import type { InventoryResponse } from '../../../lib/campaign/inventoryWire';
-import { isLootDistributed, recordFightLoot, sendingOf, type Sending } from '../../../lib/campaign/distributionLoot';
+import { prepareAward, settleAward, storeAward } from '../../../lib/campaign/distributionAward';
+import { sendingOf, type Sending } from '../../../lib/campaign/distributionSending';
+import { isLootDistributed, recordFightLoot, sendingOf as lootSendingOf, type Sending as LootSending } from '../../../lib/campaign/distributionLoot';
 import { needsConsent, rereadUnread, unreadIds, unreadOf, type UnreadHolders } from '../../../lib/campaign/distributionUnread';
 import { CURRENCY_LIMITS, STANDARD_CURRENCY, activeCoins, coinKey, currencyOf, largestCoins, splitCoinKey, takeFromPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/currency';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
@@ -552,6 +555,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   };
   const storageName = (id: string) => formatMessage(t.storageOf, { party: partyName(id) });
   const nameOf = (id: string) => context.names.get(id) ?? dictionary.roster.unknownCharacter;
+  /** A sheet that can't be read hides its name too, so its player says whose it is */
+  const withPlayer = ({ id, owner }: CampaignCharacterRecord) => [nameOf(id), props.members.find((member) => member.id === owner.id)?.name].filter(Boolean).join(' · ');
 
   // Leader mode: members of the party only, from its storage, give only
   const leaderMembers = leaderPartyId ? [...membersOf(leaderPartyId, parties.memberships)] : [];
@@ -1140,8 +1145,11 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   // Review
   // ---------------------------------------------------------------------------
 
-  const startXp = (id: string) => xpForLevel(context.levels.get(id) ?? 1);
-  const xpStanding = (id: string): number | null => (context.ledger ? standingOf(context.ledger.ledger, id, [], rules, startXp).xp : null);
+  const xpStanding = (id: string): number | null => {
+    const level = context.levels.get(id);
+    if (!context.ledger || (level === undefined && !context.ledger.ledger.characters[id])) return null;
+    return standingOf(context.ledger.ledger, id, [], rules, () => xpForLevel(level ?? 1)).xp;
+  };
   const nothing =
     Object.values(plan.xp).every((amount) => amount === 0) &&
     Object.values(plan.coins).every((purse) => Object.keys(purse).length === 0) &&
@@ -1250,13 +1258,16 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   };
 
   /** Coins and items on their way, and whether they are stored: a second try then only adds what is missing */
-  const sending = useRef<Sending | null>(null);
+  const sending = useRef<LootSending | null>(null);
   const stored = useRef(false);
+  /** Experience points on their way; a second try counts them once */
+  const awarding = useRef<Sending<{ amounts: Record<string, number>; reason: string }> | null>(null);
 
   const submit = async () => {
     setSubmitting(true);
     setNotice(null);
     const reason = data.reason.trim();
+    let xpChanged = false;
     try {
       // Not those of the page load: the campaign may have new keys since then
       const keys = await ensureCampaignKeys(campaignId, identity);
@@ -1271,6 +1282,14 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         );
         if (!sent) return;
       } else {
+        // Where the last try may have arrived the ledger tells; nothing goes out before that is clear
+        if (awarding.current?.state === 'unclear') await settleAward(campaignId, keys, identity, awarding.current);
+        const xp = { amounts: plan.xp, reason };
+        const attempt = awarding.current?.state === 'stored' ? awarding.current : sendingOf(awarding.current, xp);
+        awarding.current = attempt;
+        // Everything the experience points need is read before anything is stored: all of it or nothing
+        const award = await prepareAward(campaignId, keys, identity, attempt.plan.amounts, (id) => context.levels.get(id));
+        xpChanged = attempt.state === 'stored' && JSON.stringify(attempt.plan) !== JSON.stringify(xp);
         const drafts: ChangeDraft[] = [];
         for (const recipient of recipients) {
           const coins = plan.coins[recipient.key] ?? {};
@@ -1282,7 +1301,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         // Taking something away is no loot, so the fight stays open for it
         if (loot?.fight && direction === 'give') {
           if (!stored.current) {
-            sending.current = sendingOf(sending.current, JSON.stringify([plan.coins, plan.items, plan.xp, reason]), uuidV7);
+            sending.current = lootSendingOf(sending.current, JSON.stringify([plan.coins, plan.items, plan.xp, reason]), uuidV7);
             await recordFightLoot(campaignId, keys, identity, context.response, loot.fight, drafts, sending.current.id);
             stored.current = true;
           }
@@ -1296,19 +1315,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           if (!sent) return;
           stored.current = true;
         }
-        const byAmount = new Map<number, string[]>();
-        for (const [id, amount] of Object.entries(plan.xp)) if (amount !== 0) byAmount.set(amount, [...(byAmount.get(amount) ?? []), id]);
-        if (byAmount.size > 0) {
-          const ledger = await loadLedger(campaignId, keys, identity);
-          await updateLedger(campaignId, keys, identity, ledger, (current) =>
-            [...byAmount].reduce(
-              (next, [amount, ids]) => addLedgerEntry(next, { id: uuidV7(), at: new Date().toISOString(), by: identity.userId, kind: 'xp', characters: ids, amount, reason }, startXp),
-              current,
-            ),
-          );
-          const gained = [...byAmount].filter(([amount]) => amount > 0).flatMap(([, ids]) => ids);
-          if (gained.length > 0) void notifyAdvancement(campaignId, 'xp_awarded', gained);
-        }
+        if (award) await storeAward(campaignId, keys, identity, award, attempt.plan.reason, attempt);
       }
       // The quest parts or the plundered shop are booked only now; the
       // distribution itself is saved, so a failure here only warns.
@@ -1324,12 +1331,13 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           queueToast(source.kind === 'quest' ? t.bookingQuestFailed : t.bookingShopFailed, 'warning');
         }
       }
-      queueToast(t.done);
+      if (xpChanged) queueToast(t.xpStored, 'warning');
+      else queueToast(t.done);
       window.location.assign(props.backHref);
     } catch (err) {
       console.error('[distribution] Saving failed:', err);
       const locked = lockedChest(err);
-      setNotice({ tone: 'danger', message: stored.current ? t.xpMissing : isLootDistributed(err) ? t.lootDistributed : err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
+      setNotice({ tone: 'danger', message: err instanceof LevelUnknownError && !stored.current ? formatMessage(t.levelUnknown, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(props.records.filter(({ id }) => err.characterIds.includes(id)).map(withPlayer)) }) : awarding.current?.state === 'unclear' ? t.xpUnclear : stored.current ? t.xpMissing : isLootDistributed(err) ? t.lootDistributed : err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
       setSubmitting(false);
     }
   };
