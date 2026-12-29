@@ -12,6 +12,7 @@ import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/npcPage';
 import type { CampaignKeys } from '../../../lib/campaign/keys';
 import { npcPath } from '../../../lib/campaign/paths';
 import { CharacterApiError } from '../../../lib/characters/client';
@@ -91,7 +92,7 @@ export default function NpcCreateDialog({
     }
   };
 
-  const pictureLabel = picture ? t.page.picture : t.page.pictureAdd;
+  const pictureLabel = picture ? dictionary.npcPage.picture : dictionary.npcPage.pictureAdd;
   return (
     <Dialog open title={t.createTitle} description={t.createIntro} onClose={() => !busy && onClose()} closeLabel={dictionary.ui.close}>
       <form
@@ -115,7 +116,7 @@ export default function NpcCreateDialog({
             ) : (
               <span className="flex flex-col items-center gap-1 px-2 text-center text-2xs">
                 <Icon name="image" className="text-2xl text-gold" />
-                {t.page.pictureAdd}
+                {dictionary.npcPage.pictureAdd}
               </span>
             )}
           </button>

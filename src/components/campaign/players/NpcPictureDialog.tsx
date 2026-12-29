@@ -8,6 +8,7 @@ import { usePortraitUrl } from '../../character/usePortraitUrl';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/npcPage';
 import type { ImageCrop } from '../../../lib/images/crop';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import { formatMessage } from '../../../lib/ui/format';
@@ -34,7 +35,7 @@ export default function NpcPictureDialog({
   onClose: () => void;
   dictionary: TranslationDictionary;
 }) {
-  const t = dictionary.npcs.page;
+  const t = dictionary.npcPage;
   const url = usePortraitUrl(portrait);
   const [crops, setCrops] = useState<{ avatar?: ImageCrop; portrait?: ImageCrop }>(() => ({ ...(portrait.crop ? { avatar: portrait.crop } : {}), ...(portrait.cropTall ? { portrait: portrait.cropTall } : {}) }));
   const [changed, setChanged] = useState(false);

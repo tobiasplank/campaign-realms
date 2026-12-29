@@ -29,6 +29,7 @@ import { texts as onlyKey } from './de/onlyKey';
 import { texts as library } from './de/library';
 import { texts as players } from './de/players';
 import { texts as npcs } from './de/npcs';
+import { texts as npcPage } from './de/npcPage';
 import { texts as encounters } from './de/encounters';
 import { texts as fightStart } from './de/fightStart';
 import { texts as chase } from './de/chase';
@@ -79,6 +80,7 @@ export const de: TranslationDictionary = {
   ...library,
   ...players,
   ...npcs,
+  ...npcPage,
   ...encounters,
   ...fightStart,
   ...chase,

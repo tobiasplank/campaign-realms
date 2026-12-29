@@ -14,6 +14,7 @@ import TextField from '../../base/TextField';
 import { CharacterHeader } from '../../character/CharacterHeader';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/npcPage';
 import { NpcProfileChanged } from '../../../lib/npcs/profileStore';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -59,7 +60,7 @@ export default function NpcHead({
   dictionary: TranslationDictionary;
 }) {
   const t = dictionary.npcs;
-  const p = t.page;
+  const p = dictionary.npcPage;
   const name = names.name || t.unnamed;
   const [renaming, setRenaming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -152,10 +153,10 @@ function NameFields({ names, onRename, onClose, dictionary }: { names: NpcNames;
     >
       <TextField label={t.name} value={name} onChange={setName} required maxLength={80} />
       <TextField label={t.role} value={role} onChange={setRole} hint={t.roleHint} maxLength={80} />
-      {changed && <Alert tone="warning">{t.page.fieldChanged}</Alert>}
+      {changed && <Alert tone="warning">{dictionary.npcPage.fieldChanged}</Alert>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" size="sm" icon="check" busy={busy} disabled={!name.trim()}>
-          {t.page.saveName}
+          {dictionary.npcPage.saveName}
         </Button>
         <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
           {t.cancel}

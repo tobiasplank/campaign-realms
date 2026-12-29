@@ -29,6 +29,7 @@ import { texts as onlyKey } from './en/onlyKey';
 import { texts as library } from './en/library';
 import { texts as players } from './en/players';
 import { texts as npcs } from './en/npcs';
+import { texts as npcPage } from './en/npcPage';
 import { texts as encounters } from './en/encounters';
 import { texts as fightStart } from './en/fightStart';
 import { texts as chase } from './en/chase';
@@ -79,6 +80,7 @@ export const en = {
   ...library,
   ...players,
   ...npcs,
+  ...npcPage,
   ...encounters,
   ...fightStart,
   ...chase,

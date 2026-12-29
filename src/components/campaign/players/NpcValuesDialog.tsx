@@ -6,6 +6,7 @@ import OptionCard from '../../base/OptionCard';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/npcPage';
 import type { NpcCombat } from '../../../lib/npcs/wire';
 import { formatMessage } from '../../../lib/ui/format';
 
@@ -30,7 +31,7 @@ export default function NpcValuesDialog({
   onClose: () => void;
   dictionary: TranslationDictionary;
 }) {
-  const t = dictionary.npcs.page;
+  const t = dictionary.npcPage;
   const [choice, setChoice] = useState<NpcCombat>(current === 'none' ? 'statblock' : current);
   const [busy, setBusy] = useState(false);
   const go = async () => {

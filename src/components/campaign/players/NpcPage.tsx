@@ -20,6 +20,7 @@ import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/identity';
 import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/npcPage';
 import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
@@ -365,7 +366,7 @@ function NpcView({
 
   return (
     <div className="space-y-6">
-      {isDm && unread && <Alert tone="warning">{t.page.valuesUnread}</Alert>}
+      {isDm && unread && <Alert tone="warning">{dictionary.npcPage.valuesUnread}</Alert>}
       {playing && loaded.statBlock ? (
         <NpcBlockSheet {...shared} npcId={record.id} sheet={loaded.statBlock.sheet} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} />
       ) : playing && loaded.sheet ? (
@@ -380,7 +381,7 @@ function NpcView({
           hasValues={hasValues || unread}
           unread={unread}
           hrefs={hrefs}
-          onNone={async () => void (await act(() => setNpcCombat(record, 'none'), formatMessage(t.page.valuesRemoved, { name })))}
+          onNone={async () => void (await act(() => setNpcCombat(record, 'none'), formatMessage(dictionary.npcPage.valuesRemoved, { name })))}
           onClose={closeDialog}
           dictionary={dictionary}
         />

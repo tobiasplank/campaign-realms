@@ -18,6 +18,7 @@ import type { Roller } from '../../play/useRoller';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/npcPage';
 import '../../../i18n/parts/vocabulary';
 import { gearRef } from '../../../lib/npcs/creatureGear';
 import { entryAttack, legendaryLimits, limitedEntries, limitIn, setInLair, setUsed, spendLegendary, startTurn, usesOf, type LimitedEntry, type NpcStatBlockPlay } from '../../../lib/npcs/statBlock';
@@ -158,7 +159,7 @@ export default function NpcBlockActions({
                         <SearchAlias id={searchId.entry(key)} />
                         {entry.item && gone.has(gearRef(entry.item)) && (
                           <Tag variant="warning" className="ml-2">
-                            {dictionary.npcs.page.weaponMissing}
+                            {dictionary.npcPage.weaponMissing}
                           </Tag>
                         )}
                       </h4>

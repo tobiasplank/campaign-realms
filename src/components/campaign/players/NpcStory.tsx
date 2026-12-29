@@ -13,6 +13,7 @@ import { searchId, useSearchFilter, useSearchModule } from '../../character/shee
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/npcPage';
 import { CharacterApiError } from '../../../lib/characters/client';
 import { NpcProfileChanged } from '../../../lib/npcs/profileStore';
 import { NPC_SECRET_MAX } from '../../../lib/npcs/secret';
@@ -65,7 +66,7 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
     try {
       await onSave(field, { shown, text });
       close(field);
-      showToast(t.page.saved);
+      showToast(dictionary.npcPage.saved);
     } catch (err) {
       console.error('[npc] Saving a field failed:', err instanceof Error ? err.name : 'unknown');
       const changed = err instanceof NpcProfileChanged || (err instanceof Error && err.name === 'NpcSecretChanged') || (err instanceof CharacterApiError && err.status === 409);
@@ -93,11 +94,11 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
                     void save(field, edit);
                   }}
                 >
-                  <TextField label={label} hint={field === 'secrets' ? t.page.secretsHint : undefined} value={edit.text} onChange={(next) => patch(field, { text: next })} rows={field === 'backstory' || field === 'secrets' ? 8 : 4} maxLength={field === 'secrets' ? NPC_SECRET_MAX : FIELD_MAX} />
-                  {edit.changed && <Alert tone="warning">{t.page.fieldChanged}</Alert>}
+                  <TextField label={label} hint={field === 'secrets' ? dictionary.npcPage.secretsHint : undefined} value={edit.text} onChange={(next) => patch(field, { text: next })} rows={field === 'backstory' || field === 'secrets' ? 8 : 4} maxLength={field === 'secrets' ? NPC_SECRET_MAX : FIELD_MAX} />
+                  {edit.changed && <Alert tone="warning">{dictionary.npcPage.fieldChanged}</Alert>}
                   <div className="flex flex-wrap gap-2">
                     <Button type="submit" variant="primary" size="sm" icon="check" busy={edit.busy}>
-                      {t.page.save}
+                      {dictionary.npcPage.save}
                     </Button>
                     <Button variant="ghost" size="sm" disabled={edit.busy} onClick={() => close(field)}>
                       {t.cancel}
@@ -110,9 +111,9 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                       <h3 className="min-w-0 font-serif font-bold text-heading">{label}</h3>
                       {field === 'secrets' && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-line-gold px-2 py-0.5 text-2xs text-gold" title={t.page.secretsHint}>
+                        <span className="inline-flex items-center gap-1 rounded-full border border-line-gold px-2 py-0.5 text-2xs text-gold" title={dictionary.npcPage.secretsHint}>
                           <Icon name="eye-off" />
-                          {t.page.dmOnly}
+                          {dictionary.npcPage.dmOnly}
                         </span>
                       )}
                     </div>
@@ -120,15 +121,15 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
                       <button
                         type="button"
                         className="grid size-7 shrink-0 place-items-center rounded text-fg-muted hover:text-accent"
-                        aria-label={formatMessage(t.page.writeField, { field: label })}
-                        title={formatMessage(t.page.writeField, { field: label })}
+                        aria-label={formatMessage(dictionary.npcPage.writeField, { field: label })}
+                        title={formatMessage(dictionary.npcPage.writeField, { field: label })}
                         onClick={() => patch(field, { shown: text, text })}
                       >
                         <Icon name="pencil" />
                       </button>
                     )}
                   </div>
-                  {text.trim() ? <p className="whitespace-pre-line break-words text-sm text-fg-secondary">{text}</p> : <p className="text-sm text-fg-faint">{locked ? t.locked : t.page.empty}</p>}
+                  {text.trim() ? <p className="whitespace-pre-line break-words text-sm text-fg-secondary">{text}</p> : <p className="text-sm text-fg-faint">{locked ? t.locked : dictionary.npcPage.empty}</p>}
                 </>
               )}
             </li>

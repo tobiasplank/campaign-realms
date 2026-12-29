@@ -20,6 +20,7 @@ import { useRoller } from '../../play/useRoller';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/npcPage';
 import type { SectionHandle } from '../../../lib/characters/client';
 import { asSheetPlay, blockLimits, blockSheet, fromSheetPlay, shortRestStatBlock } from '../../../lib/npcs/blockSheet';
 import { emptyStatBlockPlay, normalizeStatBlockPlay, restStatBlock, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
@@ -94,14 +95,14 @@ export default function NpcBlockSheet({
     const play = asSheetPlay(state);
     return play.equipped ? play : { ...play, equipped: gear.equipped };
   }, [state, gear]);
-  const offer = useNpcGear(npcId, assigned ?? null, gear.items, inventory, t.page.gearReason, t.page.gearDismissed);
+  const offer = useNpcGear(npcId, assigned ?? null, gear.items, inventory, dictionary.npcPage.gearReason, dictionary.npcPage.gearDismissed);
   const gone = useMemo(() => (inventory && inventory.unreadable === 0 ? goneItems(inventory.changes, inventory.book) : NOTHING_GONE), [inventory]);
   const [adding, setAdding] = useState<'add' | 'dismiss' | null>(null);
   const answerOffer = async (answer: 'add' | 'dismiss') => {
     setAdding(answer);
     try {
       await offer?.[answer]();
-      if (answer === 'add') showToast(t.page.gearAdded);
+      if (answer === 'add') showToast(dictionary.npcPage.gearAdded);
     } catch (err) {
       console.error('[npc] Answering the gear offer failed:', err instanceof Error ? err.name : 'unknown');
       showToast(t.failedAction, 'danger');
@@ -159,8 +160,8 @@ export default function NpcBlockSheet({
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-4 py-3">
       <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-fg-secondary">
         <Icon name="scroll-text" className="text-accent" />
-        {t.page.block}
-        <button type="button" className="realm-details-link font-semibold" aria-haspopup="dialog" aria-label={formatMessage(t.page.blockShow, { name: blockTitle })} onClick={() => setOpen(true)}>
+        {dictionary.npcPage.block}
+        <button type="button" className="realm-details-link font-semibold" aria-haspopup="dialog" aria-label={formatMessage(dictionary.npcPage.blockShow, { name: blockTitle })} onClick={() => setOpen(true)}>
           {blockTitle}
         </button>
       </p>
@@ -206,14 +207,14 @@ export default function NpcBlockSheet({
           gear: offer && (
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-4 py-3">
               <p className="min-w-0 flex-1 basis-64 text-sm text-fg-secondary">
-                {formatMessage(t.page.gearOffer, { items: itemsText(offer.items, (line) => ('ref' in line ? labels.entry('item', line.ref) : line.name), lang) })}
+                {formatMessage(dictionary.npcPage.gearOffer, { items: itemsText(offer.items, (line) => ('ref' in line ? labels.entry('item', line.ref) : line.name), lang) })}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button variant="ghost" size="sm" busy={adding === 'dismiss'} disabled={adding === 'add'} onClick={() => void answerOffer('dismiss')}>
-                  {t.page.gearDismiss}
+                  {dictionary.npcPage.gearDismiss}
                 </Button>
                 <Button variant="secondary" size="sm" icon="package" busy={adding === 'add'} disabled={adding === 'dismiss'} onClick={() => void answerOffer('add')}>
-                  {t.page.gearAdd}
+                  {dictionary.npcPage.gearAdd}
                 </Button>
               </div>
             </div>

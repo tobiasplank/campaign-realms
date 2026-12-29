@@ -10,6 +10,7 @@ import PortraitImage from '../../character/PortraitImage';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/npcPage';
 import { CharacterApiError } from '../../../lib/characters/client';
 import type { ImageCrop } from '../../../lib/images/crop';
 import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
@@ -62,7 +63,7 @@ export default function NpcPicture({
     }
   };
   const choose = () => input.current?.click();
-  const label = card.portrait ? t.page.picture : t.page.pictureAdd;
+  const label = card.portrait ? dictionary.npcPage.picture : dictionary.npcPage.pictureAdd;
   return (
     <span className="relative inline-block shrink-0">
       {image}
@@ -87,7 +88,7 @@ export default function NpcPicture({
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
-          if (file) void run(() => actions.onUpload(file), t.page.pictureSaved);
+          if (file) void run(() => actions.onUpload(file), dictionary.npcPage.pictureSaved);
         }}
       />
       {open && card.portrait && (
@@ -97,8 +98,8 @@ export default function NpcPicture({
           name={card.name || t.unnamed}
           busy={busy}
           onReplace={choose}
-          onCrop={(path, crops) => run(() => actions.onCrop(path, crops), t.page.pictureSaved)}
-          onRemove={() => run(actions.onRemove, t.page.pictureRemoved)}
+          onCrop={(path, crops) => run(() => actions.onCrop(path, crops), dictionary.npcPage.pictureSaved)}
+          onRemove={() => run(actions.onRemove, dictionary.npcPage.pictureRemoved)}
           onClose={() => setOpen(false)}
           dictionary={dictionary}
         />
