@@ -31,8 +31,10 @@ import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
+import '../../i18n/parts/terms';
 import '../../i18n/parts/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
+import { plainTerm, termText } from '../../lib/terms/terms';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
 import { castOptions, castWith, type CastOption } from '../../lib/play/spellbook';
 import { refundPaid, spendUses, spentUses } from '../../lib/play/state';
@@ -216,14 +218,13 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const lastTarget = lastTargetOf(state, actor.pid, poolPids);
 
   const { masteryName, summary, values } = actionTexts(dictionary);
-  const masteryTexts = dictionary.characters.info.weapon.masteryTexts;
   /** The attacker's hint when the weapon's mastery comes into play: on a hit, Graze on a miss */
   const masteryNote = (record: AttackRecord): string | undefined => {
     const used = record.kind === 'attack' ? options.find((item) => (item.name === record.name || record.name.startsWith(`${item.name} (`)) && item.mastery) : undefined;
     if (!used?.mastery) return undefined;
     const landed = record.outcome === 'hit' || record.outcome === 'half';
     const applies = used.mastery === 'graze' ? record.outcome === 'miss' : landed;
-    return applies ? formatMessage(t.masteryApplies, { name: masteryName(used) ?? '', text: masteryTexts[used.mastery] }) : undefined;
+    return applies ? formatMessage(t.masteryApplies, { name: masteryName(used) ?? '', text: plainTerm(termText(used.mastery, dictionary)) }) : undefined;
   };
   /** A standard action (S2): sent at once, or after the target for Help */
   const takeAction = async (action: ActAction, target?: string, cost?: 'bonus', from?: FeatureAction) => {

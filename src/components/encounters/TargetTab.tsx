@@ -16,12 +16,14 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
+import '../../i18n/parts/terms';
 import type { SpellAction } from '../../lib/encounters/spellActions';
 import { actionKind, type AttackMode, type AttackOption } from '../../lib/encounters/events';
 import { opposes, relationBetween, type Combatant, type EncounterState } from '../../lib/encounters/state';
 import type { CastOption } from '../../lib/play/spellbook';
 import type { ActAction } from '../../lib/play/standardActions';
 import type { Say } from '../../lib/ui/address';
+import { plainTerm, termText } from '../../lib/terms/terms';
 import { formatMessage } from '../../lib/ui/format';
 import { actionTexts } from './actionTexts';
 import { ACT_ICONS } from './logSymbols';
@@ -87,7 +89,6 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
   const f = dictionary.encounters.factions;
   const play = dictionary.characters.play;
   const { masteryName, summary, castLabel } = actionTexts(dictionary);
-  const masteryTexts = dictionary.characters.info.weapon.masteryTexts;
   const kind = option ? actionKind(option) : 'attack';
   const heals = !!option?.heal;
   const opponents = pool.filter((item) => opposes(state, actor, item));
@@ -141,7 +142,7 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
 
       {option?.mastery && (
         <p className="rounded-md border border-line-subtle bg-surface px-3 py-2 text-xs text-fg-secondary">
-          {formatMessage(t.masteryRule, { name: masteryName(option) ?? '', text: masteryTexts[option.mastery] })}
+          {formatMessage(t.masteryRule, { name: masteryName(option) ?? '', text: plainTerm(termText(option.mastery, dictionary)) })}
         </p>
       )}
 

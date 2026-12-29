@@ -270,6 +270,7 @@ export const PARTS = {
       'src/lib/companions/',
       'src/lib/play/',
       'src/lib/sheetSearch/',
+      'src/lib/terms/',
       'src/pages/api/characters/',
       'src/pages/characters/',
       'src/styles/play.css',

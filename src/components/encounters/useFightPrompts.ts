@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import '../../i18n/parts/characters';
-import { sheetWeaponName } from '../../lib/encounters/npcCombat';
+import { sheetWeaponName } from '../../lib/encounters/weaponNames';
 import { dmReactionTriggers, reactionStart, reactionTriggers } from '../../lib/encounters/reactions';
 import { parseSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../../lib/encounters/sheetAct';
 import type { Combatant } from '../../lib/encounters/state';

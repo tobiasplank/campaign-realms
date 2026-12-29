@@ -13,6 +13,7 @@ import { texts as dashboards } from './en/dashboards';
 import { texts as campaignWizard } from './en/campaignWizard';
 import { texts as characters } from './en/characters';
 import { texts as vocabulary } from './en/vocabulary';
+import { texts as terms } from './en/terms';
 import { texts as characterEdits } from './en/characterEdits';
 import { texts as characterWizard } from './en/characterWizard';
 import { texts as checkpoints } from './en/checkpoints';
@@ -61,6 +62,7 @@ export const en = {
   ...campaignWizard,
   ...characters,
   ...vocabulary,
+  ...terms,
   ...characterEdits,
   ...characterWizard,
   ...checkpoints,

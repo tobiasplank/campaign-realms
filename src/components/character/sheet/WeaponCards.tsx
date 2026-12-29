@@ -15,12 +15,14 @@
 import Icon from '../../base/Icon';
 import { useCallback, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
+import { later } from '../../base/Later';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
 import RulesText from '../../base/RulesText';
 import { InfoMarker } from './InfoDot';
 import Button from '../../base/Button';
 import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
+import { pageLocale } from '../../../i18n/load';
 import '../../../i18n/parts/assistant';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -44,6 +46,9 @@ import { formatMeasure } from '../../../lib/ui/units';
 import { useSheetFight } from '../../play/SheetFight';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
+
+// Explains the mastery and the properties, once details open
+const WeaponTerms = later(() => import('../../terms/WeaponTerms'), { spinner: true });
 
 type Hands = 'none' | 'main' | 'off' | 'both';
 
@@ -293,29 +298,7 @@ function WeaponDetails({ attack, sheet, content, labels, dictionary }: { attack:
         ))}
       </dl>
       {!weapon && <p className="text-sm text-fg-secondary">{w.unarmed}</p>}
-      {weapon && weapon.properties.length > 0 && (
-        <section className="space-y-2">
-          <h4 className="text-2xs font-semibold text-fg-muted">{w.properties}</h4>
-          <dl className="space-y-2 text-xs">
-            {weapon.properties.map((property) => (
-              <div key={property}>
-                <dt className="font-semibold text-fg">{vocabulary.weaponProperties[property]}</dt>
-                <dd className="text-fg-secondary">{w.propertyTexts[property]}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      )}
-      {weapon && (
-        <section className="space-y-1">
-          <h4 className="text-2xs font-semibold text-fg-muted">{w.mastery}</h4>
-          <p className="text-xs font-semibold text-fg">{vocabulary.masteries[weapon.mastery]}</p>
-          <p className="text-xs text-fg-secondary">{w.masteryTexts[weapon.mastery]}</p>
-          <p className={`text-2xs ${sheet.weaponMasteries.includes(attack.ref) ? 'text-accent' : 'text-fg-muted'}`}>
-            {sheet.weaponMasteries.includes(attack.ref) ? w.masteryKnown : w.masteryUnknown}
-          </p>
-        </section>
-      )}
+      {weapon && <WeaponTerms weapon={attack.ref} sheet={sheet} content={content} dictionary={dictionary} locale={pageLocale()} />}
       {item && labels.text(item.description) && (
         <div className="border-t border-line-subtle pt-3">
           <RulesText text={labels.text(item.description)} />
