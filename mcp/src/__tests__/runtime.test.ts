@@ -55,6 +55,28 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     expect(mayRequest('DELETE', at(sessions), '{}')).toBe(false);
   });
 
+  it('makes NPCs with their first stat block, never changes, reveals or hands them out', () => {
+    const post = (path: string, body: unknown) => mayRequest('POST', at(path), JSON.stringify(body));
+    const npcs = `/api/campaigns/${ID}/npcs`;
+    const npc = `${npcs}/${OTHER}`;
+    const section = { action: 'section', section: 'card', envelope: { revision: 1 }, dmWrappedKey: 'key' };
+    expect(post(npcs, {})).toBe(true);
+    for (const body of [{ revealed: true }, null, []]) expect(post(npcs, body)).toBe(false);
+    expect(mayRequest('POST', at(npcs))).toBe(false);
+    for (const body of [section, { action: 'status', status: 'complete' }, { action: 'combat', combat: 'statblock' }]) expect(post(npc, body)).toBe(true);
+    for (const body of [
+      { ...section, envelope: { revision: 2 } },
+      { ...section, dmWrappedKey: undefined },
+      { action: 'status', status: 'draft' },
+      { action: 'combat', combat: 'none' },
+      { action: 'combat', combat: 'build' },
+      ...['reveal', 'controller', 'grants', 'reseal', 'delete'].map((action) => ({ action })),
+      {},
+      null,
+    ]) expect(post(npc, body), JSON.stringify(body)).toBe(false);
+    for (const method of ['DELETE', 'PUT', 'PATCH']) expect(mayRequest(method, at(npc), '{}')).toBe(false);
+  });
+
   it('refuses every write that stays in the app (D6)', () => {
     const appOnly: [string, string][] = [
       ['DELETE', `/api/campaigns/${ID}/content/${OTHER}`],

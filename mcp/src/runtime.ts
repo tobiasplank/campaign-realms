@@ -89,7 +89,8 @@ const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
  * character draft and its sections, and what DM roles write for a character
  * (`character_update`): a proposal its player confirms, an inventory entry,
  * a change of the play state, the XP ledger with its notice, taking back a
- * proposal of its own nobody answered, goods of a shop, and sessions played in the past. Everything else stays an action of the
+ * proposal of its own nobody answered, goods of a shop, sessions played in the
+ * past, and new NPCs with their first stat block. Everything else stays an action of the
  * member in the app: releasing quests and setting their status, approvals,
  * confirming loot, trades and shop decisions, keys, invites, members,
  * sessions and encounters, settings, consent, deleting anything, account and
@@ -114,6 +115,8 @@ const INVENTORY = new RegExp(`^/api/campaigns/${ID}/inventory$`);
 const NOTIFY = new RegExp(`^/api/campaigns/${ID}/advancement-notify$`);
 const SHOP_ROWS = new RegExp(`^/api/campaigns/${ID}/shop-rows$`);
 const SESSIONS = new RegExp(`^/api/campaigns/${ID}/sessions$`);
+const NPCS = new RegExp(`^/api/campaigns/${ID}/npcs$`);
+const NPC = new RegExp(`^/api/campaigns/${ID}/npcs/${ID}$`);
 
 export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
   { method: 'POST', path: /^\/api\/auth\/login$/ },
@@ -130,6 +133,8 @@ export const ASSISTANT_WRITES: readonly { method: string; path: RegExp }[] = [
   { method: 'POST', path: NOTIFY },
   { method: 'POST', path: SESSIONS },
   { method: 'POST', path: SHOP_ROWS },
+  { method: 'POST', path: NPCS },
+  { method: 'POST', path: NPC },
 ];
 
 /** A JSON object body; anything unreadable counts as none */
@@ -141,6 +146,14 @@ function bodyObject(body: unknown): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+/** What makes an NPC: the first revision of a section, sealed for the DM roles, then the end of its draft; never a later revision, a grant, revealing or assigning */
+function makesNpc(body: unknown): boolean {
+  const value = bodyObject(body);
+  if (!value) return false;
+  if (value.action === 'section') return isObject(value.envelope) && value.envelope.revision === 1 && typeof value.dmWrappedKey === 'string';
+  return (value.action === 'status' && value.status === 'complete') || (value.action === 'combat' && value.combat === 'statblock');
 }
 
 /** The `kind` of a content PUT body */
@@ -163,6 +176,8 @@ export function mayRequest(method: string, url: URL, body?: unknown): boolean {
     return value !== null && Object.keys(value).length === 0;
   }
   if (verb === 'POST') {
+    if (NPCS.test(url.pathname)) return Object.keys(bodyObject(body) ?? { none: true }).length === 0;
+    if (NPC.test(url.pathname)) return makesNpc(body);
     // Values of the play state, never a roll the player is asked to make
     if (PLAY_REQUESTS.test(url.pathname)) return bodyObject(body)?.kind === 'change';
     // One DM entry for one character; distributions, trades, shop and other decisions share the address
