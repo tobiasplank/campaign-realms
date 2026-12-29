@@ -70,6 +70,21 @@ export const texts: typeof english = {
         character: "{actor} hat Name oder Porträt deines Charakters geändert.",
         actorCharacter: "Du hast Name oder Porträt deines Charakters geändert.",
       },
+      "character.edited": {
+        other: "{actor} hat {character} bearbeitet. Die Änderung gilt, sobald sie übernommen ist.",
+        actor: "Du hast {character} bearbeitet. Die Änderung gilt, sobald sie übernommen ist.",
+        character: "{actor} hat deinen Charakter bearbeitet.",
+      },
+      "character.edit_taken": {
+        other: "{actor} hat die Änderung an {character} übernommen.",
+        actor: "Du hast die Änderung an {character} übernommen.",
+        actorCharacter: "Du hast die Änderung an deinem Charakter übernommen.",
+      },
+      "character.edit_declined": {
+        other: "{actor} hat die Änderung an {character} nicht übernommen.",
+        actor: "Du hast die Änderung an {character} nicht übernommen.",
+        actorCharacter: "Du hast die Änderung an deinem Charakter nicht übernommen.",
+      },
       "approval.granted": {
         other: "{actor} hat {character} freigegeben.",
         actor: "Du hast {character} freigegeben.",

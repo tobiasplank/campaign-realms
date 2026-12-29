@@ -5,7 +5,7 @@
  * comment. Sending applies the accepted points as a new revision of the
  * sheet, written and signed by the player's own client, and returns the
  * answers to the DM. Then the normal DM approval follows. An answered
- * proposal is gone from this page; DM roles still read it in the takeover.
+ * proposal is gone from this page; DM roles still read it on the character's page.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
@@ -14,6 +14,7 @@ import Icon from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';

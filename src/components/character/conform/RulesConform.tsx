@@ -20,6 +20,7 @@ import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import IdentityGate from '../../identity/IdentityGate';
 import CampaignRulesGate from '../CampaignRulesGate';
+import EditGate from '../EditGate';
 import { sheetDifferences } from '../proposalText';
 import { rollDie } from '../wizard/StepContent';
 import { createRulesLabels, type RulesLabels } from '../labels';
@@ -382,9 +383,11 @@ function RulesConform({ lang, userId, sources, record, campaign, joining }: Rule
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <CampaignRulesGate sources={sources} campaignId={campaign.id} characterId={joining ? null : record.id} identity={identity} dictionary={dictionary}>
-          {(content) => <Loader record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} campaign={campaign} joining={joining} />}
-        </CampaignRulesGate>
+        <EditGate record={record} identity={identity} lang={lang}>
+          <CampaignRulesGate sources={sources} campaignId={campaign.id} characterId={joining ? null : record.id} identity={identity} dictionary={dictionary}>
+            {(content) => <Loader record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} campaign={campaign} joining={joining} />}
+          </CampaignRulesGate>
+        </EditGate>
       )}
     </IdentityGate>
   );

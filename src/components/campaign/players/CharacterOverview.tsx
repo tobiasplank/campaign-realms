@@ -18,7 +18,7 @@ import '../../../i18n/parts/players';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Problem } from '../../../lib/rules/srd521/problems';
 import { isCharacterInactive } from '../../../lib/campaign/roster';
-import { campaignCharacterPath } from '../../../lib/characters/paths';
+import { campaignCharacterEditPath, campaignCharacterPath } from '../../../lib/characters/paths';
 import { PartyLine } from '../workspace/CampaignParties';
 import type { usePartyData } from '../workspace/usePartyData';
 import ViewToggle, { useOverviewView } from './ViewToggle';
@@ -136,7 +136,7 @@ export default function CharacterOverview({ characters: all, without, onManageMe
   );
   const inactiveTag = (character: OverviewCharacter) => isCharacterInactive(roster, character.id) && <Tag variant="neutral">{dictionary.roster.inactive}</Tag>;
 
-  /** DM roles: the open points of a sheet and the way to take it over; nothing without open points */
+  /** DM roles: the open points of a sheet and the way to edit it; nothing without open points */
   const openPoints = (character: OverviewCharacter) => {
     const count = character.problems?.list.length ?? 0;
     if (!isDm || count === 0) return null;
@@ -145,9 +145,9 @@ export default function CharacterOverview({ characters: all, without, onManageMe
         <button type="button" className="realm-details-link" aria-expanded={open === character.id} onClick={() => toggle(character.id)}>
           {formatMessage(t.problemCount, { count })}
         </button>
-        <a className="realm-btn realm-btn--primary realm-btn--sm" href={`/campaigns/${campaignPublicId}/players/${character.publicId}/review`}>
-          <Icon name="list-checks" />
-          {t.takeOver}
+        <a className="realm-btn realm-btn--primary realm-btn--sm" href={campaignCharacterEditPath(campaignPublicId, character.publicId)}>
+          <Icon name="pencil" />
+          {t.fix}
         </a>
       </div>
     );

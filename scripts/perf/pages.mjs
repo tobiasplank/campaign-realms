@@ -36,7 +36,7 @@ const PAGES = [
   { id: 'dashboard-player', path: base, member: top.owner },
   { id: 'sheet-20', path: `/characters/${top.publicId}`, member: top.owner },
   { id: 'sheet-low', path: `/characters/${lowest.publicId}`, member: lowest.owner },
-  { id: 'review-20', path: `${base}/players/${top.publicId}/review`, member: DM },
+  { id: 'edit-20', path: `${base}/characters/${top.publicId}/edit`, member: DM },
   { id: 'fight', path: `${base}/fight`, member: DM },
   { id: 'fight-player', path: `${base}/fight`, member: top.owner },
   { id: 'encounters', path: `${base}/encounters`, member: DM },

@@ -2354,6 +2354,77 @@ export type Database = {
           },
         ]
       }
+      character_edits: {
+        Row: {
+          author_id: string
+          campaign_id: string
+          character_id: string
+          ciphertext: string
+          created_at: string
+          dm_key_version: number
+          dm_wrapped_key: string
+          id: string
+          iv: string
+          owner_wrapped_key: string
+          revision: number
+          sheet_hash: string | null
+          sheet_revision: number | null
+          sheet_signature: string | null
+          signature: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id: string
+          campaign_id: string
+          character_id: string
+          ciphertext: string
+          created_at?: string
+          dm_key_version: number
+          dm_wrapped_key: string
+          id?: string
+          iv: string
+          owner_wrapped_key: string
+          revision?: number
+          sheet_hash?: string | null
+          sheet_revision?: number | null
+          sheet_signature?: string | null
+          signature: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          campaign_id?: string
+          character_id?: string
+          ciphertext?: string
+          created_at?: string
+          dm_key_version?: number
+          dm_wrapped_key?: string
+          id?: string
+          iv?: string
+          owner_wrapped_key?: string
+          revision?: number
+          sheet_hash?: string | null
+          sheet_revision?: number | null
+          sheet_signature?: string | null
+          signature?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_edits_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_edits_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       character_key_grants: {
         Row: {
           campaign_key_version: number | null
@@ -4584,6 +4655,18 @@ export type Database = {
       }
       set_party_inactive: {
         Args: { p_inactive: boolean; p_party_id: string }
+        Returns: undefined
+      }
+      settle_character_edit: {
+        Args: {
+          p_character_id: string
+          p_edit_id: string
+          p_revision: number
+          p_sections: Json
+          p_snapshot?: string
+          p_snapshot_iv?: string
+          p_unkept?: boolean
+        }
         Returns: undefined
       }
       share_npc_inventory: {

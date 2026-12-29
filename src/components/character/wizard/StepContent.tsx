@@ -566,7 +566,7 @@ export function StepSpecies(props: StepProps) {
           );
         })}
       </div>
-      {data.build.species && (
+      {data.build.species && !props.playerOnly && (
         <div className="space-y-3 pt-2 border-t border-line-subtle">
           <h3 className="font-serif font-bold text-heading">{t.speciesStep.portraitTitle}</h3>
           <p className="text-xs text-fg-muted">{t.speciesStep.portraitText}</p>

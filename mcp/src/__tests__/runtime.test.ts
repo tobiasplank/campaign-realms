@@ -34,7 +34,7 @@ describe('MCP runtime (plan MCP server, M1)', () => {
     const post = (path: string, body: unknown) => mayRequest('POST', at(path), JSON.stringify(body));
     expect(mayRequest('PUT', at(`/api/campaigns/${ID}/proposals`), '{}')).toBe(true);
     expect(mayRequest('POST', at(`/api/campaigns/${ID}/proposals`), '{}')).toBe(false);
-    // Only taking back the revision it sent; closing a takeover stays in the app
+    // Only taking back a revision that waits; removing drafts and answers stays in the app
     expect(mayRequest('DELETE', at(`/api/campaigns/${ID}/proposals`))).toBe(false);
     expect(mayRequest('DELETE', at(`/api/campaigns/${ID}/proposals?character=${OTHER}`))).toBe(false);
     expect(mayRequest('DELETE', at(`/api/campaigns/${ID}/proposals?character=${OTHER}&revision=0`))).toBe(false);

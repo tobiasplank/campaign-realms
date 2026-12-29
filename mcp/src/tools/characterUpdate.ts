@@ -24,7 +24,7 @@ import { setXpTotal } from '../../../src/lib/campaign/advancementStore';
 import { STANDARD_COINS } from '../../../src/lib/campaign/currency';
 import { fetchInventory, recordInventoryChanges } from '../../../src/lib/campaign/inventoryStore';
 import { wizardRulesOptions } from '../../../src/lib/campaign/rules';
-import { fetchProposal, openProposalAsDm, saveProposal } from '../../../src/lib/characters/proposals';
+import { saveProposal } from '../../../src/lib/characters/proposals';
 import { loadRunningEncounter } from '../../../src/lib/encounters/client';
 import { deriveState } from '../../../src/lib/encounters/state';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
@@ -35,7 +35,7 @@ import { resolvedAbilityScores, SCORE_MAX, SCORE_MIN } from '../../../src/lib/ru
 import { resolveBuild } from '../../../src/lib/rules/srd521/choices';
 import { deriveCharacterSheet } from '../../../src/lib/rules/srd521/derive';
 import { LIFESTYLES, LIMITS, PROFILE_FIELDS, STORY_FIELDS, type StoryField } from '../../../src/lib/rules/srd521/parse';
-import { newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, parseProfilePatch, type BuildChange, type ProfilePatch, type ProposalItem } from '../../../src/lib/rules/srd521/proposals';
+import { newItemId, PROPOSAL_LIMITS, parseProfilePatch, type BuildChange, type ProfilePatch, type ProposalItem } from '../../../src/lib/rules/srd521/proposals';
 import { ALIGNMENTS, isTrainingRefKind, TRAINING_KINDS, TRAINING_WORDS, type AbilityScores, type ExtraTraining } from '../../../src/lib/rules/srd521/types';
 import { ABILITIES } from '../../../src/lib/srd/schema';
 import { clip, isInt, isObject, type PlainObject } from '../../../src/lib/validate';
@@ -45,6 +45,7 @@ import { framed } from '../limits';
 import type { OpenCampaign } from '../session';
 import { isCancelled } from '../cancel';
 import { touched, type UndoRecord } from '../undo';
+import { joinProposals, pointLines, storedProposal, type JoinedProposal, type ProposalWords, type StoredProposals, type WaitingProposal } from '../waitingProposal';
 import { bonusOf } from './characters';
 import { explain, requireDm, type ToolContext } from './context';
 
@@ -179,10 +180,10 @@ export interface UpdatePlan {
 export const isEmptyPlan = (plan: UpdatePlan): boolean =>
   plan.sheet.changes.length === 0 && !plan.xp && !plan.hp && plan.uses.length === 0 && plan.rest.length === 0 && !(plan.inventory && (plan.inventory.items.length > 0 || Object.keys(plan.inventory.coins).length > 0));
 
-/** Code of a plan: character, message, new values and the values they replace */
-export const planCode = (characterId: string, plan: UpdatePlan): string =>
+/** Code of a plan: character, message, new values, the values they replace and the revision of the stored proposal */
+export const planCode = (characterId: string, plan: UpdatePlan, waitingRevision = 0): string =>
   createHash('sha256')
-    .update(JSON.stringify([characterId, plan.sheet.before, plan.sheet.changes, plan.xp, plan.hp, plan.uses, plan.rest.map((step) => [step.slot.id, step.before, step.after]), plan.inventory && [plan.inventory.coins, plan.inventory.coinsBefore, plan.inventory.items, plan.inventory.steps], plan.message]))
+    .update(JSON.stringify([characterId, plan.sheet.before, plan.sheet.changes, plan.xp, plan.hp, plan.uses, plan.rest.map((step) => [step.slot.id, step.before, step.after]), plan.inventory && [plan.inventory.coins, plan.inventory.coinsBefore, plan.inventory.items, plan.inventory.steps], plan.message, waitingRevision]))
     .digest('hex')
     .slice(0, 10);
 
@@ -330,31 +331,34 @@ export async function isFighting(open: OpenCampaign, characterId: string): Promi
   return deriveState(loaded.events, loaded.authority).combatants.some((combatant) => combatant.characterId === characterId);
 }
 
-/** The stored proposal, unless one is open: that one is never overwritten */
-async function freeProposal(open: OpenCampaign, characterId: string) {
-  const response = await fetchProposal(open.summary.id, characterId);
-  if (response.proposal?.status === 'sent') throw new Error('A proposal for this character still waits for the player. It must be answered first, or a DM takes it back through "View proposal" on the character page.');
-  if (response.proposal?.status === 'draft') throw new Error('A DM is drafting a proposal for this character. It must be sent or closed first through the players page.');
-  return response;
+/** What happens to the proposal that waits already, for the user to check */
+function joinedText(waiting: WaitingProposal, joined: JoinedProposal | null, words: ProposalWords): string {
+  const lines = ['', '', '## A proposal waits on this character already'];
+  if (waiting.status === 'draft') lines.push('A DM began it and has not sent it yet; it goes to the player together with this change.');
+  if (!waiting.proposal) lines.push('It was encrypted for a former DM key and cannot be read any more. This change REPLACES it, and its points are lost. Tell the user.');
+  else if (!joined) lines.push('It holds every point of this change already.');
+  else {
+    if (joined.replaced.length > 0) lines.push('Points this change replaces (tell the user):', ...pointLines(joined.replaced, words));
+    if (joined.kept.length > 0) lines.push('Points that stay in it:', ...pointLines(joined.kept, words));
+  }
+  return lines.join('\n');
 }
 
 /** Writes the plan in order; a failure says what was written before it. Every part is noted for the undo before it is sent. */
-async function write(plan: UpdatePlan, character: LoadedCharacter, open: OpenCampaign, record: UndoRecord): Promise<string[]> {
+async function write(plan: UpdatePlan, stored: StoredProposals, joined: JoinedProposal | null, character: LoadedCharacter, open: OpenCampaign, record: UndoRecord): Promise<string[]> {
   const { id } = character;
   const campaignId = open.summary.id;
   const done: string[] = [];
   const reason = clip(plan.message.split('\n')[0] ?? '', REASON_MAX);
   const steps: { what: string; run: () => Promise<unknown> }[] = [];
-  if (plan.sheet.changes.length > 0) {
+  if (joined) {
     steps.push({
       what: `a proposal with ${plan.sheet.changes.length} ${plan.sheet.changes.length === 1 ? 'point' : 'points'}, which the player accepts or declines on the character page`,
       run: async () => {
-        const response = await freeProposal(open, id);
-        const ctx = { characterId: id, campaignId };
-        // An answered proposal is replaced; without its key the new one gets its own
-        const former = await openProposalAsDm(response, ctx, open.keys).catch(() => null);
-        record.proposal = (response.proposal?.revision ?? 0) + 1;
-        await saveProposal(response, ctx, open.keys, open.identity, { version: PROPOSAL_VERSION, items: proposalItems(plan.sheet), message: plan.message }, 'sent', former?.key ?? null);
+        const { response, key, waiting } = stored;
+        record.proposal = { revision: (response.proposal?.revision ?? 0) + 1, former: waiting };
+        // Stored only over the revision the user saw; anything newer is a conflict
+        await saveProposal(response, { characterId: id, campaignId }, open.keys, open.identity, joined.proposal, 'sent', key);
       },
     });
   }
@@ -408,7 +412,7 @@ export function characterUpdateTools({ session }: ToolContext): Tool[] {
       name: 'character_update',
       title: 'Change a campaign character',
       description:
-        'DM roles: brings a character of the campaign to given values. Sheet values (final ability scores, species, background, choices such as skills, languages, feats, masteries, lineage, class options, cantrips and spells, story fields, alignment, details such as age or faith, single proficiencies beyond class and background) become one proposal that the character\'s player accepts or declines in the app; Experience Points, hit points, limited uses (what is left), the replaceable cantrip of a lineage, coins and items count at once. Read the character first (character_read shows the slot ids of all choices, the coins and items) and find references with character_options. Leave out what stays. The first call writes nothing: it answers with old and new values, problems and a code. Show the user these values; after they agreed, call again with the same arguments and "confirm" set to the code. Class, level and approval stay in the app. When the user cancels this call or wants the change back, character_undo takes back what was written.',
+        'DM roles: brings a character of the campaign to given values. Sheet values (final ability scores, species, background, choices such as skills, languages, feats, masteries, lineage, class options, cantrips and spells, story fields, alignment, details such as age or faith, single proficiencies beyond class and background) become one proposal that the character\'s player accepts or declines in the app; Experience Points, hit points, limited uses (what is left), the replaceable cantrip of a lineage, coins and items count at once. Read the character first (character_read shows the slot ids of all choices, the coins and items) and find references with character_options. Leave out what stays. The first call writes nothing: it answers with old and new values, problems and a code. Show the user these values; after they agreed, call again with the same arguments and "confirm" set to the code. A proposal that already waits, also one of another DM, never blocks: the new points join it, and the first answer names those they replace. Class, level and approval stay in the app. When the user cancels this call or wants the change back, character_undo takes back what was written.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -504,14 +508,22 @@ export function characterUpdateTools({ session }: ToolContext): Tool[] {
             const blocking = plan.sheet.problems.filter((issue) => issue.code !== 'abilities.method-not-allowed');
             if (blocking.length > 0) return refuse(`Nothing was written. The change breaks rules of the sheet:\n${blocking.map((issue) => `- ${issue.path}: ${character.labels.issue(issue)}`).join('\n')}`);
           }
-          if (plan.sheet.changes.length > PROPOSAL_LIMITS.items) return refuse(`One proposal holds at most ${PROPOSAL_LIMITS.items} points. Split the change.`);
-          if (plan.sheet.changes.length > 0) await freeProposal(open, id);
+          const stored = await storedProposal(open, id);
+          const { waiting } = stored;
+          const joined = plan.sheet.changes.length > 0 ? joinProposals(waiting?.proposal ?? null, proposalItems(plan.sheet), plan.message) : null;
+          const onlySheet = isEmptyPlan({ ...plan, sheet: { ...plan.sheet, changes: [] } });
+          if (plan.sheet.changes.length > 0 && !joined && onlySheet) {
+            session.undo.drop(record);
+            return { text: 'Nothing to write: a proposal with these points already waits for the player.' };
+          }
           if (plan.hp && (await isFighting(open, id))) return refuse('The character is in the running fight, where hit points belong to the fight. Set them there in the app or after the fight.');
-          const code = planCode(id, plan);
-          const values = framed(planText(plan, character, words));
+          // A waiting proposal that changes in between makes the code void
+          const code = planCode(id, plan, joined ? (stored.response.proposal?.revision ?? 0) : 0);
+          const about = { build: character.section.build, content: character.content, ...words };
+          const values = framed(`${planText(plan, character, words)}${waiting && plan.sheet.changes.length > 0 ? joinedText(waiting, joined, about) : ''}`);
           if (!confirm) return { text: `${values}\n\nNothing was written yet. Show the user these values. When they agree, call character_update again with the same arguments and "confirm": "${code}".` };
           if (confirm !== code) return refuse(`Nothing was written: the code does not fit these arguments, or the character changed since. The values now:\n${values}\n\nShow them to the user again; the new code is "${code}".`);
-          const done = await write(plan, character, open, record);
+          const done = await write(plan, stored, joined, character, open, record);
           return { text: `Written: ${done.join('; ')}. character_undo takes this back in one step.` };
         } catch (err) {
           // Failed before anything was sent; after a cancelled call the note stays, so the undo stops at it
