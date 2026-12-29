@@ -10,7 +10,7 @@ import { createRulesContent } from '../../rules/srd521/content';
 import { fighterBuild, loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 import type { Companion } from '../../rules/srd521/companions';
 import type { CharacterBuild } from '../../rules/srd521/types';
-import { allowedLevel, approvalNeed, approvalReasons, STRICT_APPROVAL, type ApprovalRules } from '../approvalNeed';
+import { allowedLevel, approvalNeed, approvalReasons, checkedLevel, STRICT_APPROVAL, type ApprovalRules } from '../approvalNeed';
 import { givenCompanionId, isGiven, looksGiven } from '../givenCompanions';
 import type { StreamedRoll } from '../rollProof';
 import type { ApprovalTarget } from '../sharing';
@@ -87,12 +87,23 @@ describe('a sheet that breaks a rule', () => {
     const of = await approved(fighterBuild());
     const sheet = sheetOf(changed({ alignment: 'neutral' }), 2);
     const rekeyed = { ...sheet, handle: { ...sheet.handle, keyVersion: 2 } };
-    expect((await approvalNeed(of, rekeyed, content, POINTS)).settled).toBe(false);
+    expect(await approvalNeed(of, rekeyed, content, POINTS)).toMatchObject({ settled: false, renew: true });
+    expect(await approvalNeed(of, sheet, content, POINTS)).toMatchObject({ settled: true, renew: false });
+    expect(await approvalNeed(of, rekeyed, content, rules)).toMatchObject({ settled: true, renew: false });
+  });
+
+  it('names no reached level while the approval has to be renewed', async () => {
+    const of = await approved(changed({ level: 3 }));
+    const sheet = sheetOf(changed({ level: 3, alignment: 'neutral' }), 2);
+    const need = await approvalNeed(of, { ...sheet, handle: { ...sheet.handle, keyVersion: 2 } }, content, rules);
+    expect(need).toMatchObject({ settled: false, renew: true });
+    expect(checkedLevel(need)).toBe(20);
+    expect(checkedLevel(await approvalNeed(of, sheet, content, rules))).toBe(3);
   });
 });
 
 describe('spells nobody prepared yet', () => {
-  const open = (slug: string, picks: Record<string, string[]> = {}) => [...approvalReasons({ build: makeBuild({ level: 1, class: ref('class', slug), choices: picks }) }, content, rules.rules, 1, [])].map((reason) => (JSON.parse(reason) as string[]).slice(0, 2).join('|'));
+  const open = (slug: string, picks: Record<string, string[]> = {}) => [...approvalReasons({ build: makeBuild({ level: 1, class: ref('class', slug), choices: picks }) }, content, rules.rules, 1, []).keys()].map((reason) => (JSON.parse(reason) as string[]).slice(0, 2).join('|'));
 
   it('wait for nobody where a Long Rest changes them, but do where only a level does', () => {
     for (const slug of ['wizard', 'cleric', 'druid']) {
@@ -124,7 +135,7 @@ describe('what only a DM role gives', () => {
   it('waits: training beyond the rules', async () => {
     const training = { weapons: [ref('item', 'longbow')] };
     expect(await settled(changed({ training }))).toBe(false);
-    expect(await settled(changed({ training, alignment: 'neutral' }), await approved(changed({ training })))).toBe(true);
+    expect(await approvalNeed(await approved(changed({ training })), sheetOf(changed({ training, alignment: 'neutral' }), 2), content, rules)).toMatchObject({ settled: true, excused: false });
   });
 
   it('waits: content of the campaign that a DM role approves by hand, or that it does not allow at all', async () => {
@@ -178,7 +189,7 @@ describe('several violations at one place', () => {
   it('each wait, also beside one that was approved', async () => {
     const levels = { level: 3, multiclass: [{ class: ref('class', 'cleric'), level: 1 }, { class: ref('class', 'wizard'), level: 1 }] };
     const scored = (int: number) => changed({ ...levels, abilities: { method: 'manual', base: { str: 15, dex: 14, con: 13, int, wis: 8, cha: 10 } } });
-    const reasons = (int: number) => [...approvalReasons({ build: scored(int) }, content, { ...rules.rules, multiclass: true }, 20, [])].filter((reason) => reason.includes('multiclass.prerequisite'));
+    const reasons = (int: number) => [...approvalReasons({ build: scored(int) }, content, { ...rules.rules, multiclass: true }, 20, []).keys()].filter((reason) => reason.includes('multiclass.prerequisite'));
     expect(reasons(14)).toHaveLength(1);
     expect(reasons(8)).toHaveLength(2);
     const by = { ...rules, rules: { ...rules.rules, multiclass: true } };
@@ -195,7 +206,7 @@ describe('companions', () => {
   it('wait when they are new or another creature, not when renamed or removed', async () => {
     expect(await need([dragon])).toMatchObject({ settled: false, companions: [dragon] });
     const of = await approved(fighterBuild(), [horse]);
-    expect((await need([{ ...horse, name: 'Moon' }], of)).settled).toBe(true);
+    expect(await need([{ ...horse, name: 'Moon' }], of)).toMatchObject({ settled: true, excused: false });
     expect((await approvalNeed(of, sheetOf(fighterBuild(), 2), content, rules)).settled).toBe(true);
     expect(await need([horse, dragon], of)).toMatchObject({ settled: false, companions: [dragon] });
     expect((await need([{ ...horse, creature: dragon.creature }], of)).settled).toBe(false);

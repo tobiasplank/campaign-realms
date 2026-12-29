@@ -28,7 +28,7 @@ import type { CampaignModules } from '../../../types/database.types';
 import type { Problem } from '../../../lib/rules/srd521/problems';
 import { checkCharacter } from '../../../lib/characters/campaignCheck';
 import { contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignContext';
-import { approvalNeed, loadApprovalRules } from '../../../lib/characters/approvalNeed';
+import { approvalNeed, checkedLevel, loadApprovalRules } from '../../../lib/characters/approvalNeed';
 import { approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import { canBringCharacters, isCampaignDm } from '../../../lib/rbac';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
@@ -113,7 +113,7 @@ async function openRows(
           // Characters of DM roles need no approval
           const ownerIsDm = isCampaignDm(props.members.find((member) => member.id === record.owner.id)?.role);
           const need = await approvalNeed(approvalTarget(record), sheet, content, approvals);
-          maxLevel = need.maxLevel;
+          maxLevel = checkedLevel(need);
           status = ownerIsDm || need.settled ? 'approved' : need.state.kind;
         }
         const list = checkCharacter(value.build, content, props.rules, maxLevel).problems;

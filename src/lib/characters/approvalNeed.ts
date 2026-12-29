@@ -67,9 +67,10 @@ export async function loadApprovalRules(campaignId: string, keys: CampaignKeys, 
 }
 
 /**
- * The highest level nobody has to approve: the level a DM role approved
- * before (the campaign's starting level for a character nobody approved yet)
- * and what the character earned since. Both ways of earning count, so a
+ * The highest level nobody has to approve: the level a DM role approved last
+ * and what the character earned since. While no DM role has approved the
+ * character, the campaign's starting level counts instead; a sheet within the
+ * rules may never be approved, so that can be for good. Both ways of earning count, so a
  * campaign that changes its way takes nothing back.
  */
 export function allowedLevel(context: ApprovalRules, target: Pick<ApprovalTarget, 'characterId' | 'ownerId'>, approvedLevel: number | null): number {
@@ -116,10 +117,15 @@ const isCampaignRef = (value: string | null): value is string => value !== null 
 /** Its name is the player's to change */
 const companionReason = ({ id, creature }: Companion): string => `companion:${id}:${creature}`;
 
-/** Everything about a sheet a DM role has to approve, each as one comparable text; `companions` leaves out those a DM role assigned */
-export function approvalReasons({ build, companions = [] }: Pick<CharacterSheetSection, 'build' | 'companions'>, content: RulesContent, rules: CampaignCharacterRules, maxLevel: number, rolls: readonly StreamedRoll[]): Set<string> {
-  const reasons = new Set<string>();
-  const add = (issue: Issue, decision: unknown) => reasons.add(JSON.stringify([issue.code, issue.path ?? '', issue.params ?? {}, decision]));
+/**
+ * Everything about a sheet a DM role has to approve, each as one comparable
+ * text with whether it breaks a rule (open choices, training, companions and
+ * content approved by hand don't); `companions` leaves out those a DM role
+ * assigned
+ */
+export function approvalReasons({ build, companions = [] }: Pick<CharacterSheetSection, 'build' | 'companions'>, content: RulesContent, rules: CampaignCharacterRules, maxLevel: number, rolls: readonly StreamedRoll[]): Map<string, boolean> {
+  const reasons = new Map<string, boolean>();
+  const add = (issue: Issue, decision: unknown) => reasons.set(JSON.stringify([issue.code, issue.path ?? '', issue.params ?? {}, decision]), issue.severity === 'error');
   // The open points of the sheet, as its owner sees them: hints and free places among prepared spells ask for nothing
   const resolved = resolveBuild(build, content);
   const issues = [...validateResolved(resolved, content, { ...toRulesOptions(rules), maxLevel }), ...rollIssues(resolved, rolls, rules)];
@@ -131,10 +137,10 @@ export function approvalReasons({ build, companions = [] }: Pick<CharacterSheetS
       add(issue, decisionAt(build, issue.path ?? ''));
     }
   }
-  for (const entry of approvalRequiredPicks(build, content)) reasons.add(`approve:${entry.ref}`);
+  for (const entry of approvalRequiredPicks(build, content)) reasons.set(`approve:${entry.ref}`, false);
   // Only a DM role adds these; no rule limits them, so the rules check can't tell where they come from
-  for (const [kind, values] of Object.entries(build.training ?? {})) for (const value of values) reasons.add(`training:${kind}:${value}`);
-  for (const companion of companions) reasons.add(companionReason(companion));
+  for (const [kind, values] of Object.entries(build.training ?? {})) for (const value of values) reasons.set(`training:${kind}:${value}`, false);
+  for (const companion of companions) reasons.set(companionReason(companion), false);
   return reasons;
 }
 
@@ -144,11 +150,16 @@ export interface ApprovalNeed {
   settled: boolean;
   /** Settled although it breaks a rule, because a DM role approved exactly that before */
   excused: boolean;
+  /** Waits because the earlier approval can't be read any more, so nobody knows what it covered */
+  renew: boolean;
   /** The highest level that breaks no rule for this character */
   maxLevel: number;
   /** Companions that wait for a DM role */
   companions: readonly Companion[];
 }
+
+/** The level the rules check of a sheet measures it by: with an approval nobody can read, no honest limit is known */
+export const checkedLevel = ({ renew, maxLevel }: Pick<ApprovalNeed, 'renew' | 'maxLevel'>): number => (renew ? MAX_LEVEL : maxLevel);
 
 /** The owner's rolls where one that can't be found has to wait; without them it does */
 async function rollsFor(ownerId: string, build: CharacterBuild, context: ApprovalRules): Promise<readonly StreamedRoll[]> {
@@ -177,15 +188,15 @@ export async function approvalNeed(
   const approved = state.kind === 'approved' ? sheet.value : state.kind === 'changed' ? await approvedSheet(target, state.approval, sheet.handle) : null;
   // After an approval nobody can read any more its level is unknown, so only what was earned counts
   const maxLevel = allowedLevel(context, target, approved?.build.level ?? (state.kind === 'pending' ? null : MIN_LEVEL));
-  const answer = { state, settled: false, excused: false, maxLevel, companions: [] };
+  const answer = { state, settled: false, excused: false, renew: state.kind === 'changed' && !approved, maxLevel, companions: [] };
   if (state.kind === 'approved') return { ...answer, settled: true };
   if (context.mode === 'always') return answer;
   const { build, companions = [] } = sheet.value;
   const [rolls, given] = await Promise.all([rollsFor(target.ownerId, build, context), Promise.all(companions.map((companion) => givenTo(target.characterId, companion, context)))]);
   const taken = companions.filter((_, index) => !given[index]);
   const reasons = approvalReasons({ build, companions: taken }, content, context.rules, maxLevel, rolls);
-  if (reasons.size === 0) return { ...answer, settled: true };
-  const known = approved ? approvalReasons(approved, content, context.rules, maxLevel, []) : new Set<string>();
-  const excused = [...reasons].every((reason) => known.has(reason));
-  return { ...answer, settled: excused, excused, companions: taken.filter((companion) => !known.has(companionReason(companion))) };
+  if (reasons.size === 0) return { ...answer, settled: true, renew: false };
+  const known = approved ? approvalReasons(approved, content, context.rules, maxLevel, []) : new Map<string, boolean>();
+  const settled = [...reasons.keys()].every((reason) => known.has(reason));
+  return { ...answer, settled, excused: settled && [...reasons.values()].includes(true), companions: taken.filter((companion) => !known.has(companionReason(companion))) };
 }

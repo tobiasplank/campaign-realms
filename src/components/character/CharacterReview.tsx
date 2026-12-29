@@ -63,6 +63,7 @@ import { openIssues } from '../../lib/rules/srd521/problems';
 import type { Issue } from '../../lib/rules/srd521/types';
 import { hasRolls, loadRollProofs, rollIssues } from '../../lib/characters/rollProof';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
+import { checkedLevel } from '../../lib/characters/approvalNeed';
 import { useApprovalNeed } from './useApprovalNeed';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
@@ -347,7 +348,7 @@ function Review({
     };
   }, [isDm, ownerIsDm, resolved, record.campaignId, record.owner.id, identity, rules]);
   const checked = useMemo(
-    () => [...(sheetValue ? validateCharacterBuild(sheetValue.build, content, { ...toRulesOptions(rules), ...(approval ? { maxLevel: approval.maxLevel } : {}) }) : []), ...unproven],
+    () => [...(sheetValue ? validateCharacterBuild(sheetValue.build, content, { ...toRulesOptions(rules), ...(approval ? { maxLevel: checkedLevel(approval) } : {}) }) : []), ...unproven],
     [sheetValue, content, rules, approval, unproven],
   );
   const points = useMemo(() => (resolved ? openIssues(resolved, checked, content) : []), [resolved, checked, content]);
@@ -588,6 +589,7 @@ function Review({
                   {formatMessage(t.newCompanions, { names: approval.companions.map((companion) => `${companion.name} (${creatureName(companion.creature)})`).join(', ') })}
                 </Alert>
               )}
+              {approval?.renew && !ownerIsDm && <Alert tone="warning">{dictionary.characters.approval.renewHint}</Alert>}
               {hints.map((hint) => (
                 <Alert key={hint} tone="info">
                   {hint}
@@ -604,7 +606,7 @@ function Review({
                 </Alert>
               )}
               {issues.length === 0 ? (
-                openPoints.length === 0 && !approval?.companions.length && <Alert tone="success">{t.rulesOk}</Alert>
+                openPoints.length === 0 && !approval?.companions.length && !approval?.renew && <Alert tone="success">{t.rulesOk}</Alert>
               ) : (
                 <ul className="space-y-2">
                   {issues.map((issue) => (
