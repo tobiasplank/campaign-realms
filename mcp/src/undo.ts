@@ -79,7 +79,8 @@ export function playBack({ before, after }: NonNullable<UndoRecord['play']>, now
   const back = playPatch(after, before);
   const [current, written, former] = [recordOf(now), recordOf(after), recordOf(before)];
   const untouched =
-    Object.keys(back.patch).every((key) => same(current[key], written[key]) || same(current[key], former[key])) &&
+    // Which sheet the damage was counted on is no value of its own
+    Object.keys(back.patch).every((key) => key === 'trackers' || same(current[key], written[key]) || same(current[key], former[key])) &&
     Object.entries(back.merge).every(([key, entries]) =>
       Object.keys(entries).every((entry) => {
         const value = entryOf(now, key, entry);

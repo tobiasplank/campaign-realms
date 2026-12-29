@@ -72,7 +72,7 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
   );
   const rebase = useMemo(() => ownRebase(record.id, identity, (stored) => (stateKey.current = stored.wrappedKey)), [record.id, identity]);
   const writable = !opened.damaged && !record.rekeyRequired;
-  const play = usePlayState({
+  const stored = usePlayState({
     keyVersion: record.keyVersion,
     initial: openedPlayState(opened.value ?? emptyPlayState(), own),
     handle: opened.handle,
@@ -84,7 +84,8 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     channel: `character:${record.id}`,
     parse: parsePlayState,
   });
-  const limits = useFittedPlay(play, own, opened.value, writable);
+  const { state, limits } = useFittedPlay(stored, own, opened.value, writable);
+  const play = { ...stored, state };
   // Only the page that stores this character books the fight (S2: one writer per browser)
   useEncounterLink({
     link: { campaignId, characterId: record.id, identity },
@@ -97,7 +98,7 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
   });
   const requestLink = useMemo(() => ({ campaignId, characterId: record.id }), [campaignId, record.id]);
   const requestKey = useMemo(() => (opened.handle ? { key: opened.handle.key, keyVersion: opened.handle.keyVersion } : null), [opened.handle]);
-  const { state, update } = play;
+  const { update } = stored;
   useEffect(() => {
     if (!onPlay) return;
     onPlay(record.id, writable ? { state, limits, update } : null, writable ? undefined : opened.damaged ? 'damaged' : 'rekey');

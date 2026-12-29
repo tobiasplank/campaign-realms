@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyPlayPatch, RequestRefused, type PlayOutcome, type PlayRequestBody } from '../../../lib/play/requests';
 import type { ChangeSender } from '../../../lib/play/sendChange';
-import { emptyPlayState, normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
+import { currentHp, emptyPlayState, openedPlayState, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import { useDmChanges, type ChangeLost, type ChangesWait, type OpenedPlayState } from '../../character/useDmChanges';
 import { fakeDocument } from './fakeReact';
 import { useExternal } from '../useExternal';
@@ -57,7 +57,7 @@ const draw = () => {
     page.render(() => {
       const changes = useDmChanges(opened, sender, reload);
       ({ waiting, lost, open } = changes);
-      play = usePlayState({ keyVersion: 1, initial: normalizePlayState(opened.value, limits), handle: opened.handle, limits, enabled: true, store: changes.store });
+      play = usePlayState({ keyVersion: 1, initial: openedPlayState(opened.value, limits), handle: opened.handle, limits, enabled: true, store: changes.store });
       useExternal(changes.external, limits, play.update);
     });
 };
@@ -149,6 +149,34 @@ describe('what the player stores', () => {
       { kind: 'change', patch: { inspiration: true } },
     ]);
     expect(play.state).toMatchObject({ damage: 1, tempHp: 5, tempMax: 5, inspiration: true });
+  });
+});
+
+describe('a sheet with a lower maximum than the one the damage was counted on', () => {
+  const on = (sheet: number, maxHp: number): PlayLimits => ({ ...plain, maxHp, sheet });
+  const hurt: CharacterPlayState = { ...start, damage: 9, trackers: { maxHp: 13, sheet: 5 } };
+
+  it('keeps the hit points, whether the page was open or is opened now, and sends nothing', async () => {
+    begin(hurt, on(6, 8));
+    expect(currentHp(play.state, limits)).toBe(4);
+    page.reset();
+    begin(hurt, on(5, 13));
+    limits = on(6, 8);
+    draw();
+    expect(currentHp(play.state, limits)).toBe(4);
+    await pass(5000);
+    expect(sent()).toEqual([]);
+  });
+
+  it('counts a change on the new maximum, on both sides', async () => {
+    begin(hurt, on(6, 8));
+    play.update({ ...play.state, damage: 6 });
+    await pass(5000);
+    expect(sent()).toEqual([{ kind: 'change', patch: { damage: 6, trackers: { maxHp: 8, sheet: 6 } } }]);
+    // The player's device stored something else, still on its older sheet
+    stores({ ...hurt, inspiration: true });
+    expect(currentHp(play.state, limits)).toBe(2);
+    expect(openedPlayState(applies(hurt), limits).damage).toBe(6);
   });
 });
 

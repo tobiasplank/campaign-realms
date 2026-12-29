@@ -292,14 +292,14 @@ describe('play state', () => {
 
 describe('limits and attacks from SRD characters', () => {
   it('lists class uses with recharge and spell slots', () => {
-    const barbarian = playLimits(sheetOf('goliath-barbarian'), srd);
+    const barbarian = playLimits(sheetOf('goliath-barbarian'), srd, null);
     expect(barbarian.uses).toEqual([expect.objectContaining({ key: 'rages', max: 2, recharge: 'short-one' }), expect.objectContaining({ key: 'grant:goliath.giant-ancestry', max: 2, recharge: 'long' })]);
     expect(barbarian.slots.every((count) => count === 0)).toBe(true);
-    const wizard = playLimits(sheetOf('elf-wizard'), srd);
+    const wizard = playLimits(sheetOf('elf-wizard'), srd, null);
     expect(wizard.slots[0]).toBe(2);
     // Magic Initiate: Find Familiar once per Long Rest without a spell slot
     expect(wizard.uses).toEqual([expect.objectContaining({ key: 'arcane-recovery', max: 1 }), expect.objectContaining({ key: 'free-find-familiar', max: 1, recharge: 'long' })]);
-    const fighter = playLimits(sheetOf('human-fighter'), srd);
+    const fighter = playLimits(sheetOf('human-fighter'), srd, null);
     expect(fighter.uses.map((use) => use.key)).toEqual(['second-wind']);
   });
 

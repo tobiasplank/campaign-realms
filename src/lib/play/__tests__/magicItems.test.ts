@@ -102,7 +102,7 @@ describe('spells and charges of magic items', () => {
   const sheet = deriveCharacterSheet(fighter, srd, { carried: carrying('wand-of-fireballs', 'staff-of-healing') });
   const equipped = { mainHand: { ref: wand }, offHand: { ref: item('staff-of-healing') } };
   const grants = itemSpellGrants(sheet.carried ?? [], equipped, srd);
-  const limits = playLimits(sheet, srd);
+  const limits = playLimits(sheet, srd, null);
 
   it('casts Fireball from the wand at level 3 to 5 for 1 to 3 charges', () => {
     const fireball = spellbookEntries(sheet, srd, grants).find((entry) => entry.ref === srdRef('spell', 'fireball'))!;

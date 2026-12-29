@@ -21,7 +21,7 @@ import type { CharacterStanding } from '../../src/lib/campaign/advancements';
 import { applyInventoryChanges, type Holdings } from '../../src/lib/campaign/inventory';
 import { loadCharacterSheets, type SheetGap } from '../../src/lib/encounters/initiative';
 import { campaignPlaySheet, defaultConditionOf, type CarriedSource } from '../../src/lib/items/carried';
-import type { CharacterPlayState } from '../../src/lib/play/state';
+import { openedPlayState, playLimits, type CharacterPlayState } from '../../src/lib/play/state';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../../src/lib/rules/srd521/parse';
 import type { RulesContent } from '../../src/lib/rules/srd521/content';
 import type { CharacterSheet } from '../../src/lib/rules/srd521/types';
@@ -43,7 +43,10 @@ export interface LoadedCharacter {
   story: CharacterStorySection | null;
   /** The player keeps the story (with its details) from the DM roles, or has none */
   storyHidden: boolean;
+  /** Fitted to the sheet, whatever maximum its damage was counted on */
   play: CharacterPlayState | null;
+  /** Revision of the stored sheet (`playLimits`) */
+  sheetRevision: number;
   /** Key of the play state, to send play requests to the owner; null when it isn't shared */
   playKey: { key: Uint8Array; keyVersion: number } | null;
   sheet: CharacterSheet;
@@ -101,6 +104,9 @@ async function campaignParts(campaign: NonNullable<LoadedCharacter['campaign']>,
   };
 }
 
+/** The play state as it counts on this sheet */
+const fitted = (play: CharacterPlayState | null, sheet: CharacterSheet, content: RulesContent, revision: number) => play && openedPlayState(play, playLimits(sheet, content, revision));
+
 const labelsFor = async (lang: Locale, content: RulesContent, section: CharacterSheetSection) => createRulesLabels(await loadTranslations(lang), lang, content, section.references);
 
 export async function loadOwnCharacter(session: Session, record: CharacterRecord, lang: Locale): Promise<LoadedCharacter> {
@@ -126,7 +132,7 @@ export async function loadOwnCharacter(session: Session, record: CharacterRecord
     section: sheet.value,
     story: story.ok ? story.value : null,
     storyHidden: false,
-    play,
+    sheetRevision: sheet.handle.revision,
     playKey: state.ok ? { key: state.handle.key, keyVersion: state.handle.keyVersion } : null,
   };
   if (campaign) {
@@ -135,12 +141,14 @@ export async function loadOwnCharacter(session: Session, record: CharacterRecord
     const approval = lists
       ? (await approvalState({ characterId: record.id, campaignId: campaign.open.summary.id, ruleset: record.ruleset, ownerId: identity.userId, approvals: lists.ownApprovals[record.id] ?? [] }, sheet.plaintext)).kind
       : null;
-    return { ...base, ...parts, approval, labels: await labelsFor(lang, parts.content, sheet.value) };
+    return { ...base, ...parts, play: fitted(play, parts.sheet, parts.content, base.sheetRevision), approval, labels: await labelsFor(lang, parts.content, sheet.value) };
   }
   const content = await srdContent();
+  const derived = campaignPlaySheet(sheet.value.build, content, { play: play ?? undefined });
   return {
     ...base,
-    sheet: campaignPlaySheet(sheet.value.build, content, { play: play ?? undefined }),
+    sheet: derived,
+    play: fitted(play, derived, content, base.sheetRevision),
     content,
     labels: await labelsFor(lang, content, sheet.value),
     ledger: null,
@@ -178,7 +186,8 @@ export async function loadSharedCharacter(open: OpenCampaign, id: string, lang: 
     section: sheet.value,
     story: story.ok ? story.value : null,
     storyHidden: !story.ok && story.reason !== 'damaged',
-    play: state.ok ? state.value : null,
+    play: fitted(state.ok ? state.value : null, parts.sheet, parts.content, sheet.handle.revision),
+    sheetRevision: sheet.handle.revision,
     playKey: state.ok ? { key: state.handle.key, keyVersion: state.handle.keyVersion } : null,
     ...parts,
     approval: (await approvalState(approvalTarget(record), sheet.plaintext)).kind,
@@ -196,6 +205,7 @@ export const viewOf = (character: LoadedCharacter): SheetView => ({
   content: character.content,
   labels: character.labels,
   play: character.play,
+  sheetRevision: character.sheetRevision,
   holdings: character.holdings,
   standing: character.standing,
   approval: character.approval,

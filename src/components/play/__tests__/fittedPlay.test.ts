@@ -32,7 +32,9 @@ interface Device {
   page: ReturnType<typeof fakeDocument>;
   asleep: boolean;
   play: PlayStateStore;
-  shown: PlayLimits;
+  shown: ReturnType<typeof useFittedPlay>;
+  /** The next save arrives, its answer does not */
+  deaf: boolean;
 }
 let devices: Device[] = [];
 const conflict = vi.fn();
@@ -40,7 +42,7 @@ const conflict = vi.fn();
 const load = () => ({ value: parsePlayState(structuredClone(stored.value))!, revision: stored.revision });
 const open = (index: number, limits: PlayLimits) => {
   react.pages[index].reset();
-  devices[index] = { limits, opened: load(), page: fakeDocument(), asleep: false } as Device;
+  devices[index] = { limits, opened: load(), page: fakeDocument(), asleep: false, deaf: false } as Device;
   draw(index);
 };
 const draw = (index: number) => {
@@ -58,6 +60,7 @@ const draw = (index: number) => {
       store: async (value: CharacterPlayState, handle: SectionHandle) => {
         if (handle.revision !== stored.revision) throw new CharacterApiError(409, 'changed');
         stored = { value: JSON.parse(JSON.stringify(value)), revision: handle.revision + 1 };
+        if (device.deaf) throw new Error('no answer');
         return { ...handle, revision: stored.revision };
       },
       rebase: async (local) => {
@@ -74,7 +77,7 @@ const wait = async (ms: number) => {
     devices.forEach((device, index) => device.asleep || draw(index));
   }
 };
-const reads = (index: number) => [currentHp(devices[index].play.state, devices[index].shown), devices[index].shown.maxHp];
+const reads = (index: number) => [currentHp(devices[index].shown.state, devices[index].shown.limits), devices[index].shown.limits.maxHp];
 const takesSheet = (index: number, limits = after) => {
   devices[index].limits = limits;
   draw(index);
@@ -123,6 +126,8 @@ describe('a DM role lowers the maximum while the sheet is open on two devices', 
     await wait(10_000);
     expect(reads(PHONE)).toEqual([4, 8]);
     expect(load().value).toMatchObject({ damage: 4, trackers: { maxHp: 8, sheet: 6 } });
+    // Only the first device had anything to store
+    expect(stored.revision).toBe(4);
     open(PC, after);
     await wait(3000);
     expect(reads(PC)).toEqual([4, 8]);
@@ -147,7 +152,7 @@ describe('a DM role lowers the maximum while the sheet is open on two devices', 
   ] as const)('counts what was %s on the phone before it heard of the change', async (_name, change, hp) => {
     for (const sheetFirst of [false, true]) {
       start();
-      devices[PHONE].play.update((now) => change(now, devices[PHONE].shown));
+      devices[PHONE].play.update((now) => change(now, devices[PHONE].shown.limits));
       takesSheet(PC);
       await wait(3000);
       devices[PHONE].asleep = false;
@@ -167,6 +172,58 @@ describe('a DM role lowers the maximum while the sheet is open on two devices', 
     expect(reads(PC)).toEqual([4, 8]);
     await wait(3000);
     expect(load().value).toMatchObject({ damage: 4, trackers: { maxHp: 8, sheet: 6 } });
+  });
+
+  it('stores nothing for a new sheet that changes no limit', async () => {
+    start({ ...emptyPlayState(), damage: 15, trackers: { maxHp: 19, sheet: 5 } });
+    takesSheet(PC, sheet(6, 19));
+    await wait(5000);
+    expect(stored.revision).toBe(3);
+    takesSheet(PC, sheet(7, 8));
+    await wait(3000);
+    expect(reads(PC)).toEqual([4, 8]);
+    expect(load().value).toMatchObject({ damage: 4, trackers: { maxHp: 8, sheet: 7 } });
+  });
+
+  it('takes what the other device stored when only its own fitting got no answer', async () => {
+    // A state from before the number was kept: the phone stores it, and the answer is lost
+    start();
+    devices[PHONE].asleep = false;
+    devices[PHONE].deaf = true;
+    takesSheet(PHONE, sheet(6, 19));
+    await wait(3000);
+    expect(stored.revision).toBe(4);
+    devices[PHONE].asleep = true;
+    open(PC, sheet(6, 19));
+    takesSheet(PC, sheet(7, 8));
+    await wait(3000);
+    devices[PC].play.update((now) => heal(now, devices[PC].shown.limits, 2));
+    await wait(3000);
+    expect(stored.revision).toBe(6);
+    devices[PHONE].deaf = false;
+    wakes(PHONE);
+    takesSheet(PHONE, sheet(7, 8));
+    await wait(10_000);
+    expect(reads(PHONE)).toEqual([6, 8]);
+    expect(devices[PHONE].play).toMatchObject({ stopped: false, failed: false, settled: true });
+    expect(conflict).not.toHaveBeenCalled();
+  });
+
+  it('shows a page that stores nothing any more on its new sheet as well', async () => {
+    start({ ...emptyPlayState(), damage: 15, trackers: { maxHp: 19, sheet: 5 } });
+    devices[PHONE].asleep = false;
+    devices[PHONE].deaf = true;
+    devices[PHONE].play.update((now) => ({ ...now, deathSaves: { successes: 0, failures: 0 }, tempHp: 2, tempMax: 2 }));
+    await wait(31_000);
+    devices[PHONE].asleep = true;
+    // Two more saves of others: nobody can tell any more what became of the change
+    stored = { value: { ...load().value, tempHp: 7, tempMax: 7 }, revision: stored.revision + 2 };
+    wakes(PHONE);
+    await wait(5000);
+    expect(devices[PHONE].play.stopped).toBe(true);
+    takesSheet(PHONE);
+    await wait(1000);
+    expect(reads(PHONE)).toEqual([4, 8]);
   });
 
   it('fits nothing after an older page stored, and drops a list of former counters', async () => {
