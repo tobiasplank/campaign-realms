@@ -256,6 +256,8 @@ export const texts = {
       freeTextItemsHint: "Who may write down items that are only text, such as \"Silver key\". They have no values and no effect.",
       itemRequestsLabel: "Ask for items",
       itemRequestsHint: "Players can ask for a real item in their inventory. A Dungeon Master decides, nothing counts before that.",
+      spellsAfterRestLabel: "Change spells only after a rest",
+      spellsAfterRestHint: "On: players change their prepared spells only right after a rest. Off: they change them whenever they like. As DM you can always adjust them.",
       unitsLabel: "Units of measure",
       units: { language: "By language", metric: "Metric (m, kg, l)", imperial: "Imperial (ft., lb., gal.)" },
       unitsHint: "How sheets and cards in this campaign show distances, weights and liquids. \"By language\" shows metric units in German and imperial units in English. Rules texts keep their own units.",

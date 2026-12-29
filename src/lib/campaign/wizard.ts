@@ -64,6 +64,7 @@ export interface CampaignPayload {
   character_rules: CampaignCharacterRules;
   /** Unit system of the campaign's displays; 'language' stores none */
   units: UnitChoice;
+  spells_after_rest: boolean;
   /** Reaction time and fight history of the encounters module */
   encounters: EncounterOptions;
   /** Who writes party entries of the journal module */

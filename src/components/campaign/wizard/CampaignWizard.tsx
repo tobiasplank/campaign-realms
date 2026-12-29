@@ -54,6 +54,7 @@ function toInitialData(lang: string, initial?: Partial<Data>): Data {
     logRetention: initial?.logRetention ?? { ...DEFAULT_LOG_RETENTION },
     rules: initial?.rules ?? { ...DEFAULT_CHARACTER_RULES, abilityMethods: [...DEFAULT_CHARACTER_RULES.abilityMethods] },
     units: initial?.units ?? 'language',
+    spellsAfterRest: initial?.spellsAfterRest ?? false,
     encounters: initial?.encounters ?? { ...DEFAULT_ENCOUNTER_OPTIONS },
     journal: initial?.journal ?? { authors: DEFAULT_JOURNAL_AUTHOR_MODE },
   };
@@ -84,6 +85,7 @@ function readDraft(key: string | undefined, defaults: Data): Data | null {
       logRetention: parseMessageRetention(draft.logRetention) ?? defaults.logRetention,
       rules: parseCharacterRulesInput(draft.rules) ?? defaults.rules,
       units: parseUnitChoice(draft.units) ?? defaults.units,
+      spellsAfterRest: typeof draft.spellsAfterRest === 'boolean' ? draft.spellsAfterRest : defaults.spellsAfterRest,
       encounters: parseEncounterOptionsInput(draft.encounters) ?? defaults.encounters,
       journal: parseJournalSettingsInput(draft.journal) ?? defaults.journal,
     };
@@ -292,6 +294,7 @@ export default function CampaignWizard({
         log_retention: data.logRetention,
         character_rules: data.rules,
         units: data.units,
+        spells_after_rest: data.spellsAfterRest,
         encounters: data.encounters,
         journal: data.journal,
       },

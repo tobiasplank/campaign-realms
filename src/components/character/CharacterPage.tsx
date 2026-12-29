@@ -85,7 +85,7 @@ interface CharacterPageProps {
   sources: ContentSource[];
   record: CharacterRecord;
   /** The character's campaign, when it plays in one, with how it advances characters */
-  campaign: ({ id: string; publicId: string; title: string; rules: CampaignCharacterRules; ownerIsDm?: boolean; modules: CampaignModules } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
+  campaign: ({ id: string; publicId: string; title: string; rules: CampaignCharacterRules; ownerIsDm?: boolean; spellsAfterRest?: boolean; modules: CampaignModules } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
   approvals: ApprovalRecord[];
 }
 
@@ -486,6 +486,7 @@ function View({
               userId={identity.userId}
               companionEdit={companionEdit}
               spellbookEdit={spellbookEdit}
+              spellsAfterRest={campaign?.spellsAfterRest}
               inventory={inventory}
               portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />}
               head={head}

@@ -25,6 +25,8 @@ export interface CampaignWizardFormData {
   rules: CampaignCharacterRules;
   /** Unit system of the campaign's displays (module_settings.units) */
   units: UnitChoice;
+  /** Players change prepared spells only after a rest (module_settings.spellChanges) */
+  spellsAfterRest: boolean;
   /** Reaction time and fight history of the encounters module (module_settings.encounters, P8.3) */
   encounters: EncounterOptions;
   /** Who writes party entries of the journal module (module_settings.journal) */

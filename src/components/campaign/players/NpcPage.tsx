@@ -60,6 +60,8 @@ export interface NpcPageProps {
   campaignPublicId: string;
   npcPublicId: string;
   isDm: boolean;
+  /** The campaign lets the member who plays the NPC change prepared spells only after a rest */
+  spellsAfterRest: boolean;
   sources: ContentSource[];
 }
 
@@ -234,6 +236,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
               campaignPublicId={props.campaignPublicId}
               identity={identity}
               isDm={isDm}
+            spellsAfterRest={props.spellsAfterRest}
               dictionary={dictionary}
               lang={lang}
               onChanged={reload}
@@ -362,6 +365,7 @@ function NpcSheetTab({
   campaignPublicId,
   identity,
   isDm,
+  spellsAfterRest,
   dictionary,
   lang,
   onChanged,
@@ -371,6 +375,7 @@ function NpcSheetTab({
   campaignPublicId: string;
   identity: Identity;
   isDm: boolean;
+  spellsAfterRest: boolean;
   dictionary: TranslationDictionary;
   lang: Locale;
   onChanged: () => void;
@@ -461,7 +466,7 @@ function NpcSheetTab({
       )}
       {combat === 'build' && loaded.sheet && sheet && (
         <PlaySession lang={lang} keyVersion={record.keyVersion} writable store={store} userId={identity.userId} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
-          {(session) => <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} inventory={inventory} />}
+          {(session) => <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} spellsAfterRest={spellsAfterRest} inventory={inventory} />}
         </PlaySession>
       )}
     </div>

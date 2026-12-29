@@ -26,6 +26,7 @@ import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { wornFromState } from '../../lib/play/equipment';
 import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
+import { scrollBehavior } from '../../lib/ui/motion';
 import RestQuestion from './RestQuestion';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
@@ -48,6 +49,9 @@ import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
 import type { RollAsk } from '../../lib/play/requests';
 
 // Loaded when they are shown (fix plan S8)
+/** Brings the open choices after a rest into view; opening them again would count their changes from the start */
+const showRestChoices = () => document.getElementById('rest-choices-heading')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+
 const RestChoicesPanel = later(() => import('./RestChoicesPanel'), { spinner: true });
 const EncounterLink = later(() => import('../encounters/EncounterLink'));
 const RollAskDialog = later(() => import('./RollAskDialog'));
@@ -292,6 +296,7 @@ export function PlayableSheet({
   userId,
   companionEdit,
   spellbookEdit,
+  spellsAfterRest = false,
   inventory,
   portrait,
   companionAction,
@@ -319,6 +324,8 @@ export function PlayableSheet({
   portrait?: ReactNode;
   companionEdit?: CompanionEdit;
   spellbookEdit?: SpellbookEdit;
+  /** The campaign lets this reader change prepared spells only after a rest (src/lib/campaign/spellRule.ts); never set for DM roles */
+  spellsAfterRest?: boolean;
   inventory: InventoryLedgerView | null;
   session: PlaySessionValue;
   opened: PlayOpened;
@@ -345,6 +352,8 @@ export function PlayableSheet({
     setRestCount((count) => count + 1);
   };
   const build = opened.sheet?.build ?? null;
+  // With the campaign's rule the spellbook changes nothing itself: until the question after a rest is answered it leads there
+  const restOnly = !spellsAfterRest ? null : { open: restAsk ? () => openRest(restAsk) : restOpen ? showRestChoices : null };
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
@@ -439,6 +448,7 @@ export function PlayableSheet({
         companions={opened.sheet?.companions ?? []}
         companionEdit={companionEdit}
         spellbookEdit={spellbookEdit}
+        restOnly={restOnly}
         inventory={inventory}
         portrait={portrait}
         companionAction={companionAction}

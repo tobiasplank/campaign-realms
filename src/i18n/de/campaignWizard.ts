@@ -258,6 +258,8 @@ export const texts: typeof english = {
       freeTextItemsHint: "Wer Gegenstände aufschreiben darf, die nur aus Text bestehen, etwa „Silberner Schlüssel“. Sie haben keine Werte und keine Wirkung.",
       itemRequestsLabel: "Um Gegenstände bitten",
       itemRequestsHint: "Spieler können im Inventar um einen echten Gegenstand bitten. Ein DM entscheidet, vorher zählt nichts.",
+      spellsAfterRestLabel: "Zauber nur nach einer Rast ändern",
+      spellsAfterRestHint: "An: Spieler ändern ihre vorbereiteten Zauber nur direkt nach einer Rast. Aus: Sie ändern sie, wann sie möchten. Als DM kannst du sie immer anpassen.",
       unitsLabel: "Maßeinheiten",
       units: { language: "Nach Sprache", metric: "Metrisch (m, kg, l)", imperial: "Imperial (Fuß, Pfd., Gallonen)" },
       unitsHint: "Wie Bögen und Karten in dieser Kampagne Entfernungen, Gewichte und Flüssigkeiten zeigen. „Nach Sprache“ zeigt auf Deutsch metrische und auf Englisch imperiale Einheiten. Regeltexte behalten ihre eigenen Einheiten.",

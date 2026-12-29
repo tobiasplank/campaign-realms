@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "minor", "character-sheet": "minor", "players": "patch" },
+  "summary": "Let a campaign allow players to change prepared spells only after a rest"
+}

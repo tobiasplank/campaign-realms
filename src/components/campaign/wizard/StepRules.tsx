@@ -113,6 +113,7 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
       </div>
 
       <Toggle checked={rules.itemRequests} onChange={(itemRequests) => set({ itemRequests })} label={r.itemRequestsLabel} description={r.itemRequestsHint} />
+      <Toggle checked={data.spellsAfterRest} onChange={(spellsAfterRest) => update({ spellsAfterRest })} label={r.spellsAfterRestLabel} description={r.spellsAfterRestHint} />
 
       <div className="space-y-2.5">
         <p className="text-sm font-medium text-fg">{r.unitsLabel}</p>

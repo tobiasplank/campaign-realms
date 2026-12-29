@@ -1,6 +1,7 @@
 /** English texts of the choices after a rest (the typed source, see ../en.ts). */
 export const texts = {
   restChoices: {
+    onlyAfterRest: { locked: "In this campaign you change prepared spells only after a rest. Your DM can adjust them at any time.", open: "You have just rested and can change your prepared spells.", learned: "In your spellbook, but not prepared now: they can't be cast, except as rituals." },
     title: "Choices after the long rest",
     text: "The rules let you change these choices whenever you finish a long rest. They apply at the table at once and need no approval.",
     titleShort: "Choices after the short rest",
