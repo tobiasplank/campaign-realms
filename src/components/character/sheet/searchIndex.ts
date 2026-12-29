@@ -3,7 +3,7 @@
  * action, spell, item, feature and story field, with its name in every
  * language of the app (content names from LocalizedText, vocabulary from the
  * dictionaries). Modules carry their headings and the extra words from
- * `characters.search.aliases`. The ids are shared with the tab components
+ * `sheetSearch.aliases`. The ids are shared with the tab components
  * (`searchId` in searchContext.ts), which hide entries without a hit.
  */
 import { hasSpells, sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
@@ -11,6 +11,7 @@ import { OTHER_SENSES } from '../../../lib/rules/srd521/grantEffects';
 import type { Locale } from '../../../i18n';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/sheetSearch';
 import '../../../i18n/parts/vocabulary';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { ABILITIES, SKILLS } from '../../../lib/srd/schema';
@@ -88,7 +89,7 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
     return out;
   };
   const module = (id: ModuleId, tab: string, headings: (entry: LocaleLabels) => string[]) =>
-    modules.push({ id, tab, terms: terms((entry) => [...headings(entry), entry.dictionary.characters.search.aliases[id]]) });
+    modules.push({ id, tab, terms: terms((entry) => [...headings(entry), entry.dictionary.sheetSearch.aliases[id]]) });
   const add = (id: string, tab: string, moduleId: ModuleId, texts: (entry: LocaleLabels) => (string | null | undefined)[], free: string[] = []) =>
     entries.push({ id, tab, module: moduleId, terms: [...terms(texts), ...free.filter(Boolean).map((text) => searchTerm(text, null))] });
 
@@ -106,17 +107,17 @@ export function buildSheetIndex({ sheet, content, build, story, notes, playNotes
       labels.ability(ability),
       labels.abilityShort(ability),
       formatMessage(dictionary.characters.play.checkLabel, { ability: labels.ability(ability) }),
-      ...aliasList(dictionary.characters.search.abilityAliases[ability]),
+      ...aliasList(dictionary.sheetSearch.abilityAliases[ability]),
     ]);
     add(searchId.save(ability), 'abilities', 'saves', ({ labels, dictionary }) => [
       labels.ability(ability),
       labels.abilityShort(ability),
       formatMessage(dictionary.characters.play.saveLabel, { ability: labels.ability(ability) }),
-      ...aliasList(dictionary.characters.search.abilityAliases[ability]),
+      ...aliasList(dictionary.sheetSearch.abilityAliases[ability]),
     ]);
   }
   for (const skill of SKILLS) {
-    add(searchId.skill(skill), 'abilities', 'skills', ({ labels, dictionary }) => [labels.skill(skill), ...aliasList(dictionary.characters.search.skillAliases[skill])]);
+    add(searchId.skill(skill), 'abilities', 'skills', ({ labels, dictionary }) => [labels.skill(skill), ...aliasList(dictionary.sheetSearch.skillAliases[skill])]);
   }
   add(searchId.sense('perception'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passivePerception]);
   add(searchId.sense('insight'), 'abilities', 'senses', ({ dictionary }) => [dictionary.characters.sheet.passiveInsight]);

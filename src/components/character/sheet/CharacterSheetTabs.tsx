@@ -25,6 +25,7 @@ import '../../../styles/sheet-phone.css';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
 import { useAllTranslations } from '../../../i18n/useAllTranslations';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/sheetSearch';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
@@ -121,7 +122,7 @@ const watchTouch = (changed: () => void) => {
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, inventory = null, portrait, hiddenTabs, companionAction } = props;
   const t = dictionary.characters.sheet;
-  const s = dictionary.characters.search;
+  const s = dictionary.sheetSearch;
   const touch = useSyncExternalStore(watchTouch, () => window.matchMedia(TOUCH).matches, () => false);
   // Spells of the character that summon a creature (only playable characters summon)
   const playable = play !== undefined;

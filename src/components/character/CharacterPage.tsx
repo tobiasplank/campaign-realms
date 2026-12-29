@@ -17,6 +17,8 @@ import { RepairLinkContext } from './useRepairOffers';
 import { useInventoryLedger } from './useInventoryLedger';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import { CharacterHeader, OwnerActions } from './CharacterHeader';
+import LevelUpNotice from './levelUp/LevelUpNotice';
+import { LEVEL_UP_EVENT } from '../../lib/characters/levelUpMoment';
 import CoreStats from './sheet/CoreStats';
 import PortraitImage from './PortraitImage';
 import RekeyNotice from './RekeyNotice';
@@ -401,6 +403,7 @@ function View({
             dictionary={dictionary}
             complete={record.status === 'complete'}
             levelUpHref={canLevelUp ? characterLevelUpPath(record.publicId) : null}
+            onLevelUp={() => window.dispatchEvent(new Event(LEVEL_UP_EVENT))}
             editHref={characterEditPath(record.publicId)}
             checkpointsHref={characterCheckpointsPath(record.publicId)}
             onDuplicate={() => void duplicate()}
@@ -433,6 +436,19 @@ function View({
     const notices = (
       <>
 
+      {canLevelUp && build && (
+        <LevelUpNotice
+          characterId={record.id}
+          name={name}
+          build={build}
+          level={advancementRules.advancement === 'free' ? build.level + 1 : earned}
+          earned={advancementRules.advancement === 'free' ? null : advancementRules.advancement === 'xp' ? 'xp' : 'granted'}
+          href={characterLevelUpPath(record.publicId)}
+          content={content}
+          labels={labels}
+          lang={lang}
+        />
+      )}
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {opened.damaged && !liveRecord.handoverFrom && <Alert tone="danger">{t.card.damaged}</Alert>}
       {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}

@@ -76,6 +76,7 @@ export function OwnerActions({
   editHref,
   checkpointsHref,
   levelUpHref,
+  onLevelUp,
   onDuplicate,
   onDelete,
   busy = null,
@@ -88,6 +89,8 @@ export function OwnerActions({
   checkpointsHref?: string;
   /** A level up is available */
   levelUpHref?: string | null;
+  /** Celebrates the level before the wizard; a click for a new tab goes straight there */
+  onLevelUp?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => Promise<void> | void;
   busy?: 'duplicate' | 'delete' | null;
@@ -114,7 +117,15 @@ export function OwnerActions({
   return (
     <>
       {levelUpHref && (
-        <a className="realm-btn realm-btn--primary realm-btn--sm col-span-2 justify-center" href={levelUpHref}>
+        <a
+          className="realm-btn realm-btn--primary realm-btn--sm col-span-2 justify-center"
+          href={levelUpHref}
+          onClick={(event) => {
+            if (!onLevelUp || event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            onLevelUp();
+          }}
+        >
           <Icon name="level-up" />
           {t.levelUp}
         </a>

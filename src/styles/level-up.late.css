@@ -1,0 +1,184 @@
+/*
+ * The celebration of a new level (LevelUpMoment.tsx): `later` loads this by
+ * address with the dialog (src/lib/ui/lateStyles.ts), so pages start without
+ * it. The dialog fills the window; rays and sparks play behind its panel.
+ */
+.realm-level-up {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 1.5rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--realm-text-primary);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.realm-level-up[open] {
+  display: grid;
+}
+
+.realm-level-up::backdrop {
+  background-color: var(--realm-overlay-backdrop);
+  backdrop-filter: blur(6px);
+}
+
+/* What plays behind the panel; it never takes a click */
+.realm-level-up__show {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.realm-level-up__rays {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(150vmax, 60rem);
+  aspect-ratio: 1;
+  margin: calc(max(150vmax, 60rem) / -2) 0 0 calc(max(150vmax, 60rem) / -2);
+  background: repeating-conic-gradient(color-mix(in srgb, var(--realm-gold-light) 34%, transparent) 0 5deg, transparent 5deg 15deg);
+  mask: radial-gradient(circle, #000 8%, transparent 52%);
+  animation:
+    realm-level-up-rise 1.2s ease-out both,
+    realm-level-up-turn 90s linear infinite;
+}
+
+.realm-level-up__spark {
+  position: absolute;
+  width: var(--spark-size);
+  height: var(--spark-size);
+  border-radius: 50%;
+  background: var(--realm-gold-light);
+  box-shadow: 0 0 8px 2px color-mix(in srgb, var(--realm-gold-light) 70%, transparent);
+  animation: realm-level-up-spark 6s linear var(--spark-start) infinite;
+}
+
+.realm-level-up__panel {
+  position: relative;
+  width: min(100%, 30rem);
+  margin: auto;
+  padding: var(--realm-frame-inset, 0px);
+  background-color: var(--realm-bg-card);
+  animation: realm-level-up-panel 0.5s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+}
+
+.realm-level-up__art {
+  display: block;
+  overflow: hidden;
+  border-radius: 0.6rem 0.6rem 0 0;
+  mask: linear-gradient(#000 70%, transparent);
+}
+
+.realm-level-up__art img {
+  display: block;
+  width: 100%;
+  height: clamp(9rem, 28dvh, 14rem);
+  object-fit: cover;
+  object-position: 50% 40%;
+  transform: scale(1.12);
+}
+
+.realm-level-up__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 1.25rem 1rem;
+  text-align: center;
+}
+
+.realm-level-up__ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  margin-top: -3.2rem;
+  border: 3px solid var(--realm-text-gold);
+  border-radius: 50%;
+  background: var(--realm-bg-card);
+  box-shadow:
+    0 0 0 5px var(--realm-bg-card),
+    0 0 32px 4px color-mix(in srgb, var(--realm-text-gold) 55%, transparent);
+  animation: realm-level-up-stamp 0.6s ease-out 0.35s both;
+}
+
+/* `centerInk` moves the figures into the exact middle */
+.realm-level-up__ring span {
+  font-family: var(--realm-font-heading);
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--realm-text-gold);
+}
+
+.realm-level-up__title {
+  font-family: var(--realm-font-heading);
+  font-size: clamp(1.7rem, 7vw, 2.1rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--realm-text-heading);
+  overflow-wrap: anywhere;
+}
+
+.realm-level-up__news {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--realm-border-subtle);
+  border-radius: 0.6rem;
+  background: var(--realm-bg-sunken);
+  font-size: var(--text-sm);
+  color: var(--realm-text-secondary);
+  text-align: start;
+}
+
+.realm-level-up__news svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.realm-level-up__go {
+  justify-content: center;
+  width: 100%;
+  min-height: 3.75rem;
+  font-size: 1.25rem;
+}
+
+@keyframes realm-level-up-rise {
+  from { opacity: 0; scale: 0.4; }
+}
+
+@keyframes realm-level-up-turn {
+  to { rotate: 1turn; }
+}
+
+@keyframes realm-level-up-spark {
+  0% { opacity: 0; translate: 0 1.5rem; }
+  30% { opacity: 0.9; }
+  100% { opacity: 0; translate: 0 -5rem; }
+}
+
+@keyframes realm-level-up-panel {
+  from { opacity: 0; transform: translateY(1.5rem) scale(0.92); }
+}
+
+@keyframes realm-level-up-stamp {
+  from { opacity: 0; transform: scale(2.2); }
+  60% { opacity: 1; transform: scale(0.94); }
+}
+
+/* Reduced motion: the painting and the ring say it alone */
+:root[data-reduced-motion="true"] .realm-level-up__show {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .realm-level-up__show {
+    display: none;
+  }
+}
