@@ -36,13 +36,14 @@ import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/key
 import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { loadCampaignLibrary, type CampaignLibrary } from '../../../lib/campaignContent/library';
 import { blankCreature, creatureFromMonster, creatureToMonster, syncCreature, type CreatureForm } from '../../../lib/campaignContent/drafts';
-import { srdKey, type SrdIndexEntry } from '../../../lib/campaignContent/resolve';
-import { loadMonsterIndex, loadStatBlock, type MonsterIndexEntry } from '../../../lib/companions/creatures';
+import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
+import { loadMonsterIndex } from '../../../lib/companions/creatures';
 import type { SectionHandle } from '../../../lib/characters/client';
 import { localize, type LocalizedText } from '../../../lib/srd/content';
 import type { SrdName } from '../../../lib/srd/load';
-import { validateContentData, type CommonerGmData, type MonsterData } from '../../../lib/srd/schema';
+import type { MonsterData } from '../../../lib/srd/schema';
 import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcStatBlock } from '../../../lib/npcs/client';
+import { campaignCandidates, srdCandidates, type Candidate } from '../../../lib/npcs/statBlockSources';
 import { npcStatBlockSheet, parseNpcStatBlockSheet, type NpcStatBlockSheet, type StatBlockSource } from '../../../lib/npcs/statBlock';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 
@@ -55,17 +56,6 @@ export interface NpcStatBlockEditorProps {
   /** SRD items of the gear line */
   srd: SrdIndexEntry[];
   srdLanguages: SrdName[];
-}
-
-/** A stat block the search offers */
-interface Candidate {
-  key: string;
-  source: Exclude<StatBlockSource, 'new'>;
-  label: string;
-  /** Every name the search matches */
-  names: string[];
-  challengeRating: number | null;
-  load: () => Promise<{ name: LocalizedText; data: MonsterData } | null>;
 }
 
 interface Loaded {
@@ -95,8 +85,6 @@ interface Draft {
 const RESULT_LIMIT = 30;
 const SOURCE_ORDER: Record<Candidate['source'], number> = { npc: 0, creature: 1, commoner: 2, srd: 3 };
 
-const validMonster = (data: unknown): data is MonsterData => validateContentData('monster', data, []).length === 0;
-
 function NpcStatBlockEditor(props: NpcStatBlockEditorProps) {
   const dictionary = getTranslations(props.lang);
   return (
@@ -104,80 +92,6 @@ function NpcStatBlockEditor(props: NpcStatBlockEditorProps) {
       {(identity) => <Loader {...props} identity={identity} dictionary={dictionary} />}
     </IdentityGate>
   );
-}
-
-/** Stat blocks of the campaign: own creatures, commoner stat blocks and other NPCs */
-async function campaignCandidates(record: NpcRecord, list: NpcListResponse, library: CampaignLibrary, keys: CampaignKeys, identity: Identity, lang: string): Promise<Candidate[]> {
-  const candidates: Candidate[] = [];
-  const byId = new Map(library.entries.map((entry) => [entry.id, entry]));
-  for (const entry of library.entries) {
-    if (entry.kind === 'creature' && validMonster(entry.payload.data)) {
-      const data = entry.payload.data;
-      candidates.push({
-        key: `creature:${entry.id}`,
-        source: 'creature',
-        label: localize(entry.payload.name, lang),
-        names: Object.values(entry.payload.name),
-        challengeRating: data.challengeRating,
-        load: async () => ({ name: entry.payload.name, data }),
-      });
-    }
-    if (entry.kind === 'commoner' && entry.payload.data.part === 'gm') {
-      const data = entry.payload.data as unknown as CommonerGmData;
-      const statBlock = data.statBlock;
-      if (!statBlock || !validMonster(statBlock)) continue;
-      const name = byId.get(data.profile)?.payload.name ?? entry.payload.name;
-      candidates.push({
-        key: `commoner:${entry.id}`,
-        source: 'commoner',
-        label: localize(name, lang),
-        names: Object.values(name),
-        challengeRating: statBlock.challengeRating,
-        load: async () => ({ name, data: statBlock }),
-      });
-    }
-  }
-  const others = list.records.filter((other) => other.id !== record.id && other.settings.combat === 'statblock' && other.sections.sheet);
-  const opened = await Promise.all(
-    others.map(async (other) => {
-      const [card, sheet] = await Promise.all([
-        openNpcSection(other, 'card', list, keys, identity).catch(() => null),
-        openNpcSectionWith(other, 'sheet', parseNpcStatBlockSheet, list, keys, identity).catch(() => null),
-      ]);
-      return sheet?.ok ? { id: other.id, npc: card?.ok ? card.value.name : '', sheet: sheet.value } : null;
-    }),
-  );
-  for (const entry of opened) {
-    if (!entry) continue;
-    const { sheet } = entry;
-    const blockName = localize(sheet.name, lang);
-    candidates.push({
-      key: `npc:${entry.id}`,
-      source: 'npc',
-      label: entry.npc ? `${entry.npc} (${blockName})` : blockName,
-      names: [entry.npc, ...Object.values(sheet.name)].filter(Boolean),
-      challengeRating: sheet.statBlock.challengeRating,
-      load: async () => ({ name: sheet.name, data: sheet.statBlock }),
-    });
-  }
-  return candidates;
-}
-
-function srdCandidates(index: MonsterIndexEntry[], library: CampaignLibrary, lang: string): Candidate[] {
-  const excluded = new Set(library.ruleset.manifest.excluded);
-  return index
-    .filter((entry) => !excluded.has(srdKey('monster', entry.slug)))
-    .map((entry) => ({
-      key: `srd:${entry.slug}`,
-      source: 'srd' as const,
-      label: localize(entry.name, lang),
-      names: Object.values(entry.name),
-      challengeRating: entry.challengeRating,
-      load: async () => {
-        const block = await loadStatBlock(entry.slug);
-        return block ? { name: block.name, data: block.data } : null;
-      },
-    }));
 }
 
 function Loader(props: NpcStatBlockEditorProps & { identity: Identity; dictionary: TranslationDictionary }) {

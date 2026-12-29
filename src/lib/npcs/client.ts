@@ -177,6 +177,11 @@ export const npcCard = (name: string, role: string, portrait: CharacterCardSecti
   level: 1,
 });
 
+/** The empty row of a new NPC, a draft until `completeNpc` */
+export const createNpcRow = (campaignId: string) => request(base(campaignId), { method: 'POST', body: '{}' }, createdWire);
+
+export const completeNpc = (campaignId: string, npcId: string) => post(campaignId, npcId, { action: 'status', status: 'complete' });
+
 /**
  * A DM role creates an NPC: the row, then card and story sealed with new
  * section keys for the DM key; revealed NPCs also get the card grant of the
@@ -190,11 +195,11 @@ export async function createNpc(
   story: CharacterStorySection,
   revealed: boolean,
 ): Promise<{ id: string; publicId: string }> {
-  const created = await request(base(campaignId), { method: 'POST', body: '{}' }, createdWire);
+  const created = await createNpcRow(campaignId);
   const cardHandle = newSectionHandle(created.keyVersion);
   await saveNpcSection(campaignId, created.id, 'card', card, cardHandle, keys, identity);
   await saveNpcSection(campaignId, created.id, 'story', story, newSectionHandle(created.keyVersion), keys, identity);
-  await post(campaignId, created.id, { action: 'status', status: 'complete' });
+  await completeNpc(campaignId, created.id);
   if (revealed) await revealWithKey(campaignId, created.id, created.keyVersion, cardHandle.key, keys);
   return { id: created.id, publicId: created.publicId };
 }
