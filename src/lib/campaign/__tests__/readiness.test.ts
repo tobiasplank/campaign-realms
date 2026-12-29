@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { characterIssues, isOnline, ONLINE_WINDOW_MS, sessionReadiness, type ReadinessRecord } from '../readiness';
+import { characterIssues, isOnline, ONLINE_WINDOW_MS, presenceOf, sessionReadiness, type ReadinessRecord } from '../readiness';
 
 const now = Date.parse('2026-12-16T20:00:00Z');
 const record = (id: string, owner: string, extra: Partial<ReadinessRecord> = {}): ReadinessRecord => ({
@@ -29,6 +29,20 @@ describe('isOnline', () => {
     expect(isOnline(new Date(now - ONLINE_WINDOW_MS - 1000).toISOString(), now)).toBe(false);
     expect(isOnline(undefined, now)).toBe(false);
     expect(isOnline('not a date', now)).toBe(false);
+  });
+});
+
+describe('presenceOf', () => {
+  const at = (ago: number) => new Date(now - ago).toISOString();
+  it('takes the later of heartbeat and open page, for members only, and the reader as here now', () => {
+    const seen = presenceOf({
+      members: ['dm', 'dm', 'heartbeat', 'sheet', 'never'],
+      visits: [{ userId: 'dm', seenAt: at(9000) }, { userId: 'heartbeat', seenAt: at(1000) }, { userId: 'sheet', seenAt: at(8000) }, { userId: 'gone', seenAt: at(0) }],
+      pages: new Map([['heartbeat', now - 5000], ['sheet', now - 2000], ['gone', now]]),
+      reader: 'dm',
+      now,
+    });
+    expect(seen).toEqual([{ userId: 'dm', seenAt: at(0) }, { userId: 'heartbeat', seenAt: at(1000) }, { userId: 'sheet', seenAt: at(2000) }]);
   });
 });
 

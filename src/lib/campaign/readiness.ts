@@ -15,6 +15,26 @@ export type CharacterIssue = (typeof CHARACTER_ISSUES)[number];
 /** Whoever has a page of the campaign open was seen at the moment of the answer; the margin covers a stream that is just coming back */
 export const ONLINE_WINDOW_MS = 90 * 1000;
 
+interface PresenceInput {
+  members: readonly string[];
+  /** The heartbeats of campaign pages in front */
+  visits: readonly { userId: string; seenAt: string }[];
+  /** When each account had any page of the campaign open last, sheets and tabs in the background included (`lastOn`) */
+  pages: ReadonlyMap<string, number>;
+  /** Who asks is there now: their time is the clock for all others */
+  reader: string;
+  now: number;
+}
+
+/** When each member was seen last, as the server tells the DM roles */
+export function presenceOf({ members, visits, pages, reader, now }: PresenceInput): { userId: string; seenAt: string }[] {
+  const visited = new Map(visits.map((visit) => [visit.userId, Date.parse(visit.seenAt)]));
+  return [...new Set(members)].flatMap((userId) => {
+    const at = userId === reader ? now : Math.max(visited.get(userId) || 0, pages.get(userId) ?? 0);
+    return at > 0 ? [{ userId, seenAt: new Date(at).toISOString() }] : [];
+  });
+}
+
 export interface ReadinessMember {
   id: string;
   role: CampaignRole;

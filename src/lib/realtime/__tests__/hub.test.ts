@@ -128,7 +128,7 @@ describe('change signals while the connection to Realtime breaks', () => {
     expect(one.gap).toHaveBeenCalledTimes(1);
     channels[0].says('SUBSCRIBED');
     vi.advanceTimersByTime(10 * DEAF_MS);
-    expect([one.gap.mock.calls.length, two.gap.mock.calls.length, channels.length]).toEqual([2, 2, 1]);
+    expect([one.gap.mock.calls, two.gap.mock.calls, channels.length]).toEqual([[[false], [true]], [[false], [true]], 1]);
   });
 
   it('a long gap is told less and less often', () => {

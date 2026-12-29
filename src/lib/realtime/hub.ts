@@ -20,9 +20,12 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '../supabase';
 import { parseChangeSignal, type ChangeSignal } from './signal';
 
+/** Signals were lost; `over`: from now on they arrive again */
+type OnGap = (over: boolean) => void;
+
 interface Topic {
   channel: RealtimeChannel | null;
-  listeners: Map<(payload: unknown) => void, (() => void) | undefined>;
+  listeners: Map<(payload: unknown) => void, OnGap | undefined>;
   /** Realtime said that signals of the topic arrive */
   joined: boolean;
   /** Somebody listened while the topic was not heard */
@@ -64,12 +67,12 @@ function notifyAll(listeners: Iterable<(payload: unknown) => void>, payload: unk
   }
 }
 
-const tellGap = (topic: Topic) => notifyAll([...topic.listeners.values()].filter((onGap) => onGap !== undefined), undefined);
+const tellGap = (topic: Topic, over: boolean) => notifyAll([...topic.listeners.values()].map((onGap) => () => onGap?.(over)), undefined);
 
 function connect(supabase: SupabaseClient, name: string, topic: Topic): void {
   const tellSoon = (wait: number) => {
     topic.timers.deaf = setTimeout(() => {
-      tellGap(topic);
+      tellGap(topic, false);
       tellSoon(Math.min(DEAF_MAX_MS, wait * 2));
     }, wait);
   };
@@ -85,7 +88,7 @@ function connect(supabase: SupabaseClient, name: string, topic: Topic): void {
         topic.joined = true;
         for (const heard of topic.waiting) heard();
         topic.waiting.clear();
-        if (topic.missed) tellGap(topic);
+        if (topic.missed) tellGap(topic, true);
         topic.missed = false;
         return;
       }
@@ -104,7 +107,7 @@ function connect(supabase: SupabaseClient, name: string, topic: Topic): void {
 }
 
 /** Listens to the changes of a private topic; the channel closes with its last listener */
-function listenChanges(topicName: string, listener: (payload: unknown) => void, onGap?: () => void): () => void {
+function listenChanges(topicName: string, listener: (payload: unknown) => void, onGap?: OnGap): () => void {
   const supabase = serviceClient();
   if (!supabase) return () => {};
 
@@ -155,7 +158,7 @@ export async function holdTopics(topicNames: readonly string[]): Promise<() => v
  * `user:<uuid>`). `onGap`: signals were lost, everything may have changed.
  * Returns the unsubscribe function.
  */
-export function listen(topicName: string, listener: (signal: ChangeSignal) => void, onGap: () => void): () => void {
+export function listen(topicName: string, listener: (signal: ChangeSignal) => void, onGap: OnGap): () => void {
   return listenChanges(
     topicName,
     (payload) => {

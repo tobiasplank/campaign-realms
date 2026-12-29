@@ -42,7 +42,7 @@ interface Options {
   /** When the sign-in the stream was opened with runs out (`signInEnd`). The browser then connects again, and that request renews the sign-in or is refused */
   signedInUntil: number;
   kind: StreamKind;
-  /** Whoever has a stream of a campaign open is online there (`whoIsOn`) */
+  /** Whoever has a stream of a campaign open is online there (`lastOn`) */
   campaignId?: string | null;
   /** The request's signal: the stream ends with its connection */
   signal: AbortSignal;

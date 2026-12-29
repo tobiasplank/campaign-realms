@@ -27,15 +27,16 @@ const client = (name: string) => ({
 });
 vi.mock('../../supabase', () => ({ dropSessionCookies: () => undefined, createSupabaseServerClient: () => client('page'), createSupabaseServiceClient: () => client('service') }));
 const topics = new Map<string, (signal: ChangeSignal) => void>();
-const gaps = new Map<string, () => void>();
-const held = { now: 0, whileListening: 0 };
+const gaps = new Map<string, (over: boolean) => void>();
+const held = { now: 0, whileListening: 0, meanwhile: () => undefined as void };
 vi.mock('../hub', () => ({
   realtimeAvailable: () => true,
   holdTopics: async (names: string[]) => {
     held.now += names.length;
+    held.meanwhile();
     return () => void (held.now = 0);
   },
-  listen: (topic: string, listener: (signal: ChangeSignal) => void, onGap: () => void) => {
+  listen: (topic: string, listener: (signal: ChangeSignal) => void, onGap: (over: boolean) => void) => {
     held.whileListening = held.now;
     topics.set(topic, listener);
     gaps.set(topic, onGap);
@@ -43,7 +44,7 @@ vi.mock('../hub', () => ({
   },
 }));
 
-const { whoIsOn } = await import('../openStreams');
+const { closeStreamsOf, lastOn } = await import('../openStreams');
 const { GET } = await import('../../../pages/api/events');
 const { POST: signOut } = await import('../../../pages/api/auth/logout');
 
@@ -105,10 +106,10 @@ describe('the campaign stream and its reader', () => {
 
   it('hears its topics before it opens, and says when signals got lost on the way', async () => {
     const { said } = await open();
-    expect(held).toEqual({ now: 0, whileListening: 2 });
+    expect(held).toMatchObject({ now: 0, whileListening: 2 });
     // Both topics at once, told once and not by all streams in the same moment
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
-    gaps.forEach((gap) => gap());
+    gaps.forEach((gap) => gap(true));
     await vi.advanceTimersByTimeAsync(1_000);
     expect(said).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(5_000);
@@ -117,9 +118,40 @@ describe('the campaign stream and its reader', () => {
 
   it('makes its reader online in the campaign, only while it is open', async () => {
     await open();
-    expect([...whoIsOn(CAMPAIGN)]).toEqual([USER]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect([...lastOn(CAMPAIGN)]).toEqual([[USER, Date.now()]]);
+    const end = Date.now();
     close.abort();
-    expect(whoIsOn(CAMPAIGN).size).toBe(0);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect([...lastOn(CAMPAIGN)]).toEqual([[USER, end]]);
+  });
+
+  it('spreads the rounds of a long gap further, and tells its end soon', async () => {
+    const { said } = await open();
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    gaps.forEach((gap) => gap(false));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(said).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(said).toHaveLength(2);
+    gaps.forEach((gap) => gap(false));
+    gaps.forEach((gap) => gap(true));
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(said).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(said).toHaveLength(3);
+  });
+
+  it('opens for nobody who signed out or was removed while it waited for its topics', async () => {
+    held.meanwhile = () => void (db.readable = false);
+    expect((await open()).response.status).toBe(403);
+    db.readable = true;
+    // The answer who is signed in is kept for the whole request
+    held.meanwhile = () => void closeStreamsOf(USER);
+    expect((await open()).response.status).toBe(503);
+    held.meanwhile = () => undefined;
+    expect([held.now, topics.has(`campaign:${CAMPAIGN}`), closeStreamsOf(USER)]).toEqual([0, false, 0]);
+    expect((await open()).response.status).toBe(200);
   });
 
   it('takes no answer of the sign-in service for a sign-out', async () => {

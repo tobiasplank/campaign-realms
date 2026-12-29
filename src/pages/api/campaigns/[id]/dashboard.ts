@@ -19,7 +19,8 @@ import { listUnapprovedCharacters, loadCampaignAttention } from '../../../../lib
 import { campaignRoleOf } from '../../../../lib/campaign/roles';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { isUuid } from '../../../../lib/validate';
-import { whoIsOn } from '../../../../lib/realtime/openStreams';
+import { lastOn } from '../../../../lib/realtime/openStreams';
+import { presenceOf } from '../../../../lib/campaign/readiness';
 import { errorCode } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 
@@ -40,17 +41,24 @@ export const GET: APIRoute = async (context) => {
 
   const isDm = isCampaignDm(role);
   try {
-    const [attention, visits, waiting] = await Promise.all([
+    const [attention, visits, members, waiting] = await Promise.all([
       loadCampaignAttention(supabase, campaignId, userId, isDm),
       isDm ? supabase.from('campaign_member_visits').select('user_id, seen_at').eq('campaign_id', campaignId) : Promise.resolve({ data: [], error: null }),
+      isDm ? supabase.from('campaign_members').select('user_id').eq('campaign_id', campaignId) : Promise.resolve({ data: [], error: null }),
       isDm ? Promise.resolve([]) : listUnapprovedCharacters(supabase, campaignId, userId),
     ]);
     if (visits.error) throw visits.error;
-    // An open page counts, also a sheet or one in the background; the heartbeat only knows campaign pages in front
-    const seen = new Map((visits.data ?? []).map((row) => [row.user_id, row.seen_at]));
-    // The reader is one of them: their time is the server's clock for all others (readiness.ts)
-    if (isDm) for (const id of [userId, ...whoIsOn(campaignId)]) seen.set(id, new Date().toISOString());
-    const presence = [...seen].map(([id, seenAt]) => ({ userId: id, seenAt }));
+    if (members.error) throw members.error;
+    const presence = isDm
+      ? presenceOf({
+          // A removed member's page may still be open for a moment
+          members: [campaign.owner_id, ...(members.data ?? []).map((row) => row.user_id)],
+          visits: (visits.data ?? []).map((row) => ({ userId: row.user_id, seenAt: row.seen_at })),
+          pages: lastOn(campaignId),
+          reader: userId,
+          now: Date.now(),
+        })
+      : [];
     return json({ success: true, attention, presence, waiting });
   } catch (err) {
     console.error('[dashboard] Loading open items failed:', errorCode(err));
