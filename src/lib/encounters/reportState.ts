@@ -76,6 +76,7 @@ export function reportState(report: EncounterReport): EncounterState {
       stats: null,
       hp: null,
       pc: fighter.pc ? { ...fighter.pc, temp: 0, conditions: [], deathSaves: { successes: 0, failures: 0 } } : null,
+      reports: [],
       pendingHp: 0,
       setPending: null,
       attacks: [],

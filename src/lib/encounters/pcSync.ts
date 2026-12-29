@@ -9,7 +9,7 @@
  * correction or a change taken back counts as if the first never happened,
  * and a DM role's set wins over what the owner changed before booking it.
  */
-import { currentHp, isDead, isDying, isStable, type CharacterPlayState, type PlayLimits } from '../play/state';
+import type { CharacterPlayState, PlayLimits } from '../play/state';
 import { OWN_CHANGES_MAX, type EncounterTrack } from '../play/encounterTrack';
 import type { EncounterEvent, PcHitPoints } from './events';
 import type { FightEffects } from './handedEffects';
@@ -81,19 +81,6 @@ export function bookEffects(state: CharacterPlayState, limits: PlayLimits, encou
 
 /** The last encounter event booked into the play state, for the owner's report (`applied`) */
 export const bookedThrough = (state: CharacterPlayState, encounterId: string): number => markerOf(state, encounterId)?.seq ?? 0;
-
-/** What the owner's browser reports to the encounter */
-export function pcHitPoints(state: CharacterPlayState, limits: PlayLimits): PcHitPoints {
-  return {
-    hp: currentHp(state, limits),
-    hpMax: limits.maxHp,
-    temp: state.tempHp,
-    dying: isDying(state, limits) && !isDead(state) && !isStable(state),
-    dead: isDead(state),
-    conditions: [...(state.conditions ?? [])],
-    deathSaves: { ...state.deathSaves },
-  };
-}
 
 export const sameHitPoints = (a: PcHitPoints | null, b: PcHitPoints): boolean =>
   !!a &&
