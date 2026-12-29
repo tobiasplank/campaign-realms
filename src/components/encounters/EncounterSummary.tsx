@@ -137,7 +137,7 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
               </li>
             ))}
           </ul>
-          {summary.xp === null && <p className="text-xs text-fg-muted">{t.xpOpen}</p>}
+          {summary.xp === null && !skippedAt && <p className="text-xs text-fg-muted">{t.xpOpen}</p>}
         </section>
       )}
 
