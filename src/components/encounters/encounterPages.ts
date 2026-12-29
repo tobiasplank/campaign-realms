@@ -50,6 +50,7 @@ export interface EncountersAppProps {
   maps: boolean;
 }
 
+
 /** Props of a page once the reader's identity is open */
 export type OpenEncountersProps = EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary };
 

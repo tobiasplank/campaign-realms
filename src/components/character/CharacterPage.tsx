@@ -562,7 +562,7 @@ function View({
   );
 }
 
-const LiveEdit = later(() => import('./LiveEdit'), { start: 'idle' });
+const LiveEdit = later(() => import('./LiveEdit'));
 const EDIT_TABLES = ['character_edits'] as const;
 const APPROVAL_TABLES = ['character_approvals'] as const;
 
@@ -591,7 +591,7 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <EditGate record={record} identity={identity} lang={lang}>
-        {record.campaignId && <LiveEdit characterId={record.id} campaignId={record.campaignId} identity={identity} lang={lang} look={look} sheet onChanged={reloadRecord} />}
+        {record.campaignId && look > 0 && <LiveEdit characterId={record.id} campaignId={record.campaignId} identity={identity} lang={lang} look={look} sheet onChanged={reloadRecord} />}
         <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
         <SheetPapersProvider campaign={campaign} characterId={record.id} identity={identity} isDm={campaign?.ownerIsDm ?? false}>

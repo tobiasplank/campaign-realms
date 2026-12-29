@@ -33,7 +33,7 @@ interface LiveEditProps {
   campaignId: string;
   identity: Identity;
   lang: Locale;
-  /** Looks for an edit whenever it goes up; 0: nothing to look for yet */
+  /** Looks for an edit whenever it goes up */
   look: number;
   /** The page shows the character: it changes only while no dialog is open, and one put off stands there from the start */
   sheet?: boolean;
@@ -105,7 +105,7 @@ export default function LiveEdit({ characterId, campaignId, identity, lang, look
     };
   }, []);
   useEffect(() => {
-    if (look > 0 && !asking) void run();
+    if (!asking) void run();
   }, [look, asking, run]);
 
   if (!asking) return null;

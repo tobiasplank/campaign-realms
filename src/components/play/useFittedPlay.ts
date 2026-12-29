@@ -6,7 +6,6 @@
  */
 import { useEffect, useRef } from 'react';
 import { fitPlayState, type PlayLimits } from '../../lib/play/state';
-import { samePlayState } from '../../lib/play/rebase';
 import type { PlayStateStore } from './usePlayState';
 
 export function useFittedPlay({ update, leader }: Pick<PlayStateStore, 'update' | 'leader'>, limits: PlayLimits, sheetRevision: number, enabled: boolean): void {
@@ -19,7 +18,7 @@ export function useFittedPlay({ update, leader }: Pick<PlayStateStore, 'update' 
     if (before.sheetRevision === sheetRevision || !leader || !enabled) return;
     update((now) => {
       const next = fitPlayState(now, before.limits, limits);
-      return samePlayState(now, next) ? now : next;
+      return JSON.stringify(now) === JSON.stringify(next) ? now : next;
     }, true);
   }, [limits, sheetRevision, leader, enabled, update]);
 }
