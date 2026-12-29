@@ -12,12 +12,13 @@ import {
   currentHp,
   deadOfExhaustion,
   emptyPlayState,
-  fitPlayState,
   heal,
   isDead,
   isDying,
   longRest,
+  limitsOf,
   normalizePlayState,
+  openedPlayState,
   parsePlayState,
   withoutOwnXp,
   playLimits,
@@ -28,6 +29,7 @@ import {
   setTempHp,
   shortRest,
   spendHitDice,
+  type CharacterPlayState,
   type PlayLimits,
 } from '../state';
 
@@ -55,23 +57,53 @@ const limits: PlayLimits = {
 };
 
 describe('a sheet that changes while it is used', () => {
-  const played = { ...emptyPlayState(), damage: 12, spentSlots: [3, 1, 0, 0, 0, 0, 0, 0, 0], spentPact: 2, spentUses: { rages: 3 } };
-  const lower: PlayLimits = { ...limits, maxHp: 10, slots: [2, 0, 0, 0, 0, 0, 0, 0, 0], pact: { count: 1, level: 1 }, uses: [{ ...limits.uses[0], max: 2 }] };
+  const on = (sheet: number, change: Partial<PlayLimits> = {}): PlayLimits => ({ ...limits, maxHp: 19, sheet, ...change });
+  const lower = on(6, { maxHp: 8, slots: [2, 0, 0, 0, 0, 0, 0, 0, 0], pact: { count: 1, level: 1 }, uses: [{ ...limits.uses[0], max: 2 }] });
+  const played = normalizePlayState({ ...emptyPlayState(), damage: 15, spentSlots: [3, 1, 0, 0, 0, 0, 0, 0, 0], spentPact: 2, spentUses: { rages: 3 } }, on(5));
+  const hp = (state: CharacterPlayState, sheet: PlayLimits) => [currentHp(state, limitsOf(state, sheet)), limitsOf(state, sheet).maxHp];
 
   it('keeps the current hit points as far as the new maximum allows', () => {
-    expect(currentHp(fitPlayState(played, limits, lower), lower)).toBe(8);
-    expect(currentHp(fitPlayState({ ...played, damage: 1 }, limits, lower), lower)).toBe(10);
-    expect(isDying(fitPlayState({ ...played, damage: 20 }, limits, lower), lower)).toBe(true);
+    expect(hp(normalizePlayState(played, lower), lower)).toEqual([4, 8]);
+    expect(hp(normalizePlayState({ ...played, damage: 1 }, lower), lower)).toEqual([8, 8]);
+    expect(isDying(normalizePlayState({ ...played, damage: 19 }, lower), lower)).toBe(true);
   });
 
   it('adds what a higher maximum gives', () => {
-    expect(currentHp(fitPlayState(played, limits, { ...limits, maxHp: 25 }), { ...limits, maxHp: 25 })).toBe(13);
+    expect(hp(normalizePlayState(played, on(6, { maxHp: 25 })), on(6, { maxHp: 25 }))).toEqual([10, 25]);
   });
 
   it('never leaves more spent than there is, and changes nothing twice', () => {
-    const fitted = fitPlayState(played, limits, lower);
+    const fitted = normalizePlayState(played, lower);
     expect(fitted).toMatchObject({ spentSlots: [2, 0, 0, 0, 0, 0, 0, 0, 0], spentPact: 1, spentUses: { rages: 2 } });
-    expect(fitPlayState(fitted, lower, lower)).toEqual(fitted);
+    expect(normalizePlayState(fitted, lower)).toEqual(fitted);
+    // Stored and opened again
+    expect(openedPlayState(parsePlayState(JSON.parse(JSON.stringify(fitted)))!, lower)).toEqual(fitted);
+  });
+
+  it('shows what another device fitted before the sheet arrives here, and leaves it then', () => {
+    const fitted = normalizePlayState(played, lower);
+    const here = normalizePlayState(fitted, on(5));
+    expect(hp(here, on(5))).toEqual([4, 8]);
+    expect(here).toEqual(fitted);
+    expect(hp(normalizePlayState(here, lower), lower)).toEqual([4, 8]);
+  });
+
+  it('changes nothing where nobody knows what the damage was counted on', () => {
+    const { trackers: _on, ...unknown } = played;
+    expect(normalizePlayState(unknown, lower).damage).toBe(8);
+    expect(normalizePlayState({ ...unknown, damage: 3 }, lower).damage).toBe(3);
+    // Pages that don't know the revision (DM roles, NPCs) leave the number alone
+    expect(normalizePlayState(played, { ...limits, maxHp: 19 }).trackers).toEqual({ maxHp: 19, sheet: 5 });
+  });
+
+  it('keeps the damage when an item changes the maximum of the same sheet', () => {
+    expect(hp(normalizePlayState(played, on(5, { maxHp: 17 })), on(5, { maxHp: 17 }))).toEqual([2, 17]);
+  });
+
+  it('never takes a number from another sheet for a newer one when the page opens', () => {
+    const copy = on(1);
+    expect(openedPlayState(played, copy)).toMatchObject({ damage: 15, trackers: { maxHp: 19, sheet: 1 } });
+    expect(hp(openedPlayState(played, on(1, { maxHp: 8 })), on(1, { maxHp: 8 }))).toEqual([4, 8]);
   });
 });
 
@@ -252,6 +284,9 @@ describe('play state', () => {
     const state = emptyPlayState();
     const legacy = { ...state, trackers: [{ id: 't-x', name: 'Luck', max: 3, used: 1, recharge: 'long' }] };
     expect(parsePlayState(legacy)).toEqual(state);
+    // Only the two numbers as they are written today count; anything else is no number
+    for (const trackers of [[], {}, { maxHp: 19 }, { maxHp: 19, sheet: -1 }, { maxHp: '19', sheet: 5 }, { maxHp: 19, sheet: 5, max: 3 }]) expect(parsePlayState({ ...state, trackers })).toEqual(state);
+    expect(parsePlayState({ ...state, trackers: { maxHp: 19, sheet: 5 } })).toEqual({ ...state, trackers: { maxHp: 19, sheet: 5 } });
   });
 });
 

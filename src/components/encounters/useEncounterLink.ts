@@ -32,6 +32,8 @@ import type { CharacterPlayState, PlayLimits } from '../../lib/play/state';
 import { showToast } from '../../lib/ui/toast';
 
 const REPORT_DELAY_MS = 1500;
+/** A report that fails is sent again, each time after twice the wait (up to 96 s) */
+const REPORT_TRIES = 6;
 
 export interface EncounterLinkTarget {
   campaignId: string;
@@ -64,6 +66,7 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
   const loaded = fights?.loaded ?? null;
   const { loaded: current, failed, reload } = useRunningFight(campaignId, identity);
   const reporting = useRef(false);
+  const [tries, setTries] = useState(0);
   const latest = useRef(state);
   latest.current = state;
 
@@ -163,14 +166,20 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
       reporting.current = true;
       void ensureCampaignKeys(campaignId, identity)
         .then((keys) => appendEvents(campaignId, encounter.id, keys, stale.map((item) => ({ scope: 'all' as const, event: { t: 'pcstate' as const, pid: item.pid, applied: applied(item), ...snapshot } }))))
-        .then(reload)
-        .catch((err) => console.error('[encounters] Reporting hit points failed:', err))
+        .then(() => {
+          setTries(0);
+          return reload();
+        })
+        .catch((err) => {
+          console.error('[encounters] Reporting hit points failed:', err);
+          setTries((count) => count + 1);
+        })
         .finally(() => {
           reporting.current = false;
         });
-    }, REPORT_DELAY_MS);
+    }, REPORT_DELAY_MS * 2 ** Math.min(tries, REPORT_TRIES));
     return () => window.clearTimeout(timer);
-  }, [state, loaded, failed, derived, limits, characterId, enabled, campaignId, identity, reload]);
+  }, [state, loaded, failed, derived, limits, characterId, enabled, campaignId, identity, reload, tries]);
 
   return fighting;
 }

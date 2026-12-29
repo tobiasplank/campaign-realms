@@ -1,24 +1,22 @@
 /**
  * The sheet changed while its play state is in use (a DM role's edit, taken
- * over live): current hit points, slots and uses fit the new maximums
- * (`fitPlayState`). Limits that change for another reason, such as an item
- * put on, stay as they were: spent amounts are clamped with the next change.
+ * over live), or since the state was stored: the page that stores fits it to
+ * the new limits (`normalizePlayState`), which changes nothing twice, on
+ * whichever device. Answers with the limits to show and count with, also
+ * while this page still has the older sheet.
  */
-import { useEffect, useRef } from 'react';
-import { fitPlayState, type PlayLimits } from '../../lib/play/state';
+import { useEffect, useMemo, useRef } from 'react';
+import { limitsOf, normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import type { PlayStateStore } from './usePlayState';
 
-export function useFittedPlay({ update, leader }: Pick<PlayStateStore, 'update' | 'leader'>, limits: PlayLimits, sheetRevision: number, enabled: boolean): void {
-  const fitted = useRef({ limits, sheetRevision });
+/** `opened`: the state as it was stored when the page opened */
+export function useFittedPlay({ state, update, leader }: Pick<PlayStateStore, 'state' | 'update' | 'leader'>, limits: PlayLimits, opened: CharacterPlayState | null | undefined, enabled: boolean): PlayLimits {
+  const fitted = useRef(opened?.trackers?.sheet ?? limits.sheet);
   useEffect(() => {
-    const before = fitted.current;
-    if (before.limits === limits) return;
-    fitted.current = { limits, sheetRevision };
-    // Only the page that stores does it, and any other device of the owner comes to the same values
-    if (before.sheetRevision === sheetRevision || !leader || !enabled) return;
-    update((now) => {
-      const next = fitPlayState(now, before.limits, limits);
-      return JSON.stringify(now) === JSON.stringify(next) ? now : next;
-    }, true);
-  }, [limits, sheetRevision, leader, enabled, update]);
+    if (!leader || !enabled || fitted.current === limits.sheet) return;
+    fitted.current = limits.sheet;
+    update((now) => normalizePlayState(now, limits));
+  }, [limits, leader, enabled, update]);
+  const { maxHp } = limitsOf(state, limits);
+  return useMemo(() => (maxHp === limits.maxHp ? limits : { ...limits, maxHp }), [limits, maxHp]);
 }

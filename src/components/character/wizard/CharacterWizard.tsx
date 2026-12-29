@@ -57,15 +57,14 @@ import {
   CharacterApiError,
   createCharacter,
   createCheckpoint,
-  newSectionHandle,
   openOwnSection,
   saveSectionWithLog,
   setCharacterStatus,
-  type SectionHandle,
   type SectionValues,
   setCharacterReserve,
   deletePortrait,
 } from '../../../lib/characters/client';
+import { saveDraft, type StoredDraft } from '../../../lib/characters/ownSave';
 import { replacedPictures } from '../../../lib/characters/replacedPictures';
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
@@ -84,8 +83,7 @@ import { opensNothingNew } from '../../../lib/characters/editing';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { isComplete, validateCharacterBuild } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
-import { isEmptyProfile, parseCharacterCard, parseCharacterProfile, parseCharacterSheet, parseCharacterStory, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
-import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
+import { isEmptyProfile, parseCharacterProfile, parseCharacterSheet, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 
 const AUTOSAVE_INTERVAL_MS = 2000;
 
@@ -163,13 +161,8 @@ export function toSections(draft: CharacterDraft, labels: RulesLabels, resolved:
 
 type SaveState = { kind: 'idle' | 'pending' | 'saving' | 'saved' } | { kind: 'failed'; message: string };
 
-export interface Stored {
-  id: string;
+export interface Stored extends StoredDraft {
   publicId: string;
-  keyVersion: number;
-  handles: Partial<Record<CharacterSectionName, SectionHandle>>;
-  /** JSON of the last saved value per section, to skip unchanged sections */
-  saved: Partial<Record<CharacterSectionName, string>>;
 }
 
 /** True when the build names campaign content (class, background, species or any pick) */
@@ -317,7 +310,7 @@ export function Editor({
       if (editing && stored.current) await createCheckpoint(stored.current.id, 'before_change');
       if (!stored.current) {
         const created = await createCharacter(reserve && campaign?.dm ? campaign.id : undefined);
-        stored.current = { ...created, handles: {}, saved: {} };
+        stored.current = { ...created, handles: {}, saved: {}, from: {} };
         // The template only seeds a new character; the edit page doesn't need it.
         const search = new URLSearchParams(window.location.search);
         search.delete('premade');
@@ -326,55 +319,28 @@ export function Editor({
         noteCampaign();
       }
       const target = stored.current;
-      let sections = toSections(draft, labels, resolveBuild(draft.build, content), content);
-      const base = { ...target.saved };
-      const store = async () => {
-        for (const section of ['sheet', 'card', 'story'] as const) {
-          const value = sections[section];
-          if (!value) continue;
-          const json = JSON.stringify(value);
-          if (target.saved[section] === json) continue;
-          const handle = target.handles[section] ?? newSectionHandle(target.keyVersion);
-          const previous = target.saved[section];
-          const saved = await saveSectionWithLog(target.id, section, value as SectionValues[typeof section], handle, identity, !editing);
-          target.handles[section] = saved.handle;
-          target.saved[section] = json;
-          // A character in a campaign: the log entry gets the changes and the rule check
-          const rules = assignedRules ?? campaign?.rules;
-          if (section === 'sheet' && saved.logId && campaignId && rules) {
-            const after = value as SectionValues['sheet'];
-            await reportSheetSave({
-              campaignId,
-              logId: saved.logId,
-              identity,
-              characterName: draft.name.trim() || null,
-              before: previous ? parseCharacterSheet(JSON.parse(previous)) : null,
-              after,
-              content,
-              labels,
-              dictionary,
-              options: { ...toRulesOptions(rules), maxStartingLevel: undefined, maxLevel: after.build.level },
-              conform: toConformRules(rules, false),
-            });
-          }
+      const sections = await saveDraft(target, toSections(draft, labels, resolveBuild(draft.build, content), content), identity, editing, async (section, value, handle, previous) => {
+        const saved = await saveSectionWithLog(target.id, section, value, handle, identity, !editing);
+        // A character in a campaign: the log entry gets the changes and the rule check
+        const rules = assignedRules ?? campaign?.rules;
+        const after = section === 'sheet' ? parseCharacterSheet(value) : null;
+        if (after && saved.logId && campaignId && rules) {
+          await reportSheetSave({
+            campaignId,
+            logId: saved.logId,
+            identity,
+            characterName: draft.name.trim() || null,
+            before: previous ? parseCharacterSheet(JSON.parse(previous)) : null,
+            after,
+            content,
+            labels,
+            dictionary,
+            options: { ...toRulesOptions(rules), maxStartingLevel: undefined, maxLevel: after.build.level },
+            conform: toConformRules(rules, false),
+          });
         }
-      };
-      try {
-        await store();
-      } catch (err) {
-        // Another device of the owner took over what a DM role changed: typed text must not be lost for that
-        if (!editing || !(err instanceof CharacterApiError && err.status === 409) || !sections.card) throw err;
-        const read = (json: string | undefined): unknown => (json === undefined ? null : JSON.parse(json));
-        const [card, sheet, story] = [parseCharacterCard(read(base.card)), parseCharacterSheet(read(base.sheet)), parseCharacterStory(read(base.story))];
-        if (!card || !sheet) throw err;
-        const { onTopOfNewer } = await import('../../../lib/characters/mergeOwn');
-        const newer = await onTopOfNewer(target.id, target.keyVersion, { card, sheet, story }, { card: sections.card, sheet: sections.sheet, story: sections.story }, identity);
-        if (!newer) throw err;
-        target.handles = { ...target.handles, ...newer.handles };
-        target.saved = { ...target.saved, card: JSON.stringify(newer.stored.card), sheet: JSON.stringify(newer.stored.sheet), ...(newer.stored.story ? { story: JSON.stringify(newer.stored.story) } : {}) };
-        sections = newer.sections;
-        await store();
-      }
+        return saved.handle;
+      });
       if (sections.card) {
         storedPortrait.current = sections.card.portrait?.path ?? null;
         pictures.stored(storedPortrait.current);
@@ -382,7 +348,7 @@ export function Editor({
       savedSnapshot.current = snapshot;
       setSaveState({ kind: JSON.stringify(latest.current) === snapshot ? 'saved' : 'pending' });
     } catch (err) {
-      const message = err instanceof CharacterApiError ? err.message : dictionary.characters.errors.saveFailed;
+      const message = err instanceof CharacterApiError ? (err.status === 409 ? dictionary.characters.errors.revisionConflict : err.message) : dictionary.characters.errors.saveFailed;
       // A conflict means another tab wrote newer revisions; stop instead of overwriting.
       if (err instanceof CharacterApiError && err.status === 409) blocked.current = true;
       failure.current = new CharacterApiError(err instanceof CharacterApiError ? err.status : 500, message);
@@ -685,7 +651,7 @@ async function openRecord(record: CharacterRecord, identity: Identity): Promise<
   if ((!card.ok && card.reason === 'damaged') || (!sheet.ok && sheet.reason === 'damaged') || (!story.ok && story.reason === 'damaged')) {
     return null;
   }
-  const stored: Stored = { id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {} };
+  const stored: Stored = { id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {}, from: {} };
   if (sheet.ok) {
     stored.handles.sheet = sheet.handle;
     stored.saved.sheet = JSON.stringify(sheet.value);
@@ -698,6 +664,7 @@ async function openRecord(record: CharacterRecord, identity: Identity): Promise<
     stored.handles.story = story.handle;
     stored.saved.story = JSON.stringify(story.value);
   }
+  stored.from = { ...stored.saved };
   return { draft: draftOf(card.ok ? card.value : null, sheet.ok ? sheet.value : null, story.ok ? story.value : null), stored };
 }
 

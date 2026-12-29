@@ -26,6 +26,8 @@ export default function OwnEdits({ lang, userId, campaignId, characters }: OwnEd
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [looks, setLooks] = useState({ count: 0, all: false });
   useDmAutomat(userId, campaignId, TABLES, async (_keys, opened) => {
+    // A change may arrive while there is no network: its code is here by then
+    LiveEdit.preload();
     setIdentity(opened);
     setLooks(({ count }) => ({ count: count + 1, all: count > 0 || performance.now() > FRESH_MS }));
   });

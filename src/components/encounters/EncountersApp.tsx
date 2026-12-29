@@ -22,6 +22,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/identity';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import type { EncountersAppProps, HeldCharacters } from './encounterPages';
 import { DmEncounters, HistoryEncounters, PlayerEncounters, preloadViews } from './laterViews';
 
@@ -39,6 +40,8 @@ function EncountersApp(pageProps: EncountersAppProps) {
   }, { throttleMs: 1500, enabled: view !== 'history' });
   const dictionary = getTranslations(props.lang);
   useEffect(() => preloadViews(props.view, props.isDm), [props.view, props.isDm]);
+  // A change may arrive while there is no network: its code is here by then
+  useEffect(() => whenIdle(LiveCharacters.preload), []);
   return (
     <>
     {look > 0 && <LiveCharacters campaignId={campaignId} own={pageProps.ownRecords.length > 0} look={look} onFresh={setHeld} />}

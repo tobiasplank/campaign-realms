@@ -30,7 +30,7 @@ import RestQuestion from './RestQuestion';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
 import { dailyNeeds } from '../../lib/items/load';
-import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { emptyPlayState, heal, isDead, isDying, keepCompanions, openedPlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { localize } from '../../lib/srd/content';
 import { rerollChoices, spendReroll } from '../../lib/play/rerolls';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
@@ -91,7 +91,7 @@ export function PlaySession({
   userId,
   opened,
   sheet,
-  sheetRevision = 0,
+  sheetRevision,
   content,
   dictionary,
   name,
@@ -132,20 +132,20 @@ export function PlaySession({
   userId: string;
   opened: PlayOpened;
   sheet: CharacterSheet;
-  /** The owner's page: the stored sheet's revision, which goes up when a DM role changes it live */
+  /** The owner's page: the revision `sheet` was stored with, which goes up when a DM role changes it live */
   sheetRevision?: number;
   content: RulesContent;
   dictionary: TranslationDictionary;
   name: string;
   children: (session: PlaySessionValue) => ReactNode;
 }) {
-  const limits = useMemo(() => playLimits(sheet, content), [sheet, content]);
+  const own = useMemo(() => playLimits(sheet, content, sheetRevision), [sheet, content, sheetRevision]);
   const play = usePlayState({
     keyVersion,
     // Play state of companions no longer on the sheet is dropped with the next save
-    initial: keepCompanions(normalizePlayState(opened.state?.value ?? emptyPlayState(), limits), (opened.sheet?.companions ?? []).map((companion) => companion.id)),
+    initial: keepCompanions(openedPlayState(opened.state?.value ?? emptyPlayState(), own), (opened.sheet?.companions ?? []).map((companion) => companion.id)),
     handle: opened.state?.handle ?? null,
-    limits,
+    limits: own,
     // A damaged section can't be replaced (its key grant stays); a pending rekey changes the key version
     enabled: !opened.stateDamaged && writable,
     store,
@@ -154,7 +154,7 @@ export function PlaySession({
     ...(channel ? { channel, parse: parsePlayState } : {}),
   });
   const { state, update, leader } = play;
-  useFittedPlay(play, limits, sheetRevision, !opened.stateDamaged && writable);
+  const limits = useFittedPlay(play, own, opened.state?.value, !opened.stateDamaged && writable);
   const [fighting, setFighting] = useState(false);
   const characterId = encounterLink?.characterId ?? null;
   const fight = useMemo<SheetFight | null>(
