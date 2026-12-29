@@ -5,7 +5,7 @@
  * fresh, builds the events and sends them only when all of them are ready and
  * checked.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
@@ -30,6 +30,7 @@ import { codeFile, CodeFileError } from '../../lib/ui/codeFile';
 import { formatMessage } from '../../lib/ui/format';
 import { queueToast, showLastingToast, showToast } from '../../lib/ui/toast';
 import { reloadPage } from '../../lib/ui/unsavedText';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import type { usePartyData } from '../campaign/workspace/usePartyData';
 import type { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, type OpenEncountersProps } from './encounterPages';
@@ -63,6 +64,8 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   /** Someone is being added; the ref also stops a second click before the next render */
   const sending = useRef(false);
   const [adding, setAdding] = useState(false);
+  // There before the click, also in a page that stays open over a release; a failure is told on the click
+  useEffect(() => whenIdle(() => void Promise.all([launching(), arranging()]).catch(() => undefined)), []);
 
   /** NPC values are read fresh from their sheets on every start, so wounds carry over */
   const npcStatsFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatStats>> => {
@@ -97,9 +100,10 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   );
   const creatures = useMemo(() => new Map<string, Partial<MonsterData>>(options.creature.flatMap((option) => (option.statBlock ? [[option.ref, option.statBlock.data] as const] : []))), [options.creature]);
 
-  /** The sheets with what everyone carries, for initiative; a failure starts the fight without them */
+  /** The sheets with what everyone carries, for initiative; a failure starts the fight without them, but never one of our own files: loading the page brings it back */
   const completeSheets = () =>
     loadSheets().catch((err: unknown) => {
+      if (err instanceof CodeFileError) throw err;
       console.error('[encounters] Reading the sheets failed:', err);
       return sheets;
     });
