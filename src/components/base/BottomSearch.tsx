@@ -5,7 +5,8 @@
  * someone types. Wider screens show the plain SearchField where it stands.
  *
  * It belongs directly into a `.realm-bottom-search-host`, which puts it last on
- * phones, so the end of the list is never behind it. Looks: global.css.
+ * phones, so the end of the list is never behind it. Looks:
+ * styles/bottom-search.css, imported by the styles of the area that uses it.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { scrollerOf } from '../../lib/ui/scroller';

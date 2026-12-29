@@ -1,4 +1,5 @@
 /* Asking characters for a roll (src/components/campaign/cockpit/AskRollDialog.tsx); comes with the dialog. */
+@import './bottom-search.css';
 
 .realm-ask-checks {
   display: flex;
