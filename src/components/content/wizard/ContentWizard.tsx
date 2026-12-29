@@ -130,7 +130,7 @@ interface ContentWizardProps {
   /** SRD languages for stat blocks (phase F7) */
   srdLanguages: SrdName[];
   cancelHref: string;
-  /** New content: name to start with (character takeover, phase 10c; gear of stat blocks). Set by the
+  /** New content: name to start with (text items, gear of stat blocks). Set by the
    * wizard itself from the tab's handoff, never from the URL (WP-03) */
   prefillName?: string;
   /** New content: description to start with, and whether only DM roles see it at first (from a text item, plan 06) */

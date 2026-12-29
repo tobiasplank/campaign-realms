@@ -63,6 +63,8 @@ import type { SpellbookEdit } from './sheet/CopySpell';
 import { collectReferences } from '../../lib/rules/srd521/references';
 import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
+import { later } from '../base/Later';
+import EditGate from './EditGate';
 import ProposalPanel from './ProposalPanel';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useGiftBooking } from './useGiftBooking';
@@ -550,6 +552,7 @@ function View({
   );
 }
 
+const EditArrived = later(() => import('./EditArrived'), { start: 'idle' });
 const APPROVAL_TABLES = ['character_approvals'] as const;
 
 function CharacterPage({ lang, userId, sources, record, campaign, approvals: initialApprovals }: CharacterPageProps) {
@@ -567,6 +570,8 @@ function CharacterPage({ lang, userId, sources, record, campaign, approvals: ini
     <RollLogButton userId={userId} dictionary={dictionary} lang={lang} />
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
+        <EditGate record={record} identity={identity} lang={lang}>
+        {record.campaignId && <EditArrived characterId={record.id} campaignId={record.campaignId} lang={lang} waits={record.editWaits === true} />}
         <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
         <SheetPapersProvider campaign={campaign} characterId={record.id} identity={identity} isDm={campaign?.ownerIsDm ?? false}>
@@ -582,6 +587,7 @@ function CharacterPage({ lang, userId, sources, record, campaign, approvals: ini
         </SheetPapersProvider>
           )}
         </CampaignRulesGate>
+        </EditGate>
       )}
     </IdentityGate>
     </>

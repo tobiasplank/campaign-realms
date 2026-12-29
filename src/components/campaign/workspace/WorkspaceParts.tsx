@@ -19,6 +19,7 @@ const ShopAutomat = later(() => import('../../shops/ShopAutomat'), { start: 'idl
 const UnreadDocuments = later(() => import('../../documents/UnreadDocuments'), { start: 'idle' });
 const NpcPapers = later(() => import('../../documents/NpcPapers'), { start: 'idle' });
 const EventCopier = later(() => import('../../encounters/EventCopier'), { start: 'idle' });
+const OwnEdits = later(() => import('./OwnEdits'), { start: 'idle' });
 const FightPill = later(() => import('../../encounters/FightPill'), { start: 'idle' });
 const TablePill = later(() => import('../../presentation/TablePill'), { start: 'idle' });
 const ShowPicture = later(() => import('../../presentation/ShowPicture'), { start: 'event', event: SHOW_PICTURE_EVENT });
@@ -37,11 +38,13 @@ interface Props {
   tableHref?: string;
   /** Players: the documents they wrote, which are never new to them */
   ownDocuments?: readonly string[];
+  /** Own characters a DM role changed */
+  ownEdits?: readonly string[];
   /** Members who may invite: what the invite shows */
   invite?: { title: string; cover: InviteCoverData; canInviteDms: boolean };
 }
 
-export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, fightHref, tableHref, ownDocuments, invite }: Props) {
+export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, fightHref, tableHref, ownDocuments, ownEdits, invite }: Props) {
   const own = { lang, userId, campaignId };
   return (
     <>
@@ -58,6 +61,7 @@ export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules
         </>
       )}
       <ChestKeys userId={userId} campaignId={campaignId} isDm={isDm} />
+      {ownEdits && ownEdits.length > 0 && <OwnEdits {...own} characterIds={ownEdits} />}
       {fightHref && <FightPill {...own} fightHref={fightHref} />}
       {tableHref && !isDm && <TablePill {...own} tableHref={tableHref} />}
       {ownDocuments && <UnreadDocuments campaignId={campaignId} own={ownDocuments} />}

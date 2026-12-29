@@ -39,7 +39,7 @@ try {
   const heroes = large.heroes.map((hero) => hero.id).join(',');
   const api = `/api/campaigns/${id}`;
   const targets = [
-    '/dashboard', page, `${page}/quests`, `${page}/codex`, `${page}/world`, `${page}/journal`, `${page}/planning`, `${page}/shops`, `${page}/logs`, `${page}/encounters`, `${page}/fight`, `${page}/players`, `${page}/settings`, `${page}/content`, `${page}/players/${top.publicId}/review`, '/catalog', '/characters/new', '/versions',
+    '/dashboard', page, `${page}/quests`, `${page}/codex`, `${page}/world`, `${page}/journal`, `${page}/planning`, `${page}/shops`, `${page}/logs`, `${page}/encounters`, `${page}/fight`, `${page}/players`, `${page}/settings`, `${page}/content`, `${page}/characters/${top.publicId}/edit`, '/catalog', '/characters/new', '/versions',
     `${api}/keys`, `${api}/content`, `${api}/content?kind=wiki,wiki_fragment`, `${api}/content?kind=quest,quest_secret,quest_veil,quest_settings`, `${api}/content?kind=world`, `${api}/content?kind=party`, `${api}/content?kind=shop,shop_secret`, `${api}/encounters`, `${api}/encounters?titles=1`, `${api}/encounters?history=1`, `${api}/inventory?characters=${top.id}`, `${api}/inventory?characters=${heroes}`, `${api}/inventory?pending=1`, `${api}/inventory?checks=1`, `${api}/inventory?dmStale=1`,
     `${api}/dashboard`, `${api}/parties`, `${api}/roster`, `${api}/sessions`, `${api}/journal`, `${api}/logs`, `${api}/messages?type=chat`, `${api}/messages?type=roll`, `${api}/npcs`, `${api}/quest-acceptances`, `${api}/unlock-recipients`, `${api}/characters`, `${api}/wiki-reads`, `${api}/assistant`, '/api/notifications',
   ];

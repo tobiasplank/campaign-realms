@@ -57,6 +57,22 @@ export async function characterRequest(context: APIContext): Promise<CharacterRe
 export const errorResponse = (key: string, status: number, locale: Locale): Response =>
   json({ success: false, error: translate(locale, `characters.errors.${key}`) }, status);
 
+/** The caller's latest log entry for the save that just happened; null outside a campaign */
+export async function savedLogId(supabase: ServerClient, userId: string, characterId: string, event: string | undefined): Promise<string | null> {
+  if (!event) return null;
+  const { data } = await supabase
+    .from('campaign_logs')
+    .select('id')
+    .eq('character_id', characterId)
+    .eq('actor_id', userId)
+    .eq('event', event)
+    .gt('created_at', new Date(Date.now() - 60_000).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data?.id ?? null;
+}
+
 /** Reasons the campaign functions (assign, rekey, release) report in `detail` */
 const CAMPAIGN_ERROR_DETAILS: Record<string, [key: string, status: number]> = {
   already_assigned: ['alreadyAssigned', 409],
@@ -73,6 +89,8 @@ const CAMPAIGN_ERROR_DETAILS: Record<string, [key: string, status: number]> = {
   handover_recipient: ['handoverRecipient', 400],
   inventory_incomplete: ['handoverInventory', 409],
   conversion_blocked: ['conversionBlocked', 409],
+  edit_changed: ['editTaken', 409],
+  not_editable: ['notEditable', 409],
 };
 
 /** Whether the character's state is in a checkpoint; null when that couldn't be read (the write before it stands) */
@@ -146,7 +164,9 @@ export async function loadOwnCharacters(
   if (!characters?.length) return [];
 
   const ids = characters.map((character) => character.id);
-  const [{ data: sections, error: sectionError }, { data: grants, error: grantError }, givers] = await Promise.all([
+  // Only the pages of one character take edits of DM roles over
+  const waitingEdits = options.publicId ? supabase.from('character_edits').select('character_id').in('character_id', ids) : null;
+  const [{ data: sections, error: sectionError }, { data: grants, error: grantError }, givers, edits] = await Promise.all([
     supabase
       .from('character_sections')
       .select('character_id, section, key_version, revision, iv, ciphertext, owner_signature')
@@ -158,8 +178,9 @@ export async function loadOwnCharacters(
       .in('character_id', ids)
       .eq('owner_id', userId),
     loadPeople(supabase, characters.flatMap((character) => (character.handover_from ? [character.handover_from] : [])), options.strict),
+    waitingEdits,
   ]);
-  noteUnread(options.strict, sectionError, grantError);
+  noteUnread(options.strict, sectionError, grantError, edits?.error);
 
   return characters.flatMap((character) => {
     const status = toCharacterStatus(character.status);
@@ -175,6 +196,7 @@ export async function loadOwnCharacters(
       updatedAt: character.updated_at,
       sections: {},
       shares: [],
+      ...(edits?.data?.some((edit) => edit.character_id === character.id) ? { editWaits: true as const } : {}),
       ...(character.reserve_campaign_id ? { reserveCampaignId: character.reserve_campaign_id } : {}),
       ...(character.handover_from ? { handoverFrom: givers.get(character.handover_from) ?? unknownPerson(character.handover_from) } : {}),
     };
