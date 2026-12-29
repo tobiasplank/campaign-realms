@@ -121,7 +121,7 @@ export const texts: typeof english = {
       disallowLabel: "Nicht mehr erlauben: {point}",
       allowFailed: "Das konnte nicht gespeichert werden. Bitte versuche es erneut.",
       allowNoKeys: "{player} hat noch keinen Tresor eingerichtet und könnte deine Entscheidung nicht lesen. Bitte versuche es danach noch einmal.",
-      allowedUnknown: "Was in dieser Runde erlaubt ist, konnte nicht geladen werden. Vielleicht ist hier schon alles geklärt.",
+      allowedUnknown: "Was in eurer Gruppe erlaubt ist, konnte nicht geladen werden. Vielleicht ist hier schon alles geklärt.",
       allowedDamaged: "Was hier früher erlaubt wurde, ist beschädigt und lässt sich nicht mehr lesen. Erlaube es bitte noch einmal.",
     },
   },
