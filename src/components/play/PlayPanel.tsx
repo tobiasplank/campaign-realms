@@ -541,7 +541,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
   };
 
   const longRestButton = (
-    <ConfirmButton variant="ghost" size="sm" icon="bed" confirmLabel={t.longRestConfirm} disabled={dead} onConfirm={async () => {
+    <ConfirmButton variant="secondary" size="sm" icon="bed" confirmLabel={t.longRestConfirm} disabled={dead} onConfirm={async () => {
       // Item charges that come back by a roll ("1d6 + 1 daily at dawn") are rolled now; asked rolls
       // can't come back here, so then they all come back
       const regained: Record<string, number> = {};
@@ -569,8 +569,8 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
     </ConfirmButton>
   );
   const rests = (
-    <div className="realm-vitals__controls">
-      <Button variant="ghost" size="sm" icon="hourglass" disabled={dead} aria-expanded={resting} onClick={() => setResting((value) => !value)}>
+    <div className="realm-vitals__rests">
+      <Button variant="secondary" size="sm" icon="hourglass" disabled={dead} aria-expanded={resting} onClick={() => setResting((value) => !value)}>
         {t.shortRest}
       </Button>
       {longRestButton}

@@ -797,7 +797,7 @@ export const texts: typeof english = {
       shortRestDone: "Kurze Rast beendet.",
       longRestDone: "Lange Rast beendet.",
       chargesRegained: "Zurückgewonnene Ladungen: {item}",
-      longRestConfirm: "Rasten?",
+      longRestConfirm: "Lange rasten?",
       shortRestAskedHint: "Die kurze Rast beginnt für den Charakter. Trefferwürfel gibt die Person, die ihn spielt, auf dem eigenen Bogen aus.",
       shortRestHint: "Ziehe den Balken nach rechts, um festzulegen, wie viele Trefferwürfel du ausgibst. Jeder Würfel heilt seinen Wurf plus deinen Konstitutionsmodifikator. Ausgegebene Trefferwürfel kommen mit einer langen Rast zurück.",
       shortRestFinish: "Kurze Rast beenden",

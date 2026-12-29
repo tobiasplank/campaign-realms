@@ -796,7 +796,7 @@ export const texts = {
       shortRestDone: "Short rest finished.",
       longRestDone: "Long rest finished.",
       chargesRegained: "Charges regained: {item}",
-      longRestConfirm: "Rest?",
+      longRestConfirm: "Long rest?",
       shortRestAskedHint: "The short rest starts for the character. Its player spends hit dice on their own sheet.",
       shortRestHint: "Drag the bar to the right to choose how many hit dice you spend. Each die heals its roll plus your Constitution modifier. Spent hit dice come back with a long rest.",
       shortRestFinish: "Finish short rest",
