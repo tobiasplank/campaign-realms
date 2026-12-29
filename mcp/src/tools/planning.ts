@@ -17,9 +17,45 @@ import { ensureHeadingIds, PLAN_DOC_LIMITS, type PlanDoc } from '../../../src/li
 import { loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanEntry, type OpenPlanFolder } from '../../../src/lib/planning/store';
 import { appendMarkdown, docToMarkdown, markdownToDoc } from '../../../src/lib/textImport/markdown';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
-import { appendWhileLive, LiveBusyError, LiveUnavailableError, LiveUnsavedError } from '../planLive';
+import { appendWhileLive, LiveBusyError, LiveUnavailableError, LiveUnsavedError, type LiveFailure } from '../planLive';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
+
+const LATER = 'Try again in a minute; if it stays that way, ask the user to report it';
+
+/** What stopped an addition and what helps, for the user; nothing was stored in any of these cases */
+export function liveFailure({ reason, status }: LiveUnavailableError, origin: string): string {
+  const why: Record<LiveFailure, string> = {
+    unreachable: 'The campaign server could not be reached. Ask the user to check the internet connection, then try again.',
+    server: `The campaign server cannot pass live changes on right now, so it is unknown whether somebody has the entry open. The assistant can't solve this. ${LATER} (server answer ${status}).`,
+    silent: `The campaign server opened the live channel of the planning but sent nothing through it. ${LATER} (live channel stays silent).`,
+    ended: 'The live channel of the planning broke off. Try again now.',
+    'not-understood': `The campaign server did not understand this assistant (server answer ${status}). Ask the user to download the current assistant from ${new URL('/assistant', origin).href} and restart it.`,
+    'too-many': 'There were too many live changes within a minute. Wait a minute, then add the texts one after another.',
+    outdated: `This assistant is too old to save. Ask the user to download the current one from ${new URL('/assistant', origin).href} and restart it.`,
+    'signed-out': 'The sign-in ran out. Call the "connect" tool and show the user the link.',
+    forbidden: 'The user no longer has a DM role in this campaign.',
+    stored: 'Somebody stored a newer version of this entry at the same moment. Read it with plan_read, then try again.',
+  };
+  return `Nothing was added to the entry. ${why[reason]}`;
+}
+
+/**
+ * Runs the additions to one entry one after another: agents like to send
+ * several at once, and each has to build on the version the last one stored.
+ */
+export function inTurn(): <T>(key: string, work: () => Promise<T>) => Promise<T> {
+  const last = new Map<string, Promise<unknown>>();
+  return (key, work) => {
+    const mine = (last.get(key) ?? Promise.resolve()).then(work, work);
+    last.set(key, mine);
+    const done = () => {
+      if (last.get(key) === mine) last.delete(key);
+    };
+    mine.then(done, done);
+    return mine;
+  };
+}
 
 /** How often the text holds these blocks, one after another */
 export function countBlocks(doc: PlanDoc, blocks: PlanDoc['content']): number {
@@ -104,7 +140,8 @@ export async function writePlanEntry(open: OpenCampaign, args: PlanArgs, stage: 
   return { id: saved.id, folderId: target.id, folderTitle: target.payload.title };
 }
 
-export function planningTools({ session }: ToolContext): Tool[] {
+export function planningTools({ session, origin }: ToolContext): Tool[] {
+  const appending = inTurn();
   return [
     {
       name: 'plan_list',
@@ -188,52 +225,54 @@ export function planningTools({ session }: ToolContext): Tool[] {
         const id = optionalId(input, 'id');
         const markdown = text(input, 'text', PLAN_DOC_LIMITS.text);
         const stage = aiArg(input) ?? 'assisted';
-        try {
-          const open = await session.open(publicId);
-          requireDm(open);
-          requireModule(open, 'planning');
-          const entry = (await loadPlanning(open.summary.id, open.keys, open.identity)).entries.find((item) => item.id === id);
-          if (!entry) return fail('No planning entry with this id.');
-          const parsed = parsePlanEntry({ ...entry.payload, doc: appendMarkdown(entry.payload.doc, markdown), ai: nextAiStage(entry.payload, stage) });
-          if (!parsed) return fail('The entry would get too long or the formatting is not supported.');
-          // Heading ids are fixed before the live write, so the open editors and the stored entry get the same ones
-          const payload = { ...parsed, doc: ensureHeadingIds(parsed.doc) };
-          const added = markdownToDoc(markdown).content.length;
-          const dm = open.keys.keys.dm;
-          if (!dm) return fail('The DM key of this campaign is not available on this device.');
-          const blocks = payload.doc.content.slice(payload.doc.content.length - added);
-          const live = await appendWhileLive({
-            campaignId: open.summary.id,
-            entryId: entry.id,
-            dm,
-            revision: entry.handle.revision,
-            stored: entry.payload.doc,
-            blocks,
-            store: async (shared) => {
-              const save = async (next: PlanEntryPayload, previous: OpenPlanEntry) => (await savePlanEntry(open.summary.id, next, previous, open.keys, open.identity)).handle.revision;
-              try {
-                return await save(payload, entry);
-              } catch (err) {
-                if (!shared || !(err instanceof ContentRequestError) || err.status !== 409) throw err;
-                // Somebody stored in between, perhaps an editor that had the addition already
-                const fresh = (await loadPlanning(open.summary.id, open.keys, open.identity)).entries.find((item) => item.id === id);
-                if (!fresh) throw err;
-                if (countBlocks(fresh.payload.doc, blocks) > countBlocks(entry.payload.doc, blocks)) return fresh.handle.revision;
-                const again = parsePlanEntry({ ...fresh.payload, doc: { ...fresh.payload.doc, content: [...fresh.payload.doc.content, ...blocks] }, ai: nextAiStage(fresh.payload, stage) });
-                if (!again) throw err;
-                return save(again, fresh);
-              }
-            },
-          });
-          return {
-            text: live === 'appended' ? `Extended planning entry ${entry.id}; the editors who have it open see the addition now.` : `Extended planning entry ${entry.id}.`,
-          };
-        } catch (err) {
-          if (err instanceof LiveBusyError) return fail('This entry is open in a browser right now and its text could not be shared. Nothing was saved; ask the user to save or close the entry there, then try again.');
-          if (err instanceof LiveUnsavedError) return fail('The addition is already in the browser that has this entry open, but it could not be stored. Do not repeat it; ask the user to save the entry there.');
-          if (err instanceof LiveUnavailableError) return fail('Could not check whether this entry is open in a browser, so nothing was saved (an open editor could save over the addition). Try again in a moment.');
-          return fail(explain(err));
-        }
+        return appending(id ?? '', async () => {
+          try {
+            const open = await session.open(publicId);
+            requireDm(open);
+            requireModule(open, 'planning');
+            const entry = (await loadPlanning(open.summary.id, open.keys, open.identity)).entries.find((item) => item.id === id);
+            if (!entry) return fail('No planning entry with this id.');
+            const parsed = parsePlanEntry({ ...entry.payload, doc: appendMarkdown(entry.payload.doc, markdown), ai: nextAiStage(entry.payload, stage) });
+            if (!parsed) return fail('The entry would get too long or the formatting is not supported.');
+            // Heading ids are fixed before the live write, so the open editors and the stored entry get the same ones
+            const payload = { ...parsed, doc: ensureHeadingIds(parsed.doc) };
+            const added = markdownToDoc(markdown).content.length;
+            const dm = open.keys.keys.dm;
+            if (!dm) return fail('The DM key of this campaign is not available on this device.');
+            const blocks = payload.doc.content.slice(payload.doc.content.length - added);
+            const live = await appendWhileLive({
+              campaignId: open.summary.id,
+              entryId: entry.id,
+              dm,
+              revision: entry.handle.revision,
+              stored: entry.payload.doc,
+              blocks,
+              store: async (shared) => {
+                const save = async (next: PlanEntryPayload, previous: OpenPlanEntry) => (await savePlanEntry(open.summary.id, next, previous, open.keys, open.identity)).handle.revision;
+                try {
+                  return await save(payload, entry);
+                } catch (err) {
+                  if (!shared || !(err instanceof ContentRequestError) || err.status !== 409) throw err;
+                  // Somebody stored in between, perhaps an editor that had the addition already
+                  const fresh = (await loadPlanning(open.summary.id, open.keys, open.identity)).entries.find((item) => item.id === id);
+                  if (!fresh) throw err;
+                  if (countBlocks(fresh.payload.doc, blocks) > countBlocks(entry.payload.doc, blocks)) return fresh.handle.revision;
+                  const again = parsePlanEntry({ ...fresh.payload, doc: { ...fresh.payload.doc, content: [...fresh.payload.doc.content, ...blocks] }, ai: nextAiStage(fresh.payload, stage) });
+                  if (!again) throw err;
+                  return save(again, fresh);
+                }
+              },
+            });
+            return {
+              text: live === 'appended' ? `Extended planning entry ${entry.id}; the editors who have it open see the addition now.` : `Extended planning entry ${entry.id}.`,
+            };
+          } catch (err) {
+            if (err instanceof LiveBusyError) return fail('This entry is open in a browser right now and its text could not be shared. Nothing was saved; ask the user to save or close the entry there, then try again.');
+            if (err instanceof LiveUnsavedError) return fail('The addition is already in the browser that has this entry open, but it could not be stored. Do not repeat it; ask the user to save the entry there.');
+            if (err instanceof LiveUnavailableError) return fail(liveFailure(err, origin));
+            return fail(explain(err));
+          }
+        });
       },
     },
   ];

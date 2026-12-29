@@ -3,6 +3,7 @@ import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protoc
 import * as Y from 'yjs';
 import { presences } from '../../../src/lib/planning/livePresence';
 import { appendWhileLive, eventsOf, LiveBusyError, LiveUnavailableError, LiveUnsavedError } from '../planLive';
+import { inTurn, liveFailure } from '../tools/planning';
 import { deriveLiveKey, openLive, parseLivePacket, sealLive, type LivePacket } from '../../../src/lib/planning/live';
 import { seedDoc } from '../../../src/lib/planning/liveText';
 import type { PlanDoc } from '../../../src/lib/planning/doc';
@@ -226,6 +227,31 @@ describe('live writes into planning entries (D7)', () => {
     expect(stores).toBe(0);
   });
 
+  it('names what stopped it, and what helps', async () => {
+    const reasonOf = async () => {
+      const err: unknown = await append().catch((thrown: unknown) => thrown);
+      if (!(err instanceof LiveUnavailableError)) throw new Error('not stopped');
+      return [err.reason, liveFailure(err, 'https://realm.example')] as const;
+    };
+    const refusedWith = async (status: number) => {
+      relay('none', { answer: (packet) => (packet.type === 'hello' ? status : 200) });
+      return reasonOf();
+    };
+    expect(await refusedWith(503)).toEqual(['server', expect.stringContaining('server answer 503')]);
+    expect(await refusedWith(429)).toEqual(['too-many', expect.stringContaining('Wait a minute')]);
+    expect(await refusedWith(400)).toEqual(['not-understood', expect.stringContaining('https://realm.example/assistant')]);
+    expect(await refusedWith(412)).toEqual(['outdated', expect.stringContaining('https://realm.example/assistant')]);
+    expect(await refusedWith(403)).toEqual(['forbidden', expect.stringContaining('DM role')]);
+    expect(await refusedWith(401)).toEqual(['signed-out', expect.stringContaining('connect')]);
+    relay('none', { down: true });
+    expect((await reasonOf())[0]).toBe('server');
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
+    expect((await reasonOf())[0]).toBe('unreachable');
+    vi.stubGlobal('fetch', vi.fn(async (_: string, init?: RequestInit) => (init?.method ? Response.json({}) : new Response(new ReadableStream()))));
+    expect((await reasonOf())[0]).toBe('silent');
+    expect(stores).toBe(0);
+  });
+
   it('says so when the editors have the addition but the store failed', async () => {
     const failing = vi.fn(async () => Promise.reject(new Error('down')));
     relay('sharing');
@@ -234,5 +260,23 @@ describe('live writes into planning entries (D7)', () => {
     relay('none');
     await expect(append({ store: failing })).rejects.toThrow('down');
     expect(failing).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe('several additions at once', () => {
+  it('run one after another for the same entry, also after one that failed', async () => {
+    const queue = inTurn();
+    const steps: string[] = [];
+    const work = (name: string, fails = false) => async () => {
+      steps.push(`${name} starts`);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      steps.push(`${name} ends`);
+      if (fails) throw new Error(name);
+      return name;
+    };
+    const results = await Promise.allSettled([queue('a', work('first', true)), queue('a', work('second')), queue('b', work('other'))]);
+    expect(results.map(({ status }) => status)).toEqual(['rejected', 'fulfilled', 'fulfilled']);
+    expect(steps.filter((step) => !step.startsWith('other'))).toEqual(['first starts', 'first ends', 'second starts', 'second ends']);
+    expect(steps.indexOf('other starts')).toBeLessThan(steps.indexOf('second starts'));
   });
 });
