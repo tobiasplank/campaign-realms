@@ -309,7 +309,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   document_place: { part: 'documents', file: 'src/lib/documents/place.ts', writes: 1, reads: [1], changed: { entry: '20261225-give-to-npcs' }, optional: {} },
 
   // The table and the pictures of scenes
-  scene_picture: { part: 'presentation', file: 'src/lib/presentation/piece.ts', writes: 1, reads: [1], changed: { entry: '20261227-table' }, optional: { line: true, note: true } },
+  scene_picture: { part: 'presentation', file: 'src/lib/presentation/piece.ts', writes: 1, reads: [1], changed: { entry: '20261229-table-hint-on-sheet' }, optional: { name: true, line: true, note: true, once: true } },
   stage: { part: 'presentation', file: 'src/lib/presentation/stage.ts', writes: 1, reads: [1], changed: { entry: '20261227-table' }, optional: { 'shown.line': true, 'today[].line': true } },
   stage_queue: { part: 'presentation', file: 'src/lib/presentation/stage.ts', writes: 1, reads: [1], changed: { entry: '20261227-table' }, optional: {} },
 

@@ -115,7 +115,7 @@ export async function showPicture(context: Opened, id: string, payload: ScenePic
   const running = (await fetchRunningSession(context.campaignId))?.id ?? null;
   return changeStage(context, (stage) => {
     const now = new Date();
-    return show(stage, pieceOf(id, payload, now), running, now);
+    return show(stage, pieceOf(id, payload, now), running, now, payload.once);
   });
 }
 
@@ -138,6 +138,9 @@ async function storedPicture({ campaignId, keys, identity }: Opened, id: string)
   if (!opened.ok || opened.value.kind !== 'scene_picture') throw new StageUnreadableError(opened.ok ? 'damaged' : opened.reason);
   return { id, payload: opened.value.payload, handle: opened.handle, updatedAt: record.updatedAt };
 }
+
+/** What a form for the words doesn't ask for stays as it is */
+const kindOf = (before: OpenPicture | null): Pick<ScenePicturePayload, 'name' | 'once'> => (before ? { ...(before.payload.name ? { name: before.payload.name } : {}), ...(before.payload.once ? { once: true } : {}) } : {});
 
 /** What a form knows about the picture it stores, kept from one try to the next */
 export interface KeptPicture {
@@ -177,7 +180,7 @@ export async function keepPicture(context: Opened, file: Blob | null, words: Pic
   const before = mine.picture;
   if (!before || before.payload.line !== words.line || before.payload.note !== words.note) {
     try {
-      mine.picture = await savePicture(context, mine.id, { v: 1, image, preview, ...words }, before);
+      mine.picture = await savePicture(context, mine.id, { v: 1, image, preview, ...kindOf(before), ...words }, before);
       mine.unsure = false;
     } catch (err) {
       const taken = err instanceof ContentRequestError && err.taken;

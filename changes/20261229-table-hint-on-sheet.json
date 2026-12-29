@@ -3,5 +3,5 @@
     "presentation": "minor",
     "character-sheet": "patch"
   },
-  "summary": "Tell players on their character sheet that the DM shows a picture, with the way to the table"
+  "summary": "Tell players on their character sheet that the DM shows a picture, with the way to the table, and read pictures with a name or shown only once"
 }
