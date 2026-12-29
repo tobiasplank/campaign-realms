@@ -49,6 +49,7 @@ import { ADVANCEMENT_LIMITS, addLedgerEntry, standingOf } from '../../../lib/cam
 import { loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
 import { INVENTORY_LIMITS, applyInventoryChanges, itemKey, mayCreateFreeText, negateLine, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails, type TransferLine } from '../../../lib/campaign/inventory';
 import {
+  entryHolder,
   fetchInventory,
   holdingsOf,
   openInventory,
@@ -93,7 +94,7 @@ import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
 import { lootCondition, matchGear, mergeLoot } from '../../../lib/items/loot';
 import { sourceToBook, type LootPrefill } from '../../../lib/items/lootPrefill';
-import { addedByNpcs, takenFromNpcs, type NpcHoldings } from '../../../lib/items/npcLoot';
+import { addedByNpcs, stillWithNpcs, takenFromNpcs, type NpcHoldings } from '../../../lib/items/npcLoot';
 import { takeLootPrefill } from '../../../lib/items/lootPrefillRead';
 import { trinketOf } from '../../../lib/encounters/trinkets';
 import { localize } from '../../../lib/srd/content';
@@ -451,16 +452,16 @@ function Loader(props: Inner) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the context is set once; reloading storages on every change would loop
   }, [isDm, parties.ready, parties.parties, campaignId, context?.keys]);
 
-  // Storages read again while saving: the steps go on with them, and ask about entries that don't open
-  const onStorages: OnStorages = (partyIds, response, entries, unread) =>
+  // Inventories read again while saving: the steps go on with them, and ask about entries that don't open
+  const onReread: OnReread = (holders, response, entries, unread) =>
     setContext(
       (current) =>
         current && {
           ...current,
           response: withStorages(current.response, response),
           lacking: lacks(response),
-          entries: [...current.entries.filter(({ entry }) => !entry.partyId || !partyIds.includes(entry.partyId)), ...entries],
-          unread: rereadUnread(current.unread, (holder) => partyIds.some((id) => partyHolder(id) === holder), unread),
+          entries: [...current.entries.filter(({ entry }) => !holders.includes(entryHolder(entry))), ...entries],
+          unread: rereadUnread(current.unread, (holder) => holders.includes(holder), unread),
         },
     );
 
@@ -525,7 +526,7 @@ function Loader(props: Inner) {
       </Alert>
     );
   }
-  return <DistributionFlow {...props} context={context} parties={parties} onStorages={onStorages} />;
+  return <DistributionFlow {...props} context={context} parties={parties} onReread={onReread} />;
 }
 
 interface Plan {
@@ -543,9 +544,9 @@ interface Plan {
   storageShort: string[];
 }
 
-type OnStorages = (partyIds: readonly string[], response: InventoryResponse, entries: OpenedEntry[], unread: UnreadHolders) => void;
+type OnReread = (holders: readonly string[], response: InventoryResponse, entries: OpenedEntry[], unread: UnreadHolders) => void;
 
-function DistributionFlow(props: Inner & { context: WizardContext; parties: ReturnType<typeof usePartyData>; onStorages: OnStorages }) {
+function DistributionFlow(props: Inner & { context: WizardContext; parties: ReturnType<typeof usePartyData>; onReread: OnReread }) {
   const { campaignId, identity, dictionary, lang, isDm, leaderPartyId, context, parties, rules } = props;
   const t = dictionary.distribution;
   const c = dictionary.currencies;
@@ -554,11 +555,12 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   const [loot] = useState<LootPrefill | null>(() =>
     !(props.preselectNpc && context.npcs.some((npc) => npc.id === props.preselectNpc)) && isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('loot') ? takeLootPrefill(campaignId) : null,
   );
+  const npcHoldings = (npcId: string, entries: readonly OpenedEntry[]) => holdingsOf(entries, npcId, book, context.equipment.get(npcId), context.conditions);
   /** What the defeated NPCs hold as the page opens; the steps start with it */
   const [spoils] = useState<NpcHoldings[]>(() =>
     (loot?.npcs?.ids ?? [])
       .filter((id) => context.npcs.some((npc) => npc.id === id))
-      .map((npcId) => ({ npcId, ...holdingsOf(context.entries, npcId, book, context.equipment.get(npcId), context.conditions) })),
+      .map((npcId) => ({ npcId, ...npcHoldings(npcId, context.entries) })),
   );
   const carriers = spoils.filter((npc) => npc.items.length > 0 || Object.keys(npc.coins).length > 0);
   const [start] = useState<DistributionData>(() => {
@@ -567,6 +569,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   });
   const [data, setData] = useState(start);
   const [submitting, setSubmitting] = useState(false);
+  /** Coins and items on their way, and whether they are stored: a second try then only adds what is missing */
+  const sending = useRef<Sending | null>(null);
+  const stored = useRef(false);
   const [notice, setNotice] = useState<{ tone: 'danger' | 'warning'; message: string } | null>(null);
   const lackingText = context.lacking ? dictionary.partyStorage.gap.waitingLeader : null;
   const lackingNotice = useMemo(() => (lackingText ? { tone: 'warning' as const, message: lackingText } : null), [lackingText]);
@@ -724,16 +729,18 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, of which only the entries change
   }, [data, book, direction, context.entries, characters.join(), npcs.join(), storages.join()]);
 
-  /** What leaves the inventories of the defeated NPCs with this distribution */
-  const fromNpcs =
-    direction === 'give' && spoils.length > 0
-      ? takenFromNpcs(
-          spoils,
-          { coins: positive(start.coins), items: start.items.map((row) => changeOf(row, row.quantity ?? 0)) },
-          { coins: addPurses(...Object.values(plan.coins)), items: Object.values(plan.items).flat() },
-          book,
-        )
-      : [];
+  /** What leaves the inventories of the defeated NPCs with this distribution, and what of it they don't have any more */
+  const npcLoot = (entries: readonly OpenedEntry[]) => {
+    if (direction !== 'give' || spoils.length === 0) return { taken: [], gone: '' };
+    // What this page sent already doesn't count: an answer may have got lost, and the server takes it only once
+    const others = entries.filter(({ entry }) => !entry.distributionId || entry.distributionId !== sending.current?.id);
+    const given = { coins: addPurses(...Object.values(plan.coins)), items: Object.values(plan.items).flat() };
+    const offered = { coins: positive(start.coins), items: start.items.map((row) => changeOf(row, row.quantity ?? 0)) };
+    const left = stillWithNpcs(spoils, spoils.map(({ npcId }) => ({ npcId, ...npcHoldings(npcId, others) })), offered, given, book);
+    const { coins, items } = left.missing;
+    return { taken: takenFromNpcs(left.held, left.offered, given, book), gone: [formatPurse(coins, book, c, lang), items.length > 0 ? itemsText(items, context.labelOf, lang) : ''].filter(Boolean).join(', ') };
+  };
+  const { taken: fromNpcs, gone: goneFromNpcs } = npcLoot(context.entries);
 
   const remainderText = (remainder: Record<string, number>) =>
     Object.entries(remainder)
@@ -1214,7 +1221,9 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           ? formatMessage(t.notEnough, { characters: plan.short.join(', ') })
           : plan.storageShort.length > 0
             ? formatMessage(t.storageShort, { what: plan.storageShort.join(', ') })
-            : null,
+            : goneFromNpcs
+              ? formatMessage(t.npcsShort, { what: goneFromNpcs })
+              : null,
     render: () => (
       <div className="space-y-5">
         <WizardStepHeader title={t.steps.review} description={t.reviewIntro} />
@@ -1301,7 +1310,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     const opened = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
     const { entries } = opened;
     const closed = unreadOf(opened);
-    props.onStorages(partyIds, response, entries, closed);
+    props.onReread(partyIds.map(partyHolder), response, entries, closed);
     const gap = partyIds.some((id) => response.storageChanges?.[id] === undefined) ? 'waiting' : closed.size > 0 ? 'unreadable' : null;
     if (gap || ![...taken].every(([id, lines]) => storageCovers(entries, id, lines, book, context.conditions))) {
       // The notice about unread entries says it itself, unless the member already agreed to go on without them
@@ -1315,9 +1324,31 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     return withStorages(context.response, response);
   };
 
-  /** Coins and items on their way, and whether they are stored: a second try then only adds what is missing */
-  const sending = useRef<Sending | null>(null);
-  const stored = useRef(false);
+  /**
+   * Reads the inventories of the defeated NPCs again right before saving:
+   * another DM may have taken something from them. Null when more is handed
+   * out than there still is, or an entry doesn't open; the page says so
+   */
+  const readNpcs = async (keys: CampaignKeys): Promise<{ response: InventoryResponse; taken: typeof fromNpcs } | null> => {
+    const npcIds = spoils.map(({ npcId }) => npcId);
+    if (direction !== 'give' || npcIds.length === 0) return { response: context.response, taken: [] };
+    const response = await fetchInventory(campaignId, npcIds);
+    const opened = await openInventory(campaignId, response, { kind: 'dm', keys });
+    const closed = unreadOf(opened);
+    props.onReread(npcIds, response, opened.entries, closed);
+    if (needsConsent(closed, npcIds, accepted)) {
+      focusTarget('[data-unread-notice]');
+      setSubmitting(false);
+      return null;
+    }
+    const { taken, gone } = npcLoot(opened.entries);
+    if (gone) {
+      setNotice({ tone: 'warning', message: formatMessage(t.npcsShort, { what: gone }) });
+      setSubmitting(false);
+      return null;
+    }
+    return { response: withStorages(context.response, response), taken };
+  };
 
   const submit = async () => {
     setSubmitting(true);
@@ -1346,18 +1377,20 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           drafts.push({ id: uuidV7(), ...holder, coins, items, reason } as ChangeDraft);
         }
         // In the same step, so nothing is in two places
-        for (const { npcId, coins, items } of fromNpcs) drafts.push({ id: uuidV7(), characterId: npcId, coins, items, reason });
+        const npcSide = stored.current ? { response: context.response, taken: [] } : await readNpcs(keys);
+        if (!npcSide) return;
+        for (const { npcId, coins, items } of npcSide.taken) drafts.push({ id: uuidV7(), characterId: npcId, coins, items, reason });
         // Taking something away is no loot, so the fight stays open for it
         if (loot?.fight && direction === 'give') {
           if (!stored.current) {
             sending.current = sendingOf(sending.current, JSON.stringify([plan.coins, plan.items, plan.xp, reason]), uuidV7);
-            await recordFightLoot(campaignId, keys, identity, context.response, loot.fight, drafts, sending.current.id);
+            await recordFightLoot(campaignId, keys, identity, npcSide.response, loot.fight, drafts, sending.current.id);
             stored.current = true;
           }
         } else if (drafts.length > 0 && !stored.current) {
           const taken = new Map(direction === 'take' ? drafts.flatMap((draft) => (draft.partyId ? [[draft.partyId, [negateLine(draft)]] as const] : [])) : []);
           const sent = await sendOnTop(
-            context.response,
+            npcSide.response,
             (response) => recordInventoryChanges(campaignId, keys, identity, response, drafts, uuidV7()),
             () => readStorages(keys, taken),
           );

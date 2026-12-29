@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultCurrencyBook } from '../../campaign/currency';
 import type { ItemChange } from '../../campaign/inventory';
-import { addedByNpcs, takenFromNpcs, type NpcHoldings } from '../npcLoot';
+import { addedByNpcs, stillWithNpcs, takenFromNpcs, type NpcHoldings } from '../npcLoot';
 
 const book = defaultCurrencyBook();
 const item = (slug: string, quantity = 1, condition?: string): ItemChange => ({ ref: `srd:item:${slug}`, quantity, ...(condition ? { condition } : {}) });
@@ -60,5 +60,53 @@ describe('what leaves their inventories', () => {
     const letter: ItemChange = { name: 'Letter', quantity: 1, text: 'Sealed' };
     const [taken] = takenFromNpcs([npc('a', [letter])], line([letter]), line([letter]), book);
     expect(taken.items).toEqual([{ ...letter, quantity: -1 }]);
+  });
+});
+
+describe('inventories that changed while the loot was shared out', () => {
+  const before = [npc('a', [item('scimitar', 1, 'worn'), item('javelin', 3)], gp(20)), npc('b', [item('scimitar', 1, 'good')], gp(5))];
+  const all = line([item('scimitar', 1, 'worn'), item('scimitar', 1, 'good'), item('javelin', 3)], gp(25));
+
+  it('change nothing while they hold what they held', () => {
+    expect(stillWithNpcs(before, before, all, all, book)).toEqual({ held: before, offered: all, missing: line() });
+    // What an NPC got meanwhile is no loot
+    const richer = [npc('a', [...before[0].items, item('shield')], gp(90)), before[1]];
+    expect(stillWithNpcs(before, richer, all, all, book)).toEqual({ held: before, offered: all, missing: line() });
+  });
+
+  it('never hand out coins another DM took', () => {
+    const now = [npc('a', before[0].items), before[1]];
+    const { held, offered, missing } = stillWithNpcs(before, now, all, all, book);
+    expect(missing).toEqual(line([], gp(20)));
+    // With five less than that it is still too much, with what is left it fits and comes from the other NPC
+    expect(stillWithNpcs(before, now, all, line([], gp(10)), book).missing).toEqual(line([], gp(5)));
+    expect(stillWithNpcs(before, now, all, line([], gp(5)), book).missing).toEqual(line());
+    expect(takenFromNpcs(held, offered, line([], gp(5)), book)).toEqual([{ npcId: 'b', items: [], coins: gp(-5) }]);
+  });
+
+  it('never hand out items another DM took, and name them', () => {
+    const now = [npc('a', [item('javelin')], gp(20)), before[1]];
+    const { offered, missing } = stillWithNpcs(before, now, all, all, book);
+    expect(missing).toEqual(line([item('scimitar', 1, 'good'), item('javelin', 2)]));
+    expect(offered.items).toEqual([item('scimitar', 1, 'good'), item('javelin', 1)]);
+    expect(stillWithNpcs(before, now, all, line([item('scimitar', 1, 'good'), item('javelin')], gp(25)), book).missing).toEqual(line());
+  });
+
+  it('let what other opponents left go out all the same', () => {
+    const more = line([...all.items, item('javelin', 4)], gp(35));
+    const nothing = [npc('a', []), npc('b', [])];
+    expect(stillWithNpcs(before, nothing, more, line([item('javelin', 4)], gp(10)), book).missing).toEqual(line());
+    expect(stillWithNpcs(before, nothing, more, line([item('javelin', 5)], gp(11)), book).missing).toEqual(line([item('javelin')], gp(1)));
+  });
+
+  it('take the piece as it is now: mended, or changed into other coins', () => {
+    const now = [npc('a', [item('scimitar', 1, 'good'), item('javelin', 3)], { 'srd:sp': 200 }), before[1]];
+    const { held, offered, missing } = stillWithNpcs(before, now, all, all, book);
+    expect(missing).toEqual(line());
+    expect(takenFromNpcs(held, offered, all, book)[0]).toEqual({ npcId: 'a', items: [item('scimitar', -1, 'good'), item('javelin', -3)], coins: { 'srd:sp': -200 } });
+  });
+
+  it('count an NPC that is gone as empty', () => {
+    expect(stillWithNpcs(before, [], all, all, book).missing).toEqual(line([item('scimitar', 2, 'good'), item('javelin', 3)], gp(25)));
   });
 });
