@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { de as german } from '../../../i18n/de';
 import { en as english } from '../../../i18n/en';
 import { sheetAttackOptions } from '../../encounters/npcCombat';
-import { weaponFacts } from '../../encounters/weaponFacts';
+import { opensSecond, weaponFacts } from '../../encounters/weaponFacts';
 import { parsePremade, type PremadeRow } from '../../premade/premade';
 import { srd } from '../../rules/srd521/__tests__/fixtures';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
@@ -39,6 +39,15 @@ describe('the second attack with a Light weapon (SRD 5.2.1 Light and Nick)', () 
     expect(second(sheet, 'Kurzschwert, Zweitwaffe')?.cost).toBe('bonus');
     expect(own('light', sheet)).toContain('Der zweite Angriff mit Krummsäbel gehört zu deiner Aktion');
     expect(own('nick', sheet)).toContain('steht bei der Aktion');
+  });
+
+  it('follows another Light weapon, or the same kind with two of it', () => {
+    const opens = (items: string[]) => {
+      const facts = weaponFacts({ ...sheetOf('halfling-rogue'), carried: items.map((item) => ({ item, quantity: 1 })) }, srd, 'de', 'Waffenloser Schlag', SECOND);
+      return opensSecond(facts, facts.get('Kurzschwert, Zweitwaffe')!);
+    };
+    expect(opens([SHORTSWORD, SCIMITAR])).toEqual(['Krummsäbel']);
+    expect(opens([SHORTSWORD, SHORTSWORD])).toEqual(['Kurzschwert']);
   });
 });
 

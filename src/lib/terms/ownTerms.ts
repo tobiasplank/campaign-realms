@@ -8,7 +8,7 @@ import type { FeatureAction } from '../encounters/features';
 import type { SpellAction } from '../encounters/spellActions';
 import type { WeaponFacts } from '../encounters/weaponFacts';
 import { secondAttackCost } from '../play/attacks';
-import { formatModifier, localDice } from '../play/dice';
+import { localDice, signed } from '../play/dice';
 import { sneakOf } from '../play/sneakAttack';
 import type { CharacterPlayState, PlayLimits } from '../play/state';
 import type { RulesContent } from '../rules/srd521/content';
@@ -53,11 +53,11 @@ export function ownTerm(id: TermId, input: OwnTermInput): string | null {
   switch (id) {
     case 'finesse': {
       const ability = modifier('dex') >= modifier('str') ? 'dex' : 'str';
-      return withProperty.length === 0 ? own.none : formatMessage(own.finesse, { weapons: names(withProperty), ability: dictionary.rules.abilities[ability], value: formatModifier(modifier(ability)) });
+      return withProperty.length === 0 ? own.none : formatMessage(own.finesse, { weapons: names(withProperty), ability: dictionary.rules.abilities[ability], value: signed(modifier(ability)) });
     }
     case 'ranged': {
       const ranged = main.filter((entry) => entry.ranged);
-      return ranged.length === 0 ? own.none : formatMessage(own.ranged, { weapons: names(ranged), value: formatModifier(modifier('dex')) });
+      return ranged.length === 0 ? own.none : formatMessage(own.ranged, { weapons: names(ranged), value: signed(modifier('dex')) });
     }
     case 'range': {
       const far = main.flatMap(({ weapon, attack }) => (attack.distance ? [formatMessage(own.distance, { weapon, normal: feet(attack.distance[0]), long: feet(attack.distance[1]) })] : []));
@@ -105,17 +105,17 @@ export function ownTerm(id: TermId, input: OwnTermInput): string | null {
       return formatMessage(text, { weapons: names(able) });
     }
     case 'save':
-      return formatMessage(own.saves, { values: ABILITIES.map((ability) => `${dictionary.rules.abilities[ability]} ${formatModifier(sheet.abilities[ability].save)}`).join(', ') });
+      return formatMessage(own.saves, { values: ABILITIES.map((ability) => `${dictionary.rules.abilities[ability]} ${signed(sheet.abilities[ability].save)}`).join(', ') });
     case 'ac':
       return formatMessage(own.value, { value: sheet.armorClass.value });
     case 'proficiency':
-      return formatMessage(own.counted, { value: formatModifier(sheet.proficiencyBonus) });
+      return formatMessage(own.counted, { value: signed(sheet.proficiencyBonus) });
     case 'bonus':
     case 'reaction':
       return listed(costing(id));
     case 'opportunity': {
       const melee = main.find((entry) => !entry.ranged);
-      return melee ? formatMessage(own.opportunity, { weapon: melee.weapon, hit: formatModifier(melee.attack.attackBonus), damage: dice(melee.attack.damage) }) : own.nothing;
+      return melee ? formatMessage(own.opportunity, { weapon: melee.weapon, hit: signed(melee.attack.attackBonus), damage: dice(melee.attack.damage) }) : own.nothing;
     }
     case 'sneak': {
       const sneak = sneakOf(sheet, content);

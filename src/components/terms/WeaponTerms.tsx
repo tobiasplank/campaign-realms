@@ -14,6 +14,9 @@ import type { RulesContent } from '../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../lib/rules/srd521/types';
 import { termName, type TermId } from '../../lib/terms/terms';
 import TermExplain from './TermExplain';
+import styles from '../../styles/terms.late.css?url';
+
+export { styles };
 
 interface WeaponTermsProps {
   /** Reference of the weapon */

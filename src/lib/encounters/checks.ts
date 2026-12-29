@@ -46,3 +46,18 @@ export function checkEntries(sheet: Pick<CharacterSheet, 'skills' | 'abilities'>
 
 /** The checks a search finds; an empty search finds all */
 export const findChecks = (entries: readonly CheckEntry[], query: string): CheckEntry[] => entries.filter((entry) => textsMatch(query, entry.words));
+
+/** Skills fights ask for most; they stand first */
+const OFTEN: ReadonlySet<Skill> = new Set(['acrobatics', 'athletics', 'stealth', 'insight', 'medicine', 'perception']);
+
+export type CheckGroup = 'often' | 'more' | CheckKind;
+
+/** The checks under their headings: all skills in two parts, the few of a search in one; empty groups stay out */
+export function checkGroups(entries: readonly CheckEntry[]): { group: CheckGroup; entries: CheckEntry[] }[] {
+  const of = (kind: CheckKind) => entries.filter((entry) => entry.kind === kind);
+  const skills = of('skill');
+  const often = (entry: CheckEntry) => entry.skill !== undefined && OFTEN.has(entry.skill);
+  const parts: { group: CheckGroup; entries: CheckEntry[] }[] =
+    skills.length === SKILLS.length ? [{ group: 'often', entries: skills.filter(often) }, { group: 'more', entries: skills.filter((entry) => !often(entry)) }] : [{ group: 'skill', entries: skills }];
+  return [...parts, { group: 'check' as const, entries: of('check') }, { group: 'save' as const, entries: of('save') }].filter((part) => part.entries.length > 0);
+}

@@ -548,12 +548,10 @@ export const texts: typeof english = {
       featureUsesLeft: "Noch {left} Anwendungen",
       opportunityName: "Gelegenheitsangriff: {weapon}",
       standardActions: "Standardaktionen",
-      reactionModeHint: "Nicht dein Zug: deine Reaktionen. Eine vorbereitete Aktion verbraucht ebenfalls deine Reaktion.",
-      readied: "Vorbereitete Aktion",
       takeAction: "Aktion ausführen",
       actLine: { other: "{name}: {action}", name: "Du: {action}" },
       actLineTarget: { other: "{name}: {action} für {target}", name: "Du: {action} für {target}" },
-      tabs: { label: "Schritte einer Aktion", actions: "Aktionen", spells: "Zauberbuch", target: "Ziel", rolls: "Würfe", toTarget: "Ziel wählen", noRolls: "In diesem Zug noch nichts gewürfelt." },
+      tabs: { toTarget: "Ziel wählen", noRolls: "In diesem Zug noch nichts gewürfelt." },
       spentUse: "Verbraucht",
       economy: {
         label: "Was {name} in diesem Zug genutzt hat",
@@ -577,8 +575,6 @@ export const texts: typeof english = {
       mode: "Wurfart",
       actions: "Aktionen",
       spells: "Zauber",
-      slotsFree: "{left} von {max} Plätzen frei",
-      pactFree: "Paktmagie: {left} von {max} Plätzen frei",
       noSlots: "Kein Zauberplatz mehr frei",
       castBlocked: {
         short: "Auf dem Gerät der spielenden Person wirken",
@@ -607,7 +603,6 @@ export const texts: typeof english = {
         dm: "Dieser Zauber nennt weder Angriff noch Rettungswurf, Schaden oder Heilung. Im Kampf wird deshalb nichts gewürfelt. Trage die Werte in den Kampagneninhalten beim Zauber ein.",
       },
       targetsOptional: "Ziele (freiwillig)",
-      freeCast: "ohne Zauberplatz",
       sneak: {
         label: "{name}: +{dice} Schaden",
         advantage: "Zählt durch den Vorteil. Einmal pro Zug und nur bei einem Treffer.",

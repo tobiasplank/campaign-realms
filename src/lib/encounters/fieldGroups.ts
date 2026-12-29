@@ -26,9 +26,9 @@ export const freeCosts = (turn: FieldTurn): ActionCost[] => (['action', 'bonus',
 export type SecondAttack = 'waits' | 'open' | 'used';
 
 /**
- * The extra attack of the Light property: it follows an attack with a Light
- * weapon in the same turn and counts once. `light`: names of the character's
- * Light weapon attacks; `second`: names of the extra attacks. An attack with
+ * The extra attack of the Light property: it follows an attack with another
+ * Light weapon in the same turn and counts once. `light`: names of the attacks
+ * that open it (`opensSecond`); `second`: names of all extra attacks. An attack with
  * a feature's extra dice carries them behind its name.
  */
 export function secondAttack(rolled: readonly Pick<AttackRecord, 'name' | 'withdrawn'>[], light: readonly string[], second: readonly string[]): SecondAttack {

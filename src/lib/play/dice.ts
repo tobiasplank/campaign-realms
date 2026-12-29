@@ -77,6 +77,9 @@ export function formatModifier(value: number): string {
   return value === 0 ? '' : value > 0 ? `+${value}` : `${value}`;
 }
 
+/** A value with its sign, also `+0`, where a number stands on its own */
+export const signed = (value: number): string => (value < 0 ? String(value) : `+${value}`);
+
 export function formatDice(formula: DiceFormula): string {
   return formula.terms.map((term) => `${term.count}d${term.sides}`).join('+') + formatModifier(formula.modifier);
 }
