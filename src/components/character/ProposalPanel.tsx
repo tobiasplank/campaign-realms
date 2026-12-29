@@ -21,7 +21,7 @@ import type { Identity } from '../../lib/crypto/identity';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
 import { fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
 import { describeProblem } from '../campaign/players/problemText';
-import { issueTarget } from '../../lib/characters/wizardChecklist';
+import { issueHref } from '../../lib/characters/wizardChecklist';
 import { reportSheetSave } from './logReport';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { acceptedCompanions, acceptedProfile, acceptedStory, applyAccepted, changesBuild, patchProfile, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProfilePatch, type ProposalItem } from '../../lib/rules/srd521/proposals';
@@ -210,7 +210,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   /** Opens the step of the wizard where the point is changed */
   const editLink = (item: ProposalItem, step: ItemStep | undefined): string => {
     const [code, path] = item.key?.split('|') ?? [];
-    return code && path && step ? `${editHref}?step=${issueTarget({ severity: 'error', code, path }, resolveBuild(step.before, content)).step}` : editHref;
+    return code && path && step ? issueHref(editHref, { severity: 'error', code, path }, resolveBuild(step.before, content)) : editHref;
   };
 
   const differencesOf = (step: ItemStep | undefined): Difference[] => {

@@ -101,7 +101,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         if (!titleHit && shownOptions.length === 0) return null;
         if (slot.options === null) {
           return (
-            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-2">
+            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-2">
               <h3 className="text-sm font-semibold text-fg">{title}</h3>
               <p className="text-xs text-fg-muted">{t.choices.pending}</p>
             </section>
@@ -133,7 +133,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
             />
           );
           return (
-            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
+            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-3" aria-label={title}>
               {header}
               {/* A matching slot title shows every spell; otherwise the picker filters by the step search */}
               {titleHit && filter.active ? <WizardSearchAll>{picker}</WizardSearchAll> : picker}
@@ -146,7 +146,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
           const scores = resolved.build.abilities ? abilityScoresBefore(resolved, slot.id) : null;
           const limit = slot.maximum ?? SCORE_MAX;
           return (
-            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
+            <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-3" aria-label={title}>
               {header}
               <ul className="grid gap-2 sm:grid-cols-2">
                 {slot.options.map((ability) => {
@@ -181,7 +181,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
         const picture = optionPictures(pictured, content, pictureKindOf(slot), slot.options);
         const wide = slot.kind === 'equipment-option' || slot.kind === 'class-option' || slot.kind === 'feat' || slot.kind === 'subclass';
         return (
-          <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="space-y-3" aria-label={title}>
+          <section key={slot.id} id={slotAnchorId(slot.id)} data-open-choice={isSlotOpen(slot, resolved.picks) ? 'true' : undefined} className="scroll-mt-24 space-y-3" aria-label={title}>
             {header}
             <div
               role={single ? 'radiogroup' : 'group'}

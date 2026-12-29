@@ -4,7 +4,9 @@
  * - Flattens the visible main steps (parents followed by their children)
  *   into the linear order used by Next / Back.
  * - Jumping forward validates every step before the target and stops at
- *   the first invalid one; going back never validates.
+ *   the first invalid one; going back never validates. Only `open` goes
+ *   straight to a step: whoever follows a link or the checklist to one open
+ *   point must land there, whatever else is still missing.
  * - Keeps the current step in the URL (?step=...), so reload, deep links
  *   and the browser back button work.
  * - Falls back to the parent (or the first step) when the current step
@@ -41,6 +43,8 @@ export interface WizardState<TData> {
   next: () => boolean;
   back: () => void;
   goTo: (key: string) => void;
+  /** Opens a step without looking at the ones before it (address, checklist); submitting still validates all */
+  open: (key: string) => void;
   /** Validates the whole flow; jumps to the first invalid step */
   validateAll: () => boolean;
 }
@@ -171,6 +175,13 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
     [currentKey, flow, flowIndex, validateBefore, navigate]
   );
 
+  const open = useCallback(
+    (key: string) => {
+      if (key !== currentKey) navigate(key);
+    },
+    [currentKey, navigate]
+  );
+
   const next = useCallback((): boolean => {
     if (flowIndex === -1) return false;
     const message = flow[flowIndex].validate?.(data) ?? null;
@@ -219,6 +230,7 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
     next,
     back,
     goTo,
+    open,
     validateAll,
   };
 }

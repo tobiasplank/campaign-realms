@@ -63,6 +63,15 @@ export function issueTarget(issue: Issue, resolved: ResolvedBuild): { step: Chec
   return { step: 'class', selector: null };
 }
 
+/** Address of the edit wizard at the place an issue is fixed: its step, and the single choice behind `#` (never sent to the server) */
+export function issueHref(editHref: string, issue: Issue, resolved: ResolvedBuild): string {
+  const { step, selector } = issueTarget(issue, resolved);
+  return `${editHref}?step=${step}${selector ?? ''}`;
+}
+
+/** The anchor `issueHref` put into an address, null for anything else */
+export const anchorOf = (hash: string): string | null => (/^#[a-zA-Z][a-zA-Z0-9_-]{0,199}$/.test(hash) ? hash : null);
+
 export type ChecklistState = 'done' | 'open' | 'warning';
 
 export type ChecklistTask =

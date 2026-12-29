@@ -15,7 +15,7 @@ import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/players';
 import { describeProblem } from '../campaign/players/problemText';
 import { splitProblems } from '../../lib/characters/allowances';
-import { issueTarget } from '../../lib/characters/wizardChecklist';
+import { issueHref } from '../../lib/characters/wizardChecklist';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../lib/rules/srd521/content';
 import { characterProblems, isAsked } from '../../lib/rules/srd521/problems';
@@ -88,7 +88,7 @@ export default function SheetFixes({ characterId, build, content, options, label
   const aboutIncreases = increases && textOf(increases);
   const others = points
     .filter((problem) => problem !== increases)
-    .map((problem) => ({ ...openPoint(problem, issues, resolved, content, labels, dictionary, lang, textOf(problem)), href: `${editHref}?step=${issueTarget(problem.issue, resolved).step}` }));
+    .map((problem) => ({ ...openPoint(problem, issues, resolved, content, labels, dictionary, lang, textOf(problem)), href: issueHref(editHref, problem.issue, resolved) }));
 
   return (
     <>

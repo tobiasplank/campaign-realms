@@ -69,7 +69,8 @@ import { useAllowances } from '../useAllowances';
 import StepParty, { type WizardParties } from './StepParty';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
 import { ChecklistButton, ChecklistPanel, openTask } from './WizardChecklist';
-import { firstOpen } from '../../../lib/characters/wizardChecklist';
+import { anchorOf, firstOpen } from '../../../lib/characters/wizardChecklist';
+import { focusTarget } from '../../../lib/ui/focusTarget';
 import { RollStreamProvider } from '../../play/RollStream';
 import { usePartyData } from '../../campaign/workspace/usePartyData';
 import { joinParty, partiesOf } from '../../../lib/campaign/parties';
@@ -370,6 +371,13 @@ function Editor({
     const key = new URLSearchParams(window.location.search).get(STEP_PARAM);
     return key ? { key, nonce: 1 } : null;
   });
+  // A link to one open choice names it behind `#`: point at it once, then forget it, or every later step would keep it
+  useEffect(() => {
+    const anchor = anchorOf(window.location.hash);
+    if (!anchor) return;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    focusTarget(anchor);
+  }, []);
   // The checklist opens steps from outside the step content (S5)
   const jump = useCallback((key: string) => setRequestedStep((previous) => ({ key, nonce: (previous?.nonce ?? 1) + 1 })), []);
 

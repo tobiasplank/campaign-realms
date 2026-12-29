@@ -8,8 +8,11 @@ import { scrollBehavior } from './motion';
 const FLASH_MS = 1600;
 const MAX_FRAMES = 60;
 
+/** Centers what fits the window; anything taller starts at its top, or its heading would stand above the edge */
+export const blockFor = (height: number, windowHeight: number): ScrollLogicalPosition => (height > windowHeight * 0.75 ? 'start' : 'center');
+
 export function flashElement(element: Element): void {
-  element.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+  element.scrollIntoView({ behavior: scrollBehavior(), block: blockFor(element.getBoundingClientRect().height, window.innerHeight) });
   element.removeAttribute('data-flash');
   // Restart the animation when the same element is flashed twice.
   void (element as HTMLElement).offsetWidth;
@@ -21,12 +24,15 @@ export function flashElement(element: Element): void {
   focusable?.focus({ preventScroll: true });
 }
 
-/** Finds `selector` (now or within the next frames) and flashes it. */
+/**
+ * Finds `selector` (now or within the next frames) and flashes it. Two frames
+ * later, because a view that has just opened first scrolls to its own top.
+ */
 export function focusTarget(selector: string, root: ParentNode = document): void {
   let frames = 0;
   const tick = () => {
     const element = root.querySelector(selector);
-    if (element) flashElement(element);
+    if (element) requestAnimationFrame(() => requestAnimationFrame(() => flashElement(element.isConnected ? element : (root.querySelector(selector) ?? element))));
     else if (frames++ < MAX_FRAMES) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

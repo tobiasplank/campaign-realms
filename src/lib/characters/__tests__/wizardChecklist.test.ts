@@ -3,7 +3,7 @@ import { resolveBuild } from '../../rules/srd521/choices';
 import { validateResolved } from '../../rules/srd521/validate';
 import { fighterBuild, makeBuild, ref, srd } from '../../rules/srd521/__tests__/fixtures';
 import type { CharacterBuild } from '../../rules/srd521/types';
-import { firstOpen, issueTarget, slotAnchorId, wizardChecklist } from '../wizardChecklist';
+import { anchorOf, firstOpen, issueHref, issueTarget, slotAnchorId, wizardChecklist } from '../wizardChecklist';
 
 const checklistOf = (build: CharacterBuild, name = 'Bram') => {
   const resolved = resolveBuild(build, srd);
@@ -52,6 +52,16 @@ describe('the character wizard checklist (S5)', () => {
     expect(items.find((item) => item.id === 'slot:class.skills')).toMatchObject({ state: 'open', step: 'class-options', selector: `#${slotAnchorId('class.skills')}` });
     // The engine's open point for that slot is part of the task, not a second entry
     expect(items.filter((item) => item.task.kind === 'issue' && item.task.issue.path.startsWith('class.skills'))).toEqual([]);
+  });
+
+  it('links to the step and the single choice, and reads only such an anchor back', () => {
+    const { resolved } = checklistOf(fighterBuild());
+    const skills = { severity: 'error', code: 'choice.duplicate', path: 'class.skills' } as const;
+    const href = issueHref('/characters/x/edit', skills, resolved);
+    expect(href).toBe('/characters/x/edit?step=class-options#choice-class-skills');
+    expect(anchorOf(new URL(href, 'https://realm.test').hash)).toBe('#choice-class-skills');
+    expect(issueHref('/e', { severity: 'error', code: 'missing', path: 'species' }, resolved)).toBe('/e?step=species');
+    for (const other of ['', '#', '#a b', '#a,body', '#%22', '#1']) expect(anchorOf(other)).toBeNull();
   });
 
   it('puts species and language slots at their own steps', () => {
