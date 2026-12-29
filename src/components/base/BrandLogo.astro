@@ -10,7 +10,7 @@ interface Props {
   href?: string;
   size?: 'sm' | 'md' | 'xl';
   showName?: boolean;
-  /** Show the wordmark only from the small breakpoint up (navbars on phones) */
+  /** Show the wordmark only from the small breakpoint up (navbars on phones); screen readers always read it as the link's name */
   compactName?: boolean;
   pulse?: boolean;
   class?: string;
@@ -33,7 +33,7 @@ const Tag = href ? 'a' : 'div';
 <Tag href={href} class:list={['inline-flex items-center gap-2 group', className]}>
   <BrandSeal size={sealSize} class={['transition-transform group-hover:scale-105', pulse && 'animate-pulse'].filter(Boolean).join(' ')} />
   {showName && (
-    <span class:list={['font-serif font-bold text-accent', nameSize, { 'hidden sm:inline': compactName }]}>
+    <span class:list={['font-serif font-bold text-accent', nameSize, { 'max-sm:sr-only': compactName }]}>
       {t('nav.wordmark')}
     </span>
   )}
