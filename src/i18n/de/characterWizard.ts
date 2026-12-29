@@ -303,6 +303,7 @@ export const texts: typeof english = {
       backgroundRequired: "Wähle einen Hintergrund.",
       speciesRequired: "Wähle eine Spezies.",
       abilitiesRequired: "Verteile alle Attributswerte.",
+      increasesRequired: "Wähle noch, welche Attributswerte dein Hintergrund erhöht.",
       nameRequired: "Gib deinem Charakter einen Namen.",
       incomplete: "Einige Auswahlen sind noch offen. Sieh in der Zusammenfassung nach.",
       choicesOpen: "Einige Auswahlen dieses Schritts sind noch offen.",

@@ -1,4 +1,4 @@
 {
-  "parts": { "character-sheet": "minor", "rules-engine": "patch", "players": "patch" },
-  "summary": "List what is missing or doesn't fit on a sheet in one quiet card that says why, and mention free prepared spells only in the spellbook"
+  "parts": { "character-sheet": "minor", "character-wizard": "patch", "rules-engine": "patch", "players": "patch" },
+  "summary": "List what is missing or doesn't fit on a sheet in one quiet card that says why, and mention free prepared spells only in the spellbook, so they keep nobody from saving a character"
 }

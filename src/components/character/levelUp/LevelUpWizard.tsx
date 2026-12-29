@@ -71,6 +71,8 @@ import { refKey, withCurrentRefs, type ContentSource, type RulesContent } from '
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
 import { averageHitDie, laterLevelDice, levelHitPoints } from '../../../lib/rules/srd521/hitPoints';
 import { collectReferences } from '../../../lib/rules/srd521/references';
+import { freePlacesAsHints } from '../../../lib/rules/srd521/problems';
+import { preparedSpellSlots } from '../../../lib/rules/srd521/restChoices';
 import { isComplete, MAX_LEVEL, validateResolved, type RulesOptions } from '../../../lib/rules/srd521/validate';
 import type { CharacterBuild, ChoiceSlot, DerivedFeature } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
@@ -225,7 +227,7 @@ function Editor({
   const sheetAfter = useMemo(() => deriveFromResolved(finalResolved, content), [finalResolved, content]);
   const rulesOptions = useMemo<RulesOptions>(() => ({ maxLevel: earned, ...(campaign ? { homebrew: campaign.homebrew, multiclass: campaign.multiclass } : {}) }), [earned, campaign]);
   const { points: allowed, unknown: allowedUnknown } = useAllowances();
-  const issues = useMemo(() => withoutAllowed(validateResolved(finalResolved, content, rulesOptions), finalResolved, allowed), [finalResolved, content, rulesOptions, allowed]);
+  const issues = useMemo(() => freePlacesAsHints(withoutAllowed(validateResolved(finalResolved, content, rulesOptions), finalResolved, allowed), finalResolved, content), [finalResolved, content, rulesOptions, allowed]);
 
   if (available === 0) {
     return (
@@ -241,7 +243,11 @@ function Editor({
 
   const name = opened.card.value.name;
   const newSlots = (info: LevelInfo): ChoiceSlot[] => info.changes.slots.map((entry) => entry.slot);
-  const openIn = (info: LevelInfo) => newSlots(info).some((slot) => isSlotOpen(slot, info.resolvedAfter.picks));
+  const openIn = (info: LevelInfo) => {
+    // Places among prepared spells may stay free
+    const prepared = preparedSpellSlots(info.resolvedAfter, content);
+    return newSlots(info).some((slot) => !prepared.has(slot.id) && isSlotOpen(slot, info.resolvedAfter.picks));
+  };
 
   /** Picks of enlarged slots made before the level (with the level's replacement): they stay */
   const keptIn = (info: LevelInfo): Map<string, Set<string>> => {

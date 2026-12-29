@@ -22,6 +22,7 @@ import { withoutAllowed } from '../../../lib/characters/allowances';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
+import { freePlacesAsHints } from '../../../lib/rules/srd521/problems';
 import { MAX_LEVEL, validateResolved, type RulesOptions } from '../../../lib/rules/srd521/validate';
 import type { CharacterSheet, ChoiceSlot, Issue } from '../../../lib/rules/srd521/types';
 import { useOptionPictures } from './optionPictures';
@@ -78,11 +79,13 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
   const resolved = useMemo(() => resolveBuild(data.build, content), [data.build, content]);
   const sheet = useMemo(() => deriveFromResolved(resolved, content), [resolved, content]);
   const { points: allowed } = useAllowances();
-  const issues = useMemo(() => withoutAllowed(validateResolved(resolved, content, rulesOptions), resolved, allowed), [resolved, content, rulesOptions, allowed]);
+  const issues = useMemo(() => freePlacesAsHints(withoutAllowed(validateResolved(resolved, content, rulesOptions), resolved, allowed), resolved, content), [resolved, content, rulesOptions, allowed]);
+  const checklist = useMemo(() => wizardChecklist(resolved, issues, data.name).map((item) => ({ ...item, step: `${keyPrefix}${item.step}` })), [resolved, issues, data.name, keyPrefix]);
   const key = (name: string) => `${keyPrefix}${name}`;
 
   const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures };
-  const openSlots = (filter: (slot: ChoiceSlot) => boolean) => resolved.slots.filter(filter).some((slot) => isSlotOpen(slot, resolved.picks));
+  // Picks are missing and the checklist asks for them: places among prepared spells may stay free
+  const openSlots = (filter: (slot: ChoiceSlot) => boolean) => checklist.some(({ task, state }) => task.kind === 'slot' && state === 'open' && isSlotOpen(task.slot, resolved.picks) && filter(task.slot));
 
   const classChildren: WizardStep<CharacterDraft>[] = [];
   if (resolved.slots.some(isSubclassSlot)) {
@@ -157,10 +160,11 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
   const abilitiesStep: WizardStep<CharacterDraft> = {
     key: key('abilities'),
     label: t.steps.abilities,
-    validate: () =>
-      issues.some((issue) => issue.severity !== 'warning' && (issue.code.startsWith('abilities.') || issue.code.startsWith('background-bonus.')))
-        ? t.validation.abilitiesRequired
-        : null,
+    validate: () => {
+      const open = issues.filter((issue) => issue.severity !== 'warning');
+      if (open.some((issue) => issue.code.startsWith('abilities.'))) return t.validation.abilitiesRequired;
+      return open.some((issue) => issue.code.startsWith('background-bonus.')) ? t.validation.increasesRequired : null;
+    },
     render: () => (
       <StepAbilities
         {...stepProps}
@@ -176,7 +180,6 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
     const target = targetOf(issue, resolved);
     return { step: key(target.step), selector: target.selector };
   };
-  const checklist = useMemo(() => wizardChecklist(resolved, issues, data.name).map((item) => ({ ...item, step: `${keyPrefix}${item.step}` })), [resolved, issues, data.name, keyPrefix]);
 
   return { resolved, sheet, issues, classStep, originStep, abilitiesStep, alignmentStep, issueTarget, checklist };
 }

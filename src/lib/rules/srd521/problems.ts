@@ -52,6 +52,13 @@ export function isAsked(problem: Problem, keys: Iterable<string>): boolean {
 
 /** Free places among prepared spells ask for nothing: the spellbook shows them */
 const FREE_PLACES: ReadonlySet<string> = new Set(['choice.incomplete', 'choice.not-enough-options']);
+const isFreePlace = (issue: Issue, prepared: ReadonlySet<string>) => FREE_PLACES.has(issue.code) && prepared.has(issue.path);
+
+/** The check for the wizards: a free place among prepared spells is a hint there and keeps nobody from saving */
+export function freePlacesAsHints(issues: readonly Issue[], resolved: ResolvedBuild, content: RulesContent): Issue[] {
+  const prepared = preparedSpellSlots(resolved, content);
+  return issues.map((issue) => (isFreePlace(issue, prepared) ? { ...issue, severity: 'warning' } : issue));
+}
 
 /** Open issues (errors and incomplete choices), one per place and code, in dependency order */
 export function characterProblems(resolved: ResolvedBuild, issues: readonly Issue[], content: RulesContent): Problem[] {
@@ -59,7 +66,7 @@ export function characterProblems(resolved: ResolvedBuild, issues: readonly Issu
   const seen = new Set<string>();
   const problems: Problem[] = [];
   for (const issue of issues) {
-    if (issue.severity === 'warning' || (FREE_PLACES.has(issue.code) && prepared.has(issue.path))) continue;
+    if (issue.severity === 'warning' || isFreePlace(issue, prepared)) continue;
     // The increases of the background are one choice, whatever does not fit about them
     const key = issue.path === 'backgroundBonus' ? issue.path : `${issue.code}|${issue.path ?? ''}`;
     if (seen.has(key)) continue;

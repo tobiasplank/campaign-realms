@@ -301,6 +301,7 @@ export const texts = {
       backgroundRequired: "Choose a background.",
       speciesRequired: "Choose a species.",
       abilitiesRequired: "Assign all ability scores.",
+      increasesRequired: "Choose which ability scores your background increases.",
       nameRequired: "Give your character a name.",
       incomplete: "Some choices are still open. Check the summary.",
       choicesOpen: "Some choices of this step are still open.",

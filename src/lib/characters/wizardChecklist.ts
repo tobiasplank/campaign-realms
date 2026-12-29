@@ -111,8 +111,9 @@ export function wizardChecklist(resolved: ResolvedBuild, issues: readonly Issue[
   items.push({ id: 'class', step: 'class', task: { kind: 'class' }, state: stateOf(!!build.class, claim((issue) => issue.path === 'class' || isClassLevel(issue))), selector: null });
   for (const slot of resolved.slots) {
     if (slot.options === null) continue;
+    // Places that may stay free come as a warning (`freePlacesAsHints`)
     const claimed = claim((issue) => slotOf(resolved.slots, issue.path ?? '') === slot);
-    items.push({ id: `slot:${slot.id}`, step: slotStep(slot), task: { kind: 'slot', slot }, state: stateOf(!isSlotOpen(slot, resolved.picks), claimed), selector: `#${slotAnchorId(slot.id)}` });
+    items.push({ id: `slot:${slot.id}`, step: slotStep(slot), task: { kind: 'slot', slot }, state: stateOf(!isSlotOpen(slot, resolved.picks) || claimed.warning, claimed), selector: `#${slotAnchorId(slot.id)}` });
   }
   items.push({ id: 'background', step: 'origin', task: { kind: 'background' }, state: stateOf(!!build.background, claim((issue) => issue.path === 'background')), selector: null });
   items.push({ id: 'species', step: 'species', task: { kind: 'species' }, state: stateOf(!!build.species, claim((issue) => issue.path === 'species')), selector: null });

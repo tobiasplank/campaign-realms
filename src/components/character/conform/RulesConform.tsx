@@ -59,6 +59,7 @@ import { conformBuild, type ConformDecisions, type Conflict } from '../../../lib
 import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
 import { collectReferences } from '../../../lib/rules/srd521/references';
+import { freePlacesAsHints } from '../../../lib/rules/srd521/problems';
 import { isComplete, validateResolved } from '../../../lib/rules/srd521/validate';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
@@ -248,7 +249,7 @@ function Editor({
   const options = joining ? toRulesOptions(campaign.rules) : { ...toRulesOptions(campaign.rules), maxLevel: result.build.level };
   const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const resolved = resolveBuild(result.build, content);
-  const issues = withoutAllowed(validateResolved(resolved, content, options), resolved, allowed);
+  const issues = freePlacesAsHints(withoutAllowed(validateResolved(resolved, content, options), resolved, allowed), resolved, content);
   const complete = isComplete(issues);
   const open = issues.filter((issue) => issue.severity !== 'warning');
   const name = opened.card.value.name || dictionary.characters.card.unnamed;
