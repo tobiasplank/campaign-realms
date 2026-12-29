@@ -128,7 +128,7 @@ vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ password_au
 vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: true }), updateProfileAsServer: async () => true }));
 // The second factor itself is tested in secondFactor.test.ts
 vi.mock('../signInAttempt', async (original) => ({ ...(await original<typeof import('../signInAttempt')>()), openAttempt: async () => null, continueSignIn: async () => ({ step: 'in' }) }));
-vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, hasFreshCode: async () => true }));
 vi.mock('../../supabase', () => {
   const check = (what: string) => {
     server.asked.push(what);
@@ -162,7 +162,8 @@ it('the settings have a text for every refusal of the profile', () => {
   const known: string[] = /PROFILE_ERRORS = \[(.*)\]/.exec(tab)?.[1].match(/\w+/g) ?? [];
   const answered = [...route.matchAll(/\bfail\((?:\w+ \? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap(([, one, other]) => [one, ...(other ? [other] : [])]);
   expect(answered).toContain('tooManyPasswords');
-  expect(answered.filter((code) => !known.includes(code))).toEqual([]);
+  // This one leads to the code page instead
+  expect(answered.filter((code) => !known.includes(code))).toEqual(['mfaRequired']);
 });
 
 describe('the routes', () => {

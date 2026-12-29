@@ -3,7 +3,8 @@
  * on the anon client, keeping the session and its aal2 ([SEC-3]). When a
  * check gets no answer, nothing is changed and the member is asked to try
  * again later. A remembered device is not enough: the member shows the app's
- * code, or one we send by mail unless this sign-in already had one.
+ * code, or one we send by mail unless this session had one in the last ten
+ * minutes. While the mails are paused there is only the way over the recovery seed.
  */
 import type { APIRoute } from 'astro';
 import { sendSecurityMail } from '../../../lib/mail/security';
@@ -15,8 +16,8 @@ import {
 import { claimRecoveryCode, type CodeClaim } from '../../../lib/mfa/recoveryServer';
 import { IN_SETTINGS, takeGuess } from '../../../lib/auth/guessLimit';
 import { readSessionAssurance } from '../../../lib/auth/mfaGate';
-import { confirmSession, sessionIdOf } from '../../../lib/auth/confirmedSessions';
-import { askForCode, needsMailCode, openAttempt, PROBLEM_STATUS, tryCode, tryMessage } from '../../../lib/auth/signInAttempt';
+import { confirmSession, hasFreshCode, sessionIdOf } from '../../../lib/auth/confirmedSessions';
+import { askForCode, openAttempt, PROBLEM_STATUS, tryCode, tryMessage } from '../../../lib/auth/signInAttempt';
 import { readCode } from '../../../lib/auth/signInCode';
 import { forgetTrust } from '../../../lib/auth/trustedDevices';
 import { isUnclear } from '../../../lib/auth/sessionEnd';
@@ -202,22 +203,22 @@ export const POST: APIRoute = async (context) => {
       }
     }
 
-    // Without an app: a mailed code, when this sign-in had none
+    // Without an app: a mailed code, when this session had none just now
     if (!isMfaActive) {
       const { data: stored } = await supabase.auth.getSession();
       const token = stored.session?.access_token;
-      const needsCode = await needsMailCode(currentUser.id, token);
-      if (needsCode === undefined || !stored.session) return tryLater('Reading the session failed', null);
+      const fresh = await hasFreshCode(serviceClient, currentUser.id, token, 'mail');
+      if (fresh === undefined || !stored.session) return tryLater('Reading the session failed', null);
       const askAgain = (error: string, status: number) => json({ success: false, requiresMfa: true, error }, status);
       const code = readCode(trimmedCode);
-      const attempt = needsCode && trimmedCode ? await openAttempt(context) : null;
+      const attempt = !fresh && trimmedCode ? await openAttempt(context) : null;
       if (attempt === undefined) return tryLater('Reading the open code failed', null);
       if (attempt?.confirms && attempt.factor === 'mail' && attempt.sessionId === sessionIdOf(token)) {
         if (!code) return askAgain(context.locals.t('auth.code.noCode'), 400);
         const tried = await tryCode(context, code);
         if (!('userId' in tried)) return askAgain(tryMessage(context.locals.locale, tried), 400);
         if (!(await confirmSession(serviceClient, currentUser.id, token, 'mail'))) return tryLater('Noting the code failed', null);
-      } else if (needsCode) {
+      } else if (!fresh) {
         const problem = await askForCode(context, currentUser, stored.session, 'mail', { confirms: true });
         if (problem) return apiError(context.locals.locale, `auth.errors.${problem}`, PROBLEM_STATUS[problem]);
         return askAgain(context.locals.t('api.password.codeSent'), 400);

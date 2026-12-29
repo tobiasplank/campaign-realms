@@ -41,6 +41,15 @@ describe('local sign-in page (plan MCP server, M1)', () => {
     }
   });
 
+  it('shows in every field what belongs there', () => {
+    const fields = (html: string) => [...html.matchAll(/<input name="(\w+)"(?! type="checkbox")[^>]*>/g)].map(([input, name]) => `${name}: ${/placeholder="([^"]*)"/.exec(input)?.[1]}`);
+    const { login, mfaChallenge } = en.auth;
+    expect(fields(page('signed-out'))).toEqual([`identifier: ${login.identifierPlaceholder}`, `password: ${login.passwordPlaceholder}`]);
+    expect(fields(page('second-factor'))).toEqual([`code: ${mfaChallenge.totpPlaceholder}`]);
+    expect(fields(renderPage(en, { phase: 'second-factor', action: '/t', lang: 'en', codeFrom: 'mail' }))).toEqual([`code: ${mfaChallenge.recoveryPlaceholder}`]);
+    expect(fields(page('locked'))).toEqual([`vault: ${login.passwordPlaceholder}`]);
+  });
+
   it('says what a recovery code does before one is entered', () => {
     expect(page('second-factor')).toContain(escapeHtml(labels.codeHint));
   });

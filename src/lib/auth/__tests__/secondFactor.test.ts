@@ -12,6 +12,9 @@ import { POST as logOut } from '../../../pages/api/auth/logout';
 import { POST as answer } from '../../../pages/api/auth/mfa/challenge';
 import { POST as sendAgain } from '../../../pages/api/auth/mfa/send';
 import { codeStep } from '../codeStep';
+import { hasFreshCode } from '../confirmedSessions';
+import { refuseWithoutFreshCode } from '../signInAttempt';
+import { createSupabaseServiceClient } from '../../supabase';
 import { forgetTrust } from '../trustedDevices';
 import type { SessionAssurance } from '../mfaGate';
 
@@ -26,6 +29,7 @@ const db = vi.hoisted(() => ({
   mailWorks: true,
   factorsFail: false,
   mailsLeft: 20,
+  unsent: 0,
   sessions: 0,
   ended: [] as string[],
 }));
@@ -74,10 +78,19 @@ vi.mock('../../supabase', () => {
     find_user_by_identifier: () => null,
     note_account_device: () => 'known',
     open_sign_in_attempt: (args) => {
-      if (args.p_code_hash && db.mailsLeft-- <= 0) return false;
+      if (args.p_code_hash && db.mailsLeft-- <= 0) return 'too_many';
+      if (args.p_code_hash && db.unsent >= 30) return 'unsent';
       const at = new Date().toISOString();
       db.attempts.push({ user_id: args.p_user_id, session_id: args.p_session_id, needs: args.p_code_hash ? 'mail' : 'app', secret_hash: args.p_secret_hash, code_hashes: args.p_code_hash ? [args.p_code_hash] : [], mailed_at: args.p_code_hash ? [at] : [], created_at: at, sealed_session: args.p_sealed_session ?? null, tries: 0, finished_at: null });
-      return true;
+      return 'opened';
+    },
+    take_back_sign_in_code: (args) => {
+      const attempt = db.attempts.find((entry) => entry.secret_hash === args.p_secret_hash && entry.code_hashes.at(-1) === args.p_code_hash);
+      if (!attempt) return;
+      attempt.code_hashes.pop();
+      attempt.mailed_at.pop();
+      db.unsent += 1;
+      db.mailsLeft += 1;
     },
     add_sign_in_code: (args) => {
       const attempt = find(args.p_secret_hash);
@@ -172,7 +185,7 @@ const confirmedBy = () => db.tables.confirmed_sessions.at(-1)?.method;
 const APP = { id: 'app', status: 'verified', factor_type: 'totp' };
 
 beforeEach(() => {
-  Object.assign(db, { attempts: [], tables: { trusted_devices: [], confirmed_sessions: [], mail_code_pauses: [], account_devices: [] }, factors: [], mails: [], mailWorks: true, factorsFail: false, mailsLeft: 20, sessions: 0, ended: [] });
+  Object.assign(db, { attempts: [], tables: { trusted_devices: [], confirmed_sessions: [], mail_code_pauses: [], account_devices: [] }, factors: [], mails: [], mailWorks: true, factorsFail: false, mailsLeft: 20, unsent: 0, sessions: 0, ended: [] });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -253,6 +266,24 @@ describe('signing in without an app', () => {
     expect([refused.status, refused.body.error, browser.jar.size, db.ended.length > 0]).toEqual([status, error, 0, true]);
   });
 
+  it('counts no mail that never got out, and stops trying after thirty', async () => {
+    db.mailWorks = false;
+    for (let index = 0; index < 30; index += 1) expect((await new Browser().logIn()).body.error).toBe('codeMailFailed');
+    expect([db.mailsLeft, db.attempts.every((attempt) => attempt.finished_at && !attempt.code_hashes.length)]).toEqual([20, true]);
+    db.mailWorks = true;
+    expect((await new Browser().logIn()).body.error).toBe('codeMailFailed');
+    expect(db.mails).toEqual([]);
+  });
+
+  it('keeps the earlier code when another mail does not get out', async () => {
+    const browser = new Browser();
+    await browser.logIn();
+    db.mailWorks = false;
+    expect((await browser.post(sendAgain)).status).toBe(503);
+    expect(db.attempts[0].code_hashes).toHaveLength(1);
+    expect((await browser.enter(mailed())).body.success).toBe(true);
+  });
+
   it('goes back to the password', async () => {
     const browser = new Browser();
     await browser.logIn();
@@ -292,6 +323,49 @@ describe('signing in with an app', () => {
     const browser = new Browser();
     await browser.logIn();
     expect(browser.signedIn).toBe(false);
+  });
+});
+
+describe('a code shown just now', () => {
+  const service = createSupabaseServiceClient();
+  const token = `a.${Buffer.from(JSON.stringify({ session_id: '0190a000-0000-7000-8000-000000000199' })).toString('base64url')}.c`;
+  const note = (method: string, minutes: number) => void (db.tables.confirmed_sessions = [{ session_id: '0190a000-0000-7000-8000-000000000199', user_id: MIRA.id, method, confirmed_at: new Date(Date.now() - minutes * 60_000).toISOString() }]);
+
+  it('counts ten minutes, and only from the factor the account has', async () => {
+    for (const method of ['mail', 'app', 'recovery', 'link', 'seed']) {
+      note(method, 9);
+      expect([method, await hasFreshCode(service, MIRA.id, token, 'mail'), await hasFreshCode(service, MIRA.id, token, 'app')]).toEqual([method, true, method === 'app']);
+      note(method, 10);
+      expect(await hasFreshCode(service, MIRA.id, token, 'mail')).toBe(false);
+    }
+    for (const method of ['mail-device', 'app-device', 'pause', 'before']) {
+      note(method, 0);
+      expect(await hasFreshCode(service, MIRA.id, token, 'mail')).toBe(false);
+    }
+  });
+
+  it('comes from the app again for a member who is signed in', async () => {
+    db.factors = [APP];
+    const browser = new Browser();
+    browser.jar.set('session', token);
+    note('app', 60);
+    const locals = { user: { id: MIRA.id }, assurance: { current: 'aal2', next: 'aal2', confirmed: null } };
+    expect((await refuseWithoutFreshCode(browser.context({}, locals), 'app'))?.status).toBe(401);
+    expect(await codeStep(browser.context({}, locals), '/settings')).toMatchObject({ leave: null, factor: 'app', within: true });
+    expect((await browser.enter('000000')).status).toBe(400);
+    expect((await browser.enter('123456')).body.success).toBe(true);
+    expect([browser.jar.get('session'), browser.jar.has('realm_code')]).toEqual([token, false]);
+    expect(await refuseWithoutFreshCode(browser.context({}, locals), 'app')).toBeNull();
+  });
+
+  it('is not taken from another session in the same browser', async () => {
+    db.factors = [APP];
+    const browser = new Browser();
+    browser.jar.set('session', token);
+    await refuseWithoutFreshCode(browser.context(), 'app');
+    browser.jar.set('session', token.replace(/\..*\./, `.${Buffer.from(JSON.stringify({ session_id: '0190a000-0000-7000-8000-000000000198' })).toString('base64url')}.`));
+    expect(await browser.enter('123456')).toMatchObject({ status: 401, body: { restart: true } });
+    expect(db.tables.confirmed_sessions).toEqual([]);
   });
 });
 

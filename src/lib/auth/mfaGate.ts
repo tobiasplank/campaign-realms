@@ -14,6 +14,7 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { errorCode } from '../api/errors';
 import { createSupabaseServiceClient } from '../supabase';
+import { PASSWORD_FORGOT_PATH } from './passwordReset';
 import { readConfirmation, type ConfirmedBy } from './confirmedSessions';
 import type { Database } from '../../types/database.types';
 
@@ -39,6 +40,14 @@ const CHALLENGE_PATHS = new Set([
   '/api/auth/mfa/send',
   '/api/auth/login',
   '/api/auth/logout',
+  // Another way in, which brings its own second factor: a link from a mail, the recovery seed, a provider
+  '/api/auth/confirm',
+  PASSWORD_FORGOT_PATH,
+  '/api/auth/forgot',
+  '/api/auth/seed-reset/challenge',
+  '/api/auth/seed-reset/complete',
+  '/api/auth/signin-sso',
+  '/api/auth/callback',
   '/imprint',
   '/privacy',
   '/maintenance',

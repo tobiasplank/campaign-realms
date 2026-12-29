@@ -1,12 +1,13 @@
 /**
  * Turns two-factor authentication off (audit fix WP-02, finding F-A3-1).
- * Needs an aal2 session and the current password; the password alone never
+ * Needs an aal2 session, a code of the app from the last ten minutes and the
+ * current password; the password alone never
  * removes a factor. Refused while the platform enforces MFA. A lost device is
  * handled by the recovery code path in mfa/challenge.ts.
  */
 import type { APIRoute } from 'astro';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
-import { confirmSession } from '../../../../lib/auth/confirmedSessions';
+import { refuseWithoutFreshCode } from '../../../../lib/auth/signInAttempt';
 import { forgetTrust } from '../../../../lib/auth/trustedDevices';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
@@ -49,6 +50,9 @@ export const POST: APIRoute = async (context) => {
   const settings = await getSystemSettings(service);
   if (settings.mfa_enforced_globally) return fail('mfaEnforced', 403);
 
+  const refusal = factors.some((factor) => factor.status === 'verified') ? await refuseWithoutFreshCode(context, 'app') : null;
+  if (refusal) return refusal;
+
   const body = await readJsonBody(context.request, MAX_BODY_BYTES);
   const value = body.ok ? body.value : null;
   const password = typeof value === 'object' && value !== null && 'password' in value ? value.password : null;
@@ -78,9 +82,7 @@ export const POST: APIRoute = async (context) => {
   }
   if (!(await updateProfileAsServer(service, currentUser.id, { mfa_enabled: false }))) return fail('disableFailed', 500);
   await forgetTrust(currentUser.id);
-  // This session has shown the app until now; without it a mailed code counts, which it needn't show as well
-  const { data: opened } = await supabase.auth.getSession();
-  await confirmSession(service, currentUser.id, opened.session?.access_token, 'app');
+  // This session stays confirmed by the code of the app it has just shown
   const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: false } });
   if (metadataError) console.error('[auth] Saving the account metadata failed:', metadataError.status ?? 'unknown');
 

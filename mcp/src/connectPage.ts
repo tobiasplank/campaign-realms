@@ -78,8 +78,11 @@ export function renderPage(texts: Texts, { phase, action, lang, message, codeFro
   const steps = order
     .map((step, index) => `<li${index === now ? ' aria-current="step"' : index < now ? ' class="done"' : ''}><span>${index < now ? icon('check', 16) : index + 1}</span>${escapeHtml(names[step])}</li>`)
     .join('');
-  const field = (name: string, label: string, type: string, autocomplete: string, focus = false) =>
-    `<label>${escapeHtml(label)}<input name="${name}" type="${type}" autocomplete="${autocomplete}" required${focus ? ' autofocus' : ''}></label>`;
+  const field = (name: string, label: string, type: string, autocomplete: string, placeholder: string, more = '') =>
+    `<label>${escapeHtml(label)}<input name="${name}" type="${type}" autocomplete="${autocomplete}" placeholder="${escapeHtml(placeholder)}" required${more}></label>`;
+  // The same examples as in the app
+  const { login, mfaChallenge } = texts.auth;
+  const codeLook = ' autofocus class="code" autocapitalize="characters" spellcheck="false"';
   const form = (fields: string, button: string) => `<form method="post" action="${action}">${fields}<button type="submit">${escapeHtml(button)}</button></form>`;
   const why = (text: string) => `<section class="why"><h2>${escapeHtml(labels.whyHeading)}</h2><p>${escapeHtml(text)}</p></section>`;
   const page = (title: string, intro: string, rest: string) => documentOf(texts, lang, title, `<ol class="steps">${steps}</ol><p class="intro">${escapeHtml(intro)}</p>${alertOf(message)}${rest}`);
@@ -90,13 +93,13 @@ export function renderPage(texts: Texts, { phase, action, lang, message, codeFro
       labels.title,
       codeFrom === 'mail' ? labels.mailIntro : labels.codeIntro,
       form(
-        `${field('code', codeFrom === 'mail' ? labels.mailCode : labels.code, 'text', 'one-time-code', true)}<p class="hint">${escapeHtml(codeFrom === 'mail' ? texts.auth.mfaChallenge.notArrived : labels.codeHint)}</p>` +
-          `<label class="tick"><input name="remember" type="checkbox" value="yes"><span>${escapeHtml(texts.auth.mfaChallenge.remember)}<small>${escapeHtml(texts.auth.mfaChallenge.rememberHint)}</small></span></label>`,
+        `${field('code', codeFrom === 'mail' ? labels.mailCode : labels.code, 'text', 'one-time-code', codeFrom === 'mail' ? mfaChallenge.recoveryPlaceholder : mfaChallenge.totpPlaceholder, codeLook)}<p class="hint">${escapeHtml(codeFrom === 'mail' ? mfaChallenge.notArrived : labels.codeHint)}</p>` +
+          `<label class="tick"><input name="remember" type="checkbox" value="yes"><span>${escapeHtml(mfaChallenge.remember)}<small>${escapeHtml(mfaChallenge.rememberHint)}</small></span></label>`,
         labels.confirm,
       ) + why(labels.whyPassword),
     );
-  if (phase === 'locked') return page(labels.title, labels.vaultIntro, form(field('vault', labels.vaultPassword, 'password', 'current-password', true), labels.unlock) + why(labels.whyVault));
-  return page(labels.title, labels.intro, form(field('identifier', labels.identifier, 'text', 'username', true) + field('password', labels.password, 'password', 'current-password'), labels.signIn) + why(labels.whyPassword));
+  if (phase === 'locked') return page(labels.title, labels.vaultIntro, form(field('vault', labels.vaultPassword, 'password', 'current-password', login.passwordPlaceholder, ' autofocus'), labels.unlock) + why(labels.whyVault));
+  return page(labels.title, labels.intro, form(field('identifier', labels.identifier, 'text', 'username', login.identifierPlaceholder, ' autofocus') + field('password', labels.password, 'password', 'current-password', login.passwordPlaceholder), labels.signIn) + why(labels.whyPassword));
 }
 
 const sameToken = (given: string, token: string): boolean => {

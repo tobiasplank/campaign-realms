@@ -37,7 +37,7 @@ vi.mock('../../mfa/recoveryCodes', () => ({ hashRecoveryCode: async (code: strin
 
 vi.mock('../trustedDevices', async (original) => ({ ...(await original<typeof import('../trustedDevices')>()), forgetTrust: async () => Boolean(server.done.push('forget devices')) }));
 // Tested with the codes themselves (secondFactor.test.ts)
-vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail' }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail', hasFreshCode: async () => true }));
 
 /** The answer of a step: its error, or what `run` gives */
 const step = vi.hoisted(() => <T,>(name: string, run: () => T) => {

@@ -3493,6 +3493,7 @@ export type Database = {
           secret_hash: string
           session_id: string
           tries: number
+          unsent: number
           user_id: string
         }
         ComputedFields: never
@@ -3508,6 +3509,7 @@ export type Database = {
           secret_hash: string
           session_id: string
           tries?: number
+          unsent?: number
           user_id: string
         }
         Update: {
@@ -3522,6 +3524,7 @@ export type Database = {
           secret_hash?: string
           session_id?: string
           tries?: number
+          unsent?: number
           user_id?: string
         }
         Relationships: []
@@ -4479,7 +4482,7 @@ export type Database = {
           p_session_id: string
           p_user_id: string
         }
-        Returns: boolean
+        Returns: string
       }
       party_inventory_missing: {
         Args: { p_party_id: string }
@@ -4838,6 +4841,10 @@ export type Database = {
       }
       take_back_view_files: {
         Args: { p_campaign_id: string; p_paths: string[] }
+        Returns: undefined
+      }
+      take_back_sign_in_code: {
+        Args: { p_code_hash: string; p_secret_hash: string }
         Returns: undefined
       }
       take_sign_in_try: {

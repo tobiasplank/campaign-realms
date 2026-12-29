@@ -30,6 +30,13 @@ describe('mfaGate', () => {
     }
   });
 
+  it('keeps every other way in open that brings its own second factor', () => {
+    for (const assurance of [pending, unshown]) {
+      for (const path of ['/api/auth/confirm', '/api/auth/callback', '/api/auth/signin-sso', '/login/forgot', '/api/auth/forgot', '/api/auth/seed-reset/challenge', '/api/auth/seed-reset/complete']) expect(mfaGate(path, assurance, false)).toBe('pass');
+      for (const path of ['/login/reset', '/api/auth/reset', '/onboarding/vault', '/login/unlock']) expect(mfaGate(path, assurance, false)).toBe('challenge');
+    }
+  });
+
   it('lets aal2 sessions pass everywhere', () => {
     expect(mfaGate('/api/admin/users', confirmed, true)).toBe('pass');
   });

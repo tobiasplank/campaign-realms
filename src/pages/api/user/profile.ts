@@ -7,6 +7,7 @@ import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseSer
 import { json, readJsonOrNull } from '../../../lib/http';
 import { escapeLike, hasOnly, isObject } from '../../../lib/validate';
 import { IN_SETTINGS, takeGuess } from '../../../lib/auth/guessLimit';
+import { readSessionAssurance } from '../../../lib/auth/mfaGate';
 import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import type { TablesUpdate } from '../../../types/database.types';
@@ -84,6 +85,11 @@ export const POST: APIRoute = async (context) => {
       if (!currentPassword) {
         return fail('passwordRequired', 400);
       }
+
+      // On a remembered device the sign-in service refuses a new address until the session has shown the app
+      const assurance = await readSessionAssurance(supabase, currentUser);
+      if (!assurance) return fail('failed', 503);
+      if (assurance.next === 'aal2' && assurance.current !== 'aal2') return fail('mfaRequired', 401);
 
       // Verify the current password on a client that persists nothing, so the
       // check never replaces this session (and its second factor) in the cookies.

@@ -3,19 +3,20 @@
  * migration 20261229150000_second_factor.sql). The browser gets no session
  * yet, only an httpOnly cookie with a secret; the session waits sealed in the
  * database until the code is right. A signed-in member who has to confirm once
- * more (password-only session on a remembered device) uses the same steps
- * without a sealed session. Counting, limits and ends are the database's.
+ * more (another app, a new password, a session without a code) uses the same
+ * steps without a sealed session. Counting, limits and ends are the database's.
  * Server only.
  */
 import type { APIContext } from 'astro';
 import type { User } from '@supabase/supabase-js';
 import { translate, type Locale } from '../../i18n';
+import { json } from '../http';
 import { errorCode } from '../api/errors';
 import { mailLocale } from '../mail/crownRequest';
 import { signInCodeMail } from '../mail/signInCode';
 import { sendMail } from '../mail/send';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../supabase';
-import { confirmSession, isFresh, readConfirmation, sessionIdOf, type ConfirmedBy } from './confirmedSessions';
+import { confirmSession, hasFreshCode, sessionIdOf, type ConfirmedBy } from './confirmedSessions';
 import { describeDevice, knownDevice } from './devices';
 import { mailCodesPausedUntil } from './mailPause';
 import { codeHash, isSecret, makeCode, makeSecret, openSession, sealSession, secretHash, type SessionTokens } from './signInCode';
@@ -44,6 +45,15 @@ const sendCode = (context: Context, user: Pick<User, 'email' | 'user_metadata'>,
   user.email
     ? sendMail(signInCodeMail({ to: user.email, locale: mailLocale(user.user_metadata), origin: context.url.origin, at: new Date(), device: describeDevice(context.request.headers.get('user-agent')), code, confirms }))
     : Promise.resolve(false);
+
+/** The database's word for "no more mails now": too many got out, or too many didn't */
+const refusalOf = (state: string): AttemptProblem => (state === 'unsent' ? 'codeMailFailed' : 'tooManyMails');
+
+/** A mail that didn't get out counts for nothing: neither its code nor against the account */
+async function takeBack(secret: string, code: string): Promise<void> {
+  const { error } = (await createSupabaseServiceClient()?.rpc('take_back_sign_in_code', { p_secret_hash: secretHash(secret), p_code_hash: codeHash(secret, code) })) ?? { error: null };
+  if (error) console.error('[auth] Taking back an unsent code failed:', errorCode(error));
+}
 
 /** Ends the sign-in of these tokens at the service; nobody waits for it */
 function dropSession(tokens: SessionTokens | null): void {
@@ -75,8 +85,9 @@ export async function askForCode(context: Context, user: User, session: SessionT
     console.error('[auth] Starting the second factor failed:', errorCode(error));
     return 'tryLater';
   }
-  if (!opened) return 'tooManyMails';
+  if (opened !== 'opened') return refusalOf(opened);
   if (code && !(await sendCode(context, user, code, confirms))) {
+    await takeBack(secret, code);
     await closeAttempt(secret);
     return 'codeMailFailed';
   }
@@ -136,8 +147,11 @@ export async function sendAnotherCode(context: Context): Promise<CodeSent> {
     return 'tryLater';
   }
   if (data === 'wait' || data === 'enough' || data === 'gone') return data;
-  if (data !== 'added') return 'tooManyMails';
-  if (!(await sendCode(context, found.user, code, attempt.confirms))) return 'codeMailFailed';
+  if (data !== 'added') return refusalOf(data);
+  if (!(await sendCode(context, found.user, code, attempt.confirms))) {
+    await takeBack(secret, code);
+    return 'codeMailFailed';
+  }
   keepSecret(context, secret);
   return 'added';
 }
@@ -211,12 +225,20 @@ export async function enterSession(context: Context, userId: string, tokens: Ses
   return !error && data.user?.id === userId ? data.user : null;
 }
 
-/** Whether a new password or an app needs a mailed code first: the session never showed one itself. Undefined when nobody can say. For accounts without an app */
-export async function needsMailCode(userId: string, accessToken: string | undefined): Promise<boolean | undefined> {
-  const service = createSupabaseServiceClient();
-  const method = await readConfirmation(service, userId, accessToken);
-  if (method === undefined) return undefined;
-  return !isFresh(method) && (await mailCodesPausedUntil(service)) === null;
+/**
+ * Whoever changes the account's app has shown a code in the last ten minutes;
+ * a pause of the mails spares nobody. Otherwise the answer sends the page to
+ * the code page, which comes back; null when the way is free.
+ */
+export async function refuseWithoutFreshCode(context: Pick<APIContext, 'cookies' | 'request' | 'url' | 'locals'>, factor: Factor): Promise<Response | null> {
+  const { t } = context.locals;
+  const own = await ownSession(context);
+  const fresh = own && (await hasFreshCode(createSupabaseServiceClient(), own.user.id, own.tokens.access_token, factor));
+  if (fresh) return null;
+  if (!own || fresh === undefined) return json({ success: false, error: t('api.serverError') }, 503);
+  const problem = await askForCode(context, own.user, own.tokens, factor, { confirms: true });
+  if (problem) return json({ success: false, code: problem, error: t(`auth.errors.${problem}`) }, PROBLEM_STATUS[problem]);
+  return json({ success: false, code: 'mfaRequired', error: t('auth.guard.mfaRequired') }, 401);
 }
 
 export type SignInStep = { step: 'in' } | { step: 'code'; factor: Factor } | { step: 'refused'; problem: AttemptProblem };

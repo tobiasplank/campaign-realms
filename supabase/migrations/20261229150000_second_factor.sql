@@ -25,6 +25,8 @@ create table public.sign_in_attempts (
   mailed_at timestamptz[] not null default '{}' check (cardinality(mailed_at) = cardinality(code_hashes)),
   -- Null for a signed-in member who confirms once more, and as soon as the attempt is over
   sealed_session text check (octet_length(sealed_session) <= 32768),
+  -- Mails that never got out; their codes are taken back and count nowhere else
+  unsent smallint not null default 0,
   tries smallint not null default 0 check (tries between 0 and 5),
   created_at timestamptz not null default now(),
   finished_at timestamptz
@@ -86,32 +88,48 @@ from auth.sessions s
 where s.aal = 'aal2'
    or not exists (select 1 from auth.mfa_factors f where f.user_id = s.user_id and f.status = 'verified');
 
--- Whether the account may get one more mail: 6 an hour and 20 a day, known
--- devices apart from the others, so a stranger never uses up the owner's
-create or replace function private.may_mail_code(p_user_id uuid, p_known boolean)
-returns boolean
+-- What keeps the account from one more mail, null when nothing does. 'too_many':
+-- 6 an hour and 20 a day got out, known devices apart from the others, so a
+-- stranger never uses up the owner's. 'unsent': 30 an hour failed; we stop
+-- trying, because a mail without an answer may have got out after all.
+create or replace function private.mail_code_refusal(p_user_id uuid, p_known boolean)
+returns text
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select count(*) filter (where m.at > now() - interval '1 hour') < 6 and count(*) < 20
-  from public.sign_in_attempts a
-  cross join lateral unnest(a.mailed_at) as m (at)
-  where a.user_id = p_user_id and a.known_device = p_known and m.at > now() - interval '23 hours';
+  select case
+    when (
+      select count(*) filter (where m.at > now() - interval '1 hour') >= 6 or count(*) >= 20
+      from public.sign_in_attempts a
+      cross join lateral unnest(a.mailed_at) as m (at)
+      where a.user_id = p_user_id and a.known_device = p_known and m.at > now() - interval '23 hours'
+    ) then 'too_many'
+    when (
+      select coalesce(sum(a.unsent), 0)
+      from public.sign_in_attempts a
+      where a.user_id = p_user_id and a.known_device = p_known and a.created_at > now() - interval '1 hour'
+    ) >= 30 then 'unsent'
+  end;
 $$;
 
--- Starts an attempt; false when the account got too many mails
+-- Starts an attempt: 'opened', or what mail_code_refusal says
 create or replace function public.open_sign_in_attempt(p_user_id uuid, p_session_id uuid, p_known boolean, p_secret_hash text, p_code_hash text default null, p_sealed_session text default null)
-returns boolean
+returns text
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_refusal text;
 begin
   perform pg_advisory_xact_lock(hashtextextended('sign_in:' || p_user_id::text, 0));
-  if p_code_hash is not null and not private.may_mail_code(p_user_id, p_known) then
-    return false;
+  if p_code_hash is not null then
+    v_refusal := private.mail_code_refusal(p_user_id, p_known);
+    if v_refusal is not null then
+      return v_refusal;
+    end if;
   end if;
   insert into public.sign_in_attempts (user_id, session_id, needs, known_device, secret_hash, code_hashes, mailed_at, sealed_session)
   values (
@@ -120,7 +138,7 @@ begin
     case when p_code_hash is null then '{}'::timestamptz[] else array[now()] end,
     p_sealed_session
   );
-  return true;
+  return 'opened';
 end;
 $$;
 
@@ -135,7 +153,7 @@ as $$
 $$;
 
 -- Adds a code to an attempt: 'added', 'wait' (a minute between two), 'enough'
--- (three an attempt, none after 15 minutes), 'too_many' (account) or 'gone'
+-- (three an attempt, none after 15 minutes), 'gone', or what mail_code_refusal says
 create or replace function public.add_sign_in_code(p_secret_hash text, p_code_hash text)
 returns text
 language plpgsql
@@ -145,6 +163,7 @@ as $$
 declare
   v_user_id uuid;
   v_attempt public.sign_in_attempts;
+  v_refusal text;
 begin
   -- The same order as open_sign_in_attempt: first the account, then the row
   select a.user_id into v_user_id from public.sign_in_attempts a where a.secret_hash = p_secret_hash;
@@ -162,14 +181,29 @@ begin
   if v_attempt.mailed_at[cardinality(v_attempt.mailed_at)] > now() - interval '1 minute' then
     return 'wait';
   end if;
-  if not private.may_mail_code(v_user_id, v_attempt.known_device) then
-    return 'too_many';
+  v_refusal := private.mail_code_refusal(v_user_id, v_attempt.known_device);
+  if v_refusal is not null then
+    return v_refusal;
   end if;
   update public.sign_in_attempts a
   set code_hashes = a.code_hashes || p_code_hash, mailed_at = a.mailed_at || now()
   where a.id = v_attempt.id;
   return 'added';
 end;
+$$;
+
+-- Takes back a code whose mail never got out
+create or replace function public.take_back_sign_in_code(p_secret_hash text, p_code_hash text)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.sign_in_attempts a
+  set code_hashes = a.code_hashes[:cardinality(a.code_hashes) - 1],
+      mailed_at = a.mailed_at[:cardinality(a.mailed_at) - 1],
+      unsent = a.unsent + 1
+  where a.secret_hash = p_secret_hash and a.code_hashes[cardinality(a.code_hashes)] = p_code_hash;
 $$;
 
 -- One try. It counts before anything is compared, also with many at once.
@@ -222,6 +256,17 @@ begin
 end;
 $$;
 
+-- Without a pause, a sign-in that had no code because of one has to show it now
+create or replace function private.end_paused_sign_ins()
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from public.confirmed_sessions c
+  where c.method = 'pause' and not exists (select 1 from public.mail_code_pauses p where p.ended_at is null and p.ends_at > now());
+$$;
+
 -- The switch: 'on' for 24 hours at most, or off again. Log entry and switch go
 -- together, so it never happens unseen. Also called on the server itself,
 -- when nobody gets into the admin area (scripts/pause-mail-codes.sh).
@@ -243,6 +288,7 @@ begin
   else
     update public.mail_code_pauses p set ended_at = now() where p.ended_at is null returning * into v_pause;
   end if;
+  perform private.end_paused_sign_ins();
   if v_pause.id is not null then
     insert into public.admin_audit_logs (admin_id, action, target_type, target_id, metadata, ip_address)
     values (p_admin_id, case when p_on then 'mail_code_pause_started' else 'mail_code_pause_ended' end, 'system', v_pause.id::text, jsonb_build_object('ends_at', v_pause.ends_at), p_ip_address);
@@ -250,6 +296,35 @@ begin
   return (select p.ends_at from public.mail_code_pauses p where p.ended_at is null);
 end;
 $$;
+
+-- An app's code makes the sign-in service end every session of the account that
+-- has shown no app, in the same step. One on a remembered device has shown it
+-- before, so it stays; every other end (signing out, a new password, a ban)
+-- ends it as before.
+create or replace function private.keep_remembered_session()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (select 1 from public.confirmed_sessions c where c.session_id = old.id and c.user_id = old.user_id and c.method = 'app-device')
+    and exists (
+      select 1 from auth.mfa_amr_claims m
+      join auth.sessions s on s.id = m.session_id
+      where s.user_id = old.user_id and s.id <> old.id and m.authentication_method = 'totp' and m.xmin = pg_current_xact_id()::xid
+    )
+  then
+    return null;
+  end if;
+  return old;
+end;
+$$;
+
+create trigger keep_remembered_session
+  before delete on auth.sessions
+  for each row when (old.aal is distinct from 'aal2')
+  execute function private.keep_remembered_session();
 
 -- What a new password, another second factor or signing out everywhere ends:
 -- every remembered device, the sessions that rest on one, and codes on their way
@@ -286,20 +361,25 @@ begin
   )
   insert into public.admin_audit_logs (admin_id, action, target_type, target_id, metadata, created_at)
   select o.started_by, 'mail_code_pause_expired', 'system', o.id::text, '{}'::jsonb, o.ends_at from over o;
+  perform private.end_paused_sign_ins();
   delete from public.mail_code_pauses p where p.ended_at < now() - interval '30 days';
 end;
 $$;
 
-revoke all on function private.may_mail_code(uuid, boolean) from public, anon, authenticated;
+revoke all on function private.mail_code_refusal(uuid, boolean) from public, anon, authenticated;
 revoke all on function private.sign_in_attempt_ends(public.sign_in_attempts) from public, anon, authenticated;
 revoke all on function private.purge_sign_ins() from public, anon, authenticated;
+revoke all on function private.end_paused_sign_ins() from public, anon, authenticated;
+revoke all on function private.keep_remembered_session() from public, anon, authenticated;
 revoke all on function public.open_sign_in_attempt(uuid, uuid, boolean, text, text, text) from public, anon, authenticated;
 revoke all on function public.add_sign_in_code(text, text) from public, anon, authenticated;
+revoke all on function public.take_back_sign_in_code(text, text) from public, anon, authenticated;
 revoke all on function public.take_sign_in_try(text, text) from public, anon, authenticated;
 revoke all on function public.pause_mail_codes(uuid, boolean, text) from public, anon, authenticated;
 revoke all on function public.forget_second_factors(uuid) from public, anon, authenticated;
 grant execute on function public.open_sign_in_attempt(uuid, uuid, boolean, text, text, text) to service_role;
 grant execute on function public.add_sign_in_code(text, text) to service_role;
+grant execute on function public.take_back_sign_in_code(text, text) to service_role;
 grant execute on function public.take_sign_in_try(text, text) to service_role;
 grant execute on function public.pause_mail_codes(uuid, boolean, text) to service_role;
 grant execute on function public.forget_second_factors(uuid) to service_role;

@@ -201,6 +201,11 @@ const clientStrings = {
             showToast(pending ? msg.emailChangePending : msg.profileSuccessMessage, pending ? 'info' : 'success');
           } else {
             const code = data.text('error');
+            // A remembered device shows the app's code first; the code page comes back here
+            if (code === 'mfaRequired') {
+              window.location.href = `/login/mfa?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+              return;
+            }
             showAlert(alertBox, Object.entries(msg.errors).find(([key]) => key === code)?.[1] ?? msg.profileErrorMessage, 'danger');
           }
         }

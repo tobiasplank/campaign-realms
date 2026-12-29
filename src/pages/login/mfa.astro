@@ -126,6 +126,9 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
         </div>
       </form>
     )}
+    {problem && !within && (
+      <p class="text-center"><a href={`${PASSWORD_FORGOT_PATH}?way=seed`} class={linkClass}>{t('auth.mfaChallenge.withSeed')}</a></p>
+    )}
 
     <div class="text-center text-xs text-fg-muted pt-3 border-t border-line-subtle">
       {within ? (

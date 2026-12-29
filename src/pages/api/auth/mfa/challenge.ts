@@ -3,7 +3,7 @@
  * an app's code or a one-time recovery code and then hands out the session
  * that waited for it (src/lib/auth/signInAttempt.ts). Members whose session
  * is open but lacks the app's code (remembered device, app set up elsewhere)
- * raise it here too. `remember` spares this device the code for 30 days.
+ * raise it here too, and those who change their app show it once more. `remember` spares this device the code for 30 days.
  */
 import type { APIContext, APIRoute } from 'astro';
 import type { User } from '@supabase/supabase-js';
@@ -92,7 +92,8 @@ async function byApp(context: APIContext, wish: Wish, attempt: OpenAttempt | nul
   const { locale, t } = context.locals;
   const service = createSupabaseServiceClient();
   if (!service) return refused(t('api.serverError'), 503);
-  const own = attempt ? null : await ownSession(context);
+  const own = !attempt || attempt.confirms ? await ownSession(context) : null;
+  if (attempt?.confirms && sessionIdOf(own?.tokens.access_token) !== attempt.sessionId) return refused(t('auth.code.gone'), 401, true);
   const userId = attempt?.userId ?? own?.user.id;
   if (!userId) return refused(t('auth.code.gone'), 401, true);
 
@@ -104,15 +105,15 @@ async function byApp(context: APIContext, wish: Wish, attempt: OpenAttempt | nul
   let tokens = own?.tokens ?? null;
   if (attempt) {
     const tried = await tryCode(context, null);
-    if (tried.state !== 'taken' || !tried.tokens) {
+    if (tried.state !== 'taken' || (!tried.tokens && !own)) {
       guess.unchecked();
       const over = tried.state === 'spent' || tried.state === 'gone' || 'userId' in tried;
       return refused('userId' in tried ? t('auth.code.gone') : tryMessage(locale, tried), tried.state === 'tryLater' ? 503 : tried.state === 'tooMany' ? 429 : 400, over, 'userId' in tried ? 'gone' : tried.state === 'tooMany' ? 'tooManyCodesAccount' : tried.state);
     }
-    tokens = tried.tokens;
+    tokens ??= tried.tokens;
   }
   // The waiting session lives in this request only, until the code is right
-  const supabase = attempt ? createSupabaseAnonClient() : createSupabaseServerClient(context);
+  const supabase = own ? createSupabaseServerClient(context) : createSupabaseAnonClient();
   if (!supabase || !tokens) return refused(t('api.serverError'), 503);
 
   /** Opens the way: a session from the attempt goes to the browser, the member's own is noted */
@@ -121,7 +122,7 @@ async function byApp(context: APIContext, wish: Wish, attempt: OpenAttempt | nul
     const { data } = await supabase.auth.getSession();
     return data.session ? enterSession(context, userId, data.session, method) : null;
   };
-  if (attempt) {
+  if (!own) {
     const { data, error } = await supabase.auth.setSession(tokens);
     if (error || data.user?.id !== userId) {
       guess.unchecked();

@@ -3187,7 +3187,7 @@ begin
   perform pg_temp.expect('nor pause it', pg_temp.try_as('player', format('select public.pause_mail_codes(%L, true)', v_user)), '42501');
 
   -- A right code, once
-  perform pg_temp.expect('opened', public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('a'), pg_temp.dig('1'), 'sealed')::text, 'true');
+  perform pg_temp.expect('opened', public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('a'), pg_temp.dig('1'), 'sealed'), 'opened');
   select * into v_try from public.take_sign_in_try(pg_temp.dig('a'), pg_temp.dig('2'));
   perform pg_temp.expect('a wrong code', concat_ws(' ', v_try.state, v_try.tries_left), 'wrong 4');
   select * into v_try from public.take_sign_in_try(pg_temp.dig('a'), pg_temp.dig('1'));
@@ -3241,7 +3241,7 @@ begin
     v_try := row(public.open_sign_in_attempt(v_user, v_session, false, md5(v_step::text) || md5('m'), pg_temp.dig('1'), 'sealed'));
     if v_step = 7 then
       perform pg_temp.expect('six an hour', (select count(*)::text from public.sign_in_attempts), '6');
-      perform pg_temp.expect('the owner''s device gets its own', public.open_sign_in_attempt(v_user, v_session, true, md5('own') || md5('m'), pg_temp.dig('1'), 'sealed')::text, 'true');
+      perform pg_temp.expect('the owner''s device gets its own', public.open_sign_in_attempt(v_user, v_session, true, md5('own') || md5('m'), pg_temp.dig('1'), 'sealed'), 'opened');
     end if;
     if v_step % 7 = 0 then
       update public.sign_in_attempts a set created_at = a.created_at - interval '2 hours', mailed_at = array(select m - interval '2 hours' from unnest(a.mailed_at) m);
@@ -3249,7 +3249,39 @@ begin
   end loop;
   perform pg_temp.expect('eighteen after three hours', (select count(*)::text from public.sign_in_attempts where not known_device), '19');
   perform public.open_sign_in_attempt(v_user, v_session, false, md5('20') || md5('n'), pg_temp.dig('1'), 'sealed');
-  perform pg_temp.expect('twenty a day', public.open_sign_in_attempt(v_user, v_session, false, md5('21') || md5('n'), pg_temp.dig('1'), 'sealed')::text, 'false');
+  perform pg_temp.expect('twenty a day', public.open_sign_in_attempt(v_user, v_session, false, md5('21') || md5('n'), pg_temp.dig('1'), 'sealed'), 'too_many');
+
+  -- A mail that never got out counts for nothing; after thirty we stop trying
+  delete from public.sign_in_attempts;
+  perform public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('a'), pg_temp.dig('1'), 'sealed');
+  perform public.take_back_sign_in_code(pg_temp.dig('a'), pg_temp.dig('2'));
+  perform pg_temp.expect('only the last code', (select cardinality(code_hashes) || ' ' || unsent from public.sign_in_attempts), '1 0');
+  perform public.take_back_sign_in_code(pg_temp.dig('a'), pg_temp.dig('1'));
+  perform pg_temp.expect('no code is left', (select state from public.take_sign_in_try(pg_temp.dig('a'), pg_temp.dig('1'))), 'wrong');
+  for v_step in 2..30 loop
+    perform pg_temp.expect('no minute to wait', public.add_sign_in_code(pg_temp.dig('a'), pg_temp.dig('1')), 'added');
+    perform public.take_back_sign_in_code(pg_temp.dig('a'), pg_temp.dig('1'));
+  end loop;
+  perform pg_temp.expect('thirty', public.add_sign_in_code(pg_temp.dig('a'), pg_temp.dig('1')), 'unsent');
+  perform pg_temp.expect('nor a new attempt', public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('b'), pg_temp.dig('1'), 'sealed'), 'unsent');
+  perform pg_temp.expect('the owner''s device apart', public.open_sign_in_attempt(v_user, v_session, true, pg_temp.dig('b'), pg_temp.dig('1'), 'sealed'), 'opened');
+  perform pg_temp.older('a', interval '1 hour');
+  perform pg_temp.expect('an hour later', public.open_sign_in_attempt(v_user, v_session, false, pg_temp.dig('c'), pg_temp.dig('1'), 'sealed'), 'opened');
+
+  -- An app's code somewhere else ends no session of a remembered device, everything else does
+  insert into auth.sessions (id, user_id, aal) select gen_random_uuid(), v_user, 'aal1' from generate_series(1, 2);
+  insert into public.confirmed_sessions (session_id, user_id, method) select s.id, v_user, case when row_number() over () = 1 then 'app-device' else 'mail-device' end from auth.sessions s where s.user_id = v_user;
+  insert into auth.sessions (id, user_id, aal) values (v_session, v_user, 'aal2');
+  delete from auth.sessions where user_id = v_user and aal = 'aal1' and id in (select session_id from public.confirmed_sessions where method = 'mail-device');
+  insert into auth.sessions (id, user_id, aal) values (gen_random_uuid(), v_user, 'aal1');
+  insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method) values (gen_random_uuid(), v_session, now(), now(), 'totp');
+  delete from auth.sessions where user_id = v_user and aal < 'aal2';
+  perform pg_temp.expect('the remembered one stays', (select string_agg(c.method, ',') from auth.sessions s join public.confirmed_sessions c on c.session_id = s.id where s.user_id = v_user), 'app-device');
+  perform pg_temp.expect('no other', (select count(*)::text from auth.sessions where user_id = v_user), '2');
+  delete from auth.mfa_amr_claims where session_id = v_session;
+  delete from auth.sessions where user_id = v_user;
+  perform pg_temp.expect('without the app''s code it ends', (select count(*)::text from auth.sessions where user_id = v_user), '0');
+  delete from public.confirmed_sessions where user_id = v_user;
 
   -- What ends a device, and what stays
   delete from public.sign_in_attempts;
@@ -3291,13 +3323,20 @@ begin
   delete from public.admin_audit_logs;
   perform pg_temp.expect('paused', (public.pause_mail_codes(v_user, true, '192.0.2.1') = now() + interval '24 hours')::text, 'true');
   perform public.pause_mail_codes(v_user, true);
+  insert into auth.sessions (id, user_id, aal) values (v_session, v_user, 'aal1');
+  insert into public.confirmed_sessions (session_id, user_id, method) values (v_session, v_user, 'pause');
+  perform private.purge_sign_ins();
+  perform pg_temp.expect('counts while it runs', (select count(*)::text from public.confirmed_sessions where method = 'pause'), '1');
   perform pg_temp.expect('one at a time', (select count(*)::text from public.mail_code_pauses), '1');
   perform pg_temp.expect('ended', coalesce(public.pause_mail_codes(v_user, false)::text, 'none'), 'none');
+  perform pg_temp.expect('then a code is needed', (select count(*)::text from public.confirmed_sessions where method = 'pause'), '0');
   perform public.pause_mail_codes(v_user, false);
   perform public.pause_mail_codes(v_user, true);
+  insert into public.confirmed_sessions (session_id, user_id, method) values (v_session, v_user, 'pause');
   update public.mail_code_pauses set started_at = started_at - interval '24 hours', ends_at = ends_at - interval '24 hours' where ended_at is null;
   perform private.purge_sign_ins();
   perform private.purge_sign_ins();
+  perform pg_temp.expect('also when it ends by itself', (select count(*)::text from public.confirmed_sessions where method = 'pause'), '0');
   perform pg_temp.expect('in the log', (select string_agg(action, ',' order by action) from public.admin_audit_logs), 'mail_code_pause_ended,mail_code_pause_expired,mail_code_pause_started,mail_code_pause_started');
 
   -- Everything goes with the account

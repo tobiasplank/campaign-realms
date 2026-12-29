@@ -3,6 +3,7 @@ import type { APIContext } from 'astro';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as enroll } from '../../../pages/api/auth/mfa/enroll';
 import { POST as unenroll } from '../../../pages/api/auth/mfa/unenroll';
+import { sendMail } from '../../mail/send';
 
 type Factor = { id: string; status: string; factor_type: string };
 const server = vi.hoisted(() => ({
@@ -17,12 +18,17 @@ const server = vi.hoisted(() => ({
   mails: [] as string[],
   enrolled: 0,
   forgot: 0,
+  /** The code was shown in the last ten minutes */
+  fresh: true as boolean | undefined,
+  asked: [] as string[],
 }));
 const TOKEN = vi.hoisted(() => `a.${Buffer.from(JSON.stringify({ session_id: '0190a000-0000-7000-8000-0000000000aa' })).toString('base64url')}.c`);
 vi.mock('../trustedDevices', async (original) => ({ ...(await original<typeof import('../trustedDevices')>()), forgetTrust: async () => Boolean((server.forgot += 1)) }));
-vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail' }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail', hasFreshCode: async (...args: unknown[]) => (server.asked.push(String(args[3])), server.fresh) }));
 
-vi.mock('../../mail/security', () => ({ sendSecurityMail: async (_user: unknown, kind: string) => void server.mails.push(kind) }));
+vi.mock('../../mail/send', () => ({ sendMail: vi.fn() }));
+vi.mock('../devices', () => ({ knownDevice: async () => null, describeDevice: () => 'Firefox' }));
+vi.mock('../../mail/security', async (original) => ({ ...(await original<typeof import('../../mail/security')>()), sendSecurityMail: async (_user: unknown, kind: string) => void server.mails.push(kind) }));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ mfa_enforced_globally: false }) }));
 vi.mock('../../supabase', () => ({
   createSupabaseServerClient: () => ({
@@ -41,7 +47,8 @@ vi.mock('../../supabase', () => ({
   }),
   createSupabaseAnonClient: () => ({ auth: { signInWithPassword: async () => ({ error: null }) } }),
   createSupabaseServiceClient: () => ({
-    from: () => ({ delete: () => ({ eq: async () => ({ error: null }) }), update: () => ({ eq: async () => ({ error: null }) }) }),
+    rpc: async (name: string) => (server.asked.push(name), { data: 'opened', error: null }),
+    from: () => ({ delete: () => ({ eq: async () => ({ error: null }) }), update: () => ({ eq: async () => ({ error: null }) }), select: () => ({ eq: () => ({ is: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) }),
     auth: {
       admin: {
         mfa: {
@@ -68,7 +75,7 @@ const send = async (route: typeof enroll) => {
 };
 
 beforeEach(() => {
-  Object.assign(server, { account: [], listed: [], level: 'aal1', listFails: false, removed: [], deleting: 'works', mails: [], enrolled: 0, forgot: 0 });
+  Object.assign(server, { account: [], listed: [], level: 'aal1', listFails: false, removed: [], deleting: 'works', mails: [], enrolled: 0, forgot: 0, fresh: true, asked: [] });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -104,6 +111,29 @@ describe.each([
     expect(server.removed).toEqual([]);
     expect(server.enrolled).toBe(0);
   });
+});
+
+describe.each([
+  ['setting up another app', enroll, { account: [APP], listed: [APP], level: 'aal2' }, 'app'],
+  ['turning the app off', unenroll, { account: [APP], listed: [APP], level: 'aal2' }, 'app'],
+  ['setting up the first app', enroll, {}, 'mail'],
+] as const)('%s', (_what, route, state, factor) => {
+  it('takes a code shown just now', async () => {
+    Object.assign(server, state, { fresh: false });
+    vi.mocked(sendMail).mockResolvedValue(true);
+    expect(await send(route)).toBe(401);
+    expect(server.asked).toEqual([factor, 'open_sign_in_attempt']);
+    Object.assign(server, { fresh: undefined });
+    expect(await send(route)).toBe(503);
+    expect([server.removed, server.enrolled, server.forgot]).toEqual([[], 0, 0]);
+  });
+});
+
+it('changes no app while no mail gets out', async () => {
+  server.fresh = false;
+  vi.mocked(sendMail).mockResolvedValue(false);
+  expect(await send(enroll)).toBe(503);
+  expect([server.enrolled, server.asked.includes('take_back_sign_in_code')]).toEqual([0, true]);
 });
 
 it('sets up the first factor from an ordinary session, also after a broken-off try', async () => {

@@ -75,8 +75,11 @@ describe('signed-in members', () => {
     expect(await ask('/login/mfa')).toBe('page');
     for (const path of ['/api/user/profile', '/api/events', '/api/auth/mfa/enroll', '/api/user/password', '/api/crypto/vault', '/api/admin/users']) expect(await ask(path)).toBe('401');
     for (const path of ['/api/auth/mfa/challenge', '/api/auth/mfa/send', '/api/auth/logout', '/privacy']) expect(await ask(path)).toBe('page');
+    // No mail arrives: the link of an older one and the recovery seed still help
+    for (const path of ['/login/forgot?way=seed', '/api/auth/confirm?type=recovery']) expect(await ask(path)).toBe('page');
     server.by = 'mail';
     expect(await ask('/login/mfa')).toBe('to /dashboard');
+    expect(await ask('/login/forgot?way=seed')).toBe('to /dashboard');
   });
 
   it('reach the code page before there is a session, only while they wait for a code', async () => {

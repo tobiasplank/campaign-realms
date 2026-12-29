@@ -376,8 +376,8 @@ const guard = defineMiddleware(async (context, next) => {
     return context.redirect(`${VAULT_ONBOARDING_PATH}?redirect=${encodeURIComponent(`${pathname}${search}`)}`);
   }
 
-  // Redirect authenticated users away from login/register
-  if (isAuthRoute && user) {
+  // Redirect authenticated users away from login/register; without a code they may still need the recovery seed
+  if (isAuthRoute && user && (!assurance || isConfirmed(assurance))) {
     return context.redirect(safeRedirectPath(context.url.searchParams.get('redirect')));
   }
 
