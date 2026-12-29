@@ -1,6 +1,6 @@
 /**
  * Copying content into another campaign (plan section 7.3, phase 11c),
- * shared by the catalog and the character takeover (phase 10e). Planning
+ * used by the catalog (phase 10e). Planning
  * is pure (`planCopy`); this stores the planned rows and the overrides of
  * copied SRD variants.
  */
@@ -13,9 +13,6 @@ import { uuidV7 } from '../crypto/campaignContent';
 import type { Identity } from '../crypto/identity';
 import type { CampaignContentVisibility } from '../../types/database.types';
 import { planCopy, type CopyRow } from './transfer';
-import type { CatalogEntry } from './model';
-import type { LocalizedText } from '../srd/content';
-import { formerLineage, type CharacterReferences } from '../rules/srd521/references';
 
 /** A decrypted row with what saving needs */
 export interface LibraryRow {
@@ -64,30 +61,4 @@ export async function copyIntoCampaign({ contentId, from, to, identity, onStored
   }
   const main = plan.steps.find((step) => step.sourceId === contentId);
   return { ok: true, newId: main?.newId ?? '', total };
-}
-
-/**
- * Catalog entries that could replace a choice from a previous campaign
- * (`former:<lineageId>`, phase 10e): the same lineage first, then the same
- * kind and name. Only content the user may copy (`campaigns`: where they
- * hold a DM role) and that nobody else unlocked (`readonly`).
- */
-export function catalogSuggestions(
-  formerRef: string,
-  references: CharacterReferences,
-  entries: readonly CatalogEntry[],
-  campaigns: ReadonlyMap<string, unknown>,
-  text: (value: LocalizedText) => string,
-  limit = 5,
-): { entry: CatalogEntry; same: boolean }[] {
-  const lineage = formerLineage(formerRef);
-  if (!lineage) return [];
-  const reference = references[lineage];
-  const name = reference ? text(reference.name).trim().toLowerCase() : '';
-  return entries
-    .filter((entry) => campaigns.has(entry.campaignId) && !entry.readonly && (!reference || entry.kind === reference.kind))
-    .filter((entry) => entry.lineageId === lineage || (name !== '' && text(entry.name).trim().toLowerCase() === name))
-    .map((entry) => ({ entry, same: entry.lineageId === lineage }))
-    .sort((a, b) => Number(b.same) - Number(a.same))
-    .slice(0, limit);
 }

@@ -7,8 +7,8 @@ const record = (over: Partial<UndoRecord> = {}): UndoRecord => ({ campaign: 'abc
 describe('taking back a character change (FB-16)', () => {
   it('keeps the changes per character and campaign, newest first', () => {
     const log = new UndoLog();
-    const first = record({ proposal: 1 });
-    const second = record({ proposal: 2 });
+    const first = record({ proposal: { revision: 1, former: null } });
+    const second = record({ proposal: { revision: 2, former: null } });
     log.add(first);
     log.add(second);
     log.add(record({ characterId: 'c2' }));

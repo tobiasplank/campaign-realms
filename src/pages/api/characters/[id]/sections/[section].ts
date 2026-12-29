@@ -8,7 +8,7 @@ import { json, readJsonObject } from '../../../../../lib/http';
 import { againAfterDeadlock } from '../../../../../lib/api/errors';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
 import { byteaToBase64, envelopeToSectionColumns, firstSectionArgs, isWrappedKey, MAX_SECTION_BODY_BYTES, sectionRowToEnvelope, toCharacterSection, type StoredSection } from '../../../../../lib/characters/wire';
-import { characterRequest, characterWriteError, errorResponse, UUID, type CharacterRequest } from '../../../../../lib/characters/server';
+import { characterRequest, characterWriteError, errorResponse, savedLogId, UUID } from '../../../../../lib/characters/server';
 
 /**
  * Stores a new revision of a section (plan section 6.6).
@@ -33,23 +33,6 @@ const LOG_EVENTS: Partial<Record<string, string>> = {
   card: 'character.card_changed',
 };
 
-/** The caller's latest log entry for this save; null outside a campaign */
-async function savedLogId(supabase: CharacterRequest['supabase'], userId: string, characterId: string, section: string): Promise<string | null> {
-  const event = LOG_EVENTS[section];
-  if (!event) return null;
-  const { data } = await supabase
-    .from('campaign_logs')
-    .select('id')
-    .eq('character_id', characterId)
-    .eq('actor_id', userId)
-    .eq('event', event)
-    .gt('created_at', new Date(Date.now() - 60_000).toISOString())
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return data?.id ?? null;
-}
-
 export const PUT: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
@@ -71,7 +54,7 @@ export const PUT: APIRoute = async (context) => {
     // The section and its key in one step: a second device that saves at the same moment gets the conflict
     const { error } = await againAfterDeadlock(() => supabase.rpc('create_character_section', firstSectionArgs(characterId, section, envelope, wrappedKey)));
     if (error) return characterWriteError(error, locale);
-    return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, section) });
+    return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, LOG_EVENTS[section]) });
   }
 
   if (draft) {
@@ -91,7 +74,7 @@ export const PUT: APIRoute = async (context) => {
   );
   if (error) return characterWriteError(error, locale);
   if (!data?.length) return errorResponse('revisionConflict', 409, locale);
-  return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, section) });
+  return json({ success: true, revision: envelope.revision, logId: await savedLogId(supabase, userId, characterId, LOG_EVENTS[section]) });
 };
 
 /**

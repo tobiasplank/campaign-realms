@@ -7,7 +7,7 @@ import { campaignCharacterPath, characterPath } from '../characters/paths';
 import { severityRank, type LogCategory, type LogEntry, type LogSeverity } from './logs';
 import type { CampaignAttention } from './players';
 import { codexPath } from '../wiki/paths';
-import { campaignLogsPath, campaignPlayersPath, characterReviewPath, encountersPath } from './paths';
+import { campaignLogsPath, campaignPlayersPath, encountersPath } from './paths';
 
 /** Entries of one subject and category, newest first */
 export interface LogGroup {
@@ -68,15 +68,13 @@ export interface TargetContext {
 
 /**
  * Where a group leads: the character (own sheet, or the campaign view of
- * someone else's, where DM roles approve it), the takeover for proposals, player management for
+ * someone else's, where DM roles approve it and read proposals), player management for
  * party changes, else the log filtered to the member.
  */
 export function logGroupTarget(group: LogGroup, ctx: TargetContext): string {
   const publicId = group.characterId ? ctx.characterPublicIds.get(group.characterId) : undefined;
   if (group.characterId && publicId) {
     if (ctx.ownCharacterIds.has(group.characterId)) return characterPath(publicId);
-    // Proposals continue in the takeover; everything else opens the campaign view with the approval
-    if (ctx.isDm && group.category === 'proposal') return characterReviewPath(ctx.campaignPublicId, publicId);
     return campaignCharacterPath(ctx.campaignPublicId, publicId);
   }
   if (group.category === 'party' && ctx.isDm) return campaignPlayersPath(ctx.campaignPublicId);

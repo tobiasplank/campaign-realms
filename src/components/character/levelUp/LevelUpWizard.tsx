@@ -28,6 +28,7 @@ import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import CampaignRulesGate from '../CampaignRulesGate';
+import EditGate from '../EditGate';
 import { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { sheetDifferences } from '../proposalText';
 import ChoiceSlots from '../wizard/ChoiceSlots';
@@ -765,9 +766,11 @@ function LevelUpWizard({ lang, userId, sources, record, campaign }: LevelUpWizar
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
-          {(content) => <Loader record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} campaign={campaign} />}
-        </CampaignRulesGate>
+        <EditGate record={record} identity={identity} lang={lang}>
+          <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
+            {(content) => <Loader record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} campaign={campaign} />}
+          </CampaignRulesGate>
+        </EditGate>
       )}
     </IdentityGate>
   );

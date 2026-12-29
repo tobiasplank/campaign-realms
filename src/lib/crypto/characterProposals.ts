@@ -16,7 +16,8 @@ import { padPlaintext, unpadPlaintext } from './padding';
 import { signHybrid, verifyHybrid } from './signing';
 import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
 
-export type ProposalPart = 'dm' | 'player';
+/** `edit`: what a DM role changed on the character itself (characters/edits.ts); its row counts revisions of its own */
+export type ProposalPart = 'dm' | 'player' | 'edit';
 
 export interface ProposalContext {
   characterId: string;

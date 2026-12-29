@@ -44,7 +44,7 @@ import type { CampaignPlayer } from '../../../lib/characters/server';
 import { campaignCharacterPath, characterEditPath, characterPath } from '../../../lib/characters/paths';
 import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import { attentionCount, groupLogEntries, logGroupTarget, type LogGroup, type TargetContext } from '../../../lib/campaign/dashboard';
-import { campaignLogsPath, characterReviewPath } from '../../../lib/campaign/paths';
+import { campaignLogsPath } from '../../../lib/campaign/paths';
 import { DEFAULT_LOG_FILTER, loadLogPage, logReader, logText, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
 import type { AttentionCharacter, CampaignAttention } from '../../../lib/campaign/players';
 import { sessionReadiness, type PlayerReadiness } from '../../../lib/campaign/readiness';
@@ -886,7 +886,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                   icon="pencil"
                   text={formatMessage(isDm ? t.attention.proposalAnswered : t.attention.proposalSent, { character: characterName(item.characterId) })}
                   meta={when(item.at)}
-                  href={isDm ? characterReviewPath(campaignPublicId, item.publicId) : characterPath(item.publicId)}
+                  href={isDm ? campaignCharacterPath(campaignPublicId, item.publicId) : characterPath(item.publicId)}
                   linkLabel={t.details}
                 />
               ))}
