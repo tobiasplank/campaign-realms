@@ -17,6 +17,7 @@
 import { decryptJson, encryptJson } from './aes';
 import { parseHybridPrivateKeys } from './vaultWire';
 import { int, num, obj, parseWire, str } from '../api/wire';
+import { markSignedOut } from '../auth/signInMark';
 import { endMenuUse } from '../campaign/menuUseStore';
 import { announceAccountChange } from './accountChange';
 import { announceSessionEnd, pageAccount as shownAccount } from './sessionEnd';
@@ -251,6 +252,7 @@ export async function clearIdentitySession(everywhere = true): Promise<void> {
 /** Forgets the stored identity and menu counts because the sign-in has ended; every other tab of this browser leaves for the login as well (sessionEnd.ts) */
 export async function endIdentitySession(): Promise<void> {
   endMenuUse();
+  markSignedOut();
   await clearIdentitySession(false);
   broadcast({ type: 'ended' });
 }

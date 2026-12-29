@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "maps": "patch"
+  },
+  "summary": "Store a part of a shared map by itself when it was put together from the changes of two people"
+}

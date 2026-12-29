@@ -1,0 +1,39 @@
+{
+  "audience": "dm",
+  "highlight": true,
+  "area": "maps",
+  "title": {
+    "en": "Draw maps together",
+    "de": "Karten gemeinsam zeichnen"
+  },
+  "points": [
+    {
+      "en": "Several DMs can now draw on the same map at the same time. What one of them changes, the others see right away.",
+      "de": "Mehrere DMs können jetzt gleichzeitig an derselben Karte zeichnen. Was jemand ändert, sehen die anderen sofort."
+    },
+    {
+      "en": "A frame with a name shows which part another DM has selected. At the top you see the pictures of everyone who is drawing.",
+      "de": "Ein Rahmen mit Namen zeigt, welches Teil jemand anders ausgewählt hat. Oben siehst du die Bilder aller, die gerade mitzeichnen."
+    },
+    {
+      "en": "You can click and change any part. It is locked only while somebody else is moving or changing it.",
+      "de": "Du kannst jedes Teil anklicken und ändern. Gesperrt ist es nur, solange jemand anders es gerade bewegt oder ändert."
+    },
+    {
+      "en": "“Undo” only takes back your own steps. What others have changed since then stays as it is.",
+      "de": "„Rückgängig“ nimmt nur deine eigenen Schritte zurück. Was andere seitdem geändert haben, bleibt."
+    }
+  ],
+  "details": {
+    "en": "You don't have to switch anything on. Just open the same drawing under “Maps”, it saves itself for everyone. If you change different things about the same part, for example its name and its floor, both are kept. If your connection breaks, you keep drawing, and your changes reach the others afterwards. When somebody chooses “Done”, the others get a notice. What they draw after that comes onto the map only with the next “Done”.",
+    "de": "Du musst nichts einschalten. Öffnet unter „Karten“ einfach dieselbe Zeichnung, sie speichert sich für alle von selbst. Ändert ihr am selben Teil Verschiedenes, zum Beispiel Name und Boden, bleibt beides erhalten. Bricht deine Verbindung ab, zeichnest du weiter, und deine Änderungen kommen danach bei den anderen an. Wählt jemand „Fertig“, bekommen die anderen einen Hinweis. Was sie danach zeichnen, kommt erst beim nächsten „Fertig“ auf die Karte."
+  },
+  "image": {
+    "en": "/releases/20261228-draw-together/together-en.webp",
+    "de": "/releases/20261228-draw-together/together-de.webp"
+  },
+  "alt": {
+    "en": "The drawing page with an inn; a frame with the name Tarek lies around a room, and Tarek's picture stands at the top",
+    "de": "Die Zeichenseite mit einem Gasthaus; um einen Raum liegt ein Rahmen mit dem Namen Tarek, und oben steht das Bild von Tarek"
+  }
+}

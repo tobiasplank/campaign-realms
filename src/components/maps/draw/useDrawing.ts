@@ -1,10 +1,12 @@
 /**
  * An open drawing in the editor with its undo (plan
  * 20261224_plan_map_drawing.md, step 6). It is stored by itself (saving.ts);
- * what others changed comes in through the change signal of the campaign.
+ * what others changed comes in over the live channel at once (useTogether.ts)
+ * and, once stored, through the change signal of the campaign.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pieceStore } from '../../../lib/maps/drawing/client';
+import { rebased } from '../../../lib/maps/drawing/fields';
 import { noted, NO_HISTORY, turned, type History } from '../../../lib/maps/drawing/history';
 import { mergeEntries, newWriter, partsOf, removePart, setPart, setSecret, tooManyParts, type Drawing, type DrawingEntry } from '../../../lib/maps/drawing/merge';
 import type { DrawingPart } from '../../../lib/maps/drawing/parts';
@@ -12,14 +14,21 @@ import type { Followed } from '../../../lib/maps/drawing/places';
 import { openDrawing, type DrawingSaver, type SaveState } from '../../../lib/maps/drawing/saving';
 import { setSettings, type DrawingSettings, type StampedSettings } from '../../../lib/maps/drawing/settings';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
+import type { MapAccess } from '../OpenMapPage';
+import { useTogether, type TogetherInHand } from './useTogether';
 
 const LIVE_TABLES = ['campaign_map_drawings'] as const;
 const HEAD_TABLES = ['campaign_content'] as const;
+const ROLE_TABLES = ['campaign_members'] as const;
+/** By then the last packet of somebody who lost the role has arrived */
+const LAST_PACKETS_MS = 3000;
 
 export interface DrawingInHand {
   parts: readonly DrawingPart[];
   settings: StampedSettings;
   saved: SaveState;
+  /** Who else has it open and what they hold */
+  together: Omit<TogetherInHand, 'changed'>;
   /** The newest parts, also before React has rendered them */
   current: () => readonly DrawingPart[];
   currentSettings: () => StampedSettings;
@@ -33,7 +42,7 @@ export interface DrawingInHand {
   setUp: (change: Partial<DrawingSettings>) => void;
   undo: (() => void) | null;
   redo: (() => void) | null;
-  /** Stores everything now; false when something is left */
+  /** Stores everything now, also what others have drawn and not stored yet; false when something is left */
   flush: () => Promise<boolean>;
 }
 
@@ -90,7 +99,15 @@ export function useSaver(campaignId: string, { id, key }: { id: string; key: str
   return open;
 }
 
-export function useDrawing(campaignId: string, { saver, settings: first, listen }: OpenSaver): DrawingInHand {
+interface DrawingListener {
+  /** Somebody else has the part now that was held here */
+  onLost: (id: string, userId: string) => void;
+  /** A step can't go back or forward while somebody else is changing one of its parts */
+  onBusy: (userId: string) => void;
+}
+
+export function useDrawing(access: MapAccess, drawingId: string, { saver, settings: first, listen }: OpenSaver, { onLost, onBusy }: DrawingListener): DrawingInHand {
+  const { campaignId } = access;
   const [writer] = useState(newWriter);
   const read = useCallback((history: History): State => {
     const { drawing, settings } = saver.current();
@@ -99,6 +116,13 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
   const [state, setState] = useState<State>(() => read(NO_HISTORY));
   const [saved, setSaved] = useState(saver.state);
   const newest = useRef(state);
+  /** What the panel shows, a moment behind `newest` when others change something */
+  const shown = useRef(state.drawing);
+  shown.current = state.drawing;
+  const { changed: tellOthers, peers, broken, hold, busy, finishing, pull, pulled, watchPulls } = useTogether(access, drawingId, saver, saved.problem === 'stopped', onLost);
+
+  const others = useRef({ peers, onBusy });
+  others.current = { peers, onBusy };
 
   const show = useCallback((history: History) => {
     const next = read(history);
@@ -116,17 +140,44 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
   useRealtime(campaignId, LIVE_TABLES, () => void saver.refresh(), { throttleMs: 1000 });
   // Deleting a drawing changes only its head; loading it then says that it is gone
   useRealtime(campaignId, HEAD_TABLES, (signals) => signals.some(({ op }) => op === 'DELETE') && void saver.refresh(), { throttleMs: 1000 });
-  // Whoever switches to another tab or closes the device
+  // Whoever is no DM any more hears it now and not only with the next stroke: loading is refused then (saving.ts)
+  const lastPackets = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(lastPackets.current), []);
+  useRealtime(
+    campaignId,
+    ROLE_TABLES,
+    () => {
+      // Whoever it was can't store their last changes any more, nor say goodbye
+      void saver.refresh().then(() => saver.adopt());
+      clearTimeout(lastPackets.current);
+      lastPackets.current = setTimeout(() => saver.adopt(), LAST_PACKETS_MS);
+    },
+    { throttleMs: 200 },
+  );
   useEffect(() => {
-    const hidden = () => document.visibilityState === 'hidden' && void saver.flush();
+    // Also what others have made: they may be gone without anybody knowing yet
+    const store = () => {
+      saver.adopt();
+      void saver.flush();
+    };
+    // Whoever switches to another tab or closes the device
+    const hidden = () => document.visibilityState === 'hidden' && store();
     document.addEventListener('visibilitychange', hidden);
-    return () => document.removeEventListener('visibilitychange', hidden);
+    // Leaving all the same after the page asked (DrawPage.tsx): what is under way by then still arrives
+    window.addEventListener('beforeunload', store);
+    window.addEventListener('pagehide', store);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('beforeunload', store);
+      window.removeEventListener('pagehide', store);
+    };
   }, [saver]);
 
   const take = useCallback((entries: readonly DrawingEntry[], history: History) => {
     saver.change(entries);
+    tellOthers(entries.map(({ id }) => id));
     show(history);
-  }, [saver, show]);
+  }, [saver, show, tellOthers]);
   const step = useCallback(
     (make: (drawing: Drawing) => (DrawingEntry | null)[]): boolean => {
       const { drawing, history } = newest.current;
@@ -147,13 +198,20 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
     [saver, take],
   );
 
-  const change = useCallback<DrawingInHand['change']>((changed, removed = []) => step((drawing) => [...changed.map((part) => setPart(drawing, part, writer)), ...removed.map((id) => removePart(drawing, id, writer))]), [step, writer]);
+  const change = useCallback<DrawingInHand['change']>((changed, removed = []) => step((drawing) => [
+    ...changed.map((part) => {
+      const [was, now] = [shown.current.get(part.id)?.part, drawing.get(part.id)?.part];
+      return setPart(drawing, was && now ? rebased(was, part, now) : part, writer);
+    }),
+    ...removed.map((id) => removePart(drawing, id, writer)),
+  ]), [step, writer]);
   const hide = useCallback<DrawingInHand['hide']>((partId, of, on) => step((drawing) => [setSecret(drawing, partId, of, on, writer)]), [step, writer]);
   const setUp = useCallback((change: Partial<DrawingSettings>) => {
     const { step: _step, writer: _writer, ...before } = newest.current.settings;
     saver.change([], setSettings(newest.current.settings, { ...before, ...change }, writer));
+    tellOthers([null]);
     show(newest.current.history);
-  }, [saver, show, writer]);
+  }, [saver, show, tellOthers, writer]);
   const follow = useCallback<DrawingInHand['follow']>(({ changed, removed }, settings) => {
     const { drawing, history } = newest.current;
     const entries = [...changed.map((part) => setPart(drawing, part, writer)), ...removed.map((id) => removePart(drawing, id, writer))].filter((entry) => entry !== null);
@@ -163,7 +221,11 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
   const turn = useCallback(
     (way: 'undo' | 'redo') => {
       const next = turned(newest.current.history, way, newest.current.drawing, writer);
-      if (next) take(next.entries, next.history);
+      if (!next) return;
+      const busyOne = others.current.peers.find(({ holds, busy }) => busy && next.entries.some(({ id }) => id === holds));
+      // The step stays where it is and can be tried again
+      if (busyOne) others.current.onBusy(busyOne.userId);
+      else take(next.entries, next.history);
     },
     [take, writer],
   );
@@ -173,6 +235,7 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
       parts,
       settings,
       saved,
+      together: { peers, broken, hold, busy, finishing, pull, pulled, watchPulls },
       current: () => newest.current.parts,
       currentSettings: () => newest.current.settings,
       change,
@@ -181,8 +244,11 @@ export function useDrawing(campaignId: string, { saver, settings: first, listen 
       follow,
       undo: history.done.length > 0 ? () => turn('undo') : null,
       redo: history.undone.length > 0 ? () => turn('redo') : null,
-      flush: saver.flush,
+      flush: () => {
+        saver.adopt();
+        return saver.flush();
+      },
     }),
-    [parts, settings, saved, history, change, hide, setUp, follow, turn, saver],
+    [parts, settings, saved, peers, broken, hold, busy, finishing, pull, pulled, watchPulls, history, change, hide, setUp, follow, turn, saver],
   );
 }

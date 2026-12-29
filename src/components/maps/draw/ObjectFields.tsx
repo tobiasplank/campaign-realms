@@ -1,5 +1,5 @@
 /** Choosing an object or writing a text to place, and changing one that stands (plan 20261224_plan_map_drawing.md, step 6). */
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import Button from '../../base/Button';
 import SearchField from '../../base/SearchField';
 import SegmentedControl from '../../base/SegmentedControl';
@@ -15,6 +15,7 @@ import { DRAWING_LIMITS, type DrawingPart, type LabelPart } from '../../../lib/m
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import { fullTurn, sized, type Thing } from '../../../lib/maps/drawing/shapes';
 import Slider from './Slider';
+import { useTypedText } from './useTypedText';
 
 /** Percent of the real size */
 const SIZES = [25, 50, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400];
@@ -99,18 +100,11 @@ export function LabelTool({ lang, value, onChange, children }: LabelToolProps) {
 }
 
 function TextOf({ lang, part, onChange, onTyping }: Pick<ThingFieldsProps, 'lang' | 'onChange' | 'onTyping'> & { part: LabelPart }) {
-  const [text, setText] = useState(part.text);
-  useEffect(() => setText(part.text), [part.text]);
-  // One step for undo, not one for every letter; without a text it stays as it was
-  const typed = text.trim() !== '' && text.trim() !== part.text;
-  const store = () => (typed ? onChange({ ...part, text }) : setText(part.text));
-  useEffect(() => {
-    onTyping(typed);
-    return () => onTyping(false);
-  }, [typed, onTyping]);
+  // Without a text it stays as it was
+  const text = useTypedText(part.text, (next) => next !== '', (next) => onChange({ ...part, text: next }), onTyping);
   return (
-    <div onBlur={store} onKeyDown={(event) => event.key === 'Enter' && store()} role="presentation">
-      <TextField label={getTranslations(lang).mapDrawing.panel.text} value={text} maxLength={DRAWING_LIMITS.text} onChange={setText} />
+    <div {...text.leave} role="presentation">
+      <TextField label={getTranslations(lang).mapDrawing.panel.text} value={text.value} maxLength={DRAWING_LIMITS.text} onChange={text.onChange} />
     </div>
   );
 }

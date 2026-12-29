@@ -3,7 +3,7 @@
  * painted drawing, the overlay of the tools, and what pointer, pen and keys do
  * to it. The keys draw too: the arrows move a cross, Enter presses and lets go.
  */
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useReducer, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import Alert from '../../base/Alert';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
@@ -14,15 +14,19 @@ import type { DrawingPart, PlacePart } from '../../../lib/maps/drawing/parts';
 import { placesOf } from '../../../lib/maps/drawing/places';
 import { AREAS, cellMetres, formatLength, nameSize, snappedTo } from '../../../lib/maps/drawing/measures';
 import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
-import { boundsOf, type Bounds, type Picked } from '../../../lib/maps/drawing/shapes';
+import { boundsOf, moved, type Bounds, type Picked } from '../../../lib/maps/drawing/shapes';
+import { openPace } from '../../../lib/maps/drawing/pace';
 import { paintLabel, paintObject } from '../../../lib/maps/drawing/paint';
 import { openTextures } from '../../../lib/maps/drawing/textures';
 import { openDrawnTiles } from '../../../lib/maps/drawing/tiles';
+import type { Pull } from '../../../lib/maps/drawing/together';
 import type { MapSize } from '../../../lib/maps/tiles';
 import { inkScale } from '../../../lib/maps/view/names';
+import { collabColorIndex } from '../../../lib/realtime/live';
 import type { WorldGraph } from '../../../lib/world';
 import Icon from '../../base/Icon';
 import { formatMessage } from '../../../lib/ui/format';
+import type { TogetherInHand } from './useTogether';
 import MapZoom from '../MapZoom';
 import { useCamera, type Frame, type MapSurface, type MapTool } from '../useCamera';
 
@@ -34,6 +38,12 @@ const TILES_KEPT = { fine: 160, coarse: 70 } as const;
 const LABEL_PX = 48;
 /** A finger hits less exactly than a mouse */
 const REACH_PX = { fine: 9, coarse: 18 } as const;
+
+export interface Holder {
+  userId: string;
+  name: string;
+  busy: boolean;
+}
 
 interface DrawCanvasProps {
   lang: Locale;
@@ -47,6 +57,10 @@ interface DrawCanvasProps {
   tool: ToolName | null;
   options: ToolOptions;
   picked: Picked | null;
+  /** Parts others have picked, with whose they are; `busy` while they change them and nobody else can */
+  taken: ReadonlyMap<string, Holder>;
+  /** What is pulled at, here and by others */
+  together: Pick<TogetherInHand, 'pull' | 'pulled' | 'watchPulls'>;
   onPicked: (picked: Picked | null) => void;
   onDone: (changed: readonly DrawingPart[], removed: readonly string[]) => void;
   onFull: () => void;
@@ -62,6 +76,31 @@ interface DrawCanvasProps {
 const placed = ({ x, y }: CellPoint): string => `translate(calc(${x * CELL}px * var(--scale)), calc(${y * CELL}px * var(--scale)))`;
 const inCells = ({ x, y }: CellPoint): CellPoint => ({ x: x / CELL, y: y / CELL });
 
+const pulledTo = (part: DrawingPart, pull: Pull | undefined): DrawingPart => (!pull ? part : 'part' in pull ? pull.part : moved(part, pull.by.x, pull.by.y));
+
+/** Frames around what others have picked. They follow a part that is being pulled without rendering the editor. */
+function HeldFrames({ lang, parts, taken, together }: Pick<DrawCanvasProps, 'lang' | 'parts' | 'taken' | 'together'>) {
+  const [, follow] = useReducer((count: number) => count + 1, 0);
+  const { pulled, watchPulls } = together;
+  useEffect(() => watchPulls(follow), [watchPulls]);
+  const pulls = pulled();
+  return [...taken].map(([id, holder]) => {
+    const part = parts.find((one) => one.id === id);
+    return part && <HeldFrame key={id} lang={lang} part={pulledTo(part, pulls.get(id))} {...holder} />;
+  });
+}
+
+/** In their color and with their name, and with a word more while nobody else can take it */
+function HeldFrame({ lang, part, userId, name, busy }: Holder & { lang: Locale; part: DrawingPart }) {
+  const { left, right, top, bottom } = boundsOf(part);
+  const size = (cells: number) => `calc(${cells * CELL}px * var(--scale))`;
+  return (
+    <span className={`realm-draw-held realm-collab-slot-${collabColorIndex(userId)}`} style={{ transform: placed({ x: left, y: top }), width: size(right - left), height: size(bottom - top) }}>
+      <span className="realm-draw-held__name">{busy ? formatMessage(getTranslations(lang).mapDrawing.together.busy, { name }) : name}</span>
+    </span>
+  );
+}
+
 /** A name or text being typed is taken over when its field loses the focus; one that vanishes first tells nobody */
 export function endTyping(): void {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -74,8 +113,8 @@ export default function DrawCanvas(props: DrawCanvasProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLParagraphElement>(null);
   const names = useRef<HTMLDivElement>(null);
-  /** The place whose name was moved beside React */
-  const pulled = useRef<PlacePart | null>(null);
+  /** Places whose names were moved beside React */
+  const strayed = useRef<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState(false);
   const [spoken, setSpoken] = useState('');
   const now = useRef(props);
@@ -83,6 +122,8 @@ export default function DrawCanvas(props: DrawCanvasProps) {
   const scale = useRef(1);
   const cursor = useRef<CellPoint | null>(null);
   const redraw = useRef(() => {});
+  /** Others pulled at something: painted as often as the device manages */
+  const pulledAt = useRef<() => void>(() => {});
   /** The pointer is down and draws */
   const held = useRef(false);
 
@@ -101,6 +142,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     tool: () => now.current.tool ?? 'select',
     options: () => now.current.options,
     parts: () => now.current.current(),
+    taken: (id) => now.current.taken.get(id)?.busy === true,
     chosen: () => now.current.picked,
     reach: () => REACH_PX[window.matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine'] / (scale.current * CELL),
     pixel: () => 1 / (scale.current * CELL),
@@ -114,6 +156,9 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     picked: (found) => now.current.onPicked(found),
     drawn: () => {
       redraw.current();
+      const { by, parts: drafted } = hand.current?.draft() ?? NO_DRAFT;
+      const part = now.current.tool === 'select' ? drafted.find(({ id }) => id === now.current.picked?.id) : undefined;
+      now.current.together.pull(part ? (by ? { by } : { part }) : null);
       now.current.onBegun(hand.current?.begun() ?? false);
     },
     full: () => now.current.onFull(),
@@ -140,16 +185,25 @@ export default function DrawCanvas(props: DrawCanvasProps) {
     if (!layer) return;
     layer.style.transform = `translate(${-view.x * view.scale}px, ${-view.y * view.scale}px)`;
     layer.style.setProperty('--scale', String(view.scale));
-    const moving = ghost?.kind === 'place' ? ghost : (drafted.find((part) => part.kind === 'place') ?? null);
-    const last = pulled.current;
-    if (last && last.id !== moving?.id) {
-      const back = now.current.current().find(({ id }) => id === last.id);
-      const name = nameAt(last.id);
-      if (name && back?.kind === 'place') name.style.transform = placed(back);
+    const own = ghost?.kind === 'place' ? ghost : (drafted.find((part) => part.kind === 'place') ?? null);
+    const stored = (id: string) => now.current.current().find((part): part is PlacePart => part.id === id && part.kind === 'place');
+    const moving = new Map(own ? [[own.id, own]] : []);
+    for (const [id, pull] of now.current.together.pulled()) {
+      const place = stored(id);
+      const to = place && pulledTo(place, pull);
+      if (to?.kind === 'place') moving.set(id, to);
     }
-    const name = moving && nameAt(moving.id);
-    if (name) name.style.transform = placed(moving);
-    pulled.current = moving;
+    for (const id of strayed.current) {
+      const back = moving.has(id) ? undefined : stored(id);
+      const name = back && nameAt(id);
+      if (name) name.style.transform = placed(back);
+    }
+    for (const [id, to] of moving) {
+      const name = nameAt(id);
+      if (name) name.style.transform = placed(to);
+    }
+    strayed.current = new Set(moving.keys());
+    const name = own && nameAt(own.id);
     const next = layer.querySelector<HTMLElement>('[data-place="next"]');
     if (!next) return;
     next.hidden = ghost?.kind !== 'place' || Boolean(name);
@@ -168,14 +222,27 @@ export default function DrawCanvas(props: DrawCanvasProps) {
         tiles.refresh();
         request();
       },
-      () => setProblem(true),
+      setProblem,
     );
     const sceneOf = (list: readonly DrawingPart[]) => ({ width, height, base: now.current.settings.ground, parts: list });
     const tiles = openDrawnTiles(sceneOf([]), textures.get, window.matchMedia('(pointer: coarse)').matches ? TILES_KEPT.coarse : TILES_KEPT.fine);
+    /** Parts others pull at: as they are stored and as they were painted last */
+    const followed = new Map<string, { stored: DrawingPart; shown: DrawingPart }>();
     /** Hands over what changed since the last picture: stored parts and what is being drawn */
-    const sync = () => {
+    const sync = (follow = false) => {
       const { parts: drafted, without } = hand.current?.draft() ?? NO_DRAFT;
       const next = new Map(now.current.current().map((part) => [part.id, part]));
+      const pulls = now.current.together.pulled();
+      for (const id of followed.keys()) if (!pulls.has(id)) followed.delete(id);
+      for (const [id, pull] of pulls) {
+        const part = next.get(id);
+        if (!part) continue;
+        const last = followed.get(id);
+        // Between two steps of the pace it stays where it was painted, unless it was stored elsewhere meanwhile
+        const at = last?.stored === part && !follow ? last : { stored: part, shown: pulledTo(part, pull) };
+        followed.set(id, at);
+        next.set(id, at.shown);
+      }
       for (const id of without) next.delete(id);
       for (const part of drafted) next.set(part.id, part);
       const changed: Bounds[] = [];
@@ -197,7 +264,9 @@ export default function DrawCanvas(props: DrawCanvasProps) {
       below = ground;
       request();
     };
-    redraw.current = sync;
+    const pace = openPace(() => sync(true));
+    redraw.current = () => sync();
+    pulledAt.current = pace.ask;
     sync();
     return {
       draw: ({ view, ratio }: Frame) => {
@@ -207,7 +276,10 @@ export default function DrawCanvas(props: DrawCanvasProps) {
         if (surface.width !== across || surface.height !== down) Object.assign(surface, { width: across, height: down });
         context.clearRect(0, 0, across, down);
         const part = { ...inCells(view), scale: view.scale * CELL * ratio };
-        if (!tiles.draw(context, part)) request();
+        const start = performance.now();
+        const done = tiles.draw(context, part);
+        pace.painted(performance.now() - start, done);
+        if (!done) request();
         const draft = hand.current?.draft() ?? NO_DRAFT;
         if (draft.ghost) {
           context.save();
@@ -237,6 +309,8 @@ export default function DrawCanvas(props: DrawCanvasProps) {
       },
       close: () => {
         redraw.current = () => {};
+        pulledAt.current = () => {};
+        pace.close();
         textures.close();
       },
     };
@@ -316,6 +390,8 @@ export default function DrawCanvas(props: DrawCanvasProps) {
   const camera = useCamera({ id: size, size }, root, open, mapTool);
   props.look.current = ({ x, y }) => camera.controls.show({ x: x * CELL, y: y * CELL });
 
+  const { watchPulls } = props.together;
+  useEffect(() => watchPulls(() => pulledAt.current()), [watchPulls]);
   // What the panel, undo and others changed
   useEffect(() => redraw.current(), [parts, picked, ground, shape]);
   const { object, label: writing, place: next } = options;
@@ -361,6 +437,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
         <div ref={names} className="realm-map__layer realm-draw__names" style={{ '--ink': inkScale(size) } as CSSProperties}>
           {placesOf(parts).map((part) => name(part.nodeId, part.id, part))}
           {next.nodeId !== null && name(next.nodeId, 'next', null)}
+          <HeldFrames lang={lang} parts={parts} taken={props.taken} together={props.together} />
         </div>
         <p ref={label} className="realm-draw__measure" hidden />
       </div>

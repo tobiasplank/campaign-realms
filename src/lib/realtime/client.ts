@@ -5,7 +5,8 @@
  * connection was down are lost. The browser reconnects by itself after a
  * broken connection, but gives up for good on an answer that is no stream (a
  * proxy during a deploy, 503): then the page asks again, less and less often,
- * until the answer says that this person may not listen. Loads that islands share (api/shared.ts)
+ * until the answer says that this person may not listen. A page that was left
+ * holds no stream (pageCache.ts); back on it, it is a gap like any other. Loads that islands share (api/shared.ts)
  * hear of every signal first.
  */
 import { ownBuild, parseBuildSignal, parseChangeSignal, type ChangeSignal, type RealtimeTable } from './signal';
@@ -15,6 +16,7 @@ import { announceOutdated, isPageOutdated } from '../versions/outdated';
 import { isPassing, markFresh, markOld, onLoadAgain, retryDelay } from '../api/loadAgain';
 import { apiFetch } from '../api/request';
 import { NO_MEMBER_HEADER, parseRoleSignal, REVOKED_EVENT, ROLE_EVENT } from './access';
+import { onPageKept } from './pageCache';
 import { campaignChanged, setCampaignLive, sharedChanged } from '../api/shared';
 
 export interface RealtimeListener {
@@ -25,23 +27,31 @@ export interface RealtimeListener {
 }
 
 interface Connection {
-  source: EventSource;
+  /** Null while the page is left */
+  source: EventSource | null;
   listeners: Set<RealtimeListener>;
   wasOpen: boolean;
   /** The browser gave up on a stream before this one: listeners may have missed signals even if none was ever open */
   gap: boolean;
   /** How often in a row the page had to ask again */
   tries: number;
+  /** Just back on the page: a first refusal may be news from while it was left, so it is asked about at once */
+  cameBack: boolean;
   retry: number | null;
 }
 
 const connections = new Map<string, Connection>();
+/** The page was left; the browser may still show it again */
+let pageLeft = false;
 
 /** Window event fired once per new server build (S0b); the Toaster offers a reload */
 export const NEW_BUILD_EVENT = 'realm:new-build';
 
 /** Server build already announced on this page, so several streams tell it once */
 let announcedBuild: string | null = null;
+
+/** Key of the stream that belongs to no campaign */
+const USER = 'user';
 
 function urlFor(campaignId: string | null): string {
   return campaignId ? `/api/events?campaign=${encodeURIComponent(campaignId)}` : '/api/events';
@@ -65,29 +75,69 @@ async function askStream(campaignId: string | null): Promise<'open' | 'refused' 
 
 /** Asks again after a while; ends when nobody listens any more or the person may not */
 function retryLater(key: string, campaignId: string | null, connection: Connection): void {
-  const current = () => connections.get(key) === connection;
+  const lost = connection.source;
+  const delay = connection.cameBack ? 0 : retryDelay(connection.tries++);
+  connection.cameBack = false;
+  // Left meanwhile, or back already: then the page asks for itself
+  const current = () => connections.get(key) === connection && connection.source === lost;
   connection.retry = window.setTimeout(() => {
     connection.retry = null;
     void askStream(campaignId).then((answer) => {
       if (!current()) return;
-      if (answer === 'open') {
-        connection.source = new EventSource(urlFor(campaignId));
-        hear(connection.source, key, campaignId, connection);
-      } else if (answer === 'later') retryLater(key, campaignId, connection);
+      if (answer === 'open') listen(key, campaignId, connection);
+      else if (answer === 'later') retryLater(key, campaignId, connection);
       // Signed out or no longer a member: the next subscription starts anew
       else {
         connections.delete(key);
         if (answer === 'no-member') window.dispatchEvent(new CustomEvent(REVOKED_EVENT, { detail: { campaign: campaignId } }));
       }
     });
-  }, retryDelay(connection.tries++));
+  }, delay);
 }
 
 function open(key: string, campaignId: string | null): Connection {
-  const connection: Connection = { source: new EventSource(urlFor(campaignId)), listeners: new Set(), wasOpen: false, gap: false, tries: 0, retry: null };
-  hear(connection.source, key, campaignId, connection);
+  const connection: Connection = { source: null, listeners: new Set(), wasOpen: false, gap: false, tries: 0, cameBack: false, retry: null };
   connections.set(key, connection);
+  if (!pageLeft) listen(key, campaignId, connection);
   return connection;
+}
+
+function listen(key: string, campaignId: string | null, connection: Connection): void {
+  connection.source = new EventSource(urlFor(campaignId));
+  hear(connection.source, key, campaignId, connection);
+}
+
+/** Ends the stream of a connection, whoever still listens */
+function silence(key: string, campaignId: string | null, connection: Connection): void {
+  connection.source?.close();
+  connection.source = null;
+  if (connection.retry !== null) window.clearTimeout(connection.retry);
+  connection.retry = null;
+  markFresh(`stream:${key}`);
+  if (campaignId) setCampaignLive(campaignId, false);
+}
+
+const campaignOf = (key: string): string | null => (key === USER ? null : key);
+
+if (typeof window !== 'undefined') {
+  onPageKept({
+    away: () => {
+      pageLeft = true;
+      for (const [key, connection] of connections) {
+        silence(key, campaignOf(key), connection);
+        // Everyone loads again once the stream is back
+        connection.gap = true;
+      }
+    },
+    back: () => {
+      pageLeft = false;
+      for (const [key, connection] of connections) {
+        connection.tries = 0;
+        connection.cameBack = true;
+        listen(key, campaignOf(key), connection);
+      }
+    },
+  });
 }
 
 function hear(source: EventSource, key: string, campaignId: string | null, connection: Connection): void {
@@ -100,6 +150,7 @@ function hear(source: EventSource, key: string, campaignId: string | null, conne
     connection.wasOpen = true;
     connection.gap = false;
     connection.tries = 0;
+    connection.cameBack = false;
   });
   source.addEventListener('change', (event) => {
     let signal: ChangeSignal | null;
@@ -177,17 +228,14 @@ onLoadAgain(() => {
  */
 export function subscribeRealtime(campaignId: string | null, listener: RealtimeListener): () => void {
   if (typeof window === 'undefined' || typeof EventSource === 'undefined') return () => {};
-  const key = campaignId ?? 'user';
+  const key = campaignId ?? USER;
   const connection = connections.get(key) ?? open(key, campaignId);
   connection.listeners.add(listener);
   if (connection.wasOpen) listener.onOpen?.();
   return () => {
     connection.listeners.delete(listener);
     if (connection.listeners.size === 0) {
-      connection.source.close();
-      markFresh(`stream:${key}`);
-      if (connection.retry !== null) window.clearTimeout(connection.retry);
-      if (campaignId) setCampaignLive(campaignId, false);
+      silence(key, campaignId, connection);
       if (connections.get(key) === connection) connections.delete(key);
     }
   };

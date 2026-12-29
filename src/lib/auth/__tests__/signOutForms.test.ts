@@ -6,6 +6,7 @@ const done: string[] = [];
 let clear: () => Promise<void> = async () => void done.push('keys');
 vi.mock('../../campaign/menuUseStore', () => ({ endMenuUse: () => done.push('counts') }));
 vi.mock('../../crypto/identitySession', () => ({ clearIdentitySession: () => clear() }));
+vi.mock('../signInMark', () => ({ markSignedOut: () => done.push('mark') }));
 const { watchSignOut } = await import('../signOutForms');
 
 type Submit = (event: { preventDefault: () => void }) => void;
@@ -30,11 +31,11 @@ describe('signing out', () => {
     press();
     press();
     await settled();
-    expect(done).toEqual(['held', 'counts', 'keys', 'held', 'request']);
+    expect(done).toEqual(['held', 'counts', 'mark', 'keys', 'held', 'request']);
     // The request failed and the page came back
     press();
     await settled();
-    expect(done.slice(5)).toEqual(['held', 'counts', 'keys', 'request']);
+    expect(done.slice(6)).toEqual(['held', 'counts', 'mark', 'keys', 'request']);
   });
 
   it('signs out as well when the browser refuses its storage', async () => {
@@ -45,7 +46,7 @@ describe('signing out', () => {
     process.once('unhandledRejection', refused);
     press();
     await settled();
-    expect(done).toEqual(['held', 'counts', 'request']);
+    expect(done).toEqual(['held', 'counts', 'mark', 'request']);
     expect(refused).not.toHaveBeenCalled();
   });
 

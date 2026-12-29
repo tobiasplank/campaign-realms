@@ -37,6 +37,7 @@ const { t } = Astro.locals;
 <script>
   import { apiFetch } from '../../lib/api/request';
   import { ACCOUNT_HEADER } from '../../lib/auth/accountGuard';
+  import { markSignedOut } from '../../lib/auth/signInMark';
   import { endMenuUse } from '../../lib/campaign/menuUseStore';
   import { clearIdentitySession } from '../../lib/crypto/identitySession';
   import { pageMessages } from '../../lib/ui/pageMessages';
@@ -66,6 +67,7 @@ const { t } = Astro.locals;
       const response = await apiFetch('/api/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', [ACCOUNT_HEADER]: area?.dataset.account ?? '' }, body: JSON.stringify({ scope: 'everywhere' }) });
       if (!response.ok) throw new Error(`status ${response.status}`);
       endMenuUse();
+      markSignedOut();
       window.location.assign('/login');
     } catch (err) {
       console.error('[auth] Signing out everywhere failed:', err instanceof Error ? err.message : 'unknown');

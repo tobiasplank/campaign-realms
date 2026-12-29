@@ -5,6 +5,7 @@
  */
 import { endMenuUse } from '../campaign/menuUseStore';
 import { clearIdentitySession } from '../crypto/identitySession';
+import { markSignedOut } from './signInMark';
 
 /** Called by every page part with a form that posts to /api/auth/logout (signOutForms.test.ts finds one that forgets it) */
 export function watchSignOut(): void {
@@ -17,6 +18,7 @@ export function watchSignOut(): void {
       if (form.dataset.signOut === 'leaving') return;
       form.dataset.signOut = 'leaving';
       endMenuUse();
+      markSignedOut();
       // `submit()` sends the form without this listener
       void clearIdentitySession()
         .catch(() => undefined)

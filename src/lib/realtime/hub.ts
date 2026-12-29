@@ -4,12 +4,12 @@
  * Server only (uses the service role key).
  *
  * Topics: `campaign:<uuid>` / `user:<uuid>` carry change signals (event
- * `change`, sent by the database). `planning:<uuid>` carries the sealed
- * co-editing packets of a campaign's planning (phase R): they come from this
- * server and go to streams of this server, so they are handed over right
- * here, without a service in between that may be missing or too old
- * (2026-12-29). The app runs as one process; with a second one these
- * packets need a way between them.
+ * `change`, sent by the database). `planning:<uuid>` and
+ * `map-drawing:<uuid>` carry the sealed packets of documents DM roles edit
+ * together (liveRoute.ts): they come from this server and go to streams of
+ * this server, so they are handed over right here, without a service in
+ * between that may be missing or too old (2026-12-29). The app runs as one
+ * process; with a second one these packets need a way between them.
  */
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '../supabase';
@@ -85,7 +85,7 @@ export function listen(topicName: string, listener: (signal: ChangeSignal) => vo
   });
 }
 
-/** Listens to the raw packets of a planning topic (`planning:<uuid>`); callers validate them */
+/** Listens to the raw packets of a topic of liveRoute.ts; callers validate them */
 export function listenLive(topicName: string, listener: (payload: unknown) => void): () => void {
   const listeners = liveListeners.get(topicName) ?? new Set();
   liveListeners.set(topicName, listeners.add(listener));

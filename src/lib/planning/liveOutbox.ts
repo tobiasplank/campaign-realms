@@ -4,7 +4,7 @@
  * network): nothing that came later would mean anything to the others
  * without it, so after a moment the whole document goes out instead.
  */
-import type { LiveType } from './live';
+import type { LiveType } from '../realtime/live';
 
 /** `later`: worth another try soon. `down`: the relay doesn't work right now. `refused`: another try would end the same way */
 export type Posted = 'sent' | 'later' | 'down' | 'refused';

@@ -3,7 +3,8 @@ import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protoc
 import * as Y from 'yjs';
 import { presences } from '../../../src/lib/planning/livePresence';
 import { appendWhileLive, eventsOf, LiveBusyError, LiveUnavailableError, LiveUnsavedError } from '../planLive';
-import { deriveLiveKey, openLive, parseLivePacket, sealLive, type LivePacket } from '../../../src/lib/planning/live';
+import { planLive } from '../../../src/lib/planning/live';
+import { parseLivePacket, type LivePacket } from '../../../src/lib/realtime/live';
 import { seedDoc } from '../../../src/lib/planning/liveText';
 import type { PlanDoc } from '../../../src/lib/planning/doc';
 
@@ -54,23 +55,23 @@ function relay(editor: Editor, options: { down?: boolean; duringHello?: () => Pr
     const status = options.answer ? options.answer(packet) : 200;
     if (status !== null && status !== 200) return new Response('{}', { status });
     if (packet.type === 'hello' && sent.length === 1) await options.duringHello?.();
-    const key = await deriveLiveKey(DM.key, CAMPAIGN, ENTRY);
+    const key = await planLive.deriveKey(DM.key, CAMPAIGN, ENTRY);
     if (packet.type === 'hello' && editor !== 'none') {
-      const bytes = await openLive(key, packet);
+      const bytes = await planLive.open(key, packet);
       hellos += 1;
       if (options.editorSaved) {
         const awareness = new Awareness(editorDoc);
         awareness.setLocalState({ live: { session: '0123456789abcdef', seed: 2, saved: options.editorSaved } });
-        const told = await sealLive(key, ENTRY, 'awareness', '0123456789abcdef', DM.version, encodeAwarenessUpdate(awareness, [editorDoc.clientID]));
+        const told = await planLive.seal(key, ENTRY, 'awareness', '0123456789abcdef', DM.version, encodeAwarenessUpdate(awareness, [editorDoc.clientID]));
         awareness.destroy();
         push(`event: live\ndata: ${JSON.stringify({ ...told, from: '5feeb93f-0f87-483b-b26f-67fa5a0112d1' })}\n\n`);
       }
       // `late` is a browser still waiting for its own text at the first hello
-      const answer = editor === 'sharing' || (editor === 'late' && hellos > 1) ? await sealLive(key, ENTRY, 'sync', '0123456789abcdef', DM.version, Y.encodeStateAsUpdate(editorDoc, bytes ?? undefined)) : await sealLive(key, ENTRY, 'awareness', '0123456789abcdef', DM.version, new Uint8Array([0]));
+      const answer = editor === 'sharing' || (editor === 'late' && hellos > 1) ? await planLive.seal(key, ENTRY, 'sync', '0123456789abcdef', DM.version, Y.encodeStateAsUpdate(editorDoc, bytes ?? undefined)) : await planLive.seal(key, ENTRY, 'awareness', '0123456789abcdef', DM.version, new Uint8Array([0]));
       push(`event: live\ndata: ${JSON.stringify({ ...answer, from: '5feeb93f-0f87-483b-b26f-67fa5a0112d1' })}\n\n`);
     }
     if (packet.type === 'hello' && options.endAfterAnswer) end();
-    if (packet.type === 'update') Y.applyUpdate(editorDoc, (await openLive(key, packet)) ?? new Uint8Array());
+    if (packet.type === 'update') Y.applyUpdate(editorDoc, (await planLive.open(key, packet)) ?? new Uint8Array());
     if (status === null) throw new TypeError('fetch failed');
     return new Response('{"success":true}', { status: 200 });
   });
@@ -85,17 +86,17 @@ afterEach(() => {
 
 /** A browser that opens the entry: says hello on the relay and keeps what it is sent */
 async function joiner(relayed: { push: (chunk: string) => void; sent: LivePacket[] }) {
-  const key = await deriveLiveKey(DM.key, CAMPAIGN, ENTRY);
+  const key = await planLive.deriveKey(DM.key, CAMPAIGN, ENTRY);
   const doc = new Y.Doc();
-  const hello = await sealLive(key, ENTRY, 'hello', 'fedcba9876543210', DM.version, Y.encodeStateVector(doc));
+  const hello = await planLive.seal(key, ENTRY, 'hello', 'fedcba9876543210', DM.version, Y.encodeStateVector(doc));
   relayed.push(`event: live\ndata: ${JSON.stringify({ ...hello, from: '5feeb93f-0f87-483b-b26f-67fa5a0112d1' })}\n\n`);
   // Browsers show their cursor at once, before they hold a document
-  const cursor = await sealLive(key, ENTRY, 'awareness', 'fedcba9876543210', DM.version, new Uint8Array([0]));
+  const cursor = await planLive.seal(key, ENTRY, 'awareness', 'fedcba9876543210', DM.version, new Uint8Array([0]));
   relayed.push(`event: live\ndata: ${JSON.stringify({ ...cursor, from: '5feeb93f-0f87-483b-b26f-67fa5a0112d1' })}\n\n`);
   return {
     doc,
     async take() {
-      for (const packet of relayed.sent.filter((item) => item.type === 'sync')) Y.applyUpdate(doc, (await openLive(key, packet)) ?? new Uint8Array());
+      for (const packet of relayed.sent.filter((item) => item.type === 'sync')) Y.applyUpdate(doc, (await planLive.open(key, packet)) ?? new Uint8Array());
     },
   };
 }
@@ -172,11 +173,11 @@ describe('live writes into planning entries (D7)', () => {
 
   const append = (over: Partial<Parameters<typeof appendWhileLive>[0]> = {}) => appendWhileLive({ campaignId: CAMPAIGN, entryId: ENTRY, dm: DM, revision: 3, stored: initial, blocks, store, timing: FAST, ...over });
   const heard = async (sent: LivePacket[]) => {
-    const key = await deriveLiveKey(DM.key, CAMPAIGN, ENTRY);
+    const key = await planLive.deriveKey(DM.key, CAMPAIGN, ENTRY);
     const awareness = new Awareness(new Y.Doc());
     const told = [];
     for (const packet of sent.filter((item) => item.type === 'awareness')) {
-      applyAwarenessUpdate(awareness, (await openLive(key, packet)) ?? new Uint8Array([0]), 'remote');
+      applyAwarenessUpdate(awareness, (await planLive.open(key, packet)) ?? new Uint8Array([0]), 'remote');
       told.push(...presences(awareness).map(({ seed, saved }) => [seed, saved]));
     }
     awareness.destroy();

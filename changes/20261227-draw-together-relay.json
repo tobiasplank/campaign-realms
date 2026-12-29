@@ -1,0 +1,11 @@
+{
+  "parts": {
+    "planning": "none",
+    "assistant": "none",
+    "maps": "none",
+    "realtime": "none",
+    "presentation": "none"
+  },
+  "summary": "Share the live channel of the planning, so that drawn maps can use it too",
+  "reason": "The planning works as before, the presentation only takes its rate limit from the shared file, and no page draws together yet"
+}

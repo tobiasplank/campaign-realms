@@ -29,6 +29,17 @@ export const texts = {
       leaveText: "Your last changes could not be saved. When you leave now, they are lost.",
       stay: "Keep drawing",
       leave: "Leave without saving",
+      leaveWithOthers: "Your last changes could not be saved yet. Whoever is drawing with you has most likely received them, and then they are kept. It is only certain once it says “Saved” at the top.",
+      leaveAnyway: "Leave anyway",
+    },
+    together: {
+      drawing: "{name} is drawing too",
+      someone: "Another DM",
+      apart: "You can't see the others right now. What you draw is kept.",
+      busy: "{name} is changing this",
+      lost: "{name} is now changing the part you had selected.",
+      notBack: "{name} is changing this part right now. Try again in a moment.",
+      finishing: '{name} is finishing the map right now. What you draw now goes onto the map with the next "Done".',
     },
     setUp: {
       title: "New map",
@@ -243,7 +254,7 @@ export const texts = {
       cursor: "Column {x}, row {y}",
       set: "Drawn",
       hiddenPlace: "Hidden:",
-      materialMissing: "Some materials could not be loaded. Reload the page to see them.",
+      materialMissing: "Some materials could not be loaded. We'll keep trying automatically.",
     },
     objects: {
       "bench-table@1": "Table with benches",

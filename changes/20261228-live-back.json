@@ -1,0 +1,9 @@
+{
+  "parts": {
+    "realtime": "patch",
+    "planning": "patch",
+    "accounts": "patch",
+    "encryption": "patch"
+  },
+  "summary": "Close the live connections of a page that was left, load what was missed on the way back, and show nothing of a page whose sign-in has ended meanwhile"
+}

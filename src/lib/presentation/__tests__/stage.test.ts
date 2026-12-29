@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WindowLimiter } from '../../planning/live';
+import { WindowLimiter } from '../../realtime/live';
 import { parseScenePicture, parseStagePiece, pieceOf, PICTURE_LIMITS, type ScenePicturePayload, type StagePiece } from '../piece';
 import { scaledPicture } from '../pictures';
 import { clearTable, EMPTY_QUEUE, EMPTY_STAGE, isOnStage, moved, nextInQueue, parseStage, parseStageQueue, queued, reworded, show, shownToday, STAGE_LIMITS, unqueued, withoutPiece } from '../stage';

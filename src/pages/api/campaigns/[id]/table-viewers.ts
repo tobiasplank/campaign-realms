@@ -10,7 +10,7 @@ import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
 import { loadPeople } from '../../../../lib/characters/server';
 import { json } from '../../../../lib/http';
-import { WindowLimiter } from '../../../../lib/planning/live';
+import { WindowLimiter } from '../../../../lib/realtime/live';
 import { TableViewers } from '../../../../lib/presentation/viewers';
 import { isCampaignDm } from '../../../../lib/rbac';
 

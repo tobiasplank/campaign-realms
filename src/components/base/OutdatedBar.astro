@@ -40,7 +40,8 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
   import { watchUnsavedText } from '../../lib/ui/unsavedText';
   import { ACCOUNT_CHANGED_EVENT, hasAccountChanged, newAccountUnlocked } from '../../lib/crypto/accountChange';
   import { apiFetch } from '../../lib/api/request';
-  import { forgetIfEnded, hasSessionEnded, leaveEndedPage, SESSION_ENDED_EVENT } from '../../lib/crypto/sessionEnd';
+  import { isMarkedOut, rememberSignIn } from '../../lib/auth/signInMark';
+  import { announceSessionEnd, forgetIfEnded, hasSessionEnded, leaveEndedPage, pageAccount, SESSION_ENDED_EVENT } from '../../lib/crypto/sessionEnd';
   import { isPageOutdated, OUTDATED_EVENT } from '../../lib/versions/outdated';
 
   const root = document.getElementById('realm-outdated');
@@ -87,14 +88,34 @@ const messages = messagesAttribute({ copied: t('outdated.copied'), copyFailed: t
     else window.addEventListener(ACCOUNT_CHANGED_EVENT, change, { once: true });
 
     const forget = async () => (await import('../../lib/crypto/identitySession')).endIdentitySession();
+    /** The mark of this browser says that the page's sign-in is over: its keys went then, and what is stored now belongs to a new one */
+    let overBefore = false;
     const leave = () => {
-      queueToast(messages.signedOut, 'info', 12_000);
-      void leaveEndedPage(forget);
+      if (!overBefore || isMarkedOut()) queueToast(messages.signedOut, 'info', 12_000);
+      void leaveEndedPage(overBefore ? async () => undefined : forget);
     };
     if (hasSessionEnded()) leave();
     else window.addEventListener(SESSION_ENDED_EVENT, leave, { once: true });
     // Loaded again, or opened only after the end: the server says so from the cookies, never from the address
-    if (root.dataset.ended !== undefined) forgetIfEnded(() => apiFetch('/api/auth/session', { cache: 'no-store' }), forget).catch(() => console.error('[session] Forgetting the ended sign-in failed'));
+    const askState = () => apiFetch('/api/auth/session', { cache: 'no-store' });
+    if (root.dataset.ended !== undefined) forgetIfEnded(askState, forget).catch(() => console.error('[session] Forgetting the ended sign-in failed'));
+    // Somebody went back and the browser shows what it kept: a page that was left hears nothing of a sign-out
+    const account = pageAccount();
+    if (account) {
+      const [visit] = performance.getEntriesByType('navigation');
+      const fromHistory = visit instanceof PerformanceNavigationTiming && visit.type === 'back_forward';
+      const signIn = rememberSignIn(account, fromHistory);
+      const comeBack = () => {
+        overBefore = signIn.isOver();
+        // At once and without the server; it is asked for ends this browser has not heard of
+        if (overBefore) announceSessionEnd();
+        else void forgetIfEnded(askState, async () => announceSessionEnd());
+      };
+      if (fromHistory) comeBack();
+      // Before the page's other listeners, which load again and open their streams
+      window.addEventListener('pageshow', ({ persisted }) => persisted && comeBack(), { capture: true });
+      window.addEventListener('pagehide', () => hasSessionEnded() || signIn.leave());
+    }
 
     part('reload')?.addEventListener('click', () => window.location.reload());
     part('copy')?.addEventListener('click', async () => {

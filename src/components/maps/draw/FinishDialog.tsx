@@ -39,6 +39,10 @@ interface FinishDialogProps {
   /** What stands on the finished map now; null before there is one, or when its hidden part can't be read */
   marks: MapMarks | null;
   title: string;
+  /** Another DM who finishes it at the moment */
+  finisher: string | null;
+  /** While it runs, the others see it */
+  onBusy: (busy: boolean) => void;
   onClose: () => void;
   /** Closes the dialog and shows a part it names */
   onShow: (part: DrawingPart) => void;
@@ -77,8 +81,8 @@ function Preview({ settings: { width, height, ground }, parts, label }: { settin
   return <canvas ref={canvas} role="img" aria-label={label} width={Math.round(scene.width * scale)} height={Math.round(scene.height * scale)} className="mx-auto max-h-80 max-w-full rounded-lg border border-line" />;
 }
 
-export default function FinishDialog({ lang, access, source, drawing, graph, settings, marks, title, onClose, onShow, onFinished }: FinishDialogProps) {
-  const { finish: t, page, objects } = getTranslations(lang).mapDrawing;
+export default function FinishDialog({ lang, access, source, drawing, graph, settings, marks, title, finisher, onBusy, onClose, onShow, onFinished }: FinishDialogProps) {
+  const { finish: t, page, objects, together } = getTranslations(lang).mapDrawing;
   const stop = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<{ stored: number; files: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -86,6 +90,10 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
   const [late, setLate] = useState<readonly Overwritten[]>([]);
   useEffect(() => setLate([]), [marks]);
   const busy = progress !== null;
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
   // Leaving the page stops it
   useEffect(() => () => stop.current?.abort(), []);
 
@@ -129,6 +137,7 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
     setProblem(null);
     setProgress({ stored: 0, files: 1 });
     try {
+      // Also what others have drawn a moment ago, so that the kept copy is what the map shows
       if (!(await drawing.flush())) {
         setProgress(null);
         return setProblem(t.unsaved);
@@ -136,7 +145,7 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
       const { mapId, finished, outcome, placed, marked, followed, replacedLate } = await finishDrawing({ campaignId: access.campaignId, drawing: source, settings: drawing.currentSettings(), parts: drawing.current(), agreed: replaced }, access.keys, access.identity, { signal: controller.signal, onProgress: ({ stored, files }) => setProgress({ stored, files }) });
       if (outcome !== 'same' || JSON.stringify(finished) !== JSON.stringify(drawing.currentSettings().finished)) drawing.follow(followed, { finished });
       if (outcome !== 'same') {
-        // The state to go back to is a copy of what is stored; the map is right without it
+        // The state to go back to is a copy of what is stored, also of what others drew while the first save ran; the map is right without it
         if (await drawing.flush()) await sendDrawingAction(access.campaignId, { action: 'copy', drawingId: source.id }).catch((err: unknown) => console.error('[maps] Keeping a copy of a drawing failed:', err instanceof Error ? err.name : 'unknown'));
       }
       await onFinished(mapId);
@@ -174,7 +183,7 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
             <Button variant="ghost" onClick={onClose}>
               {getTranslations(lang).mapDrawing.setUp.cancel}
             </Button>
-            <Button variant="primary" icon="check" onClick={() => void go()}>
+            <Button variant="primary" icon="check" disabled={finisher !== null} onClick={() => void go()}>
               {t.go}
             </Button>
           </>
@@ -182,6 +191,7 @@ export default function FinishDialog({ lang, access, source, drawing, graph, set
       }
     >
       <div className="space-y-5">
+        {!busy && finisher !== null && <Alert>{formatMessage(together.finishing, { name: finisher })}</Alert>}
         {!busy && replaced.length > 0 && (
           <Alert tone="warning">
             <p className="font-semibold">{t.replaced}</p>

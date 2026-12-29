@@ -62,6 +62,47 @@ describe('undo in a drawing', () => {
     expect(part()).toEqual(room(1, { name: 'Vault' }));
   });
 
+  it('takes back only the fields of its own steps when somebody else changed others between them', () => {
+    const { step, others, undo, redo, now, part } = hand();
+    others(setPart(now(), room(1), OTHER));
+    step(setPart(now(), room(1, { name: 'Hall' }), ME));
+    others(setPart(now(), room(1, { name: 'Hall', floor: 'marble@1' }), OTHER));
+    step(setPart(now(), room(1, { name: 'Hall', floor: 'marble@1', decay: 50 }), ME));
+    undo();
+    expect(part()).toEqual(room(1, { name: 'Hall', floor: 'marble@1' }));
+    undo();
+    expect(part()).toEqual(room(1, { floor: 'marble@1' }));
+    redo();
+    others(setPart(now(), room(1, { name: 'Vault', floor: 'marble@1' }), OTHER));
+    redo();
+    expect(part()).toEqual(room(1, { name: 'Vault', floor: 'marble@1', decay: 50 }));
+    // The name isn't the one the step gave it any more
+    undo();
+    undo();
+    expect(part()).toEqual(room(1, { name: 'Vault', floor: 'marble@1' }));
+  });
+
+  it('takes back its own door and leaves the one of somebody else', () => {
+    const { step, others, undo, redo, now, part } = hand();
+    const [mine, other] = [51, 52].map((id, wall) => ({ id: idOf(id), kind: 'door' as const, wall, at: 0.5, width: 1 }));
+    others(setPart(now(), room(1), OTHER));
+    step(setPart(now(), room(1, { openings: [mine] }), ME));
+    others(setPart(now(), room(1, { openings: [mine, other] }), OTHER));
+    undo();
+    expect(part()).toEqual(room(1, { openings: [other] }));
+    redo();
+    expect(part()).toEqual(room(1, { openings: [other, mine] }));
+  });
+
+  it('does not delete a part somebody else changed, nor bring back one they deleted', () => {
+    const { step, others, undo, now, part } = hand();
+    others(setPart(now(), room(1), OTHER));
+    step(setPart(now(), room(1, { name: 'Hall' }), ME));
+    others(removePart(now(), idOf(1), OTHER));
+    undo();
+    expect(part()).toBeNull();
+  });
+
   it('keeps hidden what somebody else hid, and takes back its own hiding', () => {
     const { step, others, undo, redo, now, part } = hand();
     step(setPart(now(), room(1), ME));

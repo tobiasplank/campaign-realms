@@ -20,13 +20,14 @@ const { campaign, locale, publicId, role } = page;
 const modules = page.workspace.modules || DEFAULT_CAMPAIGN_MODULES;
 if (!modules.battlemaps) return Astro.redirect(campaignPath(publicId));
 const isDm = isCampaignDm(role);
-// DM roles choose characters who see a map
-const records = isDm ? (await loadCampaignPlayers(page.supabase, campaign.id)).records : [];
+// DM roles choose characters who see a map, and see who draws with them
+const { records, members } = isDm ? await loadCampaignPlayers(page.supabase, campaign.id) : { records: [], members: [] };
+const editors = members.filter((member) => isCampaignDm(member.role)).map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl }));
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('maps.page.pageTitle')} current="maps" width="wide">
   <div class="space-y-6">
     <MaterialsHeader tab="maps" publicId={publicId} modules={modules} isDm={isDm} />
-    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} isDm={isDm} records={records} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
+    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} isDm={isDm} records={records} editors={editors} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
   </div>
 </CampaignAreaLayout>

@@ -53,7 +53,13 @@ export interface PieceStore {
 
 const toError = (status: number, message: string | undefined) => new DrawingRequestError(status, message ?? '');
 const urlOf = (campaignId: string) => `/api/campaigns/${campaignId}/map-drawings`;
-const send = (campaignId: string, method: 'PUT' | 'POST', body: object) => fetchWire(urlOf(campaignId), { method, body: JSON.stringify(body) }, looseObject({}), toError, { requireSuccess: true });
+/** Browsers take at most 64 KiB of such requests at once */
+const KEPT_MAX = 48 * 1024;
+const send = (campaignId: string, method: 'PUT' | 'POST', content: object) => {
+  const body = JSON.stringify(content);
+  // A small save still arrives when the page is closed over it
+  return fetchWire(urlOf(campaignId), { method, body, keepalive: body.length <= KEPT_MAX }, looseObject({}), toError, { requireSuccess: true });
+};
 
 const parseList = looseObject({ drawings: arr(obj({ id: str, mapId: nullable(str) })) });
 const parsePieces = looseObject({ pieces: arr(narrowed(parseSealedPiece)) });

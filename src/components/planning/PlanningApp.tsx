@@ -22,7 +22,7 @@ import IdentityGate from '../identity/IdentityGate';
 import WorldPicker, { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import PlanDocView from './PlanDocView';
-import type { PlanEditor } from './LivePlanText';
+import type { LiveEditor } from '../../lib/realtime/live';
 import { saveLive, SeenTexts, type LiveSession } from '../../lib/planning/liveSave';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
@@ -76,7 +76,7 @@ interface PlanningAppProps {
   codexHref: string | null;
   journalHref: string | null;
   /** DM roles of the campaign, for the avatars of live co-editing */
-  editors: PlanEditor[];
+  editors: LiveEditor[];
 }
 
 type Dictionary = TranslationDictionary;
@@ -698,7 +698,7 @@ function EntryForm(props: {
   world: ReturnType<typeof useWorldGraph>;
   create: { campaignId: string; keys: CampaignKeys; identity: Identity };
   userId: string;
-  editors: PlanEditor[];
+  editors: LiveEditor[];
   onCancel: () => void;
   onSave: (payload: PlanEntryPayload, id: string, live: LiveSession | null) => Promise<void>;
 }) {

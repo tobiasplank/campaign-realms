@@ -79,6 +79,7 @@ function desk(tool: ToolName, change: Partial<ToolOptions> = {}, parts: DrawingP
     tool: () => tool,
     options: () => ({ ...FIRST_OPTIONS, ...change }),
     parts: () => state.parts,
+    taken: () => false,
     chosen: () => state.picked,
     reach: () => 0.1,
     pixel: () => PIXEL,
