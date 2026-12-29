@@ -23,6 +23,7 @@ import { useCampaignSheet } from './useCampaignSheet';
 import { useDmChanges } from './useDmChanges';
 import { useReviewRecord, type ReviewRecord } from './useReviewRecord';
 import InspirationPortrait from '../play/InspirationPortrait';
+import LevelGrant from '../play/LevelGrant';
 import XpBar from '../play/XpBar';
 import { PlaySession, PlayableSheet, type PlaySessionValue } from '../play/PlayableSheet';
 import { useAdvancement } from '../play/useAdvancement';
@@ -481,8 +482,13 @@ function Review({
           <span className="inline-block text-2xs px-2 py-0.5 rounded border border-warning-line text-warning bg-warning-surface">{dictionary.characters.card.draft}</span>
         )}
         <p className="text-xs text-fg-muted">{formatMessage(t.playedBy, { name: ownerName })}</p>
-        {playable && rules.advancement === 'xp' && standing && (
+        {playable && rules.advancement === 'milestone' && (
           <div className="pt-2 max-w-md">
+            <LevelGrant state={advancement} level={level} own={ownCharacter} labels={dictionary.advancement} />
+          </div>
+        )}
+        {playable && rules.advancement === 'xp' && standing && (
+          <div className="pt-2 max-w-md space-y-2">
             <XpBar
               xp={standing.xp}
               level={level}
@@ -498,6 +504,21 @@ function Review({
                 )
               }
             />
+            {(advancement.value?.entered.length ?? 0) > 0 && (
+              <p className="w-0 min-w-full text-2xs text-fg-muted">
+                {formatMessage(dictionary.advancement.bar.entered, {
+                  items: new Intl.ListFormat(lang, { type: 'conjunction' }).format(
+                    (advancement.value?.entered ?? []).map((entry) =>
+                      formatMessage(entry.reason ? dictionary.advancement.bar.enteredReason : dictionary.advancement.bar.enteredItem, {
+                        xp: entry.amount.toLocaleString(lang),
+                        date: new Date(entry.at).toLocaleDateString(lang),
+                        reason: entry.reason,
+                      }),
+                    ),
+                  ),
+                })}
+              </p>
+            )}
           </div>
         )}
       </CharacterHeader>

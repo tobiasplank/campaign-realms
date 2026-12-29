@@ -35,6 +35,7 @@ import type { RibbonArea } from '../lib/campaign/modules';
 import { materialLinks, menuArea, type AreaLinks } from '../lib/campaign/navigation';
 import type { UnitSystem } from '../lib/ui/units';
 import { logApiError } from '../lib/api/errors';
+import { countsAtOnce, parseCharacterRules } from '../lib/campaign/rules';
 import { campaignUnitSystem } from '../lib/campaign/units';
 import { AssistantMenu } from '../components/campaign/assistant/AssistantParts';
 import { assistantEnabled } from '../lib/campaign/assistant';
@@ -115,6 +116,8 @@ let units: UnitSystem | undefined;
 let assistantOn = false;
 // Own characters a DM role changed: the browser takes the changes over, never where a fight runs
 let ownEdits: string[] = [];
+// Experience points players enter themselves: DM pages take them into the ledger
+let playersEnterXp = false;
 // DM roles hear when the room for texts runs out
 let storage: StorageNoticeData | null = null;
 // What guests see on the invite, for the preview in the invite dialog
@@ -128,7 +131,7 @@ if (campaign.id) {
   const isDm = isCampaignDm(userRole);
   const [{ data }, { data: settings }, usage, limits, edits] = await Promise.all([
     db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
-    db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
+    db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings, character_rules').eq('id', campaign.id).maybeSingle(),
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
     user && !user.isAdmin && current !== 'encounters' ? db.from('character_edits').select('character_id, characters!inner(owner_id)').eq('campaign_id', campaign.id).eq('characters.owner_id', user.id) : null,
@@ -140,6 +143,7 @@ if (campaign.id) {
   ownEdits = (edits?.data ?? []).map((row) => row.character_id);
   if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
   units = campaignUnitSystem(settings?.module_settings);
+  playersEnterXp = settings !== null && countsAtOnce(parseCharacterRules(settings.character_rules), { kind: 'xp' });
   assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
   if (settings) {
     inviteCover = {
@@ -217,6 +221,7 @@ if (campaign.id) {
         campaignId={campaign.id}
         isDm={isCampaignDm(userRole)}
         modules={modules}
+        playersEnterXp={playersEnterXp}
         fightHref={modules.encounters && encountersHref && current !== 'encounters' ? encountersHref.replace(/\/encounters$/, '/fight') : undefined}
         tableHref={current !== 'table' ? materialTabs.table : undefined}
         ownDocuments={ownDocuments}

@@ -13,6 +13,7 @@ import type { CampaignModules } from '../../../types/database.types';
 
 const AudienceAutomat = later(() => import('./AudienceAutomat'), { start: 'idle' });
 const TransferAutomat = later(() => import('../distribution/TransferAutomat'), { start: 'idle' });
+const TrustedEntriesAutomat = later(() => import('./TrustedEntriesAutomat'), { start: 'idle' });
 const ChestKeys = later(() => import('../distribution/ChestKeys'), { start: 'idle' });
 const QuestAutomat = later(() => import('../../quests/QuestAutomat'), { start: 'idle' });
 const ShopAutomat = later(() => import('../../shops/ShopAutomat'), { start: 'idle' });
@@ -32,6 +33,8 @@ interface Props {
   campaignId: string;
   isDm: boolean;
   modules: CampaignModules;
+  /** Players enter experience points themselves (campaign rule) */
+  playersEnterXp?: boolean;
   /** The fight page, where the pill leads; missing on the fight's own pages */
   fightHref?: string;
   /** Where the hint leads that something lies on the table; missing on that page and without the module */
@@ -44,7 +47,7 @@ interface Props {
   invite?: { title: string; cover: InviteCoverData; canInviteDms: boolean };
 }
 
-export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, fightHref, tableHref, ownDocuments, ownEdits, invite }: Props) {
+export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, playersEnterXp, fightHref, tableHref, ownDocuments, ownEdits, invite }: Props) {
   const own = { lang, userId, campaignId };
   return (
     <>
@@ -53,6 +56,7 @@ export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules
           {modules.shops && <ShopAutomat {...own} />}
           <AudienceAutomat userId={userId} campaignId={campaignId} modules={modules} />
           <TransferAutomat {...own} />
+          {playersEnterXp && <TrustedEntriesAutomat userId={userId} campaignId={campaignId} />}
           {modules.quests && <QuestAutomat {...own} />}
           {modules.handouts && <NpcPapers {...own} />}
           {modules.presentation && <ShowPicture {...own} />}

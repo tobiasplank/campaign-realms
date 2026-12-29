@@ -265,6 +265,8 @@ export const PARTS = {
       'src/lib/campaign/advancementKinds.ts',
       'src/lib/campaign/advancementStore.ts',
       'src/lib/campaign/advancements.ts',
+      'src/lib/campaign/grantedLevels.ts',
+      'src/lib/campaign/trustedEntries.ts',
       'src/lib/campaign/xpGifts.ts',
       'src/lib/characters/',
       'src/lib/companions/',

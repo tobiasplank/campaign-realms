@@ -51,6 +51,7 @@ const ONE_STEP = [
   'campaign/players/NpcStatBlockEditor.tsx',
   'campaign/welcome/BringCharacter.tsx',
   'campaign/wizard/CampaignWizard.tsx',
+  'campaign/wizard/OpenProposalsNote.tsx',
   'campaign/workspace/CampaignParties.tsx',
   'campaign/workspace/KeyFingerprints.tsx',
   'campaign/workspace/SessionEndDialog.tsx',

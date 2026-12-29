@@ -27,7 +27,7 @@ describe('dueXpGifts', () => {
       ['feat.test-tome.gift.gift@1', 20],
       ['feat.test-tome.gift.gift@2', 20],
     ]);
-    expect(due[0]).toMatchObject({ reason: 'Test tome', startXp: 900 });
+    expect(due[0]).toMatchObject({ reason: 'Test tome', level: 3 });
     const ledger = addXpGift(emptyLedger(), HERO, 'feat.test-tome.gift.gift@1', { id: HERO, at: '2026-12-16T10:00:00Z', by: HERO, kind: 'xp', characters: [HERO], amount: 20, reason: '' });
     expect(dueXpGifts(ledger, bases, 'en').map((gift) => gift.giftId)).toEqual(['feat.test-tome.gift.gift@2']);
   });

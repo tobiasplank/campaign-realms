@@ -1,6 +1,7 @@
 /**
  * Data and props shared by the campaign wizard steps.
  */
+import type { ReactNode } from 'react';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignModules } from '../../../types/database.types';
 import type { ImageUploadValue } from '../../base/ImageUploadField';
@@ -41,6 +42,12 @@ export interface CampaignStepProps {
   data: CampaignWizardFormData;
   update: (patch: Partial<CampaignWizardFormData>) => void;
   t: CampaignWizardText;
+}
+
+/** Props of the rules in the settings step */
+export interface RulesStepProps extends CampaignStepProps {
+  /** Stands below the choice that players enter experience points themselves */
+  playerEntryNote?: ReactNode;
 }
 
 export interface CampaignWizardProps {

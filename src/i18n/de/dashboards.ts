@@ -114,6 +114,7 @@ export const texts: typeof english = {
     details: "Details",
     accepted: "Angenommen.",
     declined: "Abgelehnt.",
+    levelUnknown: "Noch nicht eingetragen: Die Stufe des Charakters ist gerade nicht lesbar. Versuche es später noch einmal.",
     answerFailed: "Die Antwort konnte nicht gespeichert werden. Bitte versuche es erneut.",
     unknownParty: "eine Abenteurergruppe",
     loadFailed: "Das Dashboard konnte nicht geladen werden.",

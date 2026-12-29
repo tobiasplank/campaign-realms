@@ -46,7 +46,8 @@ import { OPEN_INVITES_EVENT } from '../../../lib/ui/campaignEvents';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { ADVANCEMENT_LIMITS, addLedgerEntry, standingOf } from '../../../lib/campaign/advancements';
-import { loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
+import { loadLedger, notifyAdvancement, type OpenLedger } from '../../../lib/campaign/advancementStore';
+import { awardInLedger, awardLevels, LevelUnknownError } from '../../../lib/campaign/trustedEntries';
 import { INVENTORY_LIMITS, applyInventoryChanges, itemKey, mayCreateFreeText, negateLine, textDetails, type HeldItem, type Holdings, type InventoryChange, type ItemChange, type TextDetails, type TransferLine } from '../../../lib/campaign/inventory';
 import {
   fetchInventory,
@@ -552,6 +553,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   };
   const storageName = (id: string) => formatMessage(t.storageOf, { party: partyName(id) });
   const nameOf = (id: string) => context.names.get(id) ?? dictionary.roster.unknownCharacter;
+  /** A sheet that can't be read hides its name too, so its player says whose it is */
+  const withPlayer = ({ id, owner }: CampaignCharacterRecord) => [nameOf(id), props.members.find((member) => member.id === owner.id)?.name].filter(Boolean).join(' · ');
 
   // Leader mode: members of the party only, from its storage, give only
   const leaderMembers = leaderPartyId ? [...membersOf(leaderPartyId, parties.memberships)] : [];
@@ -1140,8 +1143,11 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   // Review
   // ---------------------------------------------------------------------------
 
-  const startXp = (id: string) => xpForLevel(context.levels.get(id) ?? 1);
-  const xpStanding = (id: string): number | null => (context.ledger ? standingOf(context.ledger.ledger, id, [], rules, startXp).xp : null);
+  const xpStanding = (id: string): number | null => {
+    const level = context.levels.get(id);
+    if (!context.ledger || (level === undefined && !context.ledger.ledger.characters[id])) return null;
+    return standingOf(context.ledger.ledger, id, [], rules, () => xpForLevel(level ?? 1)).xp;
+  };
   const nothing =
     Object.values(plan.xp).every((amount) => amount === 0) &&
     Object.values(plan.coins).every((purse) => Object.keys(purse).length === 0) &&
@@ -1271,6 +1277,12 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
         );
         if (!sent) return;
       } else {
+        const byAmount = new Map<number, string[]>();
+        for (const [id, amount] of Object.entries(plan.xp)) if (amount !== 0) byAmount.set(amount, [...(byAmount.get(amount) ?? []), id]);
+        // Everything the experience points need is read before anything is stored: all of it or nothing
+        const ledger = byAmount.size > 0 ? await loadLedger(campaignId, keys, identity) : null;
+        if (ledger?.unreadable) throw new Error('ledger unreadable');
+        const levels = ledger && (await awardLevels(campaignId, keys, ledger, new Map([...byAmount.values()].flat().map((id) => [id, context.levels.get(id)]))));
         const drafts: ChangeDraft[] = [];
         for (const recipient of recipients) {
           const coins = plan.coins[recipient.key] ?? {};
@@ -1296,11 +1308,8 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
           if (!sent) return;
           stored.current = true;
         }
-        const byAmount = new Map<number, string[]>();
-        for (const [id, amount] of Object.entries(plan.xp)) if (amount !== 0) byAmount.set(amount, [...(byAmount.get(amount) ?? []), id]);
-        if (byAmount.size > 0) {
-          const ledger = await loadLedger(campaignId, keys, identity);
-          await updateLedger(campaignId, keys, identity, ledger, (current) =>
+        if (ledger && levels) {
+          await awardInLedger(campaignId, keys, identity, ledger, levels, (current, startXp) =>
             [...byAmount].reduce(
               (next, [amount, ids]) => addLedgerEntry(next, { id: uuidV7(), at: new Date().toISOString(), by: identity.userId, kind: 'xp', characters: ids, amount, reason }, startXp),
               current,
@@ -1329,7 +1338,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     } catch (err) {
       console.error('[distribution] Saving failed:', err);
       const locked = lockedChest(err);
-      setNotice({ tone: 'danger', message: stored.current ? t.xpMissing : isLootDistributed(err) ? t.lootDistributed : err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
+      setNotice({ tone: 'danger', message: err instanceof LevelUnknownError && !stored.current ? formatMessage(t.levelUnknown, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(props.records.filter(({ id }) => err.characterIds.includes(id)).map(withPlayer)) }) : stored.current ? t.xpMissing : isLootDistributed(err) ? t.lootDistributed : err instanceof InventoryError && err.message === 'owner-keys-missing' ? t.ownerKeysMissing : locked ? t[locked] : isTooLarge(err) ? dictionary.trades.tooLarge : t.failed });
       setSubmitting(false);
     }
   };

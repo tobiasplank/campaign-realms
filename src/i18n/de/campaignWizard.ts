@@ -247,7 +247,7 @@ export const texts: typeof english = {
       },
       advancementHint: {
         xp: "Charaktere steigen mit Erfahrungspunkten nach der Charakteraufstiegstabelle auf. Du vergibst EP an Charaktere oder Gruppen.",
-        milestone: "Du entscheidest, wann Charaktere eine Stufe aufsteigen, und gewährst sie einzelnen Charakteren oder Gruppen.",
+        milestone: "Du entscheidest, wann Charaktere eine Stufe aufsteigen, und gewährst sie auf ihrem Bogen.",
         free: "Spieler steigen mit ihren Charakteren auf, wann sie möchten.",
       },
       freeTextItemsLabel: "Textgegenstände",
@@ -272,6 +272,9 @@ export const texts: typeof english = {
         propose: "Spieler dürfen EP selbst eintragen. Sie zählen, sobald der DM sie bestätigt.",
         trusted: "Spieler tragen EP selbst ein, und sie zählen sofort. Du siehst jeden Eintrag.",
       },
+      openProposals: "{count} EP-Vorschläge warten noch auf dich. Sobald du speicherst, gelten sie sofort. Beantworte sie vorher auf der Übersicht, wenn du das nicht möchtest.",
+      openProposalsOne: "Ein EP-Vorschlag wartet noch auf dich. Sobald du speicherst, gilt er sofort. Beantworte ihn vorher auf der Übersicht, wenn du das nicht möchtest.",
+      openProposalsUnknown: "Falls noch EP-Vorschläge auf dich warten, gelten sie sofort, sobald du speicherst.",
       playerAdvancementHintMilestone: {
         none: "Nur der DM gewährt Stufen.",
         propose: "Spieler dürfen eine Stufe beantragen. Sie zählt, sobald der DM sie bestätigt.",

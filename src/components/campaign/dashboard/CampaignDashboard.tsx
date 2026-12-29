@@ -52,8 +52,9 @@ import { acceptPartyRequest, leaveParty } from '../../../lib/campaign/parties';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import { addLedgerEntry, entryForRequest, openRequests, rejectRequest, type OpenRequest } from '../../../lib/campaign/advancements';
+import { countsAtOnce, type CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { loadAdvancementRequests, loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
-import { xpForLevel } from '../../../lib/rules/srd521/advancement';
+import { awardInLedger, LevelUnknownError } from '../../../lib/campaign/trustedEntries';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
@@ -75,6 +76,7 @@ interface CampaignDashboardProps {
   campaignId: string;
   campaignPublicId: string;
   isDm: boolean;
+  advancement: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>;
   /** Codex module on: show new wiki entries */
   codex: boolean;
   /** Encounters module on: encounter rows lead to the encounters page */
@@ -565,7 +567,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     if (isDm) {
       void (async () => {
         const keys = await ensureCampaignKeys(campaignId, identity);
-        const [loaded, open] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys)]);
+        const [loaded, open] = await Promise.all([loadLedger(campaignId, keys, identity), loadAdvancementRequests(campaignId, keys, identity)]);
         if (!active) return;
         setLedger(loaded);
         setRequests(open);
@@ -699,7 +701,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const time = new Intl.DateTimeFormat(props.lang, { dateStyle: 'medium', timeStyle: 'short' });
   const when = (iso: string) => time.format(new Date(iso));
 
-  const advancement = ledger && !ledger.unreadable ? openRequests(ledger.ledger, requests, owners) : [];
+  // What counts without an answer asks for none; the DM pages take it over (TrustedEntriesAutomat)
+  const advancement = ledger && !ledger.unreadable ? openRequests(ledger.ledger, requests, owners).filter((entry) => !countsAtOnce(props.advancement, entry.request)) : [];
 
   /** Runs an answer with a busy marker on its row and a toast on failure */
   const answer = async (key: string, work: () => Promise<void>, done: string) => {
@@ -710,7 +713,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       setAttentionRun((count) => count + 1);
     } catch (err) {
       console.error('[dashboard] Answering failed:', err);
-      showToast(t.answerFailed, 'danger');
+      if (err instanceof LevelUnknownError) showToast(t.levelUnknown, 'warning');
+      else showToast(t.answerFailed, 'danger');
     } finally {
       setBusy(null);
     }
@@ -722,10 +726,9 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       async () => {
         if (!ledger) return;
         const keys = await ensureCampaignKeys(campaignId, identity);
-        const startXp = (id: string) => xpForLevel(cards.get(id)?.level ?? 1);
-        const next = await updateLedger(campaignId, keys, identity, ledger, (current) =>
-          accepted ? addLedgerEntry(current, entryForRequest(request, uuidV7(), new Date().toISOString()), startXp) : rejectRequest(current, request.id),
-        );
+        const next = accepted
+          ? await awardInLedger(campaignId, keys, identity, ledger, new Map([[request.request.characterId, cards.get(request.request.characterId)?.level]]), (current, startXp) => addLedgerEntry(current, entryForRequest(request, uuidV7(), new Date().toISOString()), startXp))
+          : await updateLedger(campaignId, keys, identity, ledger, (current) => rejectRequest(current, request.id));
         setLedger(next);
         if (accepted) void notifyAdvancement(campaignId, request.request.kind === 'xp' ? 'xp_awarded' : 'level_granted', [request.request.characterId]);
       },

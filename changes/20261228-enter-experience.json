@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "dashboard": "minor", "players": "patch", "character-wizard": "patch", "assistant": "patch", "inventory": "patch" },
+  "summary": "Enter or propose experience points on the own sheet where the campaign allows it, and let DMs grant levels on the sheet"
+}

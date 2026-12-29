@@ -10,13 +10,13 @@
 import type { Identity } from '../crypto/identity';
 import { fetchCampaignRecords } from '../characters/client';
 import { loadCampaignContext } from '../characters/campaignContext';
-import { xpForLevel } from '../rules/srd521/advancement';
 import { giftId } from '../rules/srd521/gifts';
 import { localize } from '../srd/content';
 import { loadWizardSources } from '../srd/wizardSources';
 import { clip, isObject } from '../validate';
 import { ADVANCEMENT_LIMITS, addXpGift, type AdvancementLedger } from './advancements';
-import { loadLedger, updateLedger } from './advancementStore';
+import { loadLedger } from './advancementStore';
+import { awardInLedger } from './trustedEntries';
 import type { CampaignKeys } from './keys';
 import { loadCharacterBases, type CharacterBase } from './startingEquipment';
 
@@ -34,8 +34,8 @@ export interface XpGiftEntry {
   giftId: string;
   amount: number;
   reason: string;
-  /** XP of the character's level before its first ledger entry */
-  startXp: number;
+  /** Level of the character's sheet */
+  level: number;
 }
 
 /** XP gifts approved builds owe that the ledger hasn't booked yet */
@@ -45,7 +45,7 @@ export function dueXpGifts(ledger: AdvancementLedger, bases: ReadonlyMap<string,
     const booked = new Set(ledger.gifts?.[characterId] ?? []);
     for (const gift of base.gifts ?? []) {
       const id = giftId(gift.key, gift.level);
-      if (gift.xp > 0 && !booked.has(id)) due.push({ characterId, giftId: id, amount: gift.xp, reason: clip(localize(gift.name, lang, ['en']), ADVANCEMENT_LIMITS.reason), startXp: xpForLevel(base.level) });
+      if (gift.xp > 0 && !booked.has(id)) due.push({ characterId, giftId: id, amount: gift.xp, reason: clip(localize(gift.name, lang, ['en']), ADVANCEMENT_LIMITS.reason), level: base.level });
     }
   }
   return due;
@@ -68,8 +68,8 @@ export async function processXpGifts(
   const due = dueXpGifts(ledger.ledger, bases, lang);
   if (due.length === 0) return 0;
   const entries = due.map((gift) => ({ gift, entry: { id: newId(), at: now(), by: identity.userId, kind: 'xp' as const, characters: [gift.characterId], amount: gift.amount, reason: gift.reason } }));
-  await updateLedger(campaignId, keys, identity, ledger, (current) =>
-    entries.reduce((next, { gift, entry }) => addXpGift(next, gift.characterId, gift.giftId, entry, () => gift.startXp), current),
+  await awardInLedger(campaignId, keys, identity, ledger, new Map(due.map((gift) => [gift.characterId, gift.level])), (current, startXp) =>
+    entries.reduce((next, { gift, entry }) => addXpGift(next, gift.characterId, gift.giftId, entry, startXp), current),
   );
   return due.length;
 }

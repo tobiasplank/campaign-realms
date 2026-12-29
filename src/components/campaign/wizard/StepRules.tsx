@@ -5,18 +5,18 @@
 import Checkbox from '../../base/Checkbox';
 import SegmentedControl from '../../base/SegmentedControl';
 import Toggle from '../../base/Toggle';
-import { fitPlayerAdvancement, playerAdvancementsFor } from '../../../lib/campaign/rules';
+import { countsAtOnce, fitPlayerAdvancement, playerAdvancementsFor } from '../../../lib/campaign/rules';
 import { FREE_TEXT_ITEM_RULES } from '../../../lib/campaign/freeTextRule';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../../../lib/rules/srd521/types';
 import { UNIT_CHOICES, type UnitChoice } from '../../../lib/campaign/units';
-import type { CampaignStepProps } from './types';
+import type { RulesStepProps } from './types';
 
 /** Offered higher starting levels; the database accepts 1 to 20 */
 const LEVEL_OPTIONS = [3, 5, 10, 20] as const;
 const HIGHER_LEVEL_DEFAULT = 3;
 
 /** Rules for characters in this campaign (plan section 6.5), a section of the settings step */
-export default function StepRules({ data, update, t }: CampaignStepProps) {
+export default function StepRules({ data, update, t, playerEntryNote }: RulesStepProps) {
   const r = t.rules;
   const rules = data.rules;
   const set = (patch: Partial<typeof rules>) => update({ rules: { ...rules, ...patch } });
@@ -98,6 +98,7 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
           <p className="text-xs text-fg-muted max-w-2xl leading-relaxed">
             {rules.advancement === 'xp' ? r.playerAdvancementHintXp[rules.playerAdvancement] : r.playerAdvancementHintMilestone[rules.playerAdvancement]}
           </p>
+          {countsAtOnce(rules, { kind: 'xp' }) && playerEntryNote}
         </div>
       )}
 
