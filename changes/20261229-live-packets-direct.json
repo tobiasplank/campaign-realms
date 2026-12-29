@@ -1,0 +1,4 @@
+{
+  "parts": { "planning": "patch", "realtime": "patch", "assistant": "patch" },
+  "summary": "Planning entries are edited together live again, and the assistant can add to them"
+}
