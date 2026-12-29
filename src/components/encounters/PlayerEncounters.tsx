@@ -30,9 +30,9 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
   const running = useRunningFight(props.campaignId, identity);
   const { hiddenRolls, reactionSeconds, pursuitRules } = useFightSettings(props.campaignId, props, t.settings.failed);
   const { keys } = useCampaignKeys(props.campaignId, identity);
-  const { sheets } = useCharacterSheets(props, identity, keys, true);
-  const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
+  const { sheets, watch } = useCharacterSheets({ ...props, ownPlay }, identity, keys, true);
+  const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const combat = useSheetCombat(sheets, dictionary, props.lang);
   const portraits = useCharacterPortraits(props.records, keys);
   const paused = usePausedFights(props.campaignId, identity, running.loaded);
@@ -114,6 +114,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
   };
   return (
     <>
+      {watch}
       <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
       {running.failed && running.loaded && <LoadFailed dictionary={dictionary} known locked={!!running.loaded.encounter} retry={running.reload} />}
       {renderView()}

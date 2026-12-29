@@ -17,7 +17,7 @@ import type { CampaignRole } from '../../types/database.types';
 import type { Database } from '../../types/supabase.generated';
 import { canBringCharacters, isCampaignDm } from '../rbac';
 import { parseCharacterRules } from '../campaign/rules';
-import type { CharacterSectionName } from '../crypto/characterSections';
+import { CHARACTER_SECTIONS, type CharacterSectionName } from '../crypto/characterSections';
 import type { CharacterOutline } from './freshRecords';
 import { CHECKPOINT_SECTIONS, sameRevisions, toCheckpointReason, type StoredCheckpoint } from './checkpoints';
 import {
@@ -297,7 +297,7 @@ export async function loadApprovals(supabase: ServerClient, characterIds: string
 export async function loadCampaignCharacters(
   supabase: ServerClient,
   campaignId: string,
-  options: { publicId?: string; kind?: 'pc' | 'npc'; strict?: boolean } = {},
+  options: { publicId?: string; kind?: 'pc' | 'npc'; strict?: boolean; /** Only these sections, without approvals */ sections?: readonly CharacterSectionName[] } = {},
 ): Promise<CampaignCharacterRecord[]> {
   let query = supabase
     .from('characters')
@@ -315,14 +315,15 @@ export async function loadCampaignCharacters(
     supabase
       .from('character_sections')
       .select('character_id, section, key_version, revision, iv, ciphertext, owner_signature')
-      .in('character_id', ids),
+      .in('character_id', ids)
+      .in('section', [...(options.sections ?? CHARACTER_SECTIONS)]),
     supabase
       .from('character_key_grants')
       .select('character_id, section, key_version, recipient_kind, campaign_key_version, wrapped_key')
       .in('character_id', ids)
       .eq('recipient_id', campaignId)
       .in('recipient_kind', ['campaign', 'campaign_gm']),
-    loadApprovals(supabase, ids, options.strict),
+    options.sections ? new Map<string, ApprovalRecord[]>() : loadApprovals(supabase, ids, options.strict),
     loadPeople(supabase, characters.flatMap((character) => [character.owner_id, ...(character.handover_from ? [character.handover_from] : [])]), options.strict),
   ]);
   noteUnread(options.strict, sectionError, grantError);
@@ -374,12 +375,13 @@ export async function loadCharacterOutline(supabase: ServerClient, campaignId: s
     .from('character_sections')
     .select('character_id, section, revision')
     .in('character_id', characters.map((character) => character.id))
-    .in('section', ['card', 'sheet']);
+    .in('section', ['card', 'sheet', 'state']);
   noteUnread(true, sectionError);
   const revisionOf = new Map((sections ?? []).map((row) => [`${row.character_id} ${row.section}`, row.revision]));
   return characters.flatMap(({ id, status: stored, key_version: keyVersion }) => {
     const status = toCharacterStatus(stored);
-    return status ? [{ id, status, keyVersion, card: revisionOf.get(`${id} card`) ?? 0, sheet: revisionOf.get(`${id} sheet`) ?? 0 }] : [];
+    const revision = (section: 'card' | 'sheet' | 'state') => revisionOf.get(`${id} ${section}`) ?? 0;
+    return status ? [{ id, status, keyVersion, card: revision('card'), sheet: revision('sheet'), state: revision('state') }] : [];
   });
 }
 

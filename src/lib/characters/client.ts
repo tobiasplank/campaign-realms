@@ -460,7 +460,7 @@ export async function fetchCampaignRecords(campaignId: string): Promise<Campaign
   return (await fetchCampaignPlayers(campaignId)).records;
 }
 
-const outlineWire = looseObject({ characters: arr(obj({ id: str, status: narrowed(toCharacterStatus), keyVersion: int, card: int, sheet: int })) });
+const outlineWire = looseObject({ characters: arr(obj({ id: str, status: narrowed(toCharacterStatus), keyVersion: int, card: int, sheet: int, state: int })) });
 
 /** Status and revisions of the campaign's characters: whether an open page has the newest */
 export async function fetchCharacterOutline(campaignId: string): Promise<CharacterOutline[]> {
@@ -480,6 +480,12 @@ export async function fetchApprovals(characterId: string): Promise<ApprovalRecor
 /** One character of the campaign as the review page shows it */
 export async function fetchCampaignCharacter(campaignId: string, publicId: string): Promise<CampaignCharacterRecord> {
   const url = `/api/campaigns/${campaignId}/characters?character=${encodeURIComponent(publicId)}`;
+  return (await request(url, { method: 'GET' }, looseObject({ record: campaignCharacterRecordWire }))).record;
+}
+
+/** One character of the campaign with its play state alone, for DM roles */
+export async function fetchCampaignState(campaignId: string, publicId: string): Promise<CampaignCharacterRecord> {
+  const url = `/api/campaigns/${campaignId}/characters?character=${encodeURIComponent(publicId)}&state=1`;
   return (await request(url, { method: 'GET' }, looseObject({ record: campaignCharacterRecordWire }))).record;
 }
 

@@ -40,7 +40,7 @@ describe('characters of an open page', () => {
 
   it('asks for the characters only when one is new, finished or changed', () => {
     const held = [record('a', 2)];
-    const row = { id: 'a', status: 'complete' as const, keyVersion: 1, card: 1, sheet: 2 };
+    const row = { id: 'a', status: 'complete' as const, keyVersion: 1, card: 1, sheet: 2, state: 9 };
     expect(outdated(held, [row])).toBe(false);
     expect(outdated(held, [])).toBe(false);
     expect(outdated(held, [{ ...row, sheet: 3 }])).toBe(true);

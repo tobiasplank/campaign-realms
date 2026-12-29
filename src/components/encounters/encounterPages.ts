@@ -50,9 +50,13 @@ export interface EncountersAppProps {
   maps: boolean;
 }
 
-
 /** Props of a page once the reader's identity is open */
-export type OpenEncountersProps = EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary };
+export type OpenEncountersProps = EncountersAppProps & {
+  identity: Identity;
+  dictionary: TranslationDictionary;
+  /** DM roles: revisions of the characters' play states as the server holds them now */
+  plays: ReadonlyMap<string, number>;
+};
 
 /** The encounter the wizard is open for (`?encounter=`) */
 export const ENCOUNTER_PARAM = 'encounter';

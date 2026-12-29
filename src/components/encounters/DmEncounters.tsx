@@ -124,10 +124,10 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   // Items and stages for the loot step and for the loot of a won fight
   const loot = useLootContext(props.campaignId, keys, editing !== null || Boolean(running.loaded?.encounter), identity, props.sources, dictionary, props.lang);
   useNpcBooking({ campaignId: props.campaignId, identity, keys, loaded: running.loaded, sources: props.sources, enabled: true });
-  // The list needs only levels; the start form and the wizard come before a start
-  const { sheets, load: loadSheets } = useCharacterSheets(props, identity, keys, props.view === 'fight' || editing !== null || starting !== null);
-  const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const [ownPlay, reportPlay, blockedPlay] = useOwnPlay();
+  // The list needs only levels; the start form and the wizard come before a start
+  const { sheets, load: loadSheets, watch } = useCharacterSheets({ ...props, ownPlay }, identity, keys, props.view === 'fight' || editing !== null || starting !== null);
+  const initiativeMods = useMemo(() => new Map([...sheets].map(([id, derived]) => [id, derived.sheet.initiative])), [sheets]);
   const combat = useSheetCombat(sheets, dictionary, props.lang);
   const { hiddenRolls, reactionSeconds, pursuitRules, changeHiddenRolls } = useFightSettings(props.campaignId, props, t.settings.failed);
   const { countXp, prepareLoot } = useFightLoot(allProps, keys, loot.load);
@@ -471,6 +471,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   };
   return (
     <>
+      {watch}
       <OwnCharacterLinks props={allProps} sheets={sheets} loaded={running.loaded} paused={paused} onPlay={reportPlay} />
       {known && stale && <LoadFailed dictionary={dictionary} known locked={running.failed && !!running.loaded?.encounter} retry={retryLoad} />}
       {renderView()}

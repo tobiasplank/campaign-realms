@@ -9,39 +9,37 @@
 import { useCallback, useRef, useState } from 'react';
 import type { PageCharacters } from '../../lib/encounters/newerCharacters';
 import { useRealtime } from '../../lib/realtime/useRealtime';
-import { untilCalm } from '../../lib/ui/calm';
 import { ENCOUNTER_PARAM } from './encounterPages';
 
 /** Changes with every stored section, so also with every hit point */
 const TABLES = ['characters'] as const;
 
+const NONE: ReadonlyMap<string, number> = new Map();
+
 const busy = () => document.querySelector('dialog[open]') !== null || new URLSearchParams(window.location.search).has(ENCOUNTER_PARAM);
 
-export function useLiveCharacters(campaignId: string, userId: string, { records, ownRecords }: PageCharacters, enabled: boolean): PageCharacters {
+export function useLiveCharacters(campaignId: string, userId: string, { records, ownRecords, isDm }: PageCharacters & { isDm: boolean }, enabled: boolean): PageCharacters & { plays: ReadonlyMap<string, number> } {
   const [held, setHeld] = useState<PageCharacters>({ records, ownRecords });
   const latest = useRef(held);
-  // One look at a time: what changes meanwhile, or while a dialog holds the page, is asked for afterwards
-  const looking = useRef(false);
-  const again = useRef(false);
-  const look = useCallback(async () => {
-    again.current = true;
-    if (looking.current) return;
-    looking.current = true;
-    while (again.current) {
-      again.current = false;
-      try {
-        const { newerCharacters } = await import('../../lib/encounters/newerCharacters');
-        const take = await newerCharacters(campaignId, userId, latest.current);
-        if (!take) continue;
-        await untilCalm(busy);
-        latest.current = take(latest.current);
-        setHeld(latest.current);
-      } catch (err) {
-        console.error('[encounters] Loading the changed characters failed:', err);
-      }
-    }
-    looking.current = false;
-  }, [campaignId, userId]);
-  useRealtime(campaignId, TABLES, () => void look(), { throttleMs: 2000, enabled, catchUp: true });
-  return held;
+  // DM roles: the revision of each play state, for what others wear (WornSheets.tsx)
+  const [plays, setPlays] = useState<ReadonlyMap<string, number>>(NONE);
+  const watch = useRef<Promise<() => Promise<void>> | null>(null);
+  const look = useCallback(() => {
+    watch.current ??= import('../../lib/encounters/newerCharacters').then(({ characterWatch }) =>
+      characterWatch(campaignId, userId, {
+        held: () => latest.current,
+        onPlays: isDm ? setPlays : null,
+        onNewer: (next) => setHeld((latest.current = next)),
+        busy,
+      }),
+    );
+    watch.current
+      .then((again) => again())
+      .catch((err: unknown) => {
+        console.error('[encounters] Loading what follows the characters failed:', err);
+        watch.current = null;
+      });
+  }, [campaignId, userId, isDm]);
+  useRealtime(campaignId, TABLES, look, { throttleMs: 2000, enabled, catchUp: true });
+  return { ...held, plays };
 }

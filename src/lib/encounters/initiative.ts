@@ -51,6 +51,9 @@ export interface DerivedSheet {
   content: RulesContent;
   /** Inventory changes the sheet counts; absent when they could not be read */
   ledger?: CarriedSource;
+  build: CharacterBuild;
+  /** The play state it counts: worn and attuned items, choices after a rest */
+  play?: CharacterPlayState;
 }
 
 /** Derived sheets by character id; characters that can't be read are left out */
@@ -105,7 +108,8 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
         content = createRulesContent(input.sources);
       }
       const ledger = ledgers?.(characterId);
-      result.set(characterId, { sheet: campaignPlaySheet(build, content, { ledger, play: plays.get(characterId) }), content, ...(ledger ? { ledger } : {}) });
+      const play = plays.get(characterId);
+      result.set(characterId, { sheet: campaignPlaySheet(build, content, { ledger, play }), content, build, ...(ledger ? { ledger } : {}), ...(play ? { play } : {}) });
     } catch (err) {
       console.error('[encounters] Deriving a sheet failed:', err);
     }

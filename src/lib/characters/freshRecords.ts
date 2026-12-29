@@ -42,6 +42,7 @@ export interface CharacterOutline {
   /** Revisions of the sections; 0 for one the reader may not see */
   card: number;
   sheet: number;
+  state: number;
 }
 
 /** Whether loading the characters again brings a page something: a finished character it lacks or a newer card or sheet */

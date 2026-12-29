@@ -12,7 +12,8 @@ import { isCharacterPublicId } from '../../../../lib/characters/paths';
 
 /**
  * GET: the character lists of the campaign workspace, as the page renders
- * them; with `?character=<publicId>` the one character of the review page;
+ * them; with `?character=<publicId>` the one character of the review page
+ * (`&state=1`: only its play state);
  * with `?players=1` members and every character for player management
  * (open to every member since the party roster); with `?outline=1` only status
  * and revisions, so open pages see whether anything is new. Used to reload after change signals (phase F3). RLS decides what
@@ -39,8 +40,9 @@ export const GET: APIRoute = async (context) => {
   const characterPublicId = context.url.searchParams.get('character');
   if (characterPublicId !== null) {
     if (!isCharacterPublicId(characterPublicId)) return errorResponse('notFound', 404, locale);
+    const sections = context.url.searchParams.get('state') === '1' ? (['state'] as const) : undefined;
     return answerLoad(locale, async () => {
-      const [record] = await loadCampaignCharacters(supabase, campaignId, { publicId: characterPublicId, strict: true });
+      const [record] = await loadCampaignCharacters(supabase, campaignId, { publicId: characterPublicId, strict: true, sections });
       return record ? json({ success: true, record }) : errorResponse('notFound', 404, locale);
     });
   }
