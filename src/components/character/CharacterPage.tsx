@@ -571,7 +571,7 @@ function CharacterPage({ lang, userId, sources, record, campaign, approvals: ini
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <EditGate record={record} identity={identity} lang={lang}>
-        {record.campaignId && <EditArrived characterId={record.id} campaignId={record.campaignId} lang={lang} />}
+        {record.campaignId && <EditArrived characterId={record.id} campaignId={record.campaignId} lang={lang} waits={record.editWaits === true} />}
         <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
           {(content) => (
         <SheetPapersProvider campaign={campaign} characterId={record.id} identity={identity} isDm={campaign?.ownerIsDm ?? false}>

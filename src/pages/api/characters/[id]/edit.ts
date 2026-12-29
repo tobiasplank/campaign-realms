@@ -1,6 +1,6 @@
 /**
  * POST /api/characters/<id>/edit: the owner ends the edit a DM role made
- * (src/lib/characters/edits.ts). Body: `{ revision, sections, snapshot?, unkept? }`
+ * (src/lib/characters/edits.ts). Body: `{ edit: { id, revision }, sections, snapshot?, unkept? }`
  * - `sections`: the new revisions the owner's browser sealed, or null when
  *   they keep their character as it is.
  * - `snapshot`: the new sheet for the author's approval, when it is exactly
@@ -33,11 +33,12 @@ export const POST: APIRoute = async (context) => {
   const { supabase, locale } = request;
   const characterId = context.params.id;
   if (!isUuid(characterId)) return errorResponse('invalidRequest', 400, locale);
-  const body = await readJsonObject(context.request, ['revision', 'sections', 'snapshot', 'unkept'], MAX_BODY_BYTES);
+  const body = await readJsonObject(context.request, ['edit', 'sections', 'snapshot', 'unkept'], MAX_BODY_BYTES);
   if (!body.ok) return errorResponse(body.status === 413 ? 'bodyTooLarge' : 'invalidRequest', body.status, locale);
-  const { revision, sections, unkept } = body.value;
+  const { sections, unkept } = body.value;
+  const { id: editId, revision } = objectWith(body.value.edit, ['id', 'revision']) ?? {};
   const snapshot = readSnapshot(body.value.snapshot);
-  if (!isInt(revision, 1, MAX_COUNTER) || snapshot === undefined || (unkept !== undefined && unkept !== true)) return errorResponse('invalidRequest', 400, locale);
+  if (!isUuid(editId) || !isInt(revision, 1, MAX_COUNTER) || snapshot === undefined || (unkept !== undefined && unkept !== true)) return errorResponse('invalidRequest', 400, locale);
 
   let args = null;
   if (sections !== null) {
@@ -52,6 +53,7 @@ export const POST: APIRoute = async (context) => {
   }
   const { error } = await supabase.rpc('settle_character_edit', {
     p_character_id: characterId,
+    p_edit_id: editId,
     p_revision: revision,
     // The generated type can't say that a jsonb argument may be null: the owner keeps their character
     p_sections: args,

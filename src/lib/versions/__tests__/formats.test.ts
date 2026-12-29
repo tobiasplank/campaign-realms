@@ -31,7 +31,7 @@ import { parseMapView, viewJson } from '../../maps/fog/view';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../../npcs/statBlock';
 import { openPlayRequest, sealPlayRequest, type PlayRequestBody } from '../../play/requests';
 import { parseNoteContent } from '../../releases/notes';
-import { parseCharacterEdit } from '../../characters/edits';
+import { editPayload, parseCharacterEdit } from '../../characters/edits';
 import { parseDmProposal, parsePlayerAnswers } from '../../rules/srd521/proposals';
 import { isObject, isText } from '../../validate';
 import { FORMAT_KINDS, FORMATS, type FormatId } from '../formats';
@@ -81,7 +81,10 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
   npc_play: parseNpcStatBlockPlay,
   character_proposal: parseDmProposal,
   proposal_answers: parsePlayerAnswers,
-  character_edit: parseCharacterEdit,
+  character_edit: (value) => {
+    const proven = parseCharacterEdit(value);
+    return proven && editPayload(proven);
+  },
   advancement_request: parseAdvancementRequest,
   play_request: playRequest,
   repair_offer: parseRepairOfferBody,

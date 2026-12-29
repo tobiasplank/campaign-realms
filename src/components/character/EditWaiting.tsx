@@ -37,7 +37,7 @@ export default function EditWaiting({ campaignId, characterId, ownerName, userId
   const withdraw = async () => {
     setBusy(true);
     try {
-      await withdrawEdit(campaignId, characterId, edit.revision);
+      await withdrawEdit(campaignId, characterId, edit);
       showToast(t.withdrawn);
     } catch (err) {
       console.error('[characters] Taking back the edit failed:', err);

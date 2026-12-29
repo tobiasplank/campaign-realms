@@ -3,6 +3,7 @@
     "name": "notes only",
     "value": {
       "v": 1,
+      "proof": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
       "notes": {
         "base": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "value": "Owes the ferryman two silver."
@@ -13,6 +14,7 @@
     "name": "every part",
     "value": {
       "v": 1,
+      "proof": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
       "build": {
         "base": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "value": {
@@ -183,6 +185,7 @@
     "name": "emptied profile",
     "value": {
       "v": 1,
+      "proof": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
       "profile": {
         "base": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "value": null
@@ -193,6 +196,7 @@
     "name": "build without references",
     "value": {
       "v": 1,
+      "proof": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
       "build": {
         "base": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "value": {
@@ -302,6 +306,7 @@
     "name": "one story text",
     "value": {
       "v": 1,
+      "proof": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
       "story": {
         "ideals": {
           "base": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -314,6 +319,7 @@
     "name": "another story text",
     "value": {
       "v": 1,
+      "proof": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
       "story": {
         "bonds": {
           "base": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",

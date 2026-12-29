@@ -15,8 +15,13 @@ export interface EditApproval {
   signature: string;
 }
 
-export interface StoredEdit {
+/** Names one waiting edit: revisions start again with the next one, so the id belongs to them */
+export interface EditRef {
+  id: string;
   revision: number;
+}
+
+export interface StoredEdit extends EditRef {
   dmKeyVersion: number;
   dmWrappedKey: string;
   ownerWrappedKey: string;
@@ -35,8 +40,8 @@ export interface EditResponse {
 /** PUT body (DM roles) */
 export interface EditWrite {
   characterId: string;
-  /** Current revision, 0 to create */
-  revision: number;
+  /** The edit this one goes on from; null creates one */
+  former: EditRef | null;
   dmKeyVersion: number;
   dmWrappedKey: string;
   ownerWrappedKey: string;
@@ -47,6 +52,7 @@ export interface EditWrite {
 export const editResponseWire: Parser<EditResponse> = looseObject({
   edit: nullable(
     obj({
+      id: str,
       revision: int,
       dmKeyVersion: int,
       dmWrappedKey: str,

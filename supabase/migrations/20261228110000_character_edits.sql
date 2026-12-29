@@ -244,8 +244,10 @@ $$;
 -- The owner ends an edit, all or nothing. `p_sections` null: they keep their character as it is.
 -- Otherwise a checkpoint, the new sections (none when they hold the values already) and, with a
 -- snapshot, the author's approval. `p_unkept`: the owner agreed to go on although no checkpoint fits.
+-- The id with the revision names the edit: revisions start again with the next one.
 create function public.settle_character_edit(
   p_character_id uuid,
+  p_edit_id uuid,
   p_revision integer,
   p_sections jsonb,
   p_snapshot_iv bytea default null,
@@ -271,7 +273,7 @@ begin
    where e.character_id = p_character_id and e.campaign_id = v_character.campaign_id
      and private.user_has_campaign_role(e.campaign_id, e.author_id, array['owner', 'co_owner', 'dm'])
      for update;
-  if not found or v_edit.revision is distinct from p_revision then
+  if not found or v_edit.id is distinct from p_edit_id or v_edit.revision is distinct from p_revision then
     raise exception 'The edit changed in the meantime' using errcode = '40001', detail = 'edit_changed';
   end if;
 
@@ -333,5 +335,5 @@ begin
   perform private.write_campaign_log(v_edit.campaign_id, 'character', 'character.edit_taken', p_character_id);
 end;
 $$;
-revoke all on function public.settle_character_edit(uuid, integer, jsonb, bytea, bytea, boolean) from public, anon;
-grant execute on function public.settle_character_edit(uuid, integer, jsonb, bytea, bytea, boolean) to authenticated;
+revoke all on function public.settle_character_edit(uuid, uuid, integer, jsonb, bytea, bytea, boolean) from public, anon;
+grant execute on function public.settle_character_edit(uuid, uuid, integer, jsonb, bytea, bytea, boolean) to authenticated;

@@ -4660,6 +4660,7 @@ export type Database = {
       settle_character_edit: {
         Args: {
           p_character_id: string
+          p_edit_id: string
           p_revision: number
           p_sections: Json
           p_snapshot?: string

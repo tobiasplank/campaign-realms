@@ -5,11 +5,13 @@
  * The owner's browser takes a part over when the character still holds that
  * state, and asks only where the owner changed the same part since.
  *
- * The hash is also the proof that the author read the character: the server
- * knows neither the build nor the texts, so an edit made up by it never fits.
- * Everything here is pure; encryption and storage are in editStore.ts.
+ * The hashes only find changes of the owner. That the author could open the
+ * character is shown by `proof`: a code over the whole edit under the keys of
+ * the sections it touches, which only the owner and those the owner shares
+ * them with hold. Everything here is pure; encryption and storage are in
+ * editStore.ts.
  */
-import { bytesToBase64, utf8ToBytes } from '../crypto/encoding';
+import { base64ToBytes, bytesToBase64, utf8ToBytes } from '../crypto/encoding';
 import { speciesPortraits } from '../art';
 import {
   isEmptyProfile,
@@ -63,6 +65,19 @@ export interface CharacterEdit {
   story?: Partial<Record<StoryField, Changed<string>>>;
 }
 
+/** An edit as it is stored */
+export interface ProvenEdit {
+  edit: CharacterEdit;
+  /** See `proveEdit` */
+  proof: string;
+}
+
+/** The section keys an edit is proven with; `story` null when its author can't read the story */
+export interface EditKeys {
+  sheet: Uint8Array;
+  story: Uint8Array | null;
+}
+
 export type EditPart = 'build' | 'notes' | 'name' | 'profile' | StoryField;
 export const EDIT_PARTS: readonly EditPart[] = ['build', 'notes', 'name', 'profile', ...STORY_FIELDS];
 
@@ -90,6 +105,7 @@ function partOf(sections: EditableSections, part: EditPart): unknown {
 }
 
 const changeOf = (edit: CharacterEdit, part: EditPart): Changed<unknown> | undefined => (isStoryField(part) ? edit.story?.[part] : edit[part]);
+const editParts = (edit: CharacterEdit): EditPart[] => EDIT_PARTS.filter((part) => changeOf(edit, part) !== undefined);
 /** The value of a change as `partOf` reads it */
 const valueOf = (edit: CharacterEdit, part: EditPart): unknown => (part === 'build' ? edit.build?.value.build : changeOf(edit, part)?.value);
 
@@ -133,21 +149,49 @@ export async function makeEdit(characterId: string, stored: EditableSections, op
       edit.story = { ...edit.story, [part]: { base, value: draft.story.fields[part] } };
     }
   }
-  return EDIT_PARTS.some((part) => changeOf(edit, part)) ? edit : null;
+  return editParts(edit).length > 0 ? edit : null;
 }
 
 /** Parts the owner changed since the edit was made; parts that hold the new value already are done */
 export async function editConflicts(characterId: string, current: EditableSections, edit: CharacterEdit): Promise<EditPart[]> {
   const conflicts: EditPart[] = [];
-  for (const part of EDIT_PARTS) {
-    const change = changeOf(edit, part);
-    if (!change) continue;
+  for (const part of openParts(current, edit)) {
     const value = partOf(current, part);
-    if (canonical(value) === canonical(valueOf(edit, part))) continue;
-    if (value === undefined || (await partHash(characterId, part, value)) !== change.base) conflicts.push(part);
+    if (value === undefined || (await partHash(characterId, part, value)) !== changeOf(edit, part)?.base) conflicts.push(part);
   }
   return conflicts;
 }
+
+/** The parts whose value the character doesn't hold yet */
+export const openParts = (current: EditableSections, edit: CharacterEdit): EditPart[] =>
+  editParts(edit).filter((part) => canonical(partOf(current, part)) !== canonical(valueOf(edit, part)));
+
+/** The key of the proof: from the sheet's key, and the story's when the edit touches it; null when that one is missing */
+async function proofKey(edit: CharacterEdit, keys: EditKeys): Promise<CryptoKey | null> {
+  const touchesStory = Boolean(edit.story ?? edit.profile);
+  if (touchesStory && !keys.story) return null;
+  const parts = [keys.sheet, ...(touchesStory && keys.story ? [keys.story] : [])];
+  const material = await crypto.subtle.importKey('raw', new Uint8Array(parts.flatMap((key) => [...key])), 'HKDF', false, ['deriveKey']);
+  const info = new Uint8Array(utf8ToBytes('campaign-realms/character-edit-proof/v1'));
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info }, material, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign', 'verify']);
+}
+const proofMessage = (characterId: string, edit: CharacterEdit) => new Uint8Array(utf8ToBytes(`${characterId}|${canonical(edit)}`));
+
+/** Shows that the author holds the keys of what the edit changes, bound to the character and every value */
+export async function proveEdit(characterId: string, edit: CharacterEdit, keys: EditKeys): Promise<ProvenEdit> {
+  const key = await proofKey(edit, keys);
+  if (!key) throw new Error('story-key-missing');
+  return { edit, proof: bytesToBase64(new Uint8Array(await crypto.subtle.sign('HMAC', key, proofMessage(characterId, edit)))) };
+}
+
+/** False also after the character was encrypted anew since: its former keys are gone */
+export async function isProven(characterId: string, { edit, proof }: ProvenEdit, keys: EditKeys): Promise<boolean> {
+  const key = await proofKey(edit, keys);
+  return key !== null && crypto.subtle.verify('HMAC', key, new Uint8Array(base64ToBytes(proof)), proofMessage(characterId, edit));
+}
+
+/** The JSON that is sealed; `parseCharacterEdit` reads it */
+export const editPayload = ({ edit, proof }: ProvenEdit): object => ({ ...edit, proof });
 
 /** The character with the edit on it, without the parts of `keep`; portraits, companions and everything not named stay */
 export function applyEdit(current: EditableSections, edit: CharacterEdit, keep: readonly EditPart[] = []): EditableSections {
@@ -185,7 +229,7 @@ export const sectionChanged = (before: unknown, after: unknown): boolean => cano
 
 function parseChanged<T>(value: unknown, parse: (value: unknown) => T | undefined): Changed<T> | null {
   const entry = objectWith(value, ['base', 'value']);
-  if (!entry || typeof entry.base !== 'string' || entry.base.length !== 44 || !BASE64.test(entry.base)) return null;
+  if (!entry || !isHash(entry.base)) return null;
   const parsed = parse(entry.value);
   return parsed === undefined ? null : { base: entry.base, value: parsed };
 }
@@ -205,10 +249,12 @@ function parseEditedBuild(value: unknown): EditedBuild | undefined {
   return { build: sheet.build, ...(sheet.references ? { references: sheet.references } : {}), classLabel: card.classLabel, speciesLabel: card.speciesLabel };
 }
 
+const isHash = (value: unknown): value is string => typeof value === 'string' && value.length === 44 && BASE64.test(value);
+
 /** Strict parser of a decrypted edit; null on anything unexpected */
-export function parseCharacterEdit(value: unknown): CharacterEdit | null {
-  const entry = objectWith(value, ['v', 'build', 'notes', 'name', 'profile', 'story']);
-  if (!entry || entry.v !== EDIT_VERSION) return null;
+export function parseCharacterEdit(value: unknown): ProvenEdit | null {
+  const entry = objectWith(value, ['v', 'proof', 'build', 'notes', 'name', 'profile', 'story']);
+  if (!entry || entry.v !== EDIT_VERSION || !isHash(entry.proof)) return null;
   const edit: CharacterEdit = { v: EDIT_VERSION };
   if (entry.build !== undefined) {
     const build = parseChanged(entry.build, parseEditedBuild);
@@ -240,5 +286,5 @@ export function parseCharacterEdit(value: unknown): CharacterEdit | null {
       edit.story = { ...edit.story, [field]: text };
     }
   }
-  return EDIT_PARTS.some((part) => changeOf(edit, part)) ? edit : null;
+  return editParts(edit).length > 0 ? { edit, proof: entry.proof } : null;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyEdit, editConflicts, makeEdit, parseCharacterEdit, type EditableSections } from '../edits';
+import { applyEdit, editConflicts, editPayload, isProven, makeEdit, openParts, parseCharacterEdit, proveEdit, type CharacterEdit, type EditableSections } from '../edits';
+import { askAgain, isPutOff, putOffEdit } from '../editLater';
 import { fighterBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 
 const ID = '0193a1b2-0000-7000-8000-000000000001';
@@ -20,6 +21,8 @@ const editOf = async (draft: EditableSections, former: Parameters<typeof makeEdi
   if (!edit) throw new Error('nothing changed');
   return edit;
 };
+const KEYS = { sheet: new Uint8Array(32).fill(1), story: new Uint8Array(32).fill(2) };
+const payload = async (edit: CharacterEdit) => editPayload(await proveEdit(ID, edit, KEYS));
 const wire = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
 const elf = changed((draft) => {
@@ -45,13 +48,17 @@ describe('making an edit', () => {
 
   it('is read by the strict parser and by nothing looser', async () => {
     const edit = await editOf(elf);
-    expect(parseCharacterEdit(wire(edit))).toEqual(wire(edit));
-    expect(parseCharacterEdit({ v: 1 })).toBeNull();
-    expect(parseCharacterEdit({ ...edit, v: 2 })).toBeNull();
-    expect(parseCharacterEdit({ ...edit, portrait: null })).toBeNull();
-    expect(parseCharacterEdit({ v: 1, notes: { base: 'x', value: 'y' } })).toBeNull();
-    expect(parseCharacterEdit({ v: 1, name: { base: edit.build?.base, value: '' } })).toBeNull();
-    expect(parseCharacterEdit({ v: 1, story: { diary: { base: edit.build?.base, value: 'y' } } })).toBeNull();
+    const stored = await payload(edit);
+    const { proof } = await proveEdit(ID, edit, KEYS);
+    expect(parseCharacterEdit(wire(stored))).toEqual({ edit: wire(edit), proof });
+    expect(parseCharacterEdit(wire(edit))).toBeNull();
+    expect(parseCharacterEdit({ v: 1, proof })).toBeNull();
+    expect(parseCharacterEdit({ ...stored, v: 2 })).toBeNull();
+    expect(parseCharacterEdit({ ...stored, proof: 'short' })).toBeNull();
+    expect(parseCharacterEdit({ ...stored, portrait: null })).toBeNull();
+    expect(parseCharacterEdit({ v: 1, proof, notes: { base: 'x', value: 'y' } })).toBeNull();
+    expect(parseCharacterEdit({ v: 1, proof, name: { base: edit.build?.base, value: '' } })).toBeNull();
+    expect(parseCharacterEdit({ v: 1, proof, story: { diary: { base: edit.build?.base, value: 'y' } } })).toBeNull();
   });
 });
 
@@ -109,7 +116,7 @@ describe('taking an edit over', () => {
   it('gives both browsers the same bytes for the approval', async () => {
     const edit = await editOf(elf);
     const author = JSON.stringify(applyEdit(sections(), edit).sheet);
-    const owner = JSON.stringify(applyEdit(wire(sections()) as EditableSections, parseCharacterEdit(wire(edit)) ?? edit).sheet);
+    const owner = JSON.stringify(applyEdit(wire(sections()) as EditableSections, parseCharacterEdit(wire(await payload(edit)))?.edit ?? edit).sheet);
     expect(owner).toBe(author);
   });
 });
@@ -121,5 +128,49 @@ describe('going on with an edit that waits', () => {
     const second = await makeEdit(ID, stored, stored, changed((draft) => void (draft.sheet.notes = 'Second.')), first);
     expect(second?.notes?.value).toBe('Second.');
     expect(await editConflicts(ID, stored, second ?? first)).toEqual(['notes']);
+  });
+});
+
+describe('the proof of an edit', () => {
+  const written = () => editOf(changed((draft) => void (draft.sheet.notes = 'New note.')));
+
+  it('holds for this character, these values and these keys', async () => {
+    const proven = await proveEdit(ID, await written(), KEYS);
+    expect(await isProven(ID, proven, KEYS)).toBe(true);
+    // The story doesn't count where the edit leaves it alone
+    expect(await isProven(ID, proven, { ...KEYS, story: null })).toBe(true);
+    expect(await isProven('0193a1b2-0000-7000-8000-000000000002', proven, KEYS)).toBe(false);
+    expect(await isProven(ID, proven, { ...KEYS, sheet: KEYS.story })).toBe(false);
+    const other = { ...proven.edit, notes: { base: proven.edit.notes?.base ?? '', value: 'Another note.' } };
+    expect(await isProven(ID, { edit: other, proof: proven.proof }, KEYS)).toBe(false);
+  });
+
+  it('needs the key of the story where the edit touches it', async () => {
+    const edit = await editOf(changed((draft) => void (draft.story && (draft.story.fields.bonds = 'New bond.'))));
+    await expect(proveEdit(ID, edit, { ...KEYS, story: null })).rejects.toThrow('story-key-missing');
+    const proven = await proveEdit(ID, edit, KEYS);
+    expect(await isProven(ID, proven, KEYS)).toBe(true);
+    expect(await isProven(ID, proven, { ...KEYS, story: KEYS.sheet })).toBe(false);
+    expect(await isProven(ID, proven, { ...KEYS, story: null })).toBe(false);
+  });
+
+  it('names every part that differs for the question', async () => {
+    const edit = await written();
+    expect(openParts(sections(), edit)).toEqual(['notes']);
+    expect(openParts(applyEdit(sections(), edit), edit)).toEqual([]);
+  });
+});
+
+describe('putting an edit off', () => {
+  it('holds for exactly this one', () => {
+    const map = new Map<string, string>();
+    const store = { getItem: (key: string) => map.get(key) ?? null, setItem: (key: string, value: string) => void map.set(key, value), removeItem: (key: string) => void map.delete(key) };
+    putOffEdit(ID, { id: 'a', revision: 1 }, store);
+    expect(isPutOff(ID, { id: 'a', revision: 1 }, store)).toBe(true);
+    expect(isPutOff(ID, { id: 'a', revision: 2 }, store)).toBe(false);
+    expect(isPutOff(ID, { id: 'b', revision: 1 }, store)).toBe(false);
+    askAgain(ID, store);
+    expect(isPutOff(ID, { id: 'a', revision: 1 }, store)).toBe(false);
+    expect(isPutOff(ID, { id: 'a', revision: 1 }, null)).toBe(false);
   });
 });

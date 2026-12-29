@@ -113,7 +113,7 @@ let runningSession: RunningSession | null = null;
 let units: UnitSystem | undefined;
 // The assistant's symbol asks for the agreements only where it is switched on
 let assistantOn = false;
-// Own characters a DM role changed: the browser takes the changes over
+// Own characters a DM role changed: the browser takes the changes over, never where a fight runs
 let ownEdits: string[] = [];
 // DM roles hear when the room for texts runs out
 let storage: StorageNoticeData | null = null;
@@ -131,7 +131,7 @@ if (campaign.id) {
     db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
-    user && !user.isAdmin ? db.from('character_edits').select('character_id, characters!inner(owner_id)').eq('campaign_id', campaign.id).eq('characters.owner_id', user.id) : null,
+    user && !user.isAdmin && current !== 'encounters' ? db.from('character_edits').select('character_id, characters!inner(owner_id)').eq('campaign_id', campaign.id).eq('characters.owner_id', user.id) : null,
   ]);
   // Without both numbers there is no notice; the page works without it
   if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');

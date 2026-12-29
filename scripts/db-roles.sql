@@ -3061,6 +3061,8 @@ begin
 end;
 $checkpoints$;
 
+create function pg_temp.edit_of(p_character uuid) returns uuid language sql as $$ select id from public.character_edits where character_id = p_character $$;
+
 -- What a DM role changed on a player's character (20261228110000): DM roles write it, the owner alone ends it, and never
 -- half; the log names the edit once and not every section
 do $edits$
@@ -3072,6 +3074,7 @@ declare
   v_name text;
   v_sections text;
   v_first bigint;
+  v_former uuid;
 begin
   insert into t_users (name) values ('edowner'), ('eddm'), ('eddm2'), ('edplayer'), ('edother'), ('edstranger');
   insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
@@ -3120,24 +3123,25 @@ begin
   v_sections := format('[{"section":"sheet","revision":2,"iv":"%s","ciphertext":"%s","signature":"%s"}]',
     encode(decode(repeat('00', 12), 'hex'), 'base64'), replace(encode(decode(repeat('01', 1024), 'hex'), 'base64'), E'\n', ''), replace(encode(decode(repeat('00', 64), 'hex'), 'base64'), E'\n', ''));
   foreach v_name in array array['eddm2', 'edother', 'edstranger'] loop
-    perform pg_temp.expect(v_name || ' ends no edit', pg_temp.try_as(v_name, format('select public.settle_character_edit(%L, 2, null)', v_char)), '42501');
+    perform pg_temp.expect(v_name || ' ends no edit', pg_temp.try_as(v_name, format('select public.settle_character_edit(%L, %L, 2, null)', v_char, pg_temp.edit_of(v_char))), '42501');
   end loop;
-  perform pg_temp.expect('not an older revision', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, 1, %L)', v_char, v_sections)), '40001 edit_changed');
-  perform pg_temp.expect('not other sections', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, 2, %L)', v_char, replace(v_sections, '"sheet"', '"play"'))), '22023');
-  perform pg_temp.expect('not a skipped revision', case when pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, 2, %L)', v_char, replace(v_sections, '"revision":2', '"revision":5'))) = 'ok' then 'ok' else 'refused' end, 'refused');
+  perform pg_temp.expect('not an older revision', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, %L, 1, %L)', v_char, pg_temp.edit_of(v_char), v_sections)), '40001 edit_changed');
+  perform pg_temp.expect('not other sections', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, %L, 2, %L)', v_char, pg_temp.edit_of(v_char), replace(v_sections, '"sheet"', '"play"'))), '22023');
+  perform pg_temp.expect('not a skipped revision', case when pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, %L, 2, %L)', v_char, pg_temp.edit_of(v_char), replace(v_sections, '"revision":2', '"revision":5'))) = 'ok' then 'ok' else 'refused' end, 'refused');
   perform pg_temp.expect('it still waits, nothing is kept', (select count(*)::text from public.character_edits where character_id = v_char) || (select count(*)::text from public.character_checkpoints where character_id = v_char), '10');
 
   -- A former DM role's edit reaches nobody's character
   update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = pg_temp.uid('eddm2');
   perform pg_temp.expect('the owner reads nothing of a former DM', pg_temp.try_as('edplayer', format('select * from public.character_edits where character_id = %L', v_char)), 'nothing');
-  perform pg_temp.expect('and takes nothing over', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, 2, %L)', v_char, v_sections)), '40001 edit_changed');
+  perform pg_temp.expect('and takes nothing over', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, %L, 2, %L)', v_char, pg_temp.edit_of(v_char), v_sections)), '40001 edit_changed');
   update public.campaign_members set role = 'dm' where campaign_id = v_camp and user_id = pg_temp.uid('eddm2');
 
   set local session_replication_role = replica;
   update public.character_sections set updated_at = now() - interval '1 hour' where character_id = v_char;
   set local session_replication_role = origin;
+  v_former := pg_temp.edit_of(v_char);
   select count(*) into v_first from public.campaign_logs where campaign_id = v_camp;
-  perform pg_temp.expect('the owner takes it over', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, 2, %L, %L, %L)', v_char, v_sections, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'))), 'ok');
+  perform pg_temp.expect('the owner takes it over', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, %L, 2, %L, %L, %L)', v_char, pg_temp.edit_of(v_char), v_sections, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'))), 'ok');
   perform pg_temp.expect('the edit is gone', (select count(*)::text from public.character_edits where character_id = v_char), '0');
   perform pg_temp.expect('the sheet is the next one', (select revision::text from public.character_sections where character_id = v_char and section = 'sheet'), '2');
   perform pg_temp.expect('the former state is kept', (select string_agg(c.reason || k.revision, ',' order by k.revision) from public.character_checkpoints c join public.character_checkpoint_sections k on k.checkpoint_id = c.id and k.section = 'sheet' where c.character_id = v_char), 'before_change1,approved2');
@@ -3146,7 +3150,10 @@ begin
 
   -- Keeping the own character changes nothing, and an edit ends with the campaign it was made in
   perform pg_temp.expect('the next edit', pg_temp.try_as('eddm', format(v_edit, v_char, pg_temp.uid('eddm'))), 'ok');
-  perform pg_temp.expect('is declined', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, 1, null)', v_char)), 'ok');
+  -- Its revision counts from one again, so the id tells it from the former edit
+  perform pg_temp.expect('an answer to the former edit ends no other', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, %L, 1, null)', v_char, v_former)), '40001 edit_changed');
+  perform pg_temp.expect('nor does a DM go on from it', pg_temp.try_as('eddm2', format('update public.character_edits set iv = iv where character_id = %L and id = %L and revision = 1', v_char, v_former)), 'nothing');
+  perform pg_temp.expect('is declined', pg_temp.try_as('edplayer', format('select public.settle_character_edit(%L, %L, 1, null)', v_char, pg_temp.edit_of(v_char))), 'ok');
   perform pg_temp.expect('the sheet stays', (select revision::text from public.character_sections where character_id = v_char and section = 'sheet'), '2');
   perform pg_temp.expect('one more edit', pg_temp.try_as('eddm', format(v_edit, v_char, pg_temp.uid('eddm'))), 'ok');
   perform pg_temp.expect('its DM takes it back', pg_temp.try_as('eddm2', format('delete from public.character_edits where character_id = %L', v_char)), 'ok');
