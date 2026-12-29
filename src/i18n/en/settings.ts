@@ -138,7 +138,7 @@ export const texts = {
       mfaEnabledMessage: "Two-factor authentication successfully enabled.",
       mfaDisabledMessage: "Two-factor authentication has been disabled.",
       mfaDisableError: "Failed to disable 2FA.",
-      recoveryCodesFileHeader: "CampaignRealms emergency recovery codes:",
+      recoveryCodesFileHeader: "Campaign Realms emergency recovery codes:",
       recoveryCodesFileFooter: "Keep these codes secure. Each code can be used once.",
     },
     vault: {
@@ -152,7 +152,7 @@ export const texts = {
       vaultProtectionLabel: "Vault Protection:",
       vaultProtectionValue: "Argon2id memory-hard KDF + BIP-39 seed",
       recoverySeedTitle: "Recovery seed",
-      recoverySeedSubtitle: "Your 12 words restore your keys if you forget the vault password. Nobody else knows them, not even the operators of CampaignRealms.",
+      recoverySeedSubtitle: "Your 12 words restore your keys if you forget the vault password. Nobody else knows them, not even the operators of Campaign Realms.",
       renewSeedHint: "Lost the words, or someone else may have seen them? Create a new recovery seed. The old one stops working at once.",
       renewSeedButton: "Create new recovery seed",
       renewSeedConfirm: "Old seed stops working. Create?",

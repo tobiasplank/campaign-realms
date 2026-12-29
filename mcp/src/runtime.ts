@@ -182,7 +182,7 @@ export function mayRequest(method: string, url: URL, body?: unknown): boolean {
   return true;
 }
 
-export const APP_ONLY = 'This action is only possible in the CampaignRealms app; the assistant does not do it. Ask the user to do it there.';
+export const APP_ONLY = 'This action is only possible in the Campaign Realms app; the assistant does not do it. Ask the user to do it there.';
 
 /** The server refuses writes of an assistant that is too old (plan 20261221_plan_next_stage/01_versioning.md, section 6) */
 export const outdatedMessage = (base: URL): string =>

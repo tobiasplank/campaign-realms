@@ -322,7 +322,7 @@ export function journalTools({ session }: ToolContext): Tool[] {
       name: 'session_backfill',
       title: 'Add a past session',
       description:
-        'DM roles: adds one session that was played in the past, for example before the campaign used CampaignRealms, so that reports and journal entries can be filed under its real date. Give the real date; give start and end only when the user knows them. A title or in-game date creates the report of the session with an empty text; session_report_write then fills it in. A day that has a session already is refused with its id. It never starts a session that runs now and changes no existing one; deleting a session stays in the app.',
+        'DM roles: adds one session that was played in the past, for example before the campaign used Campaign Realms, so that reports and journal entries can be filed under its real date. Give the real date; give start and end only when the user knows them. A title or in-game date creates the report of the session with an empty text; session_report_write then fills it in. A day that has a session already is refused with its id. It never starts a session that runs now and changes no existing one; deleting a session stays in the app.',
       inputSchema: {
         type: 'object',
         properties: {

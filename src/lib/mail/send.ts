@@ -6,7 +6,7 @@
  *
  * Configuration (server environment):
  *   RESEND_API_KEY   a key that may only send
- *   MAIL_FROM        sender, e.g. "CampaignRealms <no-reply@example.org>"
+ *   MAIL_FROM        sender, e.g. "Campaign Realms <no-reply@example.org>"
  * Without a key the development server hands mails to the local Supabase
  * stack's test inbox; anywhere else sending fails, and callers say so.
  */
@@ -58,7 +58,7 @@ export function mailRequest(mail: Mail, config: MailConfig): { url: string; init
     init: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ From: { Email: 'app@example.test', Name: 'CampaignRealms' }, To: [{ Email: mail.to }], Subject: mail.subject, HTML: mail.html, Text: mail.text }),
+      body: JSON.stringify({ From: { Email: 'app@example.test', Name: 'Campaign Realms' }, To: [{ Email: mail.to }], Subject: mail.subject, HTML: mail.html, Text: mail.text }),
     },
   };
 }

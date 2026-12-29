@@ -140,7 +140,7 @@ export const texts: typeof english = {
       mfaEnabledMessage: "Zwei-Faktor-Authentifizierung wurde aktiviert.",
       mfaDisabledMessage: "Zwei-Faktor-Authentifizierung wurde deaktiviert.",
       mfaDisableError: "2FA konnte nicht deaktiviert werden.",
-      recoveryCodesFileHeader: "CampaignRealms Notfall-Wiederherstellungscodes:",
+      recoveryCodesFileHeader: "Notfall-Wiederherstellungscodes für Campaign Realms:",
       recoveryCodesFileFooter: "Bewahre diese Codes sicher auf. Jeder Code ist nur einmal gültig.",
     },
     vault: {
@@ -154,7 +154,7 @@ export const texts: typeof english = {
       vaultProtectionLabel: "Tresorschutz:",
       vaultProtectionValue: "Argon2id Memory-Hard KDF + BIP-39 Notfallschlüssel",
       recoverySeedTitle: "Wiederherstellungs-Seed",
-      recoverySeedSubtitle: "Deine 12 Wörter stellen deine Schlüssel wieder her, wenn du das Tresor-Passwort vergisst. Niemand sonst, auch nicht die Betreiber von CampaignRealms, kennt sie.",
+      recoverySeedSubtitle: "Deine 12 Wörter stellen deine Schlüssel wieder her, wenn du das Tresor-Passwort vergisst. Niemand sonst, auch nicht die Betreiber von Campaign Realms, kennt sie.",
       renewSeedHint: "Wörter verloren, oder könnte jemand sie gesehen haben? Erstelle einen neuen Wiederherstellungs-Seed. Der alte gilt dann sofort nicht mehr.",
       renewSeedButton: "Neuen Wiederherstellungs-Seed erstellen",
       renewSeedConfirm: "Alter Seed wird ungültig. Erstellen?",

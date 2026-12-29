@@ -133,7 +133,7 @@ export const texts = {
       back: "Back to the character",
     },
     houseRuleTag: "House rule",
-    houseRuleCallout: "Item conditions are a house rule of CampaignRealms, not part of the SRD 5.2.1. Everything on this page (stages, wear, durability, repairs and the material rule) is homebrew; switch it on only if your table wants it.",
+    houseRuleCallout: "Item conditions are a house rule of Campaign Realms, not part of the SRD 5.2.1. Everything on this page (stages, wear, durability, repairs and the material rule) is homebrew; switch it on only if your table wants it.",
     repairMaterials: "Material rule",
     repairMaterialsHint: "Tool repairs use repair materials from the inventory instead of coins. One piece mends a set number of uses (plain 10, fine 25, masterwork 50); a repair always uses at least one piece, and items with more durability need more. Rare items need finer material. Saving adds the repair material package to the campaign content.",
     materialsAdded: "{count} repair materials added to the campaign content.",

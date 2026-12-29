@@ -48,7 +48,7 @@ export const POST: APIRoute = async (context) => {
       currentUser.user_metadata?.displayName ||
       currentUser.user_metadata?.username ||
       currentUser.email ||
-      'CampaignRealms Adventurer';
+      'Campaign Realms Adventurer';
 
     // 1. Remove what is there before a fresh enrollment
     let failed = false;
@@ -68,7 +68,7 @@ export const POST: APIRoute = async (context) => {
     // 2. Enroll a new TOTP factor
     const { data: enrollData, error: enrollError } = await supabase.auth.mfa.enroll({
       factorType: 'totp',
-      issuer: 'CampaignRealms',
+      issuer: 'Campaign Realms',
       friendlyName,
     });
 
