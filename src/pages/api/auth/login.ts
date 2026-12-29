@@ -23,7 +23,8 @@ export const POST: APIRoute = async (context) => {
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
-    const identifier = fields.identifier.trim();
+    // Asked, counted and signed in with exactly this spelling, or each service would fold letters its own way
+    const identifier = fields.identifier.trim().toLowerCase();
     const password = fields.password;
     const redirectTarget = fields.redirect || null;
 
@@ -62,8 +63,9 @@ export const POST: APIRoute = async (context) => {
     }
     const emailToUse = isEmail ? identifier : account?.email;
 
-    // Names without an account count and answer the same, so this never tells whether there is one
-    const guess = takeGuess('password', emailToUse ?? identifier, await visitorOf(context, account?.id ?? null));
+    // What was typed counts, a name apart from the address, so this never tells
+    // whether there is an account or which address belongs to a name
+    const guess = takeGuess('password', identifier, await visitorOf(context, account?.id ?? null));
     if (guess.refused) {
       return new Response(JSON.stringify({ error: guess.refused === 'here' ? 'tooManyPasswords' : 'tooManyPasswordsAccount' }), {
         status: 429,

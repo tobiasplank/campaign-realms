@@ -74,6 +74,22 @@ describe('GuessLimit', () => {
     expect(wrong(5, 'password', 'mira', () => at('198.51.100.2'))).toBe(1);
   });
 
+  it('forgets every try within an hour, also when nobody tries again', () => {
+    vi.useFakeTimers();
+    try {
+      wrong(3, 'password', 'mira', () => at('192.0.2.1'), Date.now());
+      vi.advanceTimersByTime(30 * MINUTE);
+      wrong(1, 'code', 'ben', () => at('192.0.2.2'), Date.now());
+      expect(limit.size).toBe(5);
+      vi.advanceTimersByTime(30 * MINUTE);
+      expect(limit.size).toBe(2);
+      vi.advanceTimersByTime(30 * MINUTE);
+      expect([limit.size, vi.getTimerCount()]).toEqual([0, 0]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stays small when somebody makes names up', () => {
     limit = new GuessLimit(100);
     for (let index = 0; index < 1000; index += 1) limit.take('password', `name ${index}`, at(null), 0);
@@ -148,11 +164,23 @@ describe('the routes', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('checks no password any more after ten wrong ones, by name and address together, and says how to go on', async () => {
-    for (let index = 0; index < 10; index += 1) expect(await send(signIn, { identifier: index % 2 ? 'Mira' : ' mira@example.test ', password: 'x' })).toEqual({ status: 400, error: 'invalidCredentials' });
+  it('checks no password any more after ten wrong ones, however it is spelled, and says how to go on', async () => {
+    for (let index = 0; index < 10; index += 1) expect(await send(signIn, { identifier: index % 2 ? 'Mira' : ' mira ', password: 'x' })).toEqual({ status: 400, error: 'invalidCredentials' });
     server.answer = null;
-    expect(await send(signIn, { identifier: 'mira', password: 'the right one' })).toEqual({ status: 429, error: 'tooManyPasswords' });
+    expect(await send(signIn, { identifier: 'MIRA', password: 'the right one' })).toEqual({ status: 429, error: 'tooManyPasswords' });
     expect(server.asked).toHaveLength(10);
+  });
+
+  it('never tells that a name and an address belong together', async () => {
+    for (let index = 0; index < 11; index += 1) await send(signIn, { identifier: 'mira', password: 'x' });
+    expect(await send(signIn, { identifier: 'mira@example.test', password: 'x' })).toEqual({ status: 400, error: 'invalidCredentials' });
+  });
+
+  it('signs in with the spelling it counts', async () => {
+    // Other services fold these letters to a plain i and k
+    await send(signIn, { identifier: 'M\u0130RA@example.test', password: 'x' });
+    await send(signIn, { identifier: 'mi\u212Aa@example.test', password: 'x' });
+    expect(server.asked).toEqual(['mi\u0307ra@example.test', 'mika@example.test']);
   });
 
   it('answers the same for names nobody has', async () => {
