@@ -52,12 +52,14 @@ export function useOwnerPlayRequests({
   settled: boolean;
   /** Toast after applying changes */
   changedText: string;
-}): { asks: AskedRoll[]; dismiss: (id: string) => void } {
+}): { asks: AskedRoll[]; dismiss: (id: string) => void; idle: boolean } {
   const active = enabled && link !== null && stateKey !== null;
   const [run, setRun] = useState(0);
   const [asks, setAsks] = useState<AskedRoll[]>([]);
   /** Changes taken over, but not yet stored */
   const [applied, setApplied] = useState<string[]>([]);
+  /** What waited was looked through */
+  const [passed, setPassed] = useState(false);
   const seen = useRef(new Set<string>());
   const latest = useRef(state);
   latest.current = state;
@@ -127,6 +129,7 @@ export function useOwnerPlayRequests({
       if (rolls.length > 0) setAsks((current) => [...current, ...rolls]);
       await deletePlayRequests(link.characterId, done, false);
       retry.current.wait = AGAIN_MS;
+      setPassed(true);
     } catch (err) {
       console.error('[play] Loading play requests failed:', err);
       const { wait } = retry.current;
@@ -172,5 +175,6 @@ export function useOwnerPlayRequests({
     },
     [link],
   );
-  return { asks, dismiss };
+  // Without the right to store, nothing is left to do here
+  return { asks, dismiss, idle: !active || (passed && applied.length === 0 && settled) };
 }

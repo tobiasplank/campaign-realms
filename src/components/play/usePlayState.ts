@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CharacterApiError, newSectionHandle, type SectionHandle } from '../../lib/characters/client';
 import type { CaughtUp, LocalChanges } from '../../lib/play/rebase';
+import { playLock, sharing } from '../../lib/play/playLock';
 import { normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { isInt, isObject } from '../../lib/validate';
@@ -120,9 +121,6 @@ function parseMessage<T>(value: unknown, parse: (value: unknown) => T | null): C
   }
   return null;
 }
-
-/** Whether the browser can elect one writer; without it every page stores, as before */
-const sharing = () => typeof BroadcastChannel !== 'undefined' && typeof navigator !== 'undefined' && 'locks' in navigator;
 
 /**
  * Characters pass their limits (spent amounts are clamped to the sheet);
@@ -432,7 +430,7 @@ export function usePlayState<T = CharacterPlayState>({
   parseRef.current = parse;
   useEffect(() => {
     if (!shared || !channel || conflict.current) return;
-    const name = `realm-play:${channel}`;
+    const name = playLock(channel);
     const channelBus = new BroadcastChannel(name);
     bus.current = channelBus;
     channelBus.onmessage = (event: MessageEvent<unknown>) => {

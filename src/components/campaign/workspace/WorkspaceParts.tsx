@@ -20,6 +20,7 @@ const UnreadDocuments = later(() => import('../../documents/UnreadDocuments'), {
 const NpcPapers = later(() => import('../../documents/NpcPapers'), { start: 'idle' });
 const EventCopier = later(() => import('../../encounters/EventCopier'), { start: 'idle' });
 const OwnEdits = later(() => import('./OwnEdits'), { start: 'idle' });
+const OwnValues = later(() => import('./OwnValues'), { start: 'idle' });
 const FightPill = later(() => import('../../encounters/FightPill'), { start: 'idle' });
 const TablePill = later(() => import('../../presentation/TablePill'), { start: 'idle' });
 const ShowPicture = later(() => import('../../presentation/ShowPicture'), { start: 'event', event: SHOW_PICTURE_EVENT });
@@ -38,8 +39,8 @@ interface Props {
   tableHref?: string;
   /** Players: the documents they wrote, which are never new to them */
   ownDocuments?: readonly string[];
-  /** Own characters of the campaign, and whether a change of a DM role waits for them */
-  ownCharacters?: readonly { id: string; waits: boolean }[];
+  /** Own characters of the campaign, and whether an edit (`waits`) or changed values (`changes`) of a DM role wait for them */
+  ownCharacters?: readonly { id: string; waits: boolean; changes: boolean }[];
   /** Members who may invite: what the invite shows */
   invite?: { title: string; cover: InviteCoverData; canInviteDms: boolean };
 }
@@ -62,6 +63,7 @@ export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules
       )}
       <ChestKeys userId={userId} campaignId={campaignId} isDm={isDm} />
       {ownCharacters && ownCharacters.length > 0 && <OwnEdits {...own} characters={ownCharacters} />}
+      {ownCharacters && ownCharacters.length > 0 && <OwnValues {...own} characters={ownCharacters} fights={modules.encounters} />}
       {fightHref && <FightPill {...own} fightHref={fightHref} />}
       {tableHref && !isDm && <TablePill {...own} tableHref={tableHref} />}
       {ownDocuments && <UnreadDocuments campaignId={campaignId} own={ownDocuments} />}
