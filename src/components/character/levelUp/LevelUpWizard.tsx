@@ -29,6 +29,7 @@ import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import CampaignRulesGate from '../CampaignRulesGate';
 import EditGate from '../EditGate';
+import { LoadFailed } from '../SheetClosed';
 import { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { sheetDifferences } from '../proposalText';
 import ChoiceSlots from '../wizard/ChoiceSlots';
@@ -745,7 +746,7 @@ function Loader({ record, identity, ...rest }: Omit<Parameters<typeof Editor>[0]
   if (opened === 'failed' || (advancement.failed && !standing)) {
     return (
       <div className="max-w-xl mx-auto my-10">
-        <Alert tone="danger">{rest.dictionary.levelUp.loadFailed}</Alert>
+        {opened === 'failed' ? <Alert tone="danger">{rest.dictionary.levelUp.loadFailed}</Alert> : <LoadFailed text={rest.dictionary.levelUp.standingFailed} onRetry={advancement.again} dictionary={rest.dictionary} />}
       </div>
     );
   }
