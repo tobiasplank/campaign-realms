@@ -4,10 +4,15 @@
  * announced politely to screen readers when it changes. `typeable` shows a
  * number field instead, for values that are copied from elsewhere. With
  * `remove` the minus turns into a trash can at the lowest value and takes the
- * whole thing out.
+ * whole thing out; a double click or a held Enter never gets that far.
  */
 import { useEffect, useState } from 'react';
+import { isHeldEnter } from '../../lib/ui/heldKey';
+import { quickPresses } from '../../lib/ui/quickPress';
 import Button from './Button';
+
+/** One for all steppers: after a removal the next row stands where the last one was */
+const isQuick = quickPresses();
 
 interface NumberStepperProps {
   value: number;
@@ -66,7 +71,14 @@ export default function NumberStepper({ value, min, max, step = 1, onChange, lab
         aria-label={last ? remove.label : decreaseLabel}
         title={last ? remove.label : undefined}
         disabled={value <= min && !remove}
-        onClick={() => (last ? remove.onRemove() : onChange(Math.max(min, value - step)))}
+        onKeyDown={(event) => {
+          if (last && isHeldEnter(event)) event.preventDefault();
+        }}
+        onClick={(event) => {
+          const quick = isQuick(event);
+          if (!last) onChange(Math.max(min, value - step));
+          else if (!quick) remove.onRemove();
+        }}
       />
       {typeable ? (
         <TypedValue value={value} min={min} max={max} onChange={onChange} label={label} />
