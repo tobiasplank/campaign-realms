@@ -68,6 +68,21 @@ export const texts = {
         character: "{actor} changed the name or portrait of your character.",
         actorCharacter: "You changed the name or portrait of your character.",
       },
+      "character.edited": {
+        other: "{actor} edited {character}. The change counts once it is taken over.",
+        actor: "You edited {character}. The change counts once it is taken over.",
+        character: "{actor} edited your character.",
+      },
+      "character.edit_taken": {
+        other: "{actor} took over the change to {character}.",
+        actor: "You took over the change to {character}.",
+        actorCharacter: "You took over the change to your character.",
+      },
+      "character.edit_declined": {
+        other: "{actor} didn't take over the change to {character}.",
+        actor: "You didn't take over the change to {character}.",
+        actorCharacter: "You didn't take over the change to your character.",
+      },
       "approval.granted": {
         other: "{actor} approved {character}.",
         actor: "You approved {character}.",

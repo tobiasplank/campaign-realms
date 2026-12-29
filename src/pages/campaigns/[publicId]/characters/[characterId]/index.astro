@@ -4,18 +4,18 @@
  * approval (plan section 6.5). RLS returns only the sections the caller may
  * read; decryption happens in the browser.
  */
-import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
-import CharacterReview from '../../../../components/character/CharacterReview';
-import { characterPage, loadCampaignCharacters } from '../../../../lib/characters/server';
-import { isCharacterPublicId } from '../../../../lib/characters/paths';
-import { isPublicId } from '../../../../lib/campaign/invites';
-import { campaignRoleOf, toCampaignRole } from '../../../../lib/campaign/roles';
-import { toCampaign } from '../../../../lib/campaign/campaign';
-import { parseCharacterRules } from '../../../../lib/campaign/rules';
-import { isCampaignDm } from '../../../../lib/rbac';
-import { SOURCE_PARTS } from '../../../../lib/srd/rulesFiles';
-import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
-import { resolveLocale } from '../../../../i18n';
+import CampaignAreaLayout from '../../../../../layouts/CampaignAreaLayout.astro';
+import CharacterReview from '../../../../../components/character/CharacterReview';
+import { characterPage, loadCampaignCharacters } from '../../../../../lib/characters/server';
+import { isCharacterPublicId } from '../../../../../lib/characters/paths';
+import { isPublicId } from '../../../../../lib/campaign/invites';
+import { campaignRoleOf, toCampaignRole } from '../../../../../lib/campaign/roles';
+import { toCampaign } from '../../../../../lib/campaign/campaign';
+import { parseCharacterRules } from '../../../../../lib/campaign/rules';
+import { isCampaignDm } from '../../../../../lib/rbac';
+import { SOURCE_PARTS } from '../../../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../../../lib/srd/rulesFilesServer';
+import { resolveLocale } from '../../../../../i18n';
 const { t } = Astro.locals;
 
 const page = await characterPage(Astro);

@@ -34,6 +34,7 @@ import type { Campaign, CampaignRole } from '../types/database.types';
 import type { RibbonArea } from '../lib/campaign/modules';
 import { materialLinks, menuArea, type AreaLinks } from '../lib/campaign/navigation';
 import type { UnitSystem } from '../lib/ui/units';
+import { logApiError } from '../lib/api/errors';
 import { campaignUnitSystem } from '../lib/campaign/units';
 import { AssistantMenu } from '../components/campaign/assistant/AssistantParts';
 import { assistantEnabled } from '../lib/campaign/assistant';
@@ -112,6 +113,8 @@ let runningSession: RunningSession | null = null;
 let units: UnitSystem | undefined;
 // The assistant's symbol asks for the agreements only where it is switched on
 let assistantOn = false;
+// Own characters a DM role changed: the browser takes the changes over, never where a fight runs
+let ownEdits: string[] = [];
 // DM roles hear when the room for texts runs out
 let storage: StorageNoticeData | null = null;
 // What guests see on the invite, for the preview in the invite dialog
@@ -123,14 +126,18 @@ if (campaign.id) {
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
   const db = createSupabaseServerClient(Astro);
   const isDm = isCampaignDm(userRole);
-  const [{ data }, { data: settings }, usage, limits] = await Promise.all([
+  const [{ data }, { data: settings }, usage, limits, edits] = await Promise.all([
     db.from('campaign_sessions').select('id, started_at, planned_end_at').eq('campaign_id', campaign.id).is('ended_at', null).maybeSingle(),
     db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
+    user && !user.isAdmin && current !== 'encounters' ? db.from('character_edits').select('character_id, characters!inner(owner_id)').eq('campaign_id', campaign.id).eq('characters.owner_id', user.id) : null,
   ]);
   // Without both numbers there is no notice; the page works without it
   if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');
+  // Without an answer they wait for the next page
+  if (edits?.error) logApiError('campaign', 'Loading waiting edits failed', edits.error);
+  ownEdits = (edits?.data ?? []).map((row) => row.character_id);
   if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
   units = campaignUnitSystem(settings?.module_settings);
   assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
@@ -213,6 +220,7 @@ if (campaign.id) {
         fightHref={modules.encounters && encountersHref && current !== 'encounters' ? encountersHref.replace(/\/encounters$/, '/fight') : undefined}
         tableHref={current !== 'table' ? materialTabs.table : undefined}
         ownDocuments={ownDocuments}
+        ownEdits={ownEdits}
         invite={canInvite ? { title: campaignTitle, cover: inviteCover, canInviteDms: hasCampaignRight(userRole, 'appoint_dms') } : undefined}
       />
     )}

@@ -42,7 +42,7 @@ export const texts: typeof english = {
       saved: "Alle Änderungen gespeichert",
       failed: "Speichern fehlgeschlagen: {error}",
       editing: "Deine Änderungen gelten erst, wenn du speicherst.",
-      editingChanged: "Noch nicht gespeichert. Mit „Abbrechen“ bleibt dein Charakter, wie er war.",
+      editingChanged: "Noch nicht gespeichert. Mit „Abbrechen“ bleibt der Charakter, wie er war.",
     },
     classStep: {
       title: "Wähle eine Klasse",

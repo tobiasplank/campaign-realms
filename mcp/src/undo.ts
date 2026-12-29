@@ -8,6 +8,7 @@
 import type { InventoryChange } from '../../src/lib/campaign/inventory';
 import { playPatch } from '../../src/lib/play/requests';
 import type { CharacterPlayState } from '../../src/lib/play/state';
+import type { WaitingProposal } from './waitingProposal';
 import { isObject, recordOf } from '../../src/lib/validate';
 
 export interface UndoRecord {
@@ -16,8 +17,8 @@ export interface UndoRecord {
   characterId: string;
   /** Resolves when the call has stopped writing, also after it was cancelled */
   settled: Promise<void>;
-  /** Revision the sent proposal has when it was stored */
-  proposal?: number;
+  /** Revision the sent proposal has when it was stored, and the one that waited before it */
+  proposal?: { revision: number; former: WaitingProposal | null };
   /** `done`: the server confirmed it, so a later award is told apart from a write that never arrived */
   xp?: { from: number; to: number; done: boolean };
   inventory?: { id: string; coins: InventoryChange['coins']; items: InventoryChange['items'] };

@@ -12,12 +12,9 @@
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonObject } from '../../../../lib/http';
-import { objectWith } from '../../../../lib/validate';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
-import { base64ByteLength, base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
-import { CIPHERTEXT_TIERS } from '../../../../lib/crypto/padding';
-import { HYBRID_WRAPPED_BYTES } from '../../../../lib/crypto/keyWrap';
-import { HYBRID_SIGNATURE_BYTES } from '../../../../lib/crypto/signing';
+import { base64ToBytea, byteaToBase64 } from '../../../../lib/characters/wire';
+import { isSealedPart, isWrapped } from '../../../../lib/characters/sealedPart';
 import { toProposalStatus, type ProposalResponse, type StoredProposal } from '../../../../lib/characters/proposalWire';
 import type { SealedProposalPart } from '../../../../lib/crypto/characterProposals';
 
@@ -27,18 +24,6 @@ const COLUMNS =
 
 const isCounter = (value: unknown, min = 1): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min && value < 2 ** 31;
 
-function isSealedPart(value: unknown): value is SealedProposalPart {
-  const part = objectWith(value, ['iv', 'ciphertext', 'signature']);
-  const maxTier = CIPHERTEXT_TIERS[CIPHERTEXT_TIERS.length - 1];
-  return (
-    part !== null &&
-    base64ByteLength(part.iv, 12) === 12 &&
-    (CIPHERTEXT_TIERS as readonly number[]).includes(base64ByteLength(part.ciphertext, maxTier) ?? -1) &&
-    base64ByteLength(part.signature, HYBRID_SIGNATURE_BYTES) === HYBRID_SIGNATURE_BYTES
-  );
-}
-
-const isWrapped = (value: unknown): value is string => base64ByteLength(value, HYBRID_WRAPPED_BYTES) === HYBRID_WRAPPED_BYTES;
 const dmRow = (part: SealedProposalPart) => ({
   dm_iv: base64ToBytea(part.iv),
   dm_ciphertext: base64ToBytea(part.ciphertext),
