@@ -163,7 +163,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     if (!base) return null;
     const resolved = resolveBuild(base, content);
     const issues = validateResolved(resolved, content, options);
-    return { resolved, issues, problems: characterProblems(resolved, issues) };
+    return { resolved, issues, problems: characterProblems(resolved, issues, content) };
   }, [base, content, options]);
 
   // For a point the DM left to the player

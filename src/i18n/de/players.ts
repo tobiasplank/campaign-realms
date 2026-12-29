@@ -184,7 +184,7 @@ export const texts: typeof english = {
       },
       /** One clear line above a point; `open` and `error` serve every other one */
       headlines: {
-        open: "{title}: Hier fehlt noch eine Auswahl",
+        open: "Noch nicht gewählt: {title}",
         error: "{title}: Das passt noch nicht",
         "background-bonus.missing": "Die Attributswerterhöhung ist noch nicht verteilt",
         "background-bonus.ability-not-allowed": "Die Attributswerterhöhung passt nicht zum Hintergrund",
@@ -221,7 +221,7 @@ export const texts: typeof english = {
         "background-bonus.ability-not-allowed": "Der Hintergrund „{background}“ erlaubt {allowed}. Auf dem Bogen ist noch {given} erhöht.",
         "background-bonus.invalid-distribution": "Der Hintergrund „{background}“ erhöht einen Wert um 2 und einen um 1, oder alle drei um 1. Auf dem Bogen ist es anders verteilt: {given}.",
         "background-bonus.ability-not-allowed.several": "Der Hintergrund „{background}“ erlaubt {allowed}. Auf dem Bogen sind noch {given} erhöht.",
-        "choice.incomplete": "Gewählt: {picked} von {count}.",
+        "choice.incomplete": "Erlaubt sind hier {count}, gewählt bisher {picked}.",
         "choice.not-enough-options": "Gewählt: {picked} von {count}. Mehr passende Optionen gibt es für diesen Charakter nicht.",
         "choice.too-many": "Gewählt: {picked}. Erlaubt: {count}.",
         "choice.duplicate": "Diese Option ist öfter gewählt als erlaubt: {names}.",

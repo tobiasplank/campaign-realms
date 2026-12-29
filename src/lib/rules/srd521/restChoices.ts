@@ -117,6 +117,10 @@ export function restSwapSlots(resolved: ResolvedBuild, content: RulesContent, re
   return result;
 }
 
+/** Slots of prepared spells, which the spellbook fills at the table: free places there are up to the player, no open point of the sheet */
+export const preparedSpellSlots = (resolved: ResolvedBuild, content: RulesContent): ReadonlySet<string> =>
+  new Set(restSwapSlots(resolved, content, 'long').flatMap(({ slot }) => (slot.kind === 'spell' ? [slot.id] : [])));
+
 /**
  * The build with the overrides from the play state applied. Only slots the
  * rules let change after a Long Rest take an override, and only options of

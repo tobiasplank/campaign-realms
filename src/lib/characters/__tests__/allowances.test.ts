@@ -12,7 +12,7 @@ const sheet = (patch: Partial<CharacterBuild> = {}) => makeBuild({ background: r
 const check = (build: CharacterBuild) => {
   const resolved = resolveBuild(build, srd);
   const issues = validateResolved(resolved, srd);
-  return { resolved, issues, problems: characterProblems(resolved, issues) };
+  return { resolved, issues, problems: characterProblems(resolved, issues, srd) };
 };
 const increases = (build: CharacterBuild, points: readonly Allowance[]) => {
   const { problems, issues, resolved } = check(build);

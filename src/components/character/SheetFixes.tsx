@@ -1,6 +1,7 @@
 /**
  * Open points on one's own sheet, a card each: what doesn't fit and a button
- * that solves it. The increases of the background are chosen right here;
+ * that solves it, and in one quiet list what nobody has chosen yet
+ * (`OpenChoices`). The increases of the background are chosen right here;
  * everything else opens the step of the wizard where it is chosen. What a DM
  * role allows is no open point, the sheet only mentions it.
  */
@@ -24,6 +25,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { storeHandoff, takeHandoff } from '../../lib/ui/handoff';
 import IncreaseQuestions from './IncreaseQuestions';
 import type { RulesLabels } from './labels';
+import OpenChoices from './OpenChoices';
 import PointCard from './PointCard';
 import { useAllowances } from './useAllowances';
 import { increaseAction, useIncreases } from './useIncreases';
@@ -55,7 +57,7 @@ export default function SheetFixes({ characterId, build, content, options, label
   const { resolved, issues, problems, allowed } = useMemo(() => {
     const resolved = resolveBuild(build, content);
     const issues = validateResolved(resolved, content, options);
-    const { open, allowed } = splitProblems(characterProblems(resolved, issues), issues, resolved, allowances.points);
+    const { open, allowed } = splitProblems(characterProblems(resolved, issues, content), issues, resolved, allowances.points);
     return { resolved, issues, problems: open, allowed };
   }, [build, content, options, allowances]);
   const question = useIncreases(resolved);
@@ -87,12 +89,17 @@ export default function SheetFixes({ characterId, build, content, options, label
     </a>
   );
   const points = problems.filter((problem) => !isAsked(problem, handled));
+  const slotOf = (problem: (typeof problems)[number]) => (problem.issue.code === 'choice.incomplete' ? resolved.slots.find((slot) => slot.id === problem.slotId) : undefined);
+  const choices = points.flatMap((problem) => {
+    const slot = slotOf(problem);
+    return slot ? [{ slot, picked: resolved.picks.get(slot.id)?.length ?? 0, href: `${editHref}?step=${issueTarget(problem.issue, resolved).step}` }] : [];
+  });
 
   return (
     <>
       {done && <PointCard settled title={problems.length === 0 ? t.doneTitle : t.donePartTitle} text={done} />}
       {problems.length > 0 && allowances.unknown && <Alert tone="warning">{t.allowedUnknown}</Alert>}
-      {points.map((problem) => {
+      {points.filter((problem) => !slotOf(problem)).map((problem) => {
         const about = textOf(problem);
         return (
           <PointCard key={`${problem.issue.code}|${problem.issue.path}`} title={about.headline} text={[about.text, about.meaning].filter(Boolean).join(' ')}>
@@ -118,6 +125,7 @@ export default function SheetFixes({ characterId, build, content, options, label
           </PointCard>
         );
       })}
+      {choices.length > 0 && <OpenChoices choices={choices} labels={labels} dictionary={dictionary} />}
       {allowed.length > 0 && (
         <p className="flex items-start gap-2 text-xs text-fg-muted">
           <Icon name="check" className="mt-0.5 shrink-0" />

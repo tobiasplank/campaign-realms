@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "rules-engine": "patch", "players": "patch" },
+  "summary": "List choices nobody has made yet in one quiet card that says where they come from, and mention free prepared spells only in the spellbook"
+}

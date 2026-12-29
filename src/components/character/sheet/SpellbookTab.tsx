@@ -23,6 +23,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
+import '../../../i18n/parts/openChoices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setFavoriteSpell, setRestChoice, setSpentPact, setSpentSlots, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
@@ -345,6 +346,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const detailChoices = detailEntry ? choicesOf(detailEntry) : null;
   const counts = prepareSlots.length > 0 ? prepareSlots.map((slot) => ({ key: slot.slot.id, title: slot.title, count: slot.picks.length, max: slot.max })) : preparedCounts(sheet).map((entry) => ({ key: entry.key, title: labels.entry('class', entry.ref), count: entry.count, max: entry.max }));
   const panelOpen = panel && prepareSlots.length > 0;
+  const free = prepareSlots.reduce((sum, slot) => sum + Math.max(0, slot.max - slot.picks.length), 0);
   const activeId = prepareSlots.some((slot) => slot.slot.id === activeSlot) ? activeSlot : (prepareSlots[0]?.slot.id ?? '');
 
   // The class a spell is prepared for: the panel's class when it offers the spell
@@ -400,6 +402,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                 {spellbookEdit && <CopySpell edit={spellbookEdit} content={content} labels={labels} dictionary={dictionary} />}
               </div>
             </div>
+            {free > 0 && !panelOpen && <p className="text-xs text-fg-muted">{free === 1 ? dictionary.openChoices.prepareOne : formatMessage(dictionary.openChoices.prepareMore, { count: free })}</p>}
             {play && shows('slots') && <SpellSlots play={play} dictionary={dictionary} />}
           </div>
         )}

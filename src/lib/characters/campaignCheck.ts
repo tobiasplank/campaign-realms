@@ -33,7 +33,7 @@ export interface CharacterCheck {
 export function checkCharacter(build: CharacterBuild, content: RulesContent, rules: CampaignCharacterRules, joined: boolean): CharacterCheck {
   const issues = validateCharacterBuild(build, content, toCheckOptions(rules, joined));
   const resolved = resolveBuild(build, content);
-  return { resolved, issues, problems: characterProblems(resolved, issues) };
+  return { resolved, issues, problems: characterProblems(resolved, issues, content) };
 }
 
 /** Stable key of a problem across re-checks */

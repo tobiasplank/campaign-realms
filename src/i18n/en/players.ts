@@ -182,7 +182,7 @@ export const texts = {
       },
       /** One clear line above a point; `open` and `error` serve every other one */
       headlines: {
-        open: "{title}: A choice is still missing here",
+        open: "Not chosen yet: {title}",
         error: "{title}: This does not fit yet",
         "background-bonus.missing": "The ability score increase is not assigned yet",
         "background-bonus.ability-not-allowed": "The ability score increase does not fit the background",
@@ -219,7 +219,7 @@ export const texts = {
         "background-bonus.ability-not-allowed": "The background “{background}” allows {allowed}. The sheet still increases {given}.",
         "background-bonus.invalid-distribution": "The background “{background}” increases one score by 2 and one by 1, or all three by 1. The sheet assigns it differently: {given}.",
         "background-bonus.ability-not-allowed.several": "The background “{background}” allows {allowed}. The sheet still increases {given}.",
-        "choice.incomplete": "Chosen: {picked} of {count}.",
+        "choice.incomplete": "Allowed here: {count}, chosen so far: {picked}.",
         "choice.not-enough-options": "Chosen: {picked} of {count}. There are no more fitting options for this character.",
         "choice.too-many": "Chosen: {picked}. Allowed: {count}.",
         "choice.duplicate": "This option is chosen more often than allowed: {names}.",
