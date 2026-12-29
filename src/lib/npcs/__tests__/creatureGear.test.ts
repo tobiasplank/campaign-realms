@@ -168,7 +168,7 @@ describe('links written into the stat block', () => {
   it('are read back by the strict parser for every SRD monster', () => {
     for (const { slug, attacks } of all) {
       const linked = withAttackLinks(monsters.get(slug)!, attacks);
-      const read = parseNpcStatBlockSheet(JSON.parse(JSON.stringify(npcStatBlockSheet({ en: slug }, linked, 'srd', { ref: `srd:${slug}` }))));
+      const read = parseNpcStatBlockSheet(JSON.parse(JSON.stringify(npcStatBlockSheet({ en: slug }, linked, 'srd'))));
       expect(read?.statBlock, slug).toEqual(linked);
       // Reading them needs no table: without the slug the answer stays the same
       expect(creatureGear(null, linked, itemOf).attacks, slug).toEqual(attacks);
