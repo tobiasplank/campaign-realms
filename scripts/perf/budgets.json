@@ -87,10 +87,7 @@
       "js": 459,
       "css": 66
     },
-    "/campaigns/[publicId]/players/npcs/[npcId]/sheet": {
-      "css": 66
-    },
-    "/campaigns/[publicId]/players/npcs/[npcId]/statblock": {
+    "/campaigns/[publicId]/players/npcs/[npcId]/edit": {
       "css": 66
     },
     "/campaigns/[publicId]/quests": {

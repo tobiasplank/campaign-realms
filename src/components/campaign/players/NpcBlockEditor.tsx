@@ -1,12 +1,13 @@
 /**
- * Stat block of an NPC (plan 20261211_plan_phaseP2e_npcs, phase P2f). DM
- * roles start empty or copy a stat block they find through the search: SRD
+ * Stat block of an NPC in the steps of the creature editor (plan
+ * 20261229_plan_npc_like_characters.md, phase 3). DM roles only. For new
+ * values they start empty or copy a stat block they find through the search: SRD
  * monsters the campaign keeps, its own creatures, the stat blocks of its
- * commoners and of other NPCs. The copy is independent and edited with the
- * steps of the creature editor. A copy that stays unchanged keeps every
+ * commoners and of other NPCs. The copy is independent. A copy that stays unchanged keeps every
  * language of the original.
  */
 import { useEffect, useMemo, useState } from 'react';
+import type { NpcEditorProps } from './NpcClassEditor';
 import { withSrdNames } from '../../base/withRules';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
@@ -16,12 +17,13 @@ import TextField from '../../base/TextField';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
+import PortraitImage from '../../character/PortraitImage';
 import IdentityGate from '../../identity/IdentityGate';
 import StatBlock, { formatChallengeRating } from '../../content/StatBlock';
 import { searchable } from '../../content/workspace';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from '../../content/wizard/CreatureFields';
 import { statBlockChoices } from '../../content/wizard/statBlockRefs';
-import { getTranslations, type Locale } from '../../../i18n';
+import { getTranslations } from '../../../i18n';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/content';
@@ -33,10 +35,11 @@ import type { Identity } from '../../../lib/crypto/identity';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
-import { campaignPlayersPath } from '../../../lib/campaign/paths';
+import { npcPath } from '../../../lib/campaign/paths';
 import { loadCampaignLibrary, type CampaignLibrary } from '../../../lib/campaignContent/library';
 import { blankCreature, creatureFromMonster, creatureToMonster, syncCreature, type CreatureForm } from '../../../lib/campaignContent/drafts';
 import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
+import type { CharacterCardSection } from '../../../lib/rules/srd521/parse';
 import { loadMonsterIndex } from '../../../lib/companions/creatures';
 import type { SectionHandle } from '../../../lib/characters/client';
 import { localize, type LocalizedText } from '../../../lib/srd/content';
@@ -49,12 +52,9 @@ import { campaignCandidates, srdCandidates, type Candidate } from '../../../lib/
 import { npcStatBlockSheet, parseNpcStatBlockSheet, type NpcStatBlockSheet, type StatBlockSource } from '../../../lib/npcs/statBlock';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 
-export interface NpcStatBlockEditorProps {
-  lang: Locale;
-  userId: string;
-  campaignId: string;
-  campaignPublicId: string;
-  npcPublicId: string;
+interface NpcBlockEditorProps extends NpcEditorProps {
+  /** Other values are wanted: the first step offers stat blocks to copy, also when there is one */
+  anew: boolean;
   /** SRD items of the gear line */
   srd: SrdIndexEntry[];
   srdLanguages: SrdName[];
@@ -65,10 +65,11 @@ interface Loaded {
   list: NpcListResponse;
   keys: CampaignKeys;
   library: CampaignLibrary;
-  npcName: string;
+  card: CharacterCardSection | null;
   sheet: { value: NpcStatBlockSheet; handle: SectionHandle } | null;
   /** The sheet holds class levels, which the stat block replaces */
   replacesBuild: boolean;
+  /** Only for new values */
   candidates: Candidate[];
 }
 
@@ -89,7 +90,7 @@ interface Draft {
 const RESULT_LIMIT = 30;
 const SOURCE_ORDER: Record<Candidate['source'], number> = { npc: 0, creature: 1, commoner: 2, srd: 3 };
 
-function NpcStatBlockEditor(props: NpcStatBlockEditorProps) {
+function NpcBlockEditor(props: NpcBlockEditorProps) {
   const dictionary = getTranslations(props.lang);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
@@ -98,8 +99,8 @@ function NpcStatBlockEditor(props: NpcStatBlockEditorProps) {
   );
 }
 
-function Loader(props: NpcStatBlockEditorProps & { identity: Identity; dictionary: TranslationDictionary }) {
-  const { campaignId, identity, dictionary, lang } = props;
+function Loader(props: NpcBlockEditorProps & { identity: Identity; dictionary: TranslationDictionary }) {
+  const { campaignId, identity, dictionary, lang, anew } = props;
   const t = dictionary.npcs;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -110,25 +111,27 @@ function Loader(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
       const [list, keys] = await Promise.all([fetchNpcs(campaignId), ensureCampaignKeys(campaignId, identity)]);
       const record = list.records.find((entry) => entry.publicId === props.npcPublicId);
       if (!record || !keys.dmKeypair) throw new Error('npc not found');
-      const [card, sheet, library, index] = await Promise.all([
+      const [card, sheet, library] = await Promise.all([
         openNpcSection(record, 'card', list, keys, identity),
         openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity),
         loadCampaignLibrary(campaignId, keys, identity),
-        loadMonsterIndex(),
       ]);
       // A sheet of the other kind (class levels) is replaced; anything else unreadable stops here
       const build = !sheet.ok && sheet.reason === 'damaged' ? await openNpcSection(record, 'sheet', list, keys, identity) : null;
       if (!sheet.ok && sheet.reason !== 'missing' && !build?.ok) throw new Error(`sheet ${sheet.reason}`);
-      const candidates = [...(await campaignCandidates(record, list, library, keys, identity, lang)), ...srdCandidates(index, library, lang)];
+      const pick = async () => {
+        const [index, own] = await Promise.all([loadMonsterIndex(), campaignCandidates(record, list, library, keys, identity, lang)]);
+        return [...own, ...srdCandidates(index, library, lang)];
+      };
       return {
         record,
         list,
         keys,
         library,
-        npcName: card.ok ? card.value.name : '',
+        card: card.ok ? card.value : null,
         sheet: sheet.ok ? { value: sheet.value, handle: sheet.handle } : null,
         replacesBuild: Boolean(build?.ok),
-        candidates,
+        candidates: anew || !sheet.ok ? await pick() : [],
       };
     })()
       .then((next) => active && setLoaded(next))
@@ -139,7 +142,7 @@ function Loader(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
     return () => {
       active = false;
     };
-  }, [campaignId, identity, props.npcPublicId, lang]);
+  }, [campaignId, identity, props.npcPublicId, lang, anew]);
 
   if (failed) return <Alert tone="danger">{t.failed}</Alert>;
   if (!loaded) {
@@ -153,14 +156,16 @@ function Loader(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
   return <Editor {...props} loaded={loaded} />;
 }
 
-function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionary: TranslationDictionary; loaded: Loaded }) {
+function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: TranslationDictionary; loaded: Loaded }) {
   const { lang, identity, dictionary, loaded } = props;
   const { record } = loaded;
   const n = dictionary.npcs;
   const s = dictionary.npcs.statBlock;
   const steps_ = dictionary.contentWizard.steps;
-  const npcHref = `${campaignPlayersPath(props.campaignPublicId)}/npcs/${record.publicId}`;
-  const npcName = loaded.npcName || n.unnamed;
+  const npcHref = npcPath(props.campaignPublicId, record.publicId);
+  const npcName = loaded.card?.name || n.unnamed;
+  /** The stat block it has is changed; otherwise the first step picks one */
+  const editing = loaded.sheet !== null && !props.anew;
   const refs = useMemo(() => statBlockChoices(props.srd, props.srdLanguages, loaded.library, lang), [props.srd, props.srdLanguages, loaded.library, lang]);
 
   const initial = useMemo<Draft>(() => {
@@ -208,11 +213,14 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
     ),
   });
 
-  const steps: WizardStep<Draft>[] = [
-    {
+  const nameField = data.form && <TextField label={s.name} hint={s.nameHint} value={data.name} onChange={(name) => update({ name })} required maxLength={120} />;
+  const nameProblem = (draft: Draft) => (draft.name.trim() ? null : formatMessage(dictionary.contentWizard.required, { field: s.name }));
+  const steps: WizardStep<Draft>[] = [];
+  if (!editing) {
+    steps.push({
       key: 'base',
       label: s.baseStep,
-      validate: (draft) => (!draft.form ? s.pickFirst : !draft.name.trim() ? formatMessage(dictionary.contentWizard.required, { field: s.name }) : null),
+      validate: (draft) => (draft.form ? nameProblem(draft) : s.pickFirst),
       render: () => (
         <div className="space-y-5">
           {header(s.baseStep, s.baseIntro)}
@@ -227,15 +235,23 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
             }}
             onEmpty={() => update({ source: 'new', assigned: undefined, origin: null, basedOn: null, form: syncCreature(blankCreature(lang), lang, refs.names), original: null })}
           />
-          {data.form && <TextField label={s.name} hint={s.nameHint} value={data.name} onChange={(name) => update({ name })} required maxLength={120} />}
+          {nameField}
         </div>
       ),
-    },
-  ];
+    });
+  }
   if (data.form) {
     const fields = { form: data.form, onChange: setForm, lang, dictionary, refs };
     steps.push(
-      step('type', steps_.basics, <CreatureTypeFields {...fields} />, check('type')),
+      step(
+        'type',
+        steps_.basics,
+        <>
+          {editing && nameField}
+          <CreatureTypeFields {...fields} />
+        </>,
+        (draft) => (editing ? nameProblem(draft) : null) ?? check('type')(draft),
+      ),
       step('statistics', steps_.statistics, <CreatureVitalsFields {...fields} />, check('vitals')),
       step('abilities', steps_.abilities, <CreatureAbilityFields {...fields} />),
       step('actions', steps_.actions, <CreatureSectionFields {...fields} />, check('sections')),
@@ -281,6 +297,7 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
 
   const aside = preview ? (
     <div className="space-y-2">
+      {loaded.card && <PortraitImage portrait={loaded.card.portrait} art={loaded.card.art} alt="" className="w-20 h-20" />}
       <span className="block font-serif font-bold text-heading truncate">{npcName}</span>
       <span className="block text-2xs text-fg-muted">{[localize(preview.name, lang), localize(preview.data.typeLine, lang)].filter(Boolean).join(' · ')}</span>
       <dl className="grid grid-cols-3 gap-2 text-center">
@@ -303,13 +320,14 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
   return (
     <Wizard
       title={formatMessage(loaded.sheet ? s.editTitle : s.createTitle, { name: npcName })}
-      subtitle={s.subtitle}
+      subtitle={editing ? s.editSubtitle : s.subtitle}
       icon="scroll-text"
       steps={steps}
       data={data}
       onUpdate={update}
       labels={dictionary.wizard}
-      submitLabel={s.submit}
+      submitLabel={editing ? dictionary.wizard.save : s.submit}
+      saveAnytime={editing}
       submittingLabel={dictionary.characterWizard.submitting}
       isSubmitting={submitting}
       onSubmit={() => void submit()}
@@ -405,4 +423,4 @@ function BasePicker({
   );
 }
 
-export default withSrdNames(NpcStatBlockEditor);
+export default withSrdNames(NpcBlockEditor);

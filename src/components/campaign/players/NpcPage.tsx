@@ -269,9 +269,9 @@ function NpcView({
   const rebase = useMemo(() => npcRebase(() => newest.current, identity), [identity]);
 
   const page = npcPath(campaignPublicId, record.publicId);
-  const hrefs = { statblock: `${page}/statblock`, build: `${page}/sheet` };
+  const hrefs = { statblock: `${page}/edit?values=statblock`, build: `${page}/edit?values=build` };
   const hasValues = loaded.statBlock !== null || loaded.sheet !== null;
-  const editHref = isDm && hasValues && settings.combat !== 'none' ? hrefs[settings.combat] : null;
+  const editHref = isDm && hasValues && settings.combat !== 'none' ? `${page}/edit` : null;
 
   /** True when it worked; the toast says both */
   const act = async (action: () => Promise<unknown>, message: string): Promise<boolean> => {

@@ -1,0 +1,39 @@
+---
+/**
+ * Editing the values of an NPC (plan 20261229_plan_npc_like_characters.md,
+ * phase 3): the character wizard for class levels, the creature editor for a
+ * stat block. `?values=` gives it values of that kind, also other ones than it
+ * has; without it the ones it has are changed. DM roles only.
+ */
+import CampaignAreaLayout from '../../../../../../layouts/CampaignAreaLayout.astro';
+import NpcBlockEditor from '../../../../../../components/campaign/players/NpcBlockEditor';
+import NpcClassEditor from '../../../../../../components/campaign/players/NpcClassEditor';
+import { memberPage } from '../../../../../../lib/campaignContent/pages';
+import { npcPath } from '../../../../../../lib/campaign/paths';
+import { npcCombatOf } from '../../../../../../lib/npcs/server';
+import { toNpcCombat } from '../../../../../../lib/npcs/wire';
+import { isCampaignDm } from '../../../../../../lib/rbac';
+import { loadSrdLanguageNames } from '../../../../../../lib/srd/load';
+import { SOURCE_PARTS } from '../../../../../../lib/srd/rulesFiles';
+import { pageRulesFiles } from '../../../../../../lib/srd/rulesFilesServer';
+import { campaignPath } from '../../../../../../lib/campaign/invites';
+const { t } = Astro.locals;
+
+const page = await memberPage(Astro);
+if (page instanceof Response) return page;
+const { campaign, locale, publicId, supabase } = page;
+const npcId = Astro.params.npcId ?? '';
+if (!isCampaignDm(page.role) || !/^[0-9a-z]{6,20}$/i.test(npcId)) return Astro.redirect(`${campaignPath(publicId)}/players?tab=npcs`);
+const asked = toNpcCombat(Astro.url.searchParams.get('values'));
+const values = asked ?? (await npcCombatOf(supabase, campaign.id, npcId));
+// Without values there is nothing to edit: its page offers to give it some
+if (!values || values === 'none') return Astro.redirect(npcPath(publicId, npcId));
+const source = { supabase, locals: Astro.locals };
+// The stat block needs items and languages for its gear and languages lines
+const [rulesFiles, srdLanguages] = await Promise.all([pageRulesFiles(source, locale, values === 'build' ? SOURCE_PARTS : ['names']), values === 'build' ? [] : loadSrdLanguageNames(supabase, locale)]);
+const editor = { lang: locale, userId: page.userId, campaignId: campaign.id, campaignPublicId: publicId, npcPublicId: npcId, rulesFiles };
+---
+
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="players" width="wide">
+  {values === 'build' ? <NpcClassEditor client:only="react" {...editor} /> : <NpcBlockEditor client:only="react" {...editor} srdKinds={['item']} srdLanguages={srdLanguages} anew={asked !== null} />}
+</CampaignAreaLayout>

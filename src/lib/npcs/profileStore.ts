@@ -72,6 +72,12 @@ export function renamed(card: CharacterCardSection, shown: { name: string; role:
   return name === card.name && classLabel === card.classLabel ? card : { ...card, name, classLabel };
 }
 
+/** Name as typed over what was shown, and the level the card's readers see beside it */
+export function withLevel(card: CharacterCardSection, shown: string, typed: string, level: number): CharacterCardSection {
+  const name = typedOver(card.name, shown, typed);
+  return name === card.name && level === card.level ? card : { ...card, name, level };
+}
+
 /** One field of the story; what only DM roles note goes through secretStore.ts */
 export const saveNpcStoryField = (
   record: NpcRecord,

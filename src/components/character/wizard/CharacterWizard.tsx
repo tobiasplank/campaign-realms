@@ -122,7 +122,7 @@ function premadeDraft(premade: PremadeCharacter, lang: Locale, campaign: WizardC
   return { ...emptyDraft(), ...values };
 }
 
-/** How a DM role's edit of a player's character differs from the owner's own */
+/** How a DM role's edit of a player's character, or of an NPC, differs from the owner's own */
 export interface ForPlayer {
   playerOnly: PlayerOnly;
   /** One line beside the saved state: who takes the change over */
@@ -132,6 +132,8 @@ export interface ForPlayer {
   /** Stores the draft for the player instead of the sections */
   save: (draft: CharacterDraft) => Promise<void>;
   doneHref: string;
+  /** An NPC: its level is free, and one without class levels is stored only once they are complete */
+  npc?: { title: string; subtitle: string; submitLabel: string; create: boolean };
 }
 
 /** Section values of a draft; `card` is null while the character has no name */
@@ -271,7 +273,7 @@ export function Editor({
   // A complete character being edited: saved from every step, and only then. A new one
   // becomes that once finished, also when joining failed and the page stays open
   const [finished, setFinished] = useState<CharacterDraft | null>(null);
-  const editing = finished !== null || (initialStored !== null && levelLocked);
+  const editing = finished !== null || (initialStored !== null && (levelLocked || forPlayer?.npc?.create === false));
 
   // In a campaign the wizard applies its rules (plan section 6.5).
   const rulesOptions = useMemo(() => (campaign ? wizardRulesOptions(campaign.rules) : {}), [campaign]);
@@ -281,7 +283,7 @@ export function Editor({
   };
   const storedPortrait = useRef(initialStored ? (initial.portrait?.path ?? null) : null);
   const [pictures] = useState(() => replacedPictures((path) => void deletePortrait(path)));
-  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked: levelLocked || editing, pictures, playerOnly: forPlayer?.playerOnly });
+  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked: levelLocked || (editing && !forPlayer?.npc), pictures, playerOnly: forPlayer?.playerOnly });
   const { resolved, sheet, issues } = build;
   const storedIssues = useMemo(() => validateCharacterBuild((finished ?? initial).build, content, rulesOptions), [finished, initial, content, rulesOptions]);
   const mayStore = data.name.trim() !== '' && opensNothingNew(storedIssues, issues);
@@ -384,12 +386,12 @@ export function Editor({
 
   // Throttled autosave of drafts: at most one save every AUTOSAVE_INTERVAL_MS
   useEffect(() => {
-    if (editing || !dirty || blocked.current) return;
+    if (editing || forPlayer || !dirty || blocked.current) return;
     setSaveState((state) => (state.kind === 'saving' ? state : { kind: 'pending' }));
     const wait = Math.max(AUTOSAVE_INTERVAL_MS - (Date.now() - lastSaveAt.current), 300);
     const timer = window.setTimeout(() => void runSave(), wait);
     return () => window.clearTimeout(timer);
-  }, [data, dirty, runSave, editing]);
+  }, [data, dirty, runSave, editing, forPlayer]);
 
   const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures, playerOnly: forPlayer?.playerOnly };
 
@@ -548,7 +550,7 @@ export function Editor({
   const statusText =
     saveState.kind === 'failed'
       ? formatMessage(t.autosave.failed, { error: saveState.message })
-      : editing && shownKind !== 'saving'
+      : (editing || forPlayer) && shownKind !== 'saving'
         ? t.autosave[dirty ? 'editingChanged' : 'editing']
         : t.autosave[shownKind === 'idle' && dirty ? 'pending' : shownKind];
 
@@ -582,15 +584,15 @@ export function Editor({
   return (
     <RollStreamProvider campaignId={campaignId} identity={identity} characterName={data.name.trim()} labels={dictionary.rollStream}>
     <Wizard
-      title={initialStored ? t.editTitle : t.createTitle}
-      subtitle={campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle}
+      title={forPlayer?.npc?.title ?? (initialStored ? t.editTitle : t.createTitle)}
+      subtitle={forPlayer?.npc?.subtitle ?? (campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle)}
       icon="user-plus"
       steps={steps}
       data={data}
       onUpdate={update}
       labels={dictionary.wizard}
-      submitLabel={editing ? dictionary.wizard.save : t.submit}
-      submittingLabel={editing ? dictionary.wizard.saving : t.submitting}
+      submitLabel={editing ? dictionary.wizard.save : (forPlayer?.npc?.submitLabel ?? t.submit)}
+      submittingLabel={editing || forPlayer ? dictionary.wizard.saving : t.submitting}
       saveAnytime={editing}
       requestedStep={requestedStep}
       search={t.search}
@@ -624,7 +626,7 @@ export function Editor({
             className="mb-2"
           />
         )}
-        {forPlayer && <p className="mb-1 text-2xs text-fg-muted">{forPlayer.hint}</p>}
+        {forPlayer?.hint && <p className="mb-1 text-2xs text-fg-muted">{forPlayer.hint}</p>}
         <p className={`flex items-center gap-1.5 text-2xs ${saveState.kind === 'failed' ? 'text-danger' : 'text-fg-muted'}`} aria-live="polite">
           <Icon name={shownKind === 'saving' ? 'loader' : shownKind === 'failed' ? 'alert-circle' : 'save'} className={shownKind === 'saving' ? 'animate-spin' : undefined} />
           {statusText}
