@@ -595,6 +595,8 @@ export const texts = {
     search: {
       label: "Search the character sheet",
       placeholder: "Search this sheet (Ctrl+F)",
+      /** Phones and tablets, which have no such keys */
+      placeholderTouch: "Search sheet",
       clear: "Clear search",
       results: "{count} results",
       none: "Nothing on this sheet matches “{query}”.",
