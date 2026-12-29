@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { escapeHtml, openConnectPage, renderExpired, renderPage, type ConnectLink } from '../connectPage';
 import { CookieJar } from '../runtime';
-import { Session, type SessionPhase } from '../session';
+import { Session, SessionError, type SessionPhase } from '../session';
 import { en } from '../../../src/i18n/en';
 
 const labels = en.assistant.connect;
@@ -55,9 +55,9 @@ describe('sign-in link over HTTP', () => {
   let link: ConnectLink | null = null;
   afterEach(() => link?.close());
 
-  const open = async () => {
+  const open = async (signIn?: Session['signIn']) => {
     const session = new Session({ base: new URL('http://localhost'), jar: new CookieJar(), onUnauthorized: null });
-    session.signIn = async () => (session.phase = 'locked');
+    session.signIn = signIn ?? (async () => (session.phase = 'locked'));
     link = await openConnectPage(session);
     return link.url;
   };
@@ -76,6 +76,15 @@ describe('sign-in link over HTTP', () => {
     const response = await post(url, new URL(url).origin);
     expect(response.status).toBe(200);
     expect(await response.text()).toContain('name="vault"');
+  });
+
+  it('says how long to wait after too many wrong passwords, and stays open for it', async () => {
+    const url = await open(async () => { throw new SessionError('wait'); });
+    for (let index = 0; index < 9; index += 1) {
+      const response = await post(url, new URL(url).origin);
+      expect(response.status).toBe(429);
+      expect(await response.text()).toContain(escapeHtml(en.auth.errors.tooManyPasswords));
+    }
   });
 
   it('refuses other and hidden origins', async () => {

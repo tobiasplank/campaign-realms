@@ -39,7 +39,7 @@ export default function ParticipantTile({ dictionary, item, name, members, moves
         </span>
       </button>
       {isCountable(item.source) && (
-        <NumberStepper value={item.count} min={1} max={PARTICIPANT_COUNT_MAX} onChange={onCount} label={t.count} decreaseLabel={t.countLess} increaseLabel={t.countMore} format={(value) => `× ${value}`} />
+        <NumberStepper value={item.count} min={1} max={PARTICIPANT_COUNT_MAX} onChange={onCount} label={t.count} decreaseLabel={t.countLess} increaseLabel={t.countMore} format={(value) => `× ${value}`} remove={{ label: formatMessage(t.wizard.removeNamed, { name }), onRemove }} />
       )}
       <ActionMenu
         label={formatMessage(t.factions.actionsFor, { name })}

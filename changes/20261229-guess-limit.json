@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch", "assistant": "patch" },
+  "summary": "Ask for a pause after many wrong passwords or codes, without locking the account's own devices out"
+}

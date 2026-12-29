@@ -33,7 +33,8 @@ function tryLater(what: string, error: unknown): Response {
 
 export const POST: APIRoute = async ({ request }) => {
   const body = ((await readJsonOrNull(request)) ?? {}) as { identifier?: unknown };
-  const identifier = typeof body.identifier === 'string' ? body.identifier.trim() : '';
+  // Counted and looked up in one spelling, or the database would fold letters its own way
+  const identifier = typeof body.identifier === 'string' ? normalizeIdentifier(body.identifier) : '';
   if (!identifier || identifier.length > 320) return json({ error: 'missingFields' }, 400);
 
   const service = createSupabaseServiceClient();
@@ -41,7 +42,7 @@ export const POST: APIRoute = async ({ request }) => {
   if (!service || !serverSecret) return tryLater('service client', null);
 
   const now = Date.now();
-  const identifierHash = sha256Hex(`seed-reset\0${normalizeIdentifier(identifier)}`);
+  const identifierHash = sha256Hex(`seed-reset\0${identifier}`);
   await service.from('password_seed_challenges').delete().lt('expires_at', new Date(now - 24 * HOUR_MS).toISOString());
   const { count, error: countError } = await service
     .from('password_seed_challenges')

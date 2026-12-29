@@ -26,7 +26,7 @@ const currentUsername = user?.username || '';
 const currentDisplayName = user?.displayName || user?.username || '';
 const currentEmail = user?.email || '';
 
-const PROFILE_ERRORS = ['unauthenticated', 'usernameLength', 'usernameCharacters', 'usernameTaken', 'displayNameLength', 'emailInvalid', 'passwordRequired', 'passwordInvalid', 'emailTaken', 'emailFailed', 'rateLimited', 'failed'];
+const PROFILE_ERRORS = ['unauthenticated', 'usernameLength', 'usernameCharacters', 'usernameTaken', 'displayNameLength', 'emailInvalid', 'passwordRequired', 'passwordInvalid', 'tooManyPasswords', 'emailTaken', 'emailFailed', 'rateLimited', 'failed'];
 const clientStrings = {
   ...Object.fromEntries(
     ["profileSuccessMessage", "profileErrorMessage", "networkError", "emailChangePending"].map((key) => [key, t(`settings.account.${key}`)])

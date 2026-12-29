@@ -54,6 +54,8 @@ For your account we store your email address, your username, optionally a displa
 
 So that we can tell you about a sign-in from a new device, we store for each device you signed in with a random identifier as an irreversible hash and the times of the first and last sign-in. We do not store the IP address, browser or operating system for this; the latter two appear only in the email. We delete the entries 400 days after the last sign-in with the device or together with your account. The legal basis is our legitimate interest in the security of accounts (Art. 6(1)(f) GDPR).
 
+To protect accounts against the guessing of passwords, we count failed sign-ins per account and internet connection. For this we keep your IP address and your account in unrecognisable form in the server's memory, for 60 minutes at most. The legal basis is our legitimate interest in the security of the accounts (Art. 6(1)(f) GDPR).
+
 The legal basis is Art. 6(1)(b) GDPR. We keep your account until you request its deletion. During the alpha phase, the application does not yet offer a delete function; you can request deletion informally by email. This deletes your characters, chat messages, memberships and the campaigns you own, including their content. A campaign for which you named a Co-Owner is not deleted but passes on to that member. Content you created in other people's campaigns (such as wiki or journal entries) remains there but is no longer associated with your account.
 
 ### End-to-end encryption
@@ -105,7 +107,7 @@ Because of this, the assistant works for a campaign only after every member has 
 We only use cookies and browser storage techniques that are strictly necessary to provide the service (Section 25(2) no. 2 of the German Telecommunications Digital Services Data Protection Act, TDDDG). No consent is required for them.
 
 - **Sign-in cookies** keep you signed in. Scripts cannot read them, and they are deleted when you sign out.
-- **Device cookie** holds a random identifier by which we recognize a known device at sign-in, so we can warn you about sign-ins by others. Scripts cannot read it, it serves no other purpose and remains for at most 400 days after signing out.
+- **Device cookie** holds a random identifier by which we recognize a known device at sign-in, so we can warn you about sign-ins by others and don't lock you out when others try to guess your password. Scripts cannot read it, it serves no other purpose and remains for at most 400 days after signing out.
 - **Language and appearance cookies** store your chosen language, font and appearance.
 - **Unlocked vault:** after unlocking, your keys are stored encrypted in browser storage (IndexedDB) so that you do not have to unlock the vault again in every tab. They are deleted when you sign out, and at the latest after 12 hours or after 2 hours of inactivity.
 - **Local storage** holds revision counters used to detect whether encrypted content was replaced by an older version, and which wiki entries and documents you already know. It also holds a copy of the appearance settings from your account. Only this browser stores the view of single pages (such as list or cards), the height of single areas on your last visit (so the page does not jump while it loads), your latest rolls, which hints about storage you have hidden, fingerprints of trusted keys, the draft of a campaign you have not created yet and, as long as you have not confirmed your 12 words after setting up the vault, a note of that with the identifier of your account.

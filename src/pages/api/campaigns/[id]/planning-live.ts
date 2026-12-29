@@ -2,8 +2,8 @@
  * Live co-editing of planning entries (phase R), DM roles only.
  *
  * GET  ?entry=<uuid>   server-sent events `live` with the sealed packets of
- *                      that entry (src/lib/planning/live.ts), relayed from
- *                      the private Realtime topic `planning:<campaign>`;
+ *                      that entry (src/lib/planning/live.ts), relayed on the
+ *                      topic `planning:<campaign>` of the hub;
  *                      `replaced` ends the oldest one of an account that
  *                      opens too many, its page then waits for its member
  * POST <LivePacket>    sends a sealed packet to the other editors; the
@@ -15,7 +15,7 @@
 import type { APIRoute } from 'astro';
 import { json, readJsonBody } from '../../../../lib/http';
 import { contentError, contentRequest, type ContentRequest } from '../../../../lib/campaignContent/server';
-import { broadcastLive, listenLive, realtimeAvailable } from '../../../../lib/realtime/hub';
+import { listenLive, realtimeAvailable, sendLive } from '../../../../lib/realtime/hub';
 import { openEventStream, signInEnd } from '../../../../lib/realtime/eventStream';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { readStreamRole } from '../../../../lib/campaign/currentRole';
@@ -89,7 +89,6 @@ export const POST: APIRoute = async (context) => {
   const dm = await isDm(request).catch(() => null);
   if (dm === null) return contentError('liveUnavailable', 503, locale);
   if (!dm) return contentError('forbidden', 403, locale);
-  const sent = await broadcastLive(`planning:${request.campaignId}`, { ...packet, from: request.userId });
-  if (!sent) return contentError('liveUnavailable', 503, locale);
+  sendLive(`planning:${request.campaignId}`, { ...packet, from: request.userId });
   return json({ success: true });
 };
