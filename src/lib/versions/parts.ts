@@ -274,6 +274,7 @@ export const PARTS = {
       'src/pages/characters/',
       'src/styles/play.css',
       'src/styles/sheet.css',
+      'src/styles/sheet-phone.css',
       `${CAMPAIGN}/characters/`,
       `${CAMPAIGN_API}/advancement-notify.ts`,
       `${CAMPAIGN_API}/character-rules.ts`,

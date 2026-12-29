@@ -7,6 +7,7 @@
  * from our own origin (built by scripts/pack-assistant.mjs into /assistant/).
  */
 import WizardLayout from '../layouts/WizardLayout.astro';
+import BackLink from '../components/base/BackLink.astro';
 import Icon from '../components/base/Icon.astro';
 import Card from '../components/base/Card.astro';
 import SegmentedControl from '../components/base/SegmentedControl.astro';
@@ -43,10 +44,7 @@ const summary = 'cursor-pointer py-3 text-sm font-medium text-fg-secondary hover
 
 <WizardLayout title={`${labels.pageTitle} | ${t('nav.brand')}`}>
   <div class="mx-auto max-w-3xl space-y-6" id="assistant-guide" data-messages={messagesAttribute({ copied: labels.copied, copyFailed: labels.copyFailed })}>
-    <a href="/dashboard" class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
-      <Icon name="arrow-left" />
-      {labels.back}
-    </a>
+    <BackLink />
     <header class="space-y-2">
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{labels.heading}</h1>
       <p class="text-sm text-fg-secondary">{labels.intro}</p>

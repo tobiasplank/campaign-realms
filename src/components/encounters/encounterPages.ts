@@ -54,7 +54,6 @@ export interface EncountersAppProps {
 export type OpenEncountersProps = EncountersAppProps & { identity: Identity; dictionary: TranslationDictionary };
 
 export const fightHref = (base: string) => `${base}/fight`;
-export const listHref = (base: string) => `${base}/encounters`;
 export const historyHref = (base: string) => `${base}/encounters/history`;
 
 /** The report of the fight that just ended, once stored: DM roles may have changed title and result since. Until then the note of the open fight counts */

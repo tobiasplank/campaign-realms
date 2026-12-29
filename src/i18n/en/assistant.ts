@@ -41,7 +41,6 @@ export const texts = {
     setupLink: "Set up the assistant on your device",
     setup: {
       pageTitle: "Assistant setup",
-      back: "Back to the dashboard",
       heading: "Set up the assistant",
       intro: "A small program on your device connects your own AI agent to your campaigns.",
       client: "What do you use the assistant with?",

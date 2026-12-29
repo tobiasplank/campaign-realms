@@ -20,6 +20,7 @@ import { grantProblem } from '../../../lib/campaignContent/grantDrafts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepAiMark, type AiStage } from '../../../lib/campaignContent/aiMark';
 import Alert from '../../base/Alert';
+import BackLink from '../../base/BackLink';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
 import Icon, { type IconName } from '../../base/Icon';
@@ -1108,16 +1109,13 @@ function Loader({ props, identity }: { props: ContentWizardProps; identity: Iden
     const message = state.kind === 'missing' ? t.editMissing : state.kind === 'not-found' ? t.notFound : state.reload ? dictionary.ui.partFailed : t.loadFailed;
     return (
       <div className="space-y-3">
+        <BackLink labels={dictionary.ui} fallback={props.cancelHref} fallbackName={dictionary.contentManager.heading} />
         <Alert tone={state.kind === 'failed' ? 'danger' : 'info'}>{message}</Alert>
         {state.kind === 'failed' && (
           <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={state.reload ? reloadPage : retry}>
             {state.reload ? dictionary.ui.reload : dictionary.srdEntry.retry}
           </Button>
         )}
-        <a href={props.cancelHref} className="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
-          <Icon name="arrow-left" />
-          {dictionary.contentManager.heading}
-        </a>
       </div>
     );
   }

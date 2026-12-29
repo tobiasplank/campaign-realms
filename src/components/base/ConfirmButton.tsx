@@ -3,9 +3,12 @@
  *
  * The first click arms the button in place ("Really remove?", danger style).
  * Only a second click within `timeoutMs` runs onConfirm. Escape, losing focus
- * or the timeout return it to the resting state.
+ * or the timeout return it to the resting state. The second half of a double
+ * tap and a held Enter don't count: nobody has read the question by then.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { isHeldEnter } from '../../lib/ui/heldKey';
+import { quickPresses } from '../../lib/ui/quickPress';
 import Button from './Button';
 import type { IconName } from './Icon';
 
@@ -43,31 +46,30 @@ export default function ConfirmButton({
   ariaLabel,
 }: ConfirmButtonProps) {
   const [armed, setArmed] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
+  const [isQuick] = useState(quickPresses);
 
-  const disarm = () => {
-    window.clearTimeout(timer.current);
-    setArmed(false);
-  };
+  const disarm = () => setArmed(false);
 
   useEffect(() => {
     if (!armed) return;
-    timer.current = window.setTimeout(() => setArmed(false), timeoutMs);
+    const timer = window.setTimeout(disarm, timeoutMs);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') disarm();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      window.clearTimeout(timer.current);
+      window.clearTimeout(timer);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [armed, timeoutMs]);
 
-  const handleClick = async () => {
+  const handleClick = async (event: MouseEvent) => {
+    const quick = isQuick(event);
     if (!armed) {
       setArmed(true);
       return;
     }
+    if (quick) return;
     disarm();
     await onConfirm();
   };
@@ -81,6 +83,9 @@ export default function ConfirmButton({
       busy={busy}
       disabled={disabled}
       className={className}
+      onKeyDown={(event) => {
+        if (armed && isHeldEnter(event)) event.preventDefault();
+      }}
       onClick={handleClick}
       onBlur={disarm}
       aria-label={armed ? undefined : ariaLabel}

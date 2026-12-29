@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Open the own sheet straight from the dialog that turns a character into an NPC when something still has to reach it"
+}

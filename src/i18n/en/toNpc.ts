@@ -23,6 +23,7 @@ export const texts = {
     failed: "The character couldn't be turned into an NPC.",
     damaged: "A part of the character can't be read, so it can't be turned into an NPC.",
     rekeyFirst: "The character must be re-encrypted first. Open its sheet once to do that.",
+    openSheet: "Open the sheet",
     blocked: "Not possible right now",
     blockers: {
       fight_running: "{character} is part of the running fight \"{fight}\".",
