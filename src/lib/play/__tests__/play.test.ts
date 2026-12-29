@@ -12,6 +12,7 @@ import {
   currentHp,
   deadOfExhaustion,
   emptyPlayState,
+  fitPlayState,
   heal,
   isDead,
   isDying,
@@ -52,6 +53,27 @@ const limits: PlayLimits = {
   ],
   freeCasts: [],
 };
+
+describe('a sheet that changes while it is used', () => {
+  const played = { ...emptyPlayState(), damage: 12, spentSlots: [3, 1, 0, 0, 0, 0, 0, 0, 0], spentPact: 2, spentUses: { rages: 3 } };
+  const lower: PlayLimits = { ...limits, maxHp: 10, slots: [2, 0, 0, 0, 0, 0, 0, 0, 0], pact: { count: 1, level: 1 }, uses: [{ ...limits.uses[0], max: 2 }] };
+
+  it('keeps the current hit points as far as the new maximum allows', () => {
+    expect(currentHp(fitPlayState(played, limits, lower), lower)).toBe(8);
+    expect(currentHp(fitPlayState({ ...played, damage: 1 }, limits, lower), lower)).toBe(10);
+    expect(isDying(fitPlayState({ ...played, damage: 20 }, limits, lower), lower)).toBe(true);
+  });
+
+  it('adds what a higher maximum gives', () => {
+    expect(currentHp(fitPlayState(played, limits, { ...limits, maxHp: 25 }), { ...limits, maxHp: 25 })).toBe(13);
+  });
+
+  it('never leaves more spent than there is, and changes nothing twice', () => {
+    const fitted = fitPlayState(played, limits, lower);
+    expect(fitted).toMatchObject({ spentSlots: [2, 0, 0, 0, 0, 0, 0, 0, 0], spentPact: 1, spentUses: { rages: 2 } });
+    expect(fitPlayState(fitted, lower, lower)).toEqual(fitted);
+  });
+});
 
 describe('dice', () => {
   it('parses formulas and rejects others', () => {

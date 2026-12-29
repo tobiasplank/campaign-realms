@@ -34,7 +34,7 @@ import { fightParam, parseFightParam } from '../../lib/world/secret';
 import type { LootFight } from '../../lib/items/lootPrefill';
 import { usePartyData } from '../campaign/workspace/usePartyData';
 import { useWorldGraph } from '../world/useWorldGraph';
-import { fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
+import { ENCOUNTER_PARAM, fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
 import { EncounterList, EncounterRun, EncounterSummary, PausedFights } from './laterViews';
 import { addEndMark, readMarks } from './endMarks';
 import LoadFailed from './LoadFailed';
@@ -69,8 +69,6 @@ const PREPARED_TABLES = ['campaign_content'] as const;
 
 /** What the DM page shows besides the list: the wizard for a new, an existing or a quick encounter (`?encounter=`) */
 type Editing = { id: string | null } | { quick: true; extra?: PreparedParticipant; pursuit?: true } | null;
-
-const ENCOUNTER_PARAM = 'encounter';
 
 function editingFromUrl(): Editing {
   if (typeof window === 'undefined') return null;
