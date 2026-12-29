@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "patch" },
+  "summary": "Keep the end of a campaign page clear of the notice of the running fight"
+}

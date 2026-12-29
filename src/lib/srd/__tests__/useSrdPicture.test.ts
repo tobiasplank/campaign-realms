@@ -1,6 +1,6 @@
 /** In which order a page asks for the pictures of SRD entries: it must not tell who stands in a fight ([SEC-1]) */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PackKind } from '../pictureKinds';
+import type { PackKind, ViewPackKind } from '../pictureKinds';
 
 const order: string[] = [];
 const idle: (() => void)[] = [];
@@ -22,7 +22,10 @@ async function quiet(runs = idle.splice(0)) {
   await settled();
 }
 
+let desktop = false;
 beforeEach(() => {
+  desktop = false;
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: desktop }) });
   vi.resetModules();
   order.length = 0;
   idle.length = 0;
@@ -30,7 +33,7 @@ beforeEach(() => {
 });
 
 describe('askForPictures', () => {
-  it.each<[string, PackKind[]]>([
+  it.each<[string, ViewPackKind[]]>([
     ['the wide pictures first', ['wide', 'monster', 'wide']],
     ['the squares first', ['monster', 'monster', 'wide']],
     ['only the wide pictures', ['wide']],
@@ -42,6 +45,18 @@ describe('askForPictures', () => {
     ends.get('monster')?.();
     await settled();
     expect(order).toEqual(['monster', 'wide']);
+  });
+
+  it('loads the larger pictures on desktops, in the same order, and one size only', async () => {
+    desktop = true;
+    const { askForPictures } = await import('../useSrdPicture');
+    for (const kind of ['wide', 'item', 'end'] as const) askForPictures(kind);
+    await quiet();
+    for (const kind of ['monster', 'item'] as const) ends.get(kind)?.();
+    await settled();
+    ends.get('wide-large')?.();
+    await settled();
+    expect(order).toEqual(['monster', 'item', 'wide-large', 'end-large']);
   });
 
   it('keeps the order when the quiet moments come the other way round', async () => {

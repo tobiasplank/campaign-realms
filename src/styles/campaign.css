@@ -57,6 +57,14 @@ svg.realm-crown * {
   box-shadow: var(--realm-dropdown-shadow);
 }
 
+/* The end of a page scrolls free above it: 1rem below, up to 4rem of its own, a little air */
+.realm-workspace:has(.realm-fight-pill) .realm-workspace-main > .overflow-y-auto::after {
+  content: "";
+  display: block;
+  flex-shrink: 0;
+  height: 5.5rem;
+}
+
 .realm-fight-pill[data-stress] {
   border-color: var(--realm-border-accent-strong);
   box-shadow: 0 0 0 2px var(--realm-border-accent-strong), var(--realm-dropdown-shadow);
