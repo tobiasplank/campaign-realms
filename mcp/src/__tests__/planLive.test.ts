@@ -3,7 +3,9 @@ import { applyAwarenessUpdate, Awareness, encodeAwarenessUpdate } from 'y-protoc
 import * as Y from 'yjs';
 import { presences } from '../../../src/lib/planning/livePresence';
 import { appendWhileLive, eventsOf, LiveBusyError, LiveUnavailableError, LiveUnsavedError } from '../planLive';
-import { inTurn, liveFailure } from '../tools/planning';
+import { ContentRequestError } from '../../../src/lib/campaignContent/client';
+import { SessionError } from '../session';
+import { appendFailure, inTurn, liveFailure } from '../tools/planning';
 import { deriveLiveKey, openLive, parseLivePacket, sealLive, type LivePacket } from '../../../src/lib/planning/live';
 import { seedDoc } from '../../../src/lib/planning/liveText';
 import type { PlanDoc } from '../../../src/lib/planning/doc';
@@ -278,5 +280,28 @@ describe('several additions at once', () => {
     expect(results.map(({ status }) => status)).toEqual(['rejected', 'fulfilled', 'fulfilled']);
     expect(steps.filter((step) => !step.startsWith('other'))).toEqual(['first starts', 'first ends', 'second starts', 'second ends']);
     expect(steps.indexOf('other starts')).toBeLessThan(steps.indexOf('second starts'));
+  });
+});
+
+describe('failures outside the live channel', () => {
+  const offline = new TypeError('fetch failed');
+
+  it('says that nothing was added while nothing was sent', () => {
+    expect(appendFailure(offline, false)).toMatch(/^Nothing was added.*internet connection/);
+    expect(appendFailure(new Error('Only DMs may do this in this campaign.'), false)).toBe('Nothing was added to the entry. Only DMs may do this in this campaign.');
+    expect(appendFailure(new SessionError('server'), false)).toMatch(/^Nothing was added/);
+    expect(appendFailure(new ContentRequestError(503, 'busy'), false)).toMatch(/^Nothing was added/);
+  });
+
+  it('says so for a refused write, too', () => {
+    expect(appendFailure(new ContentRequestError(409, 'conflict'), true)).toMatch(/^Nothing was added.*newer version/);
+    expect(appendFailure(new ContentRequestError(403, 'No rights.'), true)).toBe('Nothing was added to the entry. No rights.');
+  });
+
+  it('leaves it open when the server did not confirm the write', () => {
+    for (const err of [offline, new ContentRequestError(502, ''), new ContentRequestError(200, '')]) {
+      expect(appendFailure(err, true)).toMatch(/unknown whether it was stored.*plan_read/);
+      expect(appendFailure(err, true)).not.toContain('Nothing was added');
+    }
   });
 });

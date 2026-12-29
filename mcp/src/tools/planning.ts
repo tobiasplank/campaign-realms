@@ -16,17 +16,20 @@ import { textOf } from '../../../src/lib/planning/liveSave';
 import { ensureHeadingIds, PLAN_DOC_LIMITS, type PlanDoc } from '../../../src/lib/planning/doc';
 import { loadPlanning, savePlanEntry, savePlanFolder, type OpenPlanEntry, type OpenPlanFolder } from '../../../src/lib/planning/store';
 import { appendMarkdown, docToMarkdown, markdownToDoc } from '../../../src/lib/textImport/markdown';
+import { CancelledError } from '../cancel';
 import { explain, requireDm, requireModule, type ToolContext } from './context';
 import { appendWhileLive, LiveBusyError, LiveUnavailableError, LiveUnsavedError, type LiveFailure } from '../planLive';
 
 const fail = (message: string): ToolResult => ({ text: message, isError: true });
 
+const UNREACHABLE = 'The campaign server could not be reached. Ask the user to check the internet connection, then try again.';
+const STORED_MEANWHILE = 'Somebody stored a newer version of this entry at the same moment. Read it with plan_read, then try again.';
 const LATER = 'Try again in a minute; if it stays that way, ask the user to report it';
 
 /** What stopped an addition and what helps, for the user; nothing was stored in any of these cases */
 export function liveFailure({ reason, status }: LiveUnavailableError, origin: string): string {
   const why: Record<LiveFailure, string> = {
-    unreachable: 'The campaign server could not be reached. Ask the user to check the internet connection, then try again.',
+    unreachable: UNREACHABLE,
     server: `The campaign server cannot pass live changes on right now, so it is unknown whether somebody has the entry open. The assistant can't solve this. ${LATER} (server answer ${status}).`,
     silent: `The campaign server opened the live channel of the planning but sent nothing through it. ${LATER} (live channel stays silent).`,
     ended: 'The live channel of the planning broke off. Try again now.',
@@ -35,9 +38,27 @@ export function liveFailure({ reason, status }: LiveUnavailableError, origin: st
     outdated: `This assistant is too old to save. Ask the user to download the current one from ${new URL('/assistant', origin).href} and restart it.`,
     'signed-out': 'The sign-in ran out. Call the "connect" tool and show the user the link.',
     forbidden: 'The user no longer has a DM role in this campaign.',
-    stored: 'Somebody stored a newer version of this entry at the same moment. Read it with plan_read, then try again.',
+    stored: STORED_MEANWHILE,
   };
   return `Nothing was added to the entry. ${why[reason]}`;
+}
+
+/** What Node's fetch throws when the server gives no answer at all */
+const isUnanswered = (err: unknown) => err instanceof TypeError && err.message === 'fetch failed';
+
+/**
+ * What stopped an addition outside the live channel. `storing`: the write to
+ * the server had begun; then only a refusal (4xx) says that nothing was
+ * stored, everything else leaves it open, and a second try could double the
+ * text.
+ */
+export function appendFailure(err: unknown, storing: boolean): string {
+  const refused = err instanceof ContentRequestError && err.status >= 400 && err.status < 500;
+  if (storing && !refused && !(err instanceof CancelledError)) {
+    return `The campaign server did not confirm the addition, so it is unknown whether it was stored. Read the entry with plan_read first and add the text again only if it is missing.${isUnanswered(err) ? ' If the server cannot be reached, ask the user to check the internet connection.' : ''}`;
+  }
+  const why = isUnanswered(err) ? UNREACHABLE : refused && err.status === 409 ? STORED_MEANWHILE : explain(err);
+  return `Nothing was added to the entry. ${why}`;
 }
 
 /**
@@ -217,7 +238,7 @@ export function planningTools({ session, origin }: ToolContext): Tool[] {
     {
       name: 'plan_append',
       title: 'Extend a planning entry',
-      description: 'DM roles: appends Markdown to the end of a planning entry. Use it to extend the DM\'s notes without rewriting them. When the entry is open in a browser, the addition appears there at once and the next save there keeps it.',
+      description: 'DM roles: appends Markdown to the end of a planning entry. Use it to extend the DM\'s notes without rewriting them. When the entry is open in a browser, the addition appears there at once and the next save there keeps it. Send all paragraphs for one entry in a single call: additions to an entry run one after another (up to about 4 seconds each), and repeating a call that was broken off could add its text twice.',
       inputSchema: { type: 'object', properties: { ...CAMPAIGN_PROPERTY, id: { type: 'string' }, text: { type: 'string', description: 'Markdown.' }, ...AI_PROPERTY }, required: ['campaign', 'id', 'text'], additionalProperties: false },
       async call(input) {
         only(input, ['campaign', 'id', 'text', 'ai']);
@@ -226,6 +247,7 @@ export function planningTools({ session, origin }: ToolContext): Tool[] {
         const markdown = text(input, 'text', PLAN_DOC_LIMITS.text);
         const stage = aiArg(input) ?? 'assisted';
         return appending(id ?? '', async () => {
+          let storing = false;
           try {
             const open = await session.open(publicId);
             requireDm(open);
@@ -248,6 +270,7 @@ export function planningTools({ session, origin }: ToolContext): Tool[] {
               stored: entry.payload.doc,
               blocks,
               store: async (shared) => {
+                storing = true;
                 const save = async (next: PlanEntryPayload, previous: OpenPlanEntry) => (await savePlanEntry(open.summary.id, next, previous, open.keys, open.identity)).handle.revision;
                 try {
                   return await save(payload, entry);
@@ -270,7 +293,7 @@ export function planningTools({ session, origin }: ToolContext): Tool[] {
             if (err instanceof LiveBusyError) return fail('This entry is open in a browser right now and its text could not be shared. Nothing was saved; ask the user to save or close the entry there, then try again.');
             if (err instanceof LiveUnsavedError) return fail('The addition is already in the browser that has this entry open, but it could not be stored. Do not repeat it; ask the user to save the entry there.');
             if (err instanceof LiveUnavailableError) return fail(liveFailure(err, origin));
-            return fail(explain(err));
+            return fail(appendFailure(err, storing));
           }
         });
       },
