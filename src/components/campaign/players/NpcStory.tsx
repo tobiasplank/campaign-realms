@@ -18,6 +18,7 @@ import { NPC_SECRET_MAX } from '../../../lib/npcs/secret';
 import { STORY_FIELDS, type CharacterStorySection, type StoryField } from '../../../lib/rules/srd521/parse';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import '../../../styles/play.css';
 
 const FIELD_MAX = 4000;
 /** Long texts take the full width */

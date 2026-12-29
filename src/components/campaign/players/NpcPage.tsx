@@ -30,7 +30,7 @@ import { campaignPlayersPath, npcPath } from '../../../lib/campaign/paths';
 import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import type { SectionHandle } from '../../../lib/characters/client';
-import { assignNpc, fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat, setNpcRevealed } from '../../../lib/npcs/client';
+import { assignNpc, NpcNotesKept, fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat, setNpcRevealed } from '../../../lib/npcs/client';
 import { withSheetText } from '../../../lib/npcs/secret';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
@@ -45,6 +45,7 @@ import NpcPicture, { type PictureActions } from './NpcPicture';
 import NpcStory, { type StoryEdits } from './NpcStory';
 import type { HeadParts, NpcSheetProps } from './npcSheet';
 import { npcRebase } from './npcPlayState';
+import '../../../styles/sheet.css';
 
 // Each NPC needs one of them; the page asks for it as soon as it knows which
 const NpcBlockSheet = later(() => import('./NpcBlockSheet'), { placeholder: NpcPlaceholder });
@@ -280,7 +281,7 @@ function NpcView({
       return true;
     } catch (err) {
       console.error('[npc] Action failed:', err instanceof Error ? err.name : 'unknown');
-      showToast(t.failedAction, 'danger');
+      showToast(err instanceof NpcNotesKept ? t.notesKept : t.failedAction, 'danger');
       return false;
     } finally {
       onChanged();

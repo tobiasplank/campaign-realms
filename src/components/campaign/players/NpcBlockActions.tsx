@@ -24,6 +24,7 @@ import { localize, type LocalizedText } from '../../../lib/srd/content';
 import type { MonsterData, MonsterSection } from '../../../lib/srd/schema';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
+import '../../../styles/play.css';
 
 /** As at the table: what it can do on its turn comes before what always holds */
 const SECTIONS = ['actions', 'bonusActions', 'reactions', 'legendaryActions', 'traits'] as const satisfies readonly MonsterSection[];
