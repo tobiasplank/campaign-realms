@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "patch", "character-sheet": "patch" },
+  "summary": "Count the experience points of a distribution once when the answer got lost and somebody confirms again"
+}

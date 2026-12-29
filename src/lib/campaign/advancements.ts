@@ -189,6 +189,8 @@ const remember = (handled: readonly string[], id: string | undefined) =>
  */
 export function addLedgerEntry(ledger: AdvancementLedger, entry: LedgerEntry, startXp: StartXp = noStart): AdvancementLedger {
   if (entry.request && ledger.handled.includes(entry.request)) return ledger;
+  // Sent again after a lost answer
+  if (ledger.log.some(({ id }) => id === entry.id)) return ledger;
   const characters = { ...ledger.characters };
   for (const id of new Set(entry.characters)) characters[id] = applyStanding(characters[id] ?? startStanding(id, startXp), entry);
   return {

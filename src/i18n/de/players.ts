@@ -330,6 +330,8 @@ export const texts: typeof english = {
     lootDistributed: "Die Beute wurde inzwischen schon verteilt. Hier wurde nichts gespeichert.",
     levelUnknown: "Es ist nichts gespeichert, weil die Stufe hier gerade nicht lesbar ist: {names}. Ohne sie lassen sich die Erfahrungspunkte nicht eintragen. Versuche es später noch einmal oder nimm den Charakter aus der Verteilung heraus.",
     xpMissing: "Nur die Erfahrungspunkte fehlen noch. Bestätige noch einmal, um sie einzutragen.",
+    xpUnclear: "Es ist unklar, ob die Erfahrungspunkte gespeichert sind. Bestätige noch einmal, sie zählen nur einmal.",
+    xpStored: "Die Erfahrungspunkte waren schon gespeichert. Was du danach an ihnen geändert hast, wurde nicht übernommen.",
     failed: "Die Verteilung konnte nicht gespeichert werden. Prüfe, ob deine Schlüssel entsperrt sind, und versuche es erneut.",
     ownerKeysMissing: "Ein Spieler hat noch keine Schlüssel, daher kann seinem Charakter nichts geschickt werden.",
     loading: "Aktuelle Bestände werden geladen...",

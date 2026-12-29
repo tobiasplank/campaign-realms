@@ -328,6 +328,8 @@ export const texts = {
     lootDistributed: "The loot has already been handed out in the meantime. Nothing was saved here.",
     levelUnknown: "Nothing is saved, because the level can't be read right now here: {names}. Without it the Experience Points can't be added. Try again later or take the character out of the distribution.",
     xpMissing: "Only the Experience Points are still missing. Confirm once more to add them.",
+    xpUnclear: "It is unclear whether the Experience Points are saved. Confirm once more, they count only once.",
+    xpStored: "The Experience Points were already saved. What you changed about them afterwards was not applied.",
     failed: "The distribution could not be saved. Check that your keys are unlocked and try again.",
     ownerKeysMissing: "A player has no keys yet, so nothing can be sent to their character.",
     loading: "Loading current holdings...",
