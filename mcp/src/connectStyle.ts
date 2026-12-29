@@ -45,6 +45,9 @@ h1{margin:0 0 .5rem;font:700 2.1rem/1.2 'Realm Heading',serif;text-align:center;
 form{display:grid;gap:1rem;margin-top:1.5rem}
 label{display:grid;gap:.4rem;font-size:.9375rem;font-weight:600;color:var(--text)}
 input{width:100%;padding:.625rem .875rem;border:1px solid var(--control);border-radius:.5rem;background:var(--sunken);color:var(--heading);font:400 1rem/1.5 'Realm Text',system-ui,sans-serif}
+.tick{display:flex;align-items:flex-start;gap:.75rem;font-weight:400}
+.tick input{flex:none;width:1.25rem;height:1.25rem;margin:.1rem 0 0;padding:0;accent-color:var(--accent)}
+.tick small{display:block;font-size:.9375rem;color:var(--muted)}
 .hint{margin:-.4rem 0 0;font-size:.9375rem;color:var(--muted)}
 button{margin-top:.5rem;padding:.7rem 1.25rem;border:1px solid #95d5b2d9;border-radius:.5rem;background:linear-gradient(135deg,#2d6a4f,#1e4a37 55%,#133326);color:#fff;font:600 1rem/1.4 'Realm Text',system-ui,sans-serif;cursor:pointer}
 button:hover{background:linear-gradient(135deg,#3d8c68,#29684b 55%,#1b4533)}

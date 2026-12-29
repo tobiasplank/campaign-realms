@@ -16,7 +16,11 @@ const server = vi.hoisted(() => ({
   deleting: 'works' as 'works' | 'fails' | 'lost',
   mails: [] as string[],
   enrolled: 0,
+  forgot: 0,
 }));
+const TOKEN = vi.hoisted(() => `a.${Buffer.from(JSON.stringify({ session_id: '0190a000-0000-7000-8000-0000000000aa' })).toString('base64url')}.c`);
+vi.mock('../trustedDevices', async (original) => ({ ...(await original<typeof import('../trustedDevices')>()), forgetTrust: async () => Boolean((server.forgot += 1)) }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail' }));
 
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async (_user: unknown, kind: string) => void server.mails.push(kind) }));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ mfa_enforced_globally: false }) }));
@@ -25,6 +29,7 @@ vi.mock('../../supabase', () => ({
     auth: {
       getUser: async () => ({ data: { user: { id: 'mira', email: 'mira@example.test', user_metadata: {}, factors: server.account } }, error: null }),
       updateUser: async () => ({ error: null }),
+      getSession: async () => ({ data: { session: { access_token: TOKEN, refresh_token: 'r' } }, error: null }),
       mfa: {
         getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: server.level, nextLevel: server.level }, error: null }),
         enroll: async () => {
@@ -59,11 +64,11 @@ const HALF = { id: 'half', status: 'unverified', factor_type: 'totp' };
 const send = async (route: typeof enroll) => {
   const url = new URL('https://realm.example/api/auth/mfa');
   const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'the password' }) });
-  return (await route({ request, url, locals: { locale: 'en', t: (key: string) => key } } as unknown as APIContext)).status;
+  return (await route({ request, url, cookies: { get: () => undefined, has: () => false, set: () => undefined, delete: () => undefined }, locals: { locale: 'en', t: (key: string) => key } } as unknown as APIContext)).status;
 };
 
 beforeEach(() => {
-  Object.assign(server, { account: [], listed: [], level: 'aal1', listFails: false, removed: [], deleting: 'works', mails: [], enrolled: 0 });
+  Object.assign(server, { account: [], listed: [], level: 'aal1', listFails: false, removed: [], deleting: 'works', mails: [], enrolled: 0, forgot: 0 });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -87,6 +92,7 @@ describe.each([
     Object.assign(server, { account: [APP], listed: [APP, HALF], level: 'aal2' });
     expect(await send(route)).toBe(200);
     expect(server.removed).toEqual(['app', 'half']);
+    expect(server.forgot).toBe(1);
   });
 
   it.each([

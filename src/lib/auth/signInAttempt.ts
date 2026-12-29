@@ -84,6 +84,14 @@ export async function askForCode(context: Context, user: User, session: SessionT
   return null;
 }
 
+/** The session this request came with, once the sign-in service has confirmed it */
+export async function ownSession(context: Pick<Context, 'cookies' | 'request'>): Promise<{ user: User; tokens: SessionTokens } | null> {
+  const supabase = createSupabaseServerClient(context);
+  const { data, error } = await supabase.auth.getUser();
+  const { data: stored } = await supabase.auth.getSession();
+  return error || !data.user || !stored.session ? null : { user: data.user, tokens: stored.session };
+}
+
 /** What this browser is waiting for */
 export interface OpenAttempt {
   userId: string;

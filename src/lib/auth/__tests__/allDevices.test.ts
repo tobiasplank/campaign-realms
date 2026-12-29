@@ -14,6 +14,7 @@ const user = { id: USER, email: 'reader@example.test' };
 const client = {
   auth: {
     getUser: async () => ({ data: { user }, error: null }),
+    getSession: async () => ({ data: { session: { access_token: 'a.b.c', refresh_token: 'r' } }, error: null }),
     getClaims: async () => ({ data: { claims: { amr: [{ method: 'otp', timestamp: Date.now() / 1000 }] } }, error: null }),
     signInWithPassword: async () => ({ error: null }),
     updateUser: async (change: object) => (done.push(`updateUser ${Object.keys(change).join()}`), { data: { user }, error: null }),
@@ -29,6 +30,8 @@ const client = {
 };
 vi.mock('../../supabase', () => ({ createSupabaseServerClient: () => client, createSupabaseServiceClient: () => client, createSupabaseAnonClient: () => client }));
 vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ mfaEnabled: false }), updateProfileAsServer: async () => true }));
+vi.mock('../trustedDevices', async (original) => ({ ...(await original<typeof import('../trustedDevices')>()), forgetTrust: async (id: string) => Boolean(done.push(`forget ${id}`)) }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail' }));
 vi.mock('../devices', () => ({ noteSignIn: async () => undefined }));
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async () => undefined }));
 vi.mock('../../audit', () => ({ logAdminAction: async () => undefined, getClientIp: () => null }));
@@ -52,22 +55,23 @@ const post = (body: object) =>
   ({
     request: new Request('http://localhost/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     url: new URL('http://localhost/'),
+    cookies: { get: () => undefined, has: () => false, set: () => undefined, delete: () => undefined },
     locals: { supabase: client, t: (key: string) => key, locale: 'en', user },
   }) as unknown as APIContext;
 
 describe('what ends every device of an account', () => {
   it('a new password from the settings', async () => {
     const response = (await change(post({ currentPassword: 'the old password', newPassword: 'another password', confirmNewPassword: 'another password', totpCode: '' }))) as Response;
-    expect([response.status, done, closed]).toEqual([200, ['updateUser password'], { reader: 2, other: 0 }]);
+    expect([response.status, done, closed]).toEqual([200, ['updateUser password', `forget ${USER}`], { reader: 2, other: 0 }]);
   });
 
   it('a new password after the link in the mail', async () => {
     const response = (await reset(post({ password: 'another password', confirmPassword: 'another password' }))) as Response;
-    expect([response.status, done, closed]).toEqual([200, ['updateUser password'], { reader: 2, other: 0 }]);
+    expect([response.status, done, closed]).toEqual([200, ['updateUser password', `forget ${USER}`], { reader: 2, other: 0 }]);
   });
 
   it('a ban', async () => {
     const response = (await ban(post({ userId: USER, reason: '' }))) as Response;
-    expect([response.status, done, closed]).toEqual([200, [`admin ${USER} {"ban_duration":"forever"}`], { reader: 2, other: 0 }]);
+    expect([response.status, done, closed]).toEqual([200, [`admin ${USER} {"ban_duration":"forever"}`, `forget ${USER}`], { reader: 2, other: 0 }]);
   });
 });

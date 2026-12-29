@@ -98,5 +98,6 @@ it.each([429, 400, 200])('takes them off at the sign-out, also when renewing ans
   const supabase = createSupabaseServerClient(context);
   await supabase.auth.getUser();
   expect((await logout({ ...context, locals: { supabase } } as unknown as APIContext)).status).toBe(200);
-  expect(written).toEqual(gone);
+  // Nor does a waiting sign-in stay
+  expect(written).toEqual({ ...gone, realm_code: '' });
 });

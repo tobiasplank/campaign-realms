@@ -57,7 +57,7 @@ export async function trustDevice(context: Pick<APIContext, 'cookies' | 'url'>, 
 /**
  * Forgets every remembered device of the account, with the sessions that rest
  * on one, and the codes on their way. Called wherever the account's security
- * changes (`__tests__/forgetTrust.test.ts` lists the places); asked twice,
+ * changes (`__tests__/secondFactor.test.ts` lists the places); asked twice,
  * because a device that stays remembered is worse than a slow answer.
  */
 export async function forgetTrust(userId: string): Promise<boolean> {

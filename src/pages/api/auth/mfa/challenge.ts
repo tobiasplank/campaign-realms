@@ -13,8 +13,8 @@ import { claimRecoveryCode, removeFactors } from '../../../../lib/mfa/recoverySe
 import { noteSignIn } from '../../../../lib/auth/devices';
 import { takeGuess, visitorOf } from '../../../../lib/auth/guessLimit';
 import { confirmSession, sessionIdOf, type ConfirmedBy } from '../../../../lib/auth/confirmedSessions';
-import { enterSession, finishAttempt, forgetSecret, openAttempt, tryCode, tryMessage, type OpenAttempt } from '../../../../lib/auth/signInAttempt';
-import { readCode, type SessionTokens } from '../../../../lib/auth/signInCode';
+import { enterSession, finishAttempt, forgetSecret, openAttempt, ownSession, tryCode, tryMessage, type OpenAttempt } from '../../../../lib/auth/signInAttempt';
+import { readCode } from '../../../../lib/auth/signInCode';
 import { forgetTrust, trustDevice, type DeviceKind, type Factor } from '../../../../lib/auth/trustedDevices';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { json, readTextFields, safeRedirectPath } from '../../../../lib/http';
@@ -62,14 +62,6 @@ async function done(context: APIContext, { redirect, remember, kind }: Wish, use
   return json({ success: true, redirect, message: context.locals.t(factor ? 'api.mfa.verified' : 'api.mfa.recoveryUsed'), ...(kind === 'assistant' && secret ? { device: secret } : {}) });
 }
 
-/** The session this request came with, once the sign-in service has confirmed it */
-async function ownSession(context: APIContext): Promise<{ user: User; tokens: SessionTokens } | null> {
-  const supabase = createSupabaseServerClient(context);
-  const { data, error } = await supabase.auth.getUser();
-  const { data: stored } = await supabase.auth.getSession();
-  return error || !data.user || !stored.session ? null : { user: data.user, tokens: stored.session };
-}
-
 async function byMail(context: APIContext, wish: Wish, attempt: OpenAttempt): Promise<Response> {
   const { locale, t } = context.locals;
   const code = readCode(wish.code);
@@ -79,10 +71,10 @@ async function byMail(context: APIContext, wish: Wish, attempt: OpenAttempt): Pr
   if (attempt.confirms && sessionIdOf(own?.tokens.access_token) !== attempt.sessionId) return refused(t('auth.code.gone'), 401, true);
 
   const tried = await tryCode(context, code);
-  if (tried.state === 'taken' || !('userId' in tried)) {
-    if (tried.state === 'spent' || tried.state === 'gone') forgetSecret(context);
-    const text = tried.state === 'taken' ? t('auth.errors.tryLater') : tryMessage(locale, tried);
-    return refused(text, tried.state === 'tryLater' ? 503 : tried.state === 'tooMany' ? 429 : 400, tried.state === 'spent' || tried.state === 'gone');
+  if (!('userId' in tried)) {
+    const over = tried.state === 'spent' || tried.state === 'gone';
+    if (over) forgetSecret(context);
+    return refused(tryMessage(locale, tried), tried.state === 'tryLater' ? 503 : 400, over);
   }
   forgetSecret(context);
   if (own) {

@@ -5,7 +5,7 @@
  * small markers in localStorage. In Node, `installRuntime` gives them the
  * same ground: a fetch that resolves paths against the campaign server,
  * sends and keeps the session cookies (in memory only) and the Origin
- * header, plus storages that live in memory. Nothing is written to disk.
+ * header, plus storages that live in memory. Nothing of it is written to disk.
  * Writes outside the assistant's own (`ASSISTANT_WRITES`, decision D6) never
  * leave the device.
  */

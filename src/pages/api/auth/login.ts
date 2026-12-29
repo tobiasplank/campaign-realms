@@ -167,11 +167,8 @@ export const POST: APIRoute = async (context) => {
           mfaRequired: true,
           codeFrom: signIn.factor,
           redirect: `${MFA_CHALLENGE_PATH}?redirect=${encodeURIComponent(next)}`,
-          user: {
-            id: data.user.id,
-            email: data.user.email,
-            username: finalUsername,
-          },
+          // Neither address nor name before the second factor is shown
+          user: { id: data.user.id },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );

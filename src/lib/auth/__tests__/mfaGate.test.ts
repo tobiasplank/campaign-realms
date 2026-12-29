@@ -1,11 +1,16 @@
 import { createServerClient } from '@supabase/ssr';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ConfirmedBy } from '../confirmedSessions';
 import { hasMfaFactor, mfaGate, readSessionAssurance, sessionAssurance, type SessionAssurance } from '../mfaGate';
 import type { Database } from '../../../types/database.types';
 
-const noFactor: SessionAssurance = { current: 'aal1', next: 'aal1' };
-const pending: SessionAssurance = { current: 'aal1', next: 'aal2' };
-const confirmed: SessionAssurance = { current: 'aal2', next: 'aal2' };
+const noted = vi.hoisted(() => ({ by: null as ConfirmedBy | null | undefined }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), readConfirmation: async () => noted.by }));
+
+const unshown: SessionAssurance = { current: 'aal1', next: 'aal1', confirmed: null };
+const noFactor: SessionAssurance = { ...unshown, confirmed: 'mail' };
+const pending: SessionAssurance = { current: 'aal1', next: 'aal2', confirmed: null };
+const confirmed: SessionAssurance = { current: 'aal2', next: 'aal2', confirmed: null };
 
 describe('mfaGate', () => {
   it('lets requests without a session pass', () => {
@@ -29,7 +34,24 @@ describe('mfaGate', () => {
     expect(mfaGate('/api/admin/users', confirmed, true)).toBe('pass');
   });
 
-  it('lets accounts without a factor pass while MFA is optional', () => {
+  it('asks accounts without an app for a mailed code, whatever the platform wants', () => {
+    for (const enforced of [true, false]) {
+      expect(mfaGate('/dashboard', unshown, enforced)).toBe('challenge');
+      expect(mfaGate('/api/campaigns/x/content', unshown, enforced)).toBe('challenge');
+      for (const path of ['/login/mfa', '/api/auth/mfa/challenge', '/api/auth/mfa/send', '/api/auth/logout', '/imprint']) expect(mfaGate(path, unshown, enforced)).toBe('pass');
+    }
+  });
+
+  it('takes any proof for them', () => {
+    for (const by of ['mail', 'app', 'recovery', 'link', 'seed', 'mail-device', 'app-device', 'pause', 'before'] as const) expect(mfaGate('/dashboard', { ...unshown, confirmed: by }, false)).toBe('pass');
+  });
+
+  it('takes only the app for accounts with one, or a device that has shown it', () => {
+    for (const by of ['mail', 'app', 'recovery', 'link', 'seed', 'mail-device', 'pause', 'before'] as const) expect(mfaGate('/dashboard', { ...pending, confirmed: by }, false)).toBe('challenge');
+    expect(mfaGate('/dashboard', { ...pending, confirmed: 'app-device' }, false)).toBe('pass');
+  });
+
+  it('lets confirmed accounts without a factor pass while MFA is optional', () => {
     expect(mfaGate('/api/campaigns/x/content', noFactor, false)).toBe('pass');
   });
 
@@ -49,13 +71,14 @@ describe('sessionAssurance', () => {
   it('takes the level of the session and the factors of the account', () => {
     expect(sessionAssurance(withFactor, 'aal1')).toEqual(pending);
     expect(sessionAssurance(withFactor, 'aal2')).toEqual(confirmed);
-    expect(sessionAssurance({}, 'aal1')).toEqual(noFactor);
+    expect(sessionAssurance({}, 'aal1', 'mail')).toEqual(noFactor);
+    expect(sessionAssurance({}, 'aal1')).toEqual(unshown);
     expect(hasMfaFactor(pending)).toBe(true);
     expect(hasMfaFactor(noFactor)).toBe(false);
   });
 
   it('counts only factors that were set up to the end', () => {
-    expect(sessionAssurance({ factors: [{ ...withFactor.factors![0]!, status: 'unverified' }] }, 'aal1')).toEqual(noFactor);
+    expect(sessionAssurance({ factors: [{ ...withFactor.factors![0]!, status: 'unverified' }] }, 'aal1')).toEqual(unshown);
   });
 
   it('knows no level but the two', () => {
@@ -64,6 +87,8 @@ describe('sessionAssurance', () => {
 });
 
 describe('readSessionAssurance', () => {
+  const account = (user: Factors) => ({ id: 'u', ...user });
+  afterEach(() => void (noted.by = null));
   const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const expires = Math.floor(Date.now() / 1000) + 3000;
   /** The library itself with a stored session, as the server reads it from the cookies */
@@ -75,14 +100,22 @@ describe('readSessionAssurance', () => {
 
   it('asks the account, whatever the stored session says', async () => {
     for (const stored of [{ id: 'u' }, { id: 'u', ...withFactor }]) {
-      expect(await readSessionAssurance(clientWith('aal1', stored), withFactor)).toEqual(pending);
-      expect(await readSessionAssurance(clientWith('aal2', stored), withFactor)).toEqual(confirmed);
-      expect(await readSessionAssurance(clientWith('aal1', stored), {})).toEqual(noFactor);
+      expect(await readSessionAssurance(clientWith('aal1', stored), account(withFactor))).toEqual(pending);
+      expect(await readSessionAssurance(clientWith('aal2', stored), account(withFactor))).toEqual(confirmed);
+      expect(await readSessionAssurance(clientWith('aal1', stored), account({}))).toEqual(unshown);
     }
+  });
+
+  it('asks how a session of the first level was confirmed, and never guesses it', async () => {
+    noted.by = 'mail';
+    expect(await readSessionAssurance(clientWith('aal1', { id: 'u' }), account({}))).toEqual(noFactor);
+    noted.by = undefined;
+    expect(await readSessionAssurance(clientWith('aal1', { id: 'u' }), account({}))).toBeNull();
+    expect(await readSessionAssurance(clientWith('aal2', { id: 'u' }), account(withFactor))).toEqual(confirmed);
   });
 
   it('answers null without a readable session', async () => {
     const empty = createServerClient<Database>('http://127.0.0.1:9', 'key', { cookies: { getAll: () => [], setAll: () => undefined } });
-    expect(await readSessionAssurance(empty, withFactor)).toBeNull();
+    expect(await readSessionAssurance(empty, account(withFactor))).toBeNull();
   });
 });

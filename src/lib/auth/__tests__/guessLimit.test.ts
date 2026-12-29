@@ -126,10 +126,13 @@ const server = vi.hoisted(() => ({ asked: [] as string[], answer: { status: 400,
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async () => undefined }));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ password_auth_allowed: true, auth_enabled: true, mfa_enforced_globally: false }) }));
 vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: true }), updateProfileAsServer: async () => true }));
+// The second factor itself is tested in secondFactor.test.ts
+vi.mock('../signInAttempt', async (original) => ({ ...(await original<typeof import('../signInAttempt')>()), openAttempt: async () => null, continueSignIn: async () => ({ step: 'in' }) }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true }));
 vi.mock('../../supabase', () => {
   const check = (what: string) => {
     server.asked.push(what);
-    return { data: { user: server.answer ? null : { id: 'id of mira', email: 'mira@example.test', user_metadata: {} } }, error: server.answer };
+    return { data: { user: server.answer ? null : { id: 'id of mira', email: 'mira@example.test', user_metadata: {} }, session: {} }, error: server.answer };
   };
   const factors = [{ id: 'app', status: 'verified', factor_type: 'totp' }];
   const device = { select: () => device, eq: () => device, maybeSingle: async () => ({ data: server.known ? { id: 'device' } : null, error: null }) };
@@ -140,6 +143,7 @@ vi.mock('../../supabase', () => {
     }),
     auth: {
       getUser: async () => ({ data: { user: { id: 'id of mira', email: 'mira@example.test', user_metadata: {}, factors } }, error: null }),
+      getSession: async () => ({ data: { session: { access_token: 'a.b.c', refresh_token: 'r' } }, error: null }),
       signInWithPassword: async ({ email }: { email: string }) => check(email),
       signOut: async () => ({ error: null }),
       mfa: {

@@ -4,7 +4,8 @@
  * stdio and has no terminal, and credentials must never pass through the
  * model. So it serves a small page on 127.0.0.1 behind a one-time token:
  * the member signs in, confirms the second factor and unlocks the vault in
- * their own browser. Nothing is stored; the keys stay in this process.
+ * their own browser. The keys stay in this process; only a
+ * device the member had remembered is stored (deviceSecret.ts).
  *
  * Guards: loopback only, exact Host header (no DNS rebinding), a random
  * token in the path compared in constant time, an Origin check on posts,
@@ -38,6 +39,7 @@ interface PageState {
   message?: string;
   /** The account asks for a second factor, so the code is a step of its own */
   withCode?: boolean;
+  codeFrom?: Session['codeFrom'];
 }
 
 const seal = `<svg viewBox="${SEAL_VIEW_BOX}" width="48" height="48" aria-hidden="true">${sealBody(SEAL, { wax: 'var(--wax)', shade: 'var(--wax-shade)', shine: 'var(--wax-shine)', mark: 'var(--wax-mark)' })}</svg>`;
@@ -59,7 +61,7 @@ const alertOf = (message: string | undefined): string => (message ? `<p role="al
 export const renderExpired = (texts: Texts, lang: Locale): string => documentOf(texts, lang, texts.assistant.connect.title, alertOf(texts.assistant.connect.expired));
 
 /** The form for the session's current step */
-export function renderPage(texts: Texts, { phase, action, lang, message, withCode = phase === 'second-factor' }: PageState): string {
+export function renderPage(texts: Texts, { phase, action, lang, message, codeFrom = 'app', withCode = phase === 'second-factor' }: PageState): string {
   const labels = texts.assistant.connect;
   const order: SessionPhase[] = withCode ? ['signed-out', 'second-factor', 'locked'] : ['signed-out', 'locked'];
   const names: Record<SessionPhase, string> = { 'signed-out': labels.steps.signIn, 'second-factor': labels.steps.code, locked: labels.steps.vault, ready: '' };
@@ -75,7 +77,15 @@ export function renderPage(texts: Texts, { phase, action, lang, message, withCod
 
   if (phase === 'ready') return page(labels.doneTitle, labels.done, '');
   if (phase === 'second-factor')
-    return page(labels.title, labels.codeIntro, form(`${field('code', labels.code, 'text', 'one-time-code', true)}<p class="hint">${escapeHtml(labels.codeHint)}</p>`, labels.confirm) + why(labels.whyPassword));
+    return page(
+      labels.title,
+      codeFrom === 'mail' ? labels.mailIntro : labels.codeIntro,
+      form(
+        `${field('code', codeFrom === 'mail' ? labels.mailCode : labels.code, 'text', 'one-time-code', true)}<p class="hint">${escapeHtml(codeFrom === 'mail' ? texts.auth.mfaChallenge.notArrived : labels.codeHint)}</p>` +
+          `<label class="tick"><input name="remember" type="checkbox" value="yes"><span>${escapeHtml(texts.auth.mfaChallenge.remember)}<small>${escapeHtml(texts.auth.mfaChallenge.rememberHint)}</small></span></label>`,
+        labels.confirm,
+      ) + why(labels.whyPassword),
+    );
   if (phase === 'locked') return page(labels.title, labels.vaultIntro, form(field('vault', labels.vaultPassword, 'password', 'current-password', true), labels.unlock) + why(labels.whyVault));
   return page(labels.title, labels.intro, form(field('identifier', labels.identifier, 'text', 'username', true) + field('password', labels.password, 'password', 'current-password'), labels.signIn) + why(labels.whyPassword));
 }
@@ -130,7 +140,7 @@ export async function openConnectPage(session: Session): Promise<ConnectLink> {
     const path = `/${token}`;
     const page = (message?: string) => {
       if (session.phase === 'second-factor') withCode = true;
-      return renderPage(texts, { phase: session.phase, action: path, lang, message, withCode });
+      return renderPage(texts, { phase: session.phase, action: path, lang, message, withCode, codeFrom: session.codeFrom });
     };
     const hostOk = request.headers.host === `127.0.0.1:${port}`;
     const tokenOk = typeof request.url === 'string' && sameToken(request.url, path);
@@ -142,7 +152,7 @@ export async function openConnectPage(session: Session): Promise<ConnectLink> {
     const form = await readForm(request);
     try {
       if (!form) throw new Error('too large');
-      if (session.phase === 'second-factor') await session.secondFactor(form.get('code') ?? '');
+      if (session.phase === 'second-factor') await session.secondFactor(form.get('code') ?? '', form.get('remember') === 'yes');
       else if (session.phase === 'locked') await session.unlock(form.get('vault') ?? '');
       else if (session.phase === 'signed-out') {
         withCode = false;

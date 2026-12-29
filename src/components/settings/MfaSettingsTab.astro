@@ -292,6 +292,13 @@ const clientStrings = Object.fromEntries(
       showAlertBox(alertBox as HTMLElement | null, message, isError ? 'danger' : 'success');
     const hideAlert = () => hideAlertBox(alertBox as HTMLElement | null);
 
+    /** A remembered device has to show a code of its own first; the code page comes back here */
+    const goForCode = (code: string | null): boolean => {
+      if (code !== 'mfaRequired') return false;
+      window.location.href = `/login/mfa?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      return true;
+    };
+
     // 1. Start MFA Enrollment
     startEnrollBtn?.addEventListener('click', async () => {
       hideAlert();
@@ -317,7 +324,7 @@ const clientStrings = Object.fromEntries(
 
           inactiveView?.classList.add('hidden');
           wizardView?.classList.remove('hidden');
-        } else {
+        } else if (!goForCode(data.text('code'))) {
           showAlert(data.text('error') ?? msg.mfaEnrollError);
         }
       } catch (err) {
@@ -465,7 +472,7 @@ const clientStrings = Object.fromEntries(
           );
 
           showAlert(msg.mfaDisabledMessage, false);
-        } else {
+        } else if (!goForCode(data.text('code'))) {
           showAlert(data.text('error') ?? msg.mfaDisableError);
         }
       } catch (err) {

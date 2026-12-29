@@ -8,6 +8,9 @@ import { ACCOUNT_HEADER } from '../accountGuard';
 const ANNA = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 const BEN = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c';
 
+const forgot = vi.hoisted(() => [] as string[]);
+vi.mock('../trustedDevices', async (original) => ({ ...(await original<typeof import('../trustedDevices')>()), forgetTrust: async (id: string) => Boolean(forgot.push(id)) }));
+
 /** `errors`: what the sign-in service answers, one after the other, then that all went well */
 async function signOut(init: RequestInit, errors: unknown[] = [], token = true, who: object = { user: { id: ANNA } }) {
   const answers = [...errors];
@@ -15,7 +18,8 @@ async function signOut(init: RequestInit, errors: unknown[] = [], token = true, 
   const auth = vi.fn((_options: unknown) => answer());
   const again = vi.fn((_token: string, _scope: string) => answer());
   const getSession = async () => ({ data: { session: token ? { access_token: 'token' } : null } });
-  const context = { locals: { ...who, supabase: { auth: { signOut: auth, getSession, admin: { signOut: again } } } }, request: new Request('https://realm.example/api/auth/logout', { method: 'POST', ...init }), redirect: (path: string, status: number) => new Response(null, { status, headers: { Location: path } }) };
+  forgot.length = 0;
+  const context = { cookies: { get: () => undefined, has: () => false, set: () => undefined, delete: () => undefined }, locals: { ...who, supabase: { auth: { signOut: auth, getSession, admin: { signOut: again } } } }, request: new Request('https://realm.example/api/auth/logout', { method: 'POST', ...init }), redirect: (path: string, status: number) => new Response(null, { status, headers: { Location: path } }) };
   const response = await POST(context as unknown as APIContext);
   return { response, scopes: auth.mock.calls.map(([options]) => options), again: again.mock.calls };
 }
@@ -28,6 +32,7 @@ describe('signing out', () => {
   it('ends only this session for the form of the menu, whatever it sends', async () => {
     for (const init of [{ headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: '' }, {}, asJson({}), asJson({ scope: 'global' }), asJson({ other: 1 })]) {
       expect((await signOut(init)).scopes).toEqual([{ scope: 'local' }]);
+      expect(forgot).toEqual([]);
     }
   });
 
@@ -62,7 +67,7 @@ describe('signing out', () => {
     const other = vi.fn();
     const forget = [trackStream(ANNA, close), trackStream(BEN, other)];
     const { response, scopes } = await signOut(asJson({ scope: 'everywhere' }));
-    expect([response.status, scopes]).toEqual([200, [{ scope: 'global' }]]);
+    expect([response.status, scopes, forgot]).toEqual([200, [{ scope: 'global' }], [ANNA]]);
     expect([close.mock.calls.length, other.mock.calls.length]).toEqual([1, 0]);
     forget.forEach((stop) => stop());
   });

@@ -26,7 +26,7 @@ export function signInCodeMail({ to, locale, origin, at, device, code, confirms 
   const text = (key: string) => translate(locale, `mails.signInCode.${key}`, params);
   const heading = text(confirms ? 'headingConfirm' : 'heading');
   const first = text(confirms ? 'textConfirm' : 'text');
-  const rest = [text('more'), text(confirms ? 'strangerConfirm' : 'stranger')];
+  const rest = [text(confirms ? 'moreConfirm' : 'more'), text(confirms ? 'strangerConfirm' : 'stranger')];
   const button = translate(locale, 'mails.resetButton');
   const href = new URL('/login/forgot', origin).href;
   const footer = translate(locale, 'mails.securityFooter');
