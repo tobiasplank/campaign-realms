@@ -7,7 +7,7 @@ export const texts: typeof english = {
     only: "Passt nur: {who}",
     who: {
       named: "bestimmte Charaktere",
-      fields: { species: "Spezies: {names}", classes: "Klasse: {names}", backgrounds: "Hintergrund: {names}", sizes: "Größe: {names}" },
+      fields: { species: "{names} (Spezies)", classes: "{names} (Klasse)", backgrounds: "{names} (Hintergrund)", sizes: "{names} (Größe)" },
     },
     sheet: {
       equip: "Ausrüsten",
@@ -32,6 +32,7 @@ export const texts: typeof english = {
       charactersHint: "Auch wenn der Rest nicht passt. Spieler sehen die Namen nicht.",
       everyone: "Alle",
       nobody: "Niemand zusätzlich",
+      more: "Weitere hinzufügen",
       search: "{field} suchen",
       remove: "{name} entfernen",
       noMatches: "Nichts gefunden",

@@ -924,7 +924,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             <AiStageTag labels={dictionary.assistant} marked={item.ai} />
             {equipment && item.data.wearers && <WearerNotice id="item-wearers" itemRef={detailRef} item={item} worn={detail?.slot !== undefined} ledger={ledger} dictionary={dictionary} />}
             <dl className="realm-item-facts">
-              {factsOf(detailRef, detail?.condition, item).map(([label, value]) => (
+              {/* The notice above already says whom the item fits */}
+              {factsOf(detailRef, detail?.condition, item).filter(([label]) => label !== dictionary.wearers.fact || !equipment || !wearers.lock(item)).map(([label, value]) => (
                 <div key={label}>
                   <dt>{label}</dt>
                   <dd>{value}</dd>

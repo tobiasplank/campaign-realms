@@ -16,7 +16,7 @@ export interface WearerTexts {
 }
 
 /**
- * Who it fits: "Dwarf or Goblin", with several fields each under its name.
+ * Who it fits: "Dwarf or Goblin", with several fields "Dwarf (species) and Fighter (class)".
  * The names stored with the item count, a player may not know the entry itself.
  */
 export function wearersText(wearers: ItemWearers, texts: WearerTexts, sizes: Record<Size, string>, lang: string): string {
@@ -26,7 +26,7 @@ export function wearersText(wearers: ItemWearers, texts: WearerTexts, sizes: Rec
     ...(wearers.sizes ? [{ kind: 'sizes' as const, names: either.format(wearers.sizes.map((size) => sizes[size])) }] : []),
   ];
   if (parts.length === 0) return texts.named;
-  return parts.map(({ kind, names }) => (parts.length > 1 || kind === 'sizes' ? formatMessage(texts.fields[kind], { names }) : names)).join(' · ');
+  return new Intl.ListFormat(lang, { type: 'conjunction' }).format(parts.map(({ kind, names }) => (parts.length > 1 || kind === 'sizes' ? formatMessage(texts.fields[kind], { names }) : names)));
 }
 
 /** The item with the character named or no longer named; null when nothing changes or nobody would be left */

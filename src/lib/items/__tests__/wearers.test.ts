@@ -13,7 +13,7 @@ const goblin = named(`campaign:${id(1)}@2`, 'Goblin');
 const fighter = named('srd:class:fighter', 'Fighter');
 const keeper = named(`campaign:${id(2)}@1`, 'Ferry Keeper');
 const someone: Wearer = { id: id(9), species: 'srd:species:dwarf', background: `campaign:${id(2)}@4`, classes: ['srd:class:wizard', 'srd:class:fighter'], size: 'medium' };
-const texts = { named: 'certain characters', fields: { species: 'species: {names}', classes: 'class: {names}', backgrounds: 'background: {names}', sizes: 'size: {names}' } };
+const texts = { named: 'certain characters', fields: { species: '{names} (species)', classes: '{names} (class)', backgrounds: '{names} (background)', sizes: '{names} (size)' } };
 const sizes = { tiny: 'Tiny', small: 'Small', medium: 'Medium', large: 'Large', huge: 'Huge', gargantuan: 'Gargantuan' };
 
 describe('who an item fits', () => {
@@ -62,8 +62,8 @@ describe('the exception', () => {
 describe('the words', () => {
   it('lists one field plainly and several under their names', () => {
     expect(wearersText({ species: [dwarf, goblin] }, texts, sizes, 'en')).toBe('Dwarf or Goblin');
-    expect(wearersText({ species: [dwarf], classes: [fighter] }, texts, sizes, 'de')).toBe('species: Dwarf (de) · class: Fighter (de)');
-    expect(wearersText({ sizes: ['small', 'medium'] }, texts, sizes, 'en')).toBe('size: Small or Medium');
+    expect(wearersText({ species: [dwarf], classes: [fighter] }, texts, sizes, 'de')).toBe('Dwarf (de) (species) und Fighter (de) (class)');
+    expect(wearersText({ sizes: ['small', 'medium'] }, texts, sizes, 'en')).toBe('Small or Medium (size)');
   });
 
   it('never names the characters', () => {

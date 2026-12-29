@@ -6,7 +6,7 @@ export const texts = {
     only: "Fits only: {who}",
     who: {
       named: "certain characters",
-      fields: { species: "species: {names}", classes: "class: {names}", backgrounds: "background: {names}", sizes: "size: {names}" },
+      fields: { species: "{names} (species)", classes: "{names} (class)", backgrounds: "{names} (background)", sizes: "{names} (size)" },
     },
     sheet: {
       equip: "Equip",
@@ -31,6 +31,7 @@ export const texts = {
       charactersHint: "Even when the rest doesn't fit. Players don't see the names.",
       everyone: "All",
       nobody: "Nobody extra",
+      more: "Add more",
       search: "Search {field}",
       remove: "Remove {name}",
       noMatches: "Nothing found",

@@ -102,7 +102,7 @@ export default function WearerFields({ value, onChange, srd, library, excluded, 
                   // An entry chosen before keeps its stored name, also when it is gone since
                   onChange={(keysNow) => set(key, keysNow.flatMap((entryKey) => known.get(entryKey) ?? chosen.find((entry) => refKey(entry.ref) === entryKey) ?? []))}
                   labelOf={(entryKey) => localize(chosen.find((entry) => refKey(entry.ref) === entryKey)?.name ?? {}, lang, ['en'])}
-                  placeholder={t.everyone}
+                  placeholder={chosen.length > 0 ? t.more : t.everyone}
                   max={WEARER_ENTRIES_MAX}
                 />
               );
@@ -126,7 +126,7 @@ export default function WearerFields({ value, onChange, srd, library, excluded, 
               value={value.characters ?? []}
               onChange={(ids) => set('characters', ids)}
               labelOf={() => (characters ? t.gone : null)}
-              placeholder={t.nobody}
+              placeholder={value.characters ? t.more : t.nobody}
               max={WEARER_CHARACTERS_MAX}
             />
           </div>
