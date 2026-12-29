@@ -16,7 +16,7 @@
 import { parseLocalizedText, type LocalizedText } from '../srd/content';
 import { MONSTER_SECTIONS, parseContentData, type MonsterData, type MonsterEntry, type MonsterSection } from '../srd/schema';
 import { parseBookedFights, parseCarriedPlay, parseEncounterMarker, type BookedFight, type CarriedPlay } from '../play/state';
-import { creatureAttack, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
+import { creatureAttack, creatureMaxHp, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
 import { hasOnly, isObject } from '../validate';
 
 export const NPC_STATBLOCK_VERSION = 1;
@@ -77,7 +77,7 @@ export interface NpcStatBlockPlay extends CompanionPlay, CarriedPlay {
 }
 
 /** Most limited entries tracked, and the longest key */
-const USED_LIMITS = { entries: 64, key: 160, item: 100 } as const;
+export const USED_LIMITS = { entries: 64, key: 160, item: 100 } as const;
 
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;
 
@@ -98,6 +98,20 @@ export function parseNpcStatBlockSheet(value: unknown): NpcStatBlockSheet | null
   const base = value.base === undefined ? undefined : parseStatBlockBase(value.base);
   if (base === null) return null;
   return npcStatBlockSheet(name, statBlock, source, base);
+}
+
+/** No more spent than the stat block has, also after two members spent the last use at the same moment */
+export function normalizeStatBlockPlay(play: NpcStatBlockPlay, data: MonsterData): NpcStatBlockPlay {
+  const { actions, resistances } = legendaryLimits(data);
+  const most = (limit: LegendaryLimit | null) => Math.max(limit?.uses ?? 0, limit?.lair ?? 0);
+  const next: NpcStatBlockPlay = { ...play, damage: Math.min(play.damage, creatureMaxHp(data)) };
+  if (play.legendaryActions && actions) next.legendaryActions = Math.min(play.legendaryActions, most(actions));
+  if (play.legendaryResistances && resistances) next.legendaryResistances = Math.min(play.legendaryResistances, most(resistances));
+  if (play.used) {
+    const uses = new Map(limitedEntries(data).map((entry) => [entry.key, usesOf(entry.limit)]));
+    next.used = Object.fromEntries(Object.entries(play.used).map(([key, spent]) => [key, Math.min(spent, uses.get(key) ?? spent)]));
+  }
+  return compact(next);
 }
 
 export const emptyStatBlockPlay = (): NpcStatBlockPlay => ({ version: NPC_STATBLOCK_VERSION, kind: 'statblock', damage: 0, tempHp: 0, tempMax: 0 });

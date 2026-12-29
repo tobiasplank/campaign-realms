@@ -3,7 +3,7 @@
  * inventory. DM roles edit name, role and story and set what the NPC
  * carries through the distribution wizard; the assigned member reads both.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { later } from '../../base/Later';
 import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
@@ -20,6 +20,7 @@ import { useInventoryLedger } from '../../character/useInventoryLedger';
 import { useCampaignSheet } from '../../character/useCampaignSheet';
 import { PlaySession, PlayableSheet, type PlayOpened } from '../../play/PlayableSheet';
 import type { PlayStateWriter } from '../../play/usePlayState';
+import { npcRebase } from './npcPlayState';
 import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type RulesContent } from '../../../lib/rules/srd521/content';
@@ -443,6 +444,10 @@ function NpcSheetTab({
     (value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, loaded.keys, identity),
     [campaignId, record.id, loaded.keys, identity],
   );
+  // What another member stored (a rest, damage a fight booked) goes under the changes made here
+  const newest = useRef(loaded);
+  newest.current = loaded;
+  const rebase = useMemo(() => npcRebase(() => newest.current, identity), [identity]);
   const statBlockHref = `${campaignPlayersPath(campaignPublicId)}/npcs/${record.publicId}/statblock`;
 
   const chooseCombat = async (combat: NpcCombat) => {
@@ -507,13 +512,14 @@ function NpcSheetTab({
           keyVersion={record.keyVersion}
           writable
           store={storeStatBlock}
+          rebase={rebase.statBlock}
           userId={identity.userId}
           dictionary={dictionary}
           lang={lang}
         />
       )}
       {combat === 'build' && loaded.sheet && sheet && (
-        <PlaySession lang={lang} keyVersion={record.keyVersion} writable store={store} userId={identity.userId} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
+        <PlaySession lang={lang} keyVersion={record.keyVersion} writable store={store} rebase={rebase.build} heard={loaded.state?.handle.revision ?? null} userId={identity.userId} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
           {(session) => <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} inventory={inventory} />}
         </PlaySession>
       )}
