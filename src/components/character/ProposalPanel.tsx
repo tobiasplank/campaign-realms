@@ -17,8 +17,8 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
-import { keptAnswers, type DraftAnswer } from '../../lib/characters/keptAnswers';
-import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
+import { keptAnswers, proposalNow, type DraftAnswer } from '../../lib/characters/keptAnswers';
+import { answerProposal, fetchProposal, openProposalAsOwner, ProposalError, type OpenProposal } from '../../lib/characters/proposals';
 import { createCheckpoint, fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
 import { reportSheetSave } from './logReport';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
@@ -99,8 +99,8 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       turns.current.shown = turn;
       setOpened(next);
       if (next) setAnswers((held) => keptAnswers(next.proposal.items, held, next.answers?.answers ?? []));
-      // Sent, perhaps from another device; one the DM took back for a while may return
-      else if (status !== 'draft') setAnswers({});
+      // Sent, perhaps from another device. One the DM took back may return, and what was begun with it
+      else if (status === 'answered') setAnswers({});
     } catch (err) {
       // What stands here stays, with the answers begun
       console.error('[proposals] Loading the proposal failed:', err);
@@ -160,6 +160,17 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     setBusy(true);
     setError(null);
     try {
+      // Before anything is written: the DM may have changed or taken back what stands here
+      const response = await fetchProposal(campaignId, characterId);
+      const status = response.proposal?.status;
+      const current = status === 'sent' ? await openProposalAsOwner(response, ctx, identity) : null;
+      const now = proposalNow(opened, status, current);
+      if (!current || now !== 'same') {
+        await load();
+        if (now === 'changed') setError(t.changedMeanwhile);
+        else showToast(now === 'answered' ? t.answeredBefore : t.takenBack, 'info');
+        return;
+      }
       const accepted = new Set(Object.entries(answers).flatMap(([id, answer]) => (answer.accepted ? [id] : [])));
       const storyTexts = acceptedStory(opened.proposal, accepted);
       const facts = acceptedProfile(opened.proposal, accepted);
@@ -169,15 +180,15 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       const changes = opened.proposal.items.flatMap((item) => (accepted.has(item.id) ? [item.change] : []));
       if (changes.some((change) => changesBuild(change) || change.kind === 'companion')) {
         // The latest stored revision, in case the player edited meanwhile
-        const current = await loadOwnSection(characterId, 'sheet', identity);
-        if (!current) throw new CharacterApiError(422, t.applyFailed);
-        const stored = current.value.build;
+        const held = await loadOwnSection(characterId, 'sheet', identity);
+        if (!held) throw new CharacterApiError(422, t.applyFailed);
+        const stored = held.value.build;
         const start = written.current && written.current.after === JSON.stringify(stored) ? written.current.before : stored;
         const applied = applyAccepted(start, opened.proposal, accepted);
         // What a replaced class, species, background or choice had opened goes with it, as in the wizard
         const build = changes.some((change) => change.kind === 'field' || change.kind === 'choice') ? pruneChoices(applied, content) : applied;
-        const references = collectReferences(build, content, current.value.references);
-        const { references: _previous, companions: previousCompanions, ...rest } = current.value;
+        const references = collectReferences(build, content, held.value.references);
+        const { references: _previous, companions: previousCompanions, ...rest } = held.value;
         // Companions the DM assigned join the list; the item id becomes the companion id
         const companions = acceptedCompanions(previousCompanions ?? [], opened.proposal, accepted);
         const value: CharacterSheetSection = {
@@ -186,7 +197,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           ...(Object.keys(references).length > 0 ? { references } : {}),
           ...(companions.length > 0 ? { companions } : {}),
         };
-        const { logId } = await saveSectionWithLog(characterId, 'sheet', value, current.handle, identity);
+        const { logId } = await saveSectionWithLog(characterId, 'sheet', value, held.handle, identity);
         written.current = { before: start, after: JSON.stringify(build) };
         // The card shows class, species and level in lists
         const card = await loadOwnSection(characterId, 'card', identity);
@@ -196,7 +207,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           logId,
           identity,
           characterName: card?.value.name ?? null,
-          before: current.value,
+          before: held.value,
           after: value,
           content,
           labels,
@@ -217,7 +228,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       }
       await answerProposal(
         ctx,
-        opened,
+        current,
         { version: PROPOSAL_VERSION, answers: opened.proposal.items.map((item) => ({ id: item.id, accepted: answers[item.id]?.accepted === true, comment: answers[item.id]?.comment ?? '' })) },
         identity,
       );
@@ -226,7 +237,10 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       await load();
     } catch (err) {
       console.error('[proposals] Answering failed:', err);
-      setError(err instanceof CharacterApiError && err.status !== 500 ? err.message : t.applyFailed);
+      // Changed while the answers were written: the next try starts from the state before them
+      const refused = err instanceof ProposalError && err.status === 409;
+      if (refused) await load();
+      setError(refused ? t.changedMeanwhile : err instanceof CharacterApiError && err.status !== 500 ? err.message : t.applyFailed);
     } finally {
       setBusy(false);
     }

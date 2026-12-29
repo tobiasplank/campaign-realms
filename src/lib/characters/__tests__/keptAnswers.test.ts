@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProposalItem } from '../../rules/srd521/proposals';
-import { keptAnswers, type DraftAnswer } from '../keptAnswers';
+import { keptAnswers, proposalNow, type DraftAnswer } from '../keptAnswers';
 
 const story = (id: string, text: string, comment = ''): ProposalItem => ({ id, label: '', comment, change: { kind: 'story', field: 'backstory', text } });
 const answered = (items: ProposalItem[], answers: Record<string, Partial<DraftAnswer>>) => {
@@ -51,5 +51,28 @@ describe('answers to a proposal that are not sent yet', () => {
     const next = keptAnswers([items[0], story('c', 'New')], held, []);
     expect(Object.keys(next)).toEqual(['a', 'c']);
     expect(next.a).toEqual(held.a);
+  });
+
+  it('come back for the same points of a proposal that was taken back and sent anew', () => {
+    const held = answered(items, { a: { accepted: true, comment: 'Nice' }, b: { accepted: false } });
+    const next = keptAnswers([story('x', 'Raised by the sea'), story('y', 'Fears the light')], held, []);
+    expect(next.x).toEqual(held.a);
+    expect(next.y).toMatchObject({ accepted: null, comment: '' });
+  });
+});
+
+describe('the proposal an answer is meant for', () => {
+  const shown = { revision: 1, proposal: { version: 1 as const, message: '', items: [story('a', 'Raised by the sea')] } };
+
+  it('is answered only while it is the one the player sees', () => {
+    expect(proposalNow(shown, 'sent', structuredClone(shown))).toBe('same');
+    expect(proposalNow(shown, 'sent', { ...shown, revision: 2 })).toBe('changed');
+    expect(proposalNow(shown, undefined, null)).toBe('gone');
+    expect(proposalNow(shown, 'draft', null)).toBe('gone');
+    expect(proposalNow(shown, 'answered', null)).toBe('answered');
+  });
+
+  it('is another one when it was taken back and sent anew with the same number', () => {
+    expect(proposalNow(shown, 'sent', { revision: 1, proposal: { ...shown.proposal, items: [story('x', 'Raised in the mountains')] } })).toBe('changed');
   });
 });
