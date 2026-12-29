@@ -25,6 +25,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
+import { later } from '../../base/Later';
 import { KeptArea, PlaceholderBar, PlaceholderRows } from '../../base/Placeholder';
 import UserAvatar from '../../base/UserAvatar';
 import { usePortraitUrl } from '../../character/usePortraitUrl';
@@ -69,6 +70,7 @@ import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
 import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
 import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../../../lib/api/wire';
 import '../../../styles/campaign.css';
+import AttentionRow from './AttentionRow';
 
 interface CampaignDashboardProps {
   lang: Locale;
@@ -85,6 +87,7 @@ interface CampaignDashboardProps {
   records: CampaignCharacterRecord[];
 }
 
+const OwnNeeds = later(() => import('./OwnNeeds'));
 
 const ATTENTION_TABLES = ['campaign_party_members', 'characters', 'character_approvals', 'character_proposals', 'campaign_messages', 'campaign_content', 'campaign_inventory_entries'] as const;
 const LOG_TABLES = ['campaign_logs'] as const;
@@ -241,34 +244,6 @@ function DashboardPlaceholder({ props, dictionary }: { props: CampaignDashboardP
         </DashboardZone>
       ))}
     </div>
-  );
-}
-
-/** One open item: text, optional details link and answer buttons */
-function AttentionRow({ icon, text, meta, href, linkLabel, children }: { icon: IconName; text: ReactNode; meta?: string; href?: string; linkLabel?: string; children?: ReactNode }) {
-  return (
-    <li className="flex flex-wrap items-center gap-3 rounded-lg border border-line-subtle bg-surface-sunken p-3">
-      <Icon name={icon} className="shrink-0 text-gold" />
-      <div className="min-w-0 flex-1">
-        {href ? (
-          <a href={href} className="text-sm text-fg hover:text-accent">
-            {text}
-          </a>
-        ) : (
-          <p className="text-sm text-fg">{text}</p>
-        )}
-        {meta && <p className="text-2xs text-fg-muted">{meta}</p>}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {children}
-        {href && linkLabel && (
-          <a href={href} className="realm-btn realm-btn--ghost realm-btn--sm">
-            <Icon name="arrow-right" />
-            {linkLabel}
-          </a>
-        )}
-      </div>
-    </li>
   );
 }
 
@@ -840,21 +815,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         {showAttention && (
         <Zone drawing={1} icon="bell" title={t.attention.heading} count={total}>
           {attentionFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
-          {own.length > 0 && (
-            <ul className="space-y-2">
-              {own.map(({ key, icon, text, openLabel, open: action }) =>
-                typeof action === 'string' ? (
-                  <AttentionRow key={key} icon={icon} text={text} href={action} linkLabel={openLabel} />
-                ) : (
-                  <AttentionRow key={key} icon={icon} text={text}>
-                    <Button size="sm" variant="ghost" icon="arrow-right" onClick={action}>
-                      {openLabel}
-                    </Button>
-                  </AttentionRow>
-                ),
-              )}
-            </ul>
-          )}
+          {own.length > 0 && <OwnNeeds rows={own} />}
           {open && total > own.length && (
             <ul className="space-y-2">
               {open.partyRequests.map((request) => {

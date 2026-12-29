@@ -19,10 +19,7 @@ const ShopAutomat = later(() => import('../../shops/ShopAutomat'), { start: 'idl
 const UnreadDocuments = later(() => import('../../documents/UnreadDocuments'), { start: 'idle' });
 const NpcPapers = later(() => import('../../documents/NpcPapers'), { start: 'idle' });
 const EventCopier = later(() => import('../../encounters/EventCopier'), { start: 'idle' });
-const OwnEdits = later(() => import('./OwnEdits'), { start: 'idle' });
-const OwnValues = later(() => import('./OwnValues'), { start: 'idle' });
-const OwnRolls = later(() => import('./OwnRolls'), { start: 'idle' });
-const OwnOffers = later(() => import('./OwnOffers'), { start: 'idle' });
+const OwnCharacters = later(() => import('./OwnCharacters'), { start: 'idle' });
 const FightPill = later(() => import('../../encounters/FightPill'), { start: 'idle' });
 const TablePill = later(() => import('../../presentation/TablePill'), { start: 'idle' });
 const ShowPicture = later(() => import('../../presentation/ShowPicture'), { start: 'event', event: SHOW_PICTURE_EVENT });
@@ -64,10 +61,7 @@ export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules
         </>
       )}
       <ChestKeys userId={userId} campaignId={campaignId} isDm={isDm} />
-      {ownCharacters && ownCharacters.length > 0 && <OwnEdits {...own} characters={ownCharacters} />}
-      {ownCharacters && ownCharacters.length > 0 && <OwnValues {...own} characters={ownCharacters} fights={modules.encounters} />}
-      {ownCharacters && ownCharacters.length > 0 && <OwnRolls {...own} characters={ownCharacters} fights={modules.encounters} />}
-      {ownCharacters && ownCharacters.length > 0 && <OwnOffers {...own} named={ownCharacters.length > 1} />}
+      {ownCharacters && ownCharacters.length > 0 && <OwnCharacters {...own} characters={ownCharacters} fights={modules.encounters} />}
       {fightHref && <FightPill {...own} fightHref={fightHref} />}
       {tableHref && !isDm && <TablePill {...own} tableHref={tableHref} />}
       {ownDocuments && <UnreadDocuments campaignId={campaignId} own={ownDocuments} />}
