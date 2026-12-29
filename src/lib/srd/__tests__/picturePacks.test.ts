@@ -84,9 +84,16 @@ describe('packs on the server', () => {
 
   it('names no entry in an address', async () => {
     const addresses = await picturePackAddresses(serverWith([row('item', 'longsword'), row('monster', 'wolf'), row('class', 'wizard')]));
-    // The item, and the monster as a square and for the cards of fights
-    expect(addresses).toHaveLength(3);
+    // The item, and the monster as a square and in both sizes for the cards of fights
+    expect(addresses).toHaveLength(4);
     expect(addresses.join()).not.toMatch(/longsword|wolf|wizard/);
+  });
+
+  it('has the size of the desktop pictures in the version of their pack alone', async () => {
+    const addresses = await picturePackAddresses(serverWith([row('monster', 'wolf')]));
+    const [square, small, large] = ['monster', 'wide', 'wide-large'].map((kind) => addresses.find((address) => address.includes(`/${kind}/`))?.split('?')[1]);
+    expect(small).toBe(square);
+    expect(large).not.toBe(small);
   });
 
   it('makes a pack once, and again only for another version', async () => {
