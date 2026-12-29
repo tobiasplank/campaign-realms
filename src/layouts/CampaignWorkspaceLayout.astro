@@ -113,8 +113,8 @@ let runningSession: RunningSession | null = null;
 let units: UnitSystem | undefined;
 // The assistant's symbol asks for the agreements only where it is switched on
 let assistantOn = false;
-// Own characters: the browser takes over what DM roles change on them, `waits` what they changed before
-let ownCharacters: { id: string; waits: boolean }[] = [];
+// Own characters: the browser takes over what DM roles change on them, `waits` and `changes` what they changed before
+let ownCharacters: { id: string; waits: boolean; changes: boolean }[] = [];
 // DM roles hear when the room for texts runs out
 let storage: StorageNoticeData | null = null;
 // What guests see on the invite, for the preview in the invite dialog
@@ -131,13 +131,13 @@ if (campaign.id) {
     db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings').eq('id', campaign.id).maybeSingle(),
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('plan_limits').select('campaign_text_bytes').eq('plan', 'free').maybeSingle() : null,
-    user && !user.isAdmin ? db.from('characters').select('id, character_edits(character_id)').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
+    user && !user.isAdmin ? db.from('characters').select('id, character_edits(character_id), character_play_requests(kind)').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
   ]);
   // Without both numbers there is no notice; the page works without it
   if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');
   // Without an answer they wait for the next page
   if (own?.error) logApiError('campaign', 'Loading own characters failed', own.error);
-  ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null }));
+  ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null, changes: row.character_play_requests.some(({ kind }) => kind === 'change') }));
   if (data) runningSession = { id: data.id, startedAt: data.started_at, plannedEndAt: data.planned_end_at };
   units = campaignUnitSystem(settings?.module_settings);
   assistantOn = assistantEnabled(settings?.module_settings) && !user?.isAdmin;
