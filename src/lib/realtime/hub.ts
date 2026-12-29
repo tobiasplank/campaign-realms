@@ -14,7 +14,7 @@
  * The connection to Realtime breaks now and then (its service restarts, the
  * network fails). The streams to the browsers stay open then, so nobody would
  * notice: listeners hear of the gap through `onGap`, once the topic is heard
- * again and every `DEAF_MS` until then (2026-12-29).
+ * again and now and then until then (`DEAF_MS`) (2026-12-29).
  */
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '../supabase';
@@ -29,11 +29,12 @@ interface Topic {
   missed: boolean;
   /** Who waits for the topic to be heard */
   waiting: Set<() => void>;
-  timers: { deaf?: ReturnType<typeof setInterval>; again?: ReturnType<typeof setTimeout> };
+  timers: { deaf?: ReturnType<typeof setTimeout>; again?: ReturnType<typeof setTimeout> };
 }
 
-/** While a topic is not heard its listeners load by themselves this often */
+/** While a topic is not heard its listeners load by themselves: first after this time, then after twice as long, at most `DEAF_MAX_MS` */
 export const DEAF_MS = 30_000;
+const DEAF_MAX_MS = 120_000;
 /** A channel that Realtime closed is opened again after this time; after errors the library tries by itself */
 const REOPEN_MS = 5_000;
 /** How long a new stream waits for its topics; later it opens anyway and hears of the gap */
@@ -66,10 +67,11 @@ function notifyAll(listeners: Iterable<(payload: unknown) => void>, payload: unk
 const tellGap = (topic: Topic) => notifyAll([...topic.listeners.values()].filter((onGap) => onGap !== undefined), undefined);
 
 function connect(supabase: SupabaseClient, name: string, topic: Topic): void {
-  const deaf = () => {
-    topic.joined = false;
-    topic.missed = true;
-    topic.timers.deaf ??= setInterval(() => tellGap(topic), DEAF_MS);
+  const tellSoon = (wait: number) => {
+    topic.timers.deaf = setTimeout(() => {
+      tellGap(topic);
+      tellSoon(Math.min(DEAF_MAX_MS, wait * 2));
+    }, wait);
   };
   const channel = supabase
     .channel(name, { config: { private: true } })
@@ -78,7 +80,7 @@ function connect(supabase: SupabaseClient, name: string, topic: Topic): void {
       // Left with its last listener
       if (topics.get(name) !== topic) return;
       if (status === 'SUBSCRIBED') {
-        clearInterval(topic.timers.deaf);
+        clearTimeout(topic.timers.deaf);
         topic.timers.deaf = undefined;
         topic.joined = true;
         for (const heard of topic.waiting) heard();
@@ -88,7 +90,9 @@ function connect(supabase: SupabaseClient, name: string, topic: Topic): void {
         return;
       }
       console.warn('[realtime] Channel failed:', status, err?.name ?? 'unknown');
-      deaf();
+      topic.joined = false;
+      topic.missed = true;
+      if (topic.timers.deaf === undefined) tellSoon(DEAF_MS);
       if (status !== 'CLOSED') return;
       topic.channel = null;
       topic.timers.again ??= setTimeout(() => {
@@ -117,7 +121,7 @@ function listenChanges(topicName: string, listener: (payload: unknown) => void, 
   return () => {
     if (!listened.listeners.delete(listener) || listened.listeners.size > 0) return;
     if (topics.get(topicName) === listened) topics.delete(topicName);
-    clearInterval(listened.timers.deaf);
+    clearTimeout(listened.timers.deaf);
     clearTimeout(listened.timers.again);
     if (listened.channel) void supabase.removeChannel(listened.channel);
   };

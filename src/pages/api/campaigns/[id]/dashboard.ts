@@ -48,7 +48,8 @@ export const GET: APIRoute = async (context) => {
     if (visits.error) throw visits.error;
     // An open page counts, also a sheet or one in the background; the heartbeat only knows campaign pages in front
     const seen = new Map((visits.data ?? []).map((row) => [row.user_id, row.seen_at]));
-    if (isDm) for (const id of whoIsOn(campaignId)) seen.set(id, new Date().toISOString());
+    // The reader is one of them: their time is the server's clock for all others (readiness.ts)
+    if (isDm) for (const id of [userId, ...whoIsOn(campaignId)]) seen.set(id, new Date().toISOString());
     const presence = [...seen].map(([id, seenAt]) => ({ userId: id, seenAt }));
     return json({ success: true, attention, presence, waiting });
   } catch (err) {

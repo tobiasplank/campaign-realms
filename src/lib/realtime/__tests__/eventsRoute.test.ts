@@ -106,8 +106,12 @@ describe('the campaign stream and its reader', () => {
   it('hears its topics before it opens, and says when signals got lost on the way', async () => {
     const { said } = await open();
     expect(held).toEqual({ now: 0, whileListening: 2 });
-    gaps.get(`campaign:${CAMPAIGN}`)?.();
-    await vi.advanceTimersByTimeAsync(0);
+    // Both topics at once, told once and not by all streams in the same moment
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    gaps.forEach((gap) => gap());
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(said).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(5_000);
     expect(said).toEqual(['role {"role":"dm"}', 'resync {}']);
   });
 

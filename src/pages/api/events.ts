@@ -18,6 +18,8 @@ import type { CampaignRole } from '../../types/database.types';
 
 /** How often an open stream reads the role without being told of a change */
 const ROLE_CHECK_MS = 5 * 60_000;
+/** Pages that lost their stream or signals together come back spread over this time */
+const SPREAD_MS = 4_000;
 
 /**
  * Server-sent events with change signals (phase F3).
@@ -84,14 +86,21 @@ export const GET: APIRoute = async (context) => {
     kind: 'signals',
     campaignId: role ? campaignParam : null,
     signal: context.request.signal,
-    retryMs: 5000,
+    retryMs: 3000 + Math.round(Math.random() * SPREAD_MS),
     start: ({ send, end }) => {
       // An event of its own: pages from before it read `build` strictly
       send('client', serverVersions());
       send('build', { id: ownBuild() });
       if (role) send('role', { role });
 
-      const resync = () => send('resync', {});
+      // Both topics lose their signals together: one word is enough
+      let resyncing: ReturnType<typeof setTimeout> | null = null;
+      const resync = () => {
+        resyncing ??= setTimeout(() => {
+          resyncing = null;
+          send('resync', {});
+        }, Math.random() * SPREAD_MS);
+      };
       let stopCampaign: (() => void) | null = null;
       checkRole = async () => {
         // Platform admins have no role, and there is nothing to take from them
@@ -114,6 +123,7 @@ export const GET: APIRoute = async (context) => {
       }, resync);
       if (campaignTopic) stopCampaign = listen(campaignTopic, (signal) => send('change', signal), resync);
       return () => {
+        if (resyncing !== null) clearTimeout(resyncing);
         stopUser();
         stopCampaign?.();
         stopCampaign = null;

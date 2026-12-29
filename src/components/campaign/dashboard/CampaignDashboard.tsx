@@ -130,7 +130,7 @@ function fetchAttention(campaignId: string): Promise<DashboardState> {
 }
 
 /** Online markers move on without a reload */
-const READINESS_TICK_MS = 60 * 1000;
+const READINESS_TICK_MS = 30 * 1000;
 
 /** Records the visit once per page load; the answer is the start of the window and the entries read after it */
 function markVisit(campaignId: string): Promise<{ since: string | null; readIds: string[] }> {
@@ -505,7 +505,6 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   const [attention, setAttention] = useState<CampaignAttention | null>(null);
   const [presence, setPresence] = useState<Map<string, string> | null>(null);
   const [waiting, setWaiting] = useState<AttentionCharacter[]>([]);
-  const [now, setNow] = useState(() => Date.now());
   const [attentionFailed, setAttentionFailed] = useState(false);
   const [since, setSince] = useState<string | null | undefined>(undefined);
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
@@ -659,16 +658,21 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     };
   }, [attention, waiting, campaignId, identity, records]);
 
-  // Heartbeats aren't broadcast: DM roles ask for them again while the dashboard stays open
+  // Who is there isn't broadcast: DM roles ask again while the dashboard is in front, and at once when it comes back
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-      if (!isDm || document.visibilityState !== 'visible') return;
+    if (!isDm) return;
+    const ask = () => {
+      if (document.visibilityState !== 'visible') return;
       fetchAttention(campaignId)
         .then((result) => setPresence(new Map(result.presence.map((row) => [row.userId, row.seenAt]))))
         .catch((err) => console.warn('[dashboard] Refreshing who is online failed:', err));
-    }, READINESS_TICK_MS);
-    return () => window.clearInterval(timer);
+    };
+    const timer = window.setInterval(ask, READINESS_TICK_MS);
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', ask);
+    };
   }, [campaignId, isDm]);
 
   useRealtime(campaignId, ATTENTION_TABLES, () => setAttentionRun((count) => count + 1), { throttleMs: 1000 });
@@ -792,7 +796,6 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
           unapproved: new Set([...attention.unapproved, ...waiting].map((item) => item.characterId).filter((id) => !stillApproved.has(id))),
           presence,
           dmView: isDm,
-          now,
         })
       : [];
   const ownLine = isDm ? null : (readiness.find((line) => line.userId === props.userId) ?? null);

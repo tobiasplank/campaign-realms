@@ -131,6 +131,14 @@ describe('change signals while the connection to Realtime breaks', () => {
     expect([one.gap.mock.calls.length, two.gap.mock.calls.length, channels.length]).toEqual([2, 2, 1]);
   });
 
+  it('a long gap is told less and less often', () => {
+    const { gap } = hear();
+    channels[0].says('CHANNEL_ERROR');
+    vi.advanceTimersByTime(3_600_000);
+    expect(gap.mock.calls.length).toBeGreaterThan(25);
+    expect(gap.mock.calls.length).toBeLessThan(35);
+  });
+
   it('a channel that Realtime closed is opened again', () => {
     const { heard, gap } = hear();
     channels[0].says('SUBSCRIBED');

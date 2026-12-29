@@ -12,8 +12,8 @@ import type { CampaignRole } from '../../types/database.types';
 export const CHARACTER_ISSUES = ['draft', 'handover', 'approval', 'play-state'] as const;
 export type CharacterIssue = (typeof CHARACTER_ISSUES)[number];
 
-/** Presence heartbeat interval of the workspace layout, plus a margin for a late beat */
-export const ONLINE_WINDOW_MS = 6 * 60 * 1000;
+/** Whoever has a page of the campaign open was seen at the moment of the answer; the margin covers a stream that is just coming back */
+export const ONLINE_WINDOW_MS = 90 * 1000;
 
 export interface ReadinessMember {
   id: string;
@@ -35,11 +35,10 @@ export interface ReadinessInput {
   records: readonly ReadinessRecord[];
   /** Characters whose current sheet has no approval */
   unapproved: ReadonlySet<string>;
-  /** DM roles: last heartbeat per member; null for players (they read only their own row) */
+  /** DM roles: when each member was seen last; null for players (they read only their own row) */
   presence: ReadonlyMap<string, string> | null;
   /** Whether the reader sees other members' shared sections (DM roles) */
   dmView: boolean;
-  now: number;
 }
 
 export interface CharacterReadiness {
@@ -77,6 +76,8 @@ export function isOnline(seenAt: string | undefined, now: number): boolean {
 
 /** One line per player (role `player`; DM roles and guests don't need a character), in member order */
 export function sessionReadiness(input: ReadinessInput): PlayerReadiness[] {
+  // The reader is seen right now: the latest time is the server's clock at the moment of the answer, whatever this device's says and however old the answer is
+  const now = Math.max(0, ...[...(input.presence?.values() ?? [])].map((at) => Date.parse(at) || 0));
   return input.members
     .filter((member) => member.role === 'player')
     .map((member) => {
@@ -85,7 +86,7 @@ export function sessionReadiness(input: ReadinessInput): PlayerReadiness[] {
         .map((record) => ({ id: record.id, issues: characterIssues(record, input.unapproved, input.dmView) }));
       const character = characters.reduce<CharacterReadiness | null>((best, item) => (!best || item.issues.length < best.issues.length ? item : best), null);
       const lastSeen = input.presence?.get(member.id) ?? null;
-      const online = input.presence ? isOnline(lastSeen ?? undefined, input.now) : null;
+      const online = input.presence ? isOnline(lastSeen ?? undefined, now) : null;
       return { userId: member.id, character, online, lastSeen, ready: character !== null && character.issues.length === 0 && online !== false };
     });
 }

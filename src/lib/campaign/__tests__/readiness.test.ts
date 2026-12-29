@@ -49,9 +49,9 @@ describe('sessionReadiness', () => {
       presence: new Map([
         ['a', new Date(now - 1000).toISOString()],
         ['b', new Date(now - 1000).toISOString()],
+        ['dm', new Date(now).toISOString()],
       ]),
       dmView: true,
-      now,
     });
     expect(lines.map((line) => line.userId)).toEqual(['a', 'b', 'c']);
     expect(lines[0]).toEqual({ userId: 'a', character: { id: 'a2', issues: [] }, online: true, lastSeen: new Date(now - 1000).toISOString(), ready: true });
@@ -59,10 +59,16 @@ describe('sessionReadiness', () => {
     expect(lines[2]).toEqual({ userId: 'c', character: null, online: false, lastSeen: null, ready: false });
   });
 
+  it('measures who is online by the answer, not by the clock of the device', () => {
+    const online = (ago: number) =>
+      sessionReadiness({ members: [{ id: 'a', role: 'player' }], records: [], unapproved: new Set(), dmView: true, presence: new Map([['dm', '2020-01-01T12:10:00Z'], ['a', new Date(Date.parse('2020-01-01T12:10:00Z') - ago).toISOString()]]) })[0].online;
+    expect([online(0), online(60_000), online(180_000)]).toEqual([true, true, false]);
+  });
+
   it('is ready without presence on a player\'s own line and never counts reserve characters', () => {
-    const [line] = sessionReadiness({ members: [{ id: 'a', role: 'player' }], records: [record('a1', 'a')], unapproved: new Set(), presence: null, dmView: false, now });
+    const [line] = sessionReadiness({ members: [{ id: 'a', role: 'player' }], records: [record('a1', 'a')], unapproved: new Set(), presence: null, dmView: false });
     expect(line).toMatchObject({ online: null, ready: true });
-    const [empty] = sessionReadiness({ members: [{ id: 'a', role: 'player' }], records: [record('a1', 'a', { reserve: true })], unapproved: new Set(), presence: null, dmView: false, now });
+    const [empty] = sessionReadiness({ members: [{ id: 'a', role: 'player' }], records: [record('a1', 'a', { reserve: true })], unapproved: new Set(), presence: null, dmView: false });
     expect(empty.character).toBeNull();
   });
 });
