@@ -7,10 +7,11 @@
  */
 import { useMemo } from 'react';
 import ActionMenu from '../base/ActionMenu';
+import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { reportOutcome, reportSides } from '../../lib/encounters/card';
 import { formatMessage } from '../../lib/ui/format';
-import FightCard, { FightSides } from './FightCard';
+import FightCard, { FightSides, RewardTag } from './FightCard';
 import { pastTitle, useFightManager, type FightManagerInput } from './useFightManager';
 import type { FightHistory } from './useFightReports';
 import '../../styles/fight.css';
@@ -27,7 +28,8 @@ export default function RecentFights({ history, historyHref, ...manager }: Props
   const { dictionary, lang, portraits } = manager;
   const t = dictionary.encounters.history;
   const c = dictionary.encounters.card;
-  const { items, dialogs } = useFightManager(manager);
+  const { items, dialogs, rewardOf, distribute, skip, working } = useFightManager(manager);
+  const r = dictionary.encounters.reward;
   const date = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }), [lang]);
   if (!history || history.fights.length === 0) return null;
 
@@ -48,27 +50,40 @@ export default function RecentFights({ history, historyHref, ...manager }: Props
           const report = stored?.report;
           const title = pastTitle(dictionary, stored);
           const sides = report && reportSides(report);
+          const reward = rewardOf(fight, stored, history.loot.get(fight.id));
           return (
             <li key={fight.id}>
               <FightCard
                 dictionary={dictionary}
                 status={report ? reportOutcome(report) : null}
                 title={title}
+                marks={reward?.state === 'open' && <RewardTag dictionary={dictionary} />}
                 place={report?.place}
                 meta={[
                   ...(report ? [formatMessage(report.rounds === 1 ? c.rounds.one : c.rounds.many, { count: report.rounds })] : []),
                   date.format(new Date(fight.endedAt)),
                   ...(report?.edited ? [c.changed] : []),
+                  ...(reward?.state === 'given' || reward?.state === 'skipped' ? [formatMessage(r[reward.state], { time: date.format(new Date(reward.at)) })] : []),
                 ]}
                 image={sides?.lead?.image ?? null}
                 sides={sides && <FightSides party={sides.party} opponents={sides.opponents} unknown={sides.unknown} portraits={portraits} dictionary={dictionary} />}
                 actions={
                   <>
+                    {reward?.state === 'open' && (
+                      <>
+                        <Button size="sm" icon="gift" busy={working === fight.id} disabled={working !== null} aria-label={formatMessage(r.distributeNamed, { title })} onClick={() => distribute(fight, stored)}>
+                          {r.distribute}
+                        </Button>
+                        <Button size="sm" variant="secondary" disabled={working !== null} title={r.skipHint} aria-label={formatMessage(r.skipNamed, { title })} onClick={() => skip(fight)}>
+                          {r.skipShort}
+                        </Button>
+                      </>
+                    )}
                     <a href={`${historyHref}?fight=${fight.id}`} className="realm-btn realm-btn--secondary realm-btn--sm" aria-label={formatMessage(c.viewNamed, { title })}>
                       <Icon name="eye" />
                       {c.view}
                     </a>
-                    <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title })} items={items(fight, stored, history.unconfirmed.has(fight.id))} />
+                    <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title })} items={items(fight, stored, history.unconfirmed.has(fight.id), reward?.state === 'open' ? null : reward)} />
                   </>
                 }
               />

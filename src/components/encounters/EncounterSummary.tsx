@@ -41,10 +41,14 @@ interface EncounterSummaryProps {
   onDistribute?: () => void;
   /** DM roles: when the loot was handed out last, on whichever device; null while it wasn't */
   distributedAt?: string | null;
+  /** DM roles: nobody hands it out; it stays possible afterwards */
+  onSkip?: () => void;
+  /** DM roles: when it was skipped; null while it wasn't */
+  skippedAt?: string | null;
   busy?: boolean;
   /** DM roles: what else the end asks for, a row of its own above the loot */
   extra?: ReactNode;
-  /** A fight of the history (S1b): no loot line */
+  /** A fight of the history (S1b): players read no loot line */
   past?: boolean;
   /** A DM role's note on the fight (plan 20261221_plan_next_stage/02, phase 3) */
   note?: string;
@@ -54,7 +58,7 @@ interface EncounterSummaryProps {
   you: FightReader;
 }
 
-export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributedAt = null, busy = false, extra, past = false, note, changed = false, you }: EncounterSummaryProps) {
+export default function EncounterSummary({ dictionary, lang, state, endedAt, portraits, onClose, onDistribute, distributedAt = null, onSkip, skippedAt = null, busy = false, extra, past = false, note, changed = false, you }: EncounterSummaryProps) {
   const t = dictionary.encounters.run.summary;
   const summary = useMemo(() => summarize(state), [state]);
   const number = useMemo(() => new Intl.NumberFormat(lang), [lang]);
@@ -145,18 +149,28 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
       </div>
 
       {extra}
-      {!past && (
+      {(!past || onDistribute) && (
       <footer className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
         {onDistribute && distributedAt ? (
           <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg">
             <Icon name="check" className="text-success" />
             {formatMessage(t.distributedAt, { time: times.format(new Date(distributedAt)) })}
           </p>
+        ) : onDistribute && skippedAt ? (
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg">
+            <Icon name="check" className="text-fg-muted" />
+            {formatMessage(t.skippedAt, { time: times.format(new Date(skippedAt)) })}
+          </p>
         ) : (
-          <p className="flex min-w-0 flex-1 items-center gap-2 text-xs text-fg-muted">
-            <Icon name="package" />
+          <p className="flex min-w-0 grow basis-64 items-center gap-2 text-xs text-fg-muted">
+            <Icon name="package" className="shrink-0" />
             {onDistribute ? t.lootDm : t.lootPlayer}
           </p>
+        )}
+        {onSkip && !distributedAt && !skippedAt && (
+          <Button variant="secondary" disabled={busy} onClick={onSkip}>
+            {t.skip}
+          </Button>
         )}
         {onDistribute &&
           (distributedAt && asking ? (
@@ -164,6 +178,10 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
           ) : distributedAt ? (
             <Button variant="secondary" size="sm" icon="package" busy={busy} onClick={() => setAsking(true)}>
               {t.distributeAgain}
+            </Button>
+          ) : skippedAt ? (
+            <Button variant="secondary" size="sm" icon="package" busy={busy} onClick={onDistribute}>
+              {t.distributeAfterAll}
             </Button>
           ) : (
             <Button variant="primary" icon="package" busy={busy} onClick={onDistribute}>

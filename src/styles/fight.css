@@ -375,6 +375,11 @@
   color: var(--realm-text-gold);
 }
 
+.realm-fight-tag[data-status="reward"] {
+  border-color: var(--realm-text-secondary);
+  color: var(--realm-text-primary);
+}
+
 .realm-fight-tag[data-status="defeat"] {
   border-color: var(--realm-status-danger-border);
   background-image: linear-gradient(var(--realm-status-danger-bg), var(--realm-status-danger-bg));

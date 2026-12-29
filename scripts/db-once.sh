@@ -202,8 +202,8 @@ expect "Refused entries store no row" "$(sql -c "select string_agg(revision::tex
 
 # --- The loot of a fight (distribute_encounter_loot) ---
 sql > /dev/null <<'SQL'
-insert into once.ids (name) values ('fight'), ('running'), ('loot-1'), ('loot-2'), ('loot-3'), ('loot-4');
-insert into public.campaign_encounters (id, campaign_id, status, started_by, ended_at) values (once.id('fight'), once.id('camp'), 'ended', once.id('dm'), now());
+insert into once.ids (name) values ('fight'), ('running'), ('byhand'), ('raced'), ('loot-1'), ('loot-2'), ('loot-3'), ('loot-4'), ('loot-5'), ('loot-6');
+insert into public.campaign_encounters (id, campaign_id, status, started_by, ended_at) values (once.id('fight'), once.id('camp'), 'ended', once.id('dm'), now()), (once.id('byhand'), once.id('camp'), 'ended', once.id('dm'), now()), (once.id('raced'), once.id('camp'), 'ended', once.id('dm'), now());
 insert into public.campaign_encounters (id, campaign_id, status, started_by) values (once.id('running'), once.id('camp'), 'running', once.id('dm'));
 SQL
 hand() { echo "public.distribute_encounter_loot(once.id('camp'), once.id('${4:-fight}'), once.id('$1'), $2, ${3:-jsonb_build_array(once.entry('character'))})"; }
@@ -221,6 +221,14 @@ expect "The loot of a running fight" "$(as dm "$(hand loot-4 null "'[]'" running
 expect "DM roles see it" "$(as dm2 "(select count(*) from public.campaign_encounter_loot)")" 1
 expect "Players don't" "$(as player "(select count(*) from public.campaign_encounter_loot)")" 0
 expect "Nobody writes the row" "$(as dm "(select 1 from public.campaign_encounter_loot for update)")" "42501"
+skip() { echo "public.skip_encounter_loot(once.id('camp'), once.id('$1'))"; }
+settled() { sql -c "select case when l.skipped then 'skipped' else i.name end from public.campaign_encounter_loot l left join once.ids i on i.id = l.distribution_id where l.encounter_id = once.id('$1')"; }
+both "Handed out, and skipped at the same moment" "$(hand loot-5 null "" raced)" "$(skip raced)" "true" "40001 loot_distributed"
+expect "It counts as handed out, once" "$(settled raced) $(of loot-5)" "loot-5 1"
+both "Skipped, and handed out at the same moment" "$(skip byhand)" "$(hand loot-6 null "" byhand)" "true" "true"
+expect "It counts as handed out, once" "$(settled byhand) $(of loot-6)" "loot-6 1"
+expect "Sent again after a lost answer" "$(as dm2 "$(hand loot-6 null "" byhand)") $(of loot-6)" "false 1"
+expect "Handed out can't be skipped" "$(as dm "$(skip byhand)")" "40001 loot_distributed"
 expect "It goes with its fight" "$(sql -c "delete from public.campaign_encounters where id = once.id('fight')" -c "select count(*) from public.campaign_encounter_loot")" 0
 
 # --- The same distribution id in two campaigns ---

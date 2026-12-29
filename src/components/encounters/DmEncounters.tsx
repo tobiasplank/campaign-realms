@@ -54,6 +54,7 @@ import { useHiddenRolls } from './useHiddenRolls';
 import { useLootContext } from './useLootContext';
 import { useNpcBooking } from './useNpcBooking';
 import { useParticipants } from './useParticipants';
+import { usePastLoot } from './usePastLoot';
 import { usePausedFights } from './usePausedFights';
 import { usePreparedFacts } from './usePreparedFacts';
 import { useSheetCombat } from './useSheetCombat';
@@ -242,7 +243,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   // The end screen comes the moment a fight ends
   useEffect(() => whenIdle(EncounterSummary.preload), []);
   useReportWriter(props.campaignId, keys, identity, finished?.id ?? null, props.history !== 0 && !!running.loaded && readsWhole(running.loaded), t.history.blocked);
-  const { handOverFirst, dialogs: handOverDialog } = useFightManager({ dictionary, lang: props.lang, campaignId: props.campaignId, keys, identity, sources: props.sources, portraits, isDm: true, onChanged: past.reload });
+  const { handOverFirst, dialogs: handOverDialog } = useFightManager({ dictionary, lang: props.lang, campaignId: props.campaignId, campaignBase: props.campaignBase, keys, identity, sources: props.sources, portraits, isDm: true, onChanged: past.reload });
+  const { skip, working } = usePastLoot({ dictionary, lang: props.lang, campaignId: props.campaignId, campaignBase: props.campaignBase, keys, identity, sources: props.sources, onChanged: running.reload });
   /** Values of earlier fights nobody took over go to the sheets first, so nobody starts with the old ones */
   const startFight = async (...args: Parameters<typeof start>) => {
     if (!keys) return;
@@ -307,7 +309,9 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         onClose={() => endMarks.add('closed')}
         onDistribute={() => void distribute(shown.state, finished.id)}
         distributedAt={handedOut?.at ?? null}
-        busy={distributing}
+        onSkip={() => void skip(finished.id)}
+        skippedAt={running.loaded.lootSkipped}
+        busy={distributing || working !== null}
         extra={props.maps && <TakeFoesOff lang={props.lang} campaignId={props.campaignId} identity={identity} encounter={finished.id} state={shown.state} />}
         note={shown.note}
         changed={shown.changed}
@@ -468,7 +472,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         onStartOpen={(id) => setStarting(starting === id ? null : id)}
         onStart={(item, surprised) => void startFight(item.payload, surprised, item.id)}
       />
-      <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />
+      <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} campaignBase={props.campaignBase} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />
       </div>
     );
   };

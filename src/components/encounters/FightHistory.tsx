@@ -22,7 +22,7 @@ import { logCount } from '../../lib/encounters/fightLog';
 import { reportState } from '../../lib/encounters/reportState';
 import FightLog from './FightLog';
 import EncounterSummary from './EncounterSummary';
-import { STATUS_ICONS } from './FightCard';
+import { RewardTag, STATUS_ICONS } from './FightCard';
 import { pastTitle, useFightManager, type FightManagerInput } from './useFightManager';
 import type { FightHistory as History } from './useFightReports';
 import '../../i18n/parts/base';
@@ -55,7 +55,8 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
   const t = dictionary.encounters.history;
   const m = dictionary.encounters.manage;
   const card = dictionary.encounters.card;
-  const { items, dialogs } = useFightManager(manager);
+  const { items, dialogs, rewardOf, distribute, skip, working } = useFightManager(manager);
+  const r = dictionary.encounters.reward;
   // DM roles choose several fights to delete; null outside of that
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
   const [asking, setAsking] = useState(false);
@@ -78,6 +79,7 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
     window.history.replaceState(null, '', id ? `${window.location.pathname}?${FIGHT_PARAM}=${id}` : window.location.pathname);
   };
   const date = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }), [lang]);
+  const day = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }), [lang]);
 
   if (failed && !history) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!history) return <Icon name="loader" className="animate-spin text-accent" />;
@@ -86,6 +88,8 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
   const report = fight ? history.reports.get(fight.id)?.report : undefined;
   if (fight) {
     const state = report ? reportState(report) : null;
+    const stored = history.reports.get(fight.id);
+    const reward = rewardOf(fight, stored, history.loot.get(fight.id));
     const you = state ? readerAmong(state.combatants, (id) => own.has(id)) : NOBODY;
     return (
       <div className="space-y-4">
@@ -94,11 +98,15 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
             <Icon name="arrow-left" />
             {t.back}
           </button>
-          <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title: pastTitle(dictionary, history.reports.get(fight.id)) })} items={items(fight, history.reports.get(fight.id), history.unconfirmed.has(fight.id))} />
+          <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title: pastTitle(dictionary, stored) })} items={items(fight, stored, history.unconfirmed.has(fight.id))} />
         </div>
         {state ? (
           <>
-            <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} note={report?.note} changed={report?.edited !== undefined} you={you} past />
+            <EncounterSummary dictionary={dictionary} lang={lang} state={state} endedAt={fight.endedAt} portraits={portraits} onClose={() => setOpen(null)} note={report?.note} changed={report?.edited !== undefined} you={you} past
+              {...(reward ? { onDistribute: () => distribute(fight, stored), onSkip: () => skip(fight), busy: working !== null } : {})}
+              distributedAt={reward?.state === 'given' ? reward.at : null}
+              skippedAt={reward?.state === 'skipped' ? reward.at : null}
+            />
             <section className="space-y-2 rounded-xl border border-line-subtle realm-surface p-4" aria-labelledby="fight-log">
               <h2 id="fight-log" className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">
                 {formatMessage(dictionary.encounters.attack.logCount, { count: logCount(state) })}
@@ -196,11 +204,13 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
             const report = stored?.report;
             const title = pastTitle(dictionary, stored);
             const outcome = report ? reportOutcome(report) : null;
+            const reward = rewardOf(item, stored, history.loot.get(item.id));
             const reason = selected?.has(item.id) ? reasonOf(item) : null;
             const facts = [
               ...(report && outcome ? [card.status[outcome], formatMessage(report.rounds === 1 ? card.rounds.one : card.rounds.many, { count: report.rounds })] : []),
               date.format(new Date(item.endedAt)),
               ...(report?.edited ? [card.changed] : []),
+              ...(reward?.state === 'given' || reward?.state === 'skipped' ? [formatMessage(r[reward.state], { time: day.format(new Date(reward.at)) })] : []),
             ];
             const text = (
               <>
@@ -209,6 +219,7 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
                   <span className="block break-words text-sm font-semibold text-fg">{title}</span>
                   <span className="block text-xs text-fg-secondary">{facts.join(' · ')}</span>
                   {reason ? <span className="block text-xs text-warning">{reason}</span> : manager.isDm && history.unconfirmed.has(item.id) && <span className="block text-xs text-fg-muted">{m.waitingMark}</span>}
+                  {reward?.state === 'open' && <span className="mt-1 block"><RewardTag dictionary={dictionary} /></span>}
                 </span>
               </>
             );
@@ -225,7 +236,7 @@ export default function FightHistory({ history, failed, listHref, own, ...manage
                       {text}
                       <Icon name="chevron-right" className="shrink-0 text-fg-muted" />
                     </button>
-                    <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title })} items={items(item, stored, history.unconfirmed.has(item.id))} />
+                    <ActionMenu label={formatMessage(dictionary.encounters.pause.menu, { title })} items={items(item, stored, history.unconfirmed.has(item.id), reward)} />
                   </>
                 )}
               </li>
