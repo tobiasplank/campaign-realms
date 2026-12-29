@@ -31,7 +31,7 @@ describe('delivered files', () => {
     if (['feat', 'subclass', 'background', 'language'].includes(kind)) expect(pictures).toHaveLength(known.size);
     else expect(pictures.length).toBeGreaterThan(0);
     expect(pictures.filter(({ slug }) => !known.has(slug))).toEqual([]);
-    const wanted = pictures.flatMap(({ slug, wide }) => [`${slug}.avif`, ...(wide ? [`${slug}.wide.avif`] : [])]);
+    const wanted = pictures.flatMap(({ slug, wide }) => [`${slug}.avif`, ...(wide ? [`${slug}.wide.avif`, `${slug}.wide-large.avif`] : [])]);
     expect(existsSync(join(folder, kind)) ? readdirSync(join(folder, kind)).sort() : []).toEqual(wanted.sort());
   });
 
@@ -53,6 +53,7 @@ describe('delivered files', () => {
     expect(await sharp(await readDefaultPicture('monster', slug, 'square')).metadata()).toMatchObject({ width: 192, height: 192 });
     expect(await sharp(await readDefaultPicture('spell', defaultPicturesOf('spell')[0].slug, 'square')).metadata()).toMatchObject({ width: 192, height: 192 });
     expect(await sharp(await readDefaultPicture('monster', slug, 'wide')).metadata()).toMatchObject({ width: 569, height: 320 });
+    expect(await sharp(await readDefaultPicture('monster', slug, 'wide-large')).metadata()).toMatchObject({ width: 960, height: 540 });
   });
 
   it('are not among the public files, where an address would name the entry', () => {
@@ -87,7 +88,7 @@ describe('packs with default pictures', () => {
 
   it('hold them without asking the storage, and name none in an address', async () => {
     expect(await pathsIn([], 'item', 'longsword')).toContain(defaultPicturePath('item', 'longsword'));
-    for (const kind of ['monster', 'wide'] as const) expect(await pathsIn([], kind, 'goblin-warrior')).toContain(defaultPicturePath('monster', 'goblin-warrior'));
+    for (const kind of ['monster', 'wide', 'wide-large'] as const) expect(await pathsIn([], kind, 'goblin-warrior')).toContain(defaultPicturePath('monster', 'goblin-warrior'));
     expect(download).not.toHaveBeenCalled();
     expect((await picturePackAddresses(serverWith([]))).join()).not.toMatch(/longsword|goblin/);
   });
@@ -99,7 +100,7 @@ describe('packs with default pictures', () => {
     for (const id of all) expect(await pathsIn([], 'art', id)).toContain(artPicturePath(id));
     const endings = artPictures('end').map(({ id }) => id);
     expect([...endings].sort()).toEqual(['event-caught', 'event-defeat', 'event-ended', 'event-escape', 'event-victory']);
-    for (const id of endings) expect(await pathsIn([], 'end', id)).toContain(artPicturePath(id));
+    for (const id of endings) for (const kind of ['end', 'end-large'] as const) expect(await pathsIn([], kind, id)).toContain(artPicturePath(id));
     expect(artPictures('death').map(({ id }) => id)).toEqual(['event-death']);
     expect(await pathsIn([], 'death', 'event-death')).toEqual([artPicturePath('event-death')]);
     const places = artPictures('place').map(({ id }) => id);
@@ -113,8 +114,10 @@ describe('packs with default pictures', () => {
     const squares = await pathsIn(rows, 'monster', 'goblin-warrior');
     expect(squares).toContain(own.path);
     expect(squares).not.toContain(defaultPicturePath('monster', 'goblin-warrior'));
-    const wide = await pathsIn(rows, 'wide', 'goblin-warrior');
-    expect(wide).toContain(defaultPicturePath('monster', 'goblin-warrior'));
-    expect(wide).toContain(own.path);
+    for (const kind of ['wide', 'wide-large'] as const) {
+      const wide = await pathsIn(rows, kind, 'goblin-warrior');
+      expect(wide).toContain(defaultPicturePath('monster', 'goblin-warrior'));
+      expect(wide).toContain(own.path);
+    }
   });
 });
