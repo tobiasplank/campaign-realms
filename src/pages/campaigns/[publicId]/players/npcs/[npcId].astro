@@ -35,7 +35,7 @@ const [rulesFiles, { data: settings }] = await Promise.all([
     campaignPublicId={publicId}
     npcPublicId={npcId}
     isDm={isCampaignDm(page.role)}
-    spellsAfterRest={!isCampaignDm(page.role) && spellsOnlyAfterRest(settings?.module_settings)}
+    spellsAfterRest={spellsOnlyAfterRest(settings?.module_settings)}
     rulesFiles={rulesFiles}
   />
 </CampaignAreaLayout>

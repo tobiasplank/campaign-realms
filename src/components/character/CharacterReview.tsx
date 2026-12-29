@@ -87,6 +87,8 @@ interface CharacterReviewProps {
   ownerIsDm: boolean;
   /** The campaign's rules for characters (plan section 6.5) */
   rules: CampaignCharacterRules;
+  /** The campaign lets the character's player change prepared spells only after a rest */
+  spellsAfterRest: boolean;
 }
 
 type Section<S extends 'card' | 'sheet' | 'story' | 'state'> = OpenResult<S, 'missing' | 'damaged' | 'locked'>;
@@ -235,6 +237,7 @@ function Review({
   isDm,
   otherDmExists,
   ownerIsDm,
+  spellsAfterRest,
   rules,
   outcomes,
   openChanges,
@@ -594,6 +597,7 @@ function Review({
             userId={identity.userId}
             inventory={inventory}
             countsWear={false}
+            restsForPlayer={spellsAfterRest}
             companionAction={assign || undefined}
             portrait={<PortraitImage portrait={card?.portrait ?? null} art={card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />}
             head={(parts) => head(session, parts)}

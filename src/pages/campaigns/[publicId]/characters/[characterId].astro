@@ -12,6 +12,7 @@ import { isPublicId } from '../../../../lib/campaign/invites';
 import { campaignRoleOf, toCampaignRole } from '../../../../lib/campaign/roles';
 import { toCampaign } from '../../../../lib/campaign/campaign';
 import { parseCharacterRules } from '../../../../lib/campaign/rules';
+import { spellsOnlyAfterRest } from '../../../../lib/campaign/spellRule';
 import { isCampaignDm } from '../../../../lib/rbac';
 import { SOURCE_PARTS } from '../../../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
@@ -61,5 +62,6 @@ const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro
     otherDmExists={otherDmExists}
     ownerIsDm={ownerIsDm}
     rules={parseCharacterRules(campaign.character_rules)}
+    spellsAfterRest={!ownerIsDm && spellsOnlyAfterRest(campaign.module_settings)}
   />
 </CampaignAreaLayout>

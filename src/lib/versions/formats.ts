@@ -65,7 +65,7 @@ import type { WornItem } from '../play/equipment';
 import type { OwnChange } from '../play/encounterTrack';
 import type { Pack } from '../play/packs';
 import type { PlayRequestBody, RollAsk } from '../play/requests';
-import type { CharacterPlayState, EncounterMarker } from '../play/state';
+import type { CharacterPlayState, EncounterMarker, RestWindow } from '../play/state';
 import type { ScenePicturePayload, StagePiece } from '../presentation/piece';
 import type { StagePayload, StageQueuePayload } from '../presentation/stage';
 import type { QuestBoardPayload } from '../quests/board';
@@ -178,6 +178,7 @@ interface OptionalFields {
     | 'tempMax'
     | Inside<'companions.*', CompanionPlay>
     | Inside<'encounter', EncounterMarker>
+    | Inside<'restWindow', RestWindow>
     | Inside<'encounter.track.own[]', OwnChange>
     | Inside<'equipped.*', WornItem>
     | Inside<'packs.*', Pack>;
@@ -315,7 +316,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), optional: { art: true, 'portrait.crop': true, 'portrait.cropTall': true } },
   character_sheet: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-gaps' }, optional: { references: true, companions: true, 'build.training': true, 'build.multiclass': true, 'build.levelOrder': true, 'build.abilities.rolls': true, 'build.abilities.final': true } },
   character_story: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.17.0-alpha'), optional: { profile: true } },
-  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261224-pursuit-rounds' }, optional: { fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
+  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261229-spells-only-after-rest' }, optional: { restWindow: true, 'restWindow.before': true, fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
   npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), optional: {} },
   npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), changed: { entry: '20261222-pause-fights' }, optional: { fights: true, notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true } },
   character_proposal: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-gaps' }, optional: { 'items[].key': true, 'items[].change.reset': true } },

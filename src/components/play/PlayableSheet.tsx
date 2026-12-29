@@ -31,7 +31,7 @@ import RestQuestion from './RestQuestion';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
 import { dailyNeeds } from '../../lib/items/load';
-import { emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { closeRestWindow, emptyPlayState, heal, isDead, isDying, keepCompanions, normalizePlayState, openRestWindow, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { localize } from '../../lib/srd/content';
 import { rerollChoices, spendReroll } from '../../lib/play/rerolls';
 import { activeConditions, speedWithConditions } from '../../lib/play/conditions';
@@ -297,6 +297,7 @@ export function PlayableSheet({
   companionEdit,
   spellbookEdit,
   spellsAfterRest = false,
+  restsForPlayer = false,
   inventory,
   portrait,
   companionAction,
@@ -326,6 +327,8 @@ export function PlayableSheet({
   spellbookEdit?: SpellbookEdit;
   /** The campaign lets this reader change prepared spells only after a rest (src/lib/campaign/spellRule.ts); never set for DM roles */
   spellsAfterRest?: boolean;
+  /** The same rule holds for the member who plays the character: a rest started here leaves them their choices */
+  restsForPlayer?: boolean;
   inventory: InventoryLedgerView | null;
   session: PlaySessionValue;
   opened: PlayOpened;
@@ -352,8 +355,18 @@ export function PlayableSheet({
     setRestCount((count) => count + 1);
   };
   const build = opened.sheet?.build ?? null;
-  // With the campaign's rule the spellbook changes nothing itself: until the question after a rest is answered it leads there
-  const restOnly = !spellsAfterRest ? null : { open: restAsk ? () => openRest(restAsk) : restOpen ? showRestChoices : null };
+  // Under the campaign's rule the open choices stand in the play state, so they wait on every device and also after a rest a DM role started
+  const waits = spellsAfterRest ? play.state.restWindow : undefined;
+  const shown = spellsAfterRest ? (waits && restOpen ? waits.rest : null) : restOpen;
+  const asked = spellsAfterRest ? (waits && !restOpen ? waits.rest : null) : restAsk;
+  const answered = () => {
+    setRestAsk(null);
+    setRestOpen(null);
+    if (waits) play.update(closeRestWindow(play.state));
+  };
+  const afterRest = (rest: RestKind, state: CharacterPlayState) => ((spellsAfterRest || restsForPlayer) && restSwaps[rest] ? openRestWindow(state, rest) : state);
+  // The spellbook changes nothing itself then: until the player has answered it leads to the choices
+  const restOnly = !spellsAfterRest ? null : { open: shown ? showRestChoices : asked && restSwaps[asked] ? () => openRest(asked) : null };
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
@@ -393,6 +406,7 @@ export function PlayableSheet({
             labels={labels}
             variant={variant}
             className={className}
+            afterRest={afterRest}
             onLongRest={restSwaps.long ? () => askRest('long') : undefined}
             onShortRest={restSwaps.short ? () => askRest('short') : undefined}
             correctsDeath={session.correctsDeath}
@@ -424,12 +438,12 @@ export function PlayableSheet({
       {afterHead}
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
-      {restAsk && build && restSwaps[restAsk] && (
-        <RestQuestion about={restSwaps[restAsk]} others={roller.asks} onChange={() => openRest(restAsk)} onKeep={() => setRestAsk(null)} dictionary={dictionary} />
+      {asked && build && restSwaps[asked] && (
+        <RestQuestion about={restSwaps[asked]} others={roller.asks} onChange={() => openRest(asked)} onKeep={answered} dictionary={dictionary} />
       )}
-      {restOpen && build && (
+      {shown && build && (
         // A new rest starts a new panel: its limits count from the picks at that rest
-        <RestChoicesPanel key={`${restOpen}-${restCount}`} rest={restOpen} build={build} state={play.state} onChange={play.update} onClose={() => setRestOpen(null)} content={content} labels={labels} dictionary={dictionary} />
+        <RestChoicesPanel key={`${shown}-${restCount}-${JSON.stringify(waits)}`} rest={shown} since={waits} build={build} state={play.state} onChange={play.update} onClose={answered} content={content} labels={labels} dictionary={dictionary} />
       )}
       <CharacterSheetTabs
         sheet={sheet}

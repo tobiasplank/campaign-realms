@@ -466,7 +466,7 @@ function NpcSheetTab({
       )}
       {combat === 'build' && loaded.sheet && sheet && (
         <PlaySession lang={lang} keyVersion={record.keyVersion} writable store={store} userId={identity.userId} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
-          {(session) => <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} spellsAfterRest={spellsAfterRest} inventory={inventory} />}
+          {(session) => <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} spellsAfterRest={!isDm && spellsAfterRest} restsForPlayer={isDm && spellsAfterRest && record.settings.canPlay && record.settings.controllerId !== null} inventory={inventory} />}
         </PlaySession>
       )}
     </div>
