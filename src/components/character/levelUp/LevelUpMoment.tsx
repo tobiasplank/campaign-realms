@@ -85,6 +85,7 @@ export default function LevelUpMoment({ name, build, level, earned, href, conten
       ref={dialog}
       className="realm-level-up"
       aria-labelledby="realm-level-up-title"
+      onClose={onClose}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -115,7 +116,8 @@ export default function LevelUpMoment({ name, build, level, earned, href, conten
               <span>{formatMessage(t.news, { list: news })}</span>
             </p>
           )}
-          <a className="realm-btn realm-btn--primary realm-btn--lg realm-level-up__go" href={href}>
+          {/* Closed before the page goes: the browser may keep it and show it again on the way back */}
+          <a className="realm-btn realm-btn--primary realm-btn--lg realm-level-up__go" href={href} onClick={() => dialog.current?.close()}>
             <Icon name="level-up" />
             {t.now}
           </a>

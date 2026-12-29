@@ -52,8 +52,8 @@ export interface EncounterLinkInput {
   bookedText: string;
 }
 
-/** Whether the character fights in the running encounter */
-export function useEncounterLink({ link, state, update, limits, enabled: writable, settled, bookedText }: EncounterLinkInput): boolean {
+/** Whether the character fights in the running encounter; null until the fight is loaded */
+export function useEncounterLink({ link, state, update, limits, enabled: writable, settled, bookedText }: EncounterLinkInput): boolean | null {
   const campaignId = link?.campaignId ?? null;
   const characterId = link?.characterId ?? '';
   const identity = link?.identity ?? null;
@@ -171,5 +171,5 @@ export function useEncounterLink({ link, state, update, limits, enabled: writabl
     return () => window.clearTimeout(timer);
   }, [state, loaded, failed, derived, limits, characterId, enabled, campaignId, identity, reload]);
 
-  return fighting;
+  return fights || failed ? fighting : null;
 }

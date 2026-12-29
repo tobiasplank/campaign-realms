@@ -439,6 +439,7 @@ function View({
       {canLevelUp && build && (
         <LevelUpNotice
           characterId={record.id}
+          waits={session !== null && session.fighting !== false}
           name={name}
           build={build}
           level={advancementRules.advancement === 'free' ? build.level + 1 : earned}

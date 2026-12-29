@@ -2,7 +2,8 @@
  * Decides when a character sheet celebrates a new level (feedback of the play
  * session on 2026-12-29): once per level and device when Experience Points or
  * the DM brought it, and at every press of a level up button of the page
- * (`realm:level-up`). The celebration itself loads when it is shown.
+ * (`realm:level-up`). During a fight only the button shows it; by itself it
+ * waits for the end. The celebration itself loads when it is shown.
  */
 import { useEffect, useState, type ComponentProps } from 'react';
 import { LEVEL_UP_EVENT, levelUpUnseen, markLevelUpSeen } from '../../../lib/characters/levelUpMoment';
@@ -19,7 +20,13 @@ const LOOK_AGAIN_MS = 1500;
 /** Nobody types and no other dialog waits for an answer */
 const pageIsFree = () => !document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
 
-export default function LevelUpNotice({ characterId, earned, ...moment }: Omit<MomentProps, 'onClose' | 'onFailed'> & { characterId: string }) {
+interface NoticeProps extends Omit<MomentProps, 'onClose' | 'onFailed'> {
+  characterId: string;
+  /** The character fights, or nobody knows yet whether it does */
+  waits: boolean;
+}
+
+export default function LevelUpNotice({ characterId, waits, earned, ...moment }: NoticeProps) {
   const [open, setOpen] = useState<'by-itself' | 'asked' | null>(null);
   const { level, href } = moment;
 
@@ -30,7 +37,7 @@ export default function LevelUpNotice({ characterId, earned, ...moment }: Omit<M
   }, []);
 
   useEffect(() => {
-    if (!earned || !levelUpUnseen(characterId, level)) return;
+    if (!earned || waits || !levelUpUnseen(characterId, level)) return;
     const look = () => {
       if (!pageIsFree()) return;
       window.clearInterval(timer);
@@ -40,7 +47,7 @@ export default function LevelUpNotice({ characterId, earned, ...moment }: Omit<M
     const timer = window.setInterval(look, LOOK_AGAIN_MS);
     look();
     return () => window.clearInterval(timer);
-  }, [characterId, earned, level]);
+  }, [characterId, earned, level, waits]);
 
   useEffect(() => {
     if (open && earned) markLevelUpSeen(characterId, level);
