@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "srd-content": "patch" },
+  "summary": "Show the pictures of fight cards and endings sharp on large screens"
+}
