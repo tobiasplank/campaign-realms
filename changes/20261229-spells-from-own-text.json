@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "minor", "content": "minor", "character-sheet": "patch", "rules-engine": "minor" },
+  "summary": "Read attack, save and damage of campaign spells from their own text, prefer free ways to cast, and add Sneak Attack"
+}
