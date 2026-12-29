@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "minor" },
+  "summary": "Show everyone how long the running session lasts and what time it is"
+}

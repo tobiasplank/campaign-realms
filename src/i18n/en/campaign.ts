@@ -40,6 +40,7 @@ export const texts = {
     extend: "+{minutes} min",
     clearPlan: "Open end",
     invalidPlannedEnd: "The planned end must lie in the future and at most 24 hours after the start.",
+    clock: { played: "Session time played", time: "Time of day", hours: "{hours}:{minutes} h", now: "{time}", show: "Show time played and time of day", hide: "Hide time played and time of day" },
     barLabel: "Time left in the session",
     remainingMinutes: "{minutes} minutes left, planned end {time}",
     remainingHours: "{hours} h {minutes} min left, planned end {time}",

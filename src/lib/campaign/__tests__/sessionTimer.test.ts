@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endFromClock, endFromTimer, extendedEnd, remainingParts, timerState, validPlannedEnd, isDayOnly, isPastSession } from '../sessionTimer';
+import { nextClockChange, playedParts, endFromClock, endFromTimer, extendedEnd, remainingParts, timerState, validPlannedEnd, isDayOnly, isPastSession } from '../sessionTimer';
 
 const START = '2026-12-12T18:00:00.000Z';
 const at = (iso: string) => Date.parse(iso);
@@ -70,5 +70,22 @@ describe('sessions of the past', () => {
   it('knows sessions with only a day', () => {
     expect(isDayOnly({ startedAt: '2026-11-12T12:00:00+00:00', endedAt: '2026-11-12T12:00:00.000Z' })).toBe(true);
     expect(isDayOnly({ startedAt: '2026-11-12T12:00:00.000Z', endedAt: null })).toBe(false);
+  });
+});
+
+describe('time played', () => {
+  const start = Date.parse('2026-12-29T18:00:30Z');
+  it('counts whole minutes and never less than none', () => {
+    expect(playedParts(start, start + (2 * 60 + 14) * 60000 + 59999)).toEqual({ hours: 2, minutes: 14 });
+    expect(playedParts(start, start + 25 * 3_600_000)).toEqual({ hours: 25, minutes: 0 });
+    // A device whose clock is behind the server's
+    expect(playedParts(start, start - 90000)).toEqual({ hours: 0, minutes: 0 });
+  });
+
+  it('waits until the next minute of the session or of the clock, whichever comes first', () => {
+    expect(nextClockChange(start, start)).toBe(30000);
+    expect(nextClockChange(start, start + 30000)).toBe(30000);
+    expect(nextClockChange(start, start + 10000)).toBe(20000);
+    expect(nextClockChange(start, start - 10000)).toBe(10000);
   });
 });

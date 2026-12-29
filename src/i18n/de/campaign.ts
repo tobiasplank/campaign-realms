@@ -42,6 +42,7 @@ export const texts: typeof english = {
     extend: "+{minutes} Min.",
     clearPlan: "Offenes Ende",
     invalidPlannedEnd: "Das geplante Ende muss in der Zukunft und höchstens 24 Stunden nach dem Start liegen.",
+    clock: { played: "Spielzeit der Session", time: "Uhrzeit", hours: "{hours}:{minutes} Std.", now: "{time} Uhr", show: "Spielzeit und Uhrzeit anzeigen", hide: "Spielzeit und Uhrzeit ausblenden" },
     barLabel: "Verbleibende Zeit der Session",
     remainingMinutes: "Noch {minutes} Minuten, geplantes Ende {time}",
     remainingHours: "Noch {hours} Std. {minutes} Min., geplantes Ende {time}",

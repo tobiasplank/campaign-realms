@@ -1,6 +1,7 @@
 /**
  * Session timer bar (phase S): full width under the navbar on every
- * campaign page while a session with a planned end runs. The bar itself is
+ * campaign page while a session with a planned end runs, and the time played
+ * with the time of day in every running session (SessionClock.tsx). The bar itself is
  * one CSS animation (see .realm-session-bar in global.css); this island only
  * sets its duration and delay, keeps the screen reader text current (once a
  * minute) and follows planned-end changes live. DM roles get a notice with
@@ -10,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -26,6 +28,9 @@ interface SessionTimerProps {
   isDm: boolean;
   initial: RunningSession | null;
 }
+
+// Only pages with a running session need it
+const SessionClock = later(() => import('./SessionClock'));
 
 const LIVE_TABLES = ['campaign_sessions'] as const;
 const TICK_MS = 30000;
@@ -80,7 +85,9 @@ export default function SessionTimer({ lang, campaignId, isDm, initial }: Sessio
     } as CSSProperties;
   }, [session?.startedAt, session?.plannedEndAt, state?.durationMs]); // eslint-disable-line react-hooks/exhaustive-deps -- the animation follows only the schedule
 
-  if (!session?.plannedEndAt || !state) return null;
+  if (!session) return null;
+  const clock = <SessionClock key={session.id} lang={lang} startedAt={session.startedAt} />;
+  if (!session.plannedEndAt || !state) return <div className="shrink-0">{clock}</div>;
 
   const endTime = timeFormat.format(new Date(session.plannedEndAt));
   const parts = remainingParts(state.remainingMs);
@@ -120,6 +127,7 @@ export default function SessionTimer({ lang, campaignId, isDm, initial }: Sessio
       >
         <div className="realm-session-bar__fill" />
       </div>
+      {clock}
       {isDm && state.overdue && (
         <div className="flex flex-wrap items-center gap-3 border-b border-danger-line bg-danger-surface px-4 py-2 text-xs text-danger" role="status">
           <Icon name="clock" />
