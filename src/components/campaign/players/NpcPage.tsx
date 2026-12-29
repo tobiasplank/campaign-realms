@@ -42,7 +42,7 @@ import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCo
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import type { NpcCombat, NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import { NPC_SECRET_MAX, withSheetText } from '../../../lib/npcs/secret';
-import type { SectionHandle } from '../../../lib/characters/client';
+import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -231,7 +231,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
       <div {...tabPanelProps(TAB_PREFIX, 'profile', activeTab === 'profile')}>
         {activeTab === 'profile' &&
           (isDm ? (
-            <ProfileForm key={`${card.handle.revision}-${loaded.story?.handle.revision ?? 0}-${loaded.secret ?? ''}`} loaded={loaded} campaignId={campaignId} identity={identity} dictionary={dictionary} onSaved={reload} />
+            <ProfileForm loaded={loaded} campaignId={campaignId} identity={identity} dictionary={dictionary} onSaved={reload} />
           ) : (
             <ProfileView story={loaded.story?.value ?? null} dictionary={dictionary} />
           ))}
@@ -292,6 +292,14 @@ function ProfileView({ story, dictionary }: { story: CharacterStorySection | nul
   );
 }
 
+const storyTexts = (loaded: Pick<Loaded, 'story'>) => Object.fromEntries(STORY_INPUTS.map((field) => [field, loaded.story?.value.fields[field] ?? ''])) as Record<(typeof STORY_INPUTS)[number], string>;
+
+/**
+ * Card, story and notes are saved one by one. Each remembers what it was
+ * typed over (`base`): a part without changes follows what others save, one
+ * with changes stays as typed, and saving it is refused when others were
+ * faster.
+ */
 function ProfileForm({
   loaded,
   campaignId,
@@ -306,40 +314,59 @@ function ProfileForm({
   onSaved: () => void;
 }) {
   const t = dictionary.npcs;
-  const card = loaded.card!;
+  const [base, setBase] = useState<Pick<Loaded, 'card' | 'story' | 'secret'>>(loaded);
+  const card = base.card!;
   const [name, setName] = useState(card.value.name);
   const [role, setRole] = useState(card.value.classLabel);
-  const [story, setStory] = useState<Record<StoryInput, string>>(
-    () => ({ ...(Object.fromEntries(STORY_INPUTS.map((field) => [field, loaded.story?.value.fields[field] ?? ''])) as Record<StoryInput, string>), secrets: loaded.secret ?? '' }),
-  );
+  const [story, setStory] = useState<Record<StoryInput, string>>(() => ({ ...storyTexts(loaded), secrets: loaded.secret ?? '' }));
   // Secrets come only with a player character that became an NPC (FB-18)
-  const inputs: readonly StoryInput[] = loaded.secret ? STORY_FIELDS : STORY_INPUTS;
+  const inputs: readonly StoryInput[] = base.secret ? STORY_FIELDS : STORY_INPUTS;
   const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState(false);
 
   const cardChanged = name.trim() !== card.value.name || role.trim() !== card.value.classLabel;
-  const secretChanged = loaded.secret !== null && story.secrets.trim() !== loaded.secret.trim();
-  const storyChanged = STORY_INPUTS.some((field) => story[field].trim() !== (loaded.story?.value.fields[field] ?? ''));
+  const secretChanged = base.secret !== null && story.secrets.trim() !== base.secret.trim();
+  const storyChanged = STORY_INPUTS.some((field) => story[field].trim() !== (base.story?.value.fields[field] ?? ''));
+
+  useEffect(() => {
+    if (busy) return;
+    setBase((before) => ({ card: cardChanged ? before.card : loaded.card, story: storyChanged ? before.story : loaded.story, secret: secretChanged ? before.secret : loaded.secret }));
+    if (!cardChanged) {
+      setName(loaded.card!.value.name);
+      setRole(loaded.card!.value.classLabel);
+    }
+    setStory((typed) => ({ ...typed, ...(storyChanged ? {} : storyTexts(loaded)), ...(secretChanged ? {} : { secrets: loaded.secret ?? '' }) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only what was loaded anew is taken over, never while somebody types
+  }, [loaded]);
 
   const save = async () => {
     setBusy(true);
+    setConflict(false);
     try {
-      if (cardChanged) {
-        await saveNpcSection(campaignId, loaded.record.id, 'card', { ...card.value, name: name.trim(), classLabel: role.trim() }, card.handle, loaded.keys, identity);
-      }
       if (secretChanged) {
-        const { changeNpcSecret } = await import('../../../lib/npcs/secretStore');
-        await changeNpcSecret(campaignId, loaded.record.id, () => story.secrets.trim(), loaded.keys, identity);
+        const text = story.secrets.trim();
+        const { saveNpcSecret } = await import('../../../lib/npcs/secretStore');
+        await saveNpcSecret(campaignId, loaded.record.id, { shown: base.secret ?? '', text, fromSheet: base.story?.value.fields.secrets }, loaded.keys, identity);
+        setBase((before) => ({ ...before, secret: text }));
       }
-      if (storyChanged && loaded.story) {
+      if (cardChanged) {
+        const value = { ...card.value, name: name.trim(), classLabel: role.trim() };
+        const handle = await saveNpcSection(campaignId, loaded.record.id, 'card', value, card.handle, loaded.keys, identity);
+        setBase((before) => ({ ...before, card: { value, handle } }));
+      }
+      if (storyChanged && base.story) {
         // The secrets field stays as it is: only secretStore.ts empties it, once its text is stored elsewhere
-        const fields = { ...loaded.story.value.fields, ...Object.fromEntries(STORY_INPUTS.map((field) => [field, story[field].trim()])) };
-        await saveNpcSection(campaignId, loaded.record.id, 'story', { ...loaded.story.value, version: SECTION_VERSION, fields }, loaded.story.handle, loaded.keys, identity);
+        const fields = { ...base.story.value.fields, ...Object.fromEntries(STORY_INPUTS.map((field) => [field, story[field].trim()])) };
+        const value: CharacterStorySection = { ...base.story.value, version: SECTION_VERSION, fields };
+        const handle = await saveNpcSection(campaignId, loaded.record.id, 'story', value, base.story.handle, loaded.keys, identity);
+        setBase((before) => ({ ...before, story: { value, handle } }));
       }
       showToast(t.profileSaved);
       onSaved();
     } catch (err) {
       console.error('[npc] Saving failed:', err);
-      showToast(t.failedAction, 'danger');
+      if ((err instanceof Error && err.name === 'NpcSecretChanged') || (err instanceof CharacterApiError && err.status === 409)) setConflict(true);
+      else showToast(t.failedAction, 'danger');
     } finally {
       setBusy(false);
     }
@@ -361,13 +388,14 @@ function ProfileForm({
         {inputs.map((field) => (
           <TextField key={field} label={t[field]} value={story[field]} onChange={(value) => setStory({ ...story, [field]: value })} rows={field === 'backstory' ? 6 : 3} maxLength={field === 'secrets' ? NPC_SECRET_MAX : 4000} />
         ))}
-        {loaded.secret === null && (
+        {base.secret === null && (
           <div className="space-y-1">
             <p className="text-xs font-semibold text-fg-secondary">{t.secrets}</p>
             <p className="text-sm text-fg-muted">{t.locked}</p>
           </div>
         )}
       </div>
+      {conflict && <Alert tone="warning">{t.changedMeanwhile}</Alert>}
       <Button type="submit" variant="primary" icon="check" busy={busy} disabled={!name.trim() || (!cardChanged && !storyChanged && !secretChanged)}>
         {t.saveProfile}
       </Button>

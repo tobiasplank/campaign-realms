@@ -9,7 +9,7 @@
  * it stops, the text stands in at least one place and the next run goes on.
  */
 import type { CampaignKeys } from '../campaign/keys';
-import { ContentRequestError, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
+import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
 import { unreadableRow } from '../campaignContent/unreadable';
 import type { Identity } from '../crypto/identity';
@@ -73,6 +73,29 @@ export async function changeNpcSecret(campaignId: string, npcId: string, change:
   }
 }
 
+/** Another DM role saved a different note since this one was loaded */
+export class NpcSecretChanged extends Error {
+  override name = 'NpcSecretChanged';
+}
+
+/**
+ * Stores what a DM typed over the note they had in front of them. When the
+ * stored one is another by now, nothing is written. `fromSheet`: a text that
+ * still stood in the story and was shown with the note.
+ */
+export const saveNpcSecret = (campaignId: string, npcId: string, { shown, text, fromSheet = '' }: { shown: string; text: string; fromSheet?: string }, keys: CampaignKeys, identity: Identity): Promise<void> =>
+  changeNpcSecret(
+    campaignId,
+    npcId,
+    (stored) => {
+      if (stored.trim() === text.trim()) return stored;
+      if (![stored, withSheetText(stored, fromSheet)].some((note) => note.trim() === shown.trim())) throw new NpcSecretChanged();
+      return text;
+    },
+    keys,
+    identity,
+  );
+
 /** One run per NPC and page: its own page and the work in the background may both find it */
 const settling = new Map<string, Promise<void>>();
 
@@ -119,9 +142,18 @@ export async function fetchSettledNpcs(campaignId: string, publicId: string, key
   return fetchNpcs(campaignId);
 }
 
+/** Removes the note with its older versions, a damaged one too */
+async function removeSecret({ campaignId, id: npcId }: NpcRecord, keys: CampaignKeys, identity: Identity): Promise<void> {
+  const damaged = keys.keys.dm && (await npcSecretRowId(campaignId, npcId, keys.keys.dm.key));
+  for (const record of await fetchCampaignContent(campaignId, ['npc_secret'])) {
+    const opened = await openCampaignContent(NPC_CONTENT, record, keys, identity);
+    if (opened.ok ? sameNpc(opened.value.payload.npcId, npcId) : record.id === damaged) await deleteCampaignContent(campaignId, record.id);
+  }
+}
+
 /** Deletes the NPC and what DM roles noted about it */
 export async function deleteNpcWithSecret(record: NpcRecord, keys: CampaignKeys, identity: Identity): Promise<void> {
   await deleteNpc(record);
   // The NPC is gone; a note that stays is read by DM roles only
-  await changeNpcSecret(record.campaignId, record.id, () => '', keys, identity).catch((err: unknown) => console.error('[npc] Emptying the note failed:', err instanceof Error ? err.name : 'unknown'));
+  await removeSecret(record, keys, identity).catch((err: unknown) => console.error('[npc] Removing the note failed:', err instanceof Error ? err.name : 'unknown'));
 }

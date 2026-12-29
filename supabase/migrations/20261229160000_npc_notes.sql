@@ -101,8 +101,9 @@ as $$
 $$;
 
 /*
- * A DM role has looked at the story at this revision (0: there is none). A
- * story saved since then has to be looked at again.
+ * A DM role has looked at the story at this revision (0: there is none). When
+ * someone saved another one in between, this is refused and the browser looks
+ * again. Once confirmed it stays so: no form writes such notes into a story.
  */
 create function public.confirm_npc_story(p_character_id uuid, p_revision integer)
 returns void

@@ -33,6 +33,7 @@ export const texts = {
     cancel: "Cancel",
     created: "The NPC was created.",
     failedAction: "That didn't work. Please try again.",
+    changedMeanwhile: "Someone else with a DM role has changed this NPC in the meantime. What you typed is still here, but not all of it is saved. Copy your text, reload the page and add it there.",
     unnamed: "Unnamed NPC",
     unknown: "Unknown member",
     hidden: "Hidden",

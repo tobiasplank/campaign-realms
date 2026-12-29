@@ -35,6 +35,7 @@ export const texts: typeof english = {
     cancel: "Abbrechen",
     created: "Der NPC wurde angelegt.",
     failedAction: "Das hat nicht geklappt. Bitte versuche es erneut.",
+    changedMeanwhile: "Jemand anderes mit DM-Rolle hat diesen NPC inzwischen geändert. Deine Eingaben stehen noch hier, sind aber nicht alle gespeichert. Kopiere deinen Text, lade die Seite neu und ergänze ihn dort.",
     unnamed: "NPC ohne Namen",
     unknown: "Unbekanntes Mitglied",
     hidden: "Verborgen",

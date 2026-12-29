@@ -36,6 +36,7 @@ vi.mock('../../campaignContent/client', () => ({
     const parsed = kinds.npc_secret(row.payload);
     return parsed.ok ? { ok: true, value: { kind: 'npc_secret', payload: parsed.value }, handle: { id: row.id, revision: row.revision } } : { ok: false, reason: 'damaged' };
   },
+  deleteCampaignContent: async (_campaign: string, id: string) => void (server.rows = rows().filter((row) => row.id !== id)),
   saveCampaignContent: async (_kinds: unknown, input: { visibility: string; payload: Row['payload']; id?: string; previous?: { id: string; revision: number } }) => {
     expect(input.visibility).toBe('gm');
     const id = input.previous?.id ?? input.id!;
@@ -74,7 +75,7 @@ const OTHER = '0193a1b2-0000-7000-8000-00000000c0df';
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import { NPC_SECRET_MAX, parseNpcSecret, withSheetText } from '../secret';
-import { changeNpcSecret, deleteNpcWithSecret, fetchSettledNpcs, loadNpcSecret, npcSecretRowId, settleNpcStories } from '../secretStore';
+import { changeNpcSecret, deleteNpcWithSecret, saveNpcSecret, fetchSettledNpcs, loadNpcSecret, npcSecretRowId, settleNpcStories } from '../secretStore';
 import type { NpcRecord } from '../wire';
 
 const key = new Uint8Array(32).fill(3);
@@ -180,10 +181,33 @@ describe('changes of the note', () => {
     expect(await note()).toBe('New');
   });
 
-  it('is emptied with the NPC', async () => {
+  it('refuses a text typed over an older note, and keeps the newer one', async () => {
+    server.rows = [row({ text: 'Is a spy. Owes money.' })];
+    await expect(saveNpcSecret('c', NPC, { shown: 'Is a spy.', text: 'Is no spy.' }, keys, dm)).rejects.toMatchObject({ name: 'NpcSecretChanged' });
+    expect(await note()).toBe('Is a spy. Owes money.');
+    await saveNpcSecret('c', NPC, { shown: 'Is a spy. Owes money.', text: 'Is no spy.' }, keys, dm);
+    expect(await note()).toBe('Is no spy.');
+    // The same text from both is no conflict
+    await saveNpcSecret('c', NPC, { shown: 'Is a spy.', text: 'Is no spy. ' }, keys, dm);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it('refuses it also when the other one saves at the same moment', async () => {
     server.rows = [row()];
+    const both = await Promise.allSettled(['A', 'B'].map((text) => saveNpcSecret('c', NPC, { shown: 'Is a spy.', text }, keys, dm)));
+    expect(both.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+  });
+
+  it('knows a text that still stood in the story', async () => {
+    server.rows = [row({ text: 'Owes money.' })];
+    await saveNpcSecret('c', NPC, { shown: 'Owes money.\n\nIs a spy.', text: 'Both', fromSheet: 'Is a spy.' }, keys, dm);
+    expect(await note()).toBe('Both');
+  });
+
+  it('goes with the NPC, a damaged one too, and never the one of another', async () => {
+    server.rows = [row(), row({ id: await npcSecretRowId('c', NPC, key), closed: 'damaged' }), row({ id: 'other', payload: { v: 1, npcId: OTHER, text: 'Theirs' } })];
     await deleteNpcWithSecret({ id: NPC, campaignId: 'c' } as NpcRecord, keys, dm);
     expect(server.gone).toBe(true);
-    expect(await note()).toBe('');
+    expect(rows().map(({ id }) => id)).toEqual(['other']);
   });
 });
