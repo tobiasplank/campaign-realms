@@ -30,7 +30,9 @@ import SegmentedControl from '../base/SegmentedControl';
 import { ActionCard } from './ActionCards';
 import { actionTexts, iconOf } from './actionTexts';
 import CombatantAvatar from './CombatantAvatar';
+import type { DerivedSheet } from '../../lib/encounters/initiative';
 import type { CharacterPicture } from './useCharacterPortraits';
+import { useSneakAttack } from './useSneakAttack';
 import '../../styles/fight.css';
 
 interface PursuitAttackProps {
@@ -44,6 +46,8 @@ interface PursuitAttackProps {
   portraits: ReadonlyMap<string, CharacterPicture>;
   isDm: boolean;
   busy: boolean;
+  /** The acting character's sheet, for Sneak Attack */
+  sheet: DerivedSheet | undefined;
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
   onBack: () => void;
   say: Say;
@@ -56,7 +60,7 @@ type Strike = Pick<ChaseAttack, 'key' | 'targets' | 'usable'>;
 
 const GRABS = ['hold', 'shove'] as const;
 
-export default function PursuitAttack({ dictionary, lang, state, turn, options, grab, portraits, isDm, busy, onSend, onBack, say, action }: PursuitAttackProps) {
+export default function PursuitAttack({ dictionary, lang, state, turn, options, grab, portraits, isDm, busy, sheet, onSend, onBack, say, action }: PursuitAttackProps) {
   const t = dictionary.chase.attack;
   const g = dictionary.chase.grab;
   const play = dictionary.characters.play;
@@ -79,6 +83,7 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
   const targets = strike?.targets ?? [];
   const target = aimOf(targets, aimed);
   const mode = wanted ?? (target && (target.reached.far || target.reached.close) ? 'disadvantage' : 'normal');
+  const sneak = useSneakAttack({ dictionary, lang, state, actor: item, sheet, weapon: attack?.base ?? null, targets: target ? [target.pid] : [], mode });
   const choose = (next: string) => {
     setPicked(next);
     setAimed(firstAim(strikes.find((entry) => entry.key === next)?.targets ?? [], aimed));
@@ -98,7 +103,7 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
       if (grab !== undefined && choice !== null) await onSend([{ scope: 'all', event: grabEvent(state, item.pid, target.pid, grab, choice === 'hold' ? 'hold' : way) }]);
       return;
     }
-    const events = actionEvents(item.pid, attack.option, [target.pid], mode, undefined, undefined, undefined, true);
+    const events = actionEvents(item.pid, sneak.add(attack.option), [target.pid], mode, undefined, undefined, undefined, true);
     const limited = isDm && !item.characterId ? item.resources.find((resource) => resource.name && resource.name === attack.base) : undefined;
     if (limited) events.push({ scope: 'gm', event: { t: 'use', pid: item.pid, key: limited.key, delta: 1 } });
     await onSend(events);
@@ -192,6 +197,7 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
           onChange={setWanted}
         />
       )}
+      {attack && target && sneak.box}
       {choice === 'shove' && (
         <SegmentedControl
           label={g.effect}

@@ -251,7 +251,7 @@ export function actionEvents(actor: string, option: AttackOption, targets: reado
   }
   const heal = option.heal ? rolled(option.heal, false, rng) : null;
   const damage = !heal && option.damage ? rolled(option.damage, false, rng) : null;
-  return [{ scope: 'all', event: { t: 'effect', pid: actor, targets: heal || damage ? [...targets] : [], name: option.name, ...(heal ? { heal } : {}), ...(damage ? { damage } : {}), ...extra } }];
+  return [{ scope: 'all', event: { t: 'effect', pid: actor, targets: [...targets], name: option.name, ...(heal ? { heal } : {}), ...(damage ? { damage } : {}), ...extra } }];
 }
 
 /**

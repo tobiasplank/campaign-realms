@@ -89,7 +89,8 @@ export function SpellBasicsFields({ form, onChange, dictionary, classes }: Spell
   );
 }
 
-export function SpellMechanicsFields({ form, onChange, dictionary, itemConditions }: SpellFieldsProps & { itemConditions: boolean }) {
+/** `text`: the campaign spell's own description, which the numbers are read from while none are entered */
+export function SpellMechanicsFields({ form, text, onChange, dictionary, itemConditions }: SpellFieldsProps & { itemConditions: boolean; text?: string }) {
   const t = dictionary.contentWizard.spell;
   const toggleComponent = (component: (typeof SPELL_COMPONENTS)[number], on: boolean) =>
     onChange({ components: on ? [...form.components, component] : form.components.filter((other) => other !== component) });
@@ -115,7 +116,7 @@ export function SpellMechanicsFields({ form, onChange, dictionary, itemCondition
       {form.components.includes('M') && (
         <TextField label={t.material} value={form.material} onChange={(material) => onChange({ material })} hint={t.materialHint} required maxLength={400} />
       )}
-      <SpellFactsFields facts={form.facts} onChange={(facts) => onChange({ facts })} dictionary={dictionary} />
+      <SpellFactsFields facts={form.facts} text={text} onChange={(facts) => onChange({ facts })} dictionary={dictionary} />
       {itemConditions && <SpellRepairFields form={form} onChange={onChange} dictionary={dictionary} />}
     </div>
   );

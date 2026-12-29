@@ -55,6 +55,7 @@ import {
 } from '../srd/statBlockText';
 import { parseCharacterBuild } from '../rules/srd521/parse';
 import type { CharacterBuild } from '../rules/srd521/types';
+import type { SpellFacts } from '../rules/srd521/spellFacts';
 import type { RepairMaterial } from '../rules/srd521/repair';
 import type { CounterRecharge, MagicItemKind, MaterialGrade } from '../srd/schema';
 import { averageOfDice, challengeDefaults } from '../rules/srd521/monsters';
@@ -387,7 +388,7 @@ export interface SpellForm {
   duration: string;
   /** Repair power (house rule item conditions); null for spells that don't repair */
   repair: SpellRepair | null;
-  /** Numbers of the spell card; null: read from the English rules text */
+  /** Numbers of the spell card; null: read from the spell's text */
   facts: SpellFactsForm | null;
 }
 
@@ -416,6 +417,21 @@ export const spellFactsFromData = (facts: SpellFactsData): SpellFactsForm => ({
   higherDice: facts.higher?.dice ?? '',
   higherTarget: facts.higher?.target ?? 'damage',
 });
+
+/** What was read from a spell's text as a form to go on with; parts the form can't hold (a fixed amount, an added number) are left out */
+export function spellFactsForm(read: SpellFacts): SpellFactsForm {
+  const fits = (dice: string) => SPELL_DICE.test(dice);
+  return {
+    roll: read.attack ?? (read.save ? 'save' : 'none'),
+    saveAbility: read.save ?? 'dex',
+    half: read.half === true,
+    damage: read.damage.filter((part) => fits(part.dice)).map((part) => ({ dice: part.dice, type: part.type ?? 'fire' })),
+    heal: read.heal && fits(read.heal.dice) ? { ...read.heal } : null,
+    conditions: [...read.conditions],
+    higherDice: read.upcast?.kind === 'dice' && fits(read.upcast.dice) ? read.upcast.dice : '',
+    higherTarget: read.upcast?.kind === 'dice' ? read.upcast.target : 'damage',
+  };
+}
 
 /** Stored facts; damage rows without dice are left out */
 export function spellFactsToData(form: SpellFactsForm): SpellFactsData {

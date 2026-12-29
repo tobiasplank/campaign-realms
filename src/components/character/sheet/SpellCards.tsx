@@ -17,7 +17,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { entryTextFacts } from '../../../lib/srd/spellFactsWire';
-import { spellAt, spellFacts, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
+import { spellAt, spellFacts, withModifier, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
 import type { CastChoice, CastingStats, SheetCast, SpellbookEntry } from '../../../lib/play/spellbook';
 import type { FreeCast } from '../../../lib/rules/srd521/types';
 import type { PlayResource } from '../../../lib/play/state';
@@ -67,7 +67,7 @@ export function effectText(at: SpellAtLevel, facts: SpellFacts, dictionary: Tran
   const t = dictionary.characters.spellbook.card;
   const rolls = dictionary.characters.rolls;
   const types = dictionary.vocabulary.damageTypes;
-  if (at.damage.length > 0) return at.damage.map((entry) => (entry.type ? `${localDice(entry.dice, rolls)} ${types[entry.type]}` : localDice(entry.dice, rolls))).join(' + ');
+  if (at.damage.length > 0) return at.damage.map((entry) => [localDice(withModifier(entry, healMod), rolls), entry.type ? types[entry.type] : null].filter(Boolean).join(' ')).join(' + ');
   if (at.heal) return at.heal.modifier ? formatMessage(t.healMod, { dice: localDice(at.heal.dice, rolls), mod: healMod }) : formatMessage(t.heal, { dice: localDice(at.heal.dice, rolls) });
   if (facts.conditions.length > 0) return facts.conditions.map((condition) => dictionary.vocabulary.conditions[condition]).join(', ');
   return null;
@@ -169,14 +169,14 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
     const at = cast ? spellAt(facts, entry.level, cast.level, characterLevel) : base;
     const critical = cast?.attack?.critical ?? false;
     if (at.damage.length > 0) {
-      for (const damage of at.damage) roller.formula('damage', formatMessage(critical ? t.card.criticalLabel : t.card.damageLabel, { spell: name }), damage.dice, { critical });
+      for (const damage of at.damage) roller.formula('damage', formatMessage(critical ? t.card.criticalLabel : t.card.damageLabel, { spell: name }), withModifier(damage, abilityModifier), { critical });
     } else if (at.heal) {
       roller.formula('dice', formatMessage(t.card.healingLabel, { spell: name }), at.heal.modifier ? `${at.heal.dice} + ${abilityModifier}` : at.heal.dice);
     }
     setCast(null);
   };
 
-  const dice = shown.damage.length > 0 ? shown.damage.map((damage) => localDice(damage.dice, rolls)).join(' + ') : shown.heal ? localDice(shown.heal.dice, rolls) : null;
+  const dice = shown.damage.length > 0 ? shown.damage.map((damage) => localDice(withModifier(damage, abilityModifier), rolls)).join(' + ') : shown.heal ? localDice(shown.heal.dice, rolls) : null;
   const critical = cast?.attack?.critical ?? false;
   const castable = entry.level > 0 && choices !== null && (!entry.bookOnly || choices.length > 0);
   // A Ritual takes too long for a fight: there only the other ways count
