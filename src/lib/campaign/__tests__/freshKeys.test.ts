@@ -28,6 +28,7 @@ const EVERY_LOAD = [
   'campaign/workspace/useDmAutomat.ts',
   'campaign/workspace/usePartyData.ts',
   'character/CampaignRulesGate.tsx',
+  'character/useApprovalNeed.ts',
   'character/useInventoryLedger.ts',
   'character/useRepairOffers.ts',
   'codex/CodexApp.tsx',

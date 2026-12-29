@@ -15,6 +15,7 @@ import type { TablesInsert } from '../../../types/database.types';
 import { parseAssetProxyUrl } from '../../../lib/assets';
 import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
 import { limitErrorResponse } from '../../../lib/storage/media';
+import { DEFAULT_APPROVAL_MODE, parseApprovalMode, withApprovalMode } from '../../../lib/campaign/approvalMode';
 import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
 import { resolveLocale, translate } from '../../../i18n';
 import { apiError, logApiError } from '../../../lib/api/errors';
@@ -35,6 +36,7 @@ const CREATE_KEYS = [
   'character_rules',
   'units',
   'spells_after_rest',
+  'approval',
   'encounters',
   'journal',
 ] as const;
@@ -75,7 +77,7 @@ export const POST: APIRoute = async (context) => {
     const locale = context.locals.locale || resolveLocale(context);
     const body = await readJsonOrNull(context.request);
     if (!isObject(body) || !hasOnly(body, CREATE_KEYS)) return apiError(locale, 'api.invalidRequest', 400);
-    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, log_retention, character_rules, units, spells_after_rest, encounters, journal } = body;
+    const { title, description, languages, thumbnail_url, thumbnail_crops, modules, message_retention, log_retention, character_rules, units, spells_after_rest, approval, encounters, journal } = body;
 
     // 2. Validate title (3 - 60 chars)
     const trimmedTitle = typeof title === 'string' ? title.trim() : '';
@@ -148,6 +150,8 @@ export const POST: APIRoute = async (context) => {
     const unitChoice = units === undefined ? 'language' : parseUnitChoice(units);
     if (!unitChoice) return apiError(locale, 'api.invalidRequest', 400);
     if (spells_after_rest !== undefined && typeof spells_after_rest !== 'boolean') return apiError(locale, 'api.invalidRequest', 400);
+    const approvalMode = approval === undefined ? DEFAULT_APPROVAL_MODE : parseApprovalMode(approval);
+    if (!approvalMode) return apiError(locale, 'api.invalidRequest', 400);
     const encounterOptions = encounters === undefined ? DEFAULT_ENCOUNTER_OPTIONS : parseEncounterOptionsInput(encounters);
     if (!encounterOptions) return apiError(locale, 'api.invalidRequest', 400);
     const journalSettings = journal === undefined ? { authors: DEFAULT_JOURNAL_AUTHOR_MODE } : parseJournalSettingsInput(journal);
@@ -179,7 +183,7 @@ export const POST: APIRoute = async (context) => {
       log_retention_days: logRetention.days,
       log_retention_sessions: logRetention.sessions,
       character_rules: { ...characterRules },
-      module_settings: withJournalSettings(withEncounterOptions(withSpellsAfterRest(withUnitChoice({}, unitChoice), spells_after_rest === true), encounterOptions), journalSettings),
+      module_settings: withJournalSettings(withEncounterOptions(withApprovalMode(withSpellsAfterRest(withUnitChoice({}, unitChoice), spells_after_rest === true), approvalMode), encounterOptions), journalSettings),
       is_suspended: false,
       is_archived: false,
     };

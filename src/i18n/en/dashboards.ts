@@ -123,7 +123,7 @@ export const texts = {
     guest: "As a guest you follow the campaign without a character.",
     create: {
       title: "Create a character",
-      text: "Start the character wizard. The finished character joins this campaign and waits for the DM's approval.",
+      text: "Start the character wizard. The finished character joins this campaign.",
       action: "Create character",
       premade: "Use a premade",
     },

@@ -8,6 +8,7 @@ import Toggle from '../../base/Toggle';
 import { fitPlayerAdvancement, playerAdvancementsFor } from '../../../lib/campaign/rules';
 import { FREE_TEXT_ITEM_RULES } from '../../../lib/campaign/freeTextRule';
 import { ABILITY_METHODS, ADVANCEMENTS, type AbilityMethod, type Advancement } from '../../../lib/rules/srd521/types';
+import { APPROVAL_MODES, type ApprovalMode } from '../../../lib/campaign/approvalMode';
 import { UNIT_CHOICES, type UnitChoice } from '../../../lib/campaign/units';
 import type { CampaignStepProps } from './types';
 
@@ -74,6 +75,17 @@ export default function StepRules({ data, update, t }: CampaignStepProps) {
 
       <Toggle checked={rules.homebrew} onChange={(homebrew) => set({ homebrew })} label={r.homebrewLabel} description={r.homebrewHint} />
       <Toggle checked={rules.multiclass} onChange={(multiclass) => set({ multiclass })} label={r.multiclassLabel} description={r.multiclassHint} />
+
+      <div className="space-y-2.5">
+        <p className="text-sm font-medium text-fg">{r.approvalLabel}</p>
+        <SegmentedControl<ApprovalMode>
+          label={r.approvalLabel}
+          value={data.approval}
+          onChange={(approval) => update({ approval })}
+          options={APPROVAL_MODES.map((value) => ({ value, label: r.approval[value] }))}
+        />
+        <p className="text-xs text-fg-muted max-w-2xl leading-relaxed">{r.approvalHint[data.approval]}</p>
+      </div>
 
       <div className="space-y-2.5">
         <p className="text-sm font-medium text-fg" id="rules-advancement">{r.advancementLabel}</p>

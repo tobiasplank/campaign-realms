@@ -50,18 +50,20 @@ import { campaignCharacterEditPath, characterCheckpointsPath, characterEditPath,
 import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
   approvalDiff,
-  approvalState,
   approvalTarget,
   approveCharacter,
   openGrantedSection,
-  type ApprovalState,
 } from '../../lib/characters/sharing';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { refKey, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
 import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterContent';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
+import { openIssues } from '../../lib/rules/srd521/problems';
+import type { Issue } from '../../lib/rules/srd521/types';
+import { hasRolls, loadRollProofs, rollIssues } from '../../lib/characters/rollProof';
 import { validateCharacterBuild } from '../../lib/rules/srd521/validate';
+import { useApprovalNeed } from './useApprovalNeed';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import type { SheetChange } from '../../lib/rules/srd521/diff';
@@ -101,11 +103,11 @@ interface Opened {
   story: Section<'story'>;
   /** Play state, for DM roles once the owner granted it */
   state: Section<'state'>;
-  approval: ApprovalState | null;
   outcomes: ReviewRecord['outcomes'];
-  /** null: no earlier approval or no comparable snapshot */
-  changes: SheetChange[] | null;
 }
+
+/** Hints of the rules check a DM role reads before approving */
+const HINTS: ReadonlySet<string> = new Set(['abilities.manual', 'abilities.roll-unproven', 'hit-points.roll-unproven']);
 
 const SRD_REF = /^srd:([a-z-]+):/;
 
@@ -264,13 +266,7 @@ function Review({
           openGrantedSection(record.id, 'story', record.sections.story, ownerKeys, keys),
           openGrantedSection(record.id, 'state', record.sections.state, ownerKeys, keys),
         ]);
-        let approval: ApprovalState | null = null;
-        let changes: SheetChange[] | null = null;
-        if (sheet.ok) {
-          approval = await approvalState(target, sheet.plaintext);
-          if (approval.kind === 'changed') changes = await approvalDiff(target, approval.approval, sheet.handle, sheet.value);
-        }
-        if (active) setOpened({ card, sheet, story, state, approval, outcomes, changes });
+        if (active) setOpened({ card, sheet, story, state, outcomes });
       } catch (err) {
         console.error('[characters] Opening the character failed:', err);
         if (active) setFailed(true);
@@ -279,9 +275,21 @@ function Review({
     return () => {
       active = false;
     };
-  }, [record, outcomes, identity, target]);
+  }, [record, outcomes, identity]);
 
-  const sheetValue = opened?.sheet.ok ? opened.sheet.value : null;
+  const openedSheet = opened?.sheet.ok ? opened.sheet : null;
+  const sheetValue = openedSheet?.value ?? null;
+  const approval = useApprovalNeed(target, openedSheet, content, identity);
+  /** null: no earlier approval or no comparable snapshot */
+  const [changes, setChanges] = useState<SheetChange[] | null>(null);
+  useEffect(() => {
+    if (!openedSheet || approval?.state.kind !== 'changed') return;
+    let active = true;
+    void approvalDiff(target, approval.state.approval, openedSheet.handle, openedSheet.value).then((next) => active && setChanges(next));
+    return () => {
+      active = false;
+    };
+  }, [target, openedSheet, approval]);
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, sheetValue?.references), [dictionary, lang, content, sheetValue]);
   // DM roles see the holdings (inventory ledger) and the play state, and manage them like the owner
   const playable = isDm && record.status === 'complete';
@@ -324,12 +332,34 @@ function Review({
     level: sheetValue?.build.level ?? null,
   });
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
-  const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
-  const issues = checked.filter((issue) => issue.severity === 'error');
+  /** Rolls the dice stream doesn't show; looked up for DM roles only */
+  const [unproven, setUnproven] = useState<Issue[]>([]);
+  useEffect(() => {
+    setUnproven([]);
+    if (!isDm || ownerIsDm || !resolved || !hasRolls(resolved.build)) return;
+    let active = true;
+    ensureCampaignKeys(record.campaignId, identity)
+      .then((keys) => loadRollProofs(record.campaignId, record.owner.id, keys, identity))
+      .catch((err: unknown) => {
+        console.error('[characters] Looking up the rolls failed:', err);
+        return [];
+      })
+      .then((rolls) => active && setUnproven(rollIssues(resolved, rolls, rules)));
+    return () => {
+      active = false;
+    };
+  }, [isDm, ownerIsDm, resolved, record.campaignId, record.owner.id, identity, rules]);
+  const checked = useMemo(
+    () => [...(sheetValue ? validateCharacterBuild(sheetValue.build, content, { ...toRulesOptions(rules), ...(approval ? { maxLevel: approval.maxLevel } : {}) }) : []), ...unproven],
+    [sheetValue, content, rules, approval, unproven],
+  );
+  const points = useMemo(() => (resolved ? openIssues(resolved, checked, content) : []), [resolved, checked, content]);
+  // Several violations at one place can read the same
+  const issues = [...new Set(points.filter((issue) => issue.severity === 'error').map((issue) => labels.issue(issue)))];
   // Choices nobody made: no violation, but approving them unseen would settle a half-finished character
   const openPoints = [
     ...new Set(
-      checked
+      points
         .filter((issue) => issue.severity === 'incomplete')
         .map((issue) => {
           const slot = resolved?.slots.find((entry) => entry.id === issue.path);
@@ -337,11 +367,11 @@ function Review({
         }),
     ),
   ];
-  // No violation, but the Dungeon Master should know that nobody rolled or bought these scores
-  const manualScores = checked.find((issue) => issue.code === 'abilities.manual');
+  // No violation, but the Dungeon Master should know that nobody bought these values or saw them rolled
+  const hints = checked.filter((issue) => issue.severity === 'warning' && HINTS.has(issue.code)).map((issue) => labels.issue(issue));
   const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
   const companions = sheetValue?.companions ?? [];
-  const creatureName = useCreatureNames(companions.length > 0 || (opened?.changes ?? []).some((change) => change.field === 'companion') || isDm, lang);
+  const creatureName = useCreatureNames(companions.length > 0 || (changes ?? []).some((change) => change.field === 'companion') || isDm, lang);
   const [assigning, setAssigning] = useState(false);
   const closeAssign = useCallback(() => setAssigning(false), []);
 
@@ -359,8 +389,8 @@ function Review({
   const story = opened.story.ok ? opened.story.value : null;
   const ownCharacter = record.owner.id === identity.userId;
   const selfBlocked = ownCharacter && otherDmExists;
-  const approved = opened.approval?.kind === 'approved';
-  const canApprove = isDm && !ownerIsDm && record.status === 'complete' && opened.sheet.ok && !approved && !selfBlocked;
+  const approved = approval?.state.kind === 'approved';
+  const canApprove = isDm && !ownerIsDm && record.status === 'complete' && opened.sheet.ok && approval !== null && !approved && !selfBlocked;
 
   const approve = async () => {
     if (!opened.sheet.ok) return;
@@ -402,7 +432,7 @@ function Review({
       )}
       {!ownerIsDm && !(openPoints.length > 0 && canApprove) && (
         <Button
-          variant={issues.length > 0 ? 'secondary' : 'primary'}
+          variant={issues.length > 0 || approval?.settled ? 'secondary' : 'primary'}
           size="sm"
           icon="shield-check"
           className="justify-center"
@@ -522,7 +552,7 @@ function Review({
       )}
 
       {/* What DM roles check before approving: approval state with changes and the rules */}
-      {(isDm || ownerIsDm || opened.approval) && (
+      {(isDm || ownerIsDm || approval) && (
         <div className="grid gap-4 lg:grid-cols-2">
           {ownerIsDm ? (
             <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
@@ -530,19 +560,19 @@ function Review({
               <NoApprovalNeeded dictionary={dictionary} />
             </section>
           ) : (
-            opened.approval && (
+            approval && (
               <section className="p-5 rounded-xl border border-line realm-surface space-y-3">
                 <h2 className="font-serif font-bold text-heading">{dictionary.characters.approval.heading}</h2>
-                <ApprovalLine state={opened.approval} dictionary={dictionary} lang={lang} />
-                {opened.approval.kind === 'changed' && (
+                <ApprovalLine need={approval} dictionary={dictionary} lang={lang} />
+                {approval.state.kind === 'changed' && (
                   <div className="space-y-2">
                     <h3 className="text-xs font-semibold text-fg-muted">{t.diffHeading}</h3>
-                    {opened.changes === null ? (
+                    {changes === null ? (
                       <p className="text-xs text-fg-muted">{t.diffUnavailable}</p>
-                    ) : opened.changes.length === 0 || resolved === null ? (
+                    ) : changes.length === 0 || resolved === null ? (
                       <p className="text-xs text-fg-muted">{t.noChanges}</p>
                     ) : (
-                      <ChangeList changes={opened.changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} creatureName={creatureName} />
+                      <ChangeList changes={changes} resolved={resolved} labels={labels} dictionary={dictionary} content={content} creatureName={creatureName} />
                     )}
                   </div>
                 )}
@@ -556,7 +586,16 @@ function Review({
               {needsApproval.length > 0 && (
                 <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
               )}
-              {manualScores && <Alert tone="info">{labels.issue(manualScores)}</Alert>}
+              {approval && approval.companions.length > 0 && (
+                <Alert tone="warning">
+                  {formatMessage(t.newCompanions, { names: approval.companions.map((companion) => `${companion.name} (${creatureName(companion.creature)})`).join(', ') })}
+                </Alert>
+              )}
+              {hints.map((hint) => (
+                <Alert key={hint} tone="info">
+                  {hint}
+                </Alert>
+              ))}
               {openPoints.length > 0 && (
                 <Alert tone="warning">
                   <p>{t.openPoints}</p>
@@ -568,13 +607,13 @@ function Review({
                 </Alert>
               )}
               {issues.length === 0 ? (
-                openPoints.length === 0 && <Alert tone="success">{t.rulesOk}</Alert>
+                openPoints.length === 0 && !approval?.companions.length && <Alert tone="success">{t.rulesOk}</Alert>
               ) : (
                 <ul className="space-y-2">
-                  {issues.map((issue, index) => (
-                    <li key={index} className="flex gap-2 text-xs text-danger">
+                  {issues.map((issue) => (
+                    <li key={issue} className="flex gap-2 text-xs text-danger">
                       <Icon name="alert-circle" className="shrink-0 mt-0.5" />
-                      {labels.issue(issue)}
+                      {issue}
                     </li>
                   ))}
                 </ul>

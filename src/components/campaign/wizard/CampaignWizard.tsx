@@ -27,6 +27,7 @@ import { DEFAULT_CAMPAIGN_MODULES, parseModulesInput } from '../../../lib/campai
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
 import { DEFAULT_LOG_RETENTION, DEFAULT_MESSAGE_RETENTION, parseMessageRetention } from '../../../lib/campaign/messages';
 import { DEFAULT_CHARACTER_RULES, parseCharacterRulesInput } from '../../../lib/campaign/rules';
+import { DEFAULT_APPROVAL_MODE, parseApprovalMode } from '../../../lib/campaign/approvalMode';
 import { parseUnitChoice } from '../../../lib/campaign/units';
 import { DEFAULT_ENCOUNTER_OPTIONS, parseEncounterOptionsInput } from '../../../lib/encounters/settings';
 import { DEFAULT_JOURNAL_AUTHOR_MODE, parseJournalSettingsInput } from '../../../lib/journal/entry';
@@ -55,6 +56,7 @@ function toInitialData(lang: string, initial?: Partial<Data>): Data {
     rules: initial?.rules ?? { ...DEFAULT_CHARACTER_RULES, abilityMethods: [...DEFAULT_CHARACTER_RULES.abilityMethods] },
     units: initial?.units ?? 'language',
     spellsAfterRest: initial?.spellsAfterRest ?? false,
+    approval: initial?.approval ?? DEFAULT_APPROVAL_MODE,
     encounters: initial?.encounters ?? { ...DEFAULT_ENCOUNTER_OPTIONS },
     journal: initial?.journal ?? { authors: DEFAULT_JOURNAL_AUTHOR_MODE },
   };
@@ -86,6 +88,7 @@ function readDraft(key: string | undefined, defaults: Data): Data | null {
       rules: parseCharacterRulesInput(draft.rules) ?? defaults.rules,
       units: parseUnitChoice(draft.units) ?? defaults.units,
       spellsAfterRest: typeof draft.spellsAfterRest === 'boolean' ? draft.spellsAfterRest : defaults.spellsAfterRest,
+      approval: parseApprovalMode(draft.approval) ?? defaults.approval,
       encounters: parseEncounterOptionsInput(draft.encounters) ?? defaults.encounters,
       journal: parseJournalSettingsInput(draft.journal) ?? defaults.journal,
     };
@@ -295,6 +298,7 @@ export default function CampaignWizard({
         character_rules: data.rules,
         units: data.units,
         spells_after_rest: data.spellsAfterRest,
+        approval: data.approval,
         encounters: data.encounters,
         journal: data.journal,
       },

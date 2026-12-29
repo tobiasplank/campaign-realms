@@ -50,7 +50,6 @@ import type { AttentionCharacter, CampaignAttention } from '../../../lib/campaig
 import { sessionReadiness, type PlayerReadiness } from '../../../lib/campaign/readiness';
 import { acceptPartyRequest, leaveParty } from '../../../lib/campaign/parties';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
-import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import { addLedgerEntry, entryForRequest, openRequests, rejectRequest, type OpenRequest } from '../../../lib/campaign/advancements';
 import { loadAdvancementRequests, loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
 import { xpForLevel } from '../../../lib/rules/srd521/advancement';
@@ -525,7 +524,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
   /** Log entries marked read after the window start */
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [wikiTitles, setWikiTitles] = useState<Map<string, string>>(new Map());
-  /** Characters the server lists as unapproved whose approval still holds (null while checking) */
+  /** Characters the server lists as unapproved that wait for nobody after all (null while checking) */
   const [stillApproved, setStillApproved] = useState<Set<string> | null>(null);
   const parties = usePartyData(campaignId, identity, props.lang);
 
@@ -622,33 +621,23 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     };
   }, [campaignId, identity, props.codex, props.userId, attentionRun]);
 
-  // The server matches approvals by sheet revision only; re-encrypting a sheet
-  // (key rotation) makes a new revision with the same content, which the
-  // approval still covers. Check each listed sheet here like the character page.
+  // The server only knows which sheets have no approval of exactly their revision;
+  // which of them wait for a DM role is decided here (settledSheets.ts)
   useEffect(() => {
     if (!attention) return;
     let active = true;
     void (async () => {
-      const items = [...attention.unapproved, ...waiting];
-      if (items.length === 0) return new Set<string>();
-      const keys = await ensureCampaignKeys(campaignId, identity);
-      const held = new Set<string>();
-      await Promise.all(
-        items.map(async (item) => {
-          const record = records.find((entry) => entry.id === item.characterId);
-          if (!record || record.approvals.length === 0) return;
-          const sheet = await openGrantedSection(record.id, 'sheet', record.sections.sheet, record.owner.signingKeys, keys);
-          if (sheet.ok && (await approvalState(approvalTarget(record), sheet.plaintext)).kind === 'approved') held.add(record.id);
-        }),
-      );
-      return held;
+      const ids = new Set([...attention.unapproved, ...waiting].map((item) => item.characterId));
+      if (ids.size === 0) return new Set<string>();
+      const [keys, { settledCharacters }] = await Promise.all([ensureCampaignKeys(campaignId, identity), import('../../../lib/characters/settledSheets')]);
+      return settledCharacters(campaignId, records.filter((record) => ids.has(record.id)), keys, identity);
     })()
       .then((held) => {
         if (!active) return;
         setStillApproved(held);
-        // The players badge counts the same server list; take these out there too
-        const settled = attention.unapproved.filter((item) => held.has(item.characterId)).length;
-        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'players', settled } }));
+        // The server can't judge the sheets for the menu's badge; here they are counted
+        const sheets = attention.unapproved.filter((item) => !held.has(item.characterId)).length;
+        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'players', open: attention.partyRequests.length + attention.itemRequests.length + sheets } }));
       })
       .catch((err) => {
         console.warn('[dashboard] Checking approvals failed:', err);

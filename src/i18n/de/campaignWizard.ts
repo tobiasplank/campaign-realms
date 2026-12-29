@@ -229,8 +229,8 @@ export const texts: typeof english = {
       methodsHint: {
         "standard-array": "15, 14, 13, 12, 10, 8",
         "point-buy": "27 Punkte, Werte von 8 bis 15",
-        rolled: "4W6, der niedrigste Würfel entfällt, für alle in der Kampagne sichtbar. Lokale Würfe im Wizard zählen nie.",
-        manual: "Spielende tragen beliebige Werte ein, etwa von einem mitgebrachten Charakter. Du prüfst sie bei deiner Prüfung.",
+        rolled: "4W6, der niedrigste Würfel entfällt, für alle in der Kampagne sichtbar. Andere Würfe gelten wie von Hand eingetragen.",
+        manual: "Spielende tragen beliebige Werte ein, etwa von einem mitgebrachten Charakter. Bei der Regelprüfung steht dann ein Hinweis für dich.",
       },
       levelLabel: "Höhere Startstufe erlauben",
       levelHint: "Aus: Neue Charaktere beginnen auf Stufe 1. An: Spieler dürfen bis zur gewählten Stufe beginnen.",
@@ -239,6 +239,12 @@ export const texts: typeof english = {
       homebrewHint: "Erlaubt Klassen, Spezies, Hintergründe, Talente, Zauber und Gegenstände dieser Kampagne, die du für Charaktere freischaltest.",
       multiclassLabel: "Mehrklassen",
       multiclassHint: "Spieler dürfen ihre Startstufen auf mehrere Klassen verteilen. Jede Klasse verlangt einen Wert von 13 in ihrem Hauptattribut.",
+      approvalLabel: "Freigabe von Charakteren",
+      approval: { violations: "Nur bei Regelverstoß", always: "Nach jeder Änderung" },
+      approvalHint: {
+        violations: "Ein Charakter wartet nur auf dich, wenn er gegen die Regeln verstößt, eine Wahl offen ist oder er einen Inhalt nutzt, den du selbst freigeben möchtest. Alle Änderungen siehst du weiter im Protokoll.",
+        always: "Jede Änderung am Bogen wartet auf deine Freigabe.",
+      },
       advancementLabel: "Stufenaufstieg",
       advancement: {
         xp: "Erfahrungspunkte",

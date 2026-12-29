@@ -1,9 +1,11 @@
 /**
  * Companions of a character (plan sheet tabs, section 6): creatures the
  * character owns, such as a riding horse or a dog. The list is part of the
- * `sheet` section, so adding, renaming or removing a companion goes through
- * the DM approval like every other change of the sheet. A DM assigns a
- * companion with a proposal the player accepts (proposals.ts).
+ * `sheet` section. A new companion or another creature waits for a DM role,
+ * renaming and removing don't, unless the campaign wants every change
+ * approved (characters/approvalNeed.ts). A DM assigns a companion with a
+ * proposal the player accepts (proposals.ts), which waits no more
+ * (characters/givenCompanions.ts).
  *
  * A companion names a stat block (`srd:monster:<slug>`) and carries its own
  * name. Hit points, conditions and notes at the table live in the play

@@ -13,6 +13,7 @@ import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
+import { givenCompanionId } from '../../lib/characters/givenCompanions';
 import { fetchProposal, openProposalAsDm, saveProposal } from '../../lib/characters/proposals';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { newItemId, PROPOSAL_LIMITS, PROPOSAL_VERSION, type DmProposal, type ProposalItem } from '../../lib/rules/srd521/proposals';
@@ -46,7 +47,9 @@ export default function AssignCompanion({ record, identity, dictionary, lang, on
       onDone();
       return;
     }
-    const item: ProposalItem = { id: newItemId(), label: t.label.slice(0, PROPOSAL_LIMITS.label), change: { kind: 'companion', creature, name }, comment: comment.trim() };
+    // The id stays with the companion and shows that a DM role assigned it
+    const id = keys.keys.dm ? await givenCompanionId(keys.keys.dm.key, record.id, creature) : newItemId();
+    const item: ProposalItem = { id, label: t.label.slice(0, PROPOSAL_LIMITS.label), change: { kind: 'companion', creature, name }, comment: comment.trim() };
     // Points the player hasn't answered yet stay; an answered proposal is replaced
     const proposal: DmProposal = opened && waits
       ? { ...opened.proposal, items: [...opened.proposal.items, item] }

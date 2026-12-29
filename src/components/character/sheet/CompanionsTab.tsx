@@ -63,7 +63,7 @@ const PICKER_LIMIT = 40;
 export interface CompanionEdit {
   /** Stores the new list in the sheet */
   save: (next: Companion[]) => Promise<void>;
-  /** The character plays in a campaign: the DM approves the change */
+  /** The character plays in a campaign: a new companion waits for a DM role */
   needsApproval: boolean;
 }
 

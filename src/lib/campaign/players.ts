@@ -7,6 +7,7 @@
  * The dashboard (plan 20261211, section 2) lists the same items with ids,
  * plus proposals waiting for the caller. Names are decrypted in the browser.
  */
+import { campaignApprovalMode } from './approvalMode';
 import type { createSupabaseServerClient } from '../supabase';
 import { isCampaignDm } from '../rbac';
 import { toCampaignRole } from './roles';
@@ -72,11 +73,22 @@ export async function listUnapprovedCharacters(supabase: ServerClient, campaignI
   return result;
 }
 
+/**
+ * Open requests for the menu's badge. Sheets without an approval count only
+ * where every change waits for one: which ones break a rule, only a browser
+ * with the keys can say, and the dashboard then corrects the badge
+ * (`realm:ribbon-badge`).
+ */
 export async function countPlayerAttention(supabase: ServerClient, campaignId: string): Promise<number> {
   const [{ count: requests }, { count: items }, unapproved] = await Promise.all([
     supabase.from('campaign_party_members').select('party_id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('status', 'requested'),
     supabase.from('campaign_inventory_entries').select('id', { count: 'exact', head: true }).eq('campaign_id', campaignId).eq('is_request', true).eq('status', 'pending'),
-    listUnapprovedCharacters(supabase, campaignId),
+    supabase
+      .from('campaigns')
+      .select('module_settings')
+      .eq('id', campaignId)
+      .maybeSingle()
+      .then(({ data }) => (campaignApprovalMode(data?.module_settings) === 'always' ? listUnapprovedCharacters(supabase, campaignId) : [])),
   ]);
   return (requests ?? 0) + (items ?? 0) + unapproved.length;
 }

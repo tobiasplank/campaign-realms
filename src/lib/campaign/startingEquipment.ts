@@ -9,7 +9,7 @@
 import type { Identity } from '../crypto/identity';
 import type { CampaignCharacterRecord } from '../characters/wire';
 import { contentForCharacter, loadCampaignContext, type CampaignContext } from '../characters/campaignContext';
-import { approvalState, approvalTarget, openGrantedSection } from '../characters/sharing';
+import { approvalTarget, openGrantedSection } from '../characters/sharing';
 import { resolveBuild } from '../rules/srd521/choices';
 import { deriveFromResolved } from '../rules/srd521/derive';
 import { owedGifts, type OwedGift } from '../rules/srd521/gifts';
@@ -23,7 +23,7 @@ export type StartingEquipment = CharacterSheet['equipment'];
 
 export interface CharacterBase {
   equipment: StartingEquipment;
-  /** Gifts the build owes; null while the current sheet isn't approved */
+  /** Gifts the build owes; null while the current sheet waits for approval */
   gifts: OwedGift[] | null;
   level: number;
   /** Rules content it uses can't be read: equipment or gifts may be missing */
@@ -39,7 +39,15 @@ export async function loadCharacterBases(
   sources: ContentSource[],
   loaded?: CampaignContext,
 ): Promise<Map<string, CharacterBase>> {
-  const context = loaded ?? (await loadCampaignContext(campaignId, keys, identity));
+  // The rules check is large and only needed here, so pages that merely can load the bases don't carry it
+  const { approvalNeed, loadApprovalRules, STRICT_APPROVAL } = await import('../characters/approvalNeed');
+  const [context, approvals] = await Promise.all([
+    loaded ?? loadCampaignContext(campaignId, keys, identity),
+    loadApprovalRules(campaignId, keys, identity).catch((err: unknown) => {
+      console.error('[inventory] Loading the approval rules failed:', err);
+      return STRICT_APPROVAL;
+    }),
+  ]);
   const result = new Map<string, CharacterBase>();
   await Promise.all(
     records.map(async (record) => {
@@ -49,8 +57,8 @@ export async function loadCharacterBases(
         const value: CharacterSheetSection = sheet.value;
         const content = contentForCharacter(sources, context, record.id);
         const resolved = resolveBuild(value.build, content);
-        const approval = await approvalState(approvalTarget(record), sheet.plaintext);
-        result.set(record.id, { equipment: deriveFromResolved(resolved, content).equipment, gifts: approval.kind === 'approved' ? owedGifts(resolved) : null, level: resolved.build.level, incomplete: buildUnreadable(value.build, context.library) });
+        const { settled } = await approvalNeed(approvalTarget(record), sheet, content, approvals);
+        result.set(record.id, { equipment: deriveFromResolved(resolved, content).equipment, gifts: settled ? owedGifts(resolved) : null, level: resolved.build.level, incomplete: buildUnreadable(value.build, context.library) });
       } catch (err) {
         console.warn('[inventory] Deriving the starting equipment failed:', record.id, err);
       }
