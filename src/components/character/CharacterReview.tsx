@@ -321,6 +321,17 @@ function Review({
   const resolved = useMemo(() => (sheetValue ? resolveBuild(sheetValue.build, content) : null), [sheetValue, content]);
   const checked = useMemo(() => (sheetValue ? validateCharacterBuild(sheetValue.build, content, toRulesOptions(rules)) : []), [sheetValue, content, rules]);
   const issues = checked.filter((issue) => issue.severity === 'error');
+  // Choices nobody made: no violation, but approving them unseen would settle a half-finished character
+  const openPoints = [
+    ...new Set(
+      checked
+        .filter((issue) => issue.severity === 'incomplete')
+        .map((issue) => {
+          const slot = resolved?.slots.find((entry) => entry.id === issue.path);
+          return slot ? labels.slotTitle(slot) : labels.issue(issue);
+        }),
+    ),
+  ];
   // No violation, but the Dungeon Master should know that nobody rolled or bought these scores
   const manualScores = checked.find((issue) => issue.code === 'abilities.manual');
   const needsApproval = useMemo(() => (sheetValue ? approvalRequiredPicks(sheetValue.build, content) : []), [sheetValue, content]);
@@ -351,8 +362,9 @@ function Review({
     setBusy(true);
     setMessage(null);
     try {
-      await approveCharacter(target, { handle: opened.sheet.handle, plaintext: opened.sheet.plaintext }, identity);
-      queueToast(t.approvedNow);
+      const kept = await approveCharacter(target, { handle: opened.sheet.handle, plaintext: opened.sheet.plaintext }, identity);
+      if (kept) queueToast(t.approvedNow);
+      else queueToast(formatMessage(t.approvedNotKept, { name: ownerName }), 'warning', 15_000);
       window.location.reload();
     } catch (err) {
       setMessage({ tone: 'danger', text: err instanceof CharacterApiError && err.status !== 500 ? err.message : t.approveFailed });
@@ -378,7 +390,12 @@ function Review({
   // DM roles get their actions in place of the owner's; other members see the owner's greyed out
   const actions = isDm ? (
     <>
-      {!ownerIsDm && (
+      {!ownerIsDm && openPoints.length > 0 && canApprove && (
+        <ConfirmButton variant="secondary" size="sm" icon="shield-check" className="justify-center" busy={busy} confirmLabel={formatMessage(t.approveOpenConfirm, { count: openPoints.length })} onConfirm={approve}>
+          {busy ? t.approving : t.approveOpen}
+        </ConfirmButton>
+      )}
+      {!ownerIsDm && !(openPoints.length > 0 && canApprove) && (
         <Button
           variant={issues.length > 0 ? 'secondary' : 'primary'}
           size="sm"
@@ -528,8 +545,18 @@ function Review({
                 <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
               )}
               {manualScores && <Alert tone="info">{labels.issue(manualScores)}</Alert>}
+              {openPoints.length > 0 && (
+                <Alert tone="warning">
+                  <p>{t.openPoints}</p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {openPoints.map((point) => (
+                      <li key={point}>{point}</li>
+                    ))}
+                  </ul>
+                </Alert>
+              )}
               {issues.length === 0 ? (
-                <Alert tone="success">{t.rulesOk}</Alert>
+                openPoints.length === 0 && <Alert tone="success">{t.rulesOk}</Alert>
               ) : (
                 <ul className="space-y-2">
                   {issues.map((issue, index) => (

@@ -1224,6 +1224,53 @@ export type Database = {
           },
         ]
       }
+      campaign_map_boards: {
+        Row: {
+          author_id: string | null
+          campaign_id: string
+          ciphertext: string
+          id: string
+          iv: string
+          map_id: string
+          revision: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_id?: string | null
+          campaign_id: string
+          ciphertext: string
+          id: string
+          iv: string
+          map_id: string
+          revision: number
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string | null
+          campaign_id?: string
+          ciphertext?: string
+          id?: string
+          iv?: string
+          map_id?: string
+          revision?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_boards_author_id_fkey"
+            columns: ["author_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_map_boards_id_campaign_id_fkey"
+            columns: ["id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
       campaign_map_copies: {
         Row: {
           campaign_id: string
@@ -1309,11 +1356,50 @@ export type Database = {
           },
         ]
       }
+      campaign_map_figures: {
+        Row: {
+          campaign_id: string
+          ciphertext: string
+          iv: string
+          key_number: number
+          revision: number
+          sheet_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          ciphertext: string
+          iv: string
+          key_number?: number
+          revision: number
+          sheet_id: string
+          updated_at?: string
+        }
+        Update: {
+          campaign_id?: string
+          ciphertext?: string
+          iv?: string
+          key_number?: number
+          revision?: number
+          sheet_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_figures_sheet_id_campaign_id_fkey"
+            columns: ["sheet_id", "campaign_id"]
+            referencedRelation: "campaign_content"
+            referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
       campaign_map_fogs: {
         Row: {
           author_id: string | null
           campaign_id: string
           ciphertext: string
+          figures_revision: number | null
           files: string[]
           group_key: string
           iv: string
@@ -1327,6 +1413,7 @@ export type Database = {
           author_id?: string | null
           campaign_id: string
           ciphertext: string
+          figures_revision?: number | null
           files?: string[]
           group_key: string
           iv: string
@@ -1339,6 +1426,7 @@ export type Database = {
           author_id?: string | null
           campaign_id?: string
           ciphertext?: string
+          figures_revision?: number | null
           files?: string[]
           group_key?: string
           iv?: string
@@ -1359,6 +1447,59 @@ export type Database = {
             columns: ["view_id", "campaign_id"]
             referencedRelation: "campaign_content"
             referencedColumns: ["id", "campaign_id"]
+          },
+        ]
+      }
+      campaign_map_moves: {
+        Row: {
+          campaign_id: string
+          character_id: string
+          ciphertext: string
+          iv: string
+          key_number: number
+          move_id: string
+          moved_at: string
+          sheet_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id: string
+          ciphertext: string
+          iv: string
+          key_number?: number
+          move_id?: string
+          moved_at?: string
+          sheet_id: string
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string
+          ciphertext?: string
+          iv?: string
+          key_number?: number
+          move_id?: string
+          moved_at?: string
+          sheet_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_map_moves_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_map_moves_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_map_moves_sheet_id_fkey"
+            columns: ["sheet_id"]
+            referencedRelation: "campaign_map_figures"
+            referencedColumns: ["sheet_id"]
           },
         ]
       }
@@ -3786,6 +3927,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      character_state_kept: {
+        Args: { p_character_id: string }
+        Returns: boolean
+      }
       check_inventory_transfer: {
         Args: {
           p_confirmed: boolean
@@ -4008,6 +4153,7 @@ export type Database = {
         Args: {
           p_campaign_id: string
           p_ciphertext: string
+          p_drop_moves?: boolean
           p_grants?: Json
           p_iv: string
           p_key_version: number
@@ -4056,6 +4202,16 @@ export type Database = {
           bucket_id: string
           object_path: string
         }[]
+      }
+      move_map_figure: {
+        Args: {
+          p_character_id: string
+          p_ciphertext: string
+          p_iv: string
+          p_key_number: number
+          p_sheet_id: string
+        }
+        Returns: string
       }
       note_account_device: {
         Args: { p_device_hash: string; p_user_id: string }
@@ -4345,6 +4501,17 @@ export type Database = {
           p_visibility: string
         }
         Returns: number
+      }
+      save_map_board: {
+        Args: {
+          p_board: Json
+          p_copies: Json
+          p_drop_moves?: boolean
+          p_fog?: Json
+          p_map_id: string
+          p_taken?: Json
+        }
+        Returns: undefined
       }
       save_map_fog: {
         Args: { p_groups: Json; p_map_id: string }

@@ -14,6 +14,9 @@ import { texts as campaignWizard } from './en/campaignWizard';
 import { texts as characters } from './en/characters';
 import { texts as vocabulary } from './en/vocabulary';
 import { texts as characterWizard } from './en/characterWizard';
+import { texts as checkpoints } from './en/checkpoints';
+import { texts as restChoices } from './en/restChoices';
+import { texts as toNpc } from './en/toNpc';
 import { texts as advancing } from './en/advancing';
 import { texts as items } from './en/items';
 import { texts as trades } from './en/trades';
@@ -33,6 +36,7 @@ import { texts as world } from './en/world';
 import { texts as maps } from './en/maps';
 import { texts as mapDrawing } from './en/mapDrawing';
 import { texts as mapFog } from './en/mapFog';
+import { texts as mapFigures } from './en/mapFigures';
 import { texts as quests } from './en/quests';
 import { texts as documents } from './en/documents';
 import { texts as presentation } from './en/presentation';
@@ -57,6 +61,9 @@ export const en = {
   ...characters,
   ...vocabulary,
   ...characterWizard,
+  ...checkpoints,
+  ...restChoices,
+  ...toNpc,
   ...advancing,
   ...items,
   ...trades,
@@ -76,6 +83,7 @@ export const en = {
   ...maps,
   ...mapDrawing,
   ...mapFog,
+  ...mapFigures,
   ...quests,
   ...documents,
   ...presentation,

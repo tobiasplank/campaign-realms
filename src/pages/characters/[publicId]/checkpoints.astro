@@ -34,6 +34,6 @@ const [rulesFiles, checkpoints, campaignRow] = await Promise.all([
 const campaignRules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
 ---
 
-<WizardLayout title={`${t('characters.checkpoints.heading')} | ${t('nav.brand')}`}>
+<WizardLayout title={`${t('checkpoints.heading')} | ${t('nav.brand')}`}>
   <CharacterCheckpoints client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} checkpoints={checkpoints} campaignRules={campaignRules} />
 </WizardLayout>

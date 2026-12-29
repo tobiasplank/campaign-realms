@@ -1,8 +1,8 @@
 /**
  * The running fight as its page sees it (phase P5d; split from
  * EncounterRun.tsx, fix plan documentation/20261223_audit_2a_fixplan.md, S9):
- * the state derived from the events, whose characters are the reader's, and
- * the one way to send events. What members do with it stands in
+ * the state derived from the events and whose characters are the reader's.
+ * Events go out through useFightSend.ts; what members do with it stands in
  * fightActions.ts.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -10,44 +10,34 @@ import type { TranslationDictionary } from '../../i18n/en';
 import type { Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/encounters';
-import type { CampaignKeys } from '../../lib/campaign/keys';
-import { encounterErrorText, encounterErrorTone, holdsDmKey, readsAll, readsCourse, readsWhole, type LoadedEncounter, type OutgoingEvent } from '../../lib/encounters/client';
-import { appendEvents, movesCourse } from '../../lib/encounters/sending';
+import { holdsDmKey, readsAll, readsWhole } from '../../lib/encounters/client';
 import { playerView } from '../../lib/encounters/conceal';
 import type { AttackOption, CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import type { BodyOf } from '../../lib/encounters/escape';
 import type { FeatureAction } from '../../lib/encounters/features';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { isFightStale } from '../../lib/encounters/liveFight';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { fightReader } from '../../lib/encounters/reader';
 import type { ChaseValues } from '../../lib/encounters/pursuit';
 import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import { nextTurn, type Combatant, type EncounterState } from '../../lib/encounters/state';
+import { mayEndTurn } from '../../lib/encounters/turnEnd';
 import type { Ability } from '../../lib/srd/schema';
 import { bookedThrough } from '../../lib/encounters/pcSync';
 import { pursuitExhaustion } from '../../lib/encounters/pursuitRound';
 import { sayTo } from '../../lib/ui/address';
-import { formatMessage } from '../../lib/ui/format';
-import { showToast } from '../../lib/ui/toast';
 import type { OwnPlay, PlayBlock } from './CharacterLink';
 import type { CharacterPicture } from './useCharacterPortraits';
+import { useFightSend, type FightSendProps } from './useFightSend';
 import { useSheetSpells } from './useSheetSpells';
 
-export interface EncounterRunProps {
+export interface EncounterRunProps extends FightSendProps {
   dictionary: TranslationDictionary;
   /** Page language, for lists in running text */
   lang: Locale;
-  campaignId: string;
-  userId: string;
   isDm: boolean;
-  keys: CampaignKeys;
   /** The name a DM role gave the fight while it was paused (FB-5) */
   title?: string;
-  loaded: LoadedEncounter & { encounter: NonNullable<LoadedEncounter['encounter']> };
-  /** The newest state could not be loaded: everything stays readable, but nobody acts on what may be old */
-  stale: boolean;
-  onChanged: () => void;
   /** DM roles: after ending, opens the distribution with the loot of the defeated opponents (phase L4) */
   onLoot?: (state: EncounterState, result?: EncounterResult) => Promise<boolean>;
   /** DM roles: Experience Points of the defeated opponents, sent with the end for the end screen (G7) */
@@ -86,6 +76,8 @@ export interface EncounterRunProps {
   pictureFor?: (item: Combatant) => Promise<CombatantImage | null>;
   /** DM roles: the panel that adds participants */
   addPanel?: ReactNode;
+  /** DM roles: puts the fight on a map (plan 20261227_plan_map_figures.md, 4.1) */
+  mapButton?: ReactNode;
 }
 
 /** Fallback when the sheet can't be read: the last modifier the player entered */
@@ -105,15 +97,13 @@ export const combatantOf = (state: EncounterState, pid: string): Combatant | und
 
 export function useFightState(props: EncounterRunProps) {
   const pcSpells = useSheetSpells(props.pcSheets, props.ownPlay, props.lang);
-  const { dictionary, campaignId, userId, isDm, keys, initiativeMods, ownPlay, loaded, onChanged } = props;
+  const { dictionary, userId, isDm, keys, initiativeMods, ownPlay, loaded } = props;
   const t = dictionary.encounters.run;
   const full = useMemo(() => stateOf(loaded), [loaded]);
   /** Players see hidden opponents only as unknown, or with their creature type (G7, phase 8) */
   const state = useMemo(() => (isDm ? full : playerView(full, (type) => (type ? t.unknownKinds[type] : t.unknownCreature))), [full, isDm, t]);
   const next = nextTurn(full);
-  const [sending, setBusy] = useState<string | null>(null);
-  // One lock for buttons and for what the browser does by itself
-  const busy = sending ?? (props.stale ? 'stale' : null);
+  const { busy, setBusy, mayAct, course, send, endTurn } = useFightSend(props);
   const [mods, setMods] = useState<Record<string, number>>({});
 
   const mine = (item: Combatant) => !!item.characterId && loaded.authority.owners.get(item.characterId) === userId;
@@ -129,39 +119,6 @@ export function useFightState(props: EncounterRunProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- stored modifiers are read when combatants join; later edits stay
   }, [state.combatants.length]);
 
-  /** False, with a note, while the newest state is missing; asked at the moment of sending, since a load can fail in between */
-  const mayAct = (): boolean => {
-    if (!isFightStale(campaignId, userId)) return true;
-    showToast(dictionary.encounters.staleLocked, 'warning');
-    return false;
-  };
-
-  /** False while public events of the fight are locked here: nothing that moves it on may come from this browser */
-  const course = readsCourse(loaded);
-
-  /** Appends events; resolves to whether they were stored */
-  const send = async (label: string, events: OutgoingEvent[]): Promise<boolean> => {
-    if (!mayAct()) return false;
-    // The buttons are off as well; this covers the rest, such as the order of the list
-    if (!course && movesCourse(events)) {
-      showToast(formatMessage(t.unreadable, { count: loaded.unreadable }), 'warning');
-      return false;
-    }
-    setBusy(label);
-    try {
-      await appendEvents(campaignId, loaded.encounter.id, keys, events);
-      onChanged();
-      return true;
-    } catch (err) {
-      console.error('[encounters] Sending failed:', err);
-      showToast(encounterErrorText(err, t.sendFailed), encounterErrorTone(err));
-      onChanged();
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  };
-
   /** Before the first turn the encounter is in its lobby (phase E3) */
   const lobby = !state.ended && state.turn === null && !state.pursuit;
   /** While a pursuit runs the fight pauses (phase E6) */
@@ -173,6 +130,9 @@ export function useFightState(props: EncounterRunProps) {
   const say = sayTo(you, nameOf, props.lang);
   /** Players: one of their characters is on turn (G2) */
   const myTurn = !isDm && !!current && mine(current) && !chasing && !lobby && !state.track?.closing;
+
+  /** The reader may end the running turn, a DM role any */
+  const mayEnd = mayEndTurn(full, { isDm, owns: mine });
 
   /** On the distance track (plan 20261221/05, phase 4); before the first turn it is only set up */
   const tracking = !state.ended && !!state.track && state.turn !== null;
@@ -203,7 +163,7 @@ export function useFightState(props: EncounterRunProps) {
   /** This browser can read and seal what only DM roles see */
   const hasDmKey = holdsDmKey(keys);
 
-  return { ...props, whole, course, hasDmKey, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, mayAct, send, lobby, chasing, ownInFight, nameOf, you, say, myTurn };
+  return { ...props, whole, course, hasDmKey, pcSpells, tracking, exhaustionNow, bodyOf, t, full, state, next, busy, setBusy, mods, setMods, mine, current, missing, sheetMod, mayAct, send, endTurn, lobby, chasing, ownInFight, nameOf, you, say, myTurn, mayEnd };
 }
 
 /** The running fight and how to send to it */

@@ -14,6 +14,9 @@ import { texts as campaignWizard } from './de/campaignWizard';
 import { texts as characters } from './de/characters';
 import { texts as vocabulary } from './de/vocabulary';
 import { texts as characterWizard } from './de/characterWizard';
+import { texts as checkpoints } from './de/checkpoints';
+import { texts as restChoices } from './de/restChoices';
+import { texts as toNpc } from './de/toNpc';
 import { texts as advancing } from './de/advancing';
 import { texts as items } from './de/items';
 import { texts as trades } from './de/trades';
@@ -33,6 +36,7 @@ import { texts as world } from './de/world';
 import { texts as maps } from './de/maps';
 import { texts as mapDrawing } from './de/mapDrawing';
 import { texts as mapFog } from './de/mapFog';
+import { texts as mapFigures } from './de/mapFigures';
 import { texts as quests } from './de/quests';
 import { texts as documents } from './de/documents';
 import { texts as presentation } from './de/presentation';
@@ -57,6 +61,9 @@ export const de: TranslationDictionary = {
   ...characters,
   ...vocabulary,
   ...characterWizard,
+  ...checkpoints,
+  ...restChoices,
+  ...toNpc,
   ...advancing,
   ...items,
   ...trades,
@@ -76,6 +83,7 @@ export const de: TranslationDictionary = {
   ...maps,
   ...mapDrawing,
   ...mapFog,
+  ...mapFigures,
   ...quests,
   ...documents,
   ...presentation,

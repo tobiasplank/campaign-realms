@@ -61,6 +61,26 @@ describe('spellbook model', () => {
     expect(castChoices(armor, emptyPlayState(), limits)).toEqual([]);
   });
 
+  it('casts a Ritual without a slot: any prepared one, and a Wizard also from the spellbook', () => {
+    const druid = deriveCharacterSheet(makeBuild({ level: 1, class: ref('class', 'druid'), abilities }), content);
+    const druidLimits = playLimits(druid, content);
+    const animals = spellbookEntries(druid, content).find((entry) => entry.ref === ref('spell', 'speak-with-animals'))!;
+    // Always prepared (Druidic), so with a slot or as a Ritual
+    expect(animals).toMatchObject({ always: true, ritual: true });
+    const [ritual, slot] = castChoices(animals, emptyPlayState(), druidLimits).map(({ option }) => option);
+    expect(ritual).toEqual({ kind: 'ritual', level: 1 });
+    expect(slot).toMatchObject({ kind: 'slot', level: 1 });
+    expect(castWith(emptyPlayState(), druidLimits, ritual)).toEqual(emptyPlayState());
+    // Where a cast has to happen at once (fights, repairs) it is no way
+    expect(castOptions(animals, emptyPlayState(), druidLimits)).toEqual([slot]);
+    const detect = spellbookEntries(sheet, content).find((entry) => entry.ref === ref('spell', 'detect-magic'))!;
+    expect(detect).toMatchObject({ bookOnly: true, ritual: true });
+    expect(castChoices(detect, emptyPlayState(), playLimits(sheet, content))).toEqual([{ option: { kind: 'ritual', level: 1 }, usable: true }]);
+    // An item's spell is not prepared
+    const grant = [{ item: staff.ref, spell: ref('spell', 'alarm'), atWill: false, charges: 1, level: null }];
+    expect(spellbookEntries(sheet, content, grant).find((entry) => entry.ref === ref('spell', 'alarm'))?.ritual).toBe(false);
+  });
+
   it('finds exactly the chosen way, never a higher level in its place', () => {
     const limits = playLimits(sheet, content);
     const missile = spellbookEntries(sheet, content).find((entry) => entry.ref === ref('spell', 'magic-missile'))!;

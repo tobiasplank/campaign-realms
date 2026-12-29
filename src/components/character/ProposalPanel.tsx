@@ -17,7 +17,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
-import { fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
+import { createCheckpoint, fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
 import { reportSheetSave } from './logReport';
 import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { acceptedCompanions, acceptedProfile, acceptedStory, applyAccepted, changesBuild, patchProfile, PROPOSAL_LIMITS, PROPOSAL_VERSION, type ProfilePatch } from '../../lib/rules/srd521/proposals';
@@ -158,6 +158,8 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       const accepted = new Set(Object.entries(answers).flatMap(([id, answer]) => (answer.accepted ? [id] : [])));
       const storyTexts = acceptedStory(opened.proposal, accepted);
       const facts = acceptedProfile(opened.proposal, accepted);
+      // Once per answer: a second try keeps the state before the first
+      if (accepted.size > 0 && !written.current) await createCheckpoint(characterId, 'before_change');
       if (Object.keys(storyTexts).length + Object.keys(facts).length > 0) await saveStoryTexts(characterId, storyTexts, facts, identity);
       const changes = opened.proposal.items.flatMap((item) => (accepted.has(item.id) ? [item.change] : []));
       if (changes.some((change) => changesBuild(change) || change.kind === 'companion')) {

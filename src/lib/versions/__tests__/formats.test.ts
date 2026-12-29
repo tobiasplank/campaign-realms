@@ -24,6 +24,8 @@ import { parseEventBody } from '../../encounters/events';
 import { parseRepairAnswerBody, parseRepairOfferBody } from '../../items/repairOffers';
 import { parseCockpitNotes, parseJournalPrivate } from '../../journal/entry';
 import { parsePiece } from '../../maps/drawing/pieces';
+import { boardJson, parseBoard } from '../../maps/figures/board';
+import { copyJson, moveJson, parseCopy, parseMove } from '../../maps/figures/copy';
 import { fogJson, parseFog } from '../../maps/fog/state';
 import { parseMapView, viewJson } from '../../maps/fog/view';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet } from '../../npcs/statBlock';
@@ -97,6 +99,19 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
     const fog = parseFog(value);
     // Its mask is stored as text
     return fog && fogJson(fog);
+  },
+  // Counts stand in lists in the order of `sheets`
+  map_figures: (value) => {
+    const board = parseBoard(value);
+    return board && boardJson(board, Object.keys(board.begun));
+  },
+  map_figures_seen: (value) => {
+    const figures = parseCopy(value);
+    return figures && copyJson(figures);
+  },
+  map_figure_move: (value) => {
+    const move = parseMove(value);
+    return move && moveJson(move);
   },
   map_view_state: (value) => {
     const view = parseMapView(value);

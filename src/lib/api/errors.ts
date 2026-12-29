@@ -70,7 +70,7 @@ export function exceptionResponse(error: unknown, locale: Locale, area: string, 
 /**
  * Runs a database write once more when it and another one waited for each other
  * (40P01). The database took all of it back, so nothing is done twice. Only
- * for writes nobody else can repeat for the caller, as deleting a campaign.
+ * for writes that change nothing outside the database.
  */
 export async function againAfterDeadlock<T extends { error: DbError | null }>(work: () => PromiseLike<T>): Promise<T> {
   const first = await work();

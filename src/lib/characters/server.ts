@@ -12,7 +12,9 @@ import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
 import { isPublicId } from '../campaign/invites';
 import { campaignRoleOf, toCampaignRole } from '../campaign/roles';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { CampaignRole } from '../../types/database.types';
+import type { Database } from '../../types/supabase.generated';
 import { canBringCharacters, isCampaignDm } from '../rbac';
 import { parseCharacterRules } from '../campaign/rules';
 import type { CharacterSectionName } from '../crypto/characterSections';
@@ -72,6 +74,13 @@ const CAMPAIGN_ERROR_DETAILS: Record<string, [key: string, status: number]> = {
   inventory_incomplete: ['handoverInventory', 409],
   conversion_blocked: ['conversionBlocked', 409],
 };
+
+/** Whether the character's state is in a checkpoint; null when that couldn't be read (the write before it stands) */
+export async function stateKept(supabase: SupabaseClient<Database>, characterId: string): Promise<boolean | null> {
+  const { data, error } = await supabase.rpc('character_state_kept', { p_character_id: characterId });
+  if (error) logApiError('characters', 'Asking for the checkpoint failed', error);
+  return typeof data === 'boolean' ? data : null;
+}
 
 /** Maps database errors of character writes to HTTP responses */
 export function characterWriteError(

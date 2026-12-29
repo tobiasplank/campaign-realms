@@ -67,7 +67,7 @@ const STATUSES: readonly Status[] = ['running', 'wayside', 'held', 'escaped', 'c
 const RARE: ReadonlySet<Status> = new Set(['stopped', 'wayside']);
 
 export default function PursuitView({ fight, panel, asked, log, prompts, adding, onAdd, onPause, onSelect }: PursuitViewProps) {
-  const { dictionary, lang, t: run, state, isDm, busy, current, mine, myTurn, next, title, advance, ownInFight, you, say, portraits, hiddenRolls } = fight;
+  const { dictionary, lang, t: run, state, isDm, busy, current, mine, title, advance, ownInFight, you, say, portraits, hiddenRolls } = fight;
   const t = dictionary.chase;
   const [bar, setBar] = useState<HTMLElement | null>(null);
   const [barNote, setBarNote] = useState<HTMLElement | null>(null);
@@ -111,7 +111,7 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
   const strikes = passingStrikes(state).filter(({ pid }) => asks(pid));
   /** Own characters the pursuers caught; for DM roles the list beside the track says it */
   const caught = isDm ? [] : caughtCharacters(state).filter(mine);
-  const endable = !!next && !closing && !decided && (isDm || myTurn);
+  const endable = fight.mayEnd;
   // It stands out once the turn has done something, or when there is nothing to do on the track
   const done = !runner || runner.ran === state.round || (current?.spent.includes('action') ?? false);
   const endTurn = (className?: string) => (

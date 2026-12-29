@@ -27,6 +27,6 @@ const records = isDm ? (await loadCampaignPlayers(page.supabase, campaign.id)).r
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('maps.page.pageTitle')} current="maps" width="wide">
   <div class="space-y-6">
     <MaterialsHeader tab="maps" publicId={publicId} modules={modules} isDm={isDm} />
-    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} isDm={isDm} records={records} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
+    <MapsApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} publicId={publicId} isDm={isDm} records={records} codex={modules.codex} quests={modules.quests} shops={modules.shops} />
   </div>
 </CampaignAreaLayout>

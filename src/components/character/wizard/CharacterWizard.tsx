@@ -6,6 +6,9 @@
  * - Runs behind IdentityGate; all crypto happens in the browser.
  * - Drafts are saved automatically, at most once every 2 seconds
  *   (plan section 6.9). Only sections whose content changed are written.
+ * - A complete character is stored only when the player saves: a class tried
+ *   out and given up never reaches the sheet. The state before is kept as a
+ *   checkpoint first; without it nothing is stored.
  *   The character row is created with the first save; the URL then switches
  *   to the edit page, so a reload continues the draft.
  * - `card` is saved once the character has a name (the card parser requires
@@ -52,6 +55,7 @@ import {
   assignSections,
   CharacterApiError,
   createCharacter,
+  createCheckpoint,
   newSectionHandle,
   openOwnSection,
   saveSectionWithLog,
@@ -59,7 +63,9 @@ import {
   type SectionHandle,
   type SectionValues,
   setCharacterReserve,
+  deletePortrait,
 } from '../../../lib/characters/client';
+import { replacedPictures } from '../../../lib/characters/replacedPictures';
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
 import CampaignRulesGate from '../CampaignRulesGate';
@@ -73,8 +79,9 @@ import { joinParty, partiesOf } from '../../../lib/campaign/parties';
 import { forgetDraftCampaign, readDraftCampaign, rememberDraftCampaign } from '../../../lib/characters/draftCampaign';
 import { queueToast } from '../../../lib/ui/toast';
 import CampaignSharing from '../CampaignSharing';
+import { opensNothingNew } from '../../../lib/characters/editing';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
-import { isComplete } from '../../../lib/rules/srd521/validate';
+import { isComplete, validateCharacterBuild } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { isEmptyProfile, parseCharacterProfile, parseCharacterSheet, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
@@ -241,6 +248,12 @@ function Editor({
   const saving = useRef<Promise<void> | null>(null);
   const lastSaveAt = useRef(0);
   const blocked = useRef(false);
+  /** Why the last save failed */
+  const failure = useRef<CharacterApiError | null>(null);
+  // A complete character being edited: saved from every step, and only then. A new one
+  // becomes that once finished, also when joining failed and the page stays open
+  const [finished, setFinished] = useState<CharacterDraft | null>(null);
+  const editing = finished !== null || (initialStored !== null && levelLocked);
 
   // In a campaign the wizard applies its rules (plan section 6.5).
   const rulesOptions = useMemo(() => (campaign ? wizardRulesOptions(campaign.rules) : {}), [campaign]);
@@ -248,8 +261,12 @@ function Editor({
     setNotice(null);
     setData((previous) => ({ ...previous, ...patch }));
   };
-  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked });
+  const storedPortrait = useRef(initialStored ? (initial.portrait?.path ?? null) : null);
+  const [pictures] = useState(() => replacedPictures((path) => void deletePortrait(path)));
+  const build = useBuildSteps({ data, update, content, labels, dictionary, rulesOptions, levelLocked: levelLocked || editing, pictures });
   const { resolved, sheet, issues } = build;
+  const storedIssues = useMemo(() => validateCharacterBuild((finished ?? initial).build, content, rulesOptions), [finished, initial, content, rulesOptions]);
+  const mayStore = data.name.trim() !== '' && opensNothingNew(storedIssues, issues);
 
   // A new character has nothing saved yet: a draft prefilled from a premade
   // template counts as changed, so autosave and finishing store it.
@@ -272,7 +289,9 @@ function Editor({
     if (snapshot === savedSnapshot.current || blocked.current) return;
     if (!draft.build.class && !stored.current) return; // nothing worth saving yet
     setSaveState({ kind: 'saving' });
+    failure.current = null;
     try {
+      if (editing && stored.current) await createCheckpoint(stored.current.id, 'before_change');
       if (!stored.current) {
         const created = await createCharacter(reserve && campaign?.dm ? campaign.id : undefined);
         stored.current = { ...created, handles: {}, saved: {} };
@@ -292,7 +311,7 @@ function Editor({
         if (target.saved[section] === json) continue;
         const handle = target.handles[section] ?? newSectionHandle(target.keyVersion);
         const previous = target.saved[section];
-        const saved = await saveSectionWithLog(target.id, section, value as SectionValues[typeof section], handle, identity);
+        const saved = await saveSectionWithLog(target.id, section, value as SectionValues[typeof section], handle, identity, !editing);
         target.handles[section] = saved.handle;
         target.saved[section] = json;
         // A character in a campaign: the log entry gets the changes and the rule check
@@ -314,18 +333,23 @@ function Editor({
           });
         }
       }
+      if (sections.card) {
+        storedPortrait.current = sections.card.portrait?.path ?? null;
+        pictures.stored(storedPortrait.current);
+      }
       savedSnapshot.current = snapshot;
       setSaveState({ kind: JSON.stringify(latest.current) === snapshot ? 'saved' : 'pending' });
     } catch (err) {
       const message = err instanceof CharacterApiError ? err.message : dictionary.characters.errors.saveFailed;
       // A conflict means another tab wrote newer revisions; stop instead of overwriting.
       if (err instanceof CharacterApiError && err.status === 409) blocked.current = true;
+      failure.current = new CharacterApiError(err instanceof CharacterApiError ? err.status : 500, message);
       setSaveState({ kind: 'failed', message });
     } finally {
       lastSaveAt.current = Date.now();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- noteCampaign reads only the campaign and the parties, which the list covers
-  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId, reserve]);
+  }, [content, identity, labels, dictionary, assignedRules, campaign, campaignId, reserve, pictures, editing]);
 
   const runSave = useCallback(() => {
     if (saving.current) return saving.current;
@@ -334,16 +358,16 @@ function Editor({
     return run;
   }, [persist]);
 
-  // Throttled autosave: at most one save every AUTOSAVE_INTERVAL_MS
+  // Throttled autosave of drafts: at most one save every AUTOSAVE_INTERVAL_MS
   useEffect(() => {
-    if (!dirty || blocked.current) return;
+    if (editing || !dirty || blocked.current) return;
     setSaveState((state) => (state.kind === 'saving' ? state : { kind: 'pending' }));
     const wait = Math.max(AUTOSAVE_INTERVAL_MS - (Date.now() - lastSaveAt.current), 300);
     const timer = window.setTimeout(() => void runSave(), wait);
     return () => window.clearTimeout(timer);
-  }, [data, dirty, runSave]);
+  }, [data, dirty, runSave, editing]);
 
-  const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary };
+  const stepProps: StepProps = { data, update, content, resolved, labels, t, dictionary, pictures };
 
   /**
    * Before a share changes: store open edits (re-encrypting must start from
@@ -351,8 +375,12 @@ function Editor({
    */
   const saveBeforeShare = async () => {
     await saving.current;
-    await runSave();
+    if (JSON.stringify(latest.current) !== savedSnapshot.current) {
+      if (!mayStore) throw new CharacterApiError(409, t.validation.incomplete);
+      await runSave();
+    }
     if (blocked.current) throw new CharacterApiError(409, dictionary.characters.errors.revisionConflict);
+    if (failure.current) throw failure.current;
     const url = new URL(window.location.href);
     url.searchParams.set(STEP_PARAM, 'sharing');
     window.history.replaceState(window.history.state, '', url);
@@ -445,6 +473,16 @@ function Editor({
     }
   };
 
+  // "Back" may bring this page back as it was left, still submitting: it starts over with what is stored
+  useEffect(() => {
+    if (!submitting) return;
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, [submitting]);
+
   const handleSubmit = async () => {
     setSubmitting(true);
     setNotice(null);
@@ -452,8 +490,11 @@ function Editor({
       await saving.current;
       await runSave();
       if (blocked.current || !stored.current) throw new CharacterApiError(409, dictionary.characters.errors.revisionConflict);
-      if (JSON.stringify(latest.current) !== savedSnapshot.current) await runSave();
+      if (!failure.current && JSON.stringify(latest.current) !== savedSnapshot.current) await runSave();
+      // Leaving now would lose what was not stored
+      if (failure.current) throw failure.current;
       await setCharacterStatus(stored.current.id, 'complete');
+      setFinished(latest.current);
       savedSnapshot.current = JSON.stringify(latest.current);
       if (campaign) {
         const joined = await joinCampaign(stored.current, campaign);
@@ -468,13 +509,19 @@ function Editor({
     }
   };
 
-  // A complete character being edited can be saved from every step
-  const editing = initialStored !== null && levelLocked;
+  /** Cancel gives the unsaved changes up, and with them pictures no stored card names */
+  const discard = () => {
+    pictures.stored(storedPortrait.current);
+    const path = latest.current.portrait?.path;
+    if (path && path !== storedPortrait.current) void deletePortrait(path);
+  };
 
   const statusText =
     saveState.kind === 'failed'
       ? formatMessage(t.autosave.failed, { error: saveState.message })
-      : t.autosave[shownKind === 'idle' && dirty ? 'pending' : shownKind];
+      : editing && shownKind !== 'saving'
+        ? t.autosave[dirty ? 'editingChanged' : 'editing']
+        : t.autosave[shownKind === 'idle' && dirty ? 'pending' : shownKind];
 
   const preview = resolved.classEntry ? (
     <div className="space-y-4">
@@ -522,6 +569,8 @@ function Editor({
       onSubmit={() => void handleSubmit()}
       cancelHref={cancelHref}
       isDirty={dirty && !submitting}
+      onDiscard={discard}
+      submitOpen={editing && mayStore}
       notice={notice}
       aside={aside}
       asideTitle={t.checklist.title}

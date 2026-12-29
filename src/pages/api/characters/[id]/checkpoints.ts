@@ -17,7 +17,7 @@ async function field(request: Request, name: string): Promise<{ value: unknown }
 
 /**
  * Creates a checkpoint of an own character: `{ reason }` with `level_up`,
- * `before_restore` or `manual`. The database copies the live ciphertexts and
+ * `before_change`, `before_restore` or `manual`. The database copies the live ciphertexts and
  * answers `id: null` when nothing changed since the newest checkpoint.
  */
 export const POST: APIRoute = async (context) => {
@@ -31,6 +31,8 @@ export const POST: APIRoute = async (context) => {
   if ('status' in reason || !isOwnerCheckpointReason(reason.value)) return errorResponse('invalidRequest', 'status' in reason ? reason.status : 400, locale);
 
   const { data, error } = await supabase.rpc('create_character_checkpoint', { p_character_id: characterId, p_reason: reason.value });
+  // Nothing was changed yet, and the character's older checkpoints are the first thing to clear
+  if (error?.message === 'quota_exceeded') return errorResponse('checkpointStorageFull', 413, locale);
   if (error) return characterWriteError(error, locale);
   return json({ success: true, id: typeof data === 'string' ? data : null });
 };

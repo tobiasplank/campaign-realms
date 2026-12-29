@@ -8,7 +8,7 @@ import { objectWith } from '../../../../lib/validate';
 import { HYBRID_SIGNATURE_BYTES } from '../../../../lib/crypto/signing';
 import { isCiphertextTierSize } from '../../../../lib/crypto/padding';
 import { base64ByteLength, base64ToBytea, MAX_SECTION_BODY_BYTES } from '../../../../lib/characters/wire';
-import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
+import { characterRequest, characterWriteError, errorResponse, stateKept, UUID } from '../../../../lib/characters/server';
 
 const MAX_BODY_BYTES = MAX_SECTION_BODY_BYTES + 8_000;
 const MAX_COUNTER = 2 ** 31 - 1;
@@ -53,5 +53,5 @@ export const POST: APIRoute = async (context) => {
     p_snapshot: base64ToBytea(ct as string),
   });
   if (error) return characterWriteError(error, locale);
-  return json({ success: true, id: data });
+  return json({ success: true, id: data, kept: await stateKept(supabase, characterId) });
 };

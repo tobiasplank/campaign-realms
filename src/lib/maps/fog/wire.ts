@@ -18,7 +18,7 @@ const SIZES = [1024, 4096, 16384, 65536];
 const REVISION_MAX = 999_999_999;
 const GROUP = /^[pc]:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
-interface Sealed {
+export interface Sealed {
   /** Base64 */
   iv: string;
   ciphertext: string;
@@ -35,9 +35,9 @@ export interface SealedFog extends Sealed {
   seen: null | { files: [] } | (Sealed & { files: string[] });
 }
 
-function parseSealed(iv: unknown, ciphertext: unknown): Sealed | null {
+export function parseSealed(iv: unknown, ciphertext: unknown, sizes: readonly number[] = SIZES): Sealed | null {
   if (typeof iv !== 'string' || base64ByteLength(iv, 12) !== 12) return null;
-  return typeof ciphertext === 'string' && SIZES.includes(base64ByteLength(ciphertext, 65536) ?? 0) ? { iv, ciphertext } : null;
+  return typeof ciphertext === 'string' && sizes.includes(base64ByteLength(ciphertext, 65536) ?? 0) ? { iv, ciphertext } : null;
 }
 
 function parseSeen(value: unknown): SealedFog['seen'] | undefined {
@@ -68,13 +68,15 @@ export function parseSealedFogs(value: unknown): SealedFog[] | null {
 export interface LiftFog {
   mapId: string;
   content: SaveContentBody;
+  /** Moves of players nobody took over go with the views; false: 409 while there are any. Pages before the figures don't send it. */
+  dropMoves?: boolean;
 }
 
 export function parseLiftFog(value: unknown): LiftFog | null {
-  const raw = objectWith(value, ['action', 'mapId', 'content']);
-  if (!raw || raw.action !== 'lift' || !isUuid(raw.mapId)) return null;
+  const raw = objectWith(value, ['action', 'mapId', 'content', 'dropMoves']);
+  if (!raw || raw.action !== 'lift' || !isUuid(raw.mapId) || !(raw.dropMoves === undefined || typeof raw.dropMoves === 'boolean')) return null;
   const content = parseSaveContentBody(raw.content);
-  return content?.kind === 'map' && content.envelope.revision > 1 ? { mapId: raw.mapId, content } : null;
+  return content?.kind === 'map' && content.envelope.revision > 1 ? { mapId: raw.mapId, content, ...(raw.dropMoves === undefined ? {} : { dropMoves: raw.dropMoves }) } : null;
 }
 
 /** Views in one answer: together 4 MB at their largest, most are far smaller */

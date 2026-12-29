@@ -5,8 +5,8 @@
 -- (06_text_items.md); documents with their seals; and passing them on, also
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
--- campaign key; and the vaults of an account; and copies of fight events; and what became of a play request. Works on
--- accounts and campaigns of its own and rolls
+-- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
+-- became of a play request. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -2221,6 +2221,234 @@ begin
 end
 $test$;
 
+-- Figures on maps: DM roles write all, a group's players read their copy and move their own characters, and nothing they
+-- can read tells of what stands in the fog. Two groups: `player` leads Mira in A and B, `player2` leads Tom in B.
+do $test$
+declare
+  v_owner uuid := pg_temp.uid('dm');
+  v_camp uuid; v_far uuid;
+  v_a text; v_b text; v_n integer; v_mv jsonb; v_who text; v_what text; v_json jsonb; v_ok jsonb;
+begin
+  create temp table t_f (n text primary key, id uuid not null default gen_random_uuid());
+  insert into t_f (n) values ('mira'), ('tom'), ('A'), ('B'), ('C'), ('M'), ('W'), ('X'), ('VA'), ('VB'), ('VC'), ('VW'), ('BM'), ('BW'), ('BX'), ('BF'), ('F');
+  create function pg_temp.f(p_n text) returns uuid language sql as $f$ select id from t_f where n = p_n $f$;
+  create function pg_temp.zeros(p_n integer) returns text language sql immutable as $f$ select translate(encode(decode(repeat('00', p_n), 'hex'), 'base64'), E'\n', '') $f$;
+  create function pg_temp.content(p_camp uuid, p_n text, p_kind text, p_vis text) returns text language sql as $f$
+    select format($q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+      values (%L, %L, (select auth.uid()), %L, %L, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$, pg_temp.f(p_n), p_camp, p_kind, p_vis) $f$;
+  -- One step of the fog; `p_g` the group with the first one
+  create function pg_temp.stroke(p_v text, p_rev integer, p_g text default null) returns jsonb language sql as $f$
+    select jsonb_build_array(jsonb_build_object('view', pg_temp.f(p_v), 'group', 'p:' || pg_temp.f(p_g), 'revision', p_rev, 'seen', null, 'iv', pg_temp.zeros(12), 'ciphertext', pg_temp.zeros(1024))) $f$;
+  create function pg_temp.new_copy() returns jsonb language sql as $f$ select jsonb_build_object('key', 0, 'iv', pg_temp.zeros(12), 'ciphertext', pg_temp.zeros(4096)) $f$;
+  create function pg_temp.board(p_b text, p_rev integer) returns jsonb language sql as $f$ select jsonb_build_object('id', pg_temp.f(p_b), 'revision', p_rev, 'iv', pg_temp.zeros(12), 'ciphertext', pg_temp.zeros(4096)) $f$;
+  create function pg_temp.of_sheet(p_s text, p_fog integer, p_seen jsonb) returns jsonb language sql as $f$ select jsonb_build_array(jsonb_build_object('sheet', pg_temp.f(p_s), 'fog', p_fog, 'seen', p_seen)) $f$;
+  create function pg_temp.moves_of(p_s text, p_c text) returns jsonb language sql as $f$
+    select coalesce(jsonb_agg(jsonb_build_object('sheet', m.sheet_id, 'character', m.character_id, 'move', m.move_id)), '[]') from public.campaign_map_moves m where m.sheet_id = pg_temp.f(p_s) and m.character_id = pg_temp.f(p_c) $f$;
+  create function pg_temp.figures(p_u text, p_m text, p_board jsonb, p_copies jsonb, p_taken jsonb default '[]', p_fog jsonb default null, p_drop boolean default false) returns text language sql as $f$
+    select pg_temp.try_as(p_u, format('select public.save_map_board(%L, %L, %L, %L, %L, %L)', pg_temp.f(p_m), p_board, p_copies, p_taken, p_fog, p_drop)) $f$;
+  create function pg_temp.move(p_u text, p_s text, p_c text) returns text language sql as $f$
+    select pg_temp.try_as(p_u, format($q$select public.move_map_figure(%L, %L, 0, decode(repeat('00', 12), 'hex'), decode(repeat('00', 272), 'hex'))$q$, pg_temp.f(p_s), pg_temp.f(p_c))) $f$;
+  create function pg_temp.lift(p_u text, p_m text, p_drop boolean) returns text language sql as $f$
+    select pg_temp.try_as(p_u, format($q$select public.lift_map_fog(%L, %L, 'party', 2, %s, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01', %L, %L)$q$, c.campaign_id, c.id, c.revision + 1,
+      jsonb_build_array(jsonb_build_object('recipientKind', 'campaign', 'recipientId', c.campaign_id, 'campaignKeyVersion', 1, 'wrappedKey', pg_temp.zeros(60))), p_drop)) from public.campaign_content c where c.id = pg_temp.f(p_m) $f$;
+  -- Everything a member reads of figures and content, whole rows with xmin, and every signal
+  create function pg_temp.figure_view(p_name text, p_camp uuid) returns text language plpgsql as $f$
+  declare v text;
+  begin
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.uid(p_name), 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', pg_temp.uid(p_name)::text, true);
+    set local role authenticated;
+    select concat_ws(' # ', (select string_agg(g::text || g.xmin::text, ';' order by g.sheet_id) from public.campaign_map_figures g), (select string_agg(m::text, ';' order by m.move_id) from public.campaign_map_moves m),
+      (select count(*) from public.campaign_map_boards), (select count(*) from public.campaign_map_fogs), (select count(*) from public.campaign_map_usage), (select string_agg(c::text || c.xmin::text, ';' order by c.id) from public.campaign_content c),
+      (select string_agg(u::text, ';' order by u::text) from public.storage_usage u)) into v;
+    reset role;
+    perform set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true);
+    return v || ' # ' || (select count(*) from realtime.messages m where m.topic in ('user:' || pg_temp.uid(p_name), 'campaign:' || p_camp));
+  end $f$;
+  create function pg_temp.sheets(p_name text) returns text language plpgsql as $f$
+  declare v uuid[];
+  begin
+    perform set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.uid(p_name), 'role', 'authenticated')::text, true), set_config('request.jwt.claim.sub', pg_temp.uid(p_name)::text, true);
+    set local role authenticated;
+    v := array(select g.sheet_id from public.campaign_map_figures g);
+    reset role;
+    perform set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true);
+    return coalesce((select string_agg(i.n, ',' order by i.n) from t_f i where i.id = any (v)), '-');
+  end $f$;
+  create function pg_temp.heard(p_name text) returns integer language sql as $f$ select count(*)::integer from realtime.messages m where m.topic = 'user:' || pg_temp.uid(p_name) and m.payload ->> 'table' = 'campaign_map_figures' $f$;
+
+  delete from public.campaigns where owner_id in (v_owner, pg_temp.uid('stranger'));
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+    values (v_owner, 'Figures test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_camp;
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+    values (pg_temp.uid('stranger'), 'Figures elsewhere', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=') returning id into v_far;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, v_owner, 'dm'), (v_camp, pg_temp.uid('fogdm'), 'dm'), (v_camp, pg_temp.uid('player'), 'player'), (v_camp, pg_temp.uid('player2'), 'player'), (v_camp, pg_temp.uid('guest'), 'guest'), (v_far, pg_temp.uid('stranger'), 'dm')
+    on conflict do nothing;
+  insert into public.characters (id, owner_id, campaign_id) values (pg_temp.f('mira'), pg_temp.uid('player'), v_camp), (pg_temp.f('tom'), pg_temp.uid('player2'), v_camp);
+  foreach v_what in array array['A', 'B', 'C'] loop execute pg_temp.content(v_camp, v_what, 'party', 'party'); end loop;
+  execute pg_temp.content(v_camp, 'M', 'map', 'gm');
+  execute pg_temp.content(v_camp, 'W', 'map', 'party');
+  execute pg_temp.content(v_camp, 'X', 'map', 'gm');
+  execute pg_temp.content(v_far, 'F', 'map', 'gm');
+  execute pg_temp.content(v_far, 'BF', 'map_board', 'gm');
+  foreach v_what in array array['VA', 'VB', 'VC', 'VW'] loop execute pg_temp.content(v_camp, v_what, 'map_view', 'gm'); end loop;
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values
+    (pg_temp.f('A'), pg_temp.f('mira'), v_camp, 'active'), (pg_temp.f('B'), pg_temp.f('mira'), v_camp, 'active'), (pg_temp.f('B'), pg_temp.f('tom'), v_camp, 'active');
+
+  -- Heads: DM roles alone, and players hear nothing of them
+  foreach v_who in array array['player', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_who || ' makes a board', pg_temp.try_as(v_who, pg_temp.content(v_camp, 'BM', 'map_board', 'gm')), case v_who when 'stranger' then '23503' else '42501' end);
+  end loop;
+  perform pg_temp.expect('a board for everyone', left(pg_temp.try_as('dm', pg_temp.content(v_camp, 'BM', 'map_board', 'party')), 5), '23514');
+  -- Only the room of the campaign grows, once per map, as with everything a DM role writes
+  create function pg_temp.told(p_camp uuid) returns text language sql as $f$ select count(*)::text from realtime.messages m where m.topic in ('user:' || pg_temp.uid('player'), 'user:' || pg_temp.uid('guest'), 'campaign:' || p_camp) $f$;
+  v_a := pg_temp.told(v_camp);
+  foreach v_what in array array['BM', 'BW', 'BX'] loop perform pg_temp.expect('head ' || v_what, pg_temp.try_as('dm', pg_temp.content(v_camp, v_what, 'map_board', 'gm')), 'ok'); end loop;
+  perform pg_temp.expect('nobody hears of heads', pg_temp.told(v_camp), v_a);
+
+  -- What is no step
+  v_ok := pg_temp.of_sheet('W', null, pg_temp.new_copy());
+  foreach v_json in array array['null', '[]', '{}', pg_temp.board('BW', 1) - 'iv', pg_temp.board('BW', 1) || '{"x": 1}', pg_temp.board('BW', 0), pg_temp.board('BW', 1) || '{"revision": "1"}', pg_temp.board('BW', 1) || '{"revision": 1.5}', pg_temp.board('BW', 1) || '{"id": "x"}', pg_temp.board('BF', 1), pg_temp.board('M', 1)]::jsonb[] loop
+    perform pg_temp.expect('board ' || left(v_json::text, 60), pg_temp.figures('dm', 'W', v_json, v_ok), '22023');
+  end loop;
+  foreach v_json in array array['null', '[]', '{}', '[1]', pg_temp.of_sheet('W', null, '[]'), pg_temp.of_sheet('W', null, pg_temp.new_copy() - 'key'), pg_temp.of_sheet('W', null, pg_temp.new_copy() || '{"key": -1}'), pg_temp.of_sheet('W', null, pg_temp.new_copy() || '{"x": 1}'), pg_temp.of_sheet('W', 0, '{}'),
+      jsonb_build_array(v_ok -> 0 || '{"x": 1}'), jsonb_build_array(v_ok -> 0 || '{"sheet": 5}'), (select jsonb_agg(v_ok -> 0) from generate_series(1, 13))]::jsonb[] loop
+    perform pg_temp.expect('copies ' || left(v_json::text, 60), pg_temp.figures('dm', 'W', pg_temp.board('BW', 1), v_json), '22023');
+  end loop;
+  foreach v_json in array array[null, 'null', '{}', '[1]', '[{}]', '[{"sheet": "a", "character": "b", "move": "c"}]', (select jsonb_agg(1) from generate_series(1, 501))]::jsonb[] loop
+    perform pg_temp.expect('moves ' || coalesce(left(v_json::text, 60), 'missing'), pg_temp.figures('dm', 'W', pg_temp.board('BW', 1), v_ok, v_json), '22023');
+  end loop;
+  perform pg_temp.expect('a copy of another size', left(pg_temp.figures('dm', 'W', pg_temp.board('BW', 1), pg_temp.of_sheet('W', null, pg_temp.new_copy() || jsonb_build_object('ciphertext', pg_temp.zeros(1024)))), 5), '23514');
+  perform pg_temp.expect('a second revision without a first', pg_temp.figures('dm', 'W', pg_temp.board('BW', 2), v_ok), '40001 revision_conflict');
+  perform pg_temp.expect('a copy of another map', pg_temp.figures('dm', 'W', pg_temp.board('BW', 1), pg_temp.of_sheet('X', null, pg_temp.new_copy())), '40001 revision_conflict');
+  foreach v_who in array array['player', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_who || ' saves', pg_temp.figures(v_who, 'W', pg_temp.board('BW', 1), v_ok), '42501');
+  end loop;
+  perform pg_temp.expect('a DM saves elsewhere', pg_temp.figures('dm', 'F', pg_temp.board('BF', 1), pg_temp.of_sheet('F', null, pg_temp.new_copy())), '42501');
+  perform pg_temp.expect('nothing is stored', (select count(*) from public.campaign_map_boards) || ' ' || (select count(*) from public.campaign_map_figures), '0 0');
+
+  -- The first fog with the first figures, then a second group by the other DM
+  perform pg_temp.expect('first fog', pg_temp.figures('dm', 'M', pg_temp.board('BM', 1), pg_temp.of_sheet('VA', 1, pg_temp.new_copy()), '[]', pg_temp.stroke('VA', 1, 'A')), 'ok');
+  perform pg_temp.expect('a group without its copy', pg_temp.figures('fogdm', 'M', pg_temp.board('BM', 2), pg_temp.of_sheet('VA', 1, null), '[]', pg_temp.stroke('VB', 1, 'B')), '40001 revision_conflict');
+  perform pg_temp.expect('second group', pg_temp.figures('fogdm', 'M', pg_temp.board('BM', 2), pg_temp.of_sheet('VA', 1, null) || pg_temp.of_sheet('VB', 1, pg_temp.new_copy()), '[]', pg_temp.stroke('VB', 1, 'B')), 'ok');
+  perform pg_temp.expect('a DM who does not know of it', pg_temp.figures('dm', 'M', pg_temp.board('BM', 3), pg_temp.of_sheet('VA', 1, pg_temp.new_copy())), '40001 revision_conflict');
+  -- As the browser shows the views to their groups
+  set local session_replication_role = replica;
+  update public.campaign_content set visibility = 'selected', key_version = 2, revision = 2 where id in (pg_temp.f('VA'), pg_temp.f('VB'), pg_temp.f('VC'), pg_temp.f('VW'));
+  set local session_replication_role = origin;
+  insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key)
+    select pg_temp.f(x.v), v_camp, 2, 'user', pg_temp.uid(x.u), decode(repeat('00', 60), 'hex') from (values ('VA', 'player'), ('VB', 'player'), ('VB', 'player2'), ('VW', 'player')) x(v, u);
+  perform pg_temp.expect('who reads', concat_ws(' ', pg_temp.sheets('player'), pg_temp.sheets('player2'), pg_temp.sheets('guest'), pg_temp.sheets('stranger'), pg_temp.sheets('dm')), 'VA,VB VB - - VA,VB');
+  foreach v_what in array array['insert into public.campaign_map_figures (sheet_id, campaign_id, revision, iv, ciphertext) select sheet_id, campaign_id, 1, iv, ciphertext from public.campaign_map_figures', 'update public.campaign_map_figures set revision = 1', 'delete from public.campaign_map_figures', 'update public.campaign_map_boards set revision = 1',
+      'delete from public.campaign_map_boards', 'delete from public.campaign_map_moves', 'update public.campaign_map_moves set moved_at = now()', 'truncate public.campaign_map_moves', format('select private.tell_map_board(%L, ''{}'')', v_camp)] loop
+    foreach v_who in array array['dm', 'player'] loop perform pg_temp.expect(v_who || ': ' || v_what, pg_temp.try_as(v_who, v_what), '42501'); end loop;
+  end loop;
+
+  -- What stands in the fog changes: only the board does. Then only A changes.
+  v_a := pg_temp.figure_view('player', v_camp) || pg_temp.figure_view('player2', v_camp) || pg_temp.figure_view('guest', v_camp);
+  perform pg_temp.expect('hidden step', pg_temp.figures('dm', 'M', pg_temp.board('BM', 3), pg_temp.of_sheet('VA', 1, null) || pg_temp.of_sheet('VB', 1, null)), 'ok');
+  perform pg_temp.expect('players notice nothing', (pg_temp.figure_view('player', v_camp) || pg_temp.figure_view('player2', v_camp) || pg_temp.figure_view('guest', v_camp) = v_a)::text, 'true');
+  v_b := pg_temp.figure_view('player2', v_camp);
+  perform pg_temp.expect('a stroke for A', pg_temp.figures('dm', 'M', pg_temp.board('BM', 4), pg_temp.of_sheet('VA', 2, pg_temp.new_copy()) || pg_temp.of_sheet('VB', 1, null), '[]', pg_temp.stroke('VA', 2)), 'ok');
+  perform pg_temp.expect('B notices nothing', (pg_temp.figure_view('player2', v_camp) = v_b)::text, 'true');
+  -- An older page stores fog alone: the copy is shut until it is stored again
+  perform pg_temp.expect('fog alone', pg_temp.try_as('dm', format('select public.save_map_fog(%L, %L)', pg_temp.f('M'), pg_temp.stroke('VA', 3))), 'ok');
+  perform pg_temp.expect('A is shut', pg_temp.sheets('player'), 'VB');
+  perform pg_temp.expect('stored again', pg_temp.figures('dm', 'M', pg_temp.board('BM', 5), pg_temp.of_sheet('VA', 3, pg_temp.new_copy()) || pg_temp.of_sheet('VB', 1, null)), 'ok');
+  perform pg_temp.expect('A is back', pg_temp.sheets('player'), 'VA,VB');
+
+  -- Moves: only the own character, only on a copy one reads
+  perform pg_temp.expect('player in A', pg_temp.move('player', 'VA', 'mira'), 'ok');
+  perform pg_temp.expect('player in B', pg_temp.move('player', 'VB', 'mira'), 'ok');
+  foreach v_json in array array['["player2", "VB", "mira"]', '["player2", "VA", "tom"]', '["guest", "VB", "tom"]', '["dm", "VB", "tom"]', '["stranger", "VB", "tom"]', '["player", "M", "mira"]', '["player", "BM", "mira"]', '["player", "nowhere", "mira"]']::jsonb[] loop
+    perform pg_temp.expect('move ' || v_json::text, pg_temp.move(v_json ->> 0, v_json ->> 1, v_json ->> 2), '42501');
+  end loop;
+  v_n := pg_temp.heard('player2');
+  perform pg_temp.move('player', 'VA', 'mira');
+  perform pg_temp.expect('B hears nothing of A', pg_temp.heard('player2')::text, v_n::text);
+  perform pg_temp.move('player', 'VB', 'mira');
+  perform pg_temp.expect('B hears of B', (pg_temp.heard('player2') - v_n)::text, '1');
+  -- Taking over: the moves named, all there still
+  v_mv := pg_temp.moves_of('VA', 'mira');
+  perform pg_temp.move('player', 'VA', 'mira');
+  v_ok := pg_temp.of_sheet('VA', 3, pg_temp.new_copy()) || pg_temp.of_sheet('VB', 1, pg_temp.new_copy());
+  perform pg_temp.expect('an older move', pg_temp.figures('dm', 'M', pg_temp.board('BM', 6), v_ok, v_mv), '40001 moves_changed');
+  perform pg_temp.expect('both taken over', pg_temp.figures('dm', 'M', pg_temp.board('BM', 6), v_ok, pg_temp.moves_of('VA', 'mira') || pg_temp.moves_of('VB', 'mira')), 'ok');
+  perform pg_temp.expect('no moves left', (select count(*)::text from public.campaign_map_moves), '0');
+  -- Covering all while a move is open
+  perform pg_temp.move('player', 'VA', 'mira');
+  v_ok := pg_temp.of_sheet('VA', 4, '{}') || pg_temp.of_sheet('VB', 1, null);
+  perform pg_temp.expect('covering, first try', pg_temp.figures('dm', 'M', pg_temp.board('BM', 7), v_ok, '[]', pg_temp.stroke('VA', 4)), '40001 open_moves');
+  perform pg_temp.expect('covering, second try', pg_temp.figures('dm', 'M', pg_temp.board('BM', 7), v_ok, '[]', pg_temp.stroke('VA', 4), true), 'ok');
+  perform pg_temp.expect('A is covered', pg_temp.sheets('player'), 'VB');
+  perform pg_temp.expect('as before, but there is none', pg_temp.figures('dm', 'M', pg_temp.board('BM', 8), pg_temp.of_sheet('VA', 4, null) || pg_temp.of_sheet('VB', 1, null)), '40001 revision_conflict');
+
+  -- A character becomes an NPC, changes hands, leaves the group
+  perform pg_temp.move('player2', 'VB', 'tom');
+  update public.characters set kind = 'npc' where id = pg_temp.f('tom');
+  perform pg_temp.expect('an NPC keeps no move', pg_temp.moves_of('VB', 'tom')::text, '[]');
+  perform pg_temp.expect('nor makes one', pg_temp.move('player2', 'VB', 'tom'), '42501');
+  update public.characters set kind = 'pc' where id = pg_temp.f('tom');
+  perform pg_temp.move('player2', 'VB', 'tom');
+  update public.characters set owner_id = pg_temp.uid('guest') where id = pg_temp.f('tom');
+  perform pg_temp.expect('handed over', pg_temp.moves_of('VB', 'tom')::text || pg_temp.move('player2', 'VB', 'tom'), '[]42501');
+  update public.characters set owner_id = pg_temp.uid('player2') where id = pg_temp.f('tom');
+  delete from public.campaign_party_members where party_id = pg_temp.f('B') and character_id = pg_temp.f('mira');
+  perform pg_temp.expect('left the group', pg_temp.sheets('player') || pg_temp.move('player', 'VB', 'mira'), '-42501');
+  v_n := pg_temp.heard('player');
+  perform pg_temp.expect('a step without them', pg_temp.figures('dm', 'M', pg_temp.board('BM', 8), pg_temp.of_sheet('VA', 4, '{}') || pg_temp.of_sheet('VB', 1, pg_temp.new_copy())), 'ok');
+  perform pg_temp.expect('they hear nothing', pg_temp.heard('player')::text, v_n::text);
+  insert into public.campaign_party_members (party_id, character_id, campaign_id, status) values (pg_temp.f('B'), pg_temp.f('mira'), v_camp, 'active');
+
+  -- A map without fog: everyone who reads the map; then its first fog and the way back
+  perform pg_temp.expect('without fog', pg_temp.figures('dm', 'W', pg_temp.board('BW', 1), pg_temp.of_sheet('W', null, pg_temp.new_copy())), 'ok');
+  perform pg_temp.expect('who reads the whole map', concat_ws(' ', pg_temp.sheets('player2'), pg_temp.sheets('guest'), pg_temp.sheets('stranger')), 'VB,W W -');
+  perform pg_temp.expect('another board for the same map', pg_temp.figures('fogdm', 'W', pg_temp.board('BX', 1), pg_temp.of_sheet('W', null, null)), '40001 revision_conflict');
+  perform pg_temp.move('player2', 'W', 'tom');
+  -- As the browser does before the first fog
+  update public.campaign_content set visibility = 'gm' where id = pg_temp.f('W');
+  perform pg_temp.expect('closed with its map', pg_temp.sheets('player2') || pg_temp.move('player2', 'W', 'tom'), 'VB42501');
+  v_ok := pg_temp.of_sheet('VW', 1, pg_temp.new_copy());
+  perform pg_temp.expect('first fog, a move is open', pg_temp.figures('dm', 'W', pg_temp.board('BW', 2), v_ok, '[]', pg_temp.stroke('VW', 1, 'A')), '40001 open_moves');
+  perform pg_temp.expect('first fog, second try', pg_temp.figures('dm', 'W', pg_temp.board('BW', 2), v_ok, '[]', pg_temp.stroke('VW', 1, 'A'), true), 'ok');
+  perform pg_temp.expect('the whole copy is gone', (select count(*)::text from public.campaign_map_figures where sheet_id = pg_temp.f('W')), '0');
+  perform pg_temp.move('player', 'VW', 'mira');
+  update public.campaign_content set updated_at = now() - interval '1 minute' where campaign_id = v_camp;
+  perform pg_temp.expect('lifting, a move is open', pg_temp.lift('dm', 'W', false), '40001 open_moves');
+  perform pg_temp.expect('lifting', pg_temp.lift('dm', 'W', true), 'ok');
+  perform pg_temp.expect('no old copy comes back', pg_temp.sheets('player2'), 'VB');
+
+  -- Room: counted exactly, never refused; and the limits in time
+  perform pg_temp.expect('room', (select u.bytes::text from public.campaign_map_usage u where u.campaign_id = v_camp), private.map_row_bytes(v_camp)::text);
+  update public.campaign_map_usage set bytes = bytes + (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
+  perform pg_temp.expect('a full campaign: a player moves', pg_temp.move('player2', 'VB', 'tom'), 'ok');
+  perform pg_temp.expect('a full campaign: a DM saves', pg_temp.figures('dm', 'M', pg_temp.board('BM', 9), pg_temp.of_sheet('VA', 4, pg_temp.new_copy()) || pg_temp.of_sheet('VB', 1, null)), 'ok');
+  update public.campaign_map_usage set bytes = bytes - (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
+  update private.map_action_counts set amount = 60 where campaign_id = v_camp and action = 'move';
+  perform pg_temp.expect('too many moves', pg_temp.move('player2', 'VB', 'tom'), 'PT429 map_move');
+  update private.map_action_counts set amount = 0 where campaign_id = v_camp;
+  update public.campaigns set is_archived = true where id = v_camp;
+  perform pg_temp.expect('archived', pg_temp.move('player2', 'VB', 'tom') || pg_temp.figures('dm', 'M', pg_temp.board('BM', 10), pg_temp.of_sheet('VA', 4, null) || pg_temp.of_sheet('VB', 1, null)), '23514 campaign_inactive23514 campaign_inactive');
+  update public.campaigns set is_archived = false where id = v_camp;
+
+  -- A former DM is a player, a former member nobody
+  update public.campaign_members set role = 'player' where campaign_id = v_camp and user_id = pg_temp.uid('fogdm');
+  perform pg_temp.expect('a former DM', pg_temp.sheets('fogdm') || ' ' || pg_temp.try_as('fogdm', 'select 1 from public.campaign_map_boards') || ' ' || pg_temp.figures('fogdm', 'M', pg_temp.board('BM', 10), pg_temp.of_sheet('VA', 4, null) || pg_temp.of_sheet('VB', 1, null)), '- nothing 42501');
+  delete from public.campaign_members where campaign_id = v_camp and user_id = pg_temp.uid('player2');
+  perform pg_temp.expect('a former member', pg_temp.sheets('player2') || ' ' || pg_temp.moves_of('VB', 'tom')::text || ' ' || pg_temp.move('player2', 'VB', 'tom'), '- [] 42501');
+
+  -- The night: heads without a board go after a day, those in use stay
+  update public.campaign_content set created_at = now() - interval '25 hours' where id in (pg_temp.f('BM'), pg_temp.f('BX'));
+  perform private.reconcile_media();
+  perform pg_temp.expect('after a night', (select string_agg(i.n, ' ' order by i.n) from t_f i join public.campaign_content c on c.id = i.id and c.kind = 'map_board' and c.campaign_id = v_camp), 'BM BW');
+  -- With the map all of it goes, and its room
+  perform pg_temp.expect('the map is deleted', pg_temp.try_as('dm', format('delete from public.campaign_content where id in (%L, %L)', pg_temp.f('M'), pg_temp.f('W'))), 'ok');
+  perform pg_temp.expect('nothing of it is left', (select count(*) from public.campaign_content c where c.campaign_id = v_camp and c.kind in ('map_board', 'map_view') and c.id not in (pg_temp.f('VC'))) || ' ' || (select count(*) from public.campaign_map_boards) || ' ' || (select count(*) from public.campaign_map_figures) || ' ' || (select u.bytes from public.campaign_map_usage u where u.campaign_id = v_camp), '0 0 0 0');
+  perform pg_temp.expect('the campaign is deleted', pg_temp.try_as('dm', format('delete from public.campaigns where id = %L', v_camp)), 'ok');
+  raise notice 'Figures tell their group what it sees.';
+end;
+$test$;
+
 -- The number of a party's chest (20261225110000): it changes with everything
 -- that counts in the chest and with nothing else, and an old one is refused
 do $test$
@@ -2728,5 +2956,109 @@ begin
   raise notice 'Copies of fight events reach those who joined later.';
 end;
 $copies$;
+
+-- Checkpoints of a player character (20261228090000): every moment keeps one, in the right order, also with a full storage
+do $checkpoints$
+declare
+  v_owner uuid := gen_random_uuid();
+  v_other uuid := gen_random_uuid();
+  v_char uuid;
+  v_manual uuid;
+  v_approved uuid;
+  v_id uuid;
+  v_name text;
+  v_step integer;
+  v_before bigint;
+begin
+  insert into t_users (name, id) values ('cpowner', v_owner), ('cpother', v_other);
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || name), now() - interval '100 days', now()
+  from t_users where name in ('cpowner', 'cpother');
+  insert into public.characters (owner_id, status) values (v_owner, 'complete') returning id into v_char;
+  foreach v_name in array array['card', 'sheet'] loop
+    insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature)
+    values (v_char, v_owner, v_name, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01');
+  end loop;
+
+  perform pg_temp.expect('somebody else keeps none', pg_temp.try_as('cpother', format('select public.create_character_checkpoint(%L, ''before_change'')', v_char)), '42501');
+  perform pg_temp.expect('approved is not the browser''s to say', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, ''approved'')', v_char)), '22023');
+  perform pg_temp.expect('nor is no reason', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, null)', v_char)), '22023');
+  perform pg_temp.expect('before a change', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, ''before_change'')', v_char)), 'ok');
+  perform pg_temp.expect('with both sections', (select string_agg(k.section, ',' order by k.section) from public.character_checkpoint_sections k join public.character_checkpoints c on c.id = k.checkpoint_id where c.character_id = v_char), 'card,sheet');
+
+  -- Approving the kept state names it so; a changed one gets its own
+  perform private.create_character_checkpoint(v_char, 'approved');
+  perform pg_temp.expect('one, approved', (select string_agg(reason, ',') from public.character_checkpoints where character_id = v_char), 'approved');
+  select id into v_approved from public.character_checkpoints where character_id = v_char;
+  update public.character_checkpoints set created_at = now() - interval '3 days' where id = v_approved;
+
+  -- The owner's own one and the lasting moments, then many small changes: 20 stay, those among them
+  for v_step in 2..26 loop
+    set local session_replication_role = replica;
+    update public.character_sections set revision = v_step where character_id = v_char and section = 'sheet';
+    set local session_replication_role = origin;
+    v_id := private.create_character_checkpoint(v_char, case v_step when 2 then 'manual' when 3 then 'completed' when 4 then 'campaign_join' when 5 then 'handover' else 'before_change' end);
+    if v_step = 2 then
+      v_manual := v_id;
+      perform private.create_character_checkpoint(v_char, 'approved');
+      perform pg_temp.expect('the owner''s own stays their own', (select reason from public.character_checkpoints where id = v_manual), 'manual');
+    end if;
+    update public.character_checkpoints set created_at = now() - interval '1 day' + v_step * interval '1 minute' where id = v_id;
+  end loop;
+  perform pg_temp.expect('twenty stay', (select count(*)::text from public.character_checkpoints where character_id = v_char), '20');
+  perform pg_temp.expect('with the own and the approved one', (select count(*)::text from public.character_checkpoints where id in (v_manual, v_approved)), '2');
+  perform pg_temp.expect('and the lasting moments', (select string_agg(reason, ',' order by reason) from public.character_checkpoints where character_id = v_char and reason not in ('manual', 'approved', 'before_change')), 'campaign_join,completed,handover');
+  perform pg_temp.expect('and the newest', (select max(k.revision)::text from public.character_checkpoint_sections k join public.character_checkpoints c on c.id = k.checkpoint_id where c.character_id = v_char and k.section = 'sheet'), '26');
+
+  -- A full storage: at twenty there is room, because the oldest goes first
+  select u.text_bytes into v_before from public.storage_usage u where u.subject_type = 'user' and u.subject_id = v_owner;
+  update public.storage_usage set text_bytes = (private.current_plan_limits()).user_text_bytes where subject_type = 'user' and subject_id = v_owner;
+  set local session_replication_role = replica;
+  update public.character_sections set revision = 27 where character_id = v_char and section = 'sheet';
+  set local session_replication_role = origin;
+  perform pg_temp.expect('full, with twenty', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, ''before_change'')', v_char)), 'ok');
+  -- With fewer the owner hears about it, a DM role's approval goes on
+  update public.storage_usage set text_bytes = v_before where subject_type = 'user' and subject_id = v_owner;
+  delete from public.character_checkpoints where character_id = v_char and id not in (v_manual, v_approved);
+  update public.storage_usage set text_bytes = (private.current_plan_limits()).user_text_bytes where subject_type = 'user' and subject_id = v_owner;
+  perform pg_temp.expect('full, with two', pg_temp.try_as('cpowner', format('select public.create_character_checkpoint(%L, ''before_change'')', v_char)), 'PT413 user_text');
+  perform private.try_character_checkpoint(v_char, 'approved');
+  perform pg_temp.expect('the approval stores none and does not fail', (select count(*)::text from public.character_checkpoints where character_id = v_char), '2');
+  -- With many of their own the last three before a change stay
+  update public.storage_usage set text_bytes = v_before where subject_type = 'user' and subject_id = v_owner;
+  delete from public.character_checkpoints where character_id = v_char;
+  for v_step in 1..24 loop
+    insert into public.character_checkpoints (character_id, owner_id, reason, created_at)
+    values (v_char, v_owner, case when v_step = 1 then 'approved' when v_step <= 6 then 'before_change' else 'manual' end, now() - interval '2 days' + v_step * interval '1 minute');
+  end loop;
+  perform private.prune_character_checkpoints(v_char, 19);
+  perform pg_temp.expect('three before a change among many own', (select string_agg(n, ',' order by n) from (select reason || ':' || count(*) as n from public.character_checkpoints where character_id = v_char group by reason) r), 'approved:1,before_change:3,manual:15');
+  delete from public.character_checkpoints where character_id = v_char;
+  update public.storage_usage set text_bytes = (private.current_plan_limits()).user_text_bytes where subject_type = 'user' and subject_id = v_owner;
+  perform pg_temp.expect('the owner hears that nothing was kept', pg_temp.try_as('cpowner', format('select 1 where not public.character_state_kept(%L)', v_char)), 'ok');
+  perform pg_temp.expect('nobody else asks', pg_temp.try_as('cpother', format('select public.character_state_kept(%L)', v_char)), '42501');
+  update public.storage_usage set text_bytes = v_before where subject_type = 'user' and subject_id = v_owner;
+  perform private.try_character_checkpoint(v_char, 'approved');
+  perform pg_temp.expect('with room it is kept', private.character_state_kept(v_char)::text, 'true');
+
+  -- Overwriting without asking for a checkpoint: a state at rest is kept, once while the saves go on
+  delete from public.character_checkpoints where character_id = v_char;
+  for v_step in 1..4 loop
+    set local session_replication_role = replica;
+    update public.character_sections set updated_at = now() - case when v_step in (1, 4) then interval '1 hour' else interval '1 minute' end where character_id = v_char;
+    set local session_replication_role = origin;
+    if v_step = 4 then
+      update public.storage_usage set text_bytes = (private.current_plan_limits()).user_text_bytes - 4096 where subject_type = 'user' and subject_id = v_owner;
+      delete from public.character_checkpoints where character_id = v_char;
+      update public.storage_usage set text_bytes = (private.current_plan_limits()).user_text_bytes where subject_type = 'user' and subject_id = v_owner;
+    end if;
+    perform pg_temp.expect('overwriting goes on ' || v_step, pg_temp.try_as('cpowner', format(
+      'update public.character_sections set revision = revision + 1 where character_id = %L and section = ''sheet'' returning 1', v_char)), 'ok');
+    perform pg_temp.expect('kept after ' || v_step, (select count(*)::text || coalesce(min(k.revision)::text, '') from public.character_checkpoint_sections k join public.character_checkpoints c on c.id = k.checkpoint_id where c.character_id = v_char and k.section = 'sheet'), case when v_step = 4 then '0' else '127' end);
+  end loop;
+  raise notice 'Checkpoints keep every moment, and the lasting ones and the owner''s own longest.';
+end;
+$checkpoints$;
 
 rollback;

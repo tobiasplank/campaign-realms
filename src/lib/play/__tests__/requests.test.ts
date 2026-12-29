@@ -48,6 +48,27 @@ describe('play patches', () => {
   });
 });
 
+describe('choices after a rest', () => {
+  const spells = { 'class.spells': ['srd:spell:bless'] };
+  const mastery = { 'class.feature.weapon-mastery.weapons': ['srd:item:longsword'] };
+
+  it('sends the first choice as one entry, so what the owner chose in another list meanwhile stays', () => {
+    const none = emptyPlayState();
+    const { patch, merge } = playPatch(none, { ...none, restChoices: spells });
+    expect({ patch, merge }).toEqual({ patch: {}, merge: { restChoices: spells } });
+    expect(applyPlayPatch({ ...none, restChoices: mastery }, patch, merge)?.restChoices).toEqual({ ...mastery, ...spells });
+    expect(applyPlayPatch(none, patch, merge)?.restChoices).toEqual(spells);
+  });
+
+  it('takes back only its own entries, and the map goes when it is empty', () => {
+    const chosen = { ...emptyPlayState(), restChoices: spells };
+    const { patch, merge } = playPatch(chosen, emptyPlayState());
+    expect({ patch, merge }).toEqual({ patch: {}, merge: { restChoices: { 'class.spells': null } } });
+    expect(applyPlayPatch({ ...chosen, restChoices: { ...spells, ...mastery } }, patch, merge)?.restChoices).toEqual(mastery);
+    expect(applyPlayPatch(chosen, patch, merge)).toEqual(emptyPlayState());
+  });
+});
+
 describe('roll asks', () => {
   it('accepts d20 and formula rolls and rejects anything else', () => {
     expect(parseRollAsk({ type: 'd20', kind: 'check', label: 'Strength check', modifier: -1, ability: 'str' })).toEqual({ type: 'd20', kind: 'check', label: 'Strength check', modifier: -1, ability: 'str' });

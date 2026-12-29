@@ -16,7 +16,8 @@ describe('checkpoints', () => {
 
   it('lets the owner ask only for their own moments', () => {
     expect(isOwnerCheckpointReason('manual')).toBe(true);
-    expect(isOwnerCheckpointReason('completed')).toBe(false);
+    expect(isOwnerCheckpointReason('before_change')).toBe(true);
+    for (const reason of ['completed', 'approved', 'handover']) expect(isOwnerCheckpointReason(reason)).toBe(false);
     expect(toCheckpointReason('campaign_join')).toBe('campaign_join');
     expect(toCheckpointReason('other')).toBeNull();
   });

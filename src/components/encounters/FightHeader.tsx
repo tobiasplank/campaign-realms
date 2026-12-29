@@ -84,6 +84,7 @@ export default function FightHeader({ fight, upNextText, turnBar, decided, corre
           <Button variant="ghost" icon="plus" onClick={onAdd}>
             {t.addParticipants}
           </Button>
+          {!chasing && fight.mapButton}
           {onFactions && (
             <Button variant="secondary" icon="flag" onClick={onFactions}>
               {dictionary.encounters.factions.title}

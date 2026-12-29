@@ -93,6 +93,8 @@ vi.mock('../client', async (original) => {
     sendLift: async (_: string, lift: unknown) => void server.lifted.push(lift),
   };
 });
+// Maps without figures; with them: figures/__tests__/step.test.ts
+vi.mock('../../figures/client', () => ({ fetchBoard: async () => ({ board: null, copies: [] }) }));
 vi.mock('../../marksStore', async (original) => ({ ...(await original<object>()), loadMaps: async () => ({ maps: server.maps, locked: [], secretRows: [] }) }));
 vi.mock('../../../wiki/store', async (original) => ({
   ...(await original<object>()),

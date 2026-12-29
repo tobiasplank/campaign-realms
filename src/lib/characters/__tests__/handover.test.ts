@@ -60,11 +60,11 @@ async function dmRecord(): Promise<CharacterRecord> {
 }
 
 /** Records the JSON bodies the client sends and answers like the API */
-function stubApi() {
+function stubApi(kept?: boolean) {
   const bodies = new Map<string, Record<string, unknown>>();
   vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
     if (init.body) bodies.set(url, JSON.parse(String(init.body)));
-    const body = url.includes('/inventory') ? { success: true, entries: [], authors: {}, owners: {}, members: {} } : { success: true };
+    const body = url.includes('/inventory') ? { success: true, entries: [], authors: {}, owners: {}, members: {} } : { success: true, kept };
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });
   return bodies;
@@ -93,7 +93,10 @@ describe('character handover', () => {
     expect((await openOwnSection(CHARACTER, 'sheet', received.sections.sheet, player, false)).ok).toBe(false);
     expect((await openOwnSection(CHARACTER, 'sheet', received.sections.sheet, player, false, received.handoverFrom!.signingKeys!)).ok).toBe(true);
 
-    await finishHandover(received, player, keys);
+    expect(await finishHandover(received, player, keys)).toBe(true);
+    // A full storage: the takeover stands, the page says that no checkpoint was made
+    stubApi(false);
+    expect(await finishHandover(received, player, keys)).toBe(false);
     const finished = bodies.get(`/api/characters/${CHARACTER}/handover-finish`) as {
       sections: { section: CharacterSectionName; envelope: SectionEnvelope }[];
       grants: { section: string; recipientKind: string; wrappedKey: string; campaignKeyVersion?: number }[];

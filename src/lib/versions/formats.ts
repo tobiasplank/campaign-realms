@@ -52,6 +52,8 @@ import type { Corner } from '../maps/drawing/outline';
 import type { DrawingPart, RoomOpening } from '../maps/drawing/parts';
 import type { PiecePayload } from '../maps/drawing/pieces';
 import type { FogPayload } from '../maps/fog/state';
+import type { Figure, SeenFigure } from '../maps/figures/figure';
+import type { BoardHead } from '../maps/figures/head';
 import type { MapViewPayload, ViewFile, ViewHead } from '../maps/fog/view';
 import type { StampedSettings } from '../maps/drawing/settings';
 import type { MapFog, MapGridSettings, MapLink, MapPayload, MapPlace, MapSecretPayload } from '../maps/map';
@@ -143,6 +145,10 @@ interface OptionalFields {
   map_piece: OptionalKeys<PiecePayload> | Inside<'settings', StampedSettings> | Inside<'settings.finished', NonNullable<StampedSettings['finished']>> | Inside<'entries[]', DrawingEntry> | Inside<'entries[].part', DrawingPart> | Inside<'entries[].part.openings[]', RoomOpening> | Inside<'entries[].part.outline.corners[]', Corner>;
   map_view: OptionalKeys<ViewHead>;
   map_fog: OptionalKeys<FogPayload>;
+  map_board: OptionalKeys<BoardHead>;
+  map_figures: Inside<'figures[]', Figure>;
+  map_figures_seen: Inside<'figures[]', SeenFigure>;
+  map_figure_move: never;
   map_view_state: OptionalKeys<MapViewPayload> | Inside<'grid', MapGridSettings> | Inside<'files[]', ViewFile> | Inside<'places[]', MapPlace>;
   text_item_notes: OptionalKeys<TextItemNotes> | Inside<'prepared[]', PreparedText> | Inside<'left[]', LeftText>;
   item_conditions: OptionalKeys<ConditionSettings> | Inside<'stages[]', ConditionStage> | Inside<'repair', RepairRules>;
@@ -279,6 +285,13 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   map_fog: { part: 'maps', file: 'src/lib/maps/fog/state.ts', writes: 1, reads: [1], changed: { entry: '20261226-map-fog-browser' }, optional: {} },
   // What a group's players see, in campaign_map_views
   map_view_state: { part: 'maps', file: 'src/lib/maps/fog/view.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-grid' }, optional: { 'places[].ownMap': true, 'grid.stretch': true, 'grid.dashed': true, 'grid.exact': true } },
+  map_board: { part: 'maps', file: 'src/lib/maps/figures/head.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: {} },
+  // All figures of a map, in campaign_map_boards
+  map_figures: { part: 'maps', file: 'src/lib/maps/figures/board.ts', writes: 1, reads: [1], changed: { entry: '20261228-map-fight' }, optional: { 'figures[].kept': true, 'figures[].lost': true, 'figures[].npc': true } },
+  // What a group's players see of them, in campaign_map_figures
+  map_figures_seen: { part: 'maps', file: 'src/lib/maps/figures/copy.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: { 'figures[].tag': true, 'figures[].spot': true } },
+  // A player's own move, in campaign_map_moves
+  map_figure_move: { part: 'maps', file: 'src/lib/maps/figures/copy.ts', writes: 1, reads: [1], changed: { entry: '20261227-map-figures' }, optional: {} },
 
   // Quests
   quest: { ...v1('quests', 'src/lib/quests/quest.ts', '0.30.0-alpha'), changed: { entry: '20261222-quest-papers' }, optional: { ai: true, category: true, kind: true, audience: true, veil: true, image: true, veils: true, share: true, advance: true, paper: true, board: true, place: true, endNote: true, 'objectives[].reward': true, 'reward.share': true, 'reward.items[].condition': true } },

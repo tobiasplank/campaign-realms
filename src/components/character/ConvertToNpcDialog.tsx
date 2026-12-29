@@ -10,7 +10,7 @@ import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
-import '../../i18n/parts/characters';
+import '../../i18n/parts/toNpc';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { CharacterApiError, fetchOwnCharacter } from '../../lib/characters/client';
@@ -45,7 +45,7 @@ interface ConvertToNpcDialogProps {
 type Check = { state: 'loading' } | { state: 'failed'; text: string } | { state: 'blocked'; blockers: NpcBlocker[]; titles: ReadonlyMap<string, string> } | { state: 'free'; record: CharacterRecord; absent: AbsentFight[] };
 
 export default function ConvertToNpcDialog({ target, onClose, identity, campaignId, nameOf, onDone, lang, dictionary }: ConvertToNpcDialogProps) {
-  const t = dictionary.characters.toNpc;
+  const t = dictionary.toNpc;
   const [check, setCheck] = useState<Check>({ state: 'loading' });
   const [run, setRun] = useState(0);
   const [busy, setBusy] = useState(false);

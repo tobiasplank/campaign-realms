@@ -61,6 +61,9 @@ import { useSheetCombat } from './useSheetCombat';
 // Loaded when they are shown (fix plan S8)
 const EncounterWizard = later(() => import('./EncounterWizard'), { spinner: true });
 const ParticipantPicker = later(() => import('./ParticipantPicker'), { spinner: true });
+// The seams with the maps (plan 20261227_plan_map_figures.md, 4.1); both ask by themselves whether there is something to do
+const PutOnMap = later(() => import('../maps/figures/PutOnMap'), { start: 'idle' });
+const TakeFoesOff = later(() => import('../maps/figures/TakeFoesOff'), { start: 'idle' });
 
 const PREPARED_TABLES = ['campaign_content'] as const;
 
@@ -305,6 +308,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         onDistribute={() => void distribute(shown.state, finished.id)}
         distributedAt={handedOut?.at ?? null}
         busy={distributing}
+        extra={props.maps && <TakeFoesOff lang={props.lang} campaignId={props.campaignId} identity={identity} encounter={finished.id} state={shown.state} />}
         note={shown.note}
         changed={shown.changed}
         you={shown.you}
@@ -374,6 +378,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           // It ended just now: nobody has handed anything out yet
           onLoot={(state, result) => openLoot(withTitle(state, notes?.get(live.encounter.id)?.note), { id: live.encounter.id, known: null }, result)}
           countXp={countXp}
+          mapButton={props.maps && <PutOnMap lang={props.lang} campaignId={props.campaignId} publicId={props.campaignPublicId} userId={props.userId} identity={identity} />}
           addPanel={<ParticipantPicker t={t} ui={dictionary.ui} editionLabel={dictionary.srdEntry.edition51} options={options} taken={taken} locked={running.failed || adding} onAdd={(option) => void addToRunning(option)} />}
         />
         </>

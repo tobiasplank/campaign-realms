@@ -28,6 +28,7 @@ import { diffSheets, type SheetChange } from '../rules/srd521/diff';
 import { parseCharacterSheet, type CharacterSheetSection } from '../rules/srd521/parse';
 import {
   CharacterApiError,
+  keptWire,
   openOwnSection,
   ownerContext,
   parseSectionValue,
@@ -255,7 +256,7 @@ export async function approveCharacter(
   target: ApprovalTarget,
   sheet: { handle: SectionHandle; plaintext: Uint8Array },
   identity: Identity,
-): Promise<void> {
+): Promise<boolean> {
   const sheetHash = await hashSheetPlaintext(sheet.plaintext);
   const revision = sheet.handle.revision;
   const signature = signApproval({ characterId: target.characterId, campaignId: target.campaignId, revision, ruleset: target.ruleset, sheetHash }, identity.signingKeys);
@@ -264,8 +265,9 @@ export async function approveCharacter(
     { characterId: target.characterId, campaignId: target.campaignId, keyVersion: sheet.handle.keyVersion, revision },
     sheet.plaintext,
   );
-  await request(`/api/characters/${target.characterId}/approve`, {
+  const { kept } = await request(`/api/characters/${target.characterId}/approve`, {
     method: 'POST',
     body: JSON.stringify({ revision, sheetHash: bytesToBase64(sheetHash), signature: bytesToBase64(signature), snapshot }),
-  });
+  }, keptWire);
+  return kept !== false;
 }

@@ -533,7 +533,7 @@ export function StepSpecies(props: StepProps) {
   };
   const slots = resolved.slots.filter((slot) => slot.source === 'species');
   const portraits = data.build.species ? speciesPortraits(data.build.species) : [];
-  const upload = usePortraitUpload(data, update, t.detailsStep);
+  const upload = usePortraitUpload(data, update, t.detailsStep, props.pictures);
   const [gallery, setGallery] = useState(false);
   const choosePainted = (id: string) => (data.portrait ? upload.remove(id) : update({ art: id }));
   // A painted portrait of another species, chosen in the gallery, shows as its own choice
