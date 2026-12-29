@@ -49,7 +49,6 @@ export const texts: typeof english = {
     submitting: "Wird gespeichert...",
     loadFailed: "Dieser Charakter lässt sich nicht öffnen.",
     unavailable: "Für diesen Charakter ist gerade kein Stufenaufstieg verfügbar.",
-    backToCharacter: "Zurück zum Charakter",
     saveFailed: "Der Stufenaufstieg konnte nicht gespeichert werden. Bitte versuche es noch einmal.",
     saved: "{name} ist jetzt auf Stufe {level}.",
     steps: {
@@ -136,8 +135,6 @@ export const texts: typeof english = {
     title: "Vorgefertigte Charaktere",
     text: "Spielbereite Helden der Stufe 1 aus den freien SRD-Regeln. Wähle einen aus, passe an, was du möchtest, und speichere ihn als deinen eigenen Charakter.",
     campaignText: "Dein Charakter tritt {campaign} bei, wenn du den Wizard abschließt.",
-    back: "Zurück zum Dashboard",
-    backCampaign: "Zurück zur Kampagne",
     use: "Diesen Charakter spielen",
     useLabel: "{name} spielen",
     detailsLabel: "Details zu {name}",

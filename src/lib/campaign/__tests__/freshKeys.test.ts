@@ -47,8 +47,8 @@ const ONE_STEP = [
   'campaign/distribution/DistributionWizard.tsx',
   // Reads the papers once when the wizard opens; what moves later is read afresh
   'campaign/distribution/PlunderPapers.tsx',
-  'campaign/players/NpcSheetWizard.tsx',
-  'campaign/players/NpcStatBlockEditor.tsx',
+  'campaign/players/NpcClassEditor.tsx',
+  'campaign/players/NpcBlockEditor.tsx',
   'campaign/welcome/BringCharacter.tsx',
   'campaign/wizard/CampaignWizard.tsx',
   'campaign/workspace/CampaignParties.tsx',

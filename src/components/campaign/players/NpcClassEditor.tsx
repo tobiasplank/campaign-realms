@@ -13,6 +13,7 @@ import { draftOf, Editor, toSections, type ForPlayer, type Stored } from '../../
 import type { CharacterDraft } from '../../character/wizard/types';
 import { createRulesLabels } from '../../character/labels';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/characters';
 import '../../../i18n/parts/identity';
 import '../../../i18n/parts/npcs';
 import type { TranslationDictionary } from '../../../i18n/en';

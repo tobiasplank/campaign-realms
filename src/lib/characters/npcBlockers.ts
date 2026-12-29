@@ -52,6 +52,9 @@ export function npcBlockerTexts(blockers: readonly NpcBlocker[], names: Names, t
 /** Something the DM ends themselves; the others name their own next step */
 const ENDS_BY_HAND: readonly NpcBlocker['reason'][] = ['fight_running', 'fight_paused', 'fight_unsure', 'trade'];
 
+/** Something the own sheet books once it is open; the campaign's view of the character never does */
+export const needsSheet = (blockers: readonly NpcBlocker[]): boolean => blockers.some(({ reason }) => reason === 'fight_result' || reason === 'request');
+
 /** The closing sentence: what to do before the character can become an NPC */
 export function resolveText(blockers: readonly NpcBlocker[], t: Pick<TranslationDictionary['toNpc'], 'finish' | 'settle'>): string {
   if (!blockers.every(({ reason }) => ENDS_BY_HAND.includes(reason))) return t.settle;

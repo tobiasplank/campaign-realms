@@ -11,7 +11,7 @@ export const texts: typeof english = {
     staysSheet: "Bogen, Inventar und Porträt",
     staysParties: { one: "die Gruppe {parties}", other: "die Gruppen {parties}" },
     changes: "Das ändert sich",
-    changesHidden: "Nur DMs lesen den Bogen. Spieler sehen den Charakter erst, wenn du ihn enthüllst.",
+    changesHidden: "Nur DMs lesen den Bogen. Spieler sehen den Charakter erst, wenn du ihn aufdeckst.",
     changesParty: "In der Gruppe steht er für Spieler bis dahin als „Unbekanntes Mitglied“.",
     changesLimit: "Er zählt nicht mehr zu deinem Charakterlimit.",
     changesEncounters: "In vorbereiteten Encountern trägst du ihn neu ein.",
@@ -25,6 +25,7 @@ export const texts: typeof english = {
     failed: "Der Charakter konnte nicht umgewandelt werden.",
     damaged: "Ein Teil des Charakters lässt sich nicht lesen. Er kann deshalb nicht umgewandelt werden.",
     rekeyFirst: "Der Charakter muss erst neu verschlüsselt werden. Öffne dazu einmal seinen Bogen.",
+    openSheet: "Bogen öffnen",
     blocked: "Gerade nicht möglich",
     blockers: {
       fight_running: "{character} ist am laufenden Kampf „{fight}“ beteiligt.",

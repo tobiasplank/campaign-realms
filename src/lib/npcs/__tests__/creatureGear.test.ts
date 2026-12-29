@@ -4,13 +4,21 @@ import monsterTable from '../../../data/srd/5.2.1/monsters.json';
 import { itemUse } from '../../items/use';
 import { creatureAttack } from '../../play/companions';
 import { parseContentData, type ItemData, type MonsterData } from '../../srd/schema';
+import { itemWords } from '../../encounters/germanGear';
 import { npcStatBlockSheet, parseNpcStatBlockSheet } from '../statBlock';
-import { creatureGear, CRUMBLING, gearRef, itemOfAttack, UNLISTED, withAttackLinks } from '../creatureGear';
+import { creatureGear as gearIn, CRUMBLING, gearRef, itemOfAttack, readable, UNLISTED, withAttackLinks } from '../creatureGear';
 
 const items = new Map<string, ItemData>(itemTable.map((row) => [`srd:item:${row.slug}`, parseContentData('item', row.data)!]));
 const itemOf = (ref: string) => items.get(ref) ?? null;
+const words = itemWords(itemTable);
+/** Places tell equal names apart; the tests of single creatures name the attacks */
+const creatureGear = (slug: string | null, data: MonsterData) => {
+  const gear = gearIn(slug, data, itemOf, words);
+  return { ...gear, attacks: gear.attacks.map(({ index: _index, ...attack }) => attack) };
+};
 const monsters = new Map<string, MonsterData>(monsterTable.map((row) => [row.slug, parseContentData('monster', row.data)!]));
-const gearOf = (slug: string) => creatureGear(slug, monsters.get(slug)!, itemOf);
+const gearOf = (slug: string) => creatureGear(slug, monsters.get(slug)!);
+const linksOf = (slug: string) => gearIn(slug, monsters.get(slug)!, itemOf, words).attacks;
 const all = [...monsters.keys()].map((slug) => ({ slug, ...gearOf(slug) }));
 const ref = (slug: string) => `srd:item:${slug}`;
 
@@ -140,7 +148,7 @@ describe('single creatures', () => {
 
   it('reads the references of campaign creatures', () => {
     const block = monsters.get('goblin-warrior')!;
-    const own = creatureGear(null, { ...block, gear: ['scimitar', 'campaign:a@1'] }, itemOf);
+    const own = creatureGear(null, { ...block, gear: ['scimitar', 'campaign:a@1'] });
     expect(own.items).toEqual([
       { ref: ref('scimitar'), quantity: 1, slot: 'mainHand' },
       { ref: 'campaign:a@1', quantity: 1, slot: null },
@@ -154,7 +162,7 @@ describe('single creatures', () => {
   it('follows what an entry says itself before its name', () => {
     const block = monsters.get('goblin-warrior')!;
     const [scimitar, shortbow] = block.sections.actions!.entries;
-    const own = creatureGear('goblin-warrior', { ...block, sections: { actions: { entries: [{ ...scimitar, item: 'campaign:a@1' }, { ...shortbow, crumbles: true }] } } }, itemOf);
+    const own = creatureGear('goblin-warrior', { ...block, sections: { actions: { entries: [{ ...scimitar, item: 'campaign:a@1' }, { ...shortbow, crumbles: true }] } } });
     expect(own.attacks).toEqual([
       { section: 'actions', name: 'Scimitar', item: 'campaign:a@1' },
       { section: 'actions', name: 'Shortbow', crumbles: true },
@@ -167,20 +175,78 @@ describe('single creatures', () => {
 describe('links written into the stat block', () => {
   it('are read back by the strict parser for every SRD monster', () => {
     for (const { slug, attacks } of all) {
-      const linked = withAttackLinks(monsters.get(slug)!, attacks);
+      const linked = withAttackLinks(monsters.get(slug)!, linksOf(slug));
       const read = parseNpcStatBlockSheet(JSON.parse(JSON.stringify(npcStatBlockSheet({ en: slug }, linked, 'srd'))));
       expect(read?.statBlock, slug).toEqual(linked);
       // Reading them needs no table: without the slug the answer stays the same
-      expect(creatureGear(null, linked, itemOf).attacks, slug).toEqual(attacks);
+      expect(creatureGear(null, linked).attacks, slug).toEqual(attacks);
     }
   });
 
   it('never write both, and leave what is there', () => {
-    const giant = withAttackLinks(monsters.get('frost-giant')!, gearOf('frost-giant').attacks).sections.actions!.entries;
+    const giant = withAttackLinks(monsters.get('frost-giant')!, linksOf('frost-giant')).sections.actions!.entries;
     expect(giant.filter((entry) => entry.crumbles)).toHaveLength(2);
     expect(giant.some((entry) => entry.item && entry.crumbles)).toBe(false);
     const block = monsters.get('goblin-warrior')!;
     const own = { ...block, sections: { ...block.sections, actions: { entries: block.sections.actions!.entries.map((entry) => ({ ...entry, crumbles: true as const })) } } };
-    expect(withAttackLinks(own, gearOf('goblin-warrior').attacks)).toEqual(own);
+    expect(withAttackLinks(own, linksOf('goblin-warrior'))).toEqual(own);
+  });
+});
+
+/** The same stat block as the creature editor stores it on a page in that language */
+function onlyIn(lang: string, value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((entry) => onlyIn(lang, entry));
+  if (typeof value !== 'object' || value === null) return value;
+  if (Object.hasOwn(value, 'en') && Object.hasOwn(value, 'de')) return { [lang]: (value as { en: string; de: string })[lang as 'en' | 'de'] };
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, onlyIn(lang, entry)]));
+}
+const block = (slug: string, lang: string) => parseContentData('monster', onlyIn(lang, monsterTable.find((row) => row.slug === slug)!.data))!;
+
+describe('stat blocks in one language', () => {
+  it('finds the same items and links in German as in English, for every SRD monster', () => {
+    for (const slug of monsters.keys()) {
+      const [en, de] = ['en', 'de'].map((lang) => gearIn(null, block(slug, lang), itemOf, words));
+      expect(de.attacks.map(({ index, item }) => [index, item]), slug).toEqual(en.attacks.map(({ index, item }) => [index, item]));
+      const lines = (gear: typeof en) => gear.items.map(({ ref: item, quantity }) => `${quantity} ${item}`).sort();
+      expect(lines(de), slug).toEqual(lines(en));
+    }
+  });
+
+  it('links a German bandit captain with its weapons', () => {
+    const { items: carried, attacks } = creatureGear(null, block('bandit-captain', 'de'));
+    expect(carried.map((line) => line.ref).sort()).toEqual([ref('pistol'), ref('scimitar'), ref('studded-leather-armor')]);
+    expect(attacks).toEqual([
+      { section: 'actions', name: 'Krummsäbel', item: 'scimitar' },
+      { section: 'actions', name: 'Pistole', item: 'pistol' },
+    ]);
+  });
+
+  it('reads each line in the language it has when they are mixed', () => {
+    const mixed = block('bandit-captain', 'de');
+    const english = block('bandit-captain', 'en');
+    const at = mixed.sections.actions!.entries.findIndex((entry) => entry.name.de === 'Pistole');
+    mixed.sections.actions!.entries = mixed.sections.actions!.entries.map((entry, index) => (index === at ? english.sections.actions!.entries[at] : entry));
+    expect(creatureGear(null, mixed).attacks.map(({ name, item }) => [name, item])).toEqual([
+      ['Krummsäbel', 'scimitar'],
+      ['Pistol', 'pistol'],
+    ]);
+    expect(readable(mixed, words)).toBe(true);
+  });
+
+  it('gives an item only to its own attack, also where names are missing or repeat', () => {
+    const data = block('bandit-captain', 'de');
+    const [saber] = data.sections.actions!.entries.filter((entry) => entry.name.de === 'Krummsäbel');
+    const bite = { ...saber, name: { de: 'Biss' } };
+    data.sections.actions!.entries = [bite, saber, { ...bite, name: { de: 'Krummsäbel' }, text: { de: 'Der Hauptmann droht.' } }];
+    const linked = withAttackLinks(data, gearIn(null, data, itemOf, words).attacks);
+    expect(linked.sections.actions!.entries.map((entry) => entry.item)).toEqual([undefined, 'scimitar', undefined]);
+  });
+
+  it('says when a stat block can not be read here', () => {
+    const englishPage = itemWords(itemTable.map(({ slug, name }) => ({ slug, name: { en: name.en } })));
+    expect(readable(block('bandit-captain', 'de'), englishPage)).toBe(false);
+    expect(readable(block('bandit-captain', 'en'), englishPage)).toBe(true);
+    expect(readable(block('wolf', 'de'), words)).toBe(true);
+    expect(gearIn(null, block('bandit-captain', 'de'), itemOf, englishPage).attacks.some(({ item }) => item)).toBe(false);
   });
 });

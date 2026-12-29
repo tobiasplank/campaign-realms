@@ -11,12 +11,17 @@
  * (a second Ctrl+F in the field opens the browser search). It looks in all
  * languages of the app (searchIndex.ts), hides entries and modules without
  * a hit, counts hits per tab and switches to the first tab with hits.
+ * On phones search and tab bar stay at the top, and swiping sideways moves
+ * between the tabs (TabSwipe).
  */
 import { later } from '../../base/Later';
 import { SheetSrdNotice } from '../../content/SrdNotice';
 import { itemSpellGrants } from '../../../lib/play/spellbook';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
+import { scrollerOf } from '../../../lib/ui/scroller';
+import TabSwipe from '../../base/TabSwipe';
+import '../../../styles/sheet-phone.css';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
 import { useAllTranslations } from '../../../i18n/useAllTranslations';
 import '../../../i18n/parts/characters';
@@ -108,15 +113,24 @@ interface CharacterSheetTabsProps {
   /** NPC pages: story and notes of the persona tab */
   persona?: SheetPersona;
   /** NPCs with a stat block: its entries in place of the actions of a class */
-  creature?: { actions: ReactNode; entries: readonly CreatureEntryTerms[] };
+  creature?: { actions: ReactNode; entries: readonly CreatureEntryTerms[]; /** Above the inventory */ gear?: ReactNode };
   /** The tab shown first, when it isn't the first there is */
   start?: SheetTab;
 }
+
+/** Phones and tablets: no keyboard to name a shortcut for */
+const TOUCH = '(max-width: 39.9375rem), (pointer: coarse)';
+const watchTouch = (changed: () => void) => {
+  const media = window.matchMedia(TOUCH);
+  media.addEventListener('change', changed);
+  return () => media.removeEventListener('change', changed);
+};
 
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, inventory = null, portrait, hiddenTabs, companionAction, persona, creature } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.characters.search;
+  const touch = useSyncExternalStore(watchTouch, () => window.matchMedia(TOUCH).matches, () => false);
   // Spells of the character that summon a creature (only playable characters summon)
   const playable = play !== undefined;
   const summonSpells = useMemo(() => {
@@ -147,6 +161,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   const before = useRef<SheetTab | null>(null);
   const searchInput = useRef<HTMLInputElement | null>(null);
   const panels = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
 
   // Follow the hash on load and on back and forward
   useEffect(() => {
@@ -164,6 +179,14 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
 
   const select = (tab: SheetTab) => {
     before.current = null;
+    // A swipe takes no focus away: fields that store on leaving would lose what was typed
+    const typed = document.activeElement;
+    if (typed instanceof HTMLElement && panels.current?.contains(typed)) typed.blur();
+    // Search and tabs stay at the top of a phone: the next tab starts below them, not where the last one was left
+    const bar = head.current;
+    const start = panels.current;
+    const hidden = bar && start && getComputedStyle(bar).position === 'sticky' ? start.getBoundingClientRect().top - bar.getBoundingClientRect().bottom : 0;
+    if (bar && hidden < 0) scrollerOf(bar).scrollBy({ top: hidden, behavior: 'instant' });
     show(tab);
   };
 
@@ -244,25 +267,28 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   return (
     <SheetSearchContext.Provider value={searchValue}>
       <section className="rounded-xl border border-line realm-surface">
-        <div className="px-4 pt-4">
-          <SearchField
-            label={s.label}
-            hideLabel
-            value={query}
-            onChange={setQuery}
-            placeholder={s.placeholder}
-            clearLabel={s.clear}
-            onKeyDown={onSearchKey}
-            inputRef={searchInput}
-          />
-          <p className="sr-only" role="status" aria-live="polite">
-            {result.active ? formatMessage(s.results, { count: total }) : ''}
-          </p>
+        <div ref={head} className="realm-sheet-bar">
+          <div className="px-4 pt-4 max-sm:pt-2">
+            <SearchField
+              label={s.label}
+              hideLabel
+              value={query}
+              onChange={setQuery}
+              placeholder={touch ? s.placeholderTouch : s.placeholder}
+              clearLabel={s.clear}
+              onKeyDown={onSearchKey}
+              inputRef={searchInput}
+            />
+            <p className="sr-only" role="status" aria-live="polite">
+              {result.active ? formatMessage(s.results, { count: total }) : ''}
+            </p>
+          </div>
+          <div className="px-3 border-b border-line-subtle">
+            <Tabs tabs={tabs} value={active} onChange={select} label={t.tabsLabel} compact idPrefix={ID_PREFIX} />
+          </div>
         </div>
-        <div className="px-3 border-b border-line-subtle">
-          <Tabs tabs={tabs} value={active} onChange={select} label={t.tabsLabel} compact idPrefix={ID_PREFIX} />
-        </div>
-        <div ref={panels} className="px-5 pb-5">
+        <TabSwipe area={panels} tabs={tabs} value={active} onChange={select} />
+        <div ref={panels} className="realm-swipe-area px-5 pb-5">
           {result.active && total === 0 ? (
             <p className="pt-5 text-sm text-fg-muted">{formatMessage(s.none, { query: query.trim() })}</p>
           ) : (
@@ -287,6 +313,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                   />)}
               {available.includes('inventory') && panel(
                 'inventory',
+                <>
+                {creature?.gear}
                 <InventoryTab
                   sheet={sheet}
                   content={content}
@@ -328,7 +356,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                         }
                       : undefined
                   }
-                />,
+                />
+                </>,
               )}
               {available.includes('features') && panel('features', <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />)}
               {panel(

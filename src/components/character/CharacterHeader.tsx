@@ -50,7 +50,7 @@ export function CharacterHeader({
       <div className="realm-sheet-head__main">
         <div className="flex flex-col items-center sm:flex-row gap-5 flex-1">
           {portrait}
-          <div className="min-w-[8rem] flex-1 space-y-1 text-center sm:text-left">
+          <div className="min-w-[8rem] max-w-full flex-1 space-y-1 text-center sm:text-left">
             {naming ?? (
               <>
                 <h1 className="font-serif text-3xl font-bold text-heading break-words">

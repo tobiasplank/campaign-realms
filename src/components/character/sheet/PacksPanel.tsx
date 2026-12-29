@@ -14,6 +14,7 @@ import SearchField from '../../base/SearchField';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/supplies';
 import type { Container, Pack, PackLine } from '../../../lib/play/packs';
 import { parseDraggedLine, type DraggedLine } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
@@ -55,7 +56,7 @@ interface PacksPanelProps {
 }
 
 export default function PacksPanel(props: PacksPanelProps) {
-  const t = props.dictionary.characters.packs;
+  const t = props.dictionary.packs;
   const [query, setQuery] = useState('');
   if (props.containers.length === 0) return null;
   const needle = query.trim().toLocaleLowerCase(props.lang);
@@ -117,7 +118,7 @@ function PackCard({
   onDetails,
   total,
 }: PacksPanelProps & { container: Container; pack: Pack; total: Pack }) {
-  const t = dictionary.characters.packs;
+  const t = dictionary.packs;
   const [over, setOver] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const fits = !!dragging && dragging.from !== container.key && canPack(dragging.ref);

@@ -6,6 +6,9 @@
  * the reader's language. Counts in brackets
  * ("Javelins (6)") and plurals are understood. Natural weapons are never
  * gear. Words without an item stay unmatched and are returned as text.
+ *
+ * Creatures of a campaign often stand there in German only (the editor
+ * stores the language of the page): `germanGear.ts` reads those.
  */
 import type { LootLine } from './prepared';
 

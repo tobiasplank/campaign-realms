@@ -51,11 +51,10 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
   const visible = useSearchFilter();
   const shows = useSearchModule();
   const textOf = (field: StoryField) => (field === 'secrets' ? (secret ?? '') : (story?.fields[field] ?? ''));
-  // Secrets come with a character that became an NPC; without any the tile would only ask for them
   const fields = STORY_FIELDS.filter((field) => {
     if (edits[field]) return true;
     if (!visible(searchId.story(field))) return false;
-    return field === 'secrets' ? onSave !== null && secret !== '' : onSave !== null || textOf(field).trim() !== '';
+    return onSave !== null || (field !== 'secrets' && textOf(field).trim() !== '');
   });
 
   const patch = (field: StoryField, change: Partial<StoryEdit>) => setEdits((all) => ({ ...all, [field]: { ...(all[field] ?? { shown: '', text: '' }), ...change } }));
@@ -108,7 +107,15 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
               ) : (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="min-w-0 font-serif font-bold text-heading">{label}</h3>
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <h3 className="min-w-0 font-serif font-bold text-heading">{label}</h3>
+                      {field === 'secrets' && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-line-gold px-2 py-0.5 text-2xs text-gold" title={t.page.secretsHint}>
+                          <Icon name="eye-off" />
+                          {t.page.dmOnly}
+                        </span>
+                      )}
+                    </div>
                     {onSave && !locked && (
                       <button
                         type="button"
@@ -121,7 +128,6 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
                       </button>
                     )}
                   </div>
-                  {field === 'secrets' && <p className="text-2xs text-fg-muted">{t.page.secretsHint}</p>}
                   {text.trim() ? <p className="whitespace-pre-line break-words text-sm text-fg-secondary">{text}</p> : <p className="text-sm text-fg-faint">{locked ? t.locked : t.page.empty}</p>}
                 </>
               )}

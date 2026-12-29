@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "design-system": "patch" },
+  "summary": "Keep the head of the character sheet inside its frame on narrow phones and with large text, and show the message about a received character above the open cockpit"
+}

@@ -28,6 +28,8 @@ export interface NpcActions {
   revealed: boolean;
   /** The editor of its values; null while it has none */
   editHref: string | null;
+  /** It has values, but they can't be read here */
+  unread: boolean;
   onValues: () => void;
   onReveal: () => Promise<void>;
   onAssign: () => void;
@@ -89,7 +91,7 @@ export default function NpcHead({
                 <Icon name="pencil" />
                 {p.edit}
               </a>
-            ) : (
+            ) : actions.unread ? null : (
               <Button variant="secondary" size="sm" icon="plus" aria-haspopup="dialog" onClick={actions.onValues}>
                 {p.giveValues}
               </Button>
@@ -103,7 +105,7 @@ export default function NpcHead({
             <ConfirmButton variant="secondary" tone="danger-hover" size="sm" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={actions.onDelete}>
               {t.delete}
             </ConfirmButton>
-            {actions.editHref && <ActionMenu label={formatMessage(p.more, { name })} items={[{ id: 'values', label: p.otherValues, icon: 'swap', onSelect: actions.onValues }]} />}
+            {(actions.editHref || actions.unread) && <ActionMenu label={formatMessage(p.more, { name })} items={[{ id: 'values', label: p.otherValues, icon: 'swap', onSelect: actions.onValues }]} />}
           </>
         )
       }

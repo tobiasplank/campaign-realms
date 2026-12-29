@@ -20,7 +20,6 @@ export const texts: typeof english = {
     areas: { account: "Konto", design: "Gestaltung", assistant: "Assistent", app: "Anwendung" },
     page: {
       title: "Versionen",
-      back: "Zurück zum Dashboard",
       current: "Du nutzt {version}.",
       area: "Bereich",
       allAreas: "Alle Bereiche",

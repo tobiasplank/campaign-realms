@@ -43,7 +43,6 @@ export const texts: typeof english = {
     setupLink: "Assistenten auf deinem Gerät einrichten",
     setup: {
       pageTitle: "Assistent einrichten",
-      back: "Zurück zum Dashboard",
       heading: "Assistent einrichten",
       intro: "Ein kleines Programm auf deinem Gerät verbindet deinen eigenen KI-Agenten mit deinen Kampagnen.",
       client: "Womit nutzt du den Assistenten?",
