@@ -6,7 +6,8 @@
     "inventory": "patch",
     "content": "patch",
     "assistant": "patch",
-    "accounts": "patch"
+    "accounts": "patch",
+    "streams": "patch"
   },
   "summary": "Let a character wait for approval only when it breaks the campaign's rules, unless the campaign wants every change approved"
 }

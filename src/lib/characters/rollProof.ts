@@ -8,10 +8,12 @@
  * The stream keeps its rolls for a while only (message retention). What a DM
  * role approved until then needs no roll any more (approvalNeed.ts).
  */
+import { fetchWire } from '../api/client';
 import { shared } from '../api/shared';
-import type { CampaignKeys } from '../campaign/keys';
+import { loadOlderCampaignKeys, type CampaignKeys } from '../campaign/keys';
 import type { CampaignCharacterRules } from '../campaign/rules';
-import { diceFormula, loadRollsBy, type RollMessage } from '../campaign/rollStream';
+import { diceFormula, messagesWire, parseRollMessage, RollStreamError, type RollMessage } from '../campaign/rollStream';
+import { decryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
 import type { ResolvedBuild } from '../rules/srd521/choices';
 import { averageHitDie, laterLevelDice } from '../rules/srd521/hitPoints';
@@ -65,6 +67,22 @@ export function rollIssues(resolved: ResolvedBuild, rolls: readonly StreamedRoll
 }
 
 export const hasRolls = (build: CharacterBuild): boolean => build.abilities?.method === 'rolled' || (build.hitPoints.method === 'rolled' && build.hitPoints.rolls.length > 0);
+
+/** The latest rolls one member made, newest first, also those under earlier campaign keys the caller still holds */
+async function loadRollsBy(campaignId: string, memberId: string, keys: CampaignKeys, identity: Identity): Promise<RollMessage[]> {
+  const { messages } = await fetchWire(`/api/campaigns/${campaignId}/messages?type=roll&sender=${memberId}`, undefined, messagesWire, (status, text) => new RollStreamError(status, text ?? 'load failed'), { requireSuccess: true });
+  const current = keys.keys.campaign;
+  const older = messages.some((envelope) => envelope.keyVersion !== current?.version) ? await loadOlderCampaignKeys(campaignId, identity) : null;
+  const opened = await Promise.all(
+    messages.map(async ({ senderId, keyVersion, ciphertext, iv }) => {
+      const key = keyVersion === current?.version ? current.key : older?.get(`campaign:${keyVersion}`);
+      if (!key || senderId !== memberId) return null;
+      // Damaged or foreign ciphertext shows no roll
+      return decryptCampaignMessage(key, ciphertext, iv).then(parseRollMessage, () => null);
+    }),
+  );
+  return opened.filter((roll) => roll !== null);
+}
 
 /** The rolls a member made in the stream; a roll that counts was sent before the sheet was stored, so new messages don't end the use */
 export const loadRollProofs = (campaignId: string, ownerId: string, keys: CampaignKeys, identity: Identity): Promise<StreamedRoll[]> =>

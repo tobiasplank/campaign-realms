@@ -17,7 +17,7 @@ import { arr, int, looseObject, obj, str } from '../api/wire';
 import { hasOnly, isObject } from '../validate';
 import { encryptCampaignMessage, decryptCampaignMessage } from '../crypto/campaignCrypto';
 import type { Identity } from '../crypto/identity';
-import { ensureCampaignKeys, loadOlderCampaignKeys, type CampaignKeys } from './keys';
+import { ensureCampaignKeys } from './keys';
 import { ROLL_KINDS, type RollEntry, type RollKind } from '../play/rollLog';
 
 export const ROLL_MESSAGE_VERSION = 1;
@@ -91,9 +91,9 @@ export const messagesWire = looseObject({
 export const postStreamMessage = (campaignId: string, body: object, toError: ErrorFactory): Promise<unknown> =>
   fetchWire(`/api/campaigns/${campaignId}/messages`, { method: 'POST', body: JSON.stringify(body) }, looseObject({}), toError);
 
-/** Loads the latest messages of one type, of one member with `sender` */
-export const fetchStreamMessages = (campaignId: string, type: 'chat' | 'roll' | 'advancement', toError: ErrorFactory, sender?: string): Promise<MessageEnvelope[]> =>
-  fetchWire(`/api/campaigns/${campaignId}/messages?type=${type}${sender ? `&sender=${sender}` : ''}`, undefined, messagesWire, toError, { requireSuccess: true }).then((body) => body.messages);
+/** Loads the latest messages of one type */
+export const fetchStreamMessages = (campaignId: string, type: 'chat' | 'roll' | 'advancement', toError: ErrorFactory): Promise<MessageEnvelope[]> =>
+  fetchWire(`/api/campaigns/${campaignId}/messages?type=${type}`, undefined, messagesWire, toError, { requireSuccess: true }).then((body) => body.messages);
 
 const MAX_GROUPS = 20;
 const MAX_DICE = 40;
@@ -261,20 +261,4 @@ export async function loadRolls(campaignId: string, identity: Identity): Promise
     }
   }
   return rolls;
-}
-
-/** The latest rolls one member made, newest first, also those under earlier campaign keys the caller still holds */
-export async function loadRollsBy(campaignId: string, sender: string, keys: CampaignKeys, identity: Identity): Promise<RollMessage[]> {
-  const messages = await fetchStreamMessages(campaignId, 'roll', (status, text) => new RollStreamError(status, text ?? 'load failed'), sender);
-  const current = keys.keys.campaign;
-  const older = messages.some((envelope) => envelope.keyVersion !== current?.version) ? await loadOlderCampaignKeys(campaignId, identity) : null;
-  const opened = await Promise.all(
-    messages.map(async ({ senderId, keyVersion, ciphertext, iv }) => {
-      const key = keyVersion === current?.version ? current.key : older?.get(`campaign:${keyVersion}`);
-      if (!key || senderId !== sender) return null;
-      // Damaged or foreign ciphertext shows no roll
-      return decryptCampaignMessage(key, ciphertext, iv).then(parseRollMessage, () => null);
-    }),
-  );
-  return opened.filter((roll) => roll !== null);
 }
