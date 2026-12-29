@@ -135,7 +135,7 @@ function Editor(props: NpcSheetWizardProps & { identity: Identity; dictionary: T
   const { content, record } = loaded;
   const t = dictionary.characterWizard;
   const n = dictionary.npcs;
-  const npcHref = `${campaignPlayersPath(props.campaignPublicId)}/npcs/${record.publicId}?tab=sheet`;
+  const npcHref = `${campaignPlayersPath(props.campaignPublicId)}/npcs/${record.publicId}`;
   const name = loaded.card?.value.name || n.unnamed;
 
   const initial = useMemo<CharacterDraft>(

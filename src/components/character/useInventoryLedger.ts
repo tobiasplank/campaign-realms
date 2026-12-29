@@ -55,6 +55,8 @@ import { defaultConditionSettings, type ConditionSettings } from '../../lib/item
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 
 export interface InventoryLedgerView {
+  /** Nothing can be taken, used or thrown away here (an NPC's member who may not play its sheet) */
+  readOnly?: true;
   campaignId: string;
   characterId: string;
   /** Who acts on the sheet: the owner, or a DM role (DM entries; no trades, gifts or exchanges) */

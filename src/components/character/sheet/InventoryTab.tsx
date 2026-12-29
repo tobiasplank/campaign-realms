@@ -719,7 +719,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             onDetails={(card) => (card.line ? setDetailRef(card.line.ref, card.line.condition) : setTextView({ kind: 'details', line: card.key }))}
             onRepair={(card) => card.line?.condition && setRepairing({ ref: card.line.ref, condition: card.line.condition })}
             stateFilter={!equipment}
-            onRemove={ledger ? (card, count) => void removeItems(card, count) : undefined}
+            onRemove={ledger && !ledger.readOnly ? (card, count) => void removeItems(card, count) : undefined}
             extra={ledger && requests.length > 0 ? <WaitingRequests requests={requests} labelOf={itemLabel} onWithdraw={ledger.withdrawItem} dictionary={dictionary} /> : undefined}
           />
           </div>

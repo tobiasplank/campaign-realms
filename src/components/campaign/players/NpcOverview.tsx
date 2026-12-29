@@ -34,9 +34,10 @@ import { assignNpc, createNpc, fetchNpcs, npcCard, openNpcSection, setNpcReveale
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import type { NpcCombatCopy } from '../../../lib/npcs/giveStore';
 import type { CampaignPlayer } from '../../../lib/characters/server';
-import { PartyAssign, PartyLine } from '../workspace/CampaignParties';
+import { PartyLine } from '../workspace/CampaignParties';
 import type { usePartyData } from '../workspace/usePartyData';
 import { canBringCharacters } from '../../../lib/rbac';
+import NpcAssignPanel from './NpcAssignPanel';
 import ViewToggle, { useOverviewView } from './ViewToggle';
 
 const LIVE_TABLES = ['characters', 'campaign_npcs', 'character_key_grants', 'campaign_party_members'] as const;
@@ -191,8 +192,8 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
     row.record.settings.revealed ? null : <Tag variant="neutral">{t.hidden}</Tag>;
 
   // Opened by few, so it loads with the click
-  const remove = async (record: NpcRecord) => {
-    if (keys) await (await import('../../../lib/npcs/secretStore')).deleteNpcWithSecret(record, keys, identity);
+  const remove = async ({ record, card }: NpcRow) => {
+    if (keys) await (await import('../../../lib/npcs/secretStore')).deleteNpcWithSecret(record, keys, identity, card?.portrait ?? null);
   };
 
   const actions = (row: NpcRow) =>
@@ -216,7 +217,7 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
             {row.record.settings.revealed ? t.hide : t.reveal}
           </Button>
         )}
-        <ConfirmButton size="sm" variant="danger" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={() => act(() => remove(row.record), t.deleted)}>
+        <ConfirmButton size="sm" variant="danger" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={() => act(() => remove(row), t.deleted)}>
           {t.delete}
         </ConfirmButton>
       </div>
@@ -224,14 +225,16 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
 
   const details = (row: NpcRow) =>
     keys && list ? (
-      <AssignPanel
-        row={row}
-        members={members.filter((member) => canBringCharacters(member.role))}
-        dictionary={dictionary}
-        campaignId={campaignId}
-        parties={parties}
-        onSave={(target, canPlay) => act(() => assignNpc(row.record, target, canPlay, list, keys, identity), t.assigned)}
-      />
+      <div className="rounded-lg border border-line-subtle bg-surface-sunken p-3">
+        <NpcAssignPanel
+          record={row.record}
+          members={members.filter((member) => canBringCharacters(member.role))}
+          dictionary={dictionary}
+          campaignId={campaignId}
+          parties={parties}
+          onSave={(target, canPlay) => act(() => assignNpc(row.record, target, canPlay, list, keys, identity), t.assigned)}
+        />
+      </div>
     ) : null;
 
   return (
@@ -438,61 +441,5 @@ function CreateForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-function AssignPanel({
-  row,
-  members,
-  dictionary,
-  campaignId,
-  parties,
-  onSave,
-}: {
-  row: NpcRow;
-  members: CampaignPlayer[];
-  dictionary: TranslationDictionary;
-  campaignId: string;
-  parties: ReturnType<typeof usePartyData>;
-  onSave: (userId: string | null, canPlay: boolean) => Promise<void>;
-}) {
-  const t = dictionary.npcs;
-  const [target, setTarget] = useState(row.record.settings.controllerId ?? '');
-  const [canPlay, setCanPlay] = useState(row.record.settings.canPlay);
-  const [busy, setBusy] = useState(false);
-  const combat = row.record.settings.combat !== 'none';
-  return (
-    <div className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-4">
-      <div className="space-y-3">
-        <p className="text-xs font-semibold text-fg-secondary">{t.assignTitle}</p>
-        <p className="text-xs text-fg-muted">{t.assignHint}</p>
-        <div className="flex flex-wrap items-end gap-3">
-          <SelectField
-            className="min-w-56"
-            label={t.member}
-            value={target}
-            onChange={setTarget}
-            options={[{ value: '', label: t.nobody }, ...members.map((member) => ({ value: member.id, label: member.name || dictionary.players.unnamedMember }))]}
-          />
-          <Button
-            size="sm"
-            variant="primary"
-            busy={busy}
-            onClick={async () => {
-              setBusy(true);
-              await onSave(target || null, Boolean(target) && combat && canPlay);
-              setBusy(false);
-            }}
-          >
-            {t.saveAssignment}
-          </Button>
-        </div>
-        {combat && target && <Toggle checked={canPlay} onChange={setCanPlay} label={t.canPlay} description={t.canPlayHint} />}
-      </div>
-      <div>
-        <p className="text-xs font-semibold text-fg-secondary mb-2">{dictionary.parties.assign}</p>
-        <PartyAssign campaignId={campaignId} characterId={row.record.id} isDm data={parties} labels={dictionary.parties} />
-      </div>
-    </div>
   );
 }

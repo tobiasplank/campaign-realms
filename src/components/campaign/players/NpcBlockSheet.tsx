@@ -1,0 +1,185 @@
+/**
+ * An NPC with a stat block on the character sheet (plan
+ * 20261229_plan_npc_like_characters.md, phase 2): the same head, search and
+ * tabs, with the printed values (`blockSheet.ts`) and the entries of the stat
+ * block as actions. The play state stays the stat block's own.
+ */
+import { useCallback, useMemo, useState } from 'react';
+import Alert from '../../base/Alert';
+import DetailDrawer from '../../base/DetailDrawer';
+import Icon from '../../base/Icon';
+import CharacterSheetTabs from '../../character/sheet/CharacterSheetTabs';
+import CoreStats from '../../character/sheet/CoreStats';
+import SrdNotice from '../../content/SrdNotice';
+import StatBlock, { formatChallengeRating } from '../../content/StatBlock';
+import ConditionsBar from '../../play/ConditionsBar';
+import PlayPanel, { RollModeSwitch } from '../../play/PlayPanel';
+import { showSheetConflict } from '../../play/ownPlayState';
+import { usePlayState, type Change, type PlayStateRebase, type PlayStateWriter } from '../../play/usePlayState';
+import { useRoller } from '../../play/useRoller';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/npcs';
+import type { SectionHandle } from '../../../lib/characters/client';
+import { asSheetPlay, blockLimits, blockSheet, fromSheetPlay, shortRestStatBlock } from '../../../lib/npcs/blockSheet';
+import { emptyStatBlockPlay, normalizeStatBlockPlay, restStatBlock, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
+import { activeConditions, speedWithConditions } from '../../../lib/play/conditions';
+import { setCondition } from '../../../lib/play/state';
+import { formatMessage } from '../../../lib/ui/format';
+import NpcBlockActions, { blockEntries } from './NpcBlockActions';
+import type { NpcSheetProps } from './npcSheet';
+
+/** A stat block has no class features and no spells of its own list; its creatures are nobody's companions */
+const HIDDEN = ['spells', 'features', 'companions'] as const;
+
+export default function NpcBlockSheet({
+  sheet: { name: blockName, statBlock: data, source },
+  state: opened,
+  stateDamaged,
+  keyVersion,
+  store,
+  rebase,
+  editHref,
+  name,
+  userId,
+  lang,
+  dictionary,
+  content,
+  labels,
+  inventory,
+  story,
+  persona,
+  portrait,
+  top,
+  head,
+}: NpcSheetProps & {
+  sheet: NpcStatBlockSheet;
+  state: { value: NpcStatBlockPlay; handle: SectionHandle } | null;
+  /** The play state exists but can't be read */
+  stateDamaged: boolean;
+  keyVersion: number;
+  store: PlayStateWriter<NpcStatBlockPlay>;
+  rebase: PlayStateRebase<NpcStatBlockPlay>;
+  /** The editor of the stat block; null for whoever may not change it */
+  editHref: string | null;
+}) {
+  const t = dictionary.npcs;
+  const p = dictionary.characters.play;
+  const enabled = !stateDamaged;
+  const play = usePlayState<NpcStatBlockPlay>({
+    keyVersion,
+    initial: opened?.value ?? emptyStatBlockPlay(),
+    handle: opened?.handle ?? null,
+    normalize: useCallback((next: NpcStatBlockPlay) => normalizeStatBlockPlay(next, data), [data]),
+    enabled,
+    store,
+    rebase,
+    heard: opened?.handle.revision ?? null,
+    onConflict: (own) => showSheetConflict(dictionary, own),
+  });
+  const { state, update } = play;
+  const sheet = useMemo(() => blockSheet(data, { skill: labels.skill, sense: (sense) => dictionary.characters.sheet[sense] }), [data, labels, dictionary]);
+  const limits = useMemo(() => blockLimits(data), [data]);
+  const shown = useMemo(() => asSheetPlay(state), [state]);
+  /** A change of the sheet's shared parts, in the stat block's play state */
+  const change = useCallback(
+    (next: Change, repeated?: boolean, back?: boolean) =>
+      update(
+        (now) => {
+          const before = asSheetPlay(now);
+          const after = typeof next === 'function' ? next(before) : next;
+          return after === before ? now : fromSheetPlay(after, now);
+        },
+        repeated,
+        back,
+      ),
+    [update],
+  );
+  const down = state.damage >= limits.maxHp;
+  const conditions = useMemo(() => ({ active: activeConditions(state.conditions ?? [], 0, down), exhaustion: 0 }), [state.conditions, down]);
+  const roller = useRoller(userId, name, dictionary, conditions);
+  const entries = useMemo(() => blockEntries(data), [data]);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const blockTitle = labels.text(blockName);
+
+  const vitals = (
+    <PlayPanel
+      state={shown}
+      limits={limits}
+      onChange={change}
+      roller={roller}
+      dictionary={dictionary}
+      labels={labels}
+      variant="hero"
+      creature={{ shortRest: () => update((now) => shortRestStatBlock(now, data)), longRest: () => update(restStatBlock) }}
+      stats={(potion, rests) => <CoreStats sheet={sheet} labels={labels} dictionary={dictionary} roller={roller} speed={speedWithConditions(sheet.speed, conditions.active, 0)} potion={potion} after={rests} />}
+    />
+  );
+  const conditionsBar = (
+    <ConditionsBar
+      set={state.conditions ?? []}
+      onSet={(condition, on) => change((now) => setCondition(now, condition, on))}
+      active={conditions.active}
+      dictionary={dictionary}
+      disabled={!enabled}
+      title={formatMessage(dictionary.characters.companions.conditionsTitle, { name })}
+      hint={dictionary.characters.companions.conditionsHint}
+    />
+  );
+  const bar = (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-4 py-3">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-fg-secondary">
+        <Icon name="scroll-text" className="text-accent" />
+        {t.page.block}
+        <button type="button" className="realm-details-link font-semibold" aria-haspopup="dialog" aria-label={formatMessage(t.page.blockShow, { name: blockTitle })} onClick={() => setOpen(true)}>
+          {blockTitle}
+        </button>
+      </p>
+      {editHref && (
+        <a className="realm-btn realm-btn--secondary realm-btn--sm" href={editHref}>
+          <Icon name="pencil" />
+          {t.statBlock.edit}
+        </a>
+      )}
+    </div>
+  );
+  return (
+    <>
+      {top(play.saving)}
+      {head({ values: [blockTitle, formatMessage(t.statBlock.cr, { cr: formatChallengeRating(data.challengeRating) })].join(' · '), vitals, conditions: conditionsBar })}
+      {down && <p className="text-xs text-warning">{t.statBlock.down}</p>}
+      {stateDamaged && <Alert tone="warning">{p.stateDamaged}</Alert>}
+      {play.failed && <Alert tone="danger">{p.saveFailed}</Alert>}
+      <CharacterSheetTabs
+        sheet={sheet}
+        build={null}
+        story={story}
+        notes=""
+        content={content}
+        labels={labels}
+        dictionary={dictionary}
+        lang={lang}
+        userId={userId}
+        roller={roller}
+        play={{ state: shown, limits, onChange: change }}
+        toolbar={
+          <div className="space-y-4">
+            {bar}
+            <RollModeSwitch roller={roller} dictionary={dictionary} />
+          </div>
+        }
+        inventory={inventory}
+        portrait={portrait}
+        hiddenTabs={HIDDEN}
+        persona={persona}
+        creature={{ entries, actions: <NpcBlockActions data={data} state={state} update={update} enabled={enabled} roller={roller} dictionary={dictionary} lang={lang} /> }}
+      />
+      <DetailDrawer open={open} title={name} subtitle={blockTitle} onClose={close} closeLabel={dictionary.ui.close}>
+        {/* Copied from the SRD and changed in the campaign: adapted SRD text (audit WP-07) */}
+        <StatBlock name={blockName} data={data} locale={lang} dictionary={dictionary} />
+        {source === 'srd' && <SrdNotice dictionary={dictionary} taken edition={data.edition} />}
+      </DetailDrawer>
+    </>
+  );
+}

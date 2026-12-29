@@ -159,7 +159,7 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
   const n = dictionary.npcs;
   const s = dictionary.npcs.statBlock;
   const steps_ = dictionary.contentWizard.steps;
-  const npcHref = `${campaignPlayersPath(props.campaignPublicId)}/npcs/${record.publicId}?tab=sheet`;
+  const npcHref = `${campaignPlayersPath(props.campaignPublicId)}/npcs/${record.publicId}`;
   const npcName = loaded.npcName || n.unnamed;
   const refs = useMemo(() => statBlockChoices(props.srd, props.srdLanguages, loaded.library, lang), [props.srd, props.srdLanguages, loaded.library, lang]);
 

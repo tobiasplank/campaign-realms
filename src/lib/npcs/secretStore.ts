@@ -11,8 +11,10 @@
 import type { CampaignKeys } from '../campaign/keys';
 import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
+import { deletePortrait } from '../characters/client';
 import { unreadableRow } from '../campaignContent/unreadable';
 import type { Identity } from '../crypto/identity';
+import type { PortraitRef } from '../rules/srd521/portrait';
 import { keyedRowId } from '../crypto/rowId';
 import { confirmNpcStory, deleteNpc, fetchNpcs, openNpcSection, saveNpcSection } from './client';
 import { NPC_CONTENT } from './kinds';
@@ -174,9 +176,10 @@ async function removeSecret({ campaignId, id: npcId }: NpcRecord, keys: Campaign
   }
 }
 
-/** Deletes the NPC and what DM roles noted about it */
-export async function deleteNpcWithSecret(record: NpcRecord, keys: CampaignKeys, identity: Identity): Promise<void> {
+/** Deletes the NPC, what DM roles noted about it and its picture, unless other places show that too */
+export async function deleteNpcWithSecret(record: NpcRecord, keys: CampaignKeys, identity: Identity, portrait: PortraitRef | null = null): Promise<void> {
   await deleteNpc(record);
+  if (portrait && !portrait.shared) void deletePortrait(portrait.path);
   // The NPC is gone; a note that stays is read by DM roles only
   await removeSecret(record, keys, identity).catch((err: unknown) => console.error('[npc] Removing the note failed:', err instanceof Error ? err.name : 'unknown'));
 }

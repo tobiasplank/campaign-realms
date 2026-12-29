@@ -1,59 +1,57 @@
 /**
- * One NPC (plan 20261211_plan_phaseP2e_npcs, phase P2e-4): profile and
- * inventory. DM roles edit name, role and story and set what the NPC
- * carries through the distribution wizard; the assigned member reads both.
+ * One NPC (plan 20261229_plan_npc_like_characters.md, phase 2): the page of a
+ * character, with the same head, search and tabs. DM roles change picture,
+ * name and story right here and give values; the member who leads the NPC
+ * plays its sheet, others see what they know of it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { later } from '../../base/Later';
-import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
-import Button from '../../base/Button';
+import BackLink from '../../base/BackLink';
 import Icon from '../../base/Icon';
-import Tabs, { tabPanelProps, type TabItem } from '../../base/Tabs';
-import TextField from '../../base/TextField';
-import IdentityGate from '../../identity/IdentityGate';
-import PurseView from '../currency/PurseView';
-import { itemTexts, type ItemTexts } from '../distribution/shared';
-import SegmentedControl from '../../base/SegmentedControl';
+import { later } from '../../base/Later';
+import { KeptArea, PlaceholderBar, PlaceholderRows } from '../../base/Placeholder';
+import { withRules } from '../../base/withRules';
 import { createRulesLabels } from '../../character/labels';
-import { useInventoryLedger } from '../../character/useInventoryLedger';
-import { useCampaignSheet } from '../../character/useCampaignSheet';
-import { PlaySession, PlayableSheet, type PlayOpened } from '../../play/PlayableSheet';
+import PortraitImage from '../../character/PortraitImage';
+import { useInventoryLedger, type InventoryLedgerView } from '../../character/useInventoryLedger';
+import IdentityGate from '../../identity/IdentityGate';
 import type { PlayStateWriter } from '../../play/usePlayState';
-import { npcRebase } from './npcPlayState';
-import { loadCampaignContext } from '../../../lib/characters/campaignContext';
-import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
-import { createRulesContent, type RulesContent } from '../../../lib/rules/srd521/content';
-import { deriveCharacterSheet } from '../../../lib/rules/srd521/derive';
-import type { CharacterPlayState } from '../../../lib/play/state';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
 import '../../../i18n/parts/identity';
-import '../../../i18n/parts/items';
 import '../../../i18n/parts/npcs';
+import '../../../i18n/parts/players';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Identity } from '../../../lib/crypto/identity';
-import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
-import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
-import type { CurrencyBook } from '../../../lib/campaign/currency';
-import type { Holdings } from '../../../lib/campaign/inventory';
-import { fetchInventory, holdingsOf, openInventory } from '../../../lib/campaign/inventoryStore';
 import { textBoardPath } from '../../../lib/campaign/invites';
-import { campaignPlayersPath } from '../../../lib/campaign/paths';
-import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat } from '../../../lib/npcs/client';
+import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
+import { campaignPlayersPath, npcPath } from '../../../lib/campaign/paths';
+import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
+import { loadCampaignContext } from '../../../lib/characters/campaignContext';
+import type { SectionHandle } from '../../../lib/characters/client';
+import { assignNpc, fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat, setNpcRevealed } from '../../../lib/npcs/client';
+import { withSheetText } from '../../../lib/npcs/secret';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
-import type { NpcCombat, NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
-import { NPC_SECRET_MAX, withSheetText } from '../../../lib/npcs/secret';
-import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
-import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
-import type { ContentSource } from '../../../lib/rules/srd521/content';
+import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
+import type { CharacterPlayState } from '../../../lib/play/state';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
-import { showToast } from '../../../lib/ui/toast';
-import { activeStages } from '../../../lib/items/conditions';
-import { loadConditionSettings } from '../../../lib/items/conditionStore';
+import { createRulesContent, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
+import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../../../lib/rules/srd521/parse';
+import { formatMessage } from '../../../lib/ui/format';
+import { queueToast, showToast } from '../../../lib/ui/toast';
+import NpcHead, { type NpcActions } from './NpcHead';
+import NpcPicture, { type PictureActions } from './NpcPicture';
+import NpcStory, { type StoryEdits } from './NpcStory';
+import type { HeadParts, NpcSheetProps } from './npcSheet';
+import { npcRebase } from './npcPlayState';
 
-const HeldItems = later(() => import('../distribution/HeldItems'));
-// Only named persons who fight with a stat block show it
-const NpcStatBlockPlayCard = later(() => import('./NpcStatBlockPlay'), { spinner: true });
+// Each NPC needs one of them; the page asks for it as soon as it knows which
+const NpcBlockSheet = later(() => import('./NpcBlockSheet'), { placeholder: NpcPlaceholder });
+const NpcBuildSheet = later(() => import('./NpcBuildSheet'), { placeholder: NpcPlaceholder });
+const NpcPlainSheet = later(() => import('./NpcPlainSheet'), { placeholder: NpcPlaceholder });
+const NpcAssignDialog = later(() => import('./NpcAssignDialog'));
+const NpcValuesDialog = later(() => import('./NpcValuesDialog'));
 
 export interface NpcPageProps {
   lang: Locale;
@@ -65,30 +63,47 @@ export interface NpcPageProps {
   sources: ContentSource[];
 }
 
-type NpcTab = 'profile' | 'sheet' | 'inventory';
-const NPC_TABS: readonly NpcTab[] = ['profile', 'sheet', 'inventory'];
-const TAB_PREFIX = 'npc';
-const LIVE = ['campaign_npcs', 'campaign_inventory_entries', 'characters', 'character_key_grants'] as const;
-const STORY_INPUTS = ['appearance', 'personality', 'ideals', 'bonds', 'flaws', 'backstory'] as const;
-type StoryInput = (typeof STORY_INPUTS)[number] | 'secrets';
+const LIVE = ['campaign_npcs', 'characters', 'character_key_grants'] as const;
+
+interface Opened<T> {
+  value: T;
+  handle: SectionHandle;
+}
 
 interface Loaded {
   record: NpcRecord;
   list: NpcListResponse;
   keys: CampaignKeys;
-  card: { value: CharacterCardSection; handle: SectionHandle } | null;
-  story: { value: CharacterStorySection; handle: SectionHandle } | null;
-  /** What only DM roles note; null for the assigned member and while it can't be read */
+  card: Opened<CharacterCardSection>;
+  story: Opened<CharacterStorySection> | null;
+  /** What only DM roles note; null for everyone else and while it can't be read */
   secret: string | null;
-  sheet: { value: CharacterSheetSection; handle: SectionHandle } | null;
-  state: { value: CharacterPlayState; handle: SectionHandle } | null;
+  sheet: Opened<CharacterSheetSection> | null;
+  state: Opened<CharacterPlayState> | null;
   stateDamaged: boolean;
-  /** The sheet and play state when the NPC fights with a stat block */
-  statBlock: { sheet: NpcStatBlockSheet; state: { value: NpcStatBlockPlay; handle: SectionHandle } | null; stateDamaged: boolean } | null;
+  /** The sheet and play state when the NPC has a stat block */
+  statBlock: { sheet: NpcStatBlockSheet; state: Opened<NpcStatBlockPlay> | null; stateDamaged: boolean } | null;
   content: RulesContent;
-  holdings: Holdings;
-  book: CurrencyBook;
-  texts: ItemTexts;
+}
+
+const openedOf = <T,>(result: ({ ok: true } & Opened<T>) | { ok: false } | null): Opened<T> | null => (result?.ok ? { value: result.value, handle: result.handle } : null);
+
+/** The page in the size it will have */
+function NpcPlaceholder() {
+  return (
+    <div className="space-y-6" aria-hidden="true">
+      <div className="flex flex-wrap items-center gap-5 rounded-xl border border-line realm-surface p-6">
+        <PlaceholderBar className="size-24 shrink-0" />
+        <div className="min-w-0 flex-1 space-y-3">
+          <PlaceholderBar className="h-6 w-1/2" />
+          <PlaceholderBar className="h-3 w-1/3" />
+        </div>
+      </div>
+      <div className="rounded-xl border border-line realm-surface p-5">
+        <PlaceholderRows count={8} />
+      </div>
+    </div>
+  );
 }
 
 function NpcPage(props: NpcPageProps) {
@@ -100,15 +115,13 @@ function NpcPage(props: NpcPageProps) {
   );
 }
 
-function Inner(props: NpcPageProps & { identity: Identity; dictionary: TranslationDictionary }) {
-  const { campaignId, identity, dictionary, lang, isDm } = props;
+type InnerProps = NpcPageProps & { identity: Identity; dictionary: TranslationDictionary };
+
+function Inner(props: InnerProps) {
+  const { campaignId, identity, dictionary, isDm } = props;
   const t = dictionary.npcs;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [state, setState] = useState<'loading' | 'missing' | 'failed' | 'ready'>('loading');
-  const [tab, setTab] = useState<NpcTab>(() => {
-    const requested = new URLSearchParams(window.location.search).get('tab');
-    return NPC_TABS.find((candidate) => candidate === requested) ?? 'profile';
-  });
   const [run, setRun] = useState(0);
   const reload = useCallback(() => setRun((value) => value + 1), []);
   useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
@@ -122,61 +135,50 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
         : await Promise.all([fetchNpcs(campaignId), ensureCampaignKeys(campaignId, identity)]);
       const record = list.records.find((entry) => entry.publicId === props.npcPublicId);
       if (!record) return null;
+      const { combat } = record.settings;
+      (!plays(record, identity, isDm) || combat === 'none' ? NpcPlainSheet : combat === 'build' ? NpcBuildSheet : NpcBlockSheet).preload();
       // The sheet and play state hold class levels or a stat block, as the combat kind says
-      const statBlockKind = record.settings.combat === 'statblock';
-      const [card, story, sheet, playState, blockSheet, blockState, response, { book }, context, conditions, note] = await Promise.all([
+      const [card, story, sheet, playState, blockSheet, blockState, context, note] = await Promise.all([
         openNpcSection(record, 'card', list, keys, identity),
         openNpcSection(record, 'story', list, keys, identity),
-        statBlockKind ? null : openNpcSection(record, 'sheet', list, keys, identity),
-        statBlockKind ? null : openNpcSection(record, 'state', list, keys, identity),
-        statBlockKind ? openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity) : null,
-        statBlockKind ? openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity) : null,
-        fetchInventory(campaignId, [record.id], []),
-        loadCurrencyBook(campaignId, keys, identity),
+        combat === 'build' ? openNpcSection(record, 'sheet', list, keys, identity) : null,
+        combat === 'build' ? openNpcSection(record, 'state', list, keys, identity) : null,
+        combat === 'statblock' ? openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity) : null,
+        combat === 'statblock' ? openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity) : null,
         loadCampaignContext(campaignId, keys, identity),
-        loadConditionSettings(campaignId, keys, identity)
-          .then((loaded) => loaded.settings)
-          .catch(() => null),
         secrets?.loadNpcSecret(campaignId, record.id, keys, identity).catch((err: unknown) => {
           console.error('[npc] Opening the note failed:', err instanceof Error ? err.name : 'unknown');
           return null;
         }) ?? null,
       ]);
-      const content = createRulesContent(
-        // NPCs are DM content: every campaign option counts as unlocked, as for commoners
-        commonerContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions),
-      );
-      // DM roles read through the DM key, the assigned member as the reader of the NPC
-      const { entries } = await openInventory(campaignId, response, isDm ? { kind: 'dm', keys } : { kind: 'owner', identity });
+      const opened = openedOf(card);
+      if (!opened) return null;
       return {
         record,
         list,
         keys,
-        card: card.ok ? { value: card.value, handle: card.handle } : null,
-        story: story.ok ? { value: story.value, handle: story.handle } : null,
+        card: opened,
+        story: openedOf(story),
         // A text that could not be moved yet stands in the story
         secret: note === null ? null : withSheetText(note, story.ok ? story.value.fields.secrets : ''),
-        sheet: sheet?.ok ? { value: sheet.value, handle: sheet.handle } : null,
-        state: playState?.ok ? { value: playState.value, handle: playState.handle } : null,
+        sheet: openedOf(sheet),
+        state: openedOf(playState),
         stateDamaged: playState ? !playState.ok && playState.reason === 'damaged' : false,
         statBlock: blockSheet?.ok
           ? {
               sheet: blockSheet.value,
-              state: blockState?.ok ? { value: blockState.value, handle: blockState.handle } : null,
+              state: openedOf(blockState),
               stateDamaged: blockState ? !blockState.ok && blockState.reason === 'damaged' : false,
             }
           : null,
-        content,
-        // NPCs with a build start with its equipment, as their inventory tab shows it
-        holdings: holdingsOf(entries, record.id, book, sheet?.ok ? deriveCharacterSheet(sheet.value.build, content).equipment : undefined, conditions),
-        book,
-        texts: itemTexts(content, createRulesLabels(dictionary, lang, content), activeStages(conditions), dictionary),
+        // NPCs are DM content: every campaign option counts as unlocked, as for commoners
+        content: createRulesContent(commonerContentSources(props.sources, context.library.ruleset.manifest, context.library.entries, context.revisions)),
       };
     })()
       .then((next) => {
         if (!active) return;
         setLoaded(next);
-        setState(next && next.card ? 'ready' : 'missing');
+        setState(next ? 'ready' : 'missing');
       })
       .catch((err) => {
         console.error('[npc] Loading failed:', err);
@@ -189,339 +191,219 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the texts are fixed for the page; reload only for another NPC, role or signal
   }, [campaignId, identity, props.npcPublicId, isDm, run]);
 
-  const backHref = `${campaignPlayersPath(props.campaignPublicId)}?tab=npcs`;
-  const back = (
-    <a className="realm-btn realm-btn--ghost realm-btn--sm" href={backHref}>
-      <Icon name="arrow-left" />
-      {t.back}
-    </a>
+  /** What was stored here shows at once; a load that started before must not bring the old one back */
+  const stored = useCallback(
+    (patch: Partial<Loaded>) => {
+      setLoaded((before) => before && { ...before, ...patch });
+      reload();
+    },
+    [reload],
   );
 
-  if (state === 'failed') return <div className="space-y-4">{back}<Alert tone="danger">{t.failed}</Alert></div>;
-  if (state === 'missing') return <div className="space-y-4">{back}<Alert tone="warning">{t.notFound}</Alert></div>;
-  if (!loaded || !loaded.card) {
+  const back = <BackLink labels={dictionary.ui} fallback={`${campaignPlayersPath(props.campaignPublicId)}?tab=npcs`} fallbackName={dictionary.players.tabs.npcs} />;
+  if (state === 'failed' || state === 'missing') {
     return (
-      <p className="flex items-center gap-2 text-sm text-fg-muted">
-        <Icon name="loader" className="animate-spin text-accent" />
-        {t.loading}
-      </p>
+      <div className="space-y-4">
+        {back}
+        {state === 'failed' ? <Alert tone="danger">{t.failed}</Alert> : <Alert tone="warning">{t.notFound}</Alert>}
+      </div>
     );
   }
-
-  const { record, card, holdings, book, texts } = loaded;
-  // The assigned member plays the sheet only with play permission (and then holds its key)
-  const showSheet = isDm || (record.settings.canPlay && record.settings.controllerId === identity.userId && (loaded.sheet !== null || loaded.statBlock !== null));
-  const activeTab: NpcTab = tab === 'sheet' && !showSheet ? 'profile' : tab;
-  const tabs: TabItem<NpcTab>[] = [
-    { id: 'profile', label: t.tabs.profile, icon: 'user' },
-    ...(showSheet ? [{ id: 'sheet' as const, label: t.tabs.sheet, icon: 'swords' as const }] : []),
-    { id: 'inventory', label: t.tabs.inventory, icon: 'package' },
-  ];
-  const empty = Object.keys(holdings.coins).length === 0 && holdings.items.length === 0;
-  const equipHref = `${campaignPlayersPath(props.campaignPublicId)}/distribute?npc=${record.id}`;
-
   return (
-    <div className="space-y-6">
-      {back}
-      <header className="space-y-1">
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold text-heading">{card.value.name || t.unnamed}</h1>
-        {card.value.classLabel && <p className="text-sm text-fg-secondary">{card.value.classLabel}</p>}
-      </header>
-      <Tabs tabs={tabs} value={activeTab} onChange={setTab} label={t.tabs.label} idPrefix={TAB_PREFIX} />
-
-      <div {...tabPanelProps(TAB_PREFIX, 'profile', activeTab === 'profile')}>
-        {activeTab === 'profile' &&
-          (isDm ? (
-            <ProfileForm loaded={loaded} campaignId={campaignId} identity={identity} dictionary={dictionary} onSaved={reload} />
-          ) : (
-            <ProfileView story={loaded.story?.value ?? null} dictionary={dictionary} />
-          ))}
-      </div>
-
-      {showSheet && (
-        <div {...tabPanelProps(TAB_PREFIX, 'sheet', activeTab === 'sheet')}>
-          {activeTab === 'sheet' && (
-            <NpcSheetTab
-              loaded={loaded}
-              campaignId={campaignId}
-              campaignPublicId={props.campaignPublicId}
-              identity={identity}
-              isDm={isDm}
-              dictionary={dictionary}
-              lang={lang}
-              onChanged={reload}
-            />
-          )}
+    <KeptArea
+      area={`npc:${props.npcPublicId}`}
+      ready={loaded !== null}
+      placeholder={
+        <div className="space-y-6">
+          {back}
+          <NpcPlaceholder />
         </div>
-      )}
-
-      <div {...tabPanelProps(TAB_PREFIX, 'inventory', activeTab === 'inventory')}>
-        {activeTab === 'inventory' && (
-          <div className="space-y-4 rounded-xl border border-line realm-surface p-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-fg-muted max-w-2xl">{isDm ? t.inventoryIntro : t.inventoryIntroPlayer}</p>
-              {isDm && (
-                <a className="realm-btn realm-btn--secondary realm-btn--sm" href={equipHref}>
-                  <Icon name="package" />
-                  {t.equip}
-                </a>
-              )}
-            </div>
-            {empty && <p className="text-sm text-fg-muted">{t.inventoryEmpty}</p>}
-            {Object.keys(holdings.coins).length > 0 && <PurseView coins={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
-            <HeldItems items={holdings.items} texts={texts} book={book} dictionary={dictionary} lang={lang} />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function ProfileView({ story, dictionary }: { story: CharacterStorySection | null; dictionary: TranslationDictionary }) {
-  const t = dictionary.npcs;
-  const filled = STORY_INPUTS.filter((field) => story?.fields[field]?.trim());
-  if (filled.length === 0) return <p className="text-sm text-fg-muted">{t.noStory}</p>;
-  return (
-    <dl className="grid gap-4 sm:grid-cols-2">
-      {filled.map((field) => (
-        <div key={field} className={`space-y-1 rounded-xl border border-line bg-surface p-4 ${field === 'backstory' ? 'sm:col-span-2' : ''}`}>
-          <dt className="text-xs font-semibold text-fg-secondary">{t[field]}</dt>
-          <dd className="whitespace-pre-line text-sm text-fg">{story?.fields[field]}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-const storyTexts = (loaded: Pick<Loaded, 'story'>) => Object.fromEntries(STORY_INPUTS.map((field) => [field, loaded.story?.value.fields[field] ?? ''])) as Record<(typeof STORY_INPUTS)[number], string>;
-
-/**
- * Card, story and notes are saved one by one. Each remembers what it was
- * typed over (`base`): a part without changes follows what others save, one
- * with changes stays as typed, and saving it is refused when others were
- * faster.
- */
-function ProfileForm({
-  loaded,
-  campaignId,
-  identity,
-  dictionary,
-  onSaved,
-}: {
-  loaded: Loaded;
-  campaignId: string;
-  identity: Identity;
-  dictionary: TranslationDictionary;
-  onSaved: () => void;
-}) {
-  const t = dictionary.npcs;
-  const [base, setBase] = useState<Pick<Loaded, 'card' | 'story' | 'secret'>>(loaded);
-  const card = base.card!;
-  const [name, setName] = useState(card.value.name);
-  const [role, setRole] = useState(card.value.classLabel);
-  const [story, setStory] = useState<Record<StoryInput, string>>(() => ({ ...storyTexts(loaded), secrets: loaded.secret ?? '' }));
-  // Secrets come only with a player character that became an NPC (FB-18)
-  const inputs: readonly StoryInput[] = base.secret ? STORY_FIELDS : STORY_INPUTS;
-  const [busy, setBusy] = useState(false);
-  const [conflict, setConflict] = useState(false);
-
-  const cardChanged = name.trim() !== card.value.name || role.trim() !== card.value.classLabel;
-  const secretChanged = base.secret !== null && story.secrets.trim() !== base.secret.trim();
-  const storyChanged = STORY_INPUTS.some((field) => story[field].trim() !== (base.story?.value.fields[field] ?? ''));
-
-  useEffect(() => {
-    if (busy) return;
-    setBase((before) => ({ card: cardChanged ? before.card : loaded.card, story: storyChanged ? before.story : loaded.story, secret: secretChanged ? before.secret : loaded.secret }));
-    if (!cardChanged) {
-      setName(loaded.card!.value.name);
-      setRole(loaded.card!.value.classLabel);
-    }
-    setStory((typed) => ({ ...typed, ...(storyChanged ? {} : storyTexts(loaded)), ...(secretChanged ? {} : { secrets: loaded.secret ?? '' }) }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only what was loaded anew is taken over, never while somebody types
-  }, [loaded]);
-
-  const save = async () => {
-    setBusy(true);
-    setConflict(false);
-    try {
-      if (secretChanged) {
-        const text = story.secrets.trim();
-        const { saveNpcSecret } = await import('../../../lib/npcs/secretStore');
-        await saveNpcSecret(campaignId, loaded.record.id, { shown: base.secret ?? '', text, fromSheet: base.story?.value.fields.secrets }, loaded.keys, identity);
-        setBase((before) => ({ ...before, secret: text }));
       }
-      if (cardChanged) {
-        const value = { ...card.value, name: name.trim(), classLabel: role.trim() };
-        const handle = await saveNpcSection(campaignId, loaded.record.id, 'card', value, card.handle, loaded.keys, identity);
-        setBase((before) => ({ ...before, card: { value, handle } }));
-      }
-      if (storyChanged && base.story) {
-        // The secrets field stays as it is: only secretStore.ts empties it, once its text is stored elsewhere
-        const fields = { ...base.story.value.fields, ...Object.fromEntries(STORY_INPUTS.map((field) => [field, story[field].trim()])) };
-        const value: CharacterStorySection = { ...base.story.value, version: SECTION_VERSION, fields };
-        const handle = await saveNpcSection(campaignId, loaded.record.id, 'story', value, base.story.handle, loaded.keys, identity);
-        setBase((before) => ({ ...before, story: { value, handle } }));
-      }
-      showToast(t.profileSaved);
-      onSaved();
-    } catch (err) {
-      console.error('[npc] Saving failed:', err);
-      if ((err instanceof Error && err.name === 'NpcSecretChanged') || (err instanceof CharacterApiError && err.status === 409)) setConflict(true);
-      else showToast(t.failedAction, 'danger');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      className="space-y-4 rounded-xl border border-line realm-surface p-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
     >
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField label={t.name} value={name} onChange={setName} required maxLength={80} />
-        <TextField label={t.role} value={role} onChange={setRole} hint={t.roleHint} maxLength={80} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {inputs.map((field) => (
-          <TextField key={field} label={t[field]} value={story[field]} onChange={(value) => setStory({ ...story, [field]: value })} rows={field === 'backstory' ? 6 : 3} maxLength={field === 'secrets' ? NPC_SECRET_MAX : 4000} />
-        ))}
-        {base.secret === null && (
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-fg-secondary">{t.secrets}</p>
-            <p className="text-sm text-fg-muted">{t.locked}</p>
-          </div>
-        )}
-      </div>
-      {conflict && <Alert tone="warning">{t.changedMeanwhile}</Alert>}
-      <Button type="submit" variant="primary" icon="check" busy={busy} disabled={!name.trim() || (!cardChanged && !storyChanged && !secretChanged)}>
-        {t.saveProfile}
-      </Button>
-    </form>
+      {loaded && <NpcView {...props} loaded={loaded} back={back} onStored={stored} onChanged={reload} />}
+    </KeptArea>
   );
 }
 
-/**
- * Combat sheet of the NPC. DM roles choose how it fights and build the sheet
- * with class levels; the sheet plays like a character's (hit points, rests,
- * rolls), with the play state sealed into the NPC's `state` section.
- */
-function NpcSheetTab({
+const leads = (record: NpcRecord, identity: Identity) => record.settings.controllerId === identity.userId;
+/** Who sees and plays the sheet: DM roles, and the member it is assigned to with that permission */
+const plays = (record: NpcRecord, identity: Identity, isDm: boolean) => isDm || (record.settings.canPlay && leads(record, identity));
+
+/** What the member an NPC is assigned to sees without play permission: everything, but nothing to do */
+const onlyLooking = (ledger: InventoryLedgerView): InventoryLedgerView => ({ ...ledger, readOnly: true, actor: 'dm', partners: [], parties: [], trades: [], negotiations: [], requestEntries: [], repairRequests: [], writeText: null, askItem: null, dmChange: null });
+
+function NpcView({
   loaded,
+  back,
+  onStored,
+  onChanged,
+  lang,
   campaignId,
   campaignPublicId,
-  identity,
   isDm,
+  identity,
   dictionary,
-  lang,
-  onChanged,
-}: {
-  loaded: Loaded;
-  campaignId: string;
-  campaignPublicId: string;
-  identity: Identity;
-  isDm: boolean;
-  dictionary: TranslationDictionary;
-  lang: Locale;
-  onChanged: () => void;
-}) {
+}: InnerProps & { loaded: Loaded; back: React.ReactNode; onStored: (patch: Partial<Loaded>) => void; onChanged: () => void }) {
   const t = dictionary.npcs;
-  const { record, content } = loaded;
-  const [busy, setBusy] = useState(false);
-  const sheetHref = `${campaignPlayersPath(campaignPublicId)}/npcs/${record.publicId}/sheet`;
+  const { record, list, keys, card, story, secret, content } = loaded;
+  const { settings } = record;
+  const { name: storedName, classLabel: role, portrait, art } = card.value;
+  const name = storedName || t.unnamed;
+  const playing = plays(record, identity, isDm);
+  const carried = isDm || leads(record, identity);
+  const [dialog, setDialog] = useState<'values' | 'assign' | null>(null);
+  const closeDialog = () => setDialog(null);
+  const [edits, setEdits] = useState<StoryEdits>({});
+
   const references = loaded.sheet?.value.references;
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
-  const inventory = useInventoryLedger(campaignId, record.id, identity, lang, isDm ? 'dm' : 'owner', isDm, textBoardPath(campaignPublicId));
-  const sheet = useCampaignSheet(loaded.sheet?.value.build ?? null, content, inventory);
-  const store = useCallback<PlayStateWriter>(
-    (value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, loaded.keys, identity),
-    [campaignId, record.id, loaded.keys, identity],
-  );
-  const storeStatBlock = useCallback<PlayStateWriter<NpcStatBlockPlay>>(
-    (value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, loaded.keys, identity),
-    [campaignId, record.id, loaded.keys, identity],
-  );
+  const ledger = useInventoryLedger(carried ? campaignId : null, record.id, identity, lang, isDm ? 'dm' : 'owner', isDm, textBoardPath(campaignPublicId));
+  const inventory = ledger && !playing ? onlyLooking(ledger) : ledger;
+
+  const storeBuild = useCallback<PlayStateWriter>((value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, keys, identity), [campaignId, record.id, keys, identity]);
+  const storeBlock = useCallback<PlayStateWriter<NpcStatBlockPlay>>((value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, keys, identity), [campaignId, record.id, keys, identity]);
   // What another member stored (a rest, damage a fight booked) goes under the changes made here
   const newest = useRef(loaded);
   newest.current = loaded;
   const rebase = useMemo(() => npcRebase(() => newest.current, identity), [identity]);
-  const statBlockHref = `${campaignPlayersPath(campaignPublicId)}/npcs/${record.publicId}/statblock`;
 
-  const chooseCombat = async (combat: NpcCombat) => {
-    setBusy(true);
+  const page = npcPath(campaignPublicId, record.publicId);
+  const hrefs = { statblock: `${page}/statblock`, build: `${page}/sheet` };
+  const hasValues = loaded.statBlock !== null || loaded.sheet !== null;
+  const editHref = isDm && hasValues && settings.combat !== 'none' ? hrefs[settings.combat] : null;
+
+  /** True when it worked; the toast says both */
+  const act = async (action: () => Promise<unknown>, message: string): Promise<boolean> => {
     try {
-      await setNpcCombat(record, combat);
-      onChanged();
+      await action();
+      showToast(message);
+      return true;
     } catch (err) {
-      console.error('[npc] Changing the combat kind failed:', err);
+      console.error('[npc] Action failed:', err instanceof Error ? err.name : 'unknown');
       showToast(t.failedAction, 'danger');
+      return false;
     } finally {
-      setBusy(false);
+      onChanged();
     }
   };
 
-  const combat = record.settings.combat;
-  const story = loaded.story && { ...loaded.story.value, fields: { ...loaded.story.value.fields, secrets: loaded.secret ?? '' } };
-  const opened: PlayOpened = { sheet: loaded.sheet?.value ?? null, story, state: loaded.state, stateDamaged: loaded.stateDamaged };
-  const name = loaded.card?.value.name || t.unnamed;
+  const actions: NpcActions | null = isDm
+    ? {
+        revealed: settings.revealed,
+        editHref,
+        onValues: () => setDialog('values'),
+        onReveal: async () => void (await act(() => setNpcRevealed(record, !settings.revealed, list, keys, identity), settings.revealed ? t.hiddenToast : t.revealedToast)),
+        onAssign: () => setDialog('assign'),
+        onDelete: async () => {
+          try {
+            await (await import('../../../lib/npcs/secretStore')).deleteNpcWithSecret(record, keys, identity, portrait);
+            queueToast(t.deleted);
+            window.location.assign(`${campaignPlayersPath(campaignPublicId)}?tab=npcs`);
+          } catch (err) {
+            console.error('[npc] Deleting failed:', err instanceof Error ? err.name : 'unknown');
+            showToast(t.failedAction, 'danger');
+          }
+        },
+        onRename: async (shown, typed) => {
+          const { changeNpcCard, renamed } = await import('../../../lib/npcs/profileStore');
+          onStored({ card: await changeNpcCard(record, card, (stored) => renamed(stored, shown, typed), keys, identity) });
+        },
+      }
+    : null;
+  const pictureActions: PictureActions | null = isDm
+    ? {
+        onUpload: async (file) => {
+          const [{ compressImageToWebP, CHARACTER_AVATAR_PRESET }, { saveNpcPicture }] = await Promise.all([import('../../../lib/images/compressor'), import('../../../lib/npcs/pictureStore')]);
+          onStored({ card: await saveNpcPicture(record, card, (await compressImageToWebP(file, CHARACTER_AVATAR_PRESET)).blob, keys, identity) });
+        },
+        onCrop: async (path, crops) => {
+          const [{ changeNpcCard }, { withCrops }] = await Promise.all([import('../../../lib/npcs/profileStore'), import('../../../lib/npcs/pictureStore')]);
+          onStored({ card: await changeNpcCard(record, card, (stored) => withCrops(stored, path, crops), keys, identity) });
+        },
+        onRemove: async () => onStored({ card: await (await import('../../../lib/npcs/pictureStore')).removeNpcPicture(record, card, keys, identity) }),
+      }
+    : null;
+
+  const head = ({ values = '', frame, vitals, conditions }: HeadParts) => (
+    <NpcHead
+      names={{ name: storedName, role }}
+      values={values}
+      portrait={<NpcPicture card={card.value} actions={pictureActions} frame={frame} dictionary={dictionary} />}
+      leading={!isDm && leads(record, identity)}
+      actions={actions}
+      vitals={vitals}
+      conditions={conditions}
+      dictionary={dictionary}
+    />
+  );
+  const shared: NpcSheetProps = {
+    name,
+    userId: identity.userId,
+    lang,
+    dictionary,
+    content,
+    labels,
+    inventory,
+    story: story && { ...story.value, fields: { ...story.value.fields, secrets: secret ?? '' } },
+    persona: {
+      notesHint: t.statBlock.notesHint,
+      story: (
+        <NpcStory
+          story={story?.value ?? null}
+          secret={secret}
+          onSave={
+            isDm && story
+              ? async (field, edit) => {
+                  if (field === 'secrets') {
+                    await (await import('../../../lib/npcs/secretStore')).saveNpcSecret(campaignId, record.id, { ...edit, text: edit.text.trim(), fromSheet: story.value.fields.secrets }, keys, identity);
+                    onStored({ secret: edit.text.trim() });
+                  } else onStored({ story: await (await import('../../../lib/npcs/profileStore')).saveNpcStoryField(record, story, field, edit, keys, identity) });
+                }
+              : null
+          }
+          edits={edits}
+          setEdits={setEdits}
+          dictionary={dictionary}
+        />
+      ),
+    },
+    portrait: <PortraitImage portrait={portrait} art={art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />,
+    top: (saving) => (
+      <div className="flex items-center justify-between gap-3">
+        {back}
+        {saving && (
+          <span className="flex items-center gap-1.5 text-2xs text-fg-muted" role="status">
+            <Icon name="loader" className="animate-spin" />
+            {dictionary.characters.play.saving}
+          </span>
+        )}
+      </div>
+    ),
+    head,
+  };
 
   return (
-    <div className="space-y-5">
-      {isDm && (
-        <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-line-subtle bg-surface-sunken p-4">
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-fg">{t.combatLabel}</p>
-            <SegmentedControl
-              label={t.combatLabel}
-              value={combat}
-              onChange={(next) => void chooseCombat(next)}
-              options={[
-                { value: 'none', label: t.combat.none },
-                { value: 'build', label: t.combat.build },
-                { value: 'statblock', label: t.combat.statblock },
-              ]}
-            />
-            <p className="text-2xs text-fg-muted">{t.combatHint}</p>
-          </div>
-          {combat === 'build' && (
-            <a className={`realm-btn realm-btn--${loaded.sheet ? 'secondary' : 'primary'} realm-btn--sm${busy ? ' pointer-events-none opacity-60' : ''}`} href={sheetHref}>
-              <Icon name={loaded.sheet ? 'pencil' : 'plus'} />
-              {loaded.sheet ? t.sheetEdit : t.sheetCreate}
-            </a>
-          )}
-          {combat === 'statblock' && (
-            <a className={`realm-btn realm-btn--${loaded.statBlock ? 'secondary' : 'primary'} realm-btn--sm${busy ? ' pointer-events-none opacity-60' : ''}`} href={statBlockHref}>
-              <Icon name={loaded.statBlock ? 'pencil' : 'plus'} />
-              {loaded.statBlock ? t.statBlock.edit : t.statBlock.create}
-            </a>
-          )}
-        </div>
+    <div className="space-y-6">
+      {playing && loaded.statBlock ? (
+        <NpcBlockSheet {...shared} sheet={loaded.statBlock.sheet} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} />
+      ) : playing && loaded.sheet ? (
+        <NpcBuildSheet {...shared} opened={{ sheet: loaded.sheet.value, story: shared.story, state: loaded.state, stateDamaged: loaded.stateDamaged }} keyVersion={record.keyVersion} store={storeBuild} rebase={rebase.build} />
+      ) : (
+        <NpcPlainSheet {...shared} carried={carried} />
       )}
-      {combat === 'none' && isDm && <p className="text-sm text-fg-muted">{t.noCombat}</p>}
-      {combat === 'build' && !loaded.sheet && <p className="text-sm text-fg-muted">{t.noSheet}</p>}
-      {combat === 'statblock' && !loaded.statBlock && <p className="text-sm text-fg-muted">{t.statBlock.none}</p>}
-      {combat === 'statblock' && loaded.statBlock && (
-        <NpcStatBlockPlayCard
+      {dialog === 'values' && (
+        <NpcValuesDialog
           name={name}
-          sheet={loaded.statBlock.sheet}
-          state={loaded.statBlock.state}
-          stateDamaged={loaded.statBlock.stateDamaged}
-          keyVersion={record.keyVersion}
-          writable
-          store={storeStatBlock}
-          rebase={rebase.statBlock}
-          userId={identity.userId}
+          current={settings.combat}
+          hasValues={hasValues}
+          hrefs={hrefs}
+          onNone={async () => void (await act(() => setNpcCombat(record, 'none'), formatMessage(t.page.valuesRemoved, { name })))}
+          onClose={closeDialog}
           dictionary={dictionary}
-          lang={lang}
         />
       )}
-      {combat === 'build' && loaded.sheet && sheet && (
-        <PlaySession lang={lang} keyVersion={record.keyVersion} writable store={store} rebase={rebase.build} heard={loaded.state?.handle.revision ?? null} userId={identity.userId} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
-          {(session) => <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} inventory={inventory} />}
-        </PlaySession>
+      {dialog === 'assign' && (
+        <NpcAssignDialog record={record} identity={identity} lang={lang} onSave={(userId, canPlay) => act(() => assignNpc(record, userId, canPlay, list, keys, identity), t.assigned)} onClose={closeDialog} dictionary={dictionary} />
       )}
     </div>
   );
