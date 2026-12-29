@@ -1349,48 +1349,6 @@
   background-color: var(--realm-bg-card-hover);
 }
 
-/* A search above a list; on phones within the thumb's reach at the bottom of what
-   scrolls, away while reading on (src/components/base/BottomSearch.tsx) */
-.realm-bottom-search-host {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-@media (max-width: 39.99rem) {
-  .realm-bottom-search {
-    position: sticky;
-    z-index: 29;
-    bottom: max(var(--realm-bottom-search-rest, 0.75rem), calc(var(--realm-covered) + 0.5rem));
-    order: 1;
-    border-radius: 0.75rem;
-    background-color: var(--realm-bg-canvas);
-    box-shadow: var(--realm-dropdown-shadow);
-    transition: opacity 180ms, transform 180ms;
-  }
-
-  /* Told apart from the cards it stands on */
-  .realm-bottom-search .realm-search__input {
-    border-color: var(--realm-border-accent-strong);
-    background-color: var(--realm-bg-card);
-  }
-
-  .realm-bottom-search[data-away='true'] {
-    opacity: 0;
-    transform: translateY(1.5rem);
-    pointer-events: none;
-  }
-
-  /* Few finds: the search stays where it is typed into */
-  .realm-bottom-search-host[data-searching='true'] {
-    min-height: calc(100dvh - var(--realm-bottom-inset) - 5rem);
-  }
-
-  .realm-bottom-search-host[data-searching='true'] > .realm-bottom-search {
-    margin-top: auto;
-  }
-}
-
 /* Selected values of a ComboboxField */
 .realm-chip {
   display: inline-flex;

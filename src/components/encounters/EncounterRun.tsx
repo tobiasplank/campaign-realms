@@ -57,6 +57,9 @@ import { useFightPrompts } from './useFightPrompts';
 import '../../styles/play.css';
 import '../../styles/factions.css';
 import '../../styles/fight.css';
+import styles from '../../styles/fight-field.late.css?url';
+
+export { styles };
 
 // Pursuits are rare: their views load when they are shown (fix plan S8). The panel serves fights that began on the older lead track
 const PursuitPanel = later<ComponentProps<typeof Pursuit.PursuitPanel>>(() => import('./EncounterPursuit').then((part) => ({ default: part.PursuitPanel })), { spinner: true });
