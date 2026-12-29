@@ -13,6 +13,8 @@ import { isObject } from '../validate';
 import { closeOldestStream, countStreams, trackStream, type StreamKind } from './openStreams';
 
 const HEARTBEAT_MS = 25_000;
+/** An event, no comment: only that way the page notices when a connection died without a word (client.ts) */
+const BEAT = 'event: beat\ndata: {}\n\n';
 /** How long the last words of a stream may take to reach its reader */
 const GOODBYE_MS = 5_000;
 
@@ -40,6 +42,8 @@ interface Options {
   /** When the sign-in the stream was opened with runs out (`signInEnd`). The browser then connects again, and that request renews the sign-in or is refused */
   signedInUntil: number;
   kind: StreamKind;
+  /** Whoever has a stream of a campaign open is online there (`lastOn`) */
+  campaignId?: string | null;
   /** The request's signal: the stream ends with its connection */
   signal: AbortSignal;
   /** How long the browser waits before it connects again */
@@ -65,7 +69,7 @@ export async function signInEnd(supabase: Pick<SupabaseClient, 'auth'>): Promise
 }
 
 /** Null when the account has too many streams of this kind open and none makes room */
-export function openEventStream({ userId, signedInUntil, kind, signal, retryMs, start, stillAllowed }: Options): Response | null {
+export function openEventStream({ userId, signedInUntil, kind, campaignId, signal, retryMs, start, stillAllowed }: Options): Response | null {
   const limits = STREAM_LIMITS[kind];
   if (countStreams(userId, kind) >= limits.streams) {
     if (limits.full === 'refuse') return null;
@@ -102,15 +106,15 @@ export function openEventStream({ userId, signedInUntil, kind, signal, retryMs, 
           } else controller.enqueue(chunk);
         };
 
-        const forget = trackStream(userId, end, kind);
+        const forget = trackStream(userId, end, kind, campaignId);
         const heartbeat = setInterval(() => {
           // Never renewed from here: the new sign-in could not reach the browser
           if (Date.now() >= signedInUntil) return end();
-          if (!stillAllowed) return write(': keep-alive\n\n');
+          if (!stillAllowed) return write(BEAT);
           void stillAllowed().then(
-            (allowed) => (allowed ? write(': keep-alive\n\n') : end()),
+            (allowed) => (allowed ? write(BEAT) : end()),
             // Not known this time; the next heartbeat asks again
-            () => undefined,
+            () => write(BEAT),
           );
         }, HEARTBEAT_MS);
         teardown = () => {
@@ -123,7 +127,7 @@ export function openEventStream({ userId, signedInUntil, kind, signal, retryMs, 
         };
         signal.addEventListener('abort', onAbort, { once: true });
 
-        write(`retry: ${retryMs}\n\n`);
+        write(`retry: ${retryMs}\n\n${BEAT}`);
         stop = start({ send: (event, data) => write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`), end: onAbort });
         // Ended while it started: the sources were not known yet
         if (closed) stop();

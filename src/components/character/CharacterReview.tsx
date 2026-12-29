@@ -669,6 +669,7 @@ function Review({
       userId={identity.userId}
       opened={{ sheet: sheetValue, story, state: { value: stateOpened.value, handle: stateOpened.handle }, stateDamaged: false }}
       sheet={derived}
+      sheetRevision={opened.sheet.ok ? opened.sheet.handle.revision : null}
       content={content}
       dictionary={dictionary}
       name={name}

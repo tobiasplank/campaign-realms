@@ -10,12 +10,12 @@ import type { CampaignKeys } from '../../lib/campaign/keys';
 import { fetchCampaignContent, openCampaignContent } from '../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import type { EncounterResult } from '../../lib/encounters/events';
-import { srdItemSlugs } from '../../lib/encounters/gear';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
-import { computeReward, rewardXp } from '../../lib/encounters/reward';
+import { rewardXp } from '../../lib/encounters/reward';
 import type { EncounterState } from '../../lib/encounters/state';
-import { storeLootPrefill, type LootFight } from '../../lib/items/lootPrefill';
+import type { LootFight } from '../../lib/items/lootPrefill';
 import type { MonsterData } from '../../lib/srd/schema';
+import { codeFile } from '../../lib/ui/codeFile';
 import type { OpenEncountersProps } from './encounterPages';
 import type { LootContext } from './useLootContext';
 
@@ -58,41 +58,9 @@ export function useFightLoot({ campaignId, campaignBase, identity }: OpenEncount
       if (!keys) return;
       const defeated = defeatedOf(state);
       const sources = sourcesOf(defeated);
-      const [items, creatures] = await Promise.all([loadItems(), defeatedCreatures(sources, keys)]);
-      const facts = await loadOpponentFacts(sources, creatures, srdItemSlugs(items.items));
-      const reward = computeReward({
-        defeated: defeated.map((item) => ({ pid: item.pid, source: item.source })),
-        plan: state.reward,
-        facts: (source) => facts.get(source) ?? null,
-        stages: items.stages,
-        isArmor: (ref) => items.byRef.get(ref)?.armor ?? false,
-        pool: items.items,
-        random: () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32,
-        ...(items.wearAuto
-          ? {
-              wear: {
-                attacks: state.attacks,
-                durability: (ref: string) => items.byRef.get(ref)?.durability ?? null,
-                weaponName: (ref: string) => (items.byRef.get(ref)?.weapon ? (items.byRef.get(ref)?.label ?? null) : null),
-              },
-            }
-          : {}),
-      });
-      const characters = [...new Set(state.combatants.flatMap((item) => (item.kind === 'pc' && item.characterId ? [item.characterId] : [])))];
-      // A defeat hands over the XP of the defeated opponents only; penalties are a separate distribution
-      const lost = result === 'defeat';
-      storeLootPrefill(campaignId, {
-        v: 1,
-        title: state.title,
-        characters,
-        xp: reward.xp,
-        gear: [],
-        ...(!lost && reward.items.length > 0 ? { items: reward.items } : {}),
-        ...(!lost && Object.keys(reward.coins).length > 0 ? { coins: reward.coins } : {}),
-        ...(!lost && reward.trinket ? { trinkets: [reward.trinket] } : {}),
-        ...(result ? { result } : {}),
-        fight,
-      });
+      // With the items comes the code that works the loot out (lootHandoff.ts)
+      const [{ handOverLoot }, items, creatures] = await Promise.all([codeFile(() => import('./lootItems')), loadItems(), defeatedCreatures(sources, keys)]);
+      await handOverLoot({ campaignId, state, fight, result, defeated, creatures, items });
       window.location.assign(`${campaignBase}/players/distribute?loot=1`);
     },
     [keys, campaignId, campaignBase, loadItems, defeatedCreatures],

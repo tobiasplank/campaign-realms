@@ -344,7 +344,7 @@ function CampaignCharactersView(props: CampaignCharactersProps) {
   );
 }
 
-const LIST_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_members'] as const;
+const LIST_TABLES = ['characters', 'character_edits', 'character_approvals', 'character_key_grants', 'campaign_members'] as const;
 
 /**
  * Keeps the lists current (phase F3): change signals of the campaign reload

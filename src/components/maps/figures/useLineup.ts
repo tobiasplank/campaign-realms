@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFigures';
-import { stateOf } from '../../../lib/encounters/openedFights';
+import { shownState } from '../../../lib/encounters/shownHitPoints';
 import { insteadOfNpcs, isPlaced, lineupOn, nextToPlace, toLink, type FightToPlace } from '../../../lib/maps/figures/lineup';
 import { newMark } from '../../../lib/maps/figures/seal';
 import type { Size } from '../../../lib/srd/vocabulary';
@@ -24,7 +24,7 @@ import { useKnownNpcs } from './useKnownNpcs';
 export function useLineup(lang: Locale, { campaignId, keys, identity }: MapAccess, fight: FightToPlace | null, { loaded, stored, faces, exchange }: Pick<FiguresInHand, 'loaded' | 'stored' | 'faces' | 'exchange'>, onDone: () => void): { placing: Placing | null; waiting: boolean } {
   const { lineup: t, takeOff } = getTranslations(lang).mapFigures;
   const over = fight !== null && loaded !== null && loaded.encounter?.id !== fight.encounter;
-  const combatants = useMemo(() => (fight && loaded && !over ? stateOf(loaded).combatants : null), [fight, loaded, over]);
+  const combatants = useMemo(() => (fight && loaded && !over ? shownState(loaded).combatants : null), [fight, loaded, over]);
   const before = useFightsOver(campaignId, identity, fight?.encounter ?? null, stored);
   const npcs = useKnownNpcs({ campaignId, keys, identity }, combatants, stored);
   const lineup = useMemo(() => (fight && combatants && stored && before && npcs ? lineupOn(fight.encounter, { combatants }, stored, before, npcs) : null), [fight, combatants, stored, before, npcs]);

@@ -34,6 +34,10 @@ export const isCharacterPublicId = isPublicId;
 export const campaignCharacterPath = (campaignPublicId: string, characterPublicId: string): string =>
   `/campaigns/${campaignPublicId}/characters/${characterPublicId}`;
 
+/** Opens the proposal of the character, with its answers, on that page (ProposalNotice.tsx) */
+export const PROPOSAL_HASH = '#proposal';
+export const campaignProposalPath = (campaignPublicId: string, characterPublicId: string): string => `${campaignCharacterPath(campaignPublicId, characterPublicId)}${PROPOSAL_HASH}`;
+
 /** DM roles edit a player's character with the player's wizard */
 export const campaignCharacterEditPath = (campaignPublicId: string, characterPublicId: string): string => `${campaignCharacterPath(campaignPublicId, characterPublicId)}/edit`;
 

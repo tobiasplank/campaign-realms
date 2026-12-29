@@ -2,6 +2,8 @@
  * Limits of shops and what an item reference looks like (phase H; split from
  * shop.ts, so reading an order in the inventory ledger needs no shop).
  */
+import { withRevision } from '../srd/content';
+
 export const SHOP_LIMITS = {
   name: 120,
   description: 4000,
@@ -31,4 +33,7 @@ export const SHOP_LIMITS = {
   smithBonus: { min: -5, max: 20 },
 } as const;
 
-export const ITEM_REF = /^(srd|campaign):\S{1,200}$/;
+const ITEM_REF = /^(srd|campaign):\S{1,200}$/;
+
+/** An item reference as stored, campaign items with their revision; null for anything else */
+export const parseItemRef = (value: unknown): string | null => (typeof value === 'string' && ITEM_REF.test(value) ? withRevision(value) : null);

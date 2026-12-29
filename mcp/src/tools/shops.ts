@@ -16,7 +16,8 @@ import { baseStockKey, emptyShop, parseShop, SHOP_LIMITS, SHOP_TYPES, withTypeSe
 import { fetchShopRecipients, loadShops, restockFromBase, saveShop, updateShop } from '../../../src/lib/shops';
 import { itemInfoOf } from '../../../src/lib/shops/order';
 import { loadWorldNodes, matchesKind, type WorldNode } from '../../../src/lib/world';
-import { loadCampaignLibrary } from '../../../src/lib/campaignContent/library';
+import { loadCampaignLibrary, type CampaignLibrary } from '../../../src/lib/campaignContent/library';
+import { campaignRef, contentKey, parseContentRef } from '../../../src/lib/srd/content';
 import { parseContentData } from '../../../src/lib/srd/schema';
 import { fetchSrdNames } from '../../../src/lib/srd/client';
 import { uuidV7 } from '../../../src/lib/crypto/campaignContent';
@@ -31,7 +32,11 @@ export const GOODS_MAX = 60;
 /** An item the shop can stock: SRD item or campaign item with its snapshot */
 export interface StockItem {
   ref: string;
+  /** Campaign content behind it, also when a variant stands in for an SRD item */
+  id?: string;
   names: string[];
+  /** Not every character may use it yet, so a buyer's sheet can't name it */
+  locked?: true;
   /** Campaign items: what customers see, since they may not open the item */
   snapshot?: { name: string; category: ShopCategory; cost: number | null };
 }
@@ -90,7 +95,7 @@ export function parseGoods(input: PlainObject): GoodsArg[] {
 /** Finds an item by reference, slug, id or name; null when nothing or more than one item matches */
 export function findItem(items: readonly StockItem[], wanted: string): StockItem | null {
   const key = wanted.trim();
-  const exact = items.find((item) => item.ref === key || item.ref === `srd:item:${key}` || item.ref === `campaign:${key}`);
+  const exact = items.find((item) => item.ref === key || item.ref === `srd:item:${key}` || (item.id !== undefined && item.id === contentKey(key).replace('campaign:', '')));
   if (exact) return exact;
   const named = items.filter((item) => item.names.some((name) => sameName(name, key)));
   return named.length === 1 ? named[0] : null;
@@ -125,11 +130,11 @@ export function goodsLines(items: readonly StockItem[], goods: readonly GoodsArg
   return { lines, base };
 }
 
-/** Adds goods: the same item (without a condition) grows by the new pieces, new items are appended */
+/** Adds goods: the same item (without a condition) grows by the new pieces, whatever its revision; new items are appended */
 export function mergeStock(stock: readonly StockLine[], added: readonly StockLine[]): StockLine[] {
   const next = stock.map((line) => ({ ...line }));
   for (const line of added) {
-    const same = next.find((entry) => entry.ref === line.ref && !entry.condition);
+    const same = next.find((entry) => contentKey(entry.ref) === contentKey(line.ref) && !entry.condition);
     if (!same) next.push(line);
     else if (same.quantity !== null) same.quantity = line.quantity === null ? null : Math.min(same.quantity + line.quantity, SHOP_LIMITS.quantity);
   }
@@ -140,7 +145,11 @@ export function mergeStock(stock: readonly StockLine[], added: readonly StockLin
 /** Default stock with the new lines: an item already there takes the new number */
 export function mergeBase(base: readonly BaseStockLine[], added: readonly BaseStockLine[]): BaseStockLine[] {
   const byKey = new Map(base.map((line) => [baseStockKey(line), line]));
-  for (const line of added) byKey.set(baseStockKey(line), line);
+  for (const line of added) {
+    const same = [...byKey.values()].find((entry) => contentKey(entry.ref) === contentKey(line.ref) && entry.condition === line.condition);
+    const next = same ? { ...line, ref: same.ref } : line;
+    byKey.set(baseStockKey(next), next);
+  }
   return [...byKey.values()];
 }
 
@@ -150,19 +159,44 @@ export const withGoods = (shop: ShopPayload, secret: ShopSecretPayload, lines: r
   secret: base.length ? { ...secret, baseStock: mergeBase(secret.baseStock ?? [], base) } : secret,
 });
 
+/** Tells the assistant which goods buyers could not read on their sheets */
+export function lockedNote(items: readonly StockItem[], lines: readonly Pick<StockLine, 'ref'>[]): string {
+  const names = items.flatMap((item) => (item.locked && lines.some((line) => line.ref === item.ref) ? [item.names[0] ?? item.ref] : []));
+  return names.length ? ` Not unlocked for every character yet: ${names.join(', ')}. Whoever buys them can't read them on the sheet until a DM role unlocks them in the content area.` : '';
+}
+
 /** SRD items and the campaign's own items the reader can open */
 async function stockItems(open: OpenCampaign): Promise<StockItem[]> {
   const [index, library] = await Promise.all([fetchSrdNames(false, 'de'), loadCampaignLibrary(open.summary.id, open.keys, open.identity)]);
-  const items: StockItem[] = index.filter((entry) => entry.kind === 'item').map((entry) => ({ ref: `srd:item:${entry.slug}`, names: [entry.slug, ...Object.values(entry.name)] }));
-  for (const entry of library.entries) {
+  const srd = index.filter((entry) => entry.kind === 'item').map((entry) => ({ ref: `srd:item:${entry.slug}`, names: [entry.slug, ...Object.values(entry.name)] }));
+  return withCampaignItems(srd, library);
+}
+
+/**
+ * SRD items plus the campaign's own. A variant is the SRD item it stands in
+ * for, found by its own name and id as well; one that is not in use is no
+ * item to sell. Everything else is named with its current revision, as the
+ * app does.
+ */
+export function withCampaignItems(srd: readonly StockItem[], { entries, ruleset }: Pick<CampaignLibrary, 'entries' | 'ruleset'>): StockItem[] {
+  const items = new Map(srd.map((item) => [item.ref, item]));
+  for (const entry of entries) {
     if (entry.kind !== 'item') continue;
     const data = parseContentData('item', entry.payload.data);
     if (!data) continue;
-    const info = itemInfoOf(data, `campaign:${entry.id}`);
     const names = Object.values(entry.payload.name).filter((name): name is string => typeof name === 'string' && name.length > 0);
-    items.push({ ref: `campaign:${entry.id}`, names, snapshot: { name: names[0] ?? entry.id, category: info.category, cost: info.cost } });
+    if (parseContentRef(entry.payload.lineageId)?.source === 'srd') {
+      const original = Object.entries(ruleset.manifest.overrides).find(([, id]) => id === entry.id)?.[0];
+      const item = original ? items.get(original) : undefined;
+      if (item) items.set(item.ref, { ...item, id: entry.id, names: [...item.names, ...names] });
+      continue;
+    }
+    const ref = campaignRef(entry.id, entry.handle.revision);
+    const info = itemInfoOf(data, ref);
+    const open = entry.visibility === 'party' && ruleset.manifest.characterOptions[entry.id]?.scope === 'all';
+    items.set(ref, { ref, id: entry.id, names, ...(open ? {} : { locked: true as const }), snapshot: { name: names[0] ?? '', category: info.category, cost: info.cost } });
   }
-  return items;
+  return [...items.values()];
 }
 
 export interface ShopArgs {
@@ -272,7 +306,7 @@ export function shopTools({ session }: ToolContext): Tool[] {
             open.keys,
             open.identity,
           );
-          return { text: `Set up shop ${id} "${payload.name}" with ${lines.length} goods${args.visibility === 'gm' ? ', hidden from players until a DM role shows it in the app' : ''}.` };
+          return { text: `Set up shop ${id} "${payload.name}" with ${lines.length} goods${args.visibility === 'gm' ? ', hidden from players until a DM role shows it in the app' : ''}.${lockedNote(items, lines)}` };
         } catch (err) {
           if (err instanceof InputError) return fail(err.message);
           return fail(explain(err));
@@ -300,7 +334,8 @@ export function shopTools({ session }: ToolContext): Tool[] {
           const open = await openShops(session, publicId);
           const shop = (await loadShops(open.summary.id, open.keys, open.identity)).find((entry) => entry.id === shopId);
           if (!shop) return fail('No shop with this id. Use shop_list.');
-          const { lines, base } = goodsLines(await stockItems(open), goods, uuidV7);
+          const items = await stockItems(open);
+          const { lines, base } = goodsLines(items, goods, uuidV7);
           await updateShop(
             open.summary.id,
             shop.id,
@@ -308,7 +343,7 @@ export function shopTools({ session }: ToolContext): Tool[] {
             open.keys,
             open.identity,
           );
-          return { text: `Added ${lines.length} goods to shop ${shop.id} "${shop.payload.name}".` };
+          return { text: `Added ${lines.length} goods to shop ${shop.id} "${shop.payload.name}".${lockedNote(items, lines)}` };
         } catch (err) {
           if (err instanceof InputError) return fail(err.message);
           return fail(explain(err));

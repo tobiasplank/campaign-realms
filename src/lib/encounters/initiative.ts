@@ -49,13 +49,15 @@ export interface InitiativeInput {
 export interface DerivedSheet {
   sheet: CharacterSheet;
   content: RulesContent;
+  /** Revision of the stored sheet this one comes from */
+  revision: number;
   /** Inventory changes the sheet counts; absent when they could not be read */
   ledger?: CarriedSource;
 }
 
 /** Derived sheets by character id; characters that can't be read are left out */
 export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<string, DerivedSheet>> {
-  const builds = new Map<string, CharacterBuild>();
+  const builds = new Map<string, { build: CharacterBuild; revision: number }>();
   // Worn items and choices changed after a Long Rest (prepared spells) live in the play state, as on the character page
   const plays = new Map<string, CharacterPlayState>();
   await Promise.all([
@@ -64,7 +66,7 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
         openOwnSection(record.id, 'sheet', record.sections.sheet, input.identity).catch(() => null),
         openOwnSection(record.id, 'state', record.sections.state, input.identity).catch(() => null),
       ]);
-      if (sheet?.ok) builds.set(record.id, sheet.value.build);
+      if (sheet?.ok) builds.set(record.id, { build: sheet.value.build, revision: sheet.handle.revision });
       if (play?.ok) plays.set(record.id, play.value);
     }),
     ...input.shared.map(async (record) => {
@@ -72,7 +74,7 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
         openGrantedSection(record.id, 'sheet', record.sections.sheet, record.owner.signingKeys, input.keys).catch(() => null),
         openGrantedSection(record.id, 'state', record.sections.state, record.owner.signingKeys, input.keys).catch(() => null),
       ]);
-      if (sheet?.ok && !builds.has(record.id)) builds.set(record.id, sheet.value.build);
+      if (sheet?.ok && !builds.has(record.id)) builds.set(record.id, { build: sheet.value.build, revision: sheet.handle.revision });
       if (play?.ok && !plays.has(record.id)) plays.set(record.id, play.value);
     }),
   ]);
@@ -93,7 +95,7 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
       return null;
     }),
   ]);
-  for (const [characterId, build] of builds) {
+  for (const [characterId, { build, revision }] of builds) {
     await freeTurn();
     try {
       let content: RulesContent;
@@ -105,7 +107,7 @@ export async function loadCharacterSheets(input: InitiativeInput): Promise<Map<s
         content = createRulesContent(input.sources);
       }
       const ledger = ledgers?.(characterId);
-      result.set(characterId, { sheet: campaignPlaySheet(build, content, { ledger, play: plays.get(characterId) }), content, ...(ledger ? { ledger } : {}) });
+      result.set(characterId, { sheet: campaignPlaySheet(build, content, { ledger, play: plays.get(characterId) }), content, revision, ...(ledger ? { ledger } : {}) });
     } catch (err) {
       console.error('[encounters] Deriving a sheet failed:', err);
     }

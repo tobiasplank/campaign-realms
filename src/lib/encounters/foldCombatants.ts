@@ -54,6 +54,7 @@ export function applyCourse(fold: Fold, event: CourseEvent, seq: number): void {
           stats: null,
           hp: null,
           pc: null,
+          reports: [],
           pendingHp: 0,
           reported: 0,
           awaiting: false,

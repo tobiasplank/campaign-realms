@@ -16,7 +16,12 @@ const sameValue = (a: unknown, b: unknown) => text(a) === text(b);
 /** Whether two states say the same, also when one was stored and read again */
 export const samePlayState = (a: CharacterPlayState, b: CharacterPlayState): boolean => sameValue(parsePlayState(JSON.parse(text(a))), parsePlayState(JSON.parse(text(b))));
 
-/** Hit points and what a fight has booked into them only make sense together */
+/**
+ * Hit points and what a fight has booked into them only make sense together.
+ * So does `trackers`, the maximum they were counted on: `catchUp` brings both
+ * sides to the same one first, and the sum goes on top of theirs, which may
+ * know a newer sheet
+ */
 const HIT_POINTS = ['damage', 'tempHp', 'tempMax', 'deathSaves', 'encounter', 'fights'] as const satisfies readonly (keyof CharacterPlayState)[];
 /** Exhaustion counts the levels a pursuit cost among its own */
 const EXHAUSTION = ['exhaustion', 'chased'] as const satisfies readonly (keyof CharacterPlayState)[];
@@ -111,7 +116,7 @@ export function rebasePlayState(base: CharacterPlayState, mine: CharacterPlaySta
   }
   const ours = playPatch(base, mine);
   const other = playPatch(base, theirs);
-  const done: ReadonlySet<string> = new Set([...HIT_POINTS, ...EXHAUSTION, ...SPENT_BY_ENTRY, 'spentSlots', 'spentPact'] satisfies Key[]);
+  const done: ReadonlySet<string> = new Set([...HIT_POINTS, 'trackers', ...EXHAUSTION, ...SPENT_BY_ENTRY, 'spentSlots', 'spentPact'] satisfies Key[]);
   /** Both sides changed it: only the same value goes on, and only where that can't mean twice */
   const agree = (key: string, a: unknown, b: unknown) => sameValue(a, b) && (once || !AMOUNTS.has(key));
   const patch: Record<string, unknown> = {};
@@ -163,11 +168,16 @@ export function catchUp(local: LocalChanges, newest: { value: CharacterPlayState
   if (newest.handle.keyVersion !== local.handle.keyVersion) return null;
   if (newest.handle.revision <= local.handle.revision) return 'current';
   const theirs = local.normalize(newest.value);
+  // The sheet may have changed since either was kept: hit points add up only when all are counted on the same maximum
+  const [base, mine] = [local.base, local.mine()].map(local.normalize);
+  const unsure = local.unsure.map(local.normalize);
+  // Nothing was changed here, only fitted to the sheet: whatever the other devices did counts
+  if ([mine, ...unsure].every((value) => samePlayState(base, value))) return { value: theirs, theirs, handle: newest.handle, stored: true };
   // One of the page's own saves may have arrived although its answer didn't: then changes are measured from there
-  const own = local.unsure.find((value) => samePlayState(value, theirs));
-  if (own === undefined && local.unsure.length > 0 && newest.handle.revision !== local.handle.revision + 1) return null;
+  const own = unsure.find((value) => samePlayState(value, theirs));
+  if (own === undefined && unsure.length > 0 && newest.handle.revision !== local.handle.revision + 1) return null;
   // A marker goes only after the booking was stored, so with a save of its own
-  const merged = rebasePlayState(own ?? local.base, local.mine(), theirs, local.repeated(), newest.handle.revision > local.handle.revision + 1);
+  const merged = rebasePlayState(own ?? base, mine, theirs, local.repeated(), newest.handle.revision > local.handle.revision + 1);
   if (!merged) return null;
   const value = local.normalize(merged);
   return { value, theirs, handle: newest.handle, stored: samePlayState(value, theirs) };

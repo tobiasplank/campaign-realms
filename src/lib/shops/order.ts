@@ -26,6 +26,7 @@
  */
 import { defaultStage, stageOf, type ConditionStage, activeStages, STANDARD_STAGES, type ConditionSettings } from '../items/conditions';
 import { itemUse } from '../items/use';
+import { contentKey } from '../srd/content';
 import type { ItemData } from '../srd/schema';
 import { SHOP_LIMITS, baseStockKey, shelfPapers, shopServices, type BaseStockLine, type DeclineReason, type RepairRecord, type ServiceCategory, type ShopCategory, type SmithSettings, type ShopPaper, type ShopPayload, type ShopSecretPayload, type StockLine, type TradeLine } from './shop';
 import { haggleKey, paperHaggleKey, type ShopOrder } from './orderShape';
@@ -85,7 +86,7 @@ export function itemAdjustment(shop: Pick<ShopPayload, 'adjustments'>, ref: stri
   let sum = 0;
   for (const adjustment of shop.adjustments) {
     const target = adjustment.target;
-    if ((target.kind === 'category' && target.category === category) || (target.kind === 'item' && target.ref === ref)) sum += adjustment.percent;
+    if ((target.kind === 'category' && target.category === category) || (target.kind === 'item' && contentKey(target.ref) === contentKey(ref))) sum += adjustment.percent;
   }
   return clampAdjustment(sum);
 }
@@ -141,7 +142,7 @@ export function paperPrice(shop: ShopPayload, paper: Pick<ShopPaper, 'price'>, c
 /** What the merchant pays per piece; null when it doesn't buy the item */
 export function sellPrice(shop: ShopPayload, ref: string, condition: string | undefined, info: ItemInfo | null, customer: Customer, stages: readonly ConditionStage[], shift = 0): number | null {
   if (!shopBuys(shop, info)) return null;
-  const own = shop.stock.find((line) => line.ref === ref && line.price !== undefined);
+  const own = shop.stock.find((line) => contentKey(line.ref) === contentKey(ref) && line.price !== undefined);
   const base = own?.price ?? info?.cost ?? null;
   if (base === null || base === 0) return null;
   const category = own?.category ?? info?.category ?? 'gear';
@@ -176,7 +177,7 @@ export function repairPrice(shop: ShopPayload, ref: string, from: string | undef
   const goal = repairTargets(shop, info, stages, from).find((stage) => stage.id === target);
   const current = stageOf(stages, from);
   const fallback = defaultStage(stages);
-  const own = shop.stock.find((line) => line.ref === ref && line.price !== undefined);
+  const own = shop.stock.find((line) => contentKey(line.ref) === contentKey(ref) && line.price !== undefined);
   const base = own?.price ?? info?.cost ?? null;
   if (!goal || !current || !fallback || !shop.smith || base === null) return null;
   if (base === 0) return 0;
@@ -322,16 +323,16 @@ export function orderItems(priced: Pick<PricedOrder, 'bought' | 'sold'> & { repa
   return [...lines.values()].filter((line) => line.quantity !== 0);
 }
 
-/** Whether a change's item lines are exactly what the order moves */
+/** Whether a change's item lines are exactly what the order moves; the shop may name a newer revision by now */
 export function sameItems(change: readonly { ref?: string; name?: string; quantity: number; condition?: string }[], expected: readonly { ref: string; quantity: number; condition?: string }[]): boolean {
   const sum = new Map<string, number>();
   for (const item of change) {
     if (!item.ref) return false;
-    const key = `${item.ref}@${item.condition ?? ''}`;
+    const key = `${contentKey(item.ref)}@${item.condition ?? ''}`;
     sum.set(key, (sum.get(key) ?? 0) + item.quantity);
   }
   for (const item of expected) {
-    const key = `${item.ref}@${item.condition ?? ''}`;
+    const key = `${contentKey(item.ref)}@${item.condition ?? ''}`;
     sum.set(key, (sum.get(key) ?? 0) - item.quantity);
   }
   return [...sum.values()].every((value) => value === 0);

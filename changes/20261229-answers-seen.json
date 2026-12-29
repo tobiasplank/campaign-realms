@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "patch", "players": "patch", "character-sheet": "patch", "accounts": "patch" },
+  "summary": "Stop asking a DM about answered proposals once they are read, approved or plainly accepted"
+}
