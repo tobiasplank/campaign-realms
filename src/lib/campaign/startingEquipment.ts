@@ -9,7 +9,6 @@
 import type { Identity } from '../crypto/identity';
 import type { CampaignCharacterRecord } from '../characters/wire';
 import { contentForCharacter, loadCampaignContext, type CampaignContext } from '../characters/campaignContext';
-import { approvalNeed, loadApprovalRules, STRICT_APPROVAL } from '../characters/approvalNeed';
 import { approvalTarget, openGrantedSection } from '../characters/sharing';
 import { resolveBuild } from '../rules/srd521/choices';
 import { deriveFromResolved } from '../rules/srd521/derive';
@@ -40,6 +39,8 @@ export async function loadCharacterBases(
   sources: ContentSource[],
   loaded?: CampaignContext,
 ): Promise<Map<string, CharacterBase>> {
+  // The rules check is large and only needed here, so pages that merely can load the bases don't carry it
+  const { approvalNeed, loadApprovalRules, STRICT_APPROVAL } = await import('../characters/approvalNeed');
   const [context, approvals] = await Promise.all([
     loaded ?? loadCampaignContext(campaignId, keys, identity),
     loadApprovalRules(campaignId, keys, identity).catch((err: unknown) => {
