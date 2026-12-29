@@ -9,10 +9,12 @@ import type { CampaignLibrary } from '../campaignContent/library';
 import { srdKey } from '../campaignContent/resolve';
 import { loadStatBlock, type MonsterIndexEntry } from '../companions/creatures';
 import type { Identity } from '../crypto/identity';
-import { localize, type LocalizedText } from '../srd/content';
+import { localize } from '../srd/content';
 import { validateContentData, type CommonerGmData, type MonsterData } from '../srd/schema';
 import { openNpcSection, openNpcSectionWith } from './client';
-import { npcStatBlockSheet, parseNpcStatBlockSheet, type NpcStatBlockSheet, type StatBlockSource } from './statBlock';
+import { copyOf, givenValues, linkedValues, type GivenValues, type StatBlockCopy } from './given';
+import { loadNpcBase } from './secretStore';
+import { parseNpcStatBlockSheet, type StatBlockSource } from './statBlock';
 import type { NpcListResponse, NpcRecord } from './wire';
 
 /** A stat block an NPC can copy */
@@ -23,7 +25,8 @@ export interface Candidate {
   /** Every name the search matches */
   names: string[];
   challengeRating: number | null;
-  load: () => Promise<{ name: LocalizedText; data: MonsterData } | null>;
+  /** Null when it can't be read; its attacks are linked with their items */
+  load: () => Promise<StatBlockCopy | null>;
 }
 
 const validMonster = (data: unknown): data is MonsterData => validateContentData('monster', data, []).length === 0;
@@ -41,7 +44,7 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
         label: localize(entry.payload.name, lang),
         names: Object.values(entry.payload.name),
         challengeRating: data.challengeRating,
-        load: async () => ({ name: entry.payload.name, data }),
+        load: () => copyOf(`campaign:${entry.id}`, entry.payload.name, data),
       });
     }
     if (entry.kind === 'commoner' && entry.payload.data.part === 'gm') {
@@ -55,7 +58,7 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
         label: localize(name, lang),
         names: Object.values(name),
         challengeRating: statBlock.challengeRating,
-        load: async () => ({ name, data: statBlock }),
+        load: () => copyOf(`campaign:${entry.id}`, name, statBlock),
       });
     }
   }
@@ -66,7 +69,7 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
         openNpcSection(other, 'card', list, keys, identity).catch(() => null),
         openNpcSectionWith(other, 'sheet', parseNpcStatBlockSheet, list, keys, identity).catch(() => null),
       ]);
-      return sheet?.ok ? { id: other.id, npc: card?.ok ? card.value.name : '', sheet: sheet.value } : null;
+      return sheet?.ok ? { id: other.id, campaignId: other.campaignId, npc: card?.ok ? card.value.name : '', sheet: sheet.value } : null;
     }),
   );
   for (const entry of opened) {
@@ -79,7 +82,16 @@ export async function campaignCandidates(record: Pick<NpcRecord, 'id'> | null, l
       label: entry.npc ? `${entry.npc} (${blockName})` : blockName,
       names: [entry.npc, ...Object.values(sheet.name)].filter(Boolean),
       challengeRating: sheet.statBlock.challengeRating,
-      load: async () => ({ name: sheet.name, data: sheet.statBlock }),
+      load: async () => {
+        // What a DM linked or took away at the other NPC stays so
+        const data = sheet.assigned ? sheet.statBlock : await linkedValues(null, sheet.statBlock);
+        // Without it the copy is complete, only its creature stays unknown
+        const base = await loadNpcBase(entry.campaignId, entry.id, keys, identity).catch((err: unknown) => {
+          console.error('[npc] Reading the creature failed:', err instanceof Error ? err.name : 'unknown');
+          return null;
+        });
+        return { name: sheet.name, data, origin: base && base.assigned === sheet.assigned ? { ref: base.ref, ...(base.print ? { print: base.print } : {}) } : null };
+      },
     });
   }
   return candidates;
@@ -98,13 +110,13 @@ export function srdCandidates(index: readonly MonsterIndexEntry[], library: Camp
       challengeRating: entry.challengeRating,
       load: async () => {
         const block = await loadStatBlock(entry.slug);
-        return block ? { name: block.name, data: block.data } : null;
+        return block ? copyOf(`srd:${entry.slug}`, block.name, block.data) : null;
       },
     }));
 }
 
-/** The unchanged copy of a stat block an NPC gets; `candidate.key` names the original, of which only the kind (`source`) is stored */
-export async function copiedStatBlock(candidate: Candidate): Promise<NpcStatBlockSheet | null> {
-  const block = await candidate.load();
-  return block && npcStatBlockSheet(block.name, block.data, candidate.source);
+/** The unchanged copy of a stat block an NPC gets, and what it was copied from; `assigned` is a new random id */
+export async function copiedStatBlock(candidate: Candidate, assigned: string): Promise<GivenValues | null> {
+  const copy = await candidate.load();
+  return copy && givenValues(copy, candidate.source, assigned);
 }

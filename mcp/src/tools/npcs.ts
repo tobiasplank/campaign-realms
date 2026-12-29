@@ -104,10 +104,14 @@ async function chooseStatBlock(open: OpenCampaign, wanted: string, record: NpcRe
   const [library, index] = await Promise.all([loadCampaignLibrary(summary.id, keys, identity), loadMonsterIndex()]);
   if (index.length === 0) throw new Error('Nothing was written: the SRD monsters could not be loaded. Try again later.');
   const candidate = findStatBlock([...(await campaignCandidates(record, list, library, keys, identity, 'en')), ...srdCandidates(index, library, 'en')], wanted);
-  const sheet = await copiedStatBlock(candidate);
-  if (!sheet) throw new Error('Nothing was written: this stat block can not be read.');
-  return sheet;
+  // What it was copied from is noted only by the app: this server writes no DM notes of NPCs
+  const given = await copiedStatBlock(candidate, crypto.randomUUID());
+  if (!given) throw new Error('Nothing was written: this stat block can not be read.');
+  return given.sheet;
 }
+
+/** The same values, whenever they were given */
+const sameValues = (stored: NpcStatBlockSheet, sheet: NpcStatBlockSheet): boolean => JSON.stringify({ ...stored, assigned: undefined }) === JSON.stringify({ ...parseNpcStatBlockSheet(sheet), assigned: undefined });
 
 /**
  * Stores the first stat block of an NPC, or adds what is missing where storing
@@ -124,7 +128,7 @@ async function giveStatBlock({ summary, keys, identity }: OpenCampaign, npcId: s
     return true;
   }
   const stored = await openNpcSectionWith(record, 'sheet', parseNpcStatBlockSheet, list, keys, identity);
-  if (!stored.ok || JSON.stringify(stored.value) !== JSON.stringify(parseNpcStatBlockSheet(sheet))) return false;
+  if (!stored.ok || !sameValues(stored.value, sheet)) return false;
   const state = await openNpcSectionWith(record, 'state', parseNpcStatBlockPlay, list, keys, identity);
   if (!state.ok && state.reason !== 'missing') return false;
   if (!state.ok) await saveNpcSection(summary.id, npcId, 'state', emptyStatBlockPlay(), newSectionHandle(record.keyVersion), keys, identity);

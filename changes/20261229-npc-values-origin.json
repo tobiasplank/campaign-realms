@@ -1,0 +1,5 @@
+{
+  "parts": { "players": "major", "assistant": "minor" },
+  "summary": "Link the attacks of an NPC with their weapons when it is given a stat block, and note for DM roles which creature it was",
+  "minClient": true
+}

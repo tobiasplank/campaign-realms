@@ -19,7 +19,7 @@ vi.mock('../../../src/lib/npcs/statBlock', async (original) => ({ ...(await orig
 vi.mock('../../../src/lib/npcs/statBlockSources', () => ({
   campaignCandidates: async () => [],
   srdCandidates: () => ['wolf', 'bear'].map((slug) => ({ key: `srd:${slug}`, names: [slug] })),
-  copiedStatBlock: async ({ key }: { key: string }) => ({ of: key }),
+  copiedStatBlock: async ({ key }: { key: string }, assigned: string) => ({ sheet: { of: key, assigned }, base: null }),
 }));
 
 const ID = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';

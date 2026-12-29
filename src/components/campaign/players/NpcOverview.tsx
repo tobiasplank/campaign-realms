@@ -30,9 +30,9 @@ import { localize } from '../../../lib/srd/content';
 import { validateContentData, type CommonerGmData, type CommonerProfileData } from '../../../lib/srd/schema';
 import { parseCharacterBuild } from '../../../lib/rules/srd521/parse';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
-import { assignNpc, copyNpcCombat, createNpc, fetchNpcs, npcCard, openNpcSection, setNpcRevealed } from '../../../lib/npcs/client';
+import { assignNpc, createNpc, fetchNpcs, npcCard, openNpcSection, setNpcRevealed } from '../../../lib/npcs/client';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
-import type { NpcCombatCopy } from '../../../lib/npcs/client';
+import type { NpcCombatCopy } from '../../../lib/npcs/giveStore';
 import type { CampaignPlayer } from '../../../lib/characters/server';
 import { PartyAssign, PartyLine } from '../workspace/CampaignParties';
 import type { usePartyData } from '../workspace/usePartyData';
@@ -108,8 +108,8 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
               const gmData = gm ? (gm.payload.data as unknown as CommonerGmData) : null;
               const build = gmData?.build ? parseCharacterBuild(gmData.build) : null;
               const combat: NpcCombatCopy | null =
-                gmData?.statBlock && validateContentData('monster', gmData.statBlock, []).length === 0
-                  ? { kind: 'statblock', name: entry.payload.name, data: gmData.statBlock }
+                gm && gmData?.statBlock && validateContentData('monster', gmData.statBlock, []).length === 0
+                  ? { kind: 'statblock', ref: `campaign:${gm.id}`, name: entry.payload.name, data: gmData.statBlock }
                   : build
                     ? { kind: 'build', build }
                     : null;
@@ -257,8 +257,9 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
           onCancel={() => setCreating(false)}
           onCreate={async (card, story, revealed, combat) => {
             try {
+              const store = combat && (await (await import('../../../lib/npcs/giveStore')).readyCombat(combat));
               const created = await createNpc(campaignId, keys, identity, combat?.kind === 'build' ? { ...card, level: combat.build.level } : card, story, revealed);
-              if (combat) await copyNpcCombat(campaignId, created.id, combat, keys, identity);
+              await store?.(campaignId, created.id, keys, identity);
               showToast(t.created);
               setCreating(false);
               await load();

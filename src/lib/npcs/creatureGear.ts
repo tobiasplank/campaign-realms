@@ -101,15 +101,14 @@ export function itemOfAttack(name: string, gear: readonly { ref: string }[]): st
 }
 
 /** The gear lines of a stat block: its references when it has them (campaign creatures), else the printed line */
-function linesOf(slug: string | null, data: Block, itemOf: (ref: string) => ItemData | null): LootLine[] {
+function linesOf(slug: string | null, data: Block, known: (slug: string) => boolean): LootLine[] {
   const counted = new Map<string, number>();
   for (const value of data.gear ?? []) {
     const ref = gearRef(value);
     counted.set(ref, (counted.get(ref) ?? 0) + 1);
   }
   const printed = data.details?.gear?.en;
-  const known = { has: (item: string) => itemOf(`${SRD_ITEM}${item}`) !== null };
-  const lines = counted.size > 0 ? [...counted].map(([ref, quantity]) => ({ ref, quantity })) : printed ? gearItems(printed, known).lines : [];
+  const lines = counted.size > 0 ? [...counted].map(([ref, quantity]) => ({ ref, quantity })) : printed ? gearItems(printed, { has: known }).lines : [];
   const unlisted = slug && Object.hasOwn(UNLISTED, slug) ? UNLISTED[slug] : [];
   return [...lines, ...unlisted.filter((extra) => !lines.some((line) => line.ref === extra.ref))];
 }
@@ -144,15 +143,23 @@ function placed(lines: readonly LootLine[], attacks: readonly AttackLink[], item
   return lines.map((line) => ({ ...line, slot: slots.get(line.ref) ?? null }));
 }
 
+/** The attacks of a stat block with the items they need; `slug` as below, `known` tells the SRD items there are */
+export const attackLinks = (slug: string | null, data: Block, known: (slug: string) => boolean): AttackLink[] => linked(slug, data, linesOf(slug, data, known));
+
 /**
  * Items and links of a stat block. `slug` is the SRD monster it is or was
  * copied from, null for others: without it nothing is known to crumble.
  * `itemOf` answers null for items the reader doesn't have.
  */
 export function creatureGear(slug: string | null, data: Block, itemOf: (ref: string) => ItemData | null): CreatureGear {
-  const lines = linesOf(slug, data, itemOf);
+  const lines = linesOf(slug, data, (item) => itemOf(`${SRD_ITEM}${item}`) !== null);
+  const attacks = linked(slug, data, lines);
+  return { items: placed(lines, attacks, itemOf), attacks };
+}
+
+function linked(slug: string | null, data: Block, lines: readonly LootLine[]): AttackLink[] {
   const crumbling = slug && Object.hasOwn(CRUMBLING, slug) ? CRUMBLING[slug] : [];
-  const attacks = MONSTER_SECTIONS.flatMap((section) =>
+  return MONSTER_SECTIONS.flatMap((section) =>
     (data.sections[section]?.entries ?? []).flatMap((entry): AttackLink[] => {
       const name = entry.name.en ?? '';
       if (entry.crumbles) return [{ section, name, crumbles: true }];
@@ -163,7 +170,6 @@ export function creatureGear(slug: string | null, data: Block, itemOf: (ref: str
       return [{ section, name, ...(item ? { item } : {}) }];
     }),
   );
-  return { items: placed(lines, attacks, itemOf), attacks };
 }
 
 /** The stat block with the links of its attacks written into its entries, as the sheet of an NPC stores them; what they say already stays */

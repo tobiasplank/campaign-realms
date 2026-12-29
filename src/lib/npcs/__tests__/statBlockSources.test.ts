@@ -11,10 +11,10 @@ describe('stat blocks an NPC can copy', () => {
     expect(srdCandidates(index, library, 'en').map((entry) => entry.key)).toEqual(['srd:goblin-warrior']);
   });
 
-  it('copies the block unchanged and names the kind of its origin', async () => {
+  it('copies the block and names its creature apart from the sheet', async () => {
     const data = { armorClass: 13 } as MonsterData;
-    const candidate: Candidate = { key: 'srd:wolf', source: 'srd', label: 'Wolf', names: ['Wolf'], challengeRating: 0.25, load: async () => ({ name: { en: 'Wolf' }, data }) };
-    expect(await copiedStatBlock(candidate)).toEqual({ version: 1, kind: 'statblock', name: { en: 'Wolf' }, statBlock: data, source: 'srd' });
-    expect(await copiedStatBlock({ ...candidate, load: async () => null })).toBeNull();
+    const candidate: Candidate = { key: 'srd:wolf', source: 'srd', label: 'Wolf', names: ['Wolf'], challengeRating: 0.25, load: async () => ({ name: { en: 'Wolf' }, data, origin: { ref: 'srd:wolf' } }) };
+    expect(await copiedStatBlock(candidate, 'id')).toEqual({ sheet: { version: 1, kind: 'statblock', name: { en: 'Wolf' }, statBlock: data, source: 'srd', assigned: 'id' }, base: { assigned: 'id', ref: 'srd:wolf' } });
+    expect(await copiedStatBlock({ ...candidate, load: async () => null }, 'id')).toBeNull();
   });
 });

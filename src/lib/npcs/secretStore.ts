@@ -16,7 +16,7 @@ import type { Identity } from '../crypto/identity';
 import { keyedRowId } from '../crypto/rowId';
 import { confirmNpcStory, deleteNpc, fetchNpcs, openNpcSection, saveNpcSection } from './client';
 import { NPC_CONTENT } from './kinds';
-import { withSheetText, type NpcBase } from './secret';
+import { withSheetText, type NpcBase, type NpcSecretPayload } from './secret';
 import type { NpcListResponse, NpcRecord } from './wire';
 
 interface OpenSecret {
@@ -47,18 +47,31 @@ async function openSecret(campaignId: string, npcId: string, keys: CampaignKeys,
   return { text: '', row: null };
 }
 
+/** The creature the NPC's values were copied from; it counts only beside a sheet with the same `assigned` */
+export const loadNpcBase = async (campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<NpcBase | null> => (await openSecret(campaignId, npcId, keys, identity)).base ?? null;
+
 export const loadNpcSecret = async (campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<string> => (await openSecret(campaignId, npcId, keys, identity)).text;
 
-/** Applies a change to the newest note, again when another DM role saved in between (409) */
-export async function changeNpcSecret(campaignId: string, npcId: string, change: (text: string) => string, keys: CampaignKeys, identity: Identity): Promise<void> {
+/** Applies a change to the newest note; what the values were copied from stays */
+export const changeNpcSecret = (campaignId: string, npcId: string, change: (text: string) => string, keys: CampaignKeys, identity: Identity): Promise<void> =>
+  changeSecret(campaignId, npcId, ({ text, base }) => ({ text: change(text), base }), keys, identity);
+
+/** Notes what the NPC's values were copied from, null for values made from nothing; the text stays */
+export const saveNpcBase = (campaignId: string, npcId: string, base: NpcBase | null, keys: CampaignKeys, identity: Identity): Promise<void> =>
+  changeSecret(campaignId, npcId, ({ text }) => ({ text, base: base ?? undefined }), keys, identity);
+
+type Held = Pick<NpcSecretPayload, 'text'> & { base: NpcBase | undefined };
+
+/** Again when another DM role saved in between (409) */
+async function changeSecret(campaignId: string, npcId: string, change: (held: Held) => Held, keys: CampaignKeys, identity: Identity): Promise<void> {
   const dm = keys.keys.dm;
   if (!dm) throw new Error('keys-missing');
   for (let attempt = 0; ; attempt += 1) {
     const { text, base, row } = await openSecret(campaignId, npcId, keys, identity);
-    const next = change(text);
-    if (next === text) return;
+    const next = change({ text, base });
+    if (next.text === text && JSON.stringify(next.base) === JSON.stringify(base)) return;
     const save = (at: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
-      saveWithRetry(() => saveCampaignContent(NPC_CONTENT, { campaignId, kind: 'npc_secret', visibility: 'gm', payload: { v: 1, npcId, text: next, ...(base ? { base } : {}) }, ...at }, keys, identity));
+      saveWithRetry(() => saveCampaignContent(NPC_CONTENT, { campaignId, kind: 'npc_secret', visibility: 'gm', payload: { v: 1, npcId, text: next.text, ...(next.base ? { base: next.base } : {}) }, ...at }, keys, identity));
     try {
       if (row) await save({ previous: row.handle, rekey: row.rekey });
       else {
