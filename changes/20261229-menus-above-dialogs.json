@@ -1,4 +1,5 @@
 {
-  "parts": { "design-system": "patch", "dashboard": "patch", "encounters": "patch", "quests": "patch" },
-  "summary": "Show menus and lists of choices whole wherever they open, and remove the last creature of its kind from an encounter with the trash can"
+  "parts": { "design-system": "patch", "dashboard": "patch", "encounters": "patch", "quests": "patch", "assistant": "none" },
+  "summary": "Show menus and lists of choices whole wherever they open, and remove the last creature of its kind from an encounter with the trash can",
+  "reason": "The assistant's switch on the settings page only moves into a file of its own, so other campaign pages load less"
 }
