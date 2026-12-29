@@ -388,6 +388,8 @@ function Review({
   const ownCharacter = record.owner.id === identity.userId;
   const selfBlocked = ownCharacter && otherDmExists;
   const approved = approval?.state.kind === 'approved';
+  /** Characters of DM roles wait for nobody, whatever an earlier approval says */
+  const waits = ownerIsDm ? null : approval;
   const canApprove = isDm && !ownerIsDm && record.status === 'complete' && opened.sheet.ok && approval !== null && !approved && !selfBlocked;
 
   const approve = async () => {
@@ -584,12 +586,12 @@ function Review({
               {needsApproval.length > 0 && (
                 <Alert tone="info">{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>
               )}
-              {approval && approval.companions.length > 0 && (
+              {waits && waits.companions.length > 0 && (
                 <Alert tone="warning">
-                  {formatMessage(t.newCompanions, { names: approval.companions.map((companion) => `${companion.name} (${creatureName(companion.creature)})`).join(', ') })}
+                  {formatMessage(t.newCompanions, { names: waits.companions.map((companion) => `${companion.name} (${creatureName(companion.creature)})`).join(', ') })}
                 </Alert>
               )}
-              {approval?.renew && !ownerIsDm && <Alert tone="warning">{dictionary.characters.approval.renewHint}</Alert>}
+              {waits?.renew && <Alert tone="warning">{dictionary.characters.approval.renewHint}</Alert>}
               {hints.map((hint) => (
                 <Alert key={hint} tone="info">
                   {hint}
@@ -606,7 +608,7 @@ function Review({
                 </Alert>
               )}
               {issues.length === 0 ? (
-                openPoints.length === 0 && !approval?.companions.length && !approval?.renew && <Alert tone="success">{t.rulesOk}</Alert>
+                openPoints.length === 0 && !waits?.companions.length && !waits?.renew && <Alert tone="success">{t.rulesOk}</Alert>
               ) : (
                 <ul className="space-y-2">
                   {issues.map((issue) => (
