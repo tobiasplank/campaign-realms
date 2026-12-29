@@ -15,7 +15,7 @@ interface Row {
 }
 
 const { server, RequestError } = vi.hoisted(() => ({
-  server: { rows: [] as unknown[], secrets: '', revision: 1, checked: false, story: 'ok', steps: [] as string[], breakAt: '', gone: false },
+  server: { rows: [] as unknown[], secrets: '', revision: 1, checked: false, story: 'ok', steps: [] as string[], breakAt: '', gone: false, notes: {} as Record<string, string>, kept: 'ok' },
   RequestError: class extends Error {
     constructor(readonly status: number) {
       super('');
@@ -51,9 +51,20 @@ vi.mock('../client', () => {
   const record = () => ({ id: NPC, publicId: 'npc', campaignId: 'c', revision: server.revision });
   return {
     fetchNpcs: async (_campaign: string, options: { uncheckedOnly?: boolean } = {}) => ({ records: options.uncheckedOnly && server.checked ? [] : [record()] }),
-    openNpcSection: async (seen: { revision: number }) =>
+    openNpcSection: async (seen: { revision: number }, section: string) =>
+      section !== 'story'
+        ? server.kept === 'ok' && section in server.notes
+          ? { ok: true, value: { version: 1, kept: section, notes: server.notes[section] }, handle: { revision: 1 } }
+          : { ok: false, reason: server.kept === 'ok' ? 'missing' : server.kept }
+        :
       server.story === 'ok' ? { ok: true, value: { version: 1, fields: { backstory: 'Born at sea.', secrets: server.secrets } }, handle: { revision: seen.revision } } : { ok: false, reason: server.story },
-    saveNpcSection: async (_campaign: string, _npc: string, _section: string, value: { fields: { backstory: string; secrets: string } }, handle: { revision: number }) => {
+    saveNpcSection: async (_campaign: string, _npc: string, section: string, value: { fields: { backstory: string; secrets: string }; kept?: string; notes?: string }, handle: { revision: number }) => {
+      if (section !== 'story') {
+        expect(value.kept).toBe(section);
+        step(section);
+        server.notes[section] = value.notes ?? '';
+        return { revision: 2 };
+      }
       if (handle.revision !== server.revision) throw new RequestError(409);
       expect(value.fields.backstory).toBe('Born at sea.');
       step('story');
@@ -86,7 +97,7 @@ const note = () => loadNpcSecret('c', NPC, keys, dm);
 const row = (over: Partial<Row> & { text?: string } = {}): Row => ({ id: 'row', revision: 1, createdAt: '0', payload: { v: 1, npcId: NPC, text: over.text ?? 'Is a spy.' }, ...over });
 
 beforeEach(() => {
-  Object.assign(server, { rows: [], secrets: 'Is a spy.', revision: 1, checked: false, story: 'ok', steps: [], breakAt: '', gone: false });
+  Object.assign(server, { rows: [], secrets: 'Is a spy.', revision: 1, checked: false, story: 'ok', steps: [], breakAt: '', gone: false, notes: {}, kept: 'ok' });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -126,6 +137,38 @@ describe('a character that became an NPC', () => {
     expect(server.checked).toBe(true);
     expect(server.secrets).toBe('');
     expect(await note()).toBe('Is a spy.');
+  });
+
+  it('takes the notes of its player along, and leaves what is noted later', async () => {
+    server.notes = { sheet: 'Owes money.', state: 'Fears the baron.' };
+    await settle();
+    expect(server.steps).toEqual(['note', 'sheet', 'state', 'story', 'checked']);
+    expect(await note()).toBe('Is a spy.\n\nOwes money.\n\nFears the baron.');
+    expect(server.notes).toEqual({ sheet: '', state: '' });
+    server.notes.state = 'New.';
+    await settle();
+    await fetchSettledNpcs('c', 'npc', keys, dm);
+    expect(server.notes.state).toBe('New.');
+  });
+
+  it.each(['note', 'sheet', 'state', 'story', 'checked'])('keeps those notes when it stops at "%s", and has each once in the end', async (at) => {
+    server.notes = { sheet: 'Owes money.', state: 'Fears the baron.' };
+    server.breakAt = at;
+    await settle();
+    expect(server.checked).toBe(false);
+    server.breakAt = '';
+    await settle();
+    expect(await note()).toBe('Is a spy.\n\nOwes money.\n\nFears the baron.');
+    expect(server.notes).toEqual({ sheet: '', state: '' });
+  });
+
+  it('waits while its sheet is locked, and goes on without a damaged one', async () => {
+    server.kept = 'locked';
+    await settle();
+    expect(server.steps).toEqual([]);
+    server.kept = 'damaged';
+    await settle();
+    expect(server.steps).toEqual(['note', 'story', 'checked']);
   });
 
   it('is only marked when nothing stands there', async () => {
