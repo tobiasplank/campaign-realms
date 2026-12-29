@@ -91,7 +91,10 @@ export async function countPlayerAttention(supabase: ServerClient, campaignId: s
       .select('module_settings')
       .eq('id', campaignId)
       .maybeSingle()
-      .then(({ data }) => (campaignApprovalMode(data?.module_settings) === 'always' ? listUnapprovedCharacters(supabase, campaignId) : [])),
+      .then(({ data, error }) => {
+        noteUnread(error);
+        return campaignApprovalMode(data?.module_settings) === 'always' ? listUnapprovedCharacters(supabase, campaignId) : [];
+      }),
   ]);
   noteUnread(requestsError, itemsError);
   return (requests ?? 0) + (items ?? 0) + unapproved.length;

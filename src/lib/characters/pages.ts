@@ -87,14 +87,3 @@ export async function readCampaignSheet(supabase: ServerClient, userId: string, 
   const [record] = await loadCampaignCharacters(supabase, campaign.id, { publicId: characterPublicId });
   return record ? { record, campaign, members, ownRole } : null;
 }
-
-/** A character whose sheet a DM role checks, with the rules of the campaign and the role of its player */
-export async function readTakeover(supabase: ServerClient, campaignId: string, characterPublicId: string) {
-  const [[record], campaign] = await Promise.all([
-    loadCampaignCharacters(supabase, campaignId, { publicId: characterPublicId }),
-    read(supabase.from('campaigns').select('character_rules').eq('id', campaignId).maybeSingle()),
-  ]);
-  if (!record) return null;
-  const owner = await read(supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', record.owner.id).maybeSingle());
-  return { record, rules: campaign?.character_rules, ownerRole: toCampaignRole(owner?.role) };
-}

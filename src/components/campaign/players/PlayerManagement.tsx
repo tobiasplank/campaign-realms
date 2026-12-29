@@ -30,7 +30,7 @@ import { describeProblem } from './problemText';
 import { splitProblems } from '../../../lib/characters/allowances';
 import { checkCharacter } from '../../../lib/characters/campaignCheck';
 import { contentForCharacter, loadCampaignContext } from '../../../lib/characters/campaignContext';
-import { approvalNeed, loadApprovalRules } from '../../../lib/characters/approvalNeed';
+import { approvalNeed, checkedLevel, loadApprovalRules } from '../../../lib/characters/approvalNeed';
 import { approvalTarget, openGrantedSection } from '../../../lib/characters/sharing';
 import { canBringCharacters, isCampaignDm } from '../../../lib/rbac';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
@@ -117,7 +117,7 @@ async function openRows(
         let maxLevel = ownerIsDm ? MAX_LEVEL : undefined;
         if (record.status === 'complete') {
           const need = await approvalNeed(approvalTarget(record), sheet, content, approvals);
-          maxLevel ??= need.maxLevel;
+          maxLevel ??= checkedLevel(need);
           status = ownerIsDm || need.settled ? 'approved' : need.state.kind;
         }
         const { problems: found, issues, resolved } = checkCharacter(value.build, content, props.rules, maxLevel);

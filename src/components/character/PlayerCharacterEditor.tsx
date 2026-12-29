@@ -139,7 +139,7 @@ function PlayerEditor({ loaded, ...props }: LoaderProps & { loaded: Loaded }) {
       save,
       doneHref,
     };
-  }, [loaded, dictionary, lang, content, record, identity, rules, name, t, doneHref]);
+  }, [loaded, dictionary, lang, content, record, identity, rules, allowed, name, t, doneHref]);
 
   return (
     <Editor

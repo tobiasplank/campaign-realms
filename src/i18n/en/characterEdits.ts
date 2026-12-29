@@ -120,7 +120,6 @@ export const texts = {
     submit: "Send answers",
     answered: "Your DM has your answer.",
     applyFailed: "Your answer could not be sent. Please try again.",
-    trainingTitle: "Proficiencies from the DM",
     trainingNone: "none any more",
     fields: {
       weapons: "Weapon proficiencies",

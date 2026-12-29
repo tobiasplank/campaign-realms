@@ -1,6 +1,6 @@
 /**
- * Open points of a sheet in words (the player's sheet, the DM's page for one
- * character, player list, review). The rules engine reports codes; here the
+ * Open points of a sheet in words (the player's sheet, the character's page in the
+ * campaign, player list). The rules engine reports codes; here the
  * point names what stands on the sheet, what the rules expect and what that
  * means for play. A `voice` speaks to the player or names the character to a
  * DM role; without one the sentences are neutral, as a point sent to the
@@ -30,8 +30,6 @@ export interface ProblemText {
   text: string;
   /** What it means for the sheet; null where the point itself says it */
   meaning: string | null;
-  /** A comment to start from when the player should change it */
-  ask: string;
   /** A DM may leave it as it is: a rule the group plays differently, no missing choice */
   keepable: boolean;
 }
@@ -52,6 +50,8 @@ const MEANINGS: Readonly<Record<string, Meaning>> = {
   'abilities.point-buy-over-budget': 'counts',
   'abilities.rolls-invalid': 'counts',
   'abilities.rolls-mismatch': 'counts',
+  'abilities.roll-unproven': 'counts',
+  'hit-points.roll-unproven': 'counts',
   'choice.not-enough-options': 'open',
   'choice.too-many': 'surplus',
   'choice.duplicate': 'surplus',
@@ -95,6 +95,7 @@ export function describeProblem(issue: Issue, issues: readonly Issue[], resolved
   const increase = (ability: Ability) => formatMessage(dictionary.characters.increases.byPoints, { ability: labels.ability(ability), points: build.backgroundBonus[ability] ?? 0 });
 
   const params: Record<string, string | number> = { ...issue.params, level: build.level };
+  if (issue.code === 'hit-points.roll-unproven') params.rolled = issue.params?.level ?? '';
   if (issue.code === 'feat.prerequisite-level') params.required = issue.params?.level ?? '';
   if (slot) {
     const picks = build.choices[slot.id] ?? [];
@@ -148,7 +149,6 @@ export function describeProblem(issue: Issue, issues: readonly Issue[], resolved
     headline: formatMessage(headlines[issue.code] ?? (open ? t.headlines.open : t.headlines.error), { title }),
     text: formatMessage((several ? texts[`${issue.code}.several`] : undefined) ?? texts[issue.code] ?? t.texts.fallback, params),
     meaning: meaning ? t.meaning[meaning] : null,
-    ask: issue.path === 'backgroundBonus' && resolved.background ? formatMessage(t.ask.increases, params) : open ? t.ask.open : t.ask.change,
     keepable: issue.severity === 'error' && !NEVER_KEPT.has(issue.code),
   };
 }

@@ -22,7 +22,7 @@ import { countPlayerAttention } from '../../campaign/players';
 import { loadRunningSession } from '../../campaign/runningSession';
 import { loadCatalogCampaigns } from '../../catalog/server';
 import { createSupabaseServerClient } from '../../supabase';
-import { pageRead, partRead, readCampaignSheet, readCheckpoints, readForEditing, readJoinedCampaign, readOwnCharacter, readOwnSheet, readTakeover } from '../pages';
+import { pageRead, partRead, readCampaignSheet, readCheckpoints, readForEditing, readJoinedCampaign, readOwnCharacter, readOwnSheet } from '../pages';
 import { approvalState } from '../sharing';
 import { loadCampaignPlayers, type ServerClient } from '../server';
 
@@ -34,7 +34,7 @@ vi.mock('../../supabase', () => {
   const id = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
   const character = { id, public_id: 'abcdefghjk', owner_id: 'member', status: 'complete', key_version: 1, campaign_id: id, rekey_required: false, ruleset: 'srd-5.2.1', updated_at: '2026-12-26T00:00:00Z', reserve_campaign_id: null, handover_from: null, created_at: '2026-12-26T00:00:00Z', npc: { revealed: true, controller_id: null, controller_can_play: false, combat: 'none', updated_at: '2026-12-26T00:00:00Z' } };
   const rows: Record<string, unknown[]> = {
-    campaigns: [{ id, public_id: 'abcdefghjk', owner_id: 'member', deputy_owner_id: null }],
+    campaigns: [{ id, public_id: 'abcdefghjk', owner_id: 'member', deputy_owner_id: null, module_settings: { approval: 'always' } }],
     campaign_members: [{ user_id: 'member', role: 'dm' }],
     characters: [character],
     campaign_messages: [{ id, sender_id: 'member' }],
@@ -170,7 +170,6 @@ describe('the pages of a character', () => {
     ['editing a draft of a campaign', (client) => readForEditing(client, 'member', PUBLIC, PUBLIC), [...joined, 'campaign_members'], null],
     ['joining a campaign', (client) => readJoinedCampaign(client, PUBLIC), ['campaigns']],
     ['the sheet in the campaign', (client) => readCampaignSheet(client, 'member', PUBLIC, PUBLIC), shared],
-    ['the take-over', (client) => readTakeover(client, ID, PUBLIC), shared],
   ];
   const load = async (read: (client: ServerClient) => Promise<unknown>, campaign: string | null = ID) => {
     db.campaign = campaign;
@@ -191,7 +190,7 @@ describe('the pages of a character', () => {
     expect(log).toHaveBeenCalled();
   });
 
-  it.each(['characters/[publicId]/index', 'characters/[publicId]/checkpoints', 'characters/[publicId]/conform', 'characters/[publicId]/edit', 'characters/[publicId]/level-up', 'campaigns/[publicId]/characters/[characterId]', 'campaigns/[publicId]/players/[characterId]/review'])('%s reads characters only this way', (page) => {
+  it.each(['characters/[publicId]/index', 'characters/[publicId]/checkpoints', 'characters/[publicId]/conform', 'characters/[publicId]/edit', 'characters/[publicId]/level-up', 'campaigns/[publicId]/characters/[characterId]/index', 'campaigns/[publicId]/characters/[characterId]/edit'])('%s reads characters only this way', (page) => {
     const source = readFileSync(new URL(`../../../pages/${page}.astro`, import.meta.url), 'utf8');
     expect(source).toContain('pageRead(Astro');
     expect(source).toContain('<SheetUnread />');
@@ -233,7 +232,7 @@ describe('the pages of a campaign', () => {
     expect(log).toHaveBeenCalled();
   });
 
-  it.each(['campaign_party_members', 'campaign_inventory_entries', 'characters', 'campaign_members'])('never counts what waits without %s', async (table) => {
+  it.each(['campaigns', 'campaign_party_members', 'campaign_inventory_entries', 'characters', 'campaign_members'])('never counts what waits without %s', async (table) => {
     db.failing = table;
     await expect(countPlayerAttention(createSupabaseServerClient({} as APIContext), ID)).rejects.toThrow();
   });

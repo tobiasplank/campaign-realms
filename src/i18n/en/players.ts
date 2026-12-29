@@ -173,12 +173,6 @@ export const texts = {
         surplus: "The sheet does not count what is too much.",
         open: "Until this is chosen, it is missing from the sheet.",
       },
-      /** Suggested comment for the player */
-      ask: {
-        increases: "Please choose which score your background should increase. Possible are {allowed}.",
-        open: "Please make your choice here.",
-        change: "Please adjust this on your sheet.",
-      },
       /** One clear line above a point; `open` and `error` serve every other one */
       headlines: {
         open: "Not chosen yet: {title}",
@@ -213,6 +207,7 @@ export const texts = {
         "abilities.point-buy-over-budget": "Point buy used {cost} points, {budget} are allowed.",
         "abilities.rolls-invalid": "The rolled scores have no valid rolls.",
         "abilities.rolls-mismatch": "The scores do not match the stored rolls.",
+        "abilities.roll-unproven": "The campaign's dice stream shows no roll for the rolled ability scores.",
         "abilities.above-maximum": "An increase raises these scores above {max}: {abilities}.",
         "background-bonus.missing": "The background “{background}” allows {allowed}. The sheet increases none of these scores yet.",
         "background-bonus.ability-not-allowed": "The background “{background}” allows {allowed}. The sheet still increases {given}.",
@@ -233,6 +228,7 @@ export const texts = {
         "hit-points.rolls-missing": "Rolls for Hit Points are missing.",
         "hit-points.too-many-rolls": "There are more Hit Point rolls than levels.",
         "hit-points.roll-invalid": "A Hit Point roll does not fit the die of the class.",
+        "hit-points.roll-unproven": "The campaign's dice stream shows no roll for the rolled Hit Points of level {rolled}.",
         "purchase.insufficient-coins": "The purchases cost {spent}, {budget} are available.",
         "purchase.not-for-sale": "Something was bought that is not for sale: {name}.",
         "purchase.quantity-invalid": "The quantity of a purchase is not valid.",

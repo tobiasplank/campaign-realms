@@ -69,6 +69,7 @@ import { MAX_LEVEL } from '../../lib/rules/srd521/levels';
 import type { Issue } from '../../lib/rules/srd521/types';
 import { hasRolls, loadRollProofs, rollIssues } from '../../lib/characters/rollProof';
 import { validateResolved } from '../../lib/rules/srd521/validate';
+import { checkedLevel } from '../../lib/characters/approvalNeed';
 import { useApprovalNeed } from './useApprovalNeed';
 import { approvalRequiredPicks } from '../../lib/campaignContent/characterContent';
 import { toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
@@ -356,7 +357,7 @@ function Review({
     };
   }, [isDm, ownerIsDm, resolved, record.campaignId, record.owner.id, identity, rules]);
   // Characters of DM roles need no approval, so no level holds them
-  const maxLevel = ownerIsDm ? MAX_LEVEL : approval?.maxLevel;
+  const maxLevel = ownerIsDm ? MAX_LEVEL : approval ? checkedLevel(approval) : undefined;
   const checked = useMemo(
     () => [...(resolved ? validateResolved(resolved, content, { ...toRulesOptions(rules), ...(maxLevel === undefined ? {} : { maxLevel }) }) : []), ...unproven],
     [resolved, content, rules, maxLevel, unproven],
@@ -605,12 +606,13 @@ function Review({
                   {formatMessage(t.newCompanions, { names: approval.companions.map((companion) => `${companion.name} (${creatureName(companion.creature)})`).join(', ') })}
                 </Alert>
               )}
+              {approval?.renew && !ownerIsDm && <Alert tone="warning">{dictionary.characters.approval.renewHint}</Alert>}
               {hints.map((hint) => (
                 <Alert key={hint} tone="info">
                   {hint}
                 </Alert>
               ))}
-              {points.length === 0 && !approval?.companions.length && <Alert tone="success">{t.rulesOk}</Alert>}
+              {points.length === 0 && !approval?.companions.length && !approval?.renew && <Alert tone="success">{t.rulesOk}</Alert>}
               {resolved && (
                 <RulePoints
                   points={points}

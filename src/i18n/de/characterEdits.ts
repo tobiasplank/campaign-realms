@@ -120,7 +120,6 @@ export const texts: typeof english = {
     submit: "Antworten senden",
     answered: "Dein DM hat deine Antwort.",
     applyFailed: "Deine Antwort konnte nicht gesendet werden. Bitte versuche es erneut.",
-    trainingTitle: "Übung durch den DM",
     trainingNone: "keine mehr",
     fields: {
       weapons: "Übung mit Waffen",

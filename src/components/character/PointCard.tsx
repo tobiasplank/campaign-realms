@@ -1,7 +1,7 @@
 /**
  * An open point of a sheet as a card: one line that says what is the matter,
- * the sentence behind it, then the question and its button. The player's
- * sheet and the DM's page for one character show the same card.
+ * the sentence behind it, then the question and its button. A sheet and
+ * a DM's proposal on it show the same card.
  */
 import { useId, type ReactNode } from 'react';
 import Icon from '../base/Icon';

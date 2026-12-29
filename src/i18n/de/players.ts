@@ -175,12 +175,6 @@ export const texts: typeof english = {
         surplus: "Was zu viel ist, zählt auf dem Bogen nicht.",
         open: "Bis das gewählt ist, fehlt es auf dem Bogen.",
       },
-      /** Suggested comment for the player */
-      ask: {
-        increases: "Bitte wähle, welcher Wert durch deinen Hintergrund steigen soll. Möglich sind {allowed}.",
-        open: "Bitte triff hier noch deine Wahl.",
-        change: "Bitte passe das auf deinem Bogen an.",
-      },
       /** One clear line above a point; `open` and `error` serve every other one */
       headlines: {
         open: "Noch nicht gewählt: {title}",
@@ -215,6 +209,7 @@ export const texts: typeof english = {
         "abilities.point-buy-over-budget": "Beim Point Buy sind {cost} Punkte ausgegeben, erlaubt sind {budget}.",
         "abilities.rolls-invalid": "Zu den gewürfelten Werten fehlen gültige Würfe.",
         "abilities.rolls-mismatch": "Die Werte passen nicht zu den gespeicherten Würfen.",
+        "abilities.roll-unproven": "Zu den gewürfelten Attributswerten fehlt ein Wurf im Würfel-Stream der Kampagne.",
         "abilities.above-maximum": "Diese Werte steigen durch eine Erhöhung über {max}: {abilities}.",
         "background-bonus.missing": "Der Hintergrund „{background}“ erlaubt {allowed}. Auf dem Bogen ist noch keiner dieser Werte erhöht.",
         "background-bonus.ability-not-allowed": "Der Hintergrund „{background}“ erlaubt {allowed}. Auf dem Bogen ist noch {given} erhöht.",
@@ -235,6 +230,7 @@ export const texts: typeof english = {
         "hit-points.rolls-missing": "Es fehlen Würfe für die Trefferpunkte.",
         "hit-points.too-many-rolls": "Es gibt mehr Trefferpunktwürfe als Stufen.",
         "hit-points.roll-invalid": "Ein Trefferpunktwurf passt nicht zum Würfel der Klasse.",
+        "hit-points.roll-unproven": "Zu den gewürfelten Trefferpunkten für Stufe {rolled} fehlt ein Wurf im Würfel-Stream der Kampagne.",
         "purchase.insufficient-coins": "Die Einkäufe kosten {spent}, zur Verfügung stehen {budget}.",
         "purchase.not-for-sale": "Gekauft wurde etwas, das es nicht zu kaufen gibt: {name}.",
         "purchase.quantity-invalid": "Bei einem Einkauf stimmt die Anzahl nicht.",

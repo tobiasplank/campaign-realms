@@ -28,7 +28,6 @@ describe('open points for DM roles', () => {
       headline: 'Die Attributswerterhöhung passt nicht zum Hintergrund',
       text: 'Der Hintergrund „Akolyth“ erlaubt Intelligenz, Weisheit oder Charisma. Auf dem Bogen sind noch Stärke um 2 und Geschicklichkeit um 1 erhöht.',
       meaning: null,
-      ask: 'Bitte wähle, welcher Wert durch deinen Hintergrund steigen soll. Möglich sind Intelligenz, Weisheit oder Charisma.',
       keepable: true,
     });
   });
@@ -67,8 +66,8 @@ describe('open points for DM roles', () => {
         const issues = validateResolved(resolved, srd, { maxStartingLevel: 1, multiclass: false, abilityMethods: [] });
         for (const issue of issues.filter(({ severity }) => severity !== 'warning')) {
           for (const voice of [undefined, { kind: 'own' }, { kind: 'dm', name: 'Bram Eisenhand' }] as const) {
-            const { headline, text, ask } = describeProblem(issue, issues, resolved, labels, dictionary, locale, voice);
-            expect(`${headline} ${text} ${ask}`, issue.code).not.toMatch(/\{\w+\}/);
+            const { headline, text } = describeProblem(issue, issues, resolved, labels, dictionary, locale, voice);
+            expect(`${headline} ${text}`, issue.code).not.toMatch(/\{\w+\}/);
           }
         }
       }
@@ -77,8 +76,10 @@ describe('open points for DM roles', () => {
 
   it('has words for every open point of the rules engine', () => {
     const folder = new URL('../../../../lib/rules/srd521/', import.meta.url);
+    const rolls = readFileSync(new URL('../../../../lib/characters/rollProof.ts', import.meta.url), 'utf8');
     const source = readdirSync(folder).filter((name) => name.endsWith('.ts')).map((name) => readFileSync(new URL(name, folder), 'utf8')).join('\n');
     const codes = [...source.matchAll(/severity: '(?:error|incomplete)', code: '([^']+)'/g)].map((match) => match[1]);
+    codes.push(...[...rolls.matchAll(/code: '([^']+)'/g)].map((match) => match[1]));
     expect(codes.length).toBeGreaterThan(30);
     for (const locale of LOCALES) expect(Object.keys(getTranslations(locale).takeover.points.texts)).toEqual(expect.arrayContaining([...codes, 'choice.incomplete', 'choice.not-enough-options', 'class.missing', 'background.missing', 'species.missing']));
   });
