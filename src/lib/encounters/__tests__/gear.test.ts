@@ -16,6 +16,7 @@ describe('stat block gear', () => {
       { ref: 'srd:item:shortbow', quantity: 1 },
     ]);
     expect(gearItems('Javelins (6)', items).lines).toEqual([{ ref: 'srd:item:javelin', quantity: 6 }]);
+    expect(gearItems('Scimitar, Shield (0)', items)).toEqual({ lines: [{ ref: 'srd:item:scimitar', quantity: 1 }], unmatched: [] });
     expect(gearItems('Dragon scale, Rope', items)).toEqual({ lines: [{ ref: 'srd:item:rope', quantity: 1 }], unmatched: ['Dragon scale'] });
   });
 
