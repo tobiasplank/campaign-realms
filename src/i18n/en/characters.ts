@@ -388,6 +388,8 @@ export const texts = {
       notNeeded: "Characters of DM roles need no approval.",
     },
     review: {
+      received: "This character is yours now. First copy what you have written here and still need.",
+      openOwn: "Open my character",
       ownerOnly: "Only {name} can change this character.",
       alreadyApproved: "Already approved.",
       heading: "Player characters",

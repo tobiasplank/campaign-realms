@@ -390,6 +390,8 @@ export const texts: typeof english = {
       notNeeded: "Charaktere von DM-Rollen brauchen keine Freigabe.",
     },
     review: {
+      received: "Dieser Charakter gehört jetzt dir. Kopiere dir erst, was du hier geschrieben hast und noch brauchst.",
+      openOwn: "Meinen Charakter öffnen",
       ownerOnly: "Nur {name} kann diesen Charakter ändern.",
       alreadyApproved: "Bereits freigegeben.",
       heading: "Spieler-Charaktere",

@@ -43,6 +43,7 @@ import '../../i18n/parts/players';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { queueToast, showToast } from '../../lib/ui/toast';
+import { hasTypedText } from '../../lib/ui/unsavedText';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ContentKind } from '../../lib/srd/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
@@ -671,16 +672,30 @@ function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterRe
   const dictionary = getTranslations(lang);
   const { record, outcomes, open, reload } = useReviewRecord(initialProps.record, initialProps.isDm);
   const props = { ...initialProps, record };
-  // Handed over to this member while they looked at it: their own page takes it over
+  // Handed over to this member while they looked at it: their own page takes it over, at once unless they have typed something here
   const received = record.owner.id === userId;
+  const [stays, setStays] = useState(false);
   useEffect(() => {
-    if (received) window.location.replace(characterPath(record.publicId) + window.location.hash);
+    if (!received) return;
+    if (hasTypedText()) setStays(true);
+    else window.location.replace(characterPath(record.publicId) + window.location.hash);
   }, [received, record.publicId]);
   // Other members don't see what a character carries
   const { campaignPublicId, isDm, modules } = initialProps;
   const papers = useMemo(() => (isDm && record.campaignId ? { id: record.campaignId, publicId: campaignPublicId, modules } : null), [isDm, record.campaignId, campaignPublicId, modules]);
 
   return (
+    <>
+    {stays && (
+      <Alert tone="info" className="mb-4">
+        <span className="flex flex-wrap items-center justify-between gap-3">
+          <span>{dictionary.characters.review.received}</span>
+          <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterPath(record.publicId)}>
+            {dictionary.characters.review.openOwn}
+          </a>
+        </span>
+      </Alert>
+    )}
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <CampaignRulesGate sources={sources} campaignId={props.record.campaignId} characterId={props.record.id} identity={identity} dictionary={dictionary}>
@@ -692,6 +707,7 @@ function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterRe
         </CampaignRulesGate>
       )}
     </IdentityGate>
+    </>
   );
 }
 

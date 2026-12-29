@@ -4,7 +4,8 @@
  * a wiki entry that mentions it). Pages in between (the editor of the same
  * character, login) don't count; the last good origin is kept per page in
  * sessionStorage, so returning from the editor still leads back to the
- * campaign.
+ * campaign. The campaign's view of an own character sends its owner on to
+ * the character's page, so from there the way back is the campaign itself.
  *
  * The link names that page ("Back to Moonfall"): every page stores its name
  * on load (`rememberPageName`, called by BaseDocument), taken from its
@@ -67,6 +68,16 @@ export function backPathFromReferrer(referrer: string, origin: string, currentPa
   return allowed ? path : null;
 }
 
+const OWN_CHARACTER = /^\/characters\/([^/]+)$/;
+const CAMPAIGN_CHARACTER = /^(\/campaigns\/[^/]+)\/characters\/([^/?#]+)(?:[/?#]|$)/;
+
+/** `path`, or its campaign when it is the campaign's view of the very character shown at `currentPath`: that view only leads here again */
+export function withoutOwnView(path: string, currentPath: string): string {
+  const own = OWN_CHARACTER.exec(currentPath.replace(/\/+$/, ''));
+  const view = CAMPAIGN_CHARACTER.exec(path);
+  return own && view && own[1] === view[2] ? view[1] : path;
+}
+
 export interface BackTarget {
   href: string;
   /** Name of the target page, null when unknown */
@@ -77,13 +88,15 @@ export interface BackTarget {
 export function resolveBackTarget(fallback: string): BackTarget {
   if (typeof window === 'undefined') return { href: fallback, name: null };
   const key = `${STORAGE_PREFIX}${window.location.pathname}`;
-  const fromReferrer = backPathFromReferrer(document.referrer, window.location.origin, window.location.pathname);
+  const { pathname } = window.location;
+  const origin = backPathFromReferrer(document.referrer, window.location.origin, pathname);
+  const fromReferrer = origin && withoutOwnView(origin, pathname);
   let href = fromReferrer ?? fallback;
   try {
     if (fromReferrer) sessionStorage.setItem(key, fromReferrer);
     else {
       const stored = sessionStorage.getItem(key);
-      if (stored) href = safeRedirectPath(stored, fallback);
+      if (stored) href = withoutOwnView(safeRedirectPath(stored, fallback), pathname);
     }
   } catch {
     // sessionStorage can be blocked (privacy settings)
