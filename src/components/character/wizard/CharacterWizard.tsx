@@ -84,7 +84,7 @@ import { opensNothingNew } from '../../../lib/characters/editing';
 import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import { isComplete, validateCharacterBuild } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
-import { isEmptyProfile, parseCharacterProfile, parseCharacterSheet, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
+import { isEmptyProfile, parseCharacterCard, parseCharacterProfile, parseCharacterSheet, parseCharacterStory, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
 
 const AUTOSAVE_INTERVAL_MS = 2000;
@@ -326,35 +326,54 @@ export function Editor({
         noteCampaign();
       }
       const target = stored.current;
-      const sections = toSections(draft, labels, resolveBuild(draft.build, content), content);
-      for (const section of ['sheet', 'card', 'story'] as const) {
-        const value = sections[section];
-        if (!value) continue;
-        const json = JSON.stringify(value);
-        if (target.saved[section] === json) continue;
-        const handle = target.handles[section] ?? newSectionHandle(target.keyVersion);
-        const previous = target.saved[section];
-        const saved = await saveSectionWithLog(target.id, section, value as SectionValues[typeof section], handle, identity, !editing);
-        target.handles[section] = saved.handle;
-        target.saved[section] = json;
-        // A character in a campaign: the log entry gets the changes and the rule check
-        const rules = assignedRules ?? campaign?.rules;
-        if (section === 'sheet' && saved.logId && campaignId && rules) {
-          const after = value as SectionValues['sheet'];
-          await reportSheetSave({
-            campaignId,
-            logId: saved.logId,
-            identity,
-            characterName: draft.name.trim() || null,
-            before: previous ? parseCharacterSheet(JSON.parse(previous)) : null,
-            after,
-            content,
-            labels,
-            dictionary,
-            options: { ...toRulesOptions(rules), maxStartingLevel: undefined, maxLevel: after.build.level },
-            conform: toConformRules(rules, false),
-          });
+      let sections = toSections(draft, labels, resolveBuild(draft.build, content), content);
+      const base = { ...target.saved };
+      const store = async () => {
+        for (const section of ['sheet', 'card', 'story'] as const) {
+          const value = sections[section];
+          if (!value) continue;
+          const json = JSON.stringify(value);
+          if (target.saved[section] === json) continue;
+          const handle = target.handles[section] ?? newSectionHandle(target.keyVersion);
+          const previous = target.saved[section];
+          const saved = await saveSectionWithLog(target.id, section, value as SectionValues[typeof section], handle, identity, !editing);
+          target.handles[section] = saved.handle;
+          target.saved[section] = json;
+          // A character in a campaign: the log entry gets the changes and the rule check
+          const rules = assignedRules ?? campaign?.rules;
+          if (section === 'sheet' && saved.logId && campaignId && rules) {
+            const after = value as SectionValues['sheet'];
+            await reportSheetSave({
+              campaignId,
+              logId: saved.logId,
+              identity,
+              characterName: draft.name.trim() || null,
+              before: previous ? parseCharacterSheet(JSON.parse(previous)) : null,
+              after,
+              content,
+              labels,
+              dictionary,
+              options: { ...toRulesOptions(rules), maxStartingLevel: undefined, maxLevel: after.build.level },
+              conform: toConformRules(rules, false),
+            });
+          }
         }
+      };
+      try {
+        await store();
+      } catch (err) {
+        // Another device of the owner took over what a DM role changed: typed text must not be lost for that
+        if (!editing || !(err instanceof CharacterApiError && err.status === 409) || !sections.card) throw err;
+        const read = (json: string | undefined): unknown => (json === undefined ? null : JSON.parse(json));
+        const [card, sheet, story] = [parseCharacterCard(read(base.card)), parseCharacterSheet(read(base.sheet)), parseCharacterStory(read(base.story))];
+        if (!card || !sheet) throw err;
+        const { onTopOfNewer } = await import('../../../lib/characters/mergeOwn');
+        const newer = await onTopOfNewer(target.id, target.keyVersion, { card, sheet, story }, { card: sections.card, sheet: sections.sheet, story: sections.story }, identity);
+        if (!newer) throw err;
+        target.handles = { ...target.handles, ...newer.handles };
+        target.saved = { ...target.saved, card: JSON.stringify(newer.stored.card), sheet: JSON.stringify(newer.stored.sheet), ...(newer.stored.story ? { story: JSON.stringify(newer.stored.story) } : {}) };
+        sections = newer.sections;
+        await store();
       }
       if (sections.card) {
         storedPortrait.current = sections.card.portrait?.path ?? null;
@@ -847,7 +866,7 @@ function CharacterWizard({ userId, ...props }: CharacterWizardProps) {
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <EditGate record={props.record} identity={identity} lang={props.lang}>
+        <EditGate record={props.record} identity={identity} lang={props.lang} edits>
           {campaignId ? (
             <CampaignBody {...props} identity={identity} dictionary={dictionary} campaignId={campaignId} />
           ) : (
