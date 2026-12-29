@@ -105,6 +105,7 @@ export const texts = {
     before: "Before",
     after: "After",
     decision: "Your decision",
+    changedSince: "Your DM changed this point. Please decide again.",
     accept: "Accept",
     acceptAll: "Accept all",
     decline: "Decline",

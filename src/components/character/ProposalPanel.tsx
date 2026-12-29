@@ -17,6 +17,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import type { Identity } from '../../lib/crypto/identity';
+import { keptAnswers, type DraftAnswer } from '../../lib/characters/keptAnswers';
 import { answerProposal, fetchProposal, openProposalAsOwner, type OpenProposal } from '../../lib/characters/proposals';
 import { createCheckpoint, fetchOwnCharacters, newSectionHandle, openOwnSection, saveSection, saveSectionWithLog, CharacterApiError } from '../../lib/characters/client';
 import { reportSheetSave } from './logReport';
@@ -45,8 +46,6 @@ interface ProposalPanelProps {
   /** Called after the accepted points were written */
   onApplied: () => void;
 }
-
-type Answer = { accepted: boolean | null; comment: string };
 
 /** Writes accepted story texts and profile facts into the own story; everything else in it stays */
 async function saveStoryTexts(characterId: string, texts: Partial<Record<StoryField, string>>, facts: ProfilePatch, identity: Identity): Promise<void> {
@@ -81,25 +80,30 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   const [opened, setOpened] = useState<OpenProposal | null>(null);
   const [sheet, setSheet] = useState<CharacterSheetSection | null>(null);
   const [story, setStory] = useState<CharacterStorySection | null>(null);
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [answers, setAnswers] = useState<Record<string, DraftAnswer>>({});
   /** The build before and after this page wrote its answers: sending again after a failure starts from the former one */
   const written = useRef<{ before: CharacterBuild; after: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const creatureName = useCreatureNames(Boolean(opened?.proposal.items.some((item) => item.change.kind === 'companion')), lang);
 
+  /** Loads overlap: an answer that was asked for later is never replaced by an older one */
+  const turns = useRef({ asked: 0, shown: 0 });
   const load = useCallback(async () => {
+    const turn = ++turns.current.asked;
     try {
       const response = await fetchProposal(campaignId, characterId);
-      const next = response.proposal?.status === 'sent' ? await openProposalAsOwner(response, ctx, identity) : null;
+      const status = response.proposal?.status;
+      const next = status === 'sent' ? await openProposalAsOwner(response, ctx, identity) : null;
+      if (turn < turns.current.shown) return;
+      turns.current.shown = turn;
       setOpened(next);
-      if (next) {
-        const previous = new Map((next.answers?.answers ?? []).map((answer) => [answer.id, answer]));
-        setAnswers(Object.fromEntries(next.proposal.items.map((item) => [item.id, { accepted: previous.get(item.id)?.accepted ?? null, comment: previous.get(item.id)?.comment ?? '' }])));
-      }
+      if (next) setAnswers((held) => keptAnswers(next.proposal.items, held, next.answers?.answers ?? []));
+      // Sent, perhaps from another device; one the DM took back for a while may return
+      else if (status !== 'draft') setAnswers({});
     } catch (err) {
+      // What stands here stays, with the answers begun
       console.error('[proposals] Loading the proposal failed:', err);
-      setOpened(null);
     }
   }, [campaignId, characterId, ctx, identity]);
 
@@ -241,7 +245,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       {error && <Alert tone="danger">{error}</Alert>}
       <ol className="space-y-3">
         {opened.proposal.items.map((item) => {
-          const answer = answers[item.id] ?? { accepted: null, comment: '' };
+          const answer = answers[item.id] ?? { accepted: null, comment: '', about: '' };
           const step = steps.get(item.id);
           const differences = differencesOf(step);
           const { change } = item;
@@ -284,11 +288,16 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
                   </div>
                 </div>
               )}
+              {answer.again && (
+                <p className="text-xs text-warning" role="status">
+                  {t.changedSince}
+                </p>
+              )}
               <div className="flex flex-wrap items-end gap-3">
                 <SegmentedControl<'accept' | 'decline' | null>
                   label={t.decision}
                   value={answer.accepted === null ? null : answer.accepted ? 'accept' : 'decline'}
-                  onChange={(value) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: value === 'accept' } }))}
+                  onChange={(value) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, accepted: value === 'accept', again: undefined } }))}
                   options={[
                     { value: 'accept', label: t.accept },
                     { value: 'decline', label: t.decline },
@@ -312,7 +321,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           <Button
             variant="secondary"
             disabled={busy}
-            onClick={() => setAnswers((current) => Object.fromEntries(opened.proposal.items.map((item) => [item.id, { accepted: true, comment: current[item.id]?.comment ?? '' }])))}
+            onClick={() => setAnswers((current) => Object.fromEntries(opened.proposal.items.map((item) => [item.id, { accepted: true, comment: current[item.id]?.comment ?? '', about: current[item.id]?.about ?? '' }])))}
           >
             {t.acceptAll}
           </Button>

@@ -104,6 +104,7 @@ export const texts: typeof english = {
     before: "Vorher",
     after: "Nachher",
     decision: "Deine Entscheidung",
+    changedSince: "Dein DM hat diesen Punkt geändert. Bitte entscheide noch einmal.",
     accept: "Annehmen",
     acceptAll: "Alle annehmen",
     decline: "Ablehnen",
