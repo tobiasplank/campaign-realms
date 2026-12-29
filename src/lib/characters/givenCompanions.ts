@@ -37,3 +37,13 @@ export async function isGiven(companion: Pick<Companion, 'id' | 'creature'>, cha
   const nonce = companion.id.slice(0, NONCE);
   return companion.id === `${nonce}${await codeOf(dmKey, nonce, characterId, companion.creature)}`;
 }
+
+/**
+ * How a browser tells whether a DM role assigned a companion: with the DM key
+ * in use now. After a new DM key, a companion that no approval covers yet asks
+ * for one once.
+ */
+export const givenBy =
+  (isDm: boolean, dmKey: Uint8Array | null) =>
+  async (companion: Pick<Companion, 'id' | 'creature'>, characterId: string): Promise<boolean> =>
+    isDm ? dmKey !== null && (await isGiven(companion, characterId, dmKey)) : looksGiven(companion);
