@@ -122,7 +122,7 @@ export async function openNpcSection<S extends CharacterSectionName>(
  * its key and last revision, or a new key when the section doesn't exist.
  * Used when a section changes its kind (class levels and stat block).
  */
-async function nextHandle(record: NpcRecord, section: CharacterSectionName, keys: CampaignKeys, identity: Identity): Promise<SectionHandle> {
+export async function nextNpcHandle(record: NpcRecord, section: CharacterSectionName, keys: CampaignKeys, identity: Identity): Promise<SectionHandle> {
   const stored = record.sections[section];
   if (!stored) return newSectionHandle(record.keyVersion);
   const key = await sectionKey(record, section, keys, identity);
@@ -176,6 +176,11 @@ export const npcCard = (name: string, role: string, portrait: CharacterCardSecti
   level: 1,
 });
 
+/** The empty row of a new NPC, a draft until `completeNpc` */
+export const createNpcRow = (campaignId: string) => request(base(campaignId), { method: 'POST', body: '{}' }, createdWire);
+
+export const completeNpc = (campaignId: string, npcId: string) => post(campaignId, npcId, { action: 'status', status: 'complete' });
+
 /**
  * A DM role creates an NPC: the row, then card and story sealed with new
  * section keys for the DM key; revealed NPCs also get the card grant of the
@@ -189,11 +194,11 @@ export async function createNpc(
   story: CharacterStorySection,
   revealed: boolean,
 ): Promise<{ id: string; publicId: string }> {
-  const created = await request(base(campaignId), { method: 'POST', body: '{}' }, createdWire);
+  const created = await createNpcRow(campaignId);
   const cardHandle = newSectionHandle(created.keyVersion);
   await saveNpcSection(campaignId, created.id, 'card', card, cardHandle, keys, identity);
   await saveNpcSection(campaignId, created.id, 'story', story, newSectionHandle(created.keyVersion), keys, identity);
-  await post(campaignId, created.id, { action: 'status', status: 'complete' });
+  await completeNpc(campaignId, created.id);
   if (revealed) await revealWithKey(campaignId, created.id, created.keyVersion, cardHandle.key, keys);
   return { id: created.id, publicId: created.publicId };
 }
@@ -297,13 +302,13 @@ async function saveCombat<Sheet extends NpcSectionValue<'sheet'>, State extends 
 ): Promise<void> {
   const { campaignId, id, keyVersion } = record;
   const created: { section: CharacterSectionName; key: Uint8Array }[] = [];
-  const sheetHandle = sheet.handle ?? (await nextHandle(record, 'sheet', keys, identity));
+  const sheetHandle = sheet.handle ?? (await nextNpcHandle(record, 'sheet', keys, identity));
   await saveNpcSection(campaignId, id, 'sheet', sheet.value, sheetHandle, keys, identity);
   if (!record.sections.sheet) created.push({ section: 'sheet', key: sheetHandle.key });
 
   const current = record.sections.state && !state.reset ? await openNpcSectionWith(record, 'state', state.parse, list, keys, identity) : null;
   if (!current?.ok) {
-    const stateHandle = await nextHandle(record, 'state', keys, identity);
+    const stateHandle = await nextNpcHandle(record, 'state', keys, identity);
     await saveNpcSection(campaignId, id, 'state', state.empty(), stateHandle, keys, identity);
     if (!record.sections.state) created.push({ section: 'state', key: stateHandle.key });
   }
