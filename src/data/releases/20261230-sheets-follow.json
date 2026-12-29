@@ -1,0 +1,24 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "Your character sheet stays up to date",
+    "de": "Dein Charakterbogen bleibt aktuell"
+  },
+  "points": [
+    {
+      "en": "Your character sheet stays up to date by itself.",
+      "de": "Dein Charakterbogen bleibt von selbst aktuell."
+    },
+    {
+      "en": "When the DM changes hit points, conditions or spell slots, the app takes that over on every page of the campaign.",
+      "de": "Ändert der DM Trefferpunkte, Zustände oder Zauberplätze, übernimmt die App das auf jeder Seite der Kampagne."
+    },
+    {
+      "en": "The details of weapons and spells now show their damage and range.",
+      "de": "In den Einzelheiten von Waffen und Zaubern stehen jetzt Schaden und Reichweite."
+    }
+  ],
+  "art": "empty-characters"
+}

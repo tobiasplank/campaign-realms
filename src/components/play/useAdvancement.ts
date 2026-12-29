@@ -23,6 +23,8 @@ export interface AdvancementState {
   /** null while loading, without a campaign or with free advancement */
   value: AdvancementStanding | null;
   failed: boolean;
+  /** Tries again after a failure */
+  again: () => void;
   /** Sends a player's entry for the character and reloads */
   send: (kind: 'xp' | 'level', amount: number, reason: string) => Promise<void>;
   /** DM roles: sets the character's XP total in the ledger (reason shown in the log) and reloads */
@@ -96,5 +98,10 @@ export function useAdvancement({
     [campaignId, characterId, ownerId, identity, rules, level],
   );
 
-  return { value: enabled ? value : null, failed, send, setXp };
+  const again = useCallback(() => {
+    setFailed(false);
+    setRun((count) => count + 1);
+  }, []);
+
+  return { value: enabled ? value : null, failed, again, send, setXp };
 }

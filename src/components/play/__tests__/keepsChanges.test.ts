@@ -14,11 +14,11 @@ import { fakeDocument } from './fakeReact';
 import { usePlayState, type PlayStateRebase, type PlayStateStore } from '../usePlayState';
 
 const page = await vi.hoisted(async () => (await import('./fakeReact')).fakePage());
-const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, opening: null as Promise<void> | null, /** How often loading them fails */ fails: 0, /** How often removing a request fails */ keeps: 0 }));
+const server = vi.hoisted(() => ({ requests: [] as StoredPlayRequest[], bodies: new Map<string, PlayRequestBody>(), signal: () => {}, /** Something of the player's characters was stored */ stored: () => {}, opening: null as Promise<void> | null, /** How often loading them fails */ fails: 0, /** How often removing a request fails */ keeps: 0 }));
 
 vi.mock('react', async (original) => ({ ...(await original<object>()), ...page.hooks }));
 vi.mock('../../../lib/ui/toast', () => ({ showToast: () => undefined }));
-vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: (_campaign: unknown, _tables: unknown, reload: () => void) => void (server.signal = reload) }));
+vi.mock('../../../lib/realtime/useRealtime', () => ({ useRealtime: (_campaign: unknown, tables: readonly string[], reload: () => void) => void (server[tables.includes('characters') ? 'stored' : 'signal'] = reload) }));
 vi.mock('../../../lib/play/requests', async (original) => ({
   ...(await original<object>()),
   fetchPlayRequests: async () => {
@@ -45,6 +45,8 @@ let stored: { value: CharacterPlayState; revision: number; keyVersion?: number }
 let failing: Error[] = [];
 /** The next save arrives, only its answer is lost */
 let answerLost = false;
+/** The answer to a save takes until then */
+let slow: Promise<void> | null = null;
 /** How often the page said that it can't store any more */
 let conflicts = 0;
 /** Whether the last one lost something the player changed here */
@@ -65,7 +67,9 @@ const store = async (value: CharacterPlayState, handle: SectionHandle): Promise<
     answerLost = false;
     throw new Error('network');
   }
-  return { ...handle, revision: stored.revision };
+  const { revision } = stored;
+  await slow;
+  return { ...handle, revision };
 };
 const rebase: PlayStateRebase<CharacterPlayState> = async (local) => {
   reads++;
@@ -108,7 +112,9 @@ const dmChanges = (id: string, patch: Partial<CharacterPlayState>) => {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout }));
+  const kept = new Map<string, string>();
+  const localStorage = { getItem: (name: string) => kept.get(name) ?? null, setItem: (name: string, value: string) => void kept.set(name, value), removeItem: (name: string) => void kept.delete(name) };
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { setTimeout, clearTimeout, localStorage }));
   shown = fakeDocument();
   vi.stubGlobal('document', shown);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -158,6 +164,33 @@ describe('what a DM role changed on an open sheet', () => {
     expect([stored.value.damage, server.requests.length]).toEqual([5, 1]);
     await wait(6000);
     expect(server.requests).toEqual([]);
+  });
+
+  it('does not come over what the player changed since when its request could not be removed', async () => {
+    const id = '0b6f3a2e-51c4-4a4e-9a53-0d7c1f0e8a11';
+    server.keeps = 1;
+    dmChanges(id, { damage: 5 });
+    await wait(3000);
+    expect([stored.value.damage, server.requests.length]).toEqual([5, 1]);
+    change({ damage: 2 });
+    await wait(1500);
+    // The page was left before the request went
+    server.requests = [{ id, kind: 'change', keyVersion: 1, iv: '', ciphertext: '', senderId: 'dm', createdAt: '' }];
+    window.localStorage.setItem('realm-changes-stored:bram', JSON.stringify([id]));
+    open();
+    await wait(3000);
+    expect([stored.value.damage, view.play.state.damage, server.requests.length]).toEqual([2, 2, 0]);
+    expect(window.localStorage.getItem('realm-changes-stored:bram')).toBeNull();
+  });
+
+  it('is remembered on this device until its request is gone', async () => {
+    const id = '0b6f3a2e-51c4-4a4e-9a53-0d7c1f0e8a11';
+    server.keeps = 1;
+    dmChanges(id, { damage: 5 });
+    await wait(2000);
+    expect(window.localStorage.getItem('realm-changes-stored:bram')).toBe(JSON.stringify([id]));
+    await wait(6000);
+    expect([server.requests.length, window.localStorage.getItem('realm-changes-stored:bram')]).toEqual([0, null]);
   });
 
   it('arrives without another signal when loading it failed at first', async () => {
@@ -293,6 +326,21 @@ describe('a sheet another device stored first', () => {
     change({ damage: 6 });
     await wait(3000);
     expect([stored.value.damage, view.play.failed, warns()]).toEqual([6, false, false]);
+  });
+
+  it('lets the page be left while only a change of a DM role or a booking of a fight is not stored', async () => {
+    failing = [new CharacterApiError(500, 'down')];
+    dmChanges('a', { damage: 5 });
+    await wait(3000);
+    expect([view.play.state.damage, view.play.settled, warns()]).toEqual([5, false, false]);
+    view.play.update({ ...view.play.state, damage: 9 }, false, false, true);
+    render();
+    await wait(1000);
+    expect([view.play.settled, warns()]).toEqual([false, false]);
+    change({ inspiration: true });
+    expect(warns()).toBe(true);
+    await wait(6000);
+    expect([stored.value.damage, stored.value.inspiration, warns()]).toEqual([9, true, false]);
   });
 });
 
@@ -452,5 +500,75 @@ describe('a sheet the player comes back to', () => {
     shown.comeBack();
     await wait(3000);
     expect([conflicts, view.play.leader]).toEqual([0, true]);
+  });
+});
+
+describe('a sheet that stays open while another device stores', () => {
+  /** The other device stores, and the owner's topic tells */
+  const storedElsewhere = (patch: Partial<CharacterPlayState>) => {
+    elsewhere(patch);
+    server.stored();
+  };
+
+  it('shows it without anybody coming back, and stores nothing for it', async () => {
+    storedElsewhere({ spentSlots: [2, 0, 0, 0, 0, 0, 0, 0, 0] });
+    await wait(1000);
+    expect(view.play.state.spentSlots[0]).toBe(2);
+    await wait(5000);
+    expect([stored.revision, conflicts]).toEqual([4, 0]);
+  });
+
+  it('puts what the player just changed on top', async () => {
+    change({ inspiration: true });
+    storedElsewhere({ damage: 4 });
+    await wait(6000);
+    expect(stored.value).toMatchObject({ damage: 4, inspiration: true });
+    expect(view.play.state).toMatchObject({ damage: 4, inspiration: true });
+    expect(conflicts).toBe(0);
+  });
+
+  it('stores what the player changed in time while others store all the while', async () => {
+    change({ inspiration: true });
+    for (let second = 0; second < 5; second++) {
+      server.stored();
+      await wait(500);
+      server.stored();
+      await wait(500);
+    }
+    expect(stored.value.inspiration).toBe(true);
+  });
+
+  it('waits while the player is typing', async () => {
+    shown.focus();
+    storedElsewhere({ damage: 4 });
+    await wait(3000);
+    expect([reads, view.play.state.damage]).toEqual([0, 0]);
+    shown.blur();
+    await wait(1000);
+    expect(view.play.state.damage).toBe(4);
+  });
+
+  it('asks once more for what was stored while it asked', async () => {
+    storedElsewhere({ damage: 4 });
+    // The answer is on its way when the next save arrives
+    await vi.advanceTimersByTimeAsync(60);
+    server.stored();
+    elsewhere({ damage: 6 });
+    server.stored();
+    await wait(1000);
+    expect(view.play.state.damage).toBe(6);
+  });
+
+  it('asks once more for what was stored while it saved', async () => {
+    let arrive: () => void = () => undefined;
+    slow = new Promise((resolve) => (arrive = resolve));
+    change({ inspiration: true });
+    await wait(1500);
+    storedElsewhere({ damage: 4 });
+    arrive();
+    slow = null;
+    await wait(2000);
+    expect(view.play.state).toMatchObject({ damage: 4, inspiration: true });
+    expect(conflicts).toBe(0);
   });
 });

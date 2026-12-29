@@ -252,6 +252,11 @@ export async function fetchPlayRequests(characterId: string): Promise<StoredPlay
   return body.requests;
 }
 
+/** Own characters of a campaign with changes of DM roles that wait, in one answer */
+export async function fetchWaitingChanges(campaignId: string): Promise<string[]> {
+  return (await call(`/api/campaigns/${campaignId}/play-requests`, undefined, looseObject({ characters: arr(str) }))).characters;
+}
+
 /** Seals a request under an id of its own */
 export async function envelopeFor(key: Uint8Array, characterId: string, keyVersion: number, body: PlayRequestBody, id: string = crypto.randomUUID()): Promise<PlayRequestEnvelope> {
   return { id, keyVersion, ...(await sealPlayRequest(key, characterId, keyVersion, id, body)) };

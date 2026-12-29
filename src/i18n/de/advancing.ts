@@ -48,6 +48,7 @@ export const texts: typeof english = {
     submit: "Aufstieg abschließen",
     submitting: "Wird gespeichert...",
     loadFailed: "Dieser Charakter lässt sich nicht öffnen.",
+    standingFailed: "Dein Stand in der Kampagne konnte gerade nicht geladen werden. Prüfe deine Internetverbindung.",
     unavailable: "Für diesen Charakter ist gerade kein Stufenaufstieg verfügbar.",
     backToCharacter: "Zurück zum Charakter",
     saveFailed: "Der Stufenaufstieg konnte nicht gespeichert werden. Bitte versuche es noch einmal.",

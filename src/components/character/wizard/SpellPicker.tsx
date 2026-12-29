@@ -21,6 +21,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
+import { spellEffectFacts } from '../../content/valueFacts';
 import type { RulesLabels } from '../labels';
 import SpellPicture, { spellLevelLabel, spellSubtitle } from '../SpellPicture';
 import { compareLabels } from '../../../lib/ui/collate';
@@ -41,7 +42,7 @@ interface SpellPickerProps {
 type LevelFilter = number | 'all';
 
 /** Full spell text for the detail drawer. */
-export function SpellDetails({ spell, labels, dictionary }: { spell: ContentEntry<'spell'>; labels: RulesLabels; dictionary: TranslationDictionary }) {
+export function SpellDetails({ spell, labels, dictionary, caster }: { spell: ContentEntry<'spell'>; labels: RulesLabels; dictionary: TranslationDictionary; caster?: Parameters<typeof spellEffectFacts>[2] }) {
   const t = dictionary.characterWizard.spellPicker;
   const data = spell.data;
   const components = data.components.join(', ') + (data.material ? ` (${labels.text(data.material)})` : '');
@@ -49,6 +50,7 @@ export function SpellDetails({ spell, labels, dictionary }: { spell: ContentEntr
     [t.castingTime, labels.text(data.castingTime)],
     [t.range, labels.text(data.range)],
     [t.duration, labels.text(data.duration)],
+    ...spellEffectFacts(spell, dictionary, caster),
   ];
   return (
     <div className="space-y-4">

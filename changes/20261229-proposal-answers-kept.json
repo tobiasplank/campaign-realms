@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Keep the answers a player has begun when a proposal of the campaign changes, and ask again only about points the DM changed"
+}
