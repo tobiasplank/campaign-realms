@@ -67,7 +67,9 @@ const copyKey = (characterId: string, portrait: string) => `${characterId}/${por
 async function withCampaignPortrait(characterId: string, card: CharacterCardSection, campaignId: string): Promise<{ card: CharacterCardSection; copied: { path: string; key: string } | null }> {
   if (!card.portrait) return { card, copied: null };
   const copy = unsureCopies.get(copyKey(characterId, card.portrait.path)) ?? (await copyPortrait(card.portrait, campaignId));
-  return copy ? { card: { ...card, portrait: { ...card.portrait, ...copy } }, copied: copy } : { card, copied: null };
+  if (!copy) return { card, copied: null };
+  const { shared: _shared, ...look } = card.portrait;
+  return { card: { ...card, portrait: { ...look, ...copy } }, copied: copy };
 }
 
 /**

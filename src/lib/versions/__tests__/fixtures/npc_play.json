@@ -17,5 +17,70 @@
       "encounter": {"id": "00000000-0000-7000-8000-000000000071", "seq": 9}
     }
   },
-  {"name": "a paused fight beside the one booked last", "value": {"version": 1, "kind": "statblock", "damage": 3, "tempHp": 0, "tempMax": 0, "encounter": {"id": "00000000-0000-7000-8000-000000000071", "seq": 9}, "fights": [{"id": "00000000-0000-7000-8000-000000000072", "seq": 31}]}}
+  {"name": "a paused fight beside the one booked last", "value": {"version": 1, "kind": "statblock", "damage": 3, "tempHp": 0, "tempMax": 0, "encounter": {"id": "00000000-0000-7000-8000-000000000071", "seq": 9}, "fights": [{"id": "00000000-0000-7000-8000-000000000072", "seq": 31}]}},
+  {
+    "name": "worn and carried items",
+    "value": {
+      "version": 1,
+      "kind": "statblock",
+      "damage": 2,
+      "tempHp": 0,
+      "tempMax": 0,
+      "used": {
+        "item:srd:item:wand-of-magic-missiles": 3
+      },
+      "attuned": [
+        "campaign:00000000-0000-7000-8000-0000000000e2@3"
+      ],
+      "wear": {
+        "srd:item:longsword|good": 3
+      },
+      "repairs": {
+        "tool:srd:item:longsword|worn": "long"
+      },
+      "equipped": {
+        "mainHand": {
+          "ref": "srd:item:longsword",
+          "condition": "good",
+          "grip": "two"
+        },
+        "belt": {
+          "ref": "srd:item:lamp",
+          "fuel": 4.5
+        },
+        "chest": {
+          "ref": "srd:item:chain-mail"
+        }
+      },
+      "packs": {
+        "srd:item:backpack#1": {
+          "items": [
+            {
+              "ref": "srd:item:torch",
+              "quantity": 5
+            },
+            {
+              "ref": "srd:item:rope",
+              "condition": "worn",
+              "quantity": 1
+            }
+          ]
+        },
+        "srd:item:sack#1": {
+          "name": "Loot",
+          "companion": "k1",
+          "items": []
+        }
+      },
+      "liquids": {
+        "srd:item:waterskin": 2
+      },
+      "stowedFuel": {
+        "srd:item:lamp": 3
+      },
+      "doses": {
+        "srd:item:restorative-ointment": 2
+      }
+    }
+  }
 ]

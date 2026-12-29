@@ -843,6 +843,10 @@ export interface MonsterEntry {
   name: LocalizedText;
   /** Rules text as printed (Markdown) */
   text: LocalizedText;
+  /** The item an attack is made with, written like `gear`; absent for bites, spells and where nobody linked one */
+  item?: string;
+  /** An attack with a weapon that falls apart with its bearer (Frost Axe): never missing, never loot */
+  crumbles?: true;
 }
 
 export interface MonsterSectionData {
@@ -2074,6 +2078,8 @@ function checkMonster(c: Checker, d: Unknown) {
             c.object(p, e, (entry) => {
               c.text(`${p}.name`, entry.name);
               c.text(`${p}.text`, entry.text);
+              if (entry.item !== undefined) c.ref(`${p}.item`, entry.item);
+              if (entry.crumbles !== undefined && (entry.crumbles !== true || entry.item !== undefined)) c.fail(`${p}.crumbles`, 'only true, and not beside an item');
             }),
           { min: 1 },
         );

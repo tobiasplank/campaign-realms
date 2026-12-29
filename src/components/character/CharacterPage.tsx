@@ -264,7 +264,7 @@ function View({
     setBusy('delete');
     setMessage(null);
     try {
-      await deleteCharacter(record.id, opened.card?.portrait ? [opened.card.portrait.path] : []);
+      await deleteCharacter(record.id, opened.card?.portrait && !opened.card.portrait.shared ? [opened.card.portrait.path] : []);
       window.location.assign('/dashboard');
     } catch (err) {
       fail(err, t.card.deleteFailed);

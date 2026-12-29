@@ -43,7 +43,7 @@ import { localize, type LocalizedText } from '../../../lib/srd/content';
 import type { SrdName } from '../../../lib/srd/load';
 import { validateContentData, type CommonerGmData, type MonsterData } from '../../../lib/srd/schema';
 import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcStatBlock } from '../../../lib/npcs/client';
-import { npcStatBlockSheet, parseNpcStatBlockSheet, type NpcStatBlockSheet, type StatBlockSource } from '../../../lib/npcs/statBlock';
+import { npcStatBlockSheet, parseNpcStatBlockSheet, type NpcStatBlockSheet, type StatBlockBase, type StatBlockSource } from '../../../lib/npcs/statBlock';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 
 export interface NpcStatBlockEditorProps {
@@ -83,6 +83,8 @@ interface Loaded {
 interface Draft {
   name: string;
   source: StatBlockSource;
+  /** Kept while the same stat block is edited; another one brings its own */
+  base?: StatBlockBase;
   /** Label of the copied stat block */
   basedOn: string | null;
   form: CreatureForm | null;
@@ -247,7 +249,7 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
     const sheet = loaded.sheet?.value;
     if (!sheet) return { name: '', source: 'new', basedOn: null, form: null, original: null };
     const form = creatureFromMonster(sheet.statBlock, lang, refs.names);
-    return { name: localize(sheet.name, lang), source: sheet.source, basedOn: null, form, original: { name: sheet.name, data: sheet.statBlock, form: JSON.stringify(form) } };
+    return { name: localize(sheet.name, lang), source: sheet.source, ...(sheet.base ? { base: sheet.base } : {}), basedOn: null, form, original: { name: sheet.name, data: sheet.statBlock, form: JSON.stringify(form) } };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the draft starts once from what was loaded
   }, []);
   const [data, setData] = useState<Draft>(initial);
@@ -303,9 +305,9 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
             dictionary={dictionary}
             onPick={(candidate, block) => {
               const form = creatureFromMonster(block.data, lang, refs.names);
-              update({ name: localize(block.name, lang), source: candidate.source, basedOn: candidate.label, form, original: { name: block.name, data: block.data, form: JSON.stringify(form) } });
+              update({ name: localize(block.name, lang), source: candidate.source, base: undefined, basedOn: candidate.label, form, original: { name: block.name, data: block.data, form: JSON.stringify(form) } });
             }}
-            onEmpty={() => update({ source: 'new', basedOn: null, form: syncCreature(blankCreature(lang), lang, refs.names), original: null })}
+            onEmpty={() => update({ source: 'new', base: undefined, basedOn: null, form: syncCreature(blankCreature(lang), lang, refs.names), original: null })}
           />
           {data.form && <TextField label={s.name} hint={s.nameHint} value={data.name} onChange={(name) => update({ name })} required maxLength={120} />}
         </div>
@@ -343,7 +345,7 @@ function Editor(props: NpcStatBlockEditorProps & { identity: Identity; dictionar
     setSubmitting(true);
     setNotice(null);
     try {
-      await saveNpcStatBlock(record, npcStatBlockSheet(block.name, block.data, data.source), loaded.sheet, rebased(data), loaded.list, loaded.keys, identity);
+      await saveNpcStatBlock(record, npcStatBlockSheet(block.name, block.data, data.source, data.base), loaded.sheet, rebased(data), loaded.list, loaded.keys, identity);
       queueToast(s.saved);
       window.location.assign(npcHref);
     } catch (err) {

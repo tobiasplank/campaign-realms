@@ -79,6 +79,48 @@ describe('NPC stat block sheet', () => {
   });
 });
 
+describe('what an NPC was made from', () => {
+  const sheet = npcStatBlockSheet({ en: 'Goblin Warrior' }, goblin, 'srd');
+  const read = (base: unknown) => parseNpcStatBlockSheet({ ...sheet, base });
+
+  it('reads the creature, with or without a fingerprint', () => {
+    for (const base of [{ ref: 'srd:goblin-warrior', print: 'ab'.repeat(32) }, { ref: 'campaign:00000000-0000-7000-8000-000000000001' }, { ref: 'commoner' }]) expect(read(base)?.base).toEqual(base);
+  });
+
+  it('rejects names and anything else', () => {
+    for (const base of [null, 'srd:wolf', {}, { ref: 'Goblin Warrior' }, { ref: 'srd:Wolf' }, { ref: 'campaign:1' }, { ref: `srd:${'a'.repeat(200)}` }, { ref: 'srd:wolf', print: 'ab' }, { ref: 'srd:wolf', name: 'Wolf' }]) expect(read(base)).toBeNull();
+  });
+
+  it('links attacks with items', () => {
+    const linked = (link: object) => {
+      const [entry] = goblin.sections.actions!.entries;
+      return parseNpcStatBlockSheet({ ...sheet, statBlock: { ...goblin, sections: { actions: { entries: [{ ...entry, ...link }] } } } });
+    };
+    expect(linked({ item: 'scimitar' })?.statBlock.sections.actions?.entries[0].item).toBe('scimitar');
+    expect(linked({ crumbles: true })?.statBlock.sections.actions?.entries[0].crumbles).toBe(true);
+    for (const link of [{ item: 'Krummsäbel' }, { item: 3 }, { crumbles: false }, { crumbles: true, item: 'scimitar' }]) expect(linked(link)).toBeNull();
+  });
+});
+
+describe('what an NPC wears and carries', () => {
+  const worn = { ...emptyStatBlockPlay(), attuned: ['srd:item:cloak-of-protection'], wear: { 'srd:item:scimitar|worn': 2 }, liquids: { 'srd:item:waterskin': 2 }, doses: { 'srd:item:restorative-ointment': 3 }, used: { 'item:srd:item:staff-of-power': 30 } };
+
+  it('stays through damage, notes, turns and rests', () => {
+    const read = parseNpcStatBlockPlay(JSON.parse(JSON.stringify(worn)));
+    expect(read).toEqual(worn);
+    const { used: _used, ...carried } = worn;
+    expect(withCompanion(read!, (companion) => damageCompanion(companion, 10, 4))).toEqual({ ...worn, damage: 4 });
+    expect(setInLair(startTurn(read!), true)).toEqual({ ...worn, inLair: true });
+    expect(restStatBlock(read!)).toEqual(carried);
+  });
+
+  it('is read as strictly as for a character', () => {
+    for (const change of [{ attuned: [] }, { wear: { scimitar: 0 } }, { equipped: { head: 1 } }, { packs: 3 }, { liquids: { 'srd:item:waterskin': -1 } }, { stowedFuel: { 'srd:item:lamp': 30 } }, { doses: { 'srd:item:restorative-ointment': 99 } }, { sustenance: { food: 1, water: 1 } }, { used: { 'actions:howl': 30 } }]) {
+      expect(parseNpcStatBlockPlay({ ...worn, ...change })).toBeNull();
+    }
+  });
+});
+
 describe('NPC stat block play state', () => {
   it('parses strictly and stays minimal', () => {
     const play = emptyStatBlockPlay();

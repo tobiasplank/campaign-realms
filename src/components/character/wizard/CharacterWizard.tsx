@@ -143,6 +143,7 @@ export function toSections(draft: CharacterDraft, labels: RulesLabels, resolved:
         name,
         portrait: draft.portrait,
         ...(draft.art ? { art: draft.art } : {}),
+        ...(draft.ai ? { ai: draft.ai } : {}),
         classLabel: labels.classes(resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))),
         speciesLabel: resolved.species ? labels.text(resolved.species.name) : '',
         level: draft.build.level,
@@ -648,6 +649,7 @@ export function draftOf(card: SectionValues['card'] | null, sheet: SectionValues
     draft.name = card.name;
     draft.portrait = card.portrait;
     if (card.art) draft.art = card.art;
+    if (card.ai) draft.ai = card.ai;
   }
   if (story) {
     draft.story = { ...emptyStory(), ...story.fields };

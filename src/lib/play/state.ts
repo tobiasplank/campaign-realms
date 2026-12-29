@@ -787,43 +787,14 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
     favoriteSpells = list as string[];
   }
-  let attuned: string[] | undefined;
-  if (value.attuned !== undefined) {
-    const list = value.attuned;
-    if (!Array.isArray(list) || list.length === 0 || list.length > ATTUNEMENT_MAX) return null;
-    if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
-    attuned = list as string[];
-  }
   const encounter = value.encounter === undefined ? undefined : parseEncounterMarker(value.encounter);
   if (encounter === null) return null;
   const fights = value.fights === undefined ? undefined : parseBookedFights(value.fights);
   if (fights === null) return null;
-  let wear: Record<string, number> | undefined;
-  if (value.wear !== undefined) {
-    const entries = isObject(value.wear) ? Object.entries(value.wear) : null;
-    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
-    if (!entries.every(([key, count]) => WEAR_KEY.test(key) && isCount(count, WEAR_LIMITS.uses) && (count as number) > 0)) return null;
-    wear = Object.fromEntries(entries) as Record<string, number>;
-  }
-  let repairs: Record<string, 'short' | 'long'> | undefined;
-  if (value.repairs !== undefined) {
-    const entries = isObject(value.repairs) ? Object.entries(value.repairs) : null;
-    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
-    if (!entries.every(([key, rest]) => REPAIR_KEY.test(key) && (rest === 'short' || rest === 'long'))) return null;
-    repairs = Object.fromEntries(entries) as Record<string, 'short' | 'long'>;
-  }
-  const equipped = value.equipped === undefined ? undefined : parseEquipped(value.equipped);
-  if (equipped === null) return null;
-  const packs = value.packs === undefined ? undefined : parsePacks(value.packs);
-  if (packs === null) return null;
   const sustenance = value.sustenance === undefined ? undefined : parseSustenance(value.sustenance);
   if (sustenance === null) return null;
-  const liquids = value.liquids === undefined ? undefined : parseLiquids(value.liquids);
-  if (liquids === null) return null;
-  const stowedFuel = value.stowedFuel === undefined ? undefined : parseLiquids(value.stowedFuel);
-  if (stowedFuel === null || (stowedFuel && Object.values(stowedFuel).some((hours) => hours > 24))) return null;
-  const doses = value.doses === undefined ? undefined : parseDoses(value.doses);
-  if (doses === null) return null;
+  const carried = parseCarriedPlay(value);
+  if (!carried) return null;
   return {
     version: PLAY_STATE_VERSION,
     damage,
@@ -845,14 +816,55 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
     ...(favoriteSpells ? { favoriteSpells } : {}),
-    ...(attuned ? { attuned } : {}),
     ...(encounter ? { encounter } : {}),
     ...(fights ? { fights } : {}),
+    ...(sustenance ? { sustenance } : {}),
+    ...carried,
+  };
+}
+
+/** What a play state says about the things one carries: worn and attuned items, containers, and what is left in them */
+export type CarriedPlay = Pick<CharacterPlayState, 'attuned' | 'wear' | 'repairs' | 'equipped' | 'packs' | 'liquids' | 'stowedFuel' | 'doses'>;
+
+/** Strict parser of the carried part, shared by characters and NPCs with a stat block (statBlock.ts); looks at its own keys only */
+export function parseCarriedPlay(value: Record<string, unknown>): CarriedPlay | null {
+  let attuned: string[] | undefined;
+  if (value.attuned !== undefined) {
+    const list = value.attuned;
+    if (!Array.isArray(list) || list.length === 0 || list.length > ATTUNEMENT_MAX) return null;
+    if (!list.every((ref) => typeof ref === 'string' && FAVORITE_REF.test(ref)) || new Set(list).size !== list.length) return null;
+    attuned = list as string[];
+  }
+  let wear: Record<string, number> | undefined;
+  if (value.wear !== undefined) {
+    const entries = isObject(value.wear) ? Object.entries(value.wear) : null;
+    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
+    if (!entries.every(([key, count]) => WEAR_KEY.test(key) && isCount(count, WEAR_LIMITS.uses) && (count as number) > 0)) return null;
+    wear = Object.fromEntries(entries) as Record<string, number>;
+  }
+  let repairs: Record<string, 'short' | 'long'> | undefined;
+  if (value.repairs !== undefined) {
+    const entries = isObject(value.repairs) ? Object.entries(value.repairs) : null;
+    if (!entries || entries.length === 0 || entries.length > WEAR_LIMITS.lines) return null;
+    if (!entries.every(([key, rest]) => REPAIR_KEY.test(key) && (rest === 'short' || rest === 'long'))) return null;
+    repairs = Object.fromEntries(entries) as Record<string, 'short' | 'long'>;
+  }
+  const equipped = value.equipped === undefined ? undefined : parseEquipped(value.equipped);
+  if (equipped === null) return null;
+  const packs = value.packs === undefined ? undefined : parsePacks(value.packs);
+  if (packs === null) return null;
+  const liquids = value.liquids === undefined ? undefined : parseLiquids(value.liquids);
+  if (liquids === null) return null;
+  const stowedFuel = value.stowedFuel === undefined ? undefined : parseLiquids(value.stowedFuel);
+  if (stowedFuel === null || (stowedFuel && Object.values(stowedFuel).some((hours) => hours > 24))) return null;
+  const doses = value.doses === undefined ? undefined : parseDoses(value.doses);
+  if (doses === null) return null;
+  return {
+    ...(attuned ? { attuned } : {}),
     ...(wear ? { wear } : {}),
     ...(repairs ? { repairs } : {}),
     ...(equipped ? { equipped } : {}),
     ...(packs ? { packs } : {}),
-    ...(sustenance ? { sustenance } : {}),
     ...(liquids ? { liquids } : {}),
     ...(stowedFuel ? { stowedFuel } : {}),
     ...(doses ? { doses } : {}),
