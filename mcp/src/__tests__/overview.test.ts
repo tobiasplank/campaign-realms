@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { calendarText, movedDate, rosterLines } from '../tools/overview';
+import { calendarText, movedDate, rosterLines, shopText } from '../tools/overview';
+import { createRulesContent } from '../../../src/lib/rules/srd521/content';
+import { emptyShop } from '../../../src/lib/shops/shop';
 import { InputError } from '../input';
 import type { CalendarPayload } from '../../../src/lib/calendar';
 
@@ -37,5 +39,15 @@ describe('calendar_advance (plan MCP server, calendar)', () => {
     expect(() => movedDate(calendar, { date: { year: 4, month: 2, day: 29 } })).toThrow(InputError);
     expect(() => movedDate(calendar, { date: { year: 4, month: 3, day: 1 } })).toThrow(InputError);
     expect(() => movedDate(calendar, { date: { year: 4, month: 1, day: 1, hour: 2 } })).toThrow(InputError);
+  });
+});
+
+describe('shop_list goods', () => {
+  it('says whom an item fits, whatever revision the shop holds', () => {
+    const id = '01890000-0000-7000-8000-000000000001';
+    const shop = { id: 'shop', visibility: 'party', payload: { ...emptyShop(), name: 'Forge', stock: [{ ref: `campaign:${id}@2`, name: 'Goblin Mail', quantity: 1 }] } } as unknown as Parameters<typeof shopText>[0];
+    const text = shopText(shop, [], createRulesContent([]), 'en', true, new Map([[id, 'Goblin']]));
+    expect(text).toContain('Goblin Mail x1 (only for: Goblin)');
+    expect(shopText(shop, [], createRulesContent([]), 'en', true)).not.toContain('only for');
   });
 });

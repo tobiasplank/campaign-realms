@@ -16,6 +16,7 @@ import { digestsEqual, SEED_CHALLENGE_MAX_ATTEMPTS, sha256Hex } from '../../../.
 import { validateNewPassword } from '../../../../lib/auth/passwordReset';
 import { claimRecoveryCode, removeFactors } from '../../../../lib/mfa/recoveryServer';
 import { noteSignIn } from '../../../../lib/auth/devices';
+import { takeGuess, visitorOf } from '../../../../lib/auth/guessLimit';
 import { isUnclear } from '../../../../lib/auth/sessionEnd';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { errorCode } from '../../../../lib/api/errors';
@@ -97,11 +98,17 @@ export const POST: APIRoute = async (context) => {
     return json({ success: true, userId });
   };
 
+  const visitor = await visitorOf(context, userId);
+
   // As at the sign-in, a recovery code takes the second factor off. The
   // password is set before that, by the server, because the account itself
   // may not while the factor is there. That ends every session, so a new one follows.
   if (totp && (code.includes('-') || code.length >= 8)) {
+    const guess = takeGuess('code', userId, visitor);
+    if (guess.refused) return stop(tooManyCodes(guess.refused));
     const claim = await claimRecoveryCode(service, userId, code);
+    if (claim.state === 'claimed') guess.right();
+    if (claim.state === 'unanswered') guess.unchecked();
     if (claim.state !== 'claimed') return stop(claim.state === 'refused' ? json({ error: 'mfaInvalid' }, 403) : json({ error: 'tryLater' }, 503));
     const { error: setError } = await service.auth.admin.updateUserById(userId, { password: newPassword });
     if (setError) {
@@ -118,7 +125,11 @@ export const POST: APIRoute = async (context) => {
     return finish(removed);
   }
   if (totp) {
+    const guess = takeGuess('code', userId, visitor);
+    if (guess.refused) return stop(tooManyCodes(guess.refused));
     const checked = await verifyTotp(locals.supabase, totp.id, code);
+    if (checked === 'passed') guess.right();
+    if (checked === 'unanswered') guess.unchecked();
     if (checked !== 'passed') return stop(checked === 'refused' ? json({ error: 'mfaInvalid' }, 403) : json({ error: 'tryLater' }, 503));
   }
 
@@ -131,6 +142,8 @@ export const POST: APIRoute = async (context) => {
   if (othersError) console.error('[auth] Ending the other sessions after a seed reset failed:', errorCode(othersError));
   return finish(true);
 };
+
+const tooManyCodes = (whom: 'here' | 'account'): Response => json({ error: whom === 'here' ? 'tooManyCodes' : 'tooManyCodesAccount' }, 429);
 
 /** Why the new password was not taken */
 function passwordRefused(error: AuthError): Response {

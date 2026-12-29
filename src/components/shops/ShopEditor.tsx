@@ -32,6 +32,8 @@ import { defaultStage, stageName } from '../../lib/items/conditions';
 import Tag from '../base/Tag';
 import type { SealColor } from '../../lib/documents/document';
 import type { WorldGraph } from '../../lib/world';
+import { clip } from '../../lib/validate';
+import { contentKey } from '../../lib/srd/content';
 import { DEFAULT_BUYBACK, DEFAULT_HAGGLE_DC, DEFAULT_SHOP_FACTOR, DEFAULT_SMITH, REPAIRABLE_CATEGORIES, SERVICE_CATEGORIES, SMITH_MODES, type SmithMode, type SmithSettings, SHOP_CATEGORIES, SHOP_LIMITS, SHOP_TYPES, servicesOfType, withTypeServices, type ServiceCategory, type ShopServices, type ShopType, type AdjustmentTarget, type ShopCategory, type ShelfPaper, type ShopPayload, type StockLine, type BaseStockLine, baseStockKey } from '../../lib/shops/shop';
 import type { OpenShop, ShopVisibility } from '../../lib/shops';
 
@@ -144,7 +146,7 @@ export default function ShopEditor(props: ShopEditorProps) {
     (start?.adjustments ?? []).map((entry) => ({
       id: entry.id,
       kind: entry.target.kind,
-      value: targetValue(entry.target),
+      value: entry.target.kind === 'item' ? context.currentRef(entry.target.ref) : targetValue(entry.target),
       percent: entry.percent,
       note: secret?.adjustmentNotes?.[entry.id] ?? entry.note ?? '',
     })),
@@ -153,8 +155,10 @@ export default function ShopEditor(props: ShopEditorProps) {
     // Campaign items keep a snapshot price; only show it when it differs from the item
     const ownPrice = (line: { ref: string; price?: number }) =>
       line.price !== undefined && !(line.ref.startsWith('campaign:') && line.price === context.infoOf(line.ref)?.cost) ? toGp(line.price) : null;
-    const base = new Map((secret?.baseStock ?? []).map((line) => [baseStockKey(line), line]));
-    const rows: StockRow[] = (start?.stock ?? []).map((line) => {
+    // The items to pick have today's revision, the lines the one they were added with
+    const today = <T extends { ref: string }>(line: T): T => ({ ...line, ref: context.currentRef(line.ref) });
+    const base = new Map((secret?.baseStock ?? []).map(today).map((line) => [baseStockKey(line), line]));
+    const rows: StockRow[] = (start?.stock ?? []).map(today).map((line) => {
       const key = baseStockKey(line);
       const entry = base.get(key);
       base.delete(key);
@@ -174,7 +178,7 @@ export default function ShopEditor(props: ShopEditorProps) {
   const itemOptions = useMemo(() => context.items.map((item) => ({ value: item.ref, label: item.label })), [context.items]);
   // About 500 items: a searchable pick instead of a select
   const itemPick = (label: string, ref: string, onPick: (ref: string) => void) => (
-    <ComboboxField single label={label} searchLabel={label} placeholder={f.pickItem} options={itemOptions} value={ref ? [ref] : []} onChange={(refs) => onPick(refs[0] ?? '')} clearLabel={dictionary.ui.clearSearch} noMatches={dictionary.ui.noMatches} />
+    <ComboboxField single label={label} searchLabel={label} placeholder={f.pickItem} options={!ref || itemOptions.some((option) => option.value === ref) ? itemOptions : [...itemOptions, { value: ref, label: context.itemLabel(ref) }]} value={ref ? [ref] : []} onChange={(refs) => onPick(refs[0] ?? '')} clearLabel={dictionary.ui.clearSearch} noMatches={dictionary.ui.noMatches} />
   );
   const stageOptions = useMemo(() => [{ value: '', label: f.noCondition }, ...context.stages.map((stage) => ({ value: stage.id, label: stageName(stage, dictionary.itemConditions.stages) }))], [context.stages, dictionary, f.noCondition]);
   const valueOptions = (kind: TargetKind, value: string) => {
@@ -199,10 +203,12 @@ export default function ShopEditor(props: ShopEditorProps) {
     const lines: StockLine[] = stock
       .filter((row) => row.ref)
       .map((row) => {
-        const item = context.items.find((entry) => entry.ref === row.ref);
         const campaign = row.ref.startsWith('campaign:');
+        const info = campaign ? context.infoOf(row.ref) : null;
+        // An item nobody can open here keeps what its line says
+        const stored = campaign ? start?.stock.find((line) => line.id === row.id && contentKey(line.ref) === contentKey(row.ref)) : undefined;
         const own = toCopper(row.priceGp);
-        const snapshot = campaign ? (item?.info.cost ?? undefined) : undefined;
+        const snapshot = campaign ? (info?.cost ?? undefined) : undefined;
         const price = own ?? snapshot;
         const line: StockLine = {
           id: row.id,
@@ -210,7 +216,7 @@ export default function ShopEditor(props: ShopEditorProps) {
           ...(row.condition ? { condition: row.condition } : {}),
           quantity: row.unlimited ? null : Math.max(0, row.quantity ?? 0),
           ...(price !== undefined && price !== null ? { price } : {}),
-          ...(campaign && item ? { name: item.label.slice(0, SHOP_LIMITS.name), category: item.info.category } : {}),
+          ...(info ? { name: clip(context.itemLabel(row.ref), SHOP_LIMITS.name), category: info.category } : { ...(stored?.name ? { name: stored.name } : {}), ...(stored?.category ? { category: stored.category } : {}) }),
         };
         if (!row.unlimited && row.base !== null && row.base > 0 && !baseKeys.has(baseStockKey(line))) {
           baseKeys.add(baseStockKey(line));

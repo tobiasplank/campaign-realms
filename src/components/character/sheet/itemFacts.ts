@@ -6,6 +6,7 @@
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
+import '../../../i18n/parts/wearers';
 import type { CurrencyBook } from '../../../lib/campaign/currency';
 import { copperToCoins } from '../../../lib/campaign/inventory';
 import { itemWeight } from '../../../lib/items/load';
@@ -16,6 +17,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { formatMeasure } from '../../../lib/ui/units';
 import { formatPurse } from '../../campaign/currency/labels';
 import type { RulesLabels } from '../labels';
+import { wearersLine } from '../wearer';
 
 interface FactsOptions {
   /** How much the holder has, as text */
@@ -37,6 +39,7 @@ export function itemFacts(rules: NonNullable<Parameters<typeof itemUse>[0]>, { h
   const handed = handednessOf(rules);
   if (handed) facts.push([e.facts.grip, e.handed[handed]]);
   if (use.slots?.length) facts.push([e.facts.slots, [...new Set(use.slots.map((slot) => e.slots[slot]))].join(', ')]);
+  if (rules.data.wearers) facts.push([dictionary.wearers.fact, wearersLine(rules.data.wearers, dictionary, lang)]);
   if (use.consume) facts.push([e.facts.use, e.verbs[use.consume.verb] + (use.consume.heal ? ` · ${formatMessage(e.heals, { dice: localDice(use.consume.heal, dictionary.characters.rolls) })}` : '')]);
   if (use.light) facts.push([e.facts.light, use.light.fuel ? formatMessage(e.facts.burns, { hours: use.light.hours, fuel: labels.entry('item', use.light.fuel) }) : formatMessage(e.facts.hours, { hours: use.light.hours })]);
   if (use.container) facts.push([e.facts.capacity, formatMeasure(use.container.capacity, 'pound', lang)]);

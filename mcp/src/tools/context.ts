@@ -20,6 +20,7 @@ export interface ToolContext {
 const MESSAGES: Record<SessionError['code'], string> = {
   'signed-out': 'Not signed in. Call the "connect" tool and show the user the link.',
   locked: 'The vault is locked. Call the "connect" tool and show the user the link.',
+  wait: 'There were too many wrong passwords or codes. Ask the user to wait 15 minutes before signing in again.',
   credentials: 'Signing in failed.',
   'second-factor': 'The code was not accepted.',
   vault: 'The vault password was not accepted.',

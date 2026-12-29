@@ -37,6 +37,7 @@ import type { Roller } from '../../play/useRoller';
 import { localDice } from '../../../lib/play/dice';
 import type { RulesLabels } from '../labels';
 import { useItemCareContext } from '../useItemCare';
+import { useWearerCheck } from '../wearer';
 import ConditionRing from './ConditionRing';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter } from './searchContext';
@@ -71,6 +72,7 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
   const heldOf = (ref: string, condition?: string) =>
     carried.filter((line) => line.item === ref && (condition === undefined || (line.condition ?? null) === (condition ?? null))).reduce((sum, line) => sum + line.quantity, 0);
   const attacks = weaponAttacks(sheet, content).filter((attack) => visible(searchId.attack(attack.ref)));
+  const wearers = useWearerCheck(dictionary);
   const [detail, setDetail] = useState<WeaponAttack | null>(null);
   const close = useCallback(() => setDetail(null), []);
   const nameOf = (ref: string) => (ref === UNARMED_STRIKE ? play.unarmedStrike : labels.entry('item', ref));
@@ -87,6 +89,7 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
             dictionary={dictionary}
             roller={roller}
             wield={wield}
+            lock={attack.ref === UNARMED_STRIKE ? null : wearers.lock(itemOf(attack.ref))}
             itemOf={itemOf}
             held={attack.ref === UNARMED_STRIKE ? 1 : Math.max(1, heldOf(attack.ref, attack.condition))}
             ammoRef={(slug) => content.resolve('item', slug)}
@@ -115,6 +118,7 @@ function WeaponCard({
   dictionary,
   roller,
   wield,
+  lock,
   itemOf,
   held,
   ammoRef,
@@ -130,6 +134,8 @@ function WeaponCard({
   dictionary: TranslationDictionary;
   roller?: Roller;
   wield?: WeaponCardsProps['wield'];
+  /** Whom it fits, where that isn't this character: it can't be taken in hand, only stay there */
+  lock: string | null;
   itemOf: (ref: string) => ItemLike;
   held: number;
   /** The ammunition item a weapon's `ammunition` names, as the campaign's content resolves it */
@@ -181,7 +187,9 @@ function WeaponCard({
   const ammoName = ammo ? labels.entry('item', ammo) : null;
 
   const mustHold = !!wield && !unarmed;
-  const blocked = attack.unusable ? conditionTexts.unusable : mustHold && hands === 'none' ? play.holdToAttack : ammoLeft === 0 ? formatMessage(play.noAmmo, { ammo: ammoName ?? '' }) : null;
+  // It doesn't fit this character; in hand already, it may still change hands
+  const locked = mustHold && hands === 'none' ? lock : null;
+  const blocked = attack.unusable ? conditionTexts.unusable : locked ? locked : mustHold && hands === 'none' ? play.holdToAttack : ammoLeft === 0 ? formatMessage(play.noAmmo, { ammo: ammoName ?? '' }) : null;
   const twoHanded = hands === 'both' && handed === 'versatile' && attack.versatile;
   const damage = twoHanded ? attack.versatile! : attack.damage;
   const damageType = dictionary.vocabulary.damageTypes[attack.damageType];
@@ -229,7 +237,7 @@ function WeaponCard({
         <InfoMarker className="realm-info-dot--slide -mr-1 -mt-0.5 [--slide-gap:0.75rem]" />
       </div>
 
-      {mustHold && (
+      {mustHold && !locked && (
         <SegmentedControl<Hands>
           label={formatMessage(play.handsLabel, { weapon: title })}
           value={hands}

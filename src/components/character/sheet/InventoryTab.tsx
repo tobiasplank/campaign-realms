@@ -29,6 +29,7 @@ import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/vocabulary';
+import '../../../i18n/parts/wearers';
 import '../../../i18n/parts/trades';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
@@ -58,6 +59,7 @@ import type { InventoryLedgerView } from '../useInventoryLedger';
 import SrdAvatar from '../../base/SrdAvatar';
 import { entryImage } from '../../../lib/srd/entryImage';
 import { KIND_ICONS } from './itemIcons';
+import { useWearerCheck } from '../wearer';
 import type { RulesLabels } from '../labels';
 import type { Roller } from '../../play/useRoller';
 import SearchAlias from './SearchAlias';
@@ -66,7 +68,8 @@ import { activeStages, conditionLevel, stageName } from '../../../lib/items/cond
 import { defaultConditionOf } from '../../../lib/items/carried';
 import type { ItemFilter } from '../../../lib/campaign/offerPicker';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
-import { unequip, assumedEquipped, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { equip, unequip, assumedEquipped, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { slotFor } from '../../../lib/play/slotFor';
 import { assignPack, containersOf, isContainer, packedCount, packItem, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import PacksPanel, { readDragged, type DraggedLine } from './PacksPanel';
 import NeedsBars, { FillSlider } from './NeedsBars';
@@ -75,6 +78,7 @@ import { drink, eat, EMPTY_SUSTENANCE, type Sustenance } from '../../../lib/play
 import { itemCategory, itemUse } from '../../../lib/items/use';
 import type { InventoryLedgerView as LedgerView } from '../useInventoryLedger';
 import PaperDoll from './PaperDoll';
+import WearerNotice from './WearerNotice';
 import ItemCards, { type ItemCard } from './ItemCards';
 import TradeDialog, { TradeList } from '../trades/TradeDialog';
 import DmInventoryDialog from './DmInventoryDialog';
@@ -138,6 +142,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const e = dictionary.characters.equipment;
   const tr = dictionary.trades;
   const c = dictionary.itemConditions;
+  const w = dictionary.wearers.sheet;
+  const wearers = useWearerCheck(dictionary);
   // Details of any item: a card, a pack line or a slot (then with "Change" and "Take off")
   const [detail, setDetail] = useState<{ ref: string; condition?: string; slot?: EquipmentSlot } | null>(null);
   const setDetailRef = (ref: string, condition?: string, slot?: EquipmentSlot) => setDetail({ ref, ...(condition ? { condition } : {}), ...(slot ? { slot } : {}) });
@@ -248,6 +254,25 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
     // From a slot it comes off too, in the same update
     if (line.fromSlot && equipment) equipment.onLife({ equipped: unequip(worn, line.fromSlot), packs: packsNow(next, containers, heldOfLine) });
     else savePacks(next);
+  };
+  /** How many of a line are not worn (in a pack or loose) */
+  const looseOf = (line: { ref: string; condition?: string }) => heldOfLine(line) - EQUIPMENT_SLOTS.filter((slot) => worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null)).length;
+  /** Puts on what `next` says; answers how to take it back */
+  const wear = (next: Equipped): TakeBack | undefined => {
+    if (!equipment) return undefined;
+    // Something put on that sits in a pack comes out of it (the dragged-from pack first), in the same update
+    let nextPacks = packs;
+    for (const slot of EQUIPMENT_SLOTS) {
+      const line = next[slot];
+      if (!line || (worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null))) continue;
+      const wornCount = EQUIPMENT_SLOTS.filter((other) => next[other]?.ref === line.ref && (next[other]?.condition ?? null) === (line.condition ?? null)).length;
+      const short = wornCount - (heldOfLine(line) - packedCount(nextPacks, line));
+      if (short <= 0) continue;
+      const keys = [...(dragging?.from ? [dragging.from] : []), ...Object.keys(nextPacks)];
+      const key = keys.find((candidate) => nextPacks[candidate]?.items.some((item) => item.ref === line.ref && (item.condition ?? null) === (line.condition ?? null)));
+      if (key) nextPacks = unpackItem(nextPacks, key, line, short);
+    }
+    return nextPacks !== packs ? equipment.onLife({ equipped: next, packs: packsNow(nextPacks, containers, heldOfLine) }) : equipment.onChange(next);
   };
   const [looseOver, setLooseOver] = useState(false);
 
@@ -386,6 +411,13 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   /** What is worn and eaten once the server has answered: another device may have changed it meanwhile */
   const live = useRef({ equipment, worn });
   live.current = { equipment, worn };
+  // "Equip" in the details: the first free slot it fits; its place is taken where none is free
+  const equipFrom = (line: WornItem) => {
+    const slot = slotFor(itemOf(line.ref), worn, itemOf);
+    if (!slot) return;
+    const takeBack = wear(equip(worn, slot, line, heldOfLine(line), itemOf));
+    if (takeBack) showUndoToast(formatMessage(w.equipped, { item: wornLabel(line) }), undoWith(null, takeBack));
+  };
   const consumeItem = async (line: WornItem) => {
     const name = labels.entry('item', line.ref);
     const item = itemOf(line.ref);
@@ -577,22 +609,8 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           <PaperDoll
             blocked={(line) => stages.find((stage) => stage.id === line.condition)?.unusable ?? false}
             equipped={worn}
-            onChange={(next) => {
-              // Something put on that sits in a pack comes out of it (the dragged-from pack first), in the same update
-              let nextPacks = packs;
-              for (const slot of EQUIPMENT_SLOTS) {
-                const line = next[slot];
-                if (!line || (worn[slot]?.ref === line.ref && (worn[slot]?.condition ?? null) === (line.condition ?? null))) continue;
-                const wornCount = EQUIPMENT_SLOTS.filter((other) => next[other]?.ref === line.ref && (next[other]?.condition ?? null) === (line.condition ?? null)).length;
-                const short = wornCount - (heldOfLine(line) - packedCount(nextPacks, line));
-                if (short <= 0) continue;
-                const keys = [...(dragging?.from ? [dragging.from] : []), ...Object.keys(nextPacks)];
-                const key = keys.find((candidate) => nextPacks[candidate]?.items.some((item) => item.ref === line.ref && (item.condition ?? null) === (line.condition ?? null)));
-                if (key) nextPacks = unpackItem(nextPacks, key, line, short);
-              }
-              if (nextPacks !== packs) equipment.onLife({ equipped: next, packs: packsNow(nextPacks, containers, heldOfLine) });
-              else equipment.onChange(next);
-            }}
+            onChange={wear}
+            lock={(line) => wearers.lock(itemOf(line.ref))}
             items={items}
             itemOf={itemOf}
             labelOf={wornLabel}
@@ -882,14 +900,32 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 {e.change}
               </Button>
             </div>
+          ) : equipment && detail && slotFor(item, worn, itemOf) && looseOf(detail) > 0 ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                icon="shield-check"
+                disabled={wearers.lock(item) !== null || (stages.find((stage) => stage.id === detail.condition)?.unusable ?? false)}
+                aria-describedby={wearers.lock(item) ? 'item-wearers' : undefined}
+                onClick={() => {
+                  equipFrom({ ref: detail.ref, ...(detail.condition ? { condition: detail.condition } : {}) });
+                  close();
+                }}
+              >
+                {w.equip}
+              </Button>
+            </div>
           ) : undefined
         }
       >
         {item && detailRef && (
           <div className="space-y-4">
             <AiStageTag labels={dictionary.aiMark} marked={item.ai} />
+            {equipment && item.data.wearers && <WearerNotice id="item-wearers" itemRef={detailRef} item={item} worn={detail?.slot !== undefined} ledger={ledger} dictionary={dictionary} />}
             <dl className="realm-item-facts">
-              {factsOf(detailRef, detail?.condition, item).map(([label, value]) => (
+              {/* The notice above already says whom the item fits */}
+              {factsOf(detailRef, detail?.condition, item).filter(([label]) => label !== dictionary.wearers.fact || !equipment || !wearers.lock(item)).map(([label, value]) => (
                 <div key={label}>
                   <dt>{label}</dt>
                   <dd>{value}</dd>

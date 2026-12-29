@@ -12,10 +12,11 @@ import {
   createSupabaseAnonClient,
 } from '../../../lib/supabase';
 import { claimRecoveryCode, type CodeClaim } from '../../../lib/mfa/recoveryServer';
+import { IN_SETTINGS, takeGuess } from '../../../lib/auth/guessLimit';
 import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
 import { apiError, errorCode, logApiError } from '../../../lib/api/errors';
-import { readTextFields } from '../../../lib/http';
+import { json, readTextFields } from '../../../lib/http';
 import { closeStreamsOf } from '../../../lib/realtime/openStreams';
 
 export const POST: APIRoute = async (context) => {
@@ -124,11 +125,15 @@ export const POST: APIRoute = async (context) => {
     // check never touches this session's cookies; without one there is no check.
     const verifyClient = createSupabaseAnonClient();
     if (!verifyClient) return tryLater('Anon client unavailable', null);
+    const guess = takeGuess('password', currentUser.id, IN_SETTINGS);
+    if (guess.refused) return apiError(context.locals.locale, 'auth.guard.tooManyPasswords', 429);
     const { error: verifyError } = await verifyClient.auth.signInWithPassword({
       email: currentUser.email,
       password: currentPassword,
     });
 
+    if (!verifyError) guess.right();
+    else if (isUnclear(verifyError)) guess.unchecked();
     if (isUnclear(verifyError)) return tryLater('Checking the current password failed', verifyError);
     if (verifyError) {
       return new Response(
@@ -144,9 +149,13 @@ export const POST: APIRoute = async (context) => {
     // 2. If MFA is enabled, verify the TOTP code or recovery code
     if (isMfaActive) {
       const isRecoveryCode = trimmedCode.includes('-') || trimmedCode.length >= 8;
+      const codeGuess = takeGuess('code', currentUser.id, IN_SETTINGS);
+      if (codeGuess.refused) return json({ success: false, requiresMfa: true, error: context.locals.t('auth.errors.tooManyCodes') }, 429);
 
       if (isRecoveryCode) {
         claim = await claimRecoveryCode(serviceClient, currentUser.id, trimmedCode);
+        if (claim.state === 'claimed') codeGuess.right();
+        if (claim.state === 'unanswered') codeGuess.unchecked();
         if (claim.state === 'unanswered') return tryLater('Recovery code claim', null);
         if (claim.state === 'refused') {
           return new Response(
@@ -161,6 +170,8 @@ export const POST: APIRoute = async (context) => {
       } else {
         const factor = activeFactors.find((entry) => entry.factor_type === 'totp');
         const totpError = factor && (await verifyClient.auth.mfa.challengeAndVerify({ factorId: factor.id, code: trimmedCode })).error;
+        if (factor && !totpError) codeGuess.right();
+        else if (isUnclear(totpError)) codeGuess.unchecked();
         if (isUnclear(totpError)) return tryLater('Checking the code failed', totpError);
 
         if (!factor || totpError) {

@@ -27,7 +27,9 @@ const server = vi.hoisted(() => ({
 }));
 
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async (_user: unknown, kind: string) => void server.mails.push(kind) }));
-vi.mock('../devices', () => ({ noteSignIn: async () => undefined }));
+// A device of its own for every request, so wrong codes of one test never count in another (guessLimit.test.ts)
+let devices = 0;
+vi.mock('../devices', () => ({ noteSignIn: async () => undefined, knownDevice: async () => `device ${(devices += 1)}` }));
 vi.mock('../../mfa/recoveryCodes', () => ({ hashRecoveryCode: async (code: string) => `hash of ${code}` }));
 
 /** The answer of a step: its error, or what `run` gives */

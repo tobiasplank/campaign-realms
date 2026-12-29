@@ -25,9 +25,9 @@ import { parseLook, type PaperLook } from '../campaign/paperLook';
 import { isAudienceKey } from '../wiki/doc';
 import { isObject, UUID } from '../validate';
 import { parseShowRule, type ShowRule } from '../quests/board';
-import { ITEM_REF, SHOP_LIMITS } from './limits';
+import { parseItemRef, SHOP_LIMITS } from './limits';
 
-export { ITEM_REF, SHOP_LIMITS };
+export { SHOP_LIMITS };
 
 export const SHOP_VERSION = 1;
 
@@ -291,8 +291,10 @@ function parseTarget(value: unknown): AdjustmentTarget | null {
   switch (value.kind) {
     case 'category':
       return hasOnly(value, ['kind', 'category']) && (SHOP_CATEGORIES as readonly unknown[]).includes(value.category) ? { kind: 'category', category: value.category as ShopCategory } : null;
-    case 'item':
-      return hasOnly(value, ['kind', 'ref']) && typeof value.ref === 'string' && ITEM_REF.test(value.ref) ? { kind: 'item', ref: value.ref } : null;
+    case 'item': {
+      const ref = parseItemRef(value.ref);
+      return hasOnly(value, ['kind', 'ref']) && ref ? { kind: 'item', ref } : null;
+    }
     case 'party':
     case 'character': {
       const id = uuid(value.id);
@@ -318,19 +320,23 @@ function parseAdjustments(value: unknown): ShopAdjustment[] | null {
   return result;
 }
 
+const refOf = (line: unknown): unknown => (isObject(line) ? line.ref : undefined);
+
 function parseBaseStock(value: unknown): BaseStockLine[] | null {
   if (!Array.isArray(value) || value.length > SHOP_LIMITS.stock) return null;
   const withIds = value.map((item, index) => (isObject(item) ? { ...item, id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}` } : item));
   const lines = parseStock(withIds);
   if (!lines) return null;
-  const seen = new Set<string>();
-  const result: BaseStockLine[] = [];
-  for (const { id: _id, ...line } of lines) {
-    if (line.quantity === null || seen.has(baseStockKey(line))) return null;
-    seen.add(baseStockKey(line));
-    result.push({ ...line, quantity: line.quantity });
+  const result = new Map<string, BaseStockLine>();
+  for (const [index, { id: _id, ...line }] of lines.entries()) {
+    const key = baseStockKey(line);
+    const same = result.get(key);
+    if (line.quantity === null) return null;
+    // The same item stored with and without its revision is one line; twice the same is none of ours
+    if (same && lines.slice(0, index).some((other, at) => baseStockKey(other) === key && refOf(value[at]) === refOf(value[index]))) return null;
+    result.set(key, same && same.quantity > line.quantity ? same : { ...line, quantity: line.quantity });
   }
-  return result;
+  return [...result.values()];
 }
 
 function parseStock(value: unknown): StockLine[] | null {
@@ -340,16 +346,17 @@ function parseStock(value: unknown): StockLine[] | null {
   for (const item of value) {
     if (!isObject(item) || !hasOnly(item, ['id', 'ref', 'condition', 'quantity', 'price', 'name', 'category'])) return null;
     const id = uuid(item.id);
+    const ref = parseItemRef(item.ref);
     const condition = stage(item.condition);
     const quantity = item.quantity === null ? null : int(item.quantity, 0, SHOP_LIMITS.quantity);
     const price = item.price === undefined ? undefined : int(item.price, 0, SHOP_LIMITS.price);
     const name = item.name === undefined ? undefined : text(item.name, SHOP_LIMITS.name);
     const category = item.category === undefined ? undefined : (SHOP_CATEGORIES as readonly unknown[]).includes(item.category) ? (item.category as ShopCategory) : null;
-    if (!id || seen.has(id) || typeof item.ref !== 'string' || !ITEM_REF.test(item.ref) || condition === null || (item.quantity !== null && quantity === null) || price === null || name === null || category === null) return null;
+    if (!id || seen.has(id) || !ref || condition === null || (item.quantity !== null && quantity === null) || price === null || name === null || category === null) return null;
     seen.add(id);
     result.push({
       id,
-      ref: item.ref,
+      ref,
       ...(condition ? { condition } : {}),
       quantity,
       ...(price !== undefined ? { price } : {}),
@@ -450,12 +457,13 @@ export function parseTradeLines(value: unknown): TradeLine[] | null {
   const result: TradeLine[] = [];
   for (const item of value) {
     if (!isObject(item) || !hasOnly(item, ['ref', 'condition', 'quantity', 'price', 'stockId'])) return null;
+    const ref = parseItemRef(item.ref);
     const condition = stage(item.condition);
     const quantity = int(item.quantity, 1, SHOP_LIMITS.quantity);
     const price = int(item.price, 0, SHOP_LIMITS.price);
     const stockId = item.stockId === undefined ? undefined : uuid(item.stockId);
-    if (typeof item.ref !== 'string' || !ITEM_REF.test(item.ref) || condition === null || quantity === null || price === null || stockId === null) return null;
-    result.push({ ref: item.ref, ...(condition ? { condition } : {}), quantity, price, ...(stockId ? { stockId } : {}) });
+    if (!ref || condition === null || quantity === null || price === null || stockId === null) return null;
+    result.push({ ref, ...(condition ? { condition } : {}), quantity, price, ...(stockId ? { stockId } : {}) });
   }
   return result;
 }
@@ -465,12 +473,13 @@ export function parseRepairRecords(value: unknown): RepairRecord[] | null {
   const result: RepairRecord[] = [];
   for (const item of value) {
     if (!isObject(item) || !hasOnly(item, ['ref', 'from', 'target', 'quantity', 'price', 'to', 'roll'])) return null;
+    const ref = parseItemRef(item.ref);
     const from = stage(item.from);
     const target = stage(item.target);
     const to = stage(item.to);
     const quantity = int(item.quantity, 1, SHOP_LIMITS.quantity);
     const price = int(item.price, 0, SHOP_LIMITS.price);
-    if (typeof item.ref !== 'string' || !ITEM_REF.test(item.ref) || from === null || !target || to === null || quantity === null || price === null) return null;
+    if (!ref || from === null || !target || to === null || quantity === null || price === null) return null;
     let roll: RepairRecord['roll'];
     if (item.roll !== undefined) {
       if (!isObject(item.roll) || !hasOnly(item.roll, ['d20', 'total', 'dc'])) return null;
@@ -480,7 +489,7 @@ export function parseRepairRecords(value: unknown): RepairRecord[] | null {
       if (d20 === null || total === null || dc === null) return null;
       roll = { d20, total, dc };
     }
-    result.push({ ref: item.ref, ...(from ? { from } : {}), target, quantity, price, ...(to ? { to } : {}), ...(roll ? { roll } : {}) });
+    result.push({ ref, ...(from ? { from } : {}), target, quantity, price, ...(to ? { to } : {}), ...(roll ? { roll } : {}) });
   }
   return result;
 }

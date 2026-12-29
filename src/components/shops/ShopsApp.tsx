@@ -5,7 +5,7 @@
  * request; an open DM browser books it (ShopAutomat). DM roles write shops,
  * see cash and the trade journal and undo trades.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { withRules } from '../base/withRules';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
@@ -23,6 +23,7 @@ import { placeKeys } from '../../lib/quests/placeKeys';
 import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { createEntryNames } from '../character/entryNames';
+import { wearersLine } from '../character/wearer';
 import { formatPurse } from '../campaign/currency/labels';
 import type { ShopDraft } from './ShopEditor';
 import AiTag from '../campaign/assistant/AiTag';
@@ -54,13 +55,14 @@ import { activeStages, defaultStage, stageName, type ConditionSettings, type Con
 import { defaultConditionOf } from '../../lib/items/carried';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
-import { localize } from '../../lib/srd/content';
+import { campaignRef, contentKey, localize, parseContentRef } from '../../lib/srd/content';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
+import { describedStock } from '../../lib/shops/describedStock';
 import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
 import type { ShelfReading } from '../../lib/shops/shelfCopies';
-import { hasShelfRoom, shelfPapers, type PlunderRecord, type RepairRecord, type ShopCategory, type ShopEvent } from '../../lib/shops/shop';
+import { hasShelfRoom, shelfPapers, type PlunderRecord, type RepairRecord, type ShopCategory, type BaseStockLine, type ShopEvent, type StockLine } from '../../lib/shops/shop';
 import { PaperMovedError, deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 
@@ -113,8 +115,14 @@ export interface ShopContext {
   /** Items the DM may stock: reference, label, price info */
   items: { ref: string; label: string; info: ItemInfo }[];
   itemLabel: (ref: string) => string;
+  /** The name of a campaign item the reader can open; null for others */
+  campaignName: (ref: string) => string | null;
+  /** The reference with today's revision, as the items to pick have it */
+  currentRef: (ref: string) => string;
   /** Prices as both sides compute them: SRD as seeded, campaign items by id */
   infoOf: (ref: string) => ItemInfo | null;
+  /** Whom a campaign item fits (house rule "Only for"); null when everyone can equip it */
+  wearersOf: (ref: string) => string | null;
   stages: readonly ConditionStage[];
   conditions: ConditionSettings | null;
   defaultCondition: string | null;
@@ -192,10 +200,22 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       // Campaign items by id, so a newer revision still prices the same line
       const campaignInfo = new Map<string, ItemInfo>();
       for (const entry of campaign?.library.entries ?? []) if (entry.kind === 'item') campaignInfo.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data, `campaign:${entry.id}`));
+      const wearersOf = (ref: string): string | null => {
+        const wearers = content.get('item', ref)?.data.wearers;
+        return wearers ? wearersLine(wearers, dictionary, props.lang) : null;
+      };
       const infoOf = (ref: string): ItemInfo | null => {
-        if (ref.startsWith('campaign:')) return campaignInfo.get(ref.split('@')[0]) ?? null;
+        if (ref.startsWith('campaign:')) return campaignInfo.get(contentKey(ref)) ?? null;
         const item = srd.get('item', ref);
         return item ? itemInfoOf(item.data, ref) : null;
+      };
+      // Goods may be items only DM roles read or unlocked for some: who can open them reads their name
+      const campaignNames = new Map<string, string>((campaign?.library.entries ?? []).flatMap((entry) => (entry.kind === 'item' ? [[`campaign:${entry.id}`, localize(entry.payload.name, props.lang, ['en'])] as const] : [])));
+      const itemLabel = (ref: string) => (content.get('item', ref) ? '' : campaignNames.get(contentKey(ref))) || nameOf('item', ref);
+      const currentRef = (ref: string) => {
+        const parsed = parseContentRef(ref);
+        const revision = parsed?.source === 'campaign' ? campaign?.revisions.get(parsed.contentId) : undefined;
+        return parsed?.source === 'campaign' && revision ? campaignRef(parsed.contentId, revision) : ref;
       };
       const items = content
         .list('item')
@@ -209,8 +229,11 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         namesUnread: names === null,
         memberships,
         items,
-        itemLabel: (ref) => nameOf('item', ref),
+        itemLabel,
+        campaignName: (ref) => campaignNames.get(contentKey(ref)) || null,
+        currentRef,
         infoOf,
+        wearersOf,
         stages: activeStages(conditions),
         conditions,
         defaultCondition: defaultConditionOf(conditions),
@@ -243,6 +266,24 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     void reload();
   }, [reload]);
   useRealtime(props.campaignId, LIVE_TABLES, () => void reload(), { enabled: keys !== null, throttleMs: 1000 });
+
+  // Goods that lost their name get it back; customers who can't open the item read it there
+  const described = useRef(new Set<string>());
+  useEffect(() => {
+    if (!isDm || !context) return;
+    const describe = <T extends StockLine | BaseStockLine>(lines: readonly T[]) => describedStock(lines, context.campaignName, context.infoOf);
+    for (const { id, payload } of shops ?? []) {
+      if (described.current.has(id) || describe(payload.stock) === payload.stock) continue;
+      described.current.add(id);
+      updateShop(
+        props.campaignId,
+        id,
+        (shop, secret) => ({ shop: { ...shop, stock: [...describe(shop.stock)] }, secret: secret.baseStock ? { ...secret, baseStock: [...describe(secret.baseStock)] } : secret }),
+        context.keys,
+        identity,
+      ).catch((err: unknown) => console.error('[shops] Naming the goods of a shop failed:', err instanceof Error ? err.name : 'unknown'));
+    }
+  }, [isDm, context, shops, props.campaignId, identity]);
 
   // DM roles read the titles of the papers that lie here or went over the counter
   const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map());

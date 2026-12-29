@@ -17,6 +17,7 @@ import { priceLabel, stageLabel, type ShopContext, type ShopLabels } from './Sho
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/items';
+import '../../i18n/parts/wearers';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import type { ContentSource } from '../../lib/rules/srd521/content';
@@ -284,6 +285,7 @@ export default function ShopCart(props: ShopCartProps) {
               const soldOut = line.quantity !== null && line.quantity <= inCart;
               const stage = stageLabel(context, dictionary, line.condition);
               const name = label(line.ref, line.name);
+              const wearers = context.wearersOf(line.ref);
               return (
                 <li key={line.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
                   <span className="min-w-0 flex-1">
@@ -292,6 +294,11 @@ export default function ShopCart(props: ShopCartProps) {
                       {stage && <span className="text-fg-muted"> ({stage})</span>}
                     </span>
                     <span className="block text-2xs text-fg-muted">{line.quantity === null ? t.unlimited : line.quantity === 0 ? t.soldOut : formatMessage(t.inStock, { count: line.quantity })}</span>
+                    {wearers && (
+                      <span className="block text-2xs text-fg-muted">
+                        {dictionary.wearers.fact}: {wearers}
+                      </span>
+                    )}
                   </span>
                   <span className="text-sm font-medium text-heading">{unit === null ? t.notForSale : price(unit)}</span>
                   {trading && payload.open && unit !== null && (

@@ -20,6 +20,7 @@ import { texts as characterEdits } from './en/characterEdits';
 import { texts as characterWizard } from './en/characterWizard';
 import { texts as checkpoints } from './en/checkpoints';
 import { texts as restChoices } from './en/restChoices';
+import { texts as wearers } from './en/wearers';
 import { texts as toNpc } from './en/toNpc';
 import { texts as advancing } from './en/advancing';
 import { texts as items } from './en/items';
@@ -72,6 +73,7 @@ export const en = {
   ...characterWizard,
   ...checkpoints,
   ...restChoices,
+  ...wearers,
   ...toNpc,
   ...advancing,
   ...items,

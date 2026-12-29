@@ -5,7 +5,7 @@
  */
 import { finalAbilityScores, abilityModifier, resolvedAbilityScores } from './abilities.ts';
 import { armorClass } from './armorClass.ts';
-import { extraTraining, resolveBuild, type ResolvedBuild } from './choices.ts';
+import { extraTraining, resolveBuild, sizeOf, type ResolvedBuild } from './choices.ts';
 import type { RulesContent } from './content.ts';
 import { startingEquipment } from './equipment.ts';
 import { hitDicePool, maxHitPoints } from './hitPoints.ts';
@@ -30,7 +30,7 @@ export interface SheetContext {
   attuned?: readonly string[];
 }
 import type { WornArmor } from '../../play/equipment.ts';
-import { SIZES, SPEED_MODES, type Size, type SpeedMode } from '../../srd/schema.ts';
+import { SPEED_MODES, type SpeedMode } from '../../srd/schema.ts';
 
 export function deriveCharacterSheet(build: CharacterBuild, content: RulesContent, context: SheetContext = {}): CharacterSheet {
   return deriveFromResolved(resolveBuild(build, content), content, context);
@@ -83,13 +83,7 @@ export function deriveFromResolved(resolved: ResolvedBuild, content: RulesConten
   const speeds: Speeds = { walk: speed };
   for (const mode of SPEED_MODES) if (equalModes.has(mode)) speeds[mode] = speed;
 
-  const pickedSize = resolved.picks.get('species.size')?.[0];
-  const size: Size | null =
-    pickedSize && (SIZES as readonly string[]).includes(pickedSize)
-      ? (pickedSize as Size)
-      : species?.sizes.length === 1
-        ? species.sizes[0]
-        : null;
+  const size = sizeOf(resolved);
 
   const dex = abilityModifier(scores.dex);
   const casting = spellcastingClasses(resolved, content, scores, bonus, traits.spellSlots).map((info) => ({ ...info, saveDc: info.saveDc + spellDc, attackBonus: info.attackBonus + spellAttack }));

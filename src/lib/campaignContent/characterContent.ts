@@ -109,7 +109,7 @@ export function characterContentSources(
 // ---------------------------------------------------------------------------
 
 /** Keys whose references name something the entry works without: spell lists of a class */
-const LOOSE_KEYS: ReadonlySet<string> = new Set(['spellList', 'restSwap']);
+const LOOSE_KEYS: ReadonlySet<string> = new Set(['spellList', 'restSwap', 'wearers']);
 
 /** Every campaign reference inside `data`, however deep (grants, options, equipment, gifts) */
 function campaignRefsIn(value: unknown, found: Set<string>): void {

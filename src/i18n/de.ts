@@ -20,6 +20,7 @@ import { texts as characterEdits } from './de/characterEdits';
 import { texts as characterWizard } from './de/characterWizard';
 import { texts as checkpoints } from './de/checkpoints';
 import { texts as restChoices } from './de/restChoices';
+import { texts as wearers } from './de/wearers';
 import { texts as toNpc } from './de/toNpc';
 import { texts as advancing } from './de/advancing';
 import { texts as items } from './de/items';
@@ -72,6 +73,7 @@ export const de: TranslationDictionary = {
   ...characterWizard,
   ...checkpoints,
   ...restChoices,
+  ...wearers,
   ...toNpc,
   ...advancing,
   ...items,

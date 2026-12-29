@@ -185,6 +185,12 @@ export const texts = {
     weapon: "Weapon",
     weight: "Weight",
     xp: "XP",
+    wearers: "Only for",
+    "wearers.species": "Species",
+    "wearers.classes": "Classes",
+    "wearers.backgrounds": "Backgrounds",
+    "wearers.sizes": "Sizes",
+    "wearers.characters": "Named characters",
   },
   contentHistory: {
     open: "Version history",
@@ -305,6 +311,12 @@ export const texts = {
       copyButton: "Copy",
       noTargets: "There is no other campaign where you can add content and that doesn't have this entry yet.",
       copied: "Copied to {campaign}: {count} entries.",
+      quoted: "\"{name}\"",
+      /** "Only for" named only characters or content the target campaign doesn't have */
+      fitsAll: {
+        one: "{items} now fits everyone in {campaign}. Those who could equip it before don't exist there. Edit it there if it should be for certain wearers only.",
+        several: "{items} now fit everyone in {campaign}. Those who could equip them before don't exist there. Edit them there if they should be for certain wearers only.",
+      },
       copyForeign: "This can't be copied: it needs content by other authors ({names}).",
       copyMissing: "This can't be copied: it needs campaign content you can't open.",
       copyAlready: "The target campaign already has this entry. Use \"Transfer corrections\" instead.",

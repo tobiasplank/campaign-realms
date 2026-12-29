@@ -209,6 +209,7 @@ export const texts: typeof english = {
       mfaEnforced: "Die Zwei-Faktor-Authentifizierung ist auf dieser Plattform Pflicht und lässt sich nicht abschalten.",
       passwordRequired: "Gib dein Passwort ein, um die Zwei-Faktor-Authentifizierung abzuschalten.",
       passwordInvalid: "Das Passwort stimmt nicht.",
+      tooManyPasswords: "Zu viele falsche Passwörter. Bitte warte 15 Minuten.",
       disableFailed: "Die Zwei-Faktor-Authentifizierung konnte nicht abgeschaltet werden.",
     },
     mfaSetup: {
@@ -270,6 +271,10 @@ export const texts: typeof english = {
       serverError: "Interner Weltenfehler. Bitte wende dich an deinen DM.",
       tryLater: "Das hat gerade nicht geklappt. Bitte versuche es später noch einmal.",
       emailNotConfirmed: "Bitte bestätige zuerst deine E-Mail-Adresse.",
+      tooManyPasswords: "Zu viele Versuche in kurzer Zeit. Bitte warte 15 Minuten oder setze dein Passwort zurück.",
+      tooManyPasswordsAccount: "Bei diesem Konto gab es gerade sehr viele falsche Versuche. Melde dich mit einem Gerät an, das du schon benutzt hast, oder setze dein Passwort zurück.",
+      tooManyCodes: "Zu viele falsche Codes. Bitte warte 15 Minuten.",
+      tooManyCodesAccount: "Bei diesem Konto gab es gerade sehr viele falsche Codes. Melde dich mit einem Gerät an, das du schon benutzt hast, oder warte eine Stunde.",
       confirmFailed: "Dieser Bestätigungslink ist ungültig oder abgelaufen. Melde dich an, um einen neuen anzufordern.",
       rateLimited: "Zu viele Versuche in kurzer Zeit. Bitte warte ein paar Minuten.",
       oauthFailed: "Die Anmeldung über diesen Anbieter hat nicht geklappt. Versuche es erneut oder nutze dein Passwort.",

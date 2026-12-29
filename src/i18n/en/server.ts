@@ -207,6 +207,7 @@ export const texts = {
       mfaEnforced: "Two-factor authentication is required on this platform and can't be turned off.",
       passwordRequired: "Enter your password to turn off two-factor authentication.",
       passwordInvalid: "The password is not correct.",
+      tooManyPasswords: "Too many wrong passwords. Please wait 15 minutes.",
       disableFailed: "Two-factor authentication could not be turned off.",
     },
     mfaSetup: {
@@ -268,6 +269,10 @@ export const texts = {
       serverError: "Internal realm error. Please contact the dungeon master.",
       tryLater: "That did not work just now. Please try again later.",
       emailNotConfirmed: "Please confirm your email address first.",
+      tooManyPasswords: "Too many attempts in a short time. Please wait 15 minutes or reset your password.",
+      tooManyPasswordsAccount: "There were a great many wrong attempts on this account just now. Sign in with a device you have used before, or reset your password.",
+      tooManyCodes: "Too many wrong codes. Please wait 15 minutes.",
+      tooManyCodesAccount: "There were a great many wrong codes on this account just now. Sign in with a device you have used before, or wait an hour.",
       confirmFailed: "This confirmation link is invalid or has expired. Sign in to request a new one.",
       rateLimited: "Too many attempts in a short time. Please wait a few minutes.",
       oauthFailed: "Signing in with this provider did not work. Please try again or use your password.",

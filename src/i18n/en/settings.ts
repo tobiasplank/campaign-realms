@@ -125,6 +125,7 @@ export const texts = {
         emailInvalid: "Please enter a valid email address.",
         passwordRequired: "Enter your current password to change your email address.",
         passwordInvalid: "The current password is wrong. Your email address was not changed.",
+        tooManyPasswords: "Too many wrong passwords. Please wait 15 minutes. Your email address was not changed.",
         emailTaken: "This email address belongs to another account.",
         emailFailed: "The email address could not be changed.",
         rateLimited: "Too many emails in a short time. Please wait a few minutes.",
