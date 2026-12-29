@@ -6,6 +6,7 @@
 import { apiFetch } from '../api/request';
 import { base64ToBytes } from '../crypto/encoding';
 import { decryptPortrait } from '../crypto/keyWrap';
+import { pictureBlob } from '../images/pictureBlob';
 
 export const PORTRAIT_BUCKET = 'character-avatars';
 /** Upper bound of a decrypted portrait before it is decoded */
@@ -13,7 +14,7 @@ export const MAX_PORTRAIT_BYTES = 512 * 1024;
 export const MAX_PORTRAIT_EDGE = 1024;
 
 /**
- * Downloads and decrypts a portrait; returns a WebP blob, or null when the
+ * Downloads and decrypts a portrait; returns the picture, or null when the
  * file is missing, damaged or not a reasonable image.
  */
 export async function loadPortrait(portrait: { path: string; key: string }): Promise<Blob | null> {
@@ -23,7 +24,7 @@ export async function loadPortrait(portrait: { path: string; key: string }): Pro
     const encrypted = new Uint8Array(await response.arrayBuffer());
     if (encrypted.length > MAX_PORTRAIT_BYTES + 64) return null;
     const bytes = await decryptPortrait(encrypted, base64ToBytes(portrait.key));
-    const blob = new Blob([bytes.slice().buffer], { type: 'image/webp' });
+    const blob = pictureBlob(bytes);
     const bitmap = await createImageBitmap(blob);
     const fits = bitmap.width <= MAX_PORTRAIT_EDGE && bitmap.height <= MAX_PORTRAIT_EDGE;
     bitmap.close();

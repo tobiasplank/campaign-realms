@@ -8,6 +8,7 @@
  * their own key and stored in the campaign's secure bucket (charged to the
  * campaign quota); path and key live inside the encrypted book.
  */
+import { pictureBlob } from '../images/pictureBlob';
 import { apiFetch } from '../api/request';
 import { fetchWire } from '../api/client';
 import { looseObject, str } from '../api/wire';
@@ -62,9 +63,8 @@ async function toCoinWebp(file: Blob): Promise<Blob> {
   if (!context) throw new Error('canvas unavailable');
   context.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, IMAGE_EDGE, IMAGE_EDGE);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
-  if (!blob) throw new Error('encoding failed');
-  return blob;
+  const { encodePicture } = await import('../images/encode');
+  return encodePicture(canvas, 0.85);
 }
 
 export class CoinImageError extends Error {
@@ -102,7 +102,7 @@ export function loadCoinImageUrl(image: { path: string; key: string }): Promise<
       const encrypted = new Uint8Array(await response.arrayBuffer());
       if (encrypted.length > MAX_IMAGE_BYTES + 64) return null;
       const bytes = await decryptPortrait(encrypted, base64ToBytes(image.key));
-      return URL.createObjectURL(new Blob([bytes.slice().buffer], { type: 'image/webp' }));
+      return URL.createObjectURL(pictureBlob(bytes));
     } catch {
       return null;
     }

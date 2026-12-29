@@ -10,6 +10,7 @@ import { generateRawAesKey } from '../crypto/aes';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
 import { decryptPortrait, encryptPortrait } from '../crypto/keyWrap';
 import { fetchWire } from '../api/client';
+import { pictureBlob } from '../images/pictureBlob';
 import { looseObject, str } from '../api/wire';
 import { parseWikiImage, WIKI_IMAGE_LIMITS, type WikiImage } from './imagePayload';
 
@@ -36,9 +37,8 @@ export async function toWebp(file: Blob, edge: number, quality = 0.85): Promise<
   if (!context) throw new Error('canvas unavailable');
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
-  if (!blob) throw new Error('encoding failed');
-  return { blob, width, height };
+  const { encodePicture } = await import('../images/encode');
+  return { blob: await encodePicture(canvas, quality), width, height };
 }
 
 export class WikiImageError extends Error {
@@ -89,7 +89,7 @@ export function loadWikiImageUrl(image: Pick<WikiImage, 'path' | 'key'>): Promis
       const encrypted = new Uint8Array(await response.arrayBuffer());
       if (encrypted.length > WIKI_IMAGE_LIMITS.bytes + 64) return null;
       const bytes = await decryptPortrait(encrypted, base64ToBytes(image.key));
-      return URL.createObjectURL(new Blob([bytes.slice().buffer], { type: 'image/webp' }));
+      return URL.createObjectURL(pictureBlob(bytes));
     } catch {
       return null;
     }

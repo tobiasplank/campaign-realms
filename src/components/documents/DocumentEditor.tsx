@@ -61,7 +61,7 @@ export default function DocumentEditor(props: DocumentEditorProps) {
 }
 
 /** Larger ones are not shown to readers (`loadPortraitUrl`) */
-const PICTURE_PRESET = { maxWidth: MAX_PORTRAIT_EDGE, maxHeight: MAX_PORTRAIT_EDGE, quality: 0.8, targetFormat: 'image/webp' as const };
+const PICTURE_PRESET = { maxWidth: MAX_PORTRAIT_EDGE, maxHeight: MAX_PORTRAIT_EDGE, quality: 0.8 };
 /** Between the pages while passages are looked up in all of them; a form feed can't be typed */
 const PAGE_BREAK = '\f';
 type Preview = 'open' | 'sealed' | 'plain';

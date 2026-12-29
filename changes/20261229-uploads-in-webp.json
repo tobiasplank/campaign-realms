@@ -1,0 +1,11 @@
+{
+  "parts": {
+    "design-system": "patch",
+    "characters": "patch",
+    "codex": "patch",
+    "shops": "patch",
+    "documents": "patch",
+    "quests": "patch"
+  },
+  "summary": "Store uploaded pictures as WebP in browsers that can't write it themselves"
+}
