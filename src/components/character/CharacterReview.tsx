@@ -63,7 +63,6 @@ import CampaignRulesGate from './CampaignRulesGate';
 import { useAllowances } from './useAllowances';
 import { allowanceOf, splitProblems } from '../../lib/characters/allowances';
 import { changeAllowance } from '../../lib/characters/allowanceStore';
-import RulePoints from './RulePoints';
 import { CHARACTER_OPTION_KINDS } from '../../lib/campaignContent/characterContent';
 import { resolveBuild, type ResolvedBuild } from '../../lib/rules/srd521/choices';
 import { characterProblems, type Problem } from '../../lib/rules/srd521/problems';
@@ -83,7 +82,8 @@ import { useCreatureNames } from './sheet/useCreatureNames';
 import { later } from '../base/Later';
 import '../../styles/sheet.css';
 
-// Loaded when it is shown (fix plan S8)
+// Loaded when they are shown (fix plan S8); most sheets have no open points
+const RulePoints = later(() => import('./RulePoints'), { spinner: true });
 const AssignCompanion = later(() => import('./AssignCompanion'), { spinner: true });
 
 interface CharacterReviewProps {
@@ -639,7 +639,7 @@ function Review({
                 </Alert>
               ))}
               {points.length === 0 && !waits?.companions.length && !waits?.renew && <Alert tone="success">{t.rulesOk}</Alert>}
-              {resolved && (
+              {resolved && points.length + allowed.length > 0 && (
                 <RulePoints
                   points={points}
                   allowed={allowed}

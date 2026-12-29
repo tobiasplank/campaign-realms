@@ -40,7 +40,6 @@ export default function RulePoints({ points, allowed, issues, resolved, unknown,
   const t = dictionary.takeover.card;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (points.length === 0 && allowed.length === 0) return null;
 
   const about = (point: Problem) => describeProblem(point.issue, issues, resolved, labels, dictionary, lang, { kind: 'dm', name: characterName });
   const change = async (point: Problem, on: boolean) => {
