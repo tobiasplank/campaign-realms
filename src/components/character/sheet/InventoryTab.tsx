@@ -27,6 +27,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/assistant';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/supplies';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/vocabulary';
 import '../../../i18n/parts/trades';
@@ -264,7 +265,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const lineWeight = (line: TransferLine) => line.items.reduce((sum, item) => sum + ('ref' in item ? itemWeight(itemOf(item.ref)) * item.quantity : 0), 0) + Object.values(line.coins).reduce((sum, count) => sum + count, 0) / COINS_PER_POUND;
   // Taking more than the carrying capacity allows is refused (SRD: a creature can't carry more)
   const tooHeavy = (gain: number) => gain > 0 && weight + gain > capacity;
-  const refuseHeavy = () => showToast(formatMessage(dictionary.characters.needs.refused, { capacity: formatMeasure(capacity, 'pound', lang) }), 'warning');
+  const refuseHeavy = () => showToast(formatMessage(dictionary.needs.refused, { capacity: formatMeasure(capacity, 'pound', lang) }), 'warning');
   const guardedLedger: LedgerView | null = ledger
     ? {
         ...ledger,
@@ -551,7 +552,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         )}
         {equipment && (
           <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-supplies space-y-4 lg:only:col-span-2" data-drawing="2">
-            <h3 className="font-serif text-lg font-bold text-heading">{dictionary.characters.needs.heading}</h3>
+            <h3 className="font-serif text-lg font-bold text-heading">{dictionary.needs.heading}</h3>
             <NeedsBars
               food={equipment.sustenance?.food ?? 0}
               foodNeed={needs.food}
@@ -707,7 +708,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
               if (from && entry) savePacks(unpackItem(packs, from, entry, entry.quantity));
             }}
           >
-          {(dragging?.from || dragging?.fromSlot) && <p className="realm-loose__hint">{dragging.fromSlot ? e.takeOffHere : dictionary.characters.packs.unpackHere}</p>}
+          {(dragging?.from || dragging?.fromSlot) && <p className="realm-loose__hint">{dragging.fromSlot ? e.takeOffHere : dictionary.packs.unpackHere}</p>}
           <ItemCards
             cards={cards}
             dictionary={dictionary}
