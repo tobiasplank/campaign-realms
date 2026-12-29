@@ -10,6 +10,8 @@ export interface NeedsYouRow {
   key: string;
   icon: IconName;
   text: string;
+  /** The word on what opens it, so the overview needs no texts of these parts */
+  openLabel: string;
   /** Where it is answered, or what opens it on this page */
   open: string | (() => void);
 }

@@ -65,7 +65,7 @@ export default function AskedRolls({ asks, onTake, roller, onHeal, character, di
       dismissToast(topicOf(id));
     }
   }, [asks, dialogOpen, hint]);
-  useEffect(() => setNeedsYou(source, asks.map((ask) => ({ key: topicOf(ask.id), icon: 'dices', text: textOf(ask), open: () => open(ask.id) }))), [source, asks, textOf, open]);
+  useEffect(() => setNeedsYou(source, asks.map((ask) => ({ key: topicOf(ask.id), icon: 'dices', text: textOf(ask), openLabel: t.open, open: () => open(ask.id) }))), [source, asks, textOf, open, t.open]);
   useEffect(() => {
     const shown = hinted.current;
     return () => {

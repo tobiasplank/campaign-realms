@@ -126,7 +126,7 @@ function OnSheet({ characterId, publicId, named, name, lang }: RollTakeoverProps
     const text = named && name ? formatMessage(t.rollOnSheetFor, { character: name }) : t.rollOnSheet;
     const href = characterPath(publicId);
     showLastingToast(text, { label: t.openSheet, run: () => window.location.assign(href) }, 'info', topic);
-    setNeedsYou(topic, [{ key: topic, icon: 'dices', text, open: href }]);
+    setNeedsYou(topic, [{ key: topic, icon: 'dices', text, openLabel: t.open, open: href }]);
     return () => {
       dismissToast(topic);
       setNeedsYou(topic, []);

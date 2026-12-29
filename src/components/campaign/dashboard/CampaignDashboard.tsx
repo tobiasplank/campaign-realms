@@ -34,7 +34,6 @@ import { useSrdPicture } from '../../../lib/srd/useSrdPicture';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import IdentityGate from '../../identity/IdentityGate';
 import { getTranslations, type Locale } from '../../../i18n';
-import '../../../i18n/parts/asks';
 import '../../../i18n/parts/dashboards';
 import '../../../i18n/parts/identity';
 import '../../../i18n/parts/logs';
@@ -843,13 +842,13 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
           {attentionFailed && <Alert tone="danger">{t.loadFailed}</Alert>}
           {own.length > 0 && (
             <ul className="space-y-2">
-              {own.map(({ key, icon, text, open: action }) =>
+              {own.map(({ key, icon, text, openLabel, open: action }) =>
                 typeof action === 'string' ? (
-                  <AttentionRow key={key} icon={icon} text={text} href={action} linkLabel={dictionary.asks.open} />
+                  <AttentionRow key={key} icon={icon} text={text} href={action} linkLabel={openLabel} />
                 ) : (
                   <AttentionRow key={key} icon={icon} text={text}>
                     <Button size="sm" variant="ghost" icon="arrow-right" onClick={action}>
-                      {dictionary.asks.open}
+                      {openLabel}
                     </Button>
                   </AttentionRow>
                 ),

@@ -59,7 +59,7 @@ export default function OwnOffers({ lang, userId, campaignId, named }: OwnOffers
       shown.current.delete(topic);
       dismissToast(topic);
     }
-    setNeedsYou('offers', offers.map((offer) => ({ key: topicOf(offer), icon: ICONS[offer.kind], text: textOf(offer), open: hrefOf(offer) })));
+    setNeedsYou('offers', offers.map((offer) => ({ key: topicOf(offer), icon: ICONS[offer.kind], text: textOf(offer), openLabel: t.open, open: hrefOf(offer) })));
   });
   useEffect(() => {
     const hints = shown.current;
