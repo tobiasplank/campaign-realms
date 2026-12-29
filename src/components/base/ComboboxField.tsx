@@ -7,7 +7,8 @@
  * one value from a long list (an item of about 500): the field shows the
  * chosen name, focus opens the list and a pick replaces the value.
  */
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { opensAbove } from '../../lib/ui/listSide';
 import Icon from './Icon';
 import SearchField from './SearchField';
 
@@ -46,6 +47,15 @@ const fold = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
 
+/** Everything around the field that cuts off or scrolls what reaches over its edge */
+function areasAround(field: HTMLElement): DOMRect[] {
+  const areas: DOMRect[] = [];
+  for (let area = field.parentElement; area && area !== document.body; area = area.parentElement) {
+    if (getComputedStyle(area).overflowY !== 'visible') areas.push(area.getBoundingClientRect());
+  }
+  return areas;
+}
+
 export default function ComboboxField({
   label,
   options,
@@ -68,7 +78,9 @@ export default function ComboboxField({
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [above, setAbove] = useState(false);
   const closeTimer = useRef<number | null>(null);
+  const list = useRef<HTMLUListElement>(null);
 
   const selected = useMemo(() => new Set(value), [value]);
   const matches = useMemo(() => {
@@ -79,6 +91,14 @@ export default function ComboboxField({
   const canCreate = Boolean(create && query.trim());
   const count = matches.length + (canCreate ? 1 : 0);
   const expanded = open && !full && (count > 0 || query.trim() !== '');
+
+  // Asked once per opening, for the longest list, so typing never makes it jump
+  useLayoutEffect(() => {
+    const field = list.current?.parentElement;
+    if (!expanded || !list.current || !field) return;
+    const height = parseFloat(getComputedStyle(list.current).maxHeight) + 8;
+    setAbove(opensAbove(field.getBoundingClientRect(), height, { top: 0, bottom: window.innerHeight }, areasAround(field)));
+  }, [expanded]);
 
   const labelFor = (entry: string) => options.find((option) => option.value === entry)?.label ?? labelOf?.(entry) ?? entry;
   const add = (entry: string) => {
@@ -157,7 +177,7 @@ export default function ComboboxField({
             }}
           />
           {expanded && (
-            <ul id={listId} role="listbox" aria-label={label} className="realm-listbox absolute z-20 mt-1 max-h-64 w-full overflow-auto rounded-xl py-1">
+            <ul ref={list} id={listId} role="listbox" aria-label={label} className={`realm-listbox absolute z-20 max-h-64 w-full overflow-auto rounded-xl py-1 ${above ? 'bottom-full mb-1' : 'mt-1'}`}>
               {matches.map((option, index) => (
                 // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events -- the input drives the options with arrow keys and Enter (aria-activedescendant)
                 <li
