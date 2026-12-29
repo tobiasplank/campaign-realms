@@ -132,8 +132,9 @@ export default function ParticipantBoard({ dictionary, options, participants, on
                     {option.detail && ` · ${formatMessage(t.challengeValue, { cr: option.detail })}`}
                   </span>
                 </button>
-                <span className="realm-cover__keep flex items-center gap-2">
-                  <InfoMarker className="realm-info-dot--slide" />
+                {/* Beside the kept button, not inside: a press on it has to reach the row that opens the details */}
+                <InfoMarker className="realm-info-dot--slide [--slide-gap:0.75rem]" />
+                <span className="realm-cover__keep">
                   <Button size="sm" variant="secondary" icon="plus" disabled={full} onClick={() => add(option)} aria-label={formatMessage(w.addNamed, { name: option.name })} title={formatMessage(w.addNamed, { name: option.name })} />
                 </span>
               </li>
