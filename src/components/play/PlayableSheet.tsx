@@ -132,15 +132,15 @@ export function PlaySession({
   userId: string;
   opened: PlayOpened;
   sheet: CharacterSheet;
-  /** The owner's page: the revision `sheet` was stored with, which goes up when a DM role changes it live */
-  sheetRevision?: number;
+  /** The revision `sheet` was stored with, which goes up when a DM role changes it live; null for an NPC (`playLimits`) */
+  sheetRevision: number | null;
   content: RulesContent;
   dictionary: TranslationDictionary;
   name: string;
   children: (session: PlaySessionValue) => ReactNode;
 }) {
   const own = useMemo(() => playLimits(sheet, content, sheetRevision), [sheet, content, sheetRevision]);
-  const play = usePlayState({
+  const stored = usePlayState({
     keyVersion,
     // Play state of companions no longer on the sheet is dropped with the next save
     initial: keepCompanions(openedPlayState(opened.state?.value ?? emptyPlayState(), own), (opened.sheet?.companions ?? []).map((companion) => companion.id)),
@@ -153,8 +153,10 @@ export function PlaySession({
     ...(rebase ? { rebase } : {}),
     ...(channel ? { channel, parse: parsePlayState } : {}),
   });
-  const { state, update, leader } = play;
-  const limits = useFittedPlay(play, own, opened.state?.value, !opened.stateDamaged && writable);
+  const { update, leader } = stored;
+  // DM roles store nothing here: `external` fits what the owner stored
+  const { state, limits } = useFittedPlay(stored, own, opened.state?.value, !opened.stateDamaged && writable && !askRoll);
+  const play = { ...stored, state };
   const [fighting, setFighting] = useState(false);
   const characterId = encounterLink?.characterId ?? null;
   const fight = useMemo<SheetFight | null>(
@@ -234,10 +236,10 @@ export function PlaySession({
     changedText: dictionary.characters.play.requests.changed,
   });
   // In a campaign the play state is stored right away, so DM roles can see the sheet at the table
-  const stored = useRef(false);
+  const begun = useRef(false);
   useEffect(() => {
-    if (stored.current || !requestLink || opened.state || opened.stateDamaged || !writable || !leader) return;
-    stored.current = true;
+    if (begun.current || !requestLink || opened.state || opened.stateDamaged || !writable || !leader) return;
+    begun.current = true;
     update(state);
   }, [requestLink, opened.state, opened.stateDamaged, writable, leader, update, state]);
   useExternal(external ?? null, limits, update);

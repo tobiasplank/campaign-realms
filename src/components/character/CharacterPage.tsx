@@ -543,7 +543,7 @@ function View({
       rebase={rebase}
       userId={identity.userId}
       opened={opened}
-      sheetRevision={opened.sheetHandle?.revision}
+      sheetRevision={opened.sheetHandle?.revision ?? null}
       sheet={sheet}
       content={content}
       dictionary={dictionary}

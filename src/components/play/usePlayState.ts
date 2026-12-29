@@ -43,6 +43,8 @@ export interface PlayStateStore<T = CharacterPlayState> {
    * (what a DM role sent). `back`: takes an earlier change back, so damage that returns is no new hit
    */
   update: (next: Change<T>, repeated?: boolean, back?: boolean) => void;
+  /** Fits the state to the sheet: stored like a change, but nobody made one, so what other devices stored meanwhile wins */
+  fit: (change: (now: T) => T) => void;
   /** What this page last took over from another device or put back as it was, and when it last took over a state */
   taken: { readonly current: Taken<T> };
   /** This page stores the play state; others in the browser follow it (S2). Automatic bookings run only here */
@@ -347,6 +349,21 @@ export function usePlayState<T = CharacterPlayState>({
     [enabled, normalized, schedule],
   );
 
+  const fit = useCallback(
+    (change: (now: T) => T) => {
+      if (conflict.current) return;
+      const value = change(latest.current);
+      base.current = change(base.current);
+      if (value === latest.current) return;
+      latest.current = value;
+      setState(value);
+      if (!enabled) return;
+      bus.current?.postMessage({ type: 'state', value, own: false } satisfies ChannelMessage<T>);
+      schedule(value);
+    },
+    [enabled, schedule],
+  );
+
   /** The member is back: whether another device stored meanwhile. False when the server was not reached */
   const look = useRef<() => Promise<boolean>>(async () => true);
   look.current = async () => {
@@ -489,5 +506,5 @@ export function usePlayState<T = CharacterPlayState>({
     };
   }, []);
 
-  return { state, update, taken, leader, stopped: stopped || !enabled, saving, settled, failed, sectionKey };
+  return { state, update, fit, taken, leader, stopped: stopped || !enabled, saving, settled, failed, sectionKey };
 }

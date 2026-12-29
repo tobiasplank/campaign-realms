@@ -210,7 +210,7 @@ export interface PlayResource {
 
 export interface PlayLimits {
   maxHp: number;
-  /** Revision of the owner's stored sheet they come from; only the owner's pages know it */
+  /** Revision of the owner's stored sheet they come from; absent where no stored play state is fitted to it */
   sheet?: number;
   conModifier: number;
   /** Spell slots per spell level, index 0 = level 1 */
@@ -226,7 +226,12 @@ export interface PlayLimits {
   useTempHp?: { use: string; amount: number }[];
 }
 
-export function playLimits(sheet: CharacterSheet, content: RulesContent, revision?: number): PlayLimits {
+/**
+ * `revision`: of the stored sheet of a player's character, wherever its play
+ * state is read with these limits; without it, damage counted on a higher
+ * maximum looks like dying. null: an NPC, or no play state at all.
+ */
+export function playLimits(sheet: CharacterSheet, content: RulesContent, revision: number | null): PlayLimits {
   const casting = sheet.spellcastingClasses;
   // Extra slots of homebrew grants are part of the casting classes' slots; without such a class they stand alone
   const slots = casting.find((info) => info.spellSlots.length > 0)?.spellSlots ?? sheet.traits?.spellSlots ?? [];

@@ -21,7 +21,7 @@ const build = (cls: string, level: number, patch: Partial<CharacterBuild> = {}):
   purchases: [],
   ...patch,
 });
-const usesOf = (value: CharacterBuild) => new Map(playLimits(deriveCharacterSheet(value, srd), srd).uses.map((use) => [use.key, `${use.max} ${use.recharge}`]));
+const usesOf = (value: CharacterBuild) => new Map(playLimits(deriveCharacterSheet(value, srd), srd, null).uses.map((use) => [use.key, `${use.max} ${use.recharge}`]));
 
 describe('limited uses of SRD features', () => {
   it.each([
