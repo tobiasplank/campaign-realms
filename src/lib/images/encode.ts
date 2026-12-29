@@ -15,9 +15,26 @@ export interface EncodeTools {
   refused?: boolean;
 }
 
+/** Loads something once; after a failure the next call tries again */
+export function loadedOnce<T>(load: () => Promise<T>): () => Promise<T> {
+  let loading: Promise<T> | null = null;
+  return () => {
+    loading ??= load().catch((err: unknown) => {
+      loading = null;
+      throw err;
+    });
+    return loading;
+  };
+}
+
 const TOOLS: EncodeTools = {
   write: (canvas, type, quality) => ('convertToBlob' in canvas ? canvas.convertToBlob({ type, quality }) : new Promise((resolve) => canvas.toBlob(resolve, type, quality))),
-  encoder: async () => (await import('@jsquash/webp/encode')).default,
+  encoder: loadedOnce(async () => {
+    const { default: encode, init } = await import('@jsquash/webp/encode');
+    // Started here: by itself it keeps a failed start until the page loads again
+    await init();
+    return encode;
+  }),
 };
 
 const contextOf = (canvas: Canvas): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D => {

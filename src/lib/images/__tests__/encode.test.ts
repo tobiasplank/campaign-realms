@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { encodePicture, type EncodeTools } from '../encode';
+import { encodePicture, loadedOnce, type EncodeTools } from '../encode';
 import { pictureBlob } from '../pictureBlob';
 
 /** A canvas that remembers what was painted below the picture */
@@ -32,6 +32,17 @@ describe('writing a picture', () => {
     await encodePicture(canvasOf().canvas, 0.8, tools);
     expect((await encodePicture(canvasOf().canvas, 0.8, tools)).type).toBe('image/webp');
     expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the encoder once, and tries again after a failure', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const load = vi.fn(async () => async () => new ArrayBuffer(7)).mockRejectedValueOnce(new Error('offline'));
+    const tools: EncodeTools = { write: withoutWebp, encoder: loadedOnce(load) };
+    const types = [];
+    for (let picture = 0; picture < 3; picture++) types.push((await encodePicture(canvasOf().canvas, 0.8, tools)).type);
+    expect(types).toEqual(['image/jpeg', 'image/webp', 'image/webp']);
+    expect(load).toHaveBeenCalledTimes(2);
+    quiet.mockRestore();
   });
 
   it('writes JPEG on a white ground when the encoder does not load', async () => {
