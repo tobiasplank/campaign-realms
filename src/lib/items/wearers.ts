@@ -6,9 +6,9 @@
  * worn already stays on. The Dungeon Master's exception is the character's
  * id among the named ones.
  */
-import type { Size } from '../srd/schema.ts';
-import type { ItemWearers } from '../srd/schema.ts';
-import { localize, type LocalizedText } from '../srd/content.ts';
+import type { ItemWearers, Size } from '../srd/schema.ts';
+import { formatMessage } from '../ui/format.ts';
+import { localize } from '../srd/content.ts';
 import { refKey } from '../rules/srd521/content.ts';
 import type { CharacterBuild } from '../rules/srd521/types.ts';
 import type { ItemLike } from '../play/equipment.ts';
@@ -54,28 +54,28 @@ export function fitsWearers(wearers: ItemWearers | undefined, wearer: Wearer): b
 
 export const mayEquip = (item: ItemLike, wearer: Wearer): boolean => isNamedWearer(item?.data.wearers, wearer.id) || fitsWearers(item?.data.wearers, wearer);
 
-/** Words of the reason (`wearers` in the dictionaries) */
+/** Words of the list (`wearers` in the dictionaries) */
 export interface WearerTexts {
-  only: string;
+  /** Where only certain characters are named; their names stay with the Dungeon Master */
   named: string;
   fields: { species: string; classes: string; backgrounds: string; sizes: string };
 }
 
 /**
- * "Only for: Dwarf or Goblin", with several fields each under its name. The
- * names stored with the item count, a player may not know the entry itself.
+ * Who it fits: "Dwarf or Goblin", with several fields each under its name.
+ * The names stored with the item count, a player may not know the entry itself.
  */
-export function wearersText(wearers: ItemWearers, texts: WearerTexts, sizes: Record<Size, string>, lang: string, format: (text: string, values: Record<string, string>) => string): string {
+export function wearersText(wearers: ItemWearers, texts: WearerTexts, sizes: Record<Size, string>, lang: string): string {
   const either = new Intl.ListFormat(lang, { type: 'disjunction' });
   const parts = [
     ...KINDS.flatMap((kind) => (wearers[kind] ? [{ kind, names: either.format(wearers[kind].map((entry) => localize(entry.name, lang, ['en']))) }] : [])),
     ...(wearers.sizes ? [{ kind: 'sizes' as const, names: either.format(wearers.sizes.map((size) => sizes[size])) }] : []),
   ];
   if (parts.length === 0) return texts.named;
-  return format(texts.only, { who: parts.map(({ kind, names }) => (parts.length > 1 || kind === 'sizes' ? format(texts.fields[kind], { names }) : names)).join(' · ') });
+  return parts.map(({ kind, names }) => (parts.length > 1 || kind === 'sizes' ? formatMessage(texts.fields[kind], { names }) : names)).join(' · ');
 }
 
-/** The item with the character named or no longer named; null when nothing changes */
+/** The item with the character named or no longer named; null when nothing changes or nobody would be left */
 export function withNamedWearer(wearers: ItemWearers, id: string, on: boolean): ItemWearers | null {
   const named = wearers.characters ?? [];
   if (named.includes(id) === on) return null;
@@ -85,5 +85,3 @@ export function withNamedWearer(wearers: ItemWearers, id: string, on: boolean): 
   if (characters.length === 0 && Object.keys(rest).length === 0) return null;
   return characters.length > 0 ? { ...rest, characters } : rest;
 }
-
-export type NamedEntry = { ref: string; name: LocalizedText };

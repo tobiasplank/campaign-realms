@@ -20,6 +20,7 @@ import {
   type CreatureType,
   type DamageType,
   type ItemData,
+  type ItemWearers,
   type ItemRarity,
   type ItemSlot,
   type ConsumeVerb,
@@ -497,6 +498,8 @@ export const AMMUNITION_SLUGS = ['arrows', 'bolts', 'firearm-bullets', 'needles'
 
 export interface ItemForm {
   itemKind: ItemFormKind;
+  /** House rule "Only for" (src/lib/items/wearers.ts); null: everyone. Empty while nothing is chosen */
+  wearers: ItemWearers | null;
   /** In gold pieces; null when the item has no price */
   costGp: number | null;
   weight: number | null;
@@ -596,6 +599,7 @@ type ItemUseCategory = NonNullable<ItemData['use']>['category'];
 const WORN_CATEGORIES: readonly ItemUseCategory[] = ['gear', 'focus', 'clothing'];
 
 export const blankItem = (): ItemForm => ({
+  wearers: null,
   itemKind: 'gear',
   costGp: null,
   weight: null,
@@ -682,6 +686,7 @@ export function itemFromData(data: ItemData, lang: string): ItemForm {
     };
   }
   if (data.armor) form.armor = { ...data.armor, strength: data.armor.strength ?? null };
+  form.wearers = data.wearers ?? null;
   if (data.durability) {
     form.durabilityUses = data.durability.uses ?? null;
     form.indestructible = data.durability.indestructible ?? false;
@@ -760,6 +765,9 @@ export function withItemBase(form: ItemForm, slug: string | null, data: ItemData
     kept: { ...form.kept, base: slug },
   };
 }
+
+/** Whether an item is worn or held at all, so it can name who may */
+export const itemIsWorn = (form: ItemForm): boolean => form.itemKind !== 'gear' || (itemToData({ ...form, wearers: null }, 'en').use?.slots?.length ?? 0) > 0;
 
 export function itemToData(form: ItemForm, lang: string): ItemData {
   const data: { -readonly [K in keyof ItemData]: ItemData[K] } = {};
@@ -859,6 +867,8 @@ export function itemToData(form: ItemForm, lang: string): ItemData {
       }));
     if (spells.length > 0 && form.spellSaveDc !== null) data.spellSaveDc = form.spellSaveDc;
   }
+  // Only what is worn or held can name who may; nothing chosen fits everyone
+  if (form.wearers && Object.keys(form.wearers).length > 0 && (data.weapon || data.armor || data.use?.slots?.length)) data.wearers = form.wearers;
   return data;
 }
 

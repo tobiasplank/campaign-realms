@@ -5,6 +5,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { later } from '../base/Later';
+import { WearerContext } from '../character/wearer';
+import { wearerOf } from '../../lib/items/wearers';
 import { ItemCareContext, useItemCare } from '../character/useItemCare';
 import { RepairOffersContext, useRepairLink, useRepairOffers } from '../character/useRepairOffers';
 import { castOptions, castWith, itemSpellGrants, optionFor, spellbookEntries, type CastWay } from '../../lib/play/spellbook';
@@ -369,6 +371,8 @@ export function PlayableSheet({
   const restOnly = !spellsAfterRest ? null : { open: shown ? showRestChoices : asked && restSwaps[asked] ? () => openRest(asked) : null };
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
+  // Whom items made "only for" someone meet here (house rule)
+  const itemWearer = useMemo(() => (build ? { wearer: wearerOf(build, sheet.size, inventory?.characterId ?? null), lang } : null), [build, sheet.size, inventory?.characterId, lang]);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
   const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, taken: play.taken, roller, dictionary, itemName, stopped: play.stopped, countsWear, channel: session.channel });
   // Repair offers between characters (phase R): this browser answers offers for the character and spends its own casts
@@ -392,6 +396,7 @@ export function PlayableSheet({
   );
   const repairOffers = useRepairOffers({ link: useRepairLink(), enabled: countsWear, content, care, labels, dictionary, spend: spendSpell });
   return (
+    <WearerContext.Provider value={itemWearer}>
     <ItemCareContext.Provider value={care}>
     <RepairOffersContext.Provider value={repairOffers}>
       {care && repairOffers && repairOffers.incoming.length > 0 && <RepairOfferDialog offers={repairOffers} care={care} labels={labels} dictionary={dictionary} />}
@@ -469,6 +474,7 @@ export function PlayableSheet({
       />
     </RepairOffersContext.Provider>
     </ItemCareContext.Provider>
+    </WearerContext.Provider>
   );
 }
 

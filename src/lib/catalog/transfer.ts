@@ -15,6 +15,7 @@
  */
 import { parseContentRef } from '../srd/content';
 import { diffFields, flattenFields, sameValue, type FieldPath, type FieldValue } from '../campaignContent/diff';
+import { isObject } from '../validate';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import type { CatalogRowKind } from './model';
 
@@ -46,6 +47,28 @@ export function remapCampaignRefs<T>(value: T, map: ReadonlyMap<string, string>)
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, remapCampaignRefs(item, map)])) as T;
   }
   return value;
+}
+
+/** What an entry needs elsewhere: its data without "Only for", which only names whom an item fits */
+const neededBy = ({ wearers: _wearers, ...data }: Record<string, unknown>) => data;
+
+/**
+ * "Only for" of a copied item: species, classes and backgrounds the target
+ * has too, under its references; the others go, and so do the named
+ * characters, who belong to the campaign they play in.
+ */
+function wearersFor(data: Record<string, unknown>, refs: ReadonlyMap<string, string>): Record<string, unknown> {
+  if (!isObject(data.wearers)) return data;
+  const { characters: _characters, ...fields } = data.wearers;
+  const known = (entry: unknown) => {
+    const ref = isObject(entry) ? parseContentRef(entry.ref) : null;
+    return ref?.source !== 'campaign' || refs.has(ref.contentId);
+  };
+  const kept = Object.entries(fields).flatMap(([key, list]) => {
+    const rest = Array.isArray(list) ? list.filter(known) : [];
+    return rest.length > 0 ? [[key, remapCampaignRefs(rest, refs)] as const] : [];
+  });
+  return { ...neededBy(data), ...(kept.length > 0 ? { wearers: Object.fromEntries(kept) } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -119,7 +142,7 @@ export function planCopy(rootId: string, source: readonly CopyRow[], target: rea
       return;
     }
     planned.set(id, newId());
-    for (const dependency of campaignRefIds(row.payload.data ?? {})) visit(dependency, false);
+    for (const dependency of campaignRefIds(neededBy(row.payload.data ?? {}))) visit(dependency, false);
     steps.push({ sourceId: id, newId: planned.get(id) as string, kind: row.kind, visibility: row.visibility === 'selected' ? 'gm' : row.visibility, payload: row.payload });
     // The DM part of a commoner names its profile and travels with it
     if (isCommonerPart(row, 'profile')) {
@@ -141,9 +164,15 @@ export function planCopy(rootId: string, source: readonly CopyRow[], target: rea
 
   const refs = new Map(reused);
   for (const [sourceId, id] of planned) refs.set(sourceId, `campaign:${id}@1`);
+  const known = new Map(refs);
+  for (const row of source) {
+    const there = known.has(row.id) ? undefined : target.find((candidate) => candidate.lineageId === row.payload.lineageId && candidate.kind === row.kind);
+    if (there) known.set(row.id, `campaign:${there.id}@${there.revision}`);
+  }
   const variants: Record<string, string> = {};
   for (const step of steps) {
-    let payload = remapCampaignRefs(step.payload, refs);
+    const own = step.kind === 'item' && step.payload.data ? { ...step.payload, data: wearersFor(step.payload.data, known) } : step.payload;
+    let payload = remapCampaignRefs(own, refs);
     const profile = payload.data?.profile;
     if (isCommonerPart(step as unknown as CopyRow, 'gm') && typeof profile === 'string' && planned.has(profile)) {
       payload = { ...payload, data: { ...payload.data, profile: planned.get(profile) } };
@@ -180,7 +209,8 @@ export interface PlannedField {
  * target campaign with `refs` (source id -> target reference).
  */
 export function planTransfer(before: unknown, after: unknown, target: unknown, refs: ReadonlyMap<string, string>, sourceIds: ReadonlySet<string>): PlannedField[] {
-  const changes = diffFields(remapCampaignRefs(before, refs), remapCampaignRefs(after, refs));
+  // The characters "Only for" names belong to their campaign
+  const changes = diffFields(remapCampaignRefs(before, refs), remapCampaignRefs(after, refs)).filter(({ path }) => path[path.indexOf('wearers') + 1] !== 'characters' || !path.includes('wearers'));
   const fields = flattenFields(target);
   return changes.map((change) => {
     const current = fields.get(change.path.join('/'))?.value;

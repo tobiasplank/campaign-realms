@@ -78,7 +78,7 @@ import type { NoteContent } from '../releases/notes';
 import type { ShopOrder } from '../shops/order';
 import type { ShelfCopyPicture, ShelfCopyText } from '../shops/shelfCopy';
 import type { RepairRecord, ShopEvent, ShopPayload, ShopSecretPayload, StockLine, TradeLine } from '../shops/shop';
-import type { CommonerData, ContentDataByKind, ItemUse } from '../srd/schema';
+import type { CommonerData, ContentDataByKind, ItemUse, ItemWearers } from '../srd/schema';
 import type { TextFragmentPayload } from '../textFragments/fragment';
 import type { WikiCommentPayload } from '../wiki/comments';
 import type { WikiLinks, WikiOriginRef, WikiPayload } from '../wiki/entry';
@@ -109,7 +109,7 @@ interface OptionalFields {
   background: EntryFields<'background'>;
   feat: EntryFields<'feat'>;
   spell: EntryFields<'spell'>;
-  item: EntryFields<'item'> | Inside<'data.use', ItemUse>;
+  item: EntryFields<'item'> | Inside<'data.use', ItemUse> | Inside<'data.wearers', ItemWearers>;
   language: EntryFields<'language'>;
   creature: EntryFields<'creature'>;
   commoner: EntryFields<'commoner'>;
@@ -254,7 +254,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   background: { ...ENTRY, optional: { ai: true, source: true, 'data.feat': true, 'data.featChoice': true, 'data.grants': true } },
   feat: { ...ENTRY, optional: { ai: true, source: true, 'data.levelUpSwaps': true, 'data.grants': true, 'data.category': true, 'data.prerequisite': true, 'data.variants': true } },
   spell: { ...ENTRY, optional: { ai: true, source: true, 'data.material': true, 'data.repair': true, 'data.facts': true } },
-  item: { ...ENTRY, optional: { ai: true, source: true, 'data.edition': true, 'data.armor': true, 'data.use': true, 'data.cost': true, 'data.weight': true, 'data.groups': true, 'data.weapon': true, 'data.tool': true, 'data.base': true, 'data.bonus': true, 'data.contents': true, 'data.bundle': true, 'data.durability': true, 'data.repairs': true, 'data.spells': true, 'data.spellSaveDc': true, 'data.charges': true, 'data.magic': true, 'data.use.category': true, 'data.use.slots': true, 'data.use.consume': true, 'data.use.light': true, 'data.use.fuelFor': true, 'data.use.container': true, 'data.use.nourish': true, 'data.use.liquid': true, 'data.use.length': true } },
+  item: { ...ENTRY, changed: { entry: '20261229-only-for' }, optional: { ai: true, source: true, 'data.wearers': true, 'data.wearers.species': true, 'data.wearers.classes': true, 'data.wearers.backgrounds': true, 'data.wearers.sizes': true, 'data.wearers.characters': true, 'data.edition': true, 'data.armor': true, 'data.use': true, 'data.cost': true, 'data.weight': true, 'data.groups': true, 'data.weapon': true, 'data.tool': true, 'data.base': true, 'data.bonus': true, 'data.contents': true, 'data.bundle': true, 'data.durability': true, 'data.repairs': true, 'data.spells': true, 'data.spellSaveDc': true, 'data.charges': true, 'data.magic': true, 'data.use.category': true, 'data.use.slots': true, 'data.use.consume': true, 'data.use.light': true, 'data.use.fuelFor': true, 'data.use.container': true, 'data.use.nourish': true, 'data.use.liquid': true, 'data.use.length': true } },
   language: { ...ENTRY, optional: { ai: true, source: true, 'data.roll': true, 'data.dialects': true, 'data.script': true } },
   creature: { ...ENTRY, optional: { ai: true, source: true, 'data.edition': true, 'data.swarmOf': true, 'data.defenses': true, 'data.languages': true, 'data.gear': true, 'data.xpLair': true } },
   commoner: { ...ENTRY, optional: { ai: true, source: true, 'data.role': true, 'data.appearance': true, 'data.motives': true, 'data.secrets': true, 'data.statBlock': true, 'data.build': true } },

@@ -1,0 +1,7 @@
+{
+  "parts": { "content": "major", "inventory": "minor", "character-sheet": "minor", "shops": "minor" },
+  "summary": "Let campaign items name who can equip them, and equip items from their details",
+  "minClient": true,
+  "rollback": false,
+  "rollbackReason": "Older releases can't read items that name who may equip them"
+}

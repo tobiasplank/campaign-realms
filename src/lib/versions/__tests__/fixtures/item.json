@@ -121,5 +121,36 @@
         "text": ""
       }
     }
+  },
+  {
+    "name": "only for certain wearers",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000907",
+      "name": {"en": "Ferry Mail"},
+      "description": {"en": "Made for narrow shoulders."},
+      "data": {
+        "armor": {"training": "medium", "baseArmorClass": 13, "dexterity": "max2", "stealthDisadvantage": false},
+        "wearers": {
+          "species": [{"ref": "srd:species:dwarf", "name": {"en": "Dwarf"}}],
+          "classes": [{"ref": "campaign:00000000-0000-7000-8000-000000000911@2", "name": {"en": "Bridge Warden"}}],
+          "backgrounds": [{"ref": "campaign:00000000-0000-7000-8000-000000000912@1", "name": {"en": "Ferry Keeper"}}],
+          "sizes": ["small", "medium"]
+        }
+      }
+    }
+  },
+  {
+    "name": "only for certain characters",
+    "value": {
+      "v": 1,
+      "lineageId": "00000000-0000-7000-8000-000000000907",
+      "name": {"en": "Knotted Ring"},
+      "description": {"en": "It was tied for one hand."},
+      "data": {
+        "use": {"category": "gear", "slots": ["ringLeft", "ringRight"]},
+        "wearers": {"characters": ["00000000-0000-7000-8000-000000000913"]}
+      }
+    }
   }
 ]

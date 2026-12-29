@@ -56,6 +56,19 @@ describe('planCopy', () => {
     expect(planCopy(id(2), [reef], [], ME, counter())).toMatchObject({ ok: false, reason: 'missing-dependency' });
   });
 
+  it('copies an item without whom it fits, and names only what the target has too', () => {
+    const wearers = { species: [{ ref: 'srd:species:dwarf', name: { en: 'Dwarf' } }], classes: [{ ref: `campaign:${id(1)}@3`, name: { en: 'Tidewarden' } }], characters: [id(70)] };
+    const mail = row(6, 'item', { weight: 3, wearers });
+    const alone = planCopy(id(6), [{ ...tidewarden, creatorId: OTHER }, mail], [], ME, counter());
+    if (!alone.ok) throw new Error(alone.reason);
+    expect(alone.steps.map((step) => step.payload.data)).toEqual([{ weight: 3, wearers: { species: wearers.species } }]);
+    const known = planCopy(id(6), [tidewarden, mail], [{ id: id(50), kind: 'class', lineageId: 'lineage-1', revision: 7 }], ME, counter());
+    if (!known.ok) throw new Error(known.reason);
+    expect(known.steps[0].payload.data?.wearers).toEqual({ species: wearers.species, classes: [{ ref: `campaign:${id(50)}@7`, name: { en: 'Tidewarden' } }] });
+    const named = planCopy(id(7), [row(7, 'item', { wearers: { characters: [id(70)] } })], [], ME, counter());
+    expect(named.ok && named.steps[0].payload.data).toEqual({});
+  });
+
   it('brings the DM part of a commoner and names SRD variants for the manifest', () => {
     const profile = row(3, 'commoner', { part: 'profile' });
     const secret = row(4, 'commoner', { part: 'gm', profile: id(3) }, { visibility: 'selected' });

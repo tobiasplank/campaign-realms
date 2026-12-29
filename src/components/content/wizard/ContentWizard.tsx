@@ -54,6 +54,7 @@ import {
   type ClassChoice,
   type FeatChoice,
 } from './OptionFields';
+import WearerFields from './WearerFields';
 import TemplatePicker, { fetchSrdTemplate, type SrdTemplate } from './TemplatePicker';
 import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
 import type { GiftChoices } from './GrantEditor';
@@ -101,6 +102,7 @@ import {
   creatureFromMonster,
   creatureToMonster,
   entryPayload,
+  itemIsWorn,
   commonerFromData,
   commonerGmData,
   commonerProfileData,
@@ -839,7 +841,28 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   if (kind === 'item') {
     const setItem = setForm('item');
-    steps.push(basicsStep(<ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} spells={spellOptions} bases={itemBases} lang={lang} />));
+    steps.push(
+      basicsStep(
+        <>
+          <ItemBasicsFields form={data.item} onChange={setItem} dictionary={dictionary} spells={spellOptions} bases={itemBases} lang={lang} />
+          {itemIsWorn(data.item) && (
+            <WearerFields
+              value={data.item.wearers}
+              onChange={(wearers) => setItem({ wearers })}
+              srd={props.srd}
+              library={library}
+              excluded={excluded}
+              characters={targets?.characters ?? null}
+              campaignId={props.campaignId}
+              keys={keys}
+              identity={identity}
+              dictionary={dictionary}
+              lang={lang}
+            />
+          )}
+        </>,
+      ),
+    );
     if (data.item.itemKind !== 'gear') {
       steps.push(step('properties', t.steps.properties, <ItemPropertiesFields form={data.item} onChange={setItem} dictionary={dictionary} />, (draft) => itemProblem(draft.item, dictionary)));
     }

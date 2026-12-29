@@ -23,6 +23,7 @@ import { placeKeys } from '../../lib/quests/placeKeys';
 import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { createEntryNames } from '../character/entryNames';
+import { wearersLine } from '../character/wearer';
 import { formatPurse } from '../campaign/currency/labels';
 import type { ShopDraft } from './ShopEditor';
 import AiTag from '../campaign/assistant/AiTag';
@@ -110,6 +111,8 @@ export interface ShopContext {
   itemLabel: (ref: string) => string;
   /** Prices as both sides compute them: SRD as seeded, campaign items by id */
   infoOf: (ref: string) => ItemInfo | null;
+  /** Whom a campaign item fits (house rule "Only for"); null when everyone can equip it */
+  wearersOf: (ref: string) => string | null;
   stages: readonly ConditionStage[];
   conditions: ConditionSettings | null;
   defaultCondition: string | null;
@@ -187,6 +190,10 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       // Campaign items by id, so a newer revision still prices the same line
       const campaignInfo = new Map<string, ItemInfo>();
       for (const entry of campaign?.library.entries ?? []) if (entry.kind === 'item') campaignInfo.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data, `campaign:${entry.id}`));
+      const wearersOf = (ref: string): string | null => {
+        const wearers = content.get('item', ref)?.data.wearers;
+        return wearers ? wearersLine(wearers, dictionary, props.lang) : null;
+      };
       const infoOf = (ref: string): ItemInfo | null => {
         if (ref.startsWith('campaign:')) return campaignInfo.get(ref.split('@')[0]) ?? null;
         const item = srd.get('item', ref);
@@ -205,6 +212,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
         items,
         itemLabel: (ref) => nameOf('item', ref),
         infoOf,
+        wearersOf,
         stages: activeStages(conditions),
         conditions,
         defaultCondition: defaultConditionOf(conditions),

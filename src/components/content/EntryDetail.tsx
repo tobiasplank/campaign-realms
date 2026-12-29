@@ -13,11 +13,13 @@ import RulesText from '../base/RulesText';
 import Icon from '../base/Icon';
 import StatBlock from './StatBlock';
 import SrdNotice from './SrdNotice';
+import { wearersLine } from '../character/wearer';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/content';
 import '../../i18n/parts/library';
 import '../../i18n/parts/vocabulary';
+import '../../i18n/parts/wearers';
 import { localize, parseContentRef, parseLocalizedText, type LocalizedText } from '../../lib/srd/content';
 import { parseContentData, type CommonerGmData, type CommonerProfileData } from '../../lib/srd/schema';
 import { srdEntry } from '../../lib/srd/entries';
@@ -152,7 +154,8 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
 
   const description = text(content.description);
   const named = namedTexts(content.data);
-  const magic = entry.kind === 'item' ? parseContentData('item', content.data)?.magic : undefined;
+  const item = entry.kind === 'item' ? parseContentData('item', content.data) : null;
+  const magic = item?.magic;
   // Campaign and SRD languages: kind, script and dialects (plan M7)
   const language = entry.kind === 'language' ? parseContentData('language', content.data) : null;
   const languageTexts = dictionary.contentWizard.language;
@@ -168,6 +171,12 @@ export default function EntryDetail({ entry, payload, gmPayload, locale, diction
           ]
             .filter(Boolean)
             .join(', ')}
+        </p>
+      )}
+      {item?.wearers && (
+        <p className="text-xs text-fg-secondary">
+          <span className="font-semibold">{dictionary.wearers.fact}: </span>
+          {wearersLine(item.wearers, dictionary, locale)}
         </p>
       )}
       {language && (

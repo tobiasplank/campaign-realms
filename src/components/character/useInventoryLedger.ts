@@ -117,6 +117,8 @@ export interface InventoryLedgerView {
   bookGift: (gift: OwedGift) => Promise<void>;
   /** DM roles: one DM entry (coins and items, negative counts take away) that counts at once; null for others */
   dmChange: ((coins: Purse, items: ItemChange[], reason: string) => Promise<void>) | null;
+  /** DM roles: lets the character equip an item made "only for" others, or takes that back; null for others */
+  allowWearer: ((itemRef: string, on: boolean) => Promise<void>) | null;
   /** DM roles: the overview of the text items, where one is replaced with a real item (plan 06); null for others */
   textBoardHref: string | null;
   /** When each exchange of a text item was written, by change id (for the notice on the owner's sheet) */
@@ -189,7 +191,7 @@ export function useInventoryLedger(
   dmRole = reader === 'dm',
   textBoardHref: string | null = null,
 ): InventoryLedgerView | null {
-  const [state, setState] = useState<Omit<InventoryLedgerView, 'campaignId' | 'characterId' | 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'writeText' | 'freePictures' | 'undo' | 'dmChange' | 'bookGift' | 'textBoardHref' | 'askItem' | 'withdrawItem'> & { textItems: FreeTextItemRule; mayAsk: boolean; spent: string[] } | null>(null);
+  const [state, setState] = useState<Omit<InventoryLedgerView, 'campaignId' | 'characterId' | 'actor' | 'exchange' | 'deposit' | 'offer' | 'decideTrade' | 'changeCondition' | 'withdrawRepair' | 'negotiate' | 'reviseOffer' | 'confirmTrade' | 'cancelTrade' | 'use' | 'writeText' | 'freePictures' | 'undo' | 'dmChange' | 'bookGift' | 'allowWearer' | 'textBoardHref' | 'askItem' | 'withdrawItem'> & { textItems: FreeTextItemRule; mayAsk: boolean; spent: string[] } | null>(null);
   const [run, setRun] = useState(0);
   useRealtime(campaignId, LIVE_TABLES, () => setRun((count) => count + 1), { enabled: campaignId !== null, throttleMs: 1200 });
 
@@ -311,6 +313,15 @@ export function useInventoryLedger(
       const response = await fetchInventory(campaignId, [characterId]);
       await recordInventoryChanges(campaignId, keys, identity, response, [{ id: changeId, characterId, coins, items, reason }], null);
       setRun((count) => count + 1);
+    },
+    [campaignId, characterId, identity],
+  );
+
+  const allowWearer = useCallback(
+    async (itemRef: string, on: boolean) => {
+      if (!campaignId) return;
+      const { nameWearer } = await import('../../lib/items/wearerStore');
+      await nameWearer(campaignId, await ensureCampaignKeys(campaignId, identity), identity, itemRef, characterId, on);
     },
     [campaignId, characterId, identity],
   );
@@ -513,7 +524,7 @@ export function useInventoryLedger(
 
   if (!state || !campaignId) return null;
   const { textItems, mayAsk, spent: _spent, ...view } = state;
-  return { ...view, campaignId, characterId, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, writeText: mayCreateFreeText(textItems, dmRole) ? writeText : null, freePictures, undo, bookGift, askItem: mayAsk && !dmRole ? askItem : null, withdrawItem, dmChange: dmRole ? recordAsDm : null, textBoardHref: dmRole ? textBoardHref : null };
+  return { ...view, campaignId, characterId, actor: reader, exchange, deposit, offer, decideTrade, changeCondition, withdrawRepair, negotiate, reviseOffer, confirmTrade: confirm, cancelTrade: cancel, use, writeText: mayCreateFreeText(textItems, dmRole) ? writeText : null, freePictures, undo, bookGift, askItem: mayAsk && !dmRole ? askItem : null, withdrawItem, dmChange: dmRole ? recordAsDm : null, allowWearer: dmRole ? allowWearer : null, textBoardHref: dmRole ? textBoardHref : null };
 }
 
 /**
