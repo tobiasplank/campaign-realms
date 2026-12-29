@@ -67,7 +67,7 @@ export function useNpcBooking({ campaignId, identity, keys, loaded, sources, ena
           const [sheet, play] = await Promise.all([openNpcSection(record, 'sheet', list, keys, identity), openNpcSection(record, 'state', list, keys, identity)]);
           if (!sheet.ok || !play.ok) return true;
           const rulesContent = await rules();
-          const limits = playLimits(deriveCharacterSheet(sheet.value.build, rulesContent), rulesContent);
+          const limits = playLimits(deriveCharacterSheet(sheet.value.build, rulesContent), rulesContent, null);
           const result = bookNpcBuild(play.value, limits, encounterId, state, npcId, open);
           if (result.booked > 0) await saveNpcSection(campaignId, npcId, 'state', result.state, play.handle, keys, identity);
         }

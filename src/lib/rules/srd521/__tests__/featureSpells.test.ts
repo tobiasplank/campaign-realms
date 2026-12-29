@@ -138,7 +138,7 @@ describe('free casts that come back after a Short Rest (plan 20261222_plan_assis
     const id = '00000000-0000-7000-8000-000000000904';
     const content = createRulesContent([...loadSrdSources(), { kind: 'species', ref: `campaign:${id}@1`, name: { en: 'Reedfolk' }, description: { en: '' }, data }]);
     const sheet = deriveCharacterSheet(makeBuild({ level: 1, class: ref('class', 'fighter'), species: `campaign:${id}@1`, abilities: base, choices: { 'species.option.ford': ['spring'], 'species.spellcasting-ability': ['wis'] } }), content);
-    const limits = playLimits(sheet, content);
+    const limits = playLimits(sheet, content, null);
     expect(limits.uses.filter((use) => use.key.startsWith('free-')).map((use) => [use.key, use.max, use.recharge])).toEqual([['free-fog-cloud', 1, 'long'], ['free-misty-step', 1, 'short']]);
     const spent = setSpentUses(setSpentUses(emptyPlayState(), limits, 'free-fog-cloud', 1), limits, 'free-misty-step', 1);
     expect(shortRest(spent, limits).spentUses).toEqual({ 'free-fog-cloud': 1 });

@@ -35,12 +35,12 @@ import { conditionLevel, stageName } from '../../../lib/items/conditions';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import { localDice } from '../../../lib/play/dice';
+import { weaponFacts } from '../../content/valueFacts';
 import type { RulesLabels } from '../labels';
 import { useItemCareContext } from '../useItemCare';
 import ConditionRing from './ConditionRing';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter } from './searchContext';
-import { formatMeasure } from '../../../lib/ui/units';
 import { useSheetFight } from '../../play/SheetFight';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
@@ -274,12 +274,10 @@ function WeaponDetails({ attack, sheet, content, labels, dictionary }: { attack:
   const stage = stageEntry ? stageName(stageEntry, dictionary.itemConditions.stages) : null;
   const rows: [string, string][] = [
     [dictionary.characters.play.attack, labels.modifier(attack.attackBonus)],
-    [w.damage, `${localDice(attack.damage, rolls)} ${vocabulary.damageTypes[attack.damageType]}`],
-    ...(attack.versatile ? [[w.versatile, localDice(attack.versatile, rolls)] as [string, string]] : []),
+    ...(weapon ? weaponFacts(weapon, dictionary, undefined, attack) : [[vocabulary.values.damage, `${localDice(attack.damage, rolls)} ${vocabulary.damageTypes[attack.damageType]}`] as [string, string]]),
     ...(weapon ? [[w.category, dictionary.contentWizard.item.weaponCategories[weapon.category]] as [string, string]] : []),
-    ...(weapon ? [[w.range, weapon.distance ? formatMessage(w.rangeValue, { normal: formatMeasure(weapon.distance[0], 'foot'), long: formatMeasure(weapon.distance[1], 'foot') }) : w.melee] as [string, string]] : []),
     ...(stage ? [[dictionary.itemConditions.conditionHouseRule, stage] as [string, string]] : []),
-    ...(attack.damagePercent < 100 ? [[w.damage, formatMessage(dictionary.itemConditions.damageAfter, { percent: attack.damagePercent })] as [string, string]] : []),
+    ...(attack.damagePercent < 100 ? [[vocabulary.values.damage, formatMessage(dictionary.itemConditions.damageAfter, { percent: attack.damagePercent })] as [string, string]] : []),
   ];
   return (
     <div className="space-y-4">

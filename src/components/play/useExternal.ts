@@ -7,7 +7,7 @@
  * then stay.
  */
 import { useEffect, useRef } from 'react';
-import { normalizePlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { openedPlayState, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import type { Change } from './usePlayState';
 
 /** `now`: the state shown, null at the first one; null back: nothing to take */
@@ -18,7 +18,7 @@ export function useExternal(external: ExternalState | null, limits: PlayLimits, 
   useEffect(() => {
     if (!external) return;
     update((now) => {
-      const next = external(shows.current ? now : null, (state) => normalizePlayState(state, limits));
+      const next = external(shows.current ? now : null, (state) => openedPlayState(state, limits));
       shows.current = true;
       return next && JSON.stringify(next) !== JSON.stringify(now) ? next : now;
     });

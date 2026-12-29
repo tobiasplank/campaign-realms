@@ -32,7 +32,7 @@ import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { reducePlayState } from '../play/detach';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
 import type { OwnerCheckpointReason } from './checkpoints';
-import { approvalRecordWire, campaignCharacterRecordWire, characterRecordWire, toCharacterStatus, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
+import { approvalRecordWire, campaignCharacterRecordWire, characterHeadWire, characterRecordWire, toCharacterStatus, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterHead, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
 import type { CharacterOutline } from './freshRecords';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, raw, record, str, type Parser } from '../api/wire';
@@ -153,6 +153,16 @@ export function request(url: string, init: RequestInit, parser: Parser<unknown> 
 export async function fetchOwnCharacter(characterId: string): Promise<CharacterRecord | null> {
   const records = await fetchOwnCharacters();
   return records.find((record) => record.id === characterId) ?? null;
+}
+
+/** Keys, campaign and revisions of an own character; null when it is not the caller's (any more) */
+export async function fetchCharacterHead(characterId: string): Promise<CharacterHead | null> {
+  try {
+    return (await request(`/api/characters/${characterId}`, { method: 'GET' }, looseObject({ character: characterHeadWire }))).character;
+  } catch (err) {
+    if (err instanceof CharacterApiError && err.status === 404) return null;
+    throw err;
+  }
 }
 
 export const createdWire = looseObject({ id: str, publicId: str, keyVersion: int });

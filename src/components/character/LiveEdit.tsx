@@ -21,8 +21,8 @@ const EditTakeover = later(() => import('./EditTakeover'), { failed: ({ onDone }
 
 /** The tab the owner looks at goes first, so the toast stands there */
 const HIDDEN_WAIT_MS = 2_000;
-/** After a failure, such as two edits within the second the server allows one save */
-const AGAIN_MS = [2_000, 5_000, 20_000];
+/** After a failure, such as two edits within the second the server allows one save, or while there is no network; the last one repeats */
+const AGAIN_MS = [2_000, 5_000, 20_000, 60_000, 300_000];
 /** The toast stays long enough to be read in the middle of a fight */
 const TOLD_MS = 8_000;
 
@@ -37,8 +37,8 @@ interface LiveEditProps {
   look: number;
   /** The page shows the character: it changes only while no dialog is open, and one put off stands there from the start */
   sheet?: boolean;
-  /** The character may read differently now, also when another tab took the edit over */
-  onChanged?: () => void;
+  /** The character may read differently now, also when another tab took the edit over; asked again when it fails */
+  onChanged?: () => Promise<void>;
 }
 
 export default function LiveEdit({ characterId, campaignId, identity, lang, look, sheet = false, onChanged }: LiveEditProps) {
@@ -70,16 +70,18 @@ export default function LiveEdit({ characterId, campaignId, identity, lang, look
     if (told.current) dismissToast(topic);
     told.current = '';
     if (outcome.kind === 'taken' && outcome.parts.length > 0) showToast(formatMessage(t.live, { name: outcome.author || t.someone, parts: partList(outcome.parts, t.parts, lang) }), 'info', TOLD_MS);
-    changed.current?.();
+    await changed.current?.();
   }, [characterId, campaignId, identity, lang, sheet, t, topic]);
 
   /** One after the other; what arrives meanwhile is looked for once more */
   const running = useRef(false);
   const again = useRef(false);
   const here = useRef(true);
+  /** Ends the wait after a failure: something arrived, so there is a network again */
+  const wake = useRef<() => void>(() => undefined);
   const run = useCallback(async () => {
     again.current = true;
-    if (running.current) return;
+    if (running.current) return wake.current();
     running.current = true;
     if (document.hidden) await wait(HIDDEN_WAIT_MS);
     let failures = 0;
@@ -91,8 +93,7 @@ export default function LiveEdit({ characterId, campaignId, identity, lang, look
       } catch (err) {
         // Nobody asked for it, so nothing is said: the edit waits on the server and the page keeps what it shows
         console.error('[characters] Taking over the edit of a DM role failed:', err);
-        if (failures >= AGAIN_MS.length) break;
-        await wait(AGAIN_MS[failures++]);
+        await Promise.race([wait(AGAIN_MS[Math.min(failures++, AGAIN_MS.length - 1)]), new Promise<void>((resolve) => (wake.current = resolve))]);
         again.current = true;
       }
     }
@@ -116,10 +117,8 @@ export default function LiveEdit({ characterId, campaignId, identity, lang, look
       identity={identity}
       lang={lang}
       tell={showToast}
-      onDone={(took) => {
-        setAsking(false);
-        if (took) changed.current?.();
-      }}
+      // Looks again then, which also loads the character
+      onDone={() => setAsking(false)}
     />
   );
 }

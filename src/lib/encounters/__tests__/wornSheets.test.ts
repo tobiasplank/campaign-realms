@@ -20,7 +20,7 @@ const build = fighterBuild();
 const mail = ref('item', 'chain-mail');
 const wearing: CharacterPlayState = { ...emptyPlayState(), equipped: { chest: { ref: mail } } };
 const undressed: CharacterPlayState = { ...emptyPlayState(), equipped: {} };
-const derived = { build, content: srd, play: wearing, sheet: campaignPlaySheet(build, srd, { play: wearing }) };
+const derived = { build, revision: 1, content: srd, play: wearing, sheet: campaignPlaySheet(build, srd, { play: wearing }) };
 
 describe('sheets of a fight as the characters stand there now', () => {
   it('follows armor put off and on again', () => {

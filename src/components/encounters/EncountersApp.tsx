@@ -20,8 +20,9 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/identity';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import type { EncountersAppProps } from './encounterPages';
-import { useLiveCharacters } from './useLiveCharacters';
+import { loadWatch, useLiveCharacters } from './useLiveCharacters';
 import { DmEncounters, HistoryEncounters, PlayerEncounters, preloadViews } from './laterViews';
 
 function EncountersApp(pageProps: EncountersAppProps) {
@@ -29,6 +30,8 @@ function EncountersApp(pageProps: EncountersAppProps) {
   const props = { ...pageProps, ...live };
   const dictionary = getTranslations(props.lang);
   useEffect(() => preloadViews(props.view, props.isDm), [props.view, props.isDm]);
+  // A change may arrive while there is no network: its code is here by then
+  useEffect(() => (pageProps.view === 'history' ? undefined : whenIdle(() => void loadWatch().catch(() => undefined))), [pageProps.view]);
   return (
     <IdentityGate userId={props.userId} labels={dictionary.identity}>
       {(identity) => (

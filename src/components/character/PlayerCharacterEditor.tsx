@@ -97,7 +97,7 @@ function PlayerEditor({ loaded, ...props }: LoaderProps & { loaded: Loaded }) {
   const { lang, record, rules, doneHref, identity, content, dictionary } = props;
   const t = dictionary.characterEdits;
   const { name } = record.owner;
-  const initialStored = useMemo((): Stored => ({ id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {} }), [record]);
+  const initialStored = useMemo((): Stored => ({ id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {}, from: {} }), [record]);
 
   const forPlayer = useMemo((): ForPlayer => {
     const { stored, response, former, conflicts, opened } = loaded;

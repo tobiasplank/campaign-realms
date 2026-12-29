@@ -54,6 +54,24 @@ describe('the watch over the characters of a fight page', () => {
     expect(seen.held.records[0].sections.sheet?.envelope.revision).toBe(2);
   });
 
+  it('tries again by itself, later each time, until it worked', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    answers.outline.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline')).mockResolvedValue([outline('a', 2)]);
+    answers.records.mockResolvedValue([record('a', 2)]);
+    const { seen, look } = page();
+    await look();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(answers.outline).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(answers.outline).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(seen.held.records[0].sections.sheet?.envelope.revision).toBe(2);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(answers.outline).toHaveBeenCalledTimes(3);
+    vi.useRealTimers();
+  });
+
   it('waits while the page is busy, and looks again after a failed answer', async () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'error').mockImplementation(() => {});

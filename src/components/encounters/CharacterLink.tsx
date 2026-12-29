@@ -3,7 +3,8 @@
  * while the encounters page is open (phase P6b): shows nothing, books
  * changes by DM roles into the play state, also those handed over from earlier
  * fights, and reports hit points. The
- * character page does the same through its play session.
+ * character page does the same through its play session, and any other page
+ * of the campaign for the moment a change waits (campaign/workspace/ValuesTakeover.tsx).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { later } from '../base/Later';
@@ -13,7 +14,8 @@ import { openOwnSection, storeSection, type SectionHandle } from '../../lib/char
 import { isStateShared, type CharacterRecord } from '../../lib/characters/wire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { emptyPlayState, normalizePlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { emptyPlayState, openedPlayState, parsePlayState, playLimits, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { characterChannel } from '../../lib/play/playLock';
 import { ownRebase, showSheetConflict } from '../play/ownPlayState';
 import { useFittedPlay } from '../play/useFittedPlay';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from '../play/usePlayState';
@@ -25,12 +27,18 @@ interface CharacterLinkProps {
   campaignId: string;
   record: CharacterRecord;
   derived: DerivedSheet;
-  /** Of the sheet `derived` comes from; goes up when a DM role changes the character during the fight */
-  sheetRevision: number;
   identity: Identity;
   dictionary: TranslationDictionary;
   /** Reports the play state, so spells in the encounter spend slots like on the sheet (phase E5) */
   onPlay?: (characterId: string, play: OwnPlay | null, blocked?: PlayBlock) => void;
+  /** False where the campaign has no encounters */
+  fights?: boolean;
+  /** Toast after taking over what a DM role changed */
+  changedText?: string;
+  /** Told whether everything that waited is stored */
+  onIdle?: (idle: boolean) => void;
+  /** Nothing is stored here any more; without it the member is told to load the page */
+  onConflict?: () => void;
 }
 
 /** Why a linked character's play state can't be written here (S0, B4): its section is damaged or waits for re-encryption */
@@ -61,8 +69,8 @@ export default function CharacterLink(props: CharacterLinkProps) {
   return opened ? <Linked {...props} opened={opened} /> : null;
 }
 
-function Linked({ campaignId, record, derived, sheetRevision, identity, dictionary, opened, onPlay }: CharacterLinkProps & { opened: Opened }) {
-  const limits = useMemo(() => playLimits(derived.sheet, derived.content), [derived]);
+function Linked({ campaignId, record, derived, identity, dictionary, opened, onPlay, fights = true, changedText = dictionary.encounters.run.booked, onIdle, onConflict }: CharacterLinkProps & { opened: Opened }) {
+  const own = useMemo(() => playLimits(derived.sheet, derived.content, derived.revision), [derived]);
   const stateKey = useRef<string | null>(record.sections.state?.wrappedKey ?? null);
   // DM roles read the play state, too: a character who never had one gets it here first, and its own page may never open
   const shared = useRef(isStateShared(record));
@@ -86,22 +94,23 @@ function Linked({ campaignId, record, derived, sheetRevision, identity, dictiona
   );
   const rebase = useMemo(() => ownRebase(record.id, identity, (stored) => (stateKey.current = stored.wrappedKey)), [record.id, identity]);
   const writable = !opened.damaged && !record.rekeyRequired;
-  const play = usePlayState({
+  const stored = usePlayState({
     keyVersion: record.keyVersion,
-    initial: normalizePlayState(opened.value ?? emptyPlayState(), limits),
+    initial: openedPlayState(opened.value ?? emptyPlayState(), own),
     handle: opened.handle,
-    limits,
+    limits: own,
     enabled: writable,
     store,
     rebase,
-    onConflict: (own) => showSheetConflict(dictionary, own),
-    channel: `character:${record.id}`,
+    onConflict: (own) => (onConflict ? onConflict() : showSheetConflict(dictionary, own)),
+    channel: characterChannel(record.id),
     parse: parsePlayState,
   });
-  useFittedPlay(play, limits, sheetRevision, writable);
+  const { state, limits } = useFittedPlay(stored, own, opened.value, writable);
+  const play = { ...stored, state };
   // Only the page that stores this character books the fight (S2: one writer per browser)
   useEncounterLink({
-    link: { campaignId, characterId: record.id, identity },
+    link: fights ? { campaignId, characterId: record.id, identity } : null,
     state: play.state,
     update: play.update,
     limits,
@@ -110,7 +119,7 @@ function Linked({ campaignId, record, derived, sheetRevision, identity, dictiona
     bookedText: dictionary.encounters.run.booked,
   });
   const requestLink = useMemo(() => ({ campaignId, characterId: record.id }), [campaignId, record.id]);
-  const { state, update } = play;
+  const { update } = stored;
   useEffect(() => {
     if (!onPlay) return;
     onPlay(record.id, writable ? { state, limits, update } : null, writable ? undefined : opened.damaged ? 'damaged' : 'rekey');
@@ -126,7 +135,8 @@ function Linked({ campaignId, record, derived, sheetRevision, identity, dictiona
       taken={play.taken}
       enabled={writable && play.leader}
       settled={play.settled}
-      changedText={dictionary.encounters.run.booked}
+      changedText={changedText}
+      onIdle={onIdle}
     />
   );
 }

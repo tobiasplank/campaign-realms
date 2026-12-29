@@ -42,12 +42,22 @@ export interface CharacterWatch {
   busy: () => boolean;
 }
 
-/** Looks what is newer; called again for every change signal. One look at a time: what changes meanwhile, or while the page is busy, is asked for afterwards */
+/** After a failure, mostly without network; the last one repeats */
+const AGAIN_MS = [2_000, 5_000, 20_000, 60_000, 300_000];
+
+/**
+ * Looks what is newer; called again for every change signal. One look at a
+ * time: what changes meanwhile, or while the page is busy, is asked for
+ * afterwards. What fails is tried again by itself, a new signal tries at once.
+ */
 export function characterWatch(campaignId: string, userId: string, { held, onPlays, onNewer, busy }: CharacterWatch): () => Promise<void> {
   let looking = false;
   let again = false;
+  let failures = 0;
+  let retry: ReturnType<typeof setTimeout> | undefined;
   let plays: ReadonlyMap<string, number> = new Map();
-  return async () => {
+  const look = async (): Promise<void> => {
+    clearTimeout(retry);
     again = true;
     if (looking) return;
     looking = true;
@@ -55,14 +65,18 @@ export function characterWatch(campaignId: string, userId: string, { held, onPla
       again = false;
       try {
         const { outline, take } = await newerCharacters(campaignId, userId, held());
+        failures = 0;
         if (onPlays && outline.some(({ id, state }) => state !== (plays.get(id) ?? 0))) onPlays((plays = new Map(outline.map(({ id, state }) => [id, state]))));
         if (!take) continue;
         await untilCalm(busy);
         onNewer(take(held()));
       } catch (err) {
         console.error('[encounters] Loading the changed characters failed:', err);
+        clearTimeout(retry);
+        retry = setTimeout(() => void look(), AGAIN_MS[Math.min(failures++, AGAIN_MS.length - 1)]);
       }
     }
     looking = false;
   };
+  return look;
 }

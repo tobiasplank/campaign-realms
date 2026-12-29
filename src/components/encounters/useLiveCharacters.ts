@@ -14,6 +14,9 @@ import { ENCOUNTER_PARAM } from './encounterPages';
 /** The first changes with every stored section, so also with every hit point; the second when DM roles may read another one */
 const TABLES = ['characters', 'character_key_grants'] as const;
 
+/** The code that follows the characters; the page asks for it early, as the first change may come without network */
+export const loadWatch = () => import('../../lib/encounters/newerCharacters');
+
 const NONE: ReadonlyMap<string, number> = new Map();
 
 const busy = () => document.querySelector('dialog[open]') !== null || new URLSearchParams(window.location.search).has(ENCOUNTER_PARAM);
@@ -25,7 +28,7 @@ export function useLiveCharacters(campaignId: string, userId: string, { records,
   const [plays, setPlays] = useState<ReadonlyMap<string, number>>(NONE);
   const watch = useRef<Promise<() => Promise<void>> | null>(null);
   const look = useCallback(() => {
-    watch.current ??= import('../../lib/encounters/newerCharacters').then(({ characterWatch }) =>
+    watch.current ??= loadWatch().then(({ characterWatch }) =>
       characterWatch(campaignId, userId, {
         held: () => latest.current,
         onPlays: isDm ? setPlays : null,

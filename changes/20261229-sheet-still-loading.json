@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch" },
+  "summary": "Say that a character sheet can't be opened only once that is certain, and offer to try again after a failed request"
+}

@@ -215,7 +215,7 @@ export function planUpdate(character: LoadedCharacter, request: UpdateRequest, l
   const touchesPlay = request.hp !== null || Object.keys(request.uses).length > 0 || rest.length > 0;
   const { play } = character;
   if (touchesPlay && (!play || !character.playKey)) throw new Error('Hit points, limited uses and the lineage cantrip of this character cannot be set yet: its player must open the finished sheet once in the app.');
-  const limits = playLimits(character.sheet, content);
+  const limits = playLimits(character.sheet, content, character.sheetRevision);
   const uses = play ? planUses(limits.uses, (key) => (limits.uses.find((use) => use.key === key)?.max ?? 0) - spentUses(play, key), request.uses) : [];
   let hp: UpdatePlan['hp'] = null;
   if (request.hp !== null && play) {
@@ -315,8 +315,8 @@ export function planText(plan: UpdatePlan, character: LoadedCharacter, words: Wo
 }
 
 /** The play state with hit points, limited uses and rest choices of the plan */
-export function playAfter(play: CharacterPlayState, plan: Pick<UpdatePlan, 'hp' | 'uses' | 'rest'>, character: Pick<LoadedCharacter, 'sheet' | 'content'>): CharacterPlayState {
-  const limits = playLimits(character.sheet, character.content);
+export function playAfter(play: CharacterPlayState, plan: Pick<UpdatePlan, 'hp' | 'uses' | 'rest'>, character: Pick<LoadedCharacter, 'sheet' | 'content' | 'sheetRevision'>): CharacterPlayState {
+  const limits = playLimits(character.sheet, character.content, character.sheetRevision);
   let next = plan.hp ? setHitPointsByDm(play, limits, { hp: plan.hp.to }) : play;
   for (const step of plan.uses) next = setSpentUses(next, limits, step.key, step.max - step.after);
   for (const step of plan.rest) next = setRestChoice(next, step.slot.id, step.override);
