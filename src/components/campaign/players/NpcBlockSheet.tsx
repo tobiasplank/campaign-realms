@@ -202,7 +202,7 @@ export default function NpcBlockSheet({
         creature={{
           entries,
           gear: offer && (
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-4 py-3">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-4 py-3">
               <p className="min-w-0 flex-1 basis-64 text-sm text-fg-secondary">
                 {formatMessage(t.page.gearOffer, { items: itemsText(offer.items, (line) => ('ref' in line ? labels.entry('item', line.ref) : line.name), lang) })}
               </p>
