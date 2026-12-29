@@ -30,3 +30,13 @@ export async function renewedSheet(input: Omit<InitiativeInput, 'own' | 'shared'
   const sheets = await loadCharacterSheets({ ...input, own: [], shared: [{ ...record, sections: { ...record.sections, state: sections.state } }], ledgers: 'all' });
   return sheets.get(record.id) ?? null;
 }
+
+/** Answers in the order they were asked for: null for one that a later question overtook */
+export function newestOnly<T>(): (load: Promise<T>) => Promise<T | null> {
+  let asked = 0;
+  return async (load) => {
+    const number = ++asked;
+    const answer = await load;
+    return number === asked ? answer : null;
+  };
+}

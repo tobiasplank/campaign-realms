@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
-import { renewedSheet, rewear } from '../../lib/encounters/wornSheets';
+import { newestOnly, renewedSheet, rewear } from '../../lib/encounters/wornSheets';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { SheetsInput } from './useCharacterSheets';
 
@@ -38,10 +38,11 @@ export default function WornSheets({ campaignId, sources, ownRecords, records, i
   const others = useMemo(() => (isDm && complete ? records.filter((record) => !own.has(record.id)) : []), [isDm, complete, records, own]);
   const latest = useRef(base);
   latest.current = base;
+  const [newest] = useState(() => newestOnly<Sheets>());
   useRealtime(campaignId, TABLES, () => {
-    loadCharacterSheets({ campaignId, keys, identity, sources, own: ownRecords, shared: others, ledgers: others.length > 0 ? 'all' : 'own' })
+    newest(loadCharacterSheets({ campaignId, keys, identity, sources, own: ownRecords, shared: others, ledgers: others.length > 0 ? 'all' : 'own' }))
       .then((loaded) =>
-        setRenewed((now) => {
+        loaded && setRenewed((now) => {
           const next = new Map(now);
           for (const record of ownRecords) if (loaded.has(record.id)) next.set(record.id, { record, derived: loaded.get(record.id)! });
           for (const record of others) {

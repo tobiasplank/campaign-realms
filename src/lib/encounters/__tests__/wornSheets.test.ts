@@ -14,7 +14,7 @@ vi.mock('../initiative', () => ({
 import { campaignPlaySheet } from '../../items/carried';
 import { emptyPlayState, type CharacterPlayState } from '../../play/state';
 import { fighterBuild, ref, srd } from '../../rules/srd521/__tests__/fixtures';
-import { renewedSheet, rewear, wears } from '../wornSheets';
+import { newestOnly, renewedSheet, rewear, wears } from '../wornSheets';
 
 const build = fighterBuild();
 const mail = ref('item', 'chain-mail');
@@ -55,4 +55,16 @@ describe('what a character of another member wears', () => {
     Object.assign(server, { play: undressed, keyVersion: 2 });
     expect(await renewedSheet(input, record, derived)).toBeNull();
   });
+});
+
+it('leaves out an answer that a later one overtook', async () => {
+  const newest = newestOnly<string>();
+  let late = (_: string) => {};
+  const first = newest(new Promise((resolve) => (late = resolve)));
+  expect(await newest(Promise.resolve('new'))).toBe('new');
+  late('old');
+  expect(await first).toBeNull();
+  // A failed one doesn't hold back the next
+  await expect(newest(Promise.reject(new Error('offline')))).rejects.toThrow('offline');
+  expect(await newest(Promise.resolve('next'))).toBe('next');
 });
