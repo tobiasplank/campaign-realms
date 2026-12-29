@@ -187,6 +187,12 @@ export const texts: typeof english = {
     weapon: "Waffe",
     weight: "Gewicht",
     xp: "EP",
+    wearers: "Nur für",
+    "wearers.species": "Spezies",
+    "wearers.classes": "Klassen",
+    "wearers.backgrounds": "Hintergründe",
+    "wearers.sizes": "Größen",
+    "wearers.characters": "Namentlich genannte Charaktere",
   },
   contentHistory: {
     open: "Versionsverlauf",

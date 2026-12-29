@@ -14,7 +14,9 @@
  *   old value, and fields changed there on their own are conflicts.
  */
 import { parseContentRef } from '../srd/content';
-import { diffFields, flattenFields, sameValue, type FieldPath, type FieldValue } from '../campaignContent/diff';
+import { diffFields, flattenFields, isWearerField, sameValue, type FieldChange, type FieldPath, type FieldValue } from '../campaignContent/diff';
+import { WEARER_KINDS } from '../items/wearers';
+import { refKey } from '../rules/srd521/content';
 import { isObject } from '../validate';
 import type { CampaignContentKind, CampaignContentVisibility } from '../../types/database.types';
 import type { CatalogRowKind } from './model';
@@ -209,18 +211,58 @@ export interface PlannedField {
  * target campaign with `refs` (source id -> target reference).
  */
 export function planTransfer(before: unknown, after: unknown, target: unknown, refs: ReadonlyMap<string, string>, sourceIds: ReadonlySet<string>): PlannedField[] {
-  // The characters "Only for" names belong to their campaign
-  const changes = diffFields(remapCampaignRefs(before, refs), remapCampaignRefs(after, refs)).filter(({ path }) => path[path.indexOf('wearers') + 1] !== 'characters' || !path.includes('wearers'));
+  const [from, to] = [remapCampaignRefs(before, refs), remapCampaignRefs(after, refs)];
+  const changes = diffFields(from, to);
   const fields = flattenFields(target);
-  return changes.map((change) => {
+  const there = campaignRefIds([...refs.values()]);
+  return changes.flatMap((change): PlannedField[] => {
+    if (isWearerField(change.path)) return planWearers(change, fields.get(change.path.join('/'))?.value, there, hasWearerRule(to, there));
     const current = fields.get(change.path.join('/'))?.value;
     const unresolved = [...campaignRefIds(change.after ?? null)].some((id) => sourceIds.has(id));
     const state: FieldState = sameValue(current, change.after) ? 'same' : unresolved ? 'blocked' : sameValue(current, change.before) ? 'apply' : 'conflict';
-    return { ...change, target: current, state };
+    return [{ ...change, target: current, state }];
   });
 }
 
+const wearersIn = (value: unknown): Record<string, unknown> => (isObject(value) && isObject(value.data) && isObject(value.data.wearers) ? value.data.wearers : {});
+/** Refers to campaign content the target campaign doesn't have */
+const isMissing = (entry: unknown, there: ReadonlySet<string>): boolean => [...campaignRefIds(entry)].some((id) => !there.has(id));
+/** Whether something of "Only for" holds in the target campaign too, or nothing is asked at all */
+const hasWearerRule = (value: unknown, there: ReadonlySet<string>): boolean => {
+  const fields = Object.entries(wearersIn(value));
+  return fields.length === 0 || fields.some(([field, list]) => field !== 'characters' && Array.isArray(list) && list.some((entry) => !isMissing(entry, there)));
+};
+
+/** References of a list of "Only for", whatever their revision, name or order */
+const wearerKeys = (value: FieldValue | undefined): string => (Array.isArray(value) ? value.map((entry: unknown) => (isObject(entry) && typeof entry.ref === 'string' ? refKey(entry.ref) : String(entry))).sort().join(' ') : '');
+
+/**
+ * One list of "Only for" is one field. What the target campaign doesn't have
+ * was left out when the item was copied, so it doesn't count as long as it
+ * stays; a new entry the target lacks blocks the field, and so does a list
+ * that would end up empty and fit everybody. The named characters belong to
+ * their campaign.
+ */
+function planWearers(change: FieldChange, target: FieldValue | undefined, there: ReadonlySet<string>, ruled: boolean): PlannedField[] {
+  if (change.path.at(-1) === 'characters') return [];
+  const missing = (entry: unknown) => isMissing(entry, there);
+  const known = (value: FieldValue | undefined): FieldValue | undefined => {
+    if (!Array.isArray(value)) return value;
+    const rest = value.filter((entry: unknown) => !missing(entry));
+    return rest.length > 0 ? rest : undefined;
+  };
+  const [before, after] = [known(change.before), known(change.after)];
+  const lacking = (value: FieldValue | undefined) => (Array.isArray(value) ? value.filter(missing) : []);
+  const former = wearerKeys(lacking(change.before)).split(' ');
+  const blocked = !ruled || lacking(change.after).some((entry) => !former.includes(wearerKeys([entry]))) || (change.after !== undefined && after === undefined);
+  if (!blocked && wearerKeys(before) === wearerKeys(after)) return [];
+  const state: FieldState = blocked ? 'blocked' : wearerKeys(target) === wearerKeys(after) ? 'same' : wearerKeys(target) === wearerKeys(before) ? 'apply' : 'conflict';
+  return [{ path: change.path, before: blocked ? change.before : before, after: blocked ? change.after : after, target, state }];
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const WEARER_RULES = [...WEARER_KINDS, 'sizes'] as const;
 
 function setAt(container: unknown, path: FieldPath, value: FieldValue | undefined): unknown {
   if (path.length === 0) return value;
@@ -250,7 +292,9 @@ function setAt(container: unknown, path: FieldPath, value: FieldValue | undefine
   }
   const record = isRecord(container) ? { ...container } : {};
   const item = setAt(record[segment], rest, value);
-  if (item === undefined) delete record[segment];
+  // "Only for" without a rule fits everybody, so its exceptions go too
+  const unruled = segment === 'wearers' && rest.length > 0 && isRecord(item) && !WEARER_RULES.some((field) => item[field] !== undefined);
+  if (item === undefined || unruled) delete record[segment];
   else record[segment] = item;
   return record;
 }

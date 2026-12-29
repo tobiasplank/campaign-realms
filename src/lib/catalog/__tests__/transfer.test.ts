@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseContentData } from '../../srd/schema';
 import { applyFields, campaignRefIds, planCopy, planTransfer, remapCampaignRefs, type CopyRow } from '../transfer';
 
 const ME = '0193a1b2-0000-7000-8000-0000000000e1';
@@ -114,5 +115,57 @@ describe('planTransfer', () => {
       { path: ['data', 'traits', '#bite', 'text'], value: undefined },
     ]);
     expect(patched).toEqual({ data: { tags: ['a'], traits: [] } });
+  });
+});
+
+describe('"Only for" in corrections', () => {
+  const dwarf = { ref: 'srd:species:dwarf', name: { en: 'Dwarf' } };
+  const elf = { ref: 'srd:species:elf', name: { en: 'Elf' } };
+  const smith = { ref: 'srd:class:fighter', name: { en: 'Fighter' } };
+  /** A species of the source campaign, which the target knows (1) or lacks (2) */
+  const own = (n: number, revision = 1) => ({ ref: `campaign:${id(n)}@${revision}`, name: { en: `Own ${n}` } });
+  const there = (revision: number) => ({ ref: `campaign:${id(60)}@${revision}`, name: { en: 'Own 1' } });
+  const refs = new Map([[id(1), `campaign:${id(60)}@4`]]);
+  const item = (wearers?: Record<string, unknown>) => ({ name: { en: 'Mail' }, data: { weight: 3, ...(wearers ? { wearers } : {}) } });
+  const move = (before: object, after: object, target: ReturnType<typeof item>) => {
+    const fields = planTransfer(before, after, target, refs, new Set([id(1), id(2)]));
+    const patched = applyFields(target, fields.filter(({ state }) => state === 'apply').map(({ path, after: value }) => ({ path, value })));
+    expect(parseContentData('item', patched.data)).not.toBeNull();
+    return { states: fields.map(({ path, state }) => `${path.at(-1)} ${state}`), wearers: (patched.data as { wearers?: unknown }).wearers };
+  };
+
+  it('moves a list as one field, whatever became longer, shorter or another one', () => {
+    expect(move(item({ species: [dwarf, elf] }), item({ species: [elf] }), item({ species: [dwarf, elf] }))).toEqual({ states: ['species apply'], wearers: { species: [elf] } });
+    expect(move(item({ species: [dwarf] }), item({ species: [dwarf, own(1)] }), item({ species: [dwarf] }))).toEqual({ states: ['species apply'], wearers: { species: [dwarf, there(4)] } });
+    // The target names an older revision of its own entry
+    expect(move(item({ species: [own(1), dwarf] }), item({ species: [own(1, 3)] }), item({ species: [dwarf, there(2)] }))).toEqual({ states: ['species apply'], wearers: { species: [there(4)] } });
+    expect(move(item({ species: [dwarf] }), item({ species: [elf] }), item({ species: [dwarf, elf] })).states).toEqual(['species conflict']);
+    expect(move(item({ species: [dwarf] }), item({ species: [elf] }), item({ species: [elf] })).states).toEqual(['species same']);
+  });
+
+  it('blocks an entry the target lacks, and lets other corrections through', () => {
+    const changed = item({ species: [own(2)] });
+    const target = item({ species: [dwarf] });
+    expect(move(item({ species: [dwarf] }), changed, target)).toEqual({ states: ['species blocked'], wearers: { species: [dwarf] } });
+    expect(move(item({ species: [dwarf] }), { ...changed, data: { ...changed.data, weight: 5 } }, target).states).toEqual(['weight apply', 'species blocked']);
+    expect(move(item({ species: [dwarf] }), item({ species: [dwarf, own(2)] }), target).states).toEqual(['species blocked']);
+  });
+
+  it('leaves out what was missing at the copy already', () => {
+    expect(move(item({ species: [dwarf, own(2)] }), item({ species: [dwarf, elf, own(2)] }), item({ species: [dwarf] }))).toEqual({ states: ['species apply'], wearers: { species: [dwarf, elf] } });
+    expect(move(item({ species: [dwarf, own(2)] }), item({ species: [dwarf] }), item({ species: [dwarf] })).states).toEqual([]);
+  });
+
+  it('never opens an item to everybody that still asks for something elsewhere', () => {
+    expect(move(item({ species: [dwarf, own(2)] }), item({ species: [own(2)] }), item({ species: [dwarf] })).states).toEqual(['species blocked']);
+    expect(move(item({ species: [dwarf], classes: [own(2)] }), item({ classes: [own(2)] }), item({ species: [dwarf] })).states).toEqual(['species blocked']);
+    expect(move(item({ species: [dwarf], characters: [id(70)] }), item({ characters: [id(70)] }), item({ species: [dwarf] })).states).toEqual(['species blocked']);
+  });
+
+  it('takes the rule away with its exceptions, and leaves exceptions to a rule that stays', () => {
+    const target = item({ species: [dwarf], characters: [id(80)] });
+    expect(move(item({ species: [dwarf], characters: [id(70)] }), item(), target)).toEqual({ states: ['species apply'], wearers: undefined });
+    expect(move(item({ species: [dwarf] }), item({ classes: [smith] }), target).wearers).toEqual({ classes: [smith], characters: [id(80)] });
+    expect(move(item(), item({ species: [dwarf], sizes: ['small'] }), item()).wearers).toEqual({ species: [dwarf], sizes: ['small'] });
   });
 });

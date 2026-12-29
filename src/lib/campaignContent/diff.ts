@@ -7,13 +7,17 @@
  * - Lists of objects with a `key` (features, traits, entries) align by key,
  *   so inserting a feature doesn't mark every later one as changed.
  * - Other lists align by position; lists of plain values are one field.
+ * - The lists of "Only for" (src/lib/items/wearers.ts) are one field each: a
+ *   reference and its name belong together.
  */
+import { localize } from '../srd/content';
+import type { WearerEntry } from '../srd/schema';
 import { isObject } from '../validate';
 
 export type FieldPath = string[];
 
 /** A leaf value: plain values, plain lists and empty containers */
-export type FieldValue = string | number | boolean | null | readonly (string | number | boolean | null)[] | Record<string, never>;
+export type FieldValue = string | number | boolean | null | readonly (string | number | boolean | null)[] | readonly WearerEntry[] | Record<string, never>;
 
 const isPlain = (value: unknown): value is string | number | boolean | null =>
   value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
@@ -25,12 +29,15 @@ function listSegments(list: readonly unknown[]): string[] {
   return unique ? keys.map((key) => `#${key}`) : list.map((_item, index) => String(index));
 }
 
+/** A field of "Only for" (`.../wearers/<field>`) */
+export const isWearerField = (path: FieldPath): boolean => path.at(-2) === 'wearers';
+
 /** Path (joined with '/') to leaf value; key order of objects doesn't matter */
 export function flattenFields(value: unknown, path: FieldPath = [], into = new Map<string, { path: FieldPath; value: FieldValue }>()) {
   const put = (leaf: FieldValue) => into.set(path.join('/'), { path, value: leaf });
   if (isPlain(value)) put(value);
   else if (Array.isArray(value)) {
-    if (value.every(isPlain)) put(value as FieldValue);
+    if (value.every(isPlain) || isWearerField(path)) put(value as FieldValue);
     else {
       const segments = listSegments(value);
       value.forEach((item, index) => flattenFields(item, [...path, segments[index]], into));
@@ -69,6 +76,10 @@ export function diffFields(before: unknown, after: unknown): FieldChange[] {
   return changes;
 }
 
+/** The stored name of an entry of "Only for"; null for anything else */
+export const entryName = (item: unknown, lang: string): string | null => (isObject(item) && isObject(item.name) ? localize(textsOf(item.name), lang, ['en']) : null);
+const textsOf = (name: Record<string, unknown>): Record<string, string> => Object.fromEntries(Object.entries(name).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+
 export interface FieldRow {
   path: FieldPath;
   /** One value per compared version; undefined where the field is missing */
@@ -87,10 +98,13 @@ export function compareFields(versions: readonly unknown[]): FieldRow[] {
   });
 }
 
-/** Display text of a leaf value */
-export function fieldText(value: FieldValue | undefined): string {
+/** How many characters "Only for" names, whose ids nobody can read; null for any other field */
+export const wearerCount = (value: FieldValue | undefined, path: FieldPath): string | null => (isWearerField(path) && path.at(-1) === 'characters' && Array.isArray(value) ? String(value.length) : null);
+
+/** Display text of a leaf value; `lang` for the names in "Only for" */
+export function fieldText(value: FieldValue | undefined, lang: string): string {
   if (value === undefined || value === null) return '';
-  if (Array.isArray(value)) return value.map((item) => String(item ?? '')).join(', ');
+  if (Array.isArray(value)) return value.map((item: unknown) => entryName(item, lang) ?? String(item ?? '')).join(', ');
   if (typeof value === 'object') return '';
   return String(value);
 }

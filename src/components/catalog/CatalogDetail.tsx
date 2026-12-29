@@ -17,7 +17,7 @@ import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import { campaignPath } from '../../lib/campaign/invites';
 import { isCampaignDm } from '../../lib/rbac';
-import { compareFields, fieldText, type FieldPath, type FieldValue } from '../../lib/campaignContent/diff';
+import { compareFields, entryName, fieldText, wearerCount, type FieldPath, type FieldValue } from '../../lib/campaignContent/diff';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import { referenceKind, referenceName, setInCollection, type CatalogGroup, type CatalogIndex } from '../../lib/catalog/model';
 import { openCatalogEntry, type CampaignSource, type CatalogCampaign } from '../../lib/catalog/sync';
@@ -60,14 +60,16 @@ export default function CatalogDetail({ group, dictionary, locale, identity, sou
 
   // References read as names; unknown campaign content never shows its id
   const valueText = (value: FieldValue | undefined, path: FieldPath): string => {
+    const count = wearerCount(value, path);
+    if (count !== null) return count;
     const kind = referenceKind(path);
     const name = (item: unknown) => {
-      if (typeof item !== 'string') return String(item ?? '');
+      if (typeof item !== 'string') return entryName(item, locale) ?? String(item ?? '');
       const found = referenceName(item, kind, srd, index.entries, locale);
       return found === undefined ? item : (found ?? t.detail.unknownReference);
     };
     if (Array.isArray(value)) return value.map(name).join(', ');
-    return typeof value === 'string' ? name(value) : fieldText(value);
+    return typeof value === 'string' ? name(value) : fieldText(value, locale);
   };
 
   const title = (campaignId: string) => campaignTitles.get(campaignId) ?? campaignId.slice(0, 8);

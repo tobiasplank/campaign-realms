@@ -185,6 +185,12 @@ export const texts = {
     weapon: "Weapon",
     weight: "Weight",
     xp: "XP",
+    wearers: "Only for",
+    "wearers.species": "Species",
+    "wearers.classes": "Classes",
+    "wearers.backgrounds": "Backgrounds",
+    "wearers.sizes": "Sizes",
+    "wearers.characters": "Named characters",
   },
   contentHistory: {
     open: "Version history",
