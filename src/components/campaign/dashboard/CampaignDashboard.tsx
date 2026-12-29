@@ -54,7 +54,8 @@ import { approvalState, approvalTarget, openGrantedSection } from '../../../lib/
 import { addLedgerEntry, entryForRequest, openRequests, rejectRequest, type OpenRequest } from '../../../lib/campaign/advancements';
 import { countsAtOnce, type CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { loadAdvancementRequests, loadLedger, notifyAdvancement, updateLedger, type OpenLedger } from '../../../lib/campaign/advancementStore';
-import { awardInLedger, LevelUnknownError } from '../../../lib/campaign/trustedEntries';
+import type { LevelUnknownError } from '../../../lib/campaign/trustedEntries';
+import { codeFile } from '../../../lib/ui/codeFile';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { formatMessage } from '../../../lib/ui/format';
@@ -713,7 +714,8 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       setAttentionRun((count) => count + 1);
     } catch (err) {
       console.error('[dashboard] Answering failed:', err);
-      if (err instanceof LevelUnknownError) showToast(t.levelUnknown, 'warning');
+      const levelUnknown: LevelUnknownError['name'] = 'LevelUnknownError';
+      if (err instanceof Error && err.name === levelUnknown) showToast(t.levelUnknown, 'warning');
       else showToast(t.answerFailed, 'danger');
     } finally {
       setBusy(null);
@@ -726,8 +728,9 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
       async () => {
         if (!ledger) return;
         const keys = await ensureCampaignKeys(campaignId, identity);
+        // Only an acceptance needs it, and most visits of the page answer nothing
         const next = accepted
-          ? await awardInLedger(campaignId, keys, identity, ledger, new Map([[request.request.characterId, cards.get(request.request.characterId)?.level]]), (current, startXp) => addLedgerEntry(current, entryForRequest(request, uuidV7(), new Date().toISOString()), startXp))
+          ? await (await codeFile(() => import('../../../lib/campaign/trustedEntries'))).awardInLedger(campaignId, keys, identity, ledger, new Map([[request.request.characterId, cards.get(request.request.characterId)?.level]]), (current, startXp) => addLedgerEntry(current, entryForRequest(request, uuidV7(), new Date().toISOString()), startXp))
           : await updateLedger(campaignId, keys, identity, ledger, (current) => rejectRequest(current, request.id));
         setLedger(next);
         if (accepted) void notifyAdvancement(campaignId, request.request.kind === 'xp' ? 'xp_awarded' : 'level_granted', [request.request.characterId]);

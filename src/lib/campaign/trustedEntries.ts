@@ -70,9 +70,10 @@ export async function processTrustedEntries(campaignId: string, keys: CampaignKe
 
 /** An award waits: the level of these characters is unknown, and with it where their experience points start */
 export class LevelUnknownError extends Error {
+  /** For views that load this file only when they need it */
+  override readonly name = 'LevelUnknownError' as const;
   constructor(readonly characterIds: readonly string[]) {
     super('level unknown');
-    this.name = 'LevelUnknownError';
   }
 }
 
