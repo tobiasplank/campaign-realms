@@ -162,7 +162,8 @@ export function parseAdvancementRequest(value: unknown): AdvancementRequest | nu
   return { v: REQUEST_VERSION, kind, characterId, amount: amount as number, reason, ...(level !== undefined ? { level } : {}) };
 }
 
-const clampXp = (xp: number) => Math.min(ADVANCEMENT_LIMITS.xp, Math.max(0, xp));
+/** A total within what the ledger keeps */
+export const clampXp = (xp: number) => Math.min(ADVANCEMENT_LIMITS.xp, Math.max(0, xp));
 
 /** The standing after one entry */
 function applyStanding(standing: CharacterStanding, entry: Pick<LedgerEntry, 'kind' | 'amount'>): CharacterStanding {

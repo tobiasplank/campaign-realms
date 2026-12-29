@@ -32,6 +32,7 @@ import RecipientPicker from '../shared/RecipientPicker';
 import CoinIcon from '../currency/CoinIcon';
 import { coinAbbr, coinName, currencyName, formatPurse } from '../currency/labels';
 import { usePartyData } from '../workspace/usePartyData';
+import XpShares from './XpShares';
 import { ShareControls, SharePreview, itemsText, shareModeOf, signedPurse, type Recipient, type ShareChoice } from './shared';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
@@ -76,7 +77,7 @@ import { percentsValid, shareAmount, shareCoins, shareItem, type ItemMode } from
 import { loadStartingEquipment, type StartingEquipment } from '../../../lib/campaign/startingEquipment';
 import { fetchRoster, type Roster } from '../../../lib/campaign/roster';
 import { membersOf } from '../../../lib/campaign/parties';
-import { openCharacterCards } from '../../../lib/campaign/characterCards';
+import { openCharacterCards, type CardSummary } from '../../../lib/campaign/characterCards';
 import type { CampaignCharacterRules } from '../../../lib/campaign/rules';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CampaignPlayer } from '../../../lib/characters/server';
@@ -261,6 +262,8 @@ interface WizardContext {
   names: Map<string, string>;
   /** Level on each character's card (start XP before its first ledger entry) */
   levels: Map<string, number>;
+  /** Cards of the characters: level and picture */
+  cards: ReadonlyMap<string, CardSummary>;
   itemOptions: { ref: string; label: string; armor: boolean }[];
   /** Item name, with its condition while conditions are on */
   labelOf: (item: HeldItem | ItemChange) => string;
@@ -364,7 +367,7 @@ function Loader(props: Inner) {
           props.rules.advancement === 'xp' ? loadLedger(campaignId, keys, identity) : Promise.resolve(null),
         ]);
         const opened = await openInventory(campaignId, response, { kind: 'dm', keys });
-        return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0, waiting: false };
+        return { keys, book, roster, names, levels, cards, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment, ledger, npcs, nobody: props.records.length === 0 && npcList.records.length === 0, waiting: false };
       }
       if (!leaderPartyId) throw new InventoryError(403, 'not-allowed');
       // NPC members the leader knows (revealed or assigned to them) receive like characters
@@ -380,7 +383,7 @@ function Loader(props: Inner) {
       ).filter((npc): npc is { id: string; name: string; role: string } => npc !== null);
       for (const npc of npcs) names.set(npc.id, npc.name);
       const opened = await openInventory(campaignId, response, { kind: 'owner', identity });
-      return { keys, book, roster, names, levels, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map(), ledger: null, npcs, nobody: false, waiting: waiting || response.storageChanges?.[leaderPartyId] === undefined };
+      return { keys, book, roster, names, levels, cards, itemOptions, labelOf, stages, defaultCondition, conditions, response, entries: opened.entries, unread: unreadOf(opened), equipment: new Map(), ledger: null, npcs, nobody: false, waiting: waiting || response.storageChanges?.[leaderPartyId] === undefined };
     })()
       .then((loaded) => active && setContext(loaded))
       .catch((err) => {
@@ -692,6 +695,13 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `before` reads context, of which only the entries change
   }, [data, book, direction, context.entries, characters.join(), npcs.join(), storages.join()]);
 
+  /** Experience Points a character has now; null when they can't be read */
+  const xpStanding = (id: string): number | null => {
+    const level = context.levels.get(id);
+    if (!context.ledger || (level === undefined && !context.ledger.ledger.characters[id])) return null;
+    return standingOf(context.ledger.ledger, id, [], rules, () => xpForLevel(level ?? 1)).xp;
+  };
+
   const remainderText = (remainder: Record<string, number>) =>
     Object.entries(remainder)
       .map(([id, value]) => {
@@ -806,45 +816,35 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
                 recipients={characterRecipients}
                 percents={data.xpPercents}
                 onPercents={(xpPercents) => update({ xpPercents })}
+                percentElsewhere
                 t={t}
               />
-              {mode === 'individual' ? (
-                <div className="flex flex-wrap gap-3">
-                  {characterRecipients.map((recipient) => (
-                    <NumberField
-                      key={recipient.key}
-                      label={formatMessage(t.amountFor, { name: recipient.name })}
-                      value={data.xpIndividual[recipient.key] ?? null}
-                      onChange={(value) => update({ xpIndividual: { ...data.xpIndividual, [recipient.key]: value } })}
-                      min={0}
-                      max={ADVANCEMENT_LIMITS.xp}
-                      optional
-                      className="w-48"
-                    />
-                  ))}
-                </div>
-              ) : (
-                <>
-                  <NumberField
-                    label={mode === 'each' ? t.amountEach : t.amountTotal}
-                    value={data.xp}
-                    onChange={(xp) => update({ xp })}
-                    min={0}
-                    max={ADVANCEMENT_LIMITS.xp}
-                    optional
-                    className="w-56"
-                  />
-                  <SharePreview
-                    t={t}
-                    lines={characterRecipients.map((recipient) => ({
-                      key: recipient.key,
-                      name: recipient.name,
-                      text: plan.xp[recipient.key] ? formatMessage(t.xpAmount, { xp: `${plan.xp[recipient.key] > 0 ? '+' : ''}${plan.xp[recipient.key].toLocaleString(lang)}` }) : '',
-                    }))}
-                    remainder={plan.xpRemainder > 0 ? formatMessage(remainderLabel, { remainder: formatMessage(t.xpAmount, { xp: plan.xpRemainder.toLocaleString(lang) }) }) : null}
-                  />
-                </>
+              {mode !== 'individual' && (
+                <NumberField
+                  label={mode === 'each' ? t.amountEach : t.amountTotal}
+                  value={data.xp}
+                  onChange={(xp) => update({ xp })}
+                  min={0}
+                  max={ADVANCEMENT_LIMITS.xp}
+                  optional
+                  unit={t.xpShort}
+                  className="w-56"
+                />
               )}
+              <XpShares
+                recipients={characterRecipients}
+                cards={context.cards}
+                standingOf={xpStanding}
+                shares={plan.xp}
+                mode={mode}
+                percents={data.xpPercents}
+                onPercents={(xpPercents) => update({ xpPercents })}
+                individual={data.xpIndividual}
+                onIndividual={(xpIndividual) => update({ xpIndividual })}
+                remainder={plan.xpRemainder > 0 ? formatMessage(remainderLabel, { remainder: formatMessage(t.xpAmount, { xp: plan.xpRemainder.toLocaleString(lang) }) }) : null}
+                t={t}
+                lang={lang}
+              />
             </>
           )}
         </div>
@@ -1145,11 +1145,6 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
   // Review
   // ---------------------------------------------------------------------------
 
-  const xpStanding = (id: string): number | null => {
-    const level = context.levels.get(id);
-    if (!context.ledger || (level === undefined && !context.ledger.ledger.characters[id])) return null;
-    return standingOf(context.ledger.ledger, id, [], rules, () => xpForLevel(level ?? 1)).xp;
-  };
   const nothing =
     Object.values(plan.xp).every((amount) => amount === 0) &&
     Object.values(plan.coins).every((purse) => Object.keys(purse).length === 0) &&

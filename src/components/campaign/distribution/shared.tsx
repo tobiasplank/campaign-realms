@@ -62,10 +62,12 @@ interface ShareControlsProps {
   t: Labels;
   /** Without percent (items) */
   noPercent?: boolean;
+  /** The percent fields stand beside each recipient instead; the sum stays here */
+  percentElsewhere?: boolean;
 }
 
 /** Mode, split kind and the percent fields */
-export function ShareControls({ choice, onChange, recipients, percents, onPercents, t, noPercent }: ShareControlsProps) {
+export function ShareControls({ choice, onChange, recipients, percents, onPercents, t, noPercent, percentElsewhere }: ShareControlsProps) {
   const sum = recipients.reduce((total, recipient) => total + (percents[recipient.key] ?? 0), 0);
   const choose = (split: ShareChoice['split']) => {
     onChange({ mode: 'split', split });
@@ -104,21 +106,23 @@ export function ShareControls({ choice, onChange, recipients, percents, onPercen
       </div>
       {choice.mode === 'split' && choice.split === 'percent' && !noPercent && (
         <div className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken/40 p-3">
-          <div className="flex flex-wrap gap-3">
-            {recipients.map((recipient) => (
-              <NumberField
-                key={recipient.key}
-                label={recipient.name}
-                value={percents[recipient.key] ?? null}
-                onChange={(value) => onPercents({ ...percents, [recipient.key]: value })}
-                min={0}
-                max={100}
-                optional
-                hint="%"
-                className="w-36"
-              />
-            ))}
-          </div>
+          {!percentElsewhere && (
+            <div className="flex flex-wrap gap-3">
+              {recipients.map((recipient) => (
+                <NumberField
+                  key={recipient.key}
+                  label={recipient.name}
+                  value={percents[recipient.key] ?? null}
+                  onChange={(value) => onPercents({ ...percents, [recipient.key]: value })}
+                  min={0}
+                  max={100}
+                  optional
+                  hint="%"
+                  className="w-36"
+                />
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             <p className={`text-2xs ${sum === 100 ? 'text-fg-muted' : 'text-warning'}`} aria-live="polite">
               {formatMessage(t.percentSum, { sum })}
