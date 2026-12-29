@@ -12,9 +12,9 @@ import '../../i18n/parts/fightField';
 import { freeCosts, type FieldGroup, type FieldTurn } from '../../lib/encounters/fieldGroups';
 import { textsMatch } from '../../lib/sheetSearch/search';
 import { formatMessage } from '../../lib/ui/format';
+import BottomSearch from '../base/BottomSearch';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
-import SearchField from '../base/SearchField';
 import type { FieldCategory } from './actionPanel';
 import '../../styles/fight.css';
 
@@ -122,7 +122,7 @@ export default function ActionField({ dictionary, lang, isDm, categories, catego
   const found = searching ? entries.filter((entry) => textsMatch(query, entry.words)) : [];
 
   return (
-    <div className="space-y-3">
+    <div className="realm-bottom-search-host" data-searching={searching}>
       <div className="realm-field-categories" role="group" aria-label={t.categories.label}>
         {categories.map((entry) => (
           <button
@@ -140,7 +140,7 @@ export default function ActionField({ dictionary, lang, isDm, categories, catego
           </button>
         ))}
       </div>
-      <SearchField label={t.search} hideLabel placeholder={t.search} value={query} onChange={onQuery} clearLabel={t.searchClear} />
+      <BottomSearch label={t.search} value={query} onChange={onQuery} clearLabel={t.searchClear} />
 
       {searching ? (
         <>

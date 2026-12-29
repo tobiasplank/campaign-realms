@@ -485,6 +485,11 @@
     bottom: calc(5.75rem + var(--realm-bottom-inset));
   }
 
+  /* The search of the action panel stands on it */
+  body:has(.realm-turn-bar) .realm-bottom-search {
+    --realm-bottom-search-rest: 5rem;
+  }
+
   /* The header's copy of the button; beats the button's own display */
   .realm-btn.realm-turn-bar-twin {
     display: none;
