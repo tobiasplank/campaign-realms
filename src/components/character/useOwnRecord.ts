@@ -31,17 +31,18 @@ export function useOwnRecord(first: CharacterRecord, dictionary: TranslationDict
     setRecord((held) => fresher(held, loaded));
   }, [first.id]);
   const leave = useCallback(
-    async (change: 'moved' | 'gone') => {
+    async (change: 'moved' | 'gone' | 'npc') => {
       // This page is encrypting it itself and loads again when that is done
       await untilCalm(() => isRekeying(first.id));
       const t = dictionary.characters.live;
-      const gone = change === 'gone';
+      const gone = change !== 'moved';
+      const text = change === 'npc' ? t.npc : t.gone;
       const go = () => (gone ? window.location.assign('/dashboard') : reloadPage());
       if (hasTypedText() || document.querySelector('dialog[open]')) {
-        showLastingToast(gone ? t.gone : t.moved, { label: gone ? t.toDashboard : dictionary.ui.reload, run: go }, 'warning', 'character-moved');
+        showLastingToast(gone ? text : t.moved, { label: gone ? t.toDashboard : dictionary.ui.reload, run: go }, 'warning', 'character-moved');
         return;
       }
-      queueToast(gone ? t.gone : t.movedLoaded, 'info', 12_000);
+      queueToast(gone ? text : t.movedLoaded, 'info', 12_000);
       go();
     },
     [first.id, dictionary],

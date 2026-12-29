@@ -335,6 +335,7 @@ export const texts: typeof english = {
     },
     live: {
       gone: "Dieser Charakter gehört dir nicht mehr: Er wurde übergeben oder gelöscht.",
+      npc: "Dieser Charakter ist jetzt ein NPC der Kampagne. Du findest ihn dort bei den NPCs.",
       toDashboard: "Zum Dashboard",
       moved: "Dein Charakter hat die Kampagne gewechselt oder verlassen oder wurde neu verschlüsselt. Lade die Seite neu, um weiterzumachen, und kopiere vorher, was du getippt hast.",
       movedLoaded: "Dein Charakter hat die Kampagne gewechselt oder verlassen oder wurde neu verschlüsselt. Die Seite wurde neu geladen.",

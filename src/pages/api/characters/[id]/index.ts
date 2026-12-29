@@ -23,7 +23,7 @@ export const GET: APIRoute = async (context) => {
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, locale);
   const [character, sections] = await Promise.all([
-    supabase.from('characters').select('key_version, campaign_id, rekey_required').eq('id', characterId).eq('owner_id', userId).eq('kind', 'pc').maybeSingle(),
+    supabase.from('characters').select('key_version, campaign_id, rekey_required, kind').eq('id', characterId).eq('owner_id', userId).maybeSingle(),
     supabase.from('character_sections').select('section, revision').eq('character_id', characterId).in('section', ['card', 'sheet', 'story']),
   ]);
   if (character.error || sections.error) {
@@ -31,9 +31,9 @@ export const GET: APIRoute = async (context) => {
     return errorResponse('loadFailed', 500, locale);
   }
   if (!character.data) return errorResponse('notFound', 404, locale);
-  const { key_version: keyVersion, campaign_id: campaignId, rekey_required: rekeyRequired } = character.data;
+  const { key_version: keyVersion, campaign_id: campaignId, rekey_required: rekeyRequired, kind } = character.data;
   const revision = (section: string) => sections.data.find((row) => row.section === section)?.revision ?? 0;
-  return json({ success: true, character: { keyVersion, campaignId, rekeyRequired, card: revision('card'), sheet: revision('sheet'), story: revision('story') } satisfies CharacterHead });
+  return json({ success: true, character: { keyVersion, campaignId, rekeyRequired, card: revision('card'), sheet: revision('sheet'), story: revision('story'), npc: kind === 'npc' } satisfies CharacterHead });
 };
 
 /**

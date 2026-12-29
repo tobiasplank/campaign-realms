@@ -483,6 +483,17 @@ describe('a sheet that stays open while another device stores', () => {
     expect(conflicts).toBe(0);
   });
 
+  it('stores what the player changed in time while others store all the while', async () => {
+    change({ inspiration: true });
+    for (let second = 0; second < 5; second++) {
+      server.stored();
+      await wait(500);
+      server.stored();
+      await wait(500);
+    }
+    expect(stored.value.inspiration).toBe(true);
+  });
+
   it('waits while the player is typing', async () => {
     shown.focus();
     storedElsewhere({ damage: 4 });

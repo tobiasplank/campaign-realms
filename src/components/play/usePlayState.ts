@@ -386,7 +386,8 @@ export function usePlayState<T = CharacterPlayState>({
     }
     // Saving what is left brings both together
     if (dirty.current) {
-      schedule(latest.current);
+      // One that waits for its time already is not put off by every signal
+      if (timer.current === null) schedule(latest.current);
       return true;
     }
     looking.current = true;

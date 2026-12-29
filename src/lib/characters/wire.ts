@@ -110,6 +110,8 @@ export interface CharacterHead {
   card: number;
   sheet: number;
   story: number;
+  /** A DM role turned the own character into an NPC */
+  npc: boolean;
 }
 
 export const CAMPAIGN_RECIPIENT_KINDS = ['campaign', 'campaign_gm'] as const;
@@ -311,7 +313,7 @@ export const characterPersonWire: Parser<CharacterPerson> = obj({
 });
 
 /** A section with the key wrapped for its owner */
-export const characterHeadWire: Parser<CharacterHead> = obj({ keyVersion: int, campaignId: nullable(str), rekeyRequired: bool, card: int, sheet: int, story: int });
+export const characterHeadWire: Parser<CharacterHead> = obj({ keyVersion: int, campaignId: nullable(str), rekeyRequired: bool, card: int, sheet: int, story: int, npc: bool });
 
 export const storedSectionWire: Parser<StoredSection> = obj({ envelope: envelopeWire, wrappedKey: nullable(str) });
 

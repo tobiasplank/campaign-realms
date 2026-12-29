@@ -10,12 +10,13 @@ import type { CharacterHead, CharacterRecord } from './wire';
 
 type Held = Pick<CharacterRecord, 'id' | 'keyVersion' | 'campaignId' | 'rekeyRequired' | 'sections'>;
 
-/** `moved`: other keys or another campaign, so only loading the page helps */
-export type OwnChange = 'none' | 'newer' | 'moved' | 'gone';
+/** `moved`: other keys or another campaign, so only loading the page helps; `npc`: turned into an NPC, which has a page of its own */
+export type OwnChange = 'none' | 'newer' | 'moved' | 'gone' | 'npc';
 
 /** `now`: null when the character is not the reader's any more */
 export function ownChange(held: Held, now: CharacterHead | null): OwnChange {
   if (!now) return 'gone';
+  if (now.npc) return 'npc';
   // An answer from before the page's own state tells nothing
   if (now.keyVersion < held.keyVersion) return 'none';
   if (now.keyVersion > held.keyVersion || now.campaignId !== held.campaignId || now.rekeyRequired !== (held.rekeyRequired === true)) return 'moved';
@@ -25,7 +26,7 @@ export function ownChange(held: Held, now: CharacterHead | null): OwnChange {
 interface OwnWatch {
   held: () => Held;
   /** Tells once that the page does not fit any more; nothing is asked for after that */
-  onLost: (change: 'moved' | 'gone') => void;
+  onLost: (change: 'moved' | 'gone' | 'npc') => void;
   /** Loads the character; asked again with the next signal when it fails */
   onNewer: () => Promise<void>;
 }

@@ -9,7 +9,7 @@ vi.mock('../client', () => ({ fetchCharacterHead }));
 const section = (revision: number) => ({ envelope: { revision } });
 type Held = Parameters<typeof ownChange>[0];
 const held = { id: 'bram', keyVersion: 2, campaignId: 'c', rekeyRequired: false, sections: { card: section(1), sheet: section(4) } } as unknown as Held;
-const head: CharacterHead = { keyVersion: 2, campaignId: 'c', rekeyRequired: false, card: 1, sheet: 4, story: 0 };
+const head: CharacterHead = { keyVersion: 2, campaignId: 'c', rekeyRequired: false, card: 1, sheet: 4, story: 0, npc: false };
 
 describe('the change of an own character', () => {
   it('is none for the same or older revisions', () => {
@@ -24,6 +24,10 @@ describe('the change of an own character', () => {
 
   it('is a move with other keys, another campaign or a pending re-encryption', () => {
     for (const patch of [{ keyVersion: 3 }, { campaignId: null }, { campaignId: 'd' }, { rekeyRequired: true }]) expect(ownChange(held, { ...head, ...patch })).toBe('moved');
+  });
+
+  it('is an NPC when a DM role made it one, whatever else changed', () => {
+    expect(ownChange(held, { ...head, keyVersion: 3, npc: true })).toBe('npc');
   });
 
   it('is gone when the character belongs to someone else', () => {
