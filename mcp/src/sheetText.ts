@@ -23,6 +23,9 @@ import type { CharacterBuild, CharacterSheet, ChoiceSlot } from '../../src/lib/r
 import { ABILITIES, SKILLS } from '../../src/lib/srd/schema';
 import { featureName, type RulesLabels } from '../../src/components/character/labels';
 
+/** `settled`: never approved in this form, and nothing in it needs an approval */
+export type SheetApproval = ApprovalState['kind'] | 'settled';
+
 /** What a sheet read shows; `own` parts (notes) only for the member's own characters */
 export interface SheetView {
   name: string;
@@ -42,7 +45,7 @@ export interface SheetView {
   holdings?: Holdings | null;
   /** XP and granted level from the campaign's ledger, or the player's own XP */
   standing?: CharacterStanding | null;
-  approval?: ApprovalState['kind'] | null;
+  approval?: SheetApproval | null;
   /** A proposal of the DM roles for this character */
   proposal?: ProposalStatus | null;
   /** What could not be loaded, so values may differ from the character page */
@@ -54,7 +57,8 @@ const GAPS: Record<SheetGap, string> = {
   inventory: 'The inventory could not be loaded: Armor Class, attacks, items and coins count the starting equipment only.',
 };
 
-const APPROVALS: Record<ApprovalState['kind'], string> = {
+const APPROVALS: Record<SheetApproval, string> = {
+  settled: 'none needed, the sheet follows the campaign rules',
   pending: 'waits for the first approval by a DM',
   approved: 'approved by a DM',
   changed: 'changed since the last approval, waits for a DM',

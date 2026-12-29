@@ -125,6 +125,7 @@ export const PARTS = {
       'src/components/campaign/workspace/',
       'src/layouts/CampaignAreaLayout.astro',
       'src/layouts/CampaignWorkspaceLayout.astro',
+      'src/lib/campaign/approvalMode.ts',
       'src/lib/campaign/campaign.ts',
       'src/lib/campaign/dashboard.ts',
       'src/lib/campaign/paths.ts',

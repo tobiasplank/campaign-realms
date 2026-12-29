@@ -125,7 +125,7 @@ export const texts: typeof english = {
     guest: "Als Gast verfolgst du die Kampagne ohne Charakter.",
     create: {
       title: "Charakter erstellen",
-      text: "Starte den Charakter-Wizard. Der fertige Charakter tritt dieser Kampagne bei und wartet auf die Freigabe durch den DM.",
+      text: "Starte den Charakter-Wizard. Der fertige Charakter tritt dieser Kampagne bei.",
       action: "Charakter erstellen",
       premade: "Vorgefertigten Charakter wählen",
     },

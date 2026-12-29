@@ -1,0 +1,125 @@
+/** Which sheets wait for a DM role (approvalNeed.ts), with real signatures and snapshots */
+import { describe, expect, it } from 'vitest';
+import { generateRawAesKey } from '../../crypto/aes';
+import { hashSheetPlaintext, sealApprovalSnapshot, signApproval } from '../../crypto/characterSections';
+import { bytesToBase64, utf8ToBytes } from '../../crypto/encoding';
+import { generateSigningKeypair, serializeSigningPrivateKeys, serializeSigningPublicKeys } from '../../crypto/signing';
+import { addLedgerEntry, emptyLedger, type LedgerEntry } from '../../campaign/advancements';
+import { DEFAULT_CHARACTER_RULES } from '../../campaign/rules';
+import { createRulesContent } from '../../rules/srd521/content';
+import { fighterBuild, loadSrdSources, ref } from '../../rules/srd521/__tests__/fixtures';
+import type { CharacterBuild } from '../../rules/srd521/types';
+import { allowedLevel, approvalNeed, STRICT_APPROVAL, type ApprovalRules } from '../approvalNeed';
+import type { ApprovalTarget } from '../sharing';
+
+const CHARACTER = '0193a1b2-0000-7000-8000-00000000c001';
+const CAMPAIGN = '0193a1b2-0000-7000-8000-000000000001';
+const OWNER = '0193a1b2-0000-7000-8000-0000000000aa';
+const DM = '0193a1b2-0000-7000-8000-0000000000bb';
+const dm = generateSigningKeypair();
+const key = generateRawAesKey();
+
+const FEAT = '0193a1b2-0000-7000-8000-00000000f001';
+const sources = loadSrdSources();
+const alert = sources.find((entry) => entry.ref === ref('feat', 'alert') || entry.slug === 'alert');
+const content = createRulesContent(sources);
+
+const rules: ApprovalRules = { mode: 'violations', rules: { ...DEFAULT_CHARACTER_RULES, maxStartingLevel: 1, advancement: 'xp' }, ledger: emptyLedger(), requests: [] };
+const target: ApprovalTarget = { characterId: CHARACTER, campaignId: CAMPAIGN, ruleset: 'srd-5.2.1', ownerId: OWNER, approvals: [] };
+
+const sheetOf = (build: CharacterBuild, revision = 1) => {
+  const value = { version: 1 as const, build, notes: '' };
+  return { value, plaintext: utf8ToBytes(JSON.stringify(value)), handle: { key, keyVersion: 1, revision } };
+};
+const changed = (patch: Partial<CharacterBuild>) => ({ ...fighterBuild(), ...patch });
+
+/** The target with this build approved by a DM role */
+async function approved(build: CharacterBuild): Promise<ApprovalTarget> {
+  const { plaintext } = sheetOf(build);
+  const sheetHash = await hashSheetPlaintext(plaintext);
+  const signature = signApproval({ characterId: CHARACTER, campaignId: CAMPAIGN, revision: 1, ruleset: 'srd-5.2.1', sheetHash }, serializeSigningPrivateKeys(dm));
+  const snapshot = await sealApprovalSnapshot(key, { characterId: CHARACTER, campaignId: CAMPAIGN, keyVersion: 1, revision: 1 }, plaintext);
+  return { ...target, approvals: [{ id: 'a1', approver: { id: DM, name: 'DM', signingKeys: serializeSigningPublicKeys(dm) }, revision: 1, keyVersion: 1, sheetHash: bytesToBase64(sheetHash), signature: bytesToBase64(signature), snapshot, approvedAt: '2026-12-28T12:00:00Z' }] };
+}
+const settled = async (build: CharacterBuild, of: ApprovalTarget = target, by: ApprovalRules = rules) => (await approvalNeed(of, sheetOf(build, 2), content, by)).settled;
+
+/** Two methods for ability scores the campaign doesn't allow */
+const POINTS: ApprovalRules = { ...rules, rules: { ...rules.rules, abilityMethods: ['point-buy'] } };
+
+describe('a sheet within the rules', () => {
+  it('waits for nobody, also after a change', async () => {
+    expect(await settled(fighterBuild())).toBe(true);
+    expect(await settled(changed({ alignment: 'neutral' }), await approved(fighterBuild()))).toBe(true);
+  });
+
+  it('waits after every change where the campaign wants that, and when its rules are unknown', async () => {
+    for (const by of [{ ...rules, mode: 'always' as const }, STRICT_APPROVAL]) {
+      expect(await settled(fighterBuild(), target, by)).toBe(false);
+      expect(await settled(changed({ alignment: 'neutral' }), await approved(fighterBuild()), by)).toBe(false);
+      expect(await settled(fighterBuild(), await approved(fighterBuild()), by)).toBe(true);
+    }
+  });
+});
+
+describe('a sheet that breaks a rule', () => {
+  it('waits: a method the campaign forbids, an open choice, too high a level', async () => {
+    expect(await settled(fighterBuild(), target, POINTS)).toBe(false);
+    const { 'class.skills': _open, ...choices } = fighterBuild().choices;
+    expect(await settled(changed({ choices }))).toBe(false);
+    expect(await settled(changed({ level: 2 }))).toBe(false);
+  });
+
+  it('waits no more once a DM role approved it, until something else breaks a rule', async () => {
+    const of = await approved(fighterBuild());
+    expect(await settled(changed({ alignment: 'neutral' }), of, POINTS)).toBe(true);
+    const other = changed({ abilities: { method: 'standard-array', base: { str: 14, dex: 15, con: 13, int: 8, wis: 10, cha: 12 } } });
+    expect(await settled(other, of, POINTS)).toBe(false);
+    const { 'class.skills': _open, ...choices } = fighterBuild().choices;
+    expect(await settled(changed({ choices }), of, POINTS)).toBe(false);
+  });
+
+  it('counts an approval only while its snapshot can be read', async () => {
+    const of = await approved(fighterBuild());
+    const sheet = sheetOf(changed({ alignment: 'neutral' }), 2);
+    const rekeyed = { ...sheet, handle: { ...sheet.handle, keyVersion: 2 } };
+    expect((await approvalNeed(of, rekeyed, content, POINTS)).settled).toBe(false);
+  });
+});
+
+describe('what only a DM role gives', () => {
+  it('waits: training beyond the rules', async () => {
+    const training = { weapons: [ref('item', 'longbow')] };
+    expect(await settled(changed({ training }))).toBe(false);
+    expect(await settled(changed({ training, alignment: 'neutral' }), await approved(changed({ training })))).toBe(true);
+  });
+
+  it('waits: content of the campaign that a DM role approves by hand, or that it does not allow at all', async () => {
+    if (!alert) throw new Error('no feat');
+    const own = `campaign:${FEAT}@1`;
+    const build = changed({ choices: { ...fighterBuild().choices, 'species.trait.versatile.feat': [own] } });
+    const withFeat = (requiresApproval: boolean) => createRulesContent([...sources, { ...alert, ref: own, ...(requiresApproval ? { requiresApproval } : {}) } as (typeof sources)[number]]);
+    const homebrew = { ...rules, rules: { ...rules.rules, homebrew: true } };
+    const need = async (by: ApprovalRules, requires: boolean) => (await approvalNeed(target, sheetOf(build), withFeat(requires), by)).settled;
+    expect(await need(homebrew, false)).toBe(true);
+    expect(await need(homebrew, true)).toBe(false);
+    expect(await need({ ...homebrew, rules: { ...homebrew.rules, homebrew: false } }, false)).toBe(false);
+  });
+});
+
+describe('the highest level that needs no approval', () => {
+  const entry = (patch: Partial<LedgerEntry>): LedgerEntry => ({ id: '00000000-0000-7000-8000-000000000100', at: '2026-12-28T12:00:00.000Z', by: DM, kind: 'xp', characters: [CHARACTER], amount: 900, reason: '', ...patch });
+  const having = (...entries: LedgerEntry[]): ApprovalRules => ({ ...rules, ledger: entries.reduce((ledger, next) => addLedgerEntry(ledger, next), emptyLedger()) });
+
+  it('follows experience, granted levels, the starting level and the approved one', () => {
+    expect(allowedLevel(rules, target, null)).toBe(1);
+    expect(allowedLevel(having(entry({})), target, null)).toBe(3);
+    expect(allowedLevel(having(entry({ kind: 'level', amount: 4 })), target, null)).toBe(4);
+    expect(allowedLevel({ ...rules, rules: { ...rules.rules, maxStartingLevel: 5 } }, target, null)).toBe(5);
+    expect(allowedLevel(rules, target, 7)).toBe(7);
+    expect(allowedLevel({ ...rules, rules: { ...rules.rules, advancement: 'free' } }, target, null)).toBe(20);
+  });
+
+  it('stays at what is known when the ledger can not be read', () => {
+    expect(allowedLevel({ ...having(entry({})), ledger: null }, target, 2)).toBe(2);
+  });
+});

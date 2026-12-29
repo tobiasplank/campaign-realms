@@ -193,7 +193,7 @@ export const texts: typeof english = {
       proposal_answered: "{actor} hat deinen Vorschlag in {campaign} beantwortet.",
       xp_awarded: "{actor} hat deinem Charakter in {campaign} Erfahrungspunkte gegeben.",
       level_granted: "{actor} hat deinem Charakter in {campaign} eine neue Stufe gewährt.",
-      character_leveled: "{actor} hat in {campaign} einen Charakter aufsteigen lassen; er wartet auf deine Freigabe.",
+      character_leveled: "{actor} hat in {campaign} einen Charakter aufsteigen lassen.",
       advancement_requested: "{actor} hat in {campaign} Erfahrung für einen Charakter eingetragen.",
       campaign_log: "Neue Einträge im Protokoll von {campaign} erreichen {severity}.",
     },
