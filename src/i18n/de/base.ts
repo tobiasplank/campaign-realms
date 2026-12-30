@@ -55,6 +55,7 @@ export const texts: typeof english = {
     close: "Schließen",
     openSteps: "{count} offen",
     groupCounter: "{group}, {current} von {total}",
+    more: "Weitere Aktionen",
   },
   srdEntry: {
     rulesLoading: "Regeldaten werden geladen...",

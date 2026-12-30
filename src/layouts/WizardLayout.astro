@@ -17,13 +17,11 @@ interface Props {
   title: string;
   /** The campaign's unit system on pages of a campaign character */
   units?: UnitSystem;
-  /** Wider page (character wizard: class cards with emblems) */
-  wide?: boolean;
-  /** A painting behind the navbar and the top of the page (character sheets, wizards); the dice stand in the navbar */
+  /** A painting behind the navbar and the top of the page (character sheets, assistants): the dice stand in the navbar, and the page is as wide as in a campaign */
   picture?: ArtId;
 }
 
-const { title, units, wide = false, picture } = Astro.props;
+const { title, units, picture } = Astro.props;
 const user = Astro.locals.user;
 ---
 
@@ -38,7 +36,7 @@ const user = Astro.locals.user;
 
     <slot name="clock" />
 
-    <main class:list={['flex-1 mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8', wide ? 'realm-wizard-main--wide' : 'max-w-7xl']}>
+    <main class="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <slot />
     </main>
   </div>

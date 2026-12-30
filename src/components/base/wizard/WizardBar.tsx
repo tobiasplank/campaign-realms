@@ -12,16 +12,20 @@ import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'r
 import { createPortal } from 'react-dom';
 import Button from '../Button';
 import Icon from '../Icon';
+import { later } from '../Later';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { groupPosition, wizardEntries } from './groups';
 import type { WizardState } from './useWizard';
 import '../../../styles/wizard.css';
 
+/** Only editing something that can be deleted needs it */
+const ActionMenu = later(() => import('../ActionMenu'));
+
 interface WizardBarProps<TData> {
   wizard: WizardState<TData>;
   title: string;
-  /** What the title is about, set apart from it: "New encounter: Ambush at the ford" */
+  /** What the title is about: "New encounter: Ambush at the ford". Narrow screens show the title alone */
   subject?: string;
   subtitle?: string;
   /** "Everything saved" */
@@ -68,6 +72,8 @@ export default function WizardBar<TData>({ wizard, title, subject, subtitle, sta
   const place = useHeaderPlace(narrow);
   const { position, currentStep } = wizard;
   const group = groupPosition(wizard.topLevel, wizard.currentKey);
+  // Narrow screens keep them at the end of the sheet with the steps
+  const danger = wizard.footer.filter(({ tone }) => tone === 'danger');
   const step = position ? formatMessage(labels.stepCounter, { ...position }) : currentStep.label;
 
   const bar = narrow ? (
@@ -97,11 +103,20 @@ export default function WizardBar<TData>({ wizard, title, subject, subtitle, sta
       <div className="realm-wizard-bar__words realm-on-picture">
         <h1 id="wizard-title" className="realm-wizard-bar__title">
           {title}
+          {subject && ': '}
           {subject && <span className="realm-wizard-bar__subject">{subject}</span>}
         </h1>
         {subtitle && !subject && <p className="realm-wizard-bar__line">{subtitle}</p>}
       </div>
-      {status && <p className="shrink-0 text-xs text-fg-secondary realm-on-picture">{status}</p>}
+      {status && <p className="max-w-80 text-right text-xs text-fg-secondary realm-on-picture">{status}</p>}
+      {danger.length > 0 && (
+        <ActionMenu
+          label={labels.more}
+          align="right"
+          disabled={disabled}
+          items={danger.map(({ key, label, icon }) => ({ id: key, label, icon, tone: 'danger', onSelect: () => wizard.goTo(key) }))}
+        />
+      )}
       <Button variant="ghost" icon="close" onClick={onClose} disabled={disabled} className="shrink-0">
         {labels.close}
       </Button>

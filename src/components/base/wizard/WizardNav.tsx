@@ -17,6 +17,8 @@ interface WizardNavProps<TData> {
   title: string;
   /** Shown at the bottom when there are no footer steps (e.g. a draft hint) */
   footerNote?: ReactNode;
+  /** What deletes waits in the menu of the bar instead */
+  dangerElsewhere?: boolean;
   /** A step was chosen (closes the sheet) */
   onPick?: () => void;
 }
@@ -26,8 +28,9 @@ function stepState<TData>(wizard: WizardState<TData>, step: WizardStep<TData>) {
   return wizard.isComplete(step.key) ? 'complete' : 'upcoming';
 }
 
-export default function WizardNav<TData>({ wizard, title, footerNote, onPick }: WizardNavProps<TData>) {
+export default function WizardNav<TData>({ wizard, title, footerNote, dangerElsewhere = false, onPick }: WizardNavProps<TData>) {
   const entries = wizardEntries(wizard.topLevel, wizard.currentKey);
+  const footer = dangerElsewhere ? wizard.footer.filter(({ tone }) => tone !== 'danger') : wizard.footer;
   const go = (key: string) => {
     onPick?.();
     wizard.goTo(key);
@@ -71,9 +74,9 @@ export default function WizardNav<TData>({ wizard, title, footerNote, onPick }: 
         })}
       </ol>
 
-      {wizard.footer.length > 0 ? (
+      {footer.length > 0 ? (
         <ul className="realm-wizard-nav__more">
-          {wizard.footer.map((step) => {
+          {footer.map((step) => {
             const current = wizard.currentKey === step.key;
             return (
               <li key={step.key}>
