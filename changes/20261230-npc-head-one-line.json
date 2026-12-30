@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "players": "patch" },
+  "summary": "Keep the actions of an NPC on one line with assigning in the menu, and let the portrait fade out on very narrow phones"
+}

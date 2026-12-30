@@ -72,9 +72,9 @@ export default function NpcHead({
     setBusy(false);
   };
   const confirmation = useConfirmation(dictionary.ui.cancel);
-  const menu = ({ editHref, unread, onCompare, onValues, onDelete }: NpcActions): ActionMenuItem[] => {
+  const menu = ({ editHref, unread, onAssign, onCompare, onValues, onDelete }: NpcActions): ActionMenuItem[] => {
     const values: ActionMenuItem[] = editHref || unread ? [...(onCompare ? [{ id: 'compare', label: p.templateMenu, icon: 'scroll-text' as const, onSelect: onCompare }] : []), { id: 'values', label: p.otherValues, icon: 'swap', onSelect: onValues }] : [];
-    return [...values, { id: 'delete', label: t.delete, icon: 'trash', tone: 'danger', separated: values.length > 0, onSelect: () => confirmation.ask({ key: 'delete', text: t.deleteConfirm, label: t.delete, run: onDelete }) }];
+    return [{ id: 'assign', label: t.assign, icon: 'user-plus', onSelect: onAssign }, ...values, { id: 'delete', label: t.delete, icon: 'trash', tone: 'danger', separated: true, onSelect: () => confirmation.ask({ key: 'delete', text: t.deleteConfirm, label: t.delete, run: onDelete }) }];
   };
   return (
     <CharacterHeader
@@ -106,9 +106,6 @@ export default function NpcHead({
             )}
             <Button variant="secondary" size="sm" className="realm-sheet-head__whole" icon={actions.revealed ? 'eye-off' : 'eye'} busy={busy} onClick={() => void reveal()}>
               {actions.revealed ? t.hide : t.reveal}
-            </Button>
-            <Button variant="secondary" size="sm" className="realm-sheet-head__whole" icon="user-plus" aria-haspopup="dialog" onClick={actions.onAssign}>
-              {t.assign}
             </Button>
             <div className="realm-sheet-head__menu">
               <ActionMenu label={formatMessage(p.more, { name })} items={menu(actions)} />

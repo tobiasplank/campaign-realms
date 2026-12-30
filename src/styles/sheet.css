@@ -1899,6 +1899,12 @@ button.realm-pack-list__name:focus-visible {
     mask: linear-gradient(#000 45%, transparent 97%);
   }
 
+  /* As tall as its frame, also where that is taller than the phone is wide */
+  .realm-sheet-head__image {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
   /* The navbar scrolls away: name, values and tabs are what stays */
   [data-upon-picture] .realm-navbar {
     position: relative;
@@ -2043,6 +2049,11 @@ button.realm-pack-list__name:focus-visible {
   .realm-sheet-head__actions > a:not(.realm-btn--primary) {
     gap: 0.25rem;
     padding-inline: 0.3125rem;
+  }
+
+  /* In line with the name above it */
+  .realm-sheet-head__actions > a:first-child:not(.realm-btn--primary) {
+    padding-left: 0.625rem;
   }
 }
 

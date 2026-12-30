@@ -185,7 +185,7 @@ export default function NpcBlockSheet({
     />
   );
   const bar = (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 realm-surface px-4 py-2">
       <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-fg-secondary">
         <Icon name="scroll-text" className="text-accent" />
         {dictionary.npcPage.block}
@@ -247,7 +247,7 @@ export default function NpcBlockSheet({
         creature={{
           entries,
           gear: offer && (
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface-sunken px-4 py-3">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 realm-surface px-4 py-2">
               <p className="min-w-0 flex-1 basis-64 text-sm text-fg-secondary">
                 {formatMessage(dictionary.npcPage.gearOffer, { items: itemsText(offer.items, (line) => ('ref' in line ? labels.entry('item', line.ref) : line.name), lang) })}
               </p>
