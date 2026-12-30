@@ -74,7 +74,7 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
       <a className="realm-live__link" href={fightHref} title={[pill.title || dictionary.run.untitled, pill.closing ? t.closing : pill.turnName && formatMessage(t.turn, { name: pill.turnName })].filter(Boolean).join(': ')}>
         <Icon name="swords" className="shrink-0" />
         <span className="min-w-0 truncate" aria-live="polite">
-          <span className="realm-live__long">{own ?? formatMessage(t.fight, { round })}</span>
+          <span className="realm-live__long">{own ?? (pill.round > 0 ? formatMessage(t.fight, { round }) : t.running)}</span>
           <span className="realm-live__short">{own ? t.ownShort : round}</span>
         </span>
         <span className="realm-live__go">{t.go}</span>

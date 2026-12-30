@@ -340,7 +340,8 @@
 
 /* --- What runs right now: fight and shown picture (FightPill, TablePill) ---- */
 /* In the header one line of green text; without a place there, and on phones, a strip above the bar */
-.realm-live {
+.realm-live,
+[data-live]:has(.realm-live) {
   position: fixed;
   z-index: 38;
   left: 50%;
@@ -348,10 +349,30 @@
   display: flex;
   align-items: center;
   width: min(100% - 1.5rem, 32rem);
+  transform: translateX(-50%);
+}
+
+/* Both at once stand one above the other, the fight nearer to the thumb */
+[data-live]:has(.realm-live) {
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+[data-live] .realm-live {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  transform: none;
+}
+
+[data-live] .realm-live[data-fight] {
+  order: 1;
+}
+
+.realm-live {
   min-height: 3.375rem;
   padding-inline: 1rem 0.25rem;
   isolation: isolate;
-  transform: translateX(-50%);
 }
 
 .realm-live::before {
@@ -389,12 +410,18 @@
 }
 
 @media (min-width: 68.75rem) {
-  [data-live] .realm-live {
+  [data-live]:has(.realm-live) {
     position: static;
+    flex-direction: row;
+    gap: 0.25rem;
+    width: auto;
+    transform: none;
+  }
+
+  [data-live] .realm-live {
     width: auto;
     min-height: 0;
     padding: 0;
-    transform: none;
   }
 
   [data-live] .realm-live::before {
@@ -496,6 +523,11 @@
     font-size: 0.9375rem;
     line-height: 1.25;
     cursor: pointer;
+  }
+
+  /* A character's name gives way first, so the other words stay whole */
+  .realm-foot__item:has([data-own-name]) {
+    flex-shrink: 999;
   }
 
   .realm-foot__item > span:not(.realm-menu-count) {

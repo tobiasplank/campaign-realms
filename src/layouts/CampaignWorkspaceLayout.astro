@@ -32,7 +32,8 @@ import SettingsModal from '../components/settings/SettingsModal.astro';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
 import type { CampaignArea } from '../lib/campaign/modules';
-import { areaPath, menuCategories } from '../lib/campaign/navigation';
+import { loadLedParties } from '../lib/campaign/ledParties';
+import { areaPath, menuCategories, PLAYER_AREAS } from '../lib/campaign/navigation';
 import type { UnitSystem } from '../lib/ui/units';
 import { logApiError } from '../lib/api/errors';
 import { countsAtOnce, parseCharacterRules } from '../lib/campaign/rules';
@@ -88,6 +89,8 @@ let assistantOn = false;
 let ownCharacters: { id: string; publicId: string; waits: boolean; changes: boolean; rolls: boolean }[] = [];
 // Experience points players enter themselves: DM pages take them into the ledger
 let playersEnterXp = false;
+// Parties the member leads: they hand out from their storage
+let ledParties: string[] = [];
 // DM roles hear when the room for texts or for maps runs out
 let storage: StorageNoticeData | null = null;
 let mapStorage: StorageNoticeData | null = null;
@@ -99,19 +102,22 @@ if (campaign.id) {
   // Every page of a campaign starts by opening its keys; platform admins hold none
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
   const db = createSupabaseServerClient(Astro);
-  const [running, { data: settings }, usage, mapUsage, limits, own] = await Promise.all([
+  const [running, { data: settings }, usage, mapUsage, limits, own, led] = await Promise.all([
     loadRunningSession(db, campaign.id),
     db.from('campaigns').select('title, thumbnail_url, thumbnail_crops, fallback_banner, module_settings, character_rules').eq('id', campaign.id).maybeSingle(),
     isDm ? db.from('storage_usage').select('text_bytes').eq('subject_type', 'campaign').eq('subject_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('campaign_map_usage').select('bytes').eq('campaign_id', campaign.id).maybeSingle() : null,
     isDm ? db.from('plan_limits').select('campaign_text_bytes, campaign_map_bytes').eq('plan', 'free').maybeSingle() : null,
     user && !user.isAdmin ? db.from('characters').select('id, public_id, character_edits(character_id), character_play_requests(kind)').eq('campaign_id', campaign.id).eq('owner_id', user.id).eq('kind', 'pc').eq('rekey_required', false) : null,
+    user && !user.isAdmin && !isDm && userRole !== 'guest' ? loadLedParties(db, campaign.id, user.id) : null,
   ]);
   // Without both numbers there is no notice; the page works without it
   if (usage?.data && limits?.data) storage = storageNotice(usage.data.text_bytes, limits.data.campaign_text_bytes, current === 'overview');
   if (mapUsage?.data && limits?.data) mapStorage = storageNotice(mapUsage.data.bytes, limits.data.campaign_map_bytes, current === 'overview');
   // Without an answer they wait for the next page
   if (own?.error) logApiError('campaign', 'Loading own characters failed', own.error);
+  if (led?.error) logApiError('campaign', 'Loading led parties failed', led.error);
+  ledParties = led?.parties ?? [];
   ownCharacters = (own?.data ?? []).map((row) => ({ id: row.id, publicId: row.public_id, waits: Array.isArray(row.character_edits) ? row.character_edits.length > 0 : row.character_edits !== null, changes: row.character_play_requests.some(({ kind }) => kind === 'change'), rolls: row.character_play_requests.some(({ kind }) => kind === 'roll') }));
   runningSession = running;
   units = campaignUnitSystem(settings?.module_settings);
@@ -126,7 +132,7 @@ if (campaign.id) {
   }
 }
 // The menu: what this member may open, without the modules that are off
-const categories = publicId ? menuCategories({ publicId, modules, isDm, canManage: settingsHref !== undefined, characters: ownCharacters.map((own) => own.publicId) }) : [];
+const categories = publicId ? menuCategories({ publicId, modules, isDm, canManage: settingsHref !== undefined, ledParties, characters: ownCharacters.map((own) => own.publicId) }) : [];
 const menu = { categories, isDm, current, counts: { characters: playersAttention }, showsPictures: isDm && modules.presentation, canInvite };
 ---
 
@@ -149,6 +155,7 @@ const menu = { categories, isDm, current, counts: { characters: playersAttention
         isDm={isDm}
         modules={modules}
         playersEnterXp={playersEnterXp}
+        counts={current !== 'overview' && !(current && PLAYER_AREAS.includes(current))}
         fightHref={publicId && modules.encounters && current !== 'encounters' ? `${campaignPath(publicId)}/fight` : undefined}
         tableHref={publicId && modules.presentation && current !== 'table' ? areaPath(publicId, 'table') : undefined}
         ownDocuments={ownDocuments}
