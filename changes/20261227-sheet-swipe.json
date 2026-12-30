@@ -1,4 +1,5 @@
 {
   "parts": { "character-sheet": "minor", "design-system": "minor" },
-  "summary": "Keep search and tabs of the character sheet in view on phones and move between the tabs by swiping, several at once when the finger goes further"
+  "summary": "Keep search and tabs of the character sheet in view on phones and move between the tabs by swiping, several at once when the finger goes further",
+  "note": "20261230-swipe-the-sheet"
 }
