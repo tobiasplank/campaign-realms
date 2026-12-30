@@ -7,6 +7,7 @@
 import AuthLayout from '../../layouts/AuthLayout.astro';
 import SignUpSteps from '../../components/auth/SignUpSteps.astro';
 import CodeChoice from '../../components/auth/CodeChoice';
+import { codeChoiceTexts } from '../../lib/auth/codeChoiceTexts';
 import { getTranslations } from '../../i18n';
 import { targetAfterSteps, VAULT_ONBOARDING_PATH } from '../../lib/auth/vaultOnboarding';
 import { safeRedirectPath } from '../../lib/http';
@@ -18,23 +19,10 @@ const next = `${VAULT_ONBOARDING_PATH}?redirect=${encodeURIComponent(targetAfter
 if (user.mfaEnabled || user.hasIdentity) return Astro.redirect(next);
 
 const { mfa_enforced_globally: appOnly } = await getSystemSettings();
-const { auth, settings } = getTranslations(locale);
-const { account } = settings;
-const shared = {
-  fileHeader: account.recoveryCodesFileHeader,
-  fileFooter: account.recoveryCodesFileFooter,
-  keyCopied: account.copiedKey,
-  codesCopied: account.codesCopied,
-  copyFailed: account.copyFailed,
-  qrAlt: account.scanQrAlt,
-  startFailed: account.mfaEnrollError,
-  codeFormat: account.mfaCodeFormatError,
-  codeWrong: account.mfaInvalidCode,
-  offline: account.networkError,
-};
+const texts = getTranslations(locale);
 ---
 
-<AuthLayout title={t('auth.codeChoice.title')}>
+<AuthLayout title={t('auth.codeChoice.title')} scene="code">
   <SignUpSteps current="code" />
-  <CodeChoice client:load labels={auth.codeChoice} codeLabels={{ codeField: auth.codeField, mfaChallenge: auth.mfaChallenge }} shared={shared} appOnly={appOnly} next={next} />
+  <CodeChoice client:load labels={texts.auth.codeChoice} {...codeChoiceTexts(texts)} appOnly={appOnly} next={next} />
 </AuthLayout>

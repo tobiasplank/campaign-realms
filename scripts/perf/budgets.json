@@ -156,6 +156,9 @@
     "/login/mfa": {
       "css": 44
     },
+    "/login/address-changed": {
+      "css": 44
+    },
     "/login/reset": {
       "css": 44
     },

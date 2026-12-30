@@ -236,7 +236,10 @@ export async function refuseWithoutFreshCode(context: Pick<APIContext, 'cookies'
   const fresh = own && (await hasFreshCode(createSupabaseServiceClient(), own.user.id, own.tokens.access_token, factor));
   if (fresh) return null;
   if (!own || fresh === undefined) return json({ success: false, error: t('api.serverError') }, 503);
-  const problem = await askForCode(context, own.user, own.tokens, factor, { confirms: true });
+  // Whoever turned back a moment ago goes on with the code already sent
+  const open = await openAttempt(context);
+  const waiting = open?.confirms && open.factor === factor && open.sessionId === sessionIdOf(own.tokens.access_token);
+  const problem = waiting ? null : await askForCode(context, own.user, own.tokens, factor, { confirms: true });
   if (problem) return json({ success: false, code: problem, error: t(`auth.errors.${problem}`) }, PROBLEM_STATUS[problem]);
   return json({ success: false, code: 'mfaRequired', error: t('auth.guard.mfaRequired') }, 401);
 }

@@ -1,145 +1,149 @@
 ---
 /**
- * Sign-in form (password or user name) with SSO buttons; the page script posts
- * to /api/auth/login and translates its answer codes.
+ * Sign-in form (password or user name) with SSO buttons (slot); the page
+ * script posts to /api/auth/login and translates its answer codes. After too
+ * many wrong passwords a page of its own takes the place of the form.
  */
 import Form from '../base/Form.astro';
+import Heading from '../base/Heading.astro';
 import Input from '../base/Input.astro';
+import Button from '../base/Button.astro';
 import Link from '../base/Link.astro';
 import { PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
 const { t } = Astro.locals;
 import { getTranslations } from '../../i18n';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
-const pageTexts = messagesAttribute({ ...getTranslations(Astro.locals.locale).auth.errors });
+import '../../styles/auth.css';
+const pageTexts = messagesAttribute({ ...getTranslations(Astro.locals.locale).auth.errors, again: t('auth.login.again') });
 
 interface Props {
   redirect?: string;
   errorMessage?: string;
-  /** Closed alpha: no register link, only a hint that an invite is needed */
-  registrationOpen?: boolean;
 }
 
-const { redirect = '/dashboard', errorMessage = '', registrationOpen = true } = Astro.props;
+const { redirect = '/dashboard', errorMessage = '' } = Astro.props;
 // Only known error codes from the URL; free text there could be anything
 const errorKey = `auth.errors.${errorMessage}`;
 const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
 ---
 
-<Form
-  id="login-form"
-  action="/api/auth/login"
-  method="POST"
-  title={t('auth.login.title')}
-  subtitle={t('auth.login.subtitle')}
-  submitText={t('auth.login.submitButton')}
-  loadingText={t('auth.login.loadingButton')}
-  errorMessage={urlError}
-  footerText={registrationOpen ? t('auth.login.noAccountPrompt') : t('auth.login.noAccountClosed')}
-  footerLinkText={registrationOpen ? t('auth.login.registerLink') : undefined}
-  footerLinkHref={`/register${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`}
->
-  <input type="hidden" name="redirect" value={redirect} />
+<div id="login-main">
+  <Form
+    id="login-form"
+    action="/api/auth/login"
+    method="POST"
+    title={t('auth.login.title')}
+    submitText={t('auth.login.submitButton')}
+    loadingText={t('auth.login.loadingButton')}
+    errorMessage={urlError}
+  >
+    <input type="hidden" name="redirect" value={redirect} />
 
-  <Input
-    label={t('auth.login.identifierLabel')}
-    name="identifier"
-    type="text"
-    placeholder={t('auth.login.identifierPlaceholder')}
-    required={true}
-    autocomplete="username"
-  />
+    <Input label={t('auth.login.identifierLabel')} name="identifier" type="text" required={true} autocomplete="username" autocapitalize="none" spellcheck="false" />
 
-  <Input
-    label={t('auth.login.passwordLabel')}
-    name="password"
-    type="password"
-    placeholder={t('auth.login.passwordPlaceholder')}
-    required={true}
-    autocomplete="current-password"
-  />
+    <Input label={t('auth.login.passwordLabel')} name="password" type="password" required={true} autocomplete="current-password">
+      <a slot="beside" href={PASSWORD_FORGOT_PATH} class="realm-auth__link">{t('auth.login.forgotPasswordLink')}</a>
+    </Input>
+    <div slot="footer">
+      <slot />
+      <p class="realm-auth__note mt-3 text-center">
+        {t('auth.login.noAccountPrompt')} <a href={`/register${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`} class="realm-auth__link">{t('auth.login.registerLink')}</a>
+      </p>
+    </div>
+  </Form>
+</div>
 
-  <div class="flex items-center justify-end text-xs">
-    <Link href={PASSWORD_FORGOT_PATH} variant="ghost" class="text-xs">
-      {t('auth.login.forgotPasswordLink')}
-    </Link>
+<section id="login-pause" hidden>
+  <Heading tagName="h1" tabindex="-1" class="outline-none">{t('auth.login.pauseTitle')}</Heading>
+  <p class="realm-auth__lead" id="login-pause-text"></p>
+  <p class="realm-auth__lead" id="login-pause-reset">{t('auth.login.pauseText')}</p>
+  <div class="realm-auth__ways">
+    <Link href={PASSWORD_FORGOT_PATH} variant="primary">{t('auth.login.pauseReset')}</Link>
+    <Button variant="ghost" id="login-pause-back">{t('auth.forgot.backToLogin')}</Button>
   </div>
-</Form>
+</section>
 
 <div id="login-texts" data-messages={pageTexts} hidden></div>
 
 <script>
   import { apiFetch } from '../../lib/api/request';
+  import { readAnswer } from '../../lib/api/client';
+  import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
   import { hideAlert, showAlert } from '../../lib/ui/alert';
+  import { setButtonBusy } from '../../lib/ui/button';
+  import { setFieldError } from '../../lib/ui/fieldError';
   import { pageMessages } from '../../lib/ui/pageMessages';
 
   const texts = pageMessages('login-texts');
-  import { rememberPendingEmail } from '../../lib/auth/pendingEmail';
-  import { readAnswer } from '../../lib/api/client';
-
   const form = document.getElementById('login-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('login-form-submit-btn') as HTMLButtonElement | null;
-  const btnText = document.getElementById('login-form-btn-text');
-  const btnLoading = document.getElementById('login-form-btn-loading');
+  const main = document.getElementById('login-main');
+  const pause = document.getElementById('login-pause');
+  const password = document.getElementById('password') as HTMLInputElement | null;
 
-  const showError = (key: string) => showAlert('login-form-error-alert', texts[key] ?? texts.unknownError, 'danger');
-
-  function setLoading(loading: boolean) {
-    if (submitBtn) {
-      submitBtn.disabled = loading;
-    }
-    if (btnText && btnLoading) {
-      if (loading) {
-        btnText.classList.add('hidden');
-        btnLoading.classList.remove('hidden');
-        btnLoading.classList.add('flex');
-      } else {
-        btnText.classList.remove('hidden');
-        btnLoading.classList.add('hidden');
-        btnLoading.classList.remove('flex');
-      }
-    }
+  /** Waiting helps here and a new password at once, so the form makes room for both ways */
+  function showPause(key: 'tooManyPasswords' | 'tooManyPasswordsAccount') {
+    if (!main || !pause) return;
+    const text = document.getElementById('login-pause-text');
+    if (text) text.textContent = texts[key];
+    // The other text says itself what a new password is good for
+    document.getElementById('login-pause-reset')?.toggleAttribute('hidden', key === 'tooManyPasswordsAccount');
+    main.hidden = true;
+    pause.hidden = false;
+    pause.querySelector('h1')?.focus();
   }
 
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      hideAlert('login-form-error-alert');
-      setLoading(true);
+  document.getElementById('login-pause-back')?.addEventListener('click', () => {
+    if (!main || !pause) return;
+    pause.hidden = true;
+    main.hidden = false;
+    if (password) password.value = '';
+    password?.focus();
+  });
 
-      const formData = new FormData(form);
-      const identifier = formData.get('identifier')?.toString() || '';
-      const password = formData.get('password')?.toString() || '';
-      const redirect = formData.get('redirect')?.toString() || '/dashboard';
-
-      try {
-        const response = await apiFetch('/api/auth/login', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ identifier, password, redirect }),
-        });
-
-        const data = await readAnswer(response);
-        const error = data.text('error');
-        const pendingEmail = data.text('email');
-
-        if (error === 'emailNotConfirmed' && pendingEmail) {
-          rememberPendingEmail(pendingEmail);
-          window.location.href = `/register/check-email?redirect=${encodeURIComponent(redirect)}`;
-          return;
-        }
-        if (!response.ok || error) {
-          showError(error ?? 'invalidCredentials');
-          setLoading(false);
-          return;
-        }
-
-        window.location.href = data.text('redirect') || redirect || '/dashboard';
-      } catch {
-        showError('serverError');
-        setLoading(false);
-      }
-    });
+  function showError(key: string) {
+    if (key === 'tooManyPasswords' || key === 'tooManyPasswordsAccount') return showPause(key);
+    if (key !== 'invalidCredentials') return showAlert('login-form-error-alert', texts[key] ?? texts.unknownError, 'warning');
+    setFieldError('password', texts.invalidCredentials);
+    const label = submitBtn?.querySelector('.btn-text');
+    if (label) label.textContent = texts.again;
   }
+
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideAlert('login-form-error-alert');
+    setFieldError('password', null);
+    setButtonBusy(submitBtn, true);
+
+    const formData = new FormData(form);
+    const redirect = formData.get('redirect')?.toString() || '/dashboard';
+
+    try {
+      const response = await apiFetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: formData.get('identifier')?.toString() || '', password: formData.get('password')?.toString() || '', redirect }),
+      });
+
+      const data = await readAnswer(response);
+      const error = data.text('error');
+      const pendingEmail = data.text('email');
+
+      if (error === 'emailNotConfirmed' && pendingEmail) {
+        rememberPendingEmail(pendingEmail);
+        window.location.href = `/register/check-email?redirect=${encodeURIComponent(redirect)}`;
+        return;
+      }
+      if (!response.ok || error) {
+        setButtonBusy(submitBtn, false);
+        showError(error ?? 'invalidCredentials');
+        return;
+      }
+
+      window.location.href = data.text('redirect') || redirect || '/dashboard';
+    } catch {
+      setButtonBusy(submitBtn, false);
+      showError('serverError');
+    }
+  });
 </script>

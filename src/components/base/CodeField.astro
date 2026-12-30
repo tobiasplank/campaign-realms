@@ -20,11 +20,14 @@ interface Props {
   /** Kinds a script may ask for later (`setCodeShape`) */
   alsoShapes?: readonly CodeShape[];
   hint?: string;
+  /** The code that stands there already, and why it is refused */
+  value?: string;
+  error?: string;
   required?: boolean;
   autofocus?: boolean;
 }
 
-const { id, name, label, shape, recovery = false, alsoShapes = [], hint, required = false, autofocus = false } = Astro.props;
+const { id, name, label, shape, recovery = false, alsoShapes = [], hint, value, error, required = false, autofocus = false } = Astro.props;
 const { t } = Astro.locals;
 const shapes = [...new Set<CodeShape>([shape, ...(recovery ? (['app', 'recovery'] as const) : []), ...alsoShapes])];
 ---
@@ -51,6 +54,8 @@ const shapes = [...new Set<CodeShape>([shape, ...(recovery ? (['app', 'recovery'
       name={name}
       class="realm-code__input"
       data-code-input
+      value={value}
+      aria-invalid={error ? 'true' : undefined}
       required={required}
       autofocus={autofocus}
       autocomplete={shape === 'invite' ? 'off' : 'one-time-code'}
@@ -58,7 +63,7 @@ const shapes = [...new Set<CodeShape>([shape, ...(recovery ? (['app', 'recovery'
       autocapitalize="characters"
       autocorrect="off"
       spellcheck="false"
-      aria-describedby={hint ? `${id}-hint` : undefined}
+      aria-describedby={hint ? `${id}-hint` : error ? `${id}-error` : undefined}
     />
     {shapes.map((item) => (
       <span class="realm-code__places" data-code-places={item} data-code-for={item} hidden={item !== shape} aria-hidden="true">
@@ -71,9 +76,9 @@ const shapes = [...new Set<CodeShape>([shape, ...(recovery ? (['app', 'recovery'
       </span>
     ))}
   </div>
-  <p class="realm-field-error" id={`${id}-error`} hidden>
+  <p class="realm-field-error" id={`${id}-error`} hidden={!error}>
     <Icon name="alert-circle" />
-    <span></span>
+    <span>{error}</span>
   </p>
   {hint && <p id={`${id}-hint`} class="text-2xs text-fg-muted">{hint}</p>}
   {recovery && (

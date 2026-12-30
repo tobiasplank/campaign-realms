@@ -20,7 +20,7 @@ import { isStaticPath } from './lib/staticPaths';
 import { keepRemoving } from './lib/storage/removals';
 import { isProtected } from './lib/auth/protectedPages';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
-import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
+import { ADDRESS_CHANGED_PATH, PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 import { neverStored, withSecurityHeaders } from './lib/securityHeaders';
 import { readUserPreferences, type UserPreferences } from './lib/preferences';
 import { loadReleaseNotes } from './lib/releases/store';
@@ -336,10 +336,11 @@ const guard = defineMiddleware(async (context, next) => {
   const isMfaRoute = pathname === MFA_CHALLENGE_PATH || pathname.startsWith(`${MFA_CHALLENGE_PATH}/`);
   const isMfaSetupRoute = pathname === MFA_SETUP_PATH;
   const isProtectedRoute = isProtected(pathname);
-  // The vault unlock step and the new password form are for signed-in users
+  // The vault unlock step and the new password form are for signed-in users, the note on a changed address for everyone
   const isAuthRoute =
     pathname !== VAULT_UNLOCK_PATH &&
     pathname !== PASSWORD_RESET_PATH &&
+    pathname !== ADDRESS_CHANGED_PATH &&
     AUTH_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
   // Handle MFA challenge route specifically

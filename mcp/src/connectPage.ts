@@ -81,7 +81,7 @@ export function renderPage(texts: Texts, { phase, action, lang, message, codeFro
   const field = (name: string, label: string, type: string, autocomplete: string, placeholder: string, more = '') =>
     `<label>${escapeHtml(label)}<input name="${name}" type="${type}" autocomplete="${autocomplete}" placeholder="${escapeHtml(placeholder)}" required${more}></label>`;
   // The same examples as in the app
-  const { login, mfaChallenge } = texts.auth;
+  const { mfaChallenge } = texts.auth;
   const codeLook = ' autofocus class="code" autocapitalize="characters" spellcheck="false"';
   const form = (fields: string, button: string) => `<form method="post" action="${action}">${fields}<button type="submit">${escapeHtml(button)}</button></form>`;
   const why = (text: string) => `<section class="why"><h2>${escapeHtml(labels.whyHeading)}</h2><p>${escapeHtml(text)}</p></section>`;
@@ -98,8 +98,8 @@ export function renderPage(texts: Texts, { phase, action, lang, message, codeFro
         labels.confirm,
       ) + why(labels.whyPassword),
     );
-  if (phase === 'locked') return page(labels.title, labels.vaultIntro, form(field('vault', labels.vaultPassword, 'password', 'current-password', login.passwordPlaceholder, ' autofocus'), labels.unlock) + why(labels.whyVault));
-  return page(labels.title, labels.intro, form(field('identifier', labels.identifier, 'text', 'username', login.identifierPlaceholder, ' autofocus') + field('password', labels.password, 'password', 'current-password', login.passwordPlaceholder), labels.signIn) + why(labels.whyPassword));
+  if (phase === 'locked') return page(labels.title, labels.vaultIntro, form(field('vault', labels.vaultPassword, 'password', 'current-password', labels.passwordPlaceholder, ' autofocus'), labels.unlock) + why(labels.whyVault));
+  return page(labels.title, labels.intro, form(field('identifier', labels.identifier, 'text', 'username', labels.identifierPlaceholder, ' autofocus') + field('password', labels.password, 'password', 'current-password', labels.passwordPlaceholder), labels.signIn) + why(labels.whyPassword));
 }
 
 const sameToken = (given: string, token: string): boolean => {

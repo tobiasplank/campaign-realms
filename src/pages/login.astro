@@ -6,17 +6,16 @@ import { safeRedirectPath } from '../lib/http';
 import AuthLayout from '../layouts/AuthLayout.astro';
 import LoginForm from '../components/auth/LoginForm.astro';
 import OAuthButtons from '../components/auth/OAuthButtons.astro';
-import { getSystemSettings } from '../lib/settings';
 const { t } = Astro.locals;
 
 const redirect = safeRedirectPath(Astro.url.searchParams.get('redirect'));
 const errorParam = Astro.url.searchParams.get('error') || '';
-const { registration_open: registrationOpen } = await getSystemSettings();
 ---
 
-<AuthLayout title={t('auth.login.title')}>
-  <LoginForm redirect={redirect} errorMessage={errorParam} registrationOpen={registrationOpen} />
-  <OAuthButtons redirect={redirect} />
+<AuthLayout title={t('auth.login.title')} scene="login" back="/">
+  <LoginForm redirect={redirect} errorMessage={errorParam}>
+    <OAuthButtons redirect={redirect} />
+  </LoginForm>
 </AuthLayout>
 
 <script>

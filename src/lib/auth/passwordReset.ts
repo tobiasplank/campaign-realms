@@ -9,6 +9,8 @@
 import { isObject } from '../validate';
 export const PASSWORD_RESET_PATH = '/login/reset';
 export const PASSWORD_FORGOT_PATH = '/login/forgot';
+/** Shown after the first of the two links that change an address */
+export const ADDRESS_CHANGED_PATH = '/login/address-changed';
 /** Same rule as the registration */
 export const PASSWORD_MIN_LENGTH = 8;
 /** How long after opening the email link the new password may be set */

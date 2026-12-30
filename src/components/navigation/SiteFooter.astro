@@ -2,7 +2,7 @@
 /**
  * SiteFooter: copyright and legal links shared by the app and auth layouts.
  * - bar:   full-width footer bar with themed background and top border
- * - plain: text only, for centered layouts such as the auth pages
+ * - plain: only the legal links and the language, below the forms of the sign-in pages
  * - row:   text only in one row, for pages whose painting runs behind it
  */
 import { SRD_LICENSE_HREF } from '../content/SrdNotice';
@@ -22,21 +22,21 @@ const { variant = 'bar', class: className } = Astro.props;
 <footer
   class:list={[
     'text-xs',
-    variant === 'row' ? 'realm-footer-plain flex flex-wrap items-center justify-between gap-x-8 gap-y-2' : 'text-center space-y-2',
-    variant === 'bar' && 'realm-footer py-6',
-    variant === 'plain' && 'realm-footer-plain mt-8',
+    variant === 'bar' ? 'realm-footer py-6 text-center space-y-2' : 'realm-footer-plain flex flex-wrap items-center justify-between gap-x-8 gap-y-2',
     className,
   ]}
 >
-  <nav class:list={['realm-footer-links flex flex-wrap gap-x-4', variant === 'row' ? 'xl:-order-2' : 'justify-center']} aria-label={t('footer.legalNav')}>
+  <nav class:list={['realm-footer-links flex flex-wrap gap-x-4', { row: 'xl:-order-2', plain: '', bar: 'justify-center' }[variant]]} aria-label={t('footer.legalNav')}>
     {user && variant !== 'plain' && <a href="/versions">{t('footer.news')}</a>}
     <a href="/imprint">{t('footer.imprint')}</a>
     <a href="/privacy">{t('footer.privacy')}</a>
-    <a href={SRD_LICENSE_HREF}>{t('footer.srdLicense')}</a>
+    {variant !== 'plain' && <a href={SRD_LICENSE_HREF}>{t('footer.srdLicense')}</a>}
   </nav>
   {!user && <LanguageSwitch />}
-  <div class:list={variant === 'row' ? 'flex flex-wrap gap-x-4 xl:-order-1' : 'space-y-2'}>
-    <p>{t('footer.version', { brand: t('nav.brand'), version: versionLabel(ownVersion(), t) })}</p>
-    <p>{t('footer.copyright', { year: new Date().getFullYear(), brand: t('nav.brand') })}</p>
-  </div>
+  {variant !== 'plain' && (
+    <div class:list={variant === 'row' ? 'flex flex-wrap gap-x-4 xl:-order-1' : 'space-y-2'}>
+      <p>{t('footer.version', { brand: t('nav.brand'), version: versionLabel(ownVersion(), t) })}</p>
+      <p>{t('footer.copyright', { year: new Date().getFullYear(), brand: t('nav.brand') })}</p>
+    </div>
+  )}
 </footer>
