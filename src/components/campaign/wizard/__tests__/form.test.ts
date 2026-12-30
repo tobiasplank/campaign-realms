@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseDraft, toInitialData, toPayload } from '../form';
+import { artUrl, bannerPresetOf } from '../../../../lib/art';
+import { draftBanner, parseDraft, toInitialData, toPayload } from '../form';
 
 const defaults = toInitialData('de');
 
@@ -26,5 +27,15 @@ describe('what is sent', () => {
     expect(payload.description).toBeNull();
     expect(payload.thumbnail_url).toBeNull();
     expect(payload.thumbnail_crops).toEqual({});
+  });
+});
+
+describe('draftBanner', () => {
+  it('keeps the banner of a draft that is taken up again', () => {
+    expect(draftBanner(JSON.stringify({ title: 'Kept', given: 'banner-coast' }), () => 0)).toBe('banner-coast');
+  });
+
+  it('chooses a new one where none is kept', () => {
+    for (const raw of [null, 'no json', '[]', '{}', '{"given":"banner-nowhere"}']) expect(bannerPresetOf(artUrl(draftBanner(raw, () => 0.99)))).not.toBeNull();
   });
 });
