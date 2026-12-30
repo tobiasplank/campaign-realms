@@ -20,6 +20,7 @@ import type { RerollRoll } from '../../lib/srd/schema';
 import type { Say } from '../../lib/ui/address';
 import { formatMessage } from '../../lib/ui/format';
 import type { OwnPlay } from './CharacterLink';
+import '../../styles/fight.css';
 
 interface RerollOffersProps {
   dictionary: TranslationDictionary;
@@ -101,13 +102,13 @@ export default function RerollOffers({ dictionary, lang, records, combatants, mi
   const label = ({ pid, record, roll, whose, old }: Offer) => say(roll === 'save' ? t.save : whose === 'against' ? t.against : t.own, { name: pid, target: record.target, attacker: record.pid }, { action: record.name, die: old });
 
   return (
-    <section className="space-y-2 rounded-lg border border-line-gold bg-surface-sunken p-3" aria-labelledby="reroll-offers">
-      <h3 id="reroll-offers" className="text-2xs font-semibold uppercase tracking-wider text-accent">
+    <section className="space-y-2" aria-labelledby="reroll-offers">
+      <h3 id="reroll-offers" className="realm-fight-heading">
         {t.title}
       </h3>
-      <ul className="space-y-2">
+      <ul className="realm-surface realm-list-rule realm-fight-states">
         {offers.map((offer) => (
-          <li key={offer.key} className="flex flex-wrap items-center gap-2 text-sm">
+          <li key={offer.key} className="flex-wrap">
             <span className="min-w-0 flex-1 text-fg">{label(offer)}</span>
             {picking?.key === offer.key ? (
               <span className="flex flex-wrap items-center gap-2" aria-live="polite">
@@ -115,13 +116,13 @@ export default function RerollOffers({ dictionary, lang, records, combatants, mi
                 <Button size="sm" variant="primary" disabled={busy} onClick={() => void finish(offer, picking.choice, picking.die, 'new')}>
                   {formatMessage(t.keep, { die: picking.die })}
                 </Button>
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => void finish(offer, picking.choice, picking.die, 'old')}>
+                <Button size="sm" disabled={busy} onClick={() => void finish(offer, picking.choice, picking.die, 'old')}>
                   {formatMessage(t.keep, { die: offer.old })}
                 </Button>
               </span>
             ) : (
               offer.choices.map((choice) => (
-                <Button key={choice.trait.use} size="sm" variant="secondary" icon="dices" disabled={busy || picking !== null} onClick={() => reroll(offer, choice)}>
+                <Button key={choice.trait.use} size="sm" icon="dices" disabled={busy || picking !== null} onClick={() => reroll(offer, choice)}>
                   {formatMessage(t.use, { trait: localize(choice.trait.name, lang, ['en']), left: choice.left })}
                 </Button>
               ))

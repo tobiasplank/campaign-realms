@@ -20,7 +20,7 @@ import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import MapZoom from './MapZoom';
 import type { MapControls } from './useCamera';
 import { useMapView, type MapFogTool, type MapLayers } from './useMapView';
-import { useWide } from './useWide';
+import { useWide } from '../../lib/ui/useWide';
 
 export interface ShownPlace {
   /** Id of the mark */

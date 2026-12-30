@@ -13,7 +13,7 @@
  * override or take back any result. Players never see a monster's armor
  * class or save values: they only learn the outcome.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { later } from '../base/Later';
 import ActionField, { type FieldEntry, type FieldLevel } from './ActionField';
 import { ActionCard, ActsCard, Fold, type CardMark } from './ActionCards';
@@ -21,7 +21,7 @@ import ActionRolls from './ActionRolls';
 import { SCHOOL_ICONS } from '../character/schoolIcons';
 import { actionTexts, iconOf, signed } from './actionTexts';
 import { ACT_ICONS } from './logSymbols';
-import { FIELD_CATEGORIES, type ActionPanelProps, type Choice, type FieldCategory, type NotedAction, type PanelStep } from './actionPanel';
+import { ACTION_LIST, FIELD_CATEGORIES, type ActionPanelProps, type Choice, type FieldCategory, type NotedAction, type PanelStep } from './actionPanel';
 import type { GrabChoice } from './GrabPart';
 import TargetTab, { type AttackQueue } from './TargetTab';
 import { actionTargets, lastTargetOf } from '../../lib/encounters/targets';
@@ -51,14 +51,14 @@ import { refundPaid, spendUses, spentUses } from '../../lib/play/state';
 import { poolHealing, type FeatureAction } from '../../lib/encounters/features';
 import { actionEvents, damageRoll } from '../../lib/encounters/actions';
 import type { SpellAction } from '../../lib/encounters/spellActions';
-import { ACTION_COSTS, actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption } from '../../lib/encounters/events';
+import { actionKind, parseDamage, type ActionCost, type AttackMode, type AttackOption } from '../../lib/encounters/events';
 import { lastAction, type AttackRecord } from '../../lib/encounters/state';
 import { paidForCast, paidForUse, type ActionPaid } from '../../lib/play/paid';
 import { showToast } from '../../lib/ui/toast';
 import { ACT_ACTIONS, ACT_TARGETED, type ActAction } from '../../lib/play/standardActions';
 import { clip } from '../../lib/validate';
 import { ATTACK_NAME_MAX } from '../../lib/encounters/events';
-import { turnMovement } from '../../lib/encounters/movement';
+import FightEconomy from './FightEconomy';
 import { textsMatch } from '../../lib/sheetSearch/search';
 import { formatMeasure, inUnits, unbroken } from '../../lib/ui/units';
 import { useSneakAttack } from './useSneakAttack';
@@ -73,7 +73,7 @@ const FightReading = later(() => import('./FightReading'), { start: 'idle' });
 /** What an option uses of the turn when taken on the own turn */
 const costOf = (item: AttackOption): ActionCost => item.cost ?? 'action';
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, say, busy, onSend, preset, sheetParts, userId, noted, onNote }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, say, busy, onSend, preset, sheetParts, userId, noted, onNote, split = false, shownEconomy = null, idle, foot }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const field = dictionary.fightField;
   const economy = t.economy;
@@ -376,6 +376,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     // Custom attacks fill their fields here first
     if (next.from !== 'custom') setStep('target');
   };
+  /** Beside the list, or while attacks follow each other, the row of what is aimed stays marked */
+  const aimed = !grabbing && step !== 'rolls' && (!!queue?.free || (split && (step === 'target' || !offTurn)));
   /** What the actor rolled this turn (reactions included) */
   const rolled = state.attacks.filter((record) => record.pid === actor.pid && record.seq > state.turnSeq);
   const chosenLabel = acting ? sheetTexts[acting].name : feature ? feature.name : queued ? queued.name : queue?.free && option ? option.name : choice.from === 'spell' && spell ? spell.name : choice.from === 'option' ? (option?.name ?? null) : customName.trim() || t.custom;
@@ -419,7 +421,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   /** What an option brings: bonus, damage with its type, distance */
   const detailOf = (item: AttackOption): string => {
     const type = item.damage ? weapons.get(item.name)?.attack.damageType : undefined;
-    return [type ? `${values(item)} ${dictionary.vocabulary.damageTypes[type]}` : valuesOf(item), distanceOf(item)].filter(Boolean).join(' · ');
+    return [type ? `${values(item)} ${dictionary.vocabulary.damageTypes[type]}` : valuesOf(item), distanceOf(item)].filter(Boolean).join(', ');
   };
   const costMark = (cost: ActionCost): CardMark[] => (cost === 'action' ? [] : [{ text: economy[cost] }]);
   const entries: FieldEntry[] = [];
@@ -442,14 +444,14 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         when={extra}
         detail={used ? t.spentUse : detailOf(item)}
         marks={[...costMark(reaction ? 'reaction' : costOf(item)), ...(mastered ? [{ text: mastered }] : [])]}
-        pressed={!!queue?.free && !reaction && choice.from === 'option' && choice.index === index}
+        pressed={aimed && choice.from === 'option' && choice.index === index && choice.reaction === reaction}
         disabled={used || (reaction ? !!queue : lockedBy(item))}
         onClick={() => pick({ from: 'option', index, ...(reaction ? { reaction } : {}) })}
         info={facts ? { label: formatMessage(field.weaponInfo, { name: facts.weapon }), onOpen: () => setWeaponLookup(facts.weapon) } : undefined}
       />
     );
   };
-  const attackEntry = (key: string, group: FieldEntry['group'], words: string[], node: ReactNode, wide?: true) => entries.push({ key, category: 'attacks', group, words, node, ...(wide ? { wide } : {}) });
+  const attackEntry = (key: string, group: FieldEntry['group'], words: string[], node: ReactNode, apart?: true) => entries.push({ key, category: 'attacks', group, words, node, ...(apart ? { apart } : {}) });
   const several = (key: string, label: string, detail: string, pressed: boolean, start: () => void) =>
     attackEntry(key, groupOf('action', turn), [label, detail], <ActionCard icon="swords" label={label} detail={detail} {...(offTurn ? { reason: field.acts.ownTurn } : {})} pressed={pressed} disabled={busy || !!queue || offTurn} onClick={start} />);
   if (attackCount > 1 && firstAttack >= 0)
@@ -474,7 +476,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     attackEntry(`o${index}`, facts?.second ? secondGroup(secondOf(facts), item.cost === 'bonus' ? 'bonus' : undefined, turn) : groupOf(costOf(item), turn), [item.name, masteryName(item) ?? ''], optionCard(item, index));
   }
   if (body && (body.grab !== undefined || state.holds.some((hold) => hold.by === actor.pid || hold.target === actor.pid)))
-    attackEntry('grab', groupOf('action', turn), [t.grabbed.hold, t.grabbed.shove], <div className="grid gap-2 @xl:grid-cols-2">{grabPart('cards')}</div>, true);
+    attackEntry('grab', groupOf('action', turn), [t.grabbed.hold, t.grabbed.shove], grabPart('cards'));
   // An Opportunity Attack goes with every melee weapon: the first one stands open
   const melee = options.flatMap((item, index) => (actionKind(item) === 'attack' && !item.ranged && costOf(item) === 'action' && !isSecond(item) ? [{ item, index }] : []));
   if (melee.length > 0) attackEntry(`oa${melee[0].index}`, groupOf('reaction', turn), [formatMessage(t.opportunityName, { weapon: melee[0].item.name })], optionCard(melee[0].item, melee[0].index, true));
@@ -484,7 +486,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       groupOf('reaction', turn),
       melee.slice(1).map(({ item }) => formatMessage(t.opportunityName, { weapon: item.name })),
       <Fold icon="slot-weapon" label={field.opportunity.others} detail={melee.slice(1).map(({ item }) => item.name).join(', ')}>
-        <div className="grid gap-2 @xl:grid-cols-2">{melee.slice(1).map(({ item, index }) => <div key={index} className="grid min-w-0">{optionCard(item, index, true)}</div>)}</div>
+        <div className={ACTION_LIST}>{melee.slice(1).map(({ item, index }) => <Fragment key={index}>{optionCard(item, index, true)}</Fragment>)}</div>
       </Fold>,
       true,
     );
@@ -514,19 +516,20 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     const base = { key: `f${index}`, category: entry.kind === 'attack' ? ('attacks' as const) : ('actions' as const), group: groupOf(cost, turn) };
     if (entry.kind === 'acts') {
       if (acts.length === 0) continue;
-      const detail = locked ? t.castBlocked.short : used ? t.spentUse : [field.acts.oneOf, uses].filter(Boolean).join(' · ');
+      const detail = locked ? t.castBlocked.short : used ? t.spentUse : [field.acts.oneOf, uses].filter(Boolean).join(', ');
       entries.push({ ...base, words: [entry.name, ...acts.map((action) => sheetTexts[action].name)], node: <ActsCard icon="footprints" label={entry.name} detail={detail} marks={costMark(cost)} acts={actsOf(acts)} disabled={busy || !!queue || locked || used} onTake={(action) => chooseAct(action, index)} /> });
     } else if (entry.option) {
-      const detail = locked ? t.castBlocked.short : used ? t.spentUse : [entry.kind === 'heal-pool' ? null : valuesOf(entry.option), uses].filter(Boolean).join(' · ');
-      entries.push({ ...base, words: [entry.name], node: <ActionCard icon={entry.kind === 'attack' ? 'swords' : iconOf(entry.option)} label={entry.name} detail={detail} marks={costMark(cost)} pressed={false} disabled={locked || used || !!queue} onClick={() => pick({ from: 'feature', index })} /> });
+      const detail = locked ? t.castBlocked.short : used ? t.spentUse : [entry.kind === 'heal-pool' ? null : valuesOf(entry.option), uses].filter(Boolean).join(', ');
+      entries.push({ ...base, words: [entry.name], node: <ActionCard icon={entry.kind === 'attack' ? 'swords' : iconOf(entry.option)} label={entry.name} detail={detail} marks={costMark(cost)} pressed={aimed && choice.from === 'feature' && choice.index === index} disabled={locked || used || !!queue} onClick={() => pick({ from: 'feature', index })} /> });
     }
   }
   const standardButtons = (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="realm-surface realm-fight-pairs">
       {actsOf(standard).map(({ action, name, summary }) => (
-        <Button key={action} size="sm" variant="secondary" icon={ACT_ICONS[action]} title={summary} disabled={busy || !!queue} onClick={() => chooseAct(action)}>
-          {name}
-        </Button>
+        <button key={action} type="button" title={summary} disabled={busy || !!queue} onClick={() => chooseAct(action)}>
+          <Icon name={ACT_ICONS[action]} />
+          <span className="min-w-0">{name}</span>
+        </button>
       ))}
     </div>
   );
@@ -536,10 +539,10 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     category: 'actions',
     group: standardNow ? 'now' : 'later',
     words: [t.standardActions, ...standard.map((action) => sheetTexts[action].name)],
-    wide: true,
+    apart: true,
     node: standardNow ? (
-      <section className="space-y-1.5" aria-label={t.standardActions}>
-        <p className="text-xs font-semibold text-fg-secondary">{t.standardActions}</p>
+      <section className="space-y-2" aria-label={t.standardActions}>
+        <h4 className="realm-fight-heading">{t.standardActions}</h4>
         {standardButtons}
       </section>
     ) : (
@@ -583,7 +586,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
               ...costMark(costOf(at)),
               ...(item.concentration ? [{ text: field.marks.concentration }] : []),
             ]}
-            pressed={false}
+            pressed={aimed && choice.from === 'spell' && choice.index === index}
             disabled={locked || none || !!queue}
             onClick={() => pick({ from: 'spell', index })}
             info={{ label: formatMessage(dictionary.characters.info.details, { name: item.name }), onOpen: () => setLookup(item) }}
@@ -652,184 +655,189 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     if (paid && play) play.update((now) => refundPaid(now, play.limits, paid));
     showToast(formatMessage(t.takenBack, { action: lastName }), 'success');
   };
-  const movement = actor.characterId ? turnMovement(state, actor, pcSpeed.get(actor.characterId), ownState?.state.exhaustion ?? 0) : null;
+
+  const choosing = (
+    <ActionField
+      dictionary={dictionary}
+      lang={lang}
+      isDm={isDm}
+      categories={categories}
+      category={shown}
+      onCategory={setCategory}
+      query={query}
+      onQuery={setQuery}
+      entries={entries}
+      turn={turn}
+      levels={levels}
+      concentration={concentration}
+      notice={{ spells: blocked && spells.some((item) => item.entry.level > 0) && <Alert tone="warning">{t.castBlocked[blocked]}</Alert> }}
+      foot={{
+        attacks: (
+          <Fold icon="plus" label={t.custom}>
+            <div className="grid items-end gap-3 sm:grid-cols-3">
+              <TextField label={t.customName} value={customName} onChange={setCustomName} maxLength={80} />
+              <NumberStepper value={customHit} min={-10} max={30} onChange={setCustomHit} label={t.toHit} decreaseLabel={t.less} increaseLabel={t.more} format={signed} />
+              <TextField label={t.damageFormula} value={customDamage} onChange={setCustomDamage} maxLength={40} placeholder={`1${dictionary.characters.rolls.dieSymbol}8+3`} hint={isDm ? undefined : t.damageHint} />
+              <Button
+                icon="crosshair"
+                disabled={!customValid || !!queue}
+                onClick={() => {
+                  pick({ from: 'custom' });
+                  setStep('target');
+                }}
+                className="sm:col-span-3 sm:justify-self-start"
+              >
+                {t.tabs.toTarget}
+              </Button>
+            </div>
+          </Fold>
+        ),
+        actions: actor.characterId ? sheetParts?.(actor) : undefined,
+      }}
+      checks={
+        derived && (!searching || foundChecks.length > 0) && (searching || shown === 'checks') ? (
+          <FightChecks key={actor.pid} dictionary={dictionary} userId={userId} pid={actor.pid} name={actor.name} entries={foundChecks} conditions={rollConditions} busy={busy} onSend={onSend} />
+        ) : null
+      }
+      reading={
+        derived ? (
+          <FightReading
+            dictionary={dictionary}
+            lang={lang}
+            category={shown}
+            query={query}
+            alone={foundChecks.length === 0 && !entries.some((entry) => textsMatch(query, entry.words))}
+            derived={derived}
+            weapons={weaponList}
+            spells={spells}
+            features={features}
+            play={ownState}
+            concentration={concentrating}
+            onSpell={setLookup}
+            weapon={weaponLookup}
+            onWeaponClosed={closeWeapon}
+          />
+        ) : searching && !entries.some((entry) => textsMatch(query, entry.words)) ? (
+          <p className="text-sm text-fg-secondary" role="status">{formatMessage(field.none, { query: query.trim() })}</p>
+        ) : null
+      }
+    />
+  );
+  const aiming = (
+    <div className="space-y-4">
+      {grabbing && grabPart('target')}
+      {!grabbing && <TargetTab
+        distance={distance}
+        say={say}
+        dictionary={dictionary}
+        state={state}
+        isDm={isDm}
+        portraits={portraits}
+        busy={busy}
+        actor={actor}
+        chosenLabel={chosenLabel}
+        option={option}
+        acting={acting}
+        spell={spell}
+        onSpellDetails={setLookup}
+        waiting={waiting}
+        casts={casts}
+        castIndex={castIndex}
+        onCastIndex={setCastIndex}
+        poolPoints={poolLeft === null ? null : { value: points, left: poolLeft }}
+        onPoolPoints={setPoolPoints}
+        queue={queue}
+        onStopQueue={() => setQueue(null)}
+        needsTargets={needsTargets}
+        mayTarget={mayTarget}
+        unread={!!spell?.unread}
+        extra={sneak.box}
+        pool={pool}
+        targets={targets}
+        lastTarget={lastTarget}
+        onTargets={setChosenTargets}
+        mode={mode}
+        onMode={setMode}
+        spent={!!option && spent(option)}
+        onAct={() => void act()}
+      />}
+    </div>
+  );
+  const results = <ActionRolls dictionary={dictionary} actor={actor} actsThisTurn={actsThisTurn} rolled={rolled} say={say} busy={busy} onDamage={rollDamage} noteOf={masteryNote} />;
+  const back = (
+    <Button size="sm" icon="arrow-left" onClick={() => setStep('field')}>
+      {field.back}
+    </Button>
+  );
+  // A hit whose damage nobody rolled yet asks for it in every step, also after the page was opened anew
+  const openDamage = rolled.filter((record) => record.kind === 'attack' && !!record.later && (record.outcome === 'hit' || record.outcome === 'half'));
+  const damageDue = step !== 'rolls' && openDamage.length > 0 && <ActionRolls dictionary={dictionary} actor={actor} actsThisTurn={[]} rolled={openDamage} say={say} busy={busy} onDamage={rollDamage} noteOf={masteryNote} />;
+  const happenedButton = step === 'field' && happened > 0 && (
+    <Button fullWidth icon="scroll-text" onClick={() => setStep('rolls')}>
+      {formatMessage(field.rolls, { count: happened })}
+    </Button>
+  );
+  /** Beside the list stands what is aimed at; before anything is typed or outside the own turn, what the fight shows */
+  const beside = step === 'rolls' ? results : step === 'target' || (!offTurn && choice.from !== 'custom') ? aiming : idle;
+
+  /** Ends the turn; what is being aimed or a damage roll that waits comes first */
+  const footer = foot && <div className="realm-turn-foot">{foot(isDm && step !== 'target' && openDamage.length === 0)}</div>;
 
   return (
-    <div className="@container space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3" role="group" aria-label={t.title}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <p className="text-sm font-semibold text-fg">{t.title}</p>
-          <ul className="flex flex-wrap gap-1.5" aria-label={formatMessage(economy.label, { name: actor.name })}>
-            {ACTION_COSTS.map((cost) => {
-              const used = actor.spent.includes(cost);
-              return (
-                <li key={cost} className="realm-economy-chip" data-used={used ? 'true' : undefined}>
-                  <Icon name={used ? 'circle' : 'check-circle'} />
-                  <span className="sr-only">{formatMessage(used ? economy.used : economy.free, { cost: economy[cost] })}</span>
-                  <span aria-hidden="true">{economy[cost]}</span>
-                </li>
-              );
-            })}
-            {movement !== null && (
-              <li className="realm-economy-chip">
-                <Icon name="footprints" />
-                <span className="sr-only">{formatMessage(economy.movementLeft, { distance: formatMeasure(movement, 'foot') })}</span>
-                <span aria-hidden="true">{formatMeasure(movement, 'foot')}</span>
-              </li>
-            )}
-          </ul>
-        </div>
-        {actors.length > 1 && (
-          <SelectField label={t.attacker} value={actorPid} options={actors.map((item) => ({ value: item.pid, label: item.name }))} onChange={setActorPid} className="w-56" />
-        )}
-      </div>
+    <div className="realm-action-panel" data-fight-step={step} data-damage-due={openDamage.length > 0 || undefined} role="group" aria-label={t.title}>
+      {actors.length > 1 && !(isDm && actor.pid === state.turn) && <SelectField label={t.attacker} value={actorPid} options={actors.map((item) => ({ value: item.pid, label: item.name }))} onChange={setActorPid} className="max-w-sm" />}
+      {shownEconomy !== actor.pid && shownEconomy !== 'own' && <FightEconomy dictionary={dictionary} state={state} item={actor} speed={actor.characterId ? pcSpeed.get(actor.characterId) : undefined} exhaustion={ownState?.state.exhaustion ?? 0} />}
 
       {last && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-subtle bg-surface px-3 py-2">
-          <p className="text-xs text-fg-secondary">{formatMessage(t.takeBackHint, { action: lastName })}</p>
-          <Button size="sm" variant="secondary" icon="rotate-ccw" disabled={busy} onClick={() => void takeBack()}>
+        <div className="flex flex-wrap items-center justify-between gap-x-5">
+          <p className="min-w-0 text-2xs text-fg-secondary">{formatMessage(t.takeBackHint, { action: lastName })}</p>
+          <Button size="sm" icon="rotate-ccw" disabled={busy} onClick={() => void takeBack()}>
             {t.takeBack}
           </Button>
         </div>
       )}
 
       {noted?.actor === actor.pid && offTurn && (
-        <div className="realm-field-line" role="status">
+        <div className="flex flex-wrap items-center gap-x-3 text-sm" role="status">
           <Icon name="hourglass" className="shrink-0 text-gold" />
           <span className="min-w-0 flex-1">
             {noted.targets.length > 0
               ? formatMessage(field.note.shownAt, { action: noted.name, targets: new Intl.ListFormat(lang).format(noted.targets.map(nameOf)) })
               : formatMessage(field.note.shown, { action: noted.name })}
           </span>
-          <Button size="sm" variant="ghost" onClick={() => onNote(null)}>
+          <Button size="sm" onClick={() => onNote(null)}>
             {field.note.drop}
           </Button>
         </div>
       )}
 
-      <div ref={place} tabIndex={-1} className="space-y-3 outline-none">
-        {step === 'field' && happened > 0 && (
-          <Button variant="secondary" fullWidth icon="scroll-text" onClick={() => setStep('rolls')}>
-            {formatMessage(field.rolls, { count: happened })}
-          </Button>
-        )}
-        {step !== 'field' && (
-          <Button size="sm" variant="ghost" icon="arrow-left" onClick={() => setStep('field')}>
-            {field.back}
-          </Button>
-        )}
-
-        {/* Stays there while a target is chosen, so the way back leads to the same place */}
-        <div hidden={step !== 'field'}>
-          <ActionField
-            dictionary={dictionary}
-            lang={lang}
-            isDm={isDm}
-            categories={categories}
-            category={shown}
-            onCategory={setCategory}
-            query={query}
-            onQuery={setQuery}
-            entries={entries}
-            turn={turn}
-            levels={levels}
-            concentration={concentration}
-            notice={{ spells: blocked && spells.some((item) => item.entry.level > 0) && <Alert tone="warning">{t.castBlocked[blocked]}</Alert> }}
-            foot={{
-              attacks: (
-                <Fold icon="plus" label={t.custom}>
-                  <div className="grid items-end gap-3 sm:grid-cols-3">
-                    <TextField label={t.customName} value={customName} onChange={setCustomName} maxLength={80} />
-                    <NumberStepper value={customHit} min={-10} max={30} onChange={setCustomHit} label={t.toHit} decreaseLabel={t.less} increaseLabel={t.more} format={signed} />
-                    <TextField label={t.damageFormula} value={customDamage} onChange={setCustomDamage} maxLength={40} placeholder={`1${dictionary.characters.rolls.dieSymbol}8+3`} hint={isDm ? undefined : t.damageHint} />
-                    <Button
-                      variant="secondary"
-                      icon="crosshair"
-                      disabled={!customValid || !!queue}
-                      onClick={() => {
-                        pick({ from: 'custom' });
-                        setStep('target');
-                      }}
-                      className="sm:col-span-3 sm:justify-self-start"
-                    >
-                      {t.tabs.toTarget}
-                    </Button>
-                  </div>
-                </Fold>
-              ),
-              actions: actor.characterId ? sheetParts?.(actor) : undefined,
-            }}
-            checks={
-              derived && (!searching || foundChecks.length > 0) && (searching || shown === 'checks') ? (
-                <FightChecks key={actor.pid} dictionary={dictionary} userId={userId} pid={actor.pid} name={actor.name} entries={foundChecks} conditions={rollConditions} busy={busy} onSend={onSend} />
-              ) : null
-            }
-            reading={
-              derived ? (
-                <FightReading
-                  dictionary={dictionary}
-                  lang={lang}
-                  category={shown}
-                  query={query}
-                  alone={foundChecks.length === 0 && !entries.some((entry) => textsMatch(query, entry.words))}
-                  derived={derived}
-                  weapons={weaponList}
-                  spells={spells}
-                  features={features}
-                  play={ownState}
-                  concentration={concentrating}
-                  onSpell={setLookup}
-                  weapon={weaponLookup}
-                  onWeaponClosed={closeWeapon}
-                />
-              ) : searching && !entries.some((entry) => textsMatch(query, entry.words)) ? (
-                <p className="text-sm text-fg-secondary" role="status">{formatMessage(field.none, { query: query.trim() })}</p>
-              ) : null
-            }
-          />
+      {split ? (
+        <div className="realm-action-panel__columns">
+          <div className="min-w-0">{choosing}</div>
+          <div ref={place} tabIndex={-1} className="min-w-0 space-y-4 outline-none">
+            {(step === 'rolls' || (step === 'target' && offTurn)) && back}
+            {damageDue}
+            {beside}
+            {happenedButton}
+            {footer}
+          </div>
         </div>
-
-        {step === 'target' && <div className="space-y-3">
-          {grabbing && grabPart('target')}
-          {!grabbing && <TargetTab
-            distance={distance}
-            say={say}
-            dictionary={dictionary}
-            state={state}
-            isDm={isDm}
-            portraits={portraits}
-            busy={busy}
-            actor={actor}
-            chosenLabel={chosenLabel}
-            option={option}
-            acting={acting}
-            spell={spell}
-            onSpellDetails={setLookup}
-            waiting={waiting}
-            casts={casts}
-            castIndex={castIndex}
-            onCastIndex={setCastIndex}
-            poolPoints={poolLeft === null ? null : { value: points, left: poolLeft }}
-            onPoolPoints={setPoolPoints}
-            queue={queue}
-            onStopQueue={() => setQueue(null)}
-            needsTargets={needsTargets}
-            mayTarget={mayTarget}
-            unread={!!spell?.unread}
-            extra={sneak.box}
-            pool={pool}
-            targets={targets}
-            lastTarget={lastTarget}
-            onTargets={setChosenTargets}
-            mode={mode}
-            onMode={setMode}
-            spent={!!option && spent(option)}
-            onAct={() => void act()}
-          />}
-        </div>}
-
-        {step === 'rolls' && <ActionRolls dictionary={dictionary} actor={actor} actsThisTurn={actsThisTurn} rolled={rolled} say={say} busy={busy} onDamage={rollDamage} noteOf={masteryNote} />}
-      </div>
+      ) : (
+        <>
+          <div ref={place} tabIndex={-1} className="space-y-4 outline-none">
+            {damageDue}
+            {happenedButton}
+            {step !== 'field' && back}
+            {/* Stays there while a target is chosen, so the way back leads to the same place */}
+            <div hidden={step !== 'field'}>{choosing}</div>
+            {step === 'target' && aiming}
+            {step === 'rolls' && results}
+          </div>
+          {/* Acting with somebody else is rare: the choice stands below while the turn's own combatant acts */}
+          {isDm && actors.length > 1 && actor.pid === state.turn && <SelectField label={t.attacker} value={actorPid} options={actors.map((item) => ({ value: item.pid, label: item.name }))} onChange={setActorPid} className="max-w-sm" />}
+          {footer}
+        </>
+      )}
       {lookup && derived && <FightSpellDetails spell={lookup} derived={derived} dictionary={dictionary} lang={lang} onClose={() => setLookup(null)} />}
     </div>
   );

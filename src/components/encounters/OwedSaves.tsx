@@ -10,6 +10,7 @@ import '../../i18n/parts/encounters';
 import { formatMessage } from '../../lib/ui/format';
 import type { Fight } from './fightActions';
 import { combatantOf } from './useFight';
+import '../../styles/fight.css';
 
 export default function OwedSaves({ fight }: { fight: Fight }) {
   const { dictionary, isDm, busy, state, mine, say, send, owedSaves, owedMonsterSaves, saveEvent } = fight;
@@ -20,22 +21,26 @@ export default function OwedSaves({ fight }: { fight: Fight }) {
   });
   if (savesHere.length === 0 && !(isDm && owedMonsterSaves.length > 0)) return null;
   return (
-    <section className="space-y-2 rounded-lg border border-line-gold bg-surface-sunken p-3" aria-label={dictionary.encounters.attack.save.roll}>
+    <section className="space-y-3" aria-label={dictionary.encounters.attack.save.roll}>
       {isDm && owedMonsterSaves.length > 0 && (
-        <Button size="sm" variant="primary" icon="dices" busy={busy === 'saves'} disabled={busy !== null} onClick={() => void send('saves', owedMonsterSaves.map(saveEvent))}>
+        <Button variant="primary" fullWidth icon="dices" busy={busy === 'saves'} disabled={busy !== null} onClick={() => void send('saves', owedMonsterSaves.map(saveEvent))}>
           {formatMessage(dictionary.encounters.attack.save.rollMonsters, { count: owedMonsterSaves.length })}
         </Button>
       )}
+      {savesHere.length > 0 && (
+      <ul className="realm-surface realm-list-rule realm-fight-states">
       {savesHere.map((record) => (
-        <div key={`${record.seq}:${record.target}`} className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="min-w-0 flex-1 text-fg">
+        <li key={`${record.seq}:${record.target}`} className="flex-wrap">
+          <span className="min-w-40 flex-1">
             {say(dictionary.encounters.attack.save.prompt, { name: record.target }, { ability: abilities[record.save!.ability], action: record.name })}
           </span>
-          <Button size="sm" variant={isDm ? 'secondary' : 'primary'} icon="dices" busy={busy === `save:${record.seq}:${record.target}`} disabled={busy !== null} onClick={() => void send(`save:${record.seq}:${record.target}`, [saveEvent(record)])}>
+          <Button variant={isDm ? undefined : 'primary'} icon="dices" busy={busy === `save:${record.seq}:${record.target}`} disabled={busy !== null} onClick={() => void send(`save:${record.seq}:${record.target}`, [saveEvent(record)])}>
             {dictionary.encounters.attack.save.roll}
           </Button>
-        </div>
+        </li>
       ))}
+      </ul>
+      )}
     </section>
   );
 }

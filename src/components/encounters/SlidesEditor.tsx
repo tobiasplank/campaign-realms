@@ -15,7 +15,6 @@ import { WikiImageError } from '../../lib/wiki/images';
 import { showToast } from '../../lib/ui/toast';
 import { formatMessage } from '../../lib/ui/format';
 import { SlidePicture } from './SlideViewer';
-import '../../styles/play.css';
 import '../../styles/fight.css';
 
 interface SlidesEditorProps {
@@ -29,13 +28,14 @@ export default function SlidesEditor({ dictionary, campaignId, slides, onChange 
   const t = dictionary.encounters.slides;
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [chosen, setChosen] = useState<number | null>(null);
 
   const upload = async (files: FileList | null) => {
-    const chosen = [...(files ?? [])].slice(0, SLIDES_MAX - slides.length);
-    if (chosen.length === 0) return;
+    const picked = [...(files ?? [])].slice(0, SLIDES_MAX - slides.length);
+    if (picked.length === 0) return;
     setUploading(true);
     const added: Slide[] = [];
-    for (const file of chosen) {
+    for (const file of picked) {
       try {
         added.push({ image: await uploadWikiImage(campaignId, file).then(({ path, key, width, height }) => ({ path, key, width, height })) });
       } catch (err) {
@@ -53,52 +53,71 @@ export default function SlidesEditor({ dictionary, campaignId, slides, onChange 
     const next = [...slides];
     [next[index], next[index + by]] = [next[index + by], next[index]];
     onChange(next);
+    setChosen(index + by);
   };
 
+  const at = chosen !== null && chosen < slides.length ? chosen : null;
+  const slide = at === null ? null : slides[at];
+  const number = { index: (at ?? 0) + 1 };
+
   return (
-    <div className="space-y-3">
-      <div>
-        <span className="block text-sm font-medium text-fg">{t.title}</span>
-        <p className="text-2xs text-fg-muted">{t.hint}</p>
+    <section className="space-y-3" aria-labelledby="slides-title">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h3 id="slides-title" className="realm-fight-heading">
+          {t.title}
+        </h3>
+        {slides.length < SLIDES_MAX && (
+          <>
+            <input ref={input} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => void upload(event.target.files)} />
+            <Button size="sm" icon="plus" busy={uploading} onClick={() => input.current?.click()}>
+              {uploading ? t.uploading : t.add}
+            </Button>
+          </>
+        )}
       </div>
+      <p className="text-xs text-fg-secondary">{t.hint}</p>
       {slides.length > 0 && (
-        <ol className="space-y-3">
-          {slides.map((slide, index) => (
-            <li key={slide.image.path} className="realm-tile flex flex-col gap-3 p-3 sm:flex-row">
-              <div className="w-full shrink-0 sm:w-40">
-                <div className="realm-slide" data-panel={slide.text ? undefined : 'comic'}>
-                  <SlidePicture image={slide.image} alt={formatMessage(t.slideNumber, { index: index + 1 })} className="realm-slide__image" />
-                </div>
-              </div>
-              <div className="min-w-0 flex-1 space-y-2">
-                <TextField
-                  label={formatMessage(t.textOf, { index: index + 1 })}
-                  value={slide.text ?? ''}
-                  onChange={(text) => onChange(slides.map((item, at) => (at === index ? { image: item.image, ...(text ? { text } : {}) } : item)))}
-                  rows={2}
-                  maxLength={SLIDE_TEXT_MAX}
-                  placeholder={t.textPlaceholder}
-                />
-                <div className="flex flex-wrap gap-1">
-                  <Button size="sm" variant="ghost" icon="arrow-up" disabled={index === 0} onClick={() => move(index, -1)} aria-label={formatMessage(t.up, { index: index + 1 })} />
-                  <Button size="sm" variant="ghost" icon="arrow-down" disabled={index === slides.length - 1} onClick={() => move(index, 1)} aria-label={formatMessage(t.down, { index: index + 1 })} />
-                  <Button size="sm" variant="ghost" icon="trash" onClick={() => onChange(slides.filter((_, at) => at !== index))}>
-                    {t.remove}
-                  </Button>
-                </div>
-              </div>
+        <ol className="realm-slide-strip">
+          {slides.map((item, index) => (
+            <li key={item.image.path}>
+              <button type="button" className="realm-slide-strip__slide" aria-expanded={index === at} aria-label={formatMessage(t.editNumber, { index: index + 1 })} onClick={() => setChosen(index === at ? null : index)}>
+                <SlidePicture image={item.image} alt="" className="realm-slide-strip__picture" />
+              </button>
             </li>
           ))}
         </ol>
       )}
-      {slides.length < SLIDES_MAX && (
-        <>
-          <input ref={input} type="file" accept="image/*" multiple className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => void upload(event.target.files)} />
-          <Button size="sm" variant="secondary" icon="image" busy={uploading} onClick={() => input.current?.click()}>
-            {uploading ? t.uploading : t.add}
-          </Button>
-        </>
+      {slide && at !== null && (
+        <div className="space-y-2">
+          <TextField
+            label={formatMessage(t.textOf, number)}
+            value={slide.text ?? ''}
+            onChange={(text) => onChange(slides.map((item, index) => (index === at ? { image: item.image, ...(text ? { text } : {}) } : item)))}
+            rows={2}
+            maxLength={SLIDE_TEXT_MAX}
+            placeholder={t.textPlaceholder}
+          />
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Button size="sm" icon="arrow-left" disabled={at === 0} onClick={() => move(at, -1)} aria-label={formatMessage(t.up, number)}>
+              {t.earlier}
+            </Button>
+            <Button size="sm" icon="arrow-right" disabled={at === slides.length - 1} onClick={() => move(at, 1)} aria-label={formatMessage(t.down, number)}>
+              {t.later}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              className="ml-auto"
+              onClick={() => {
+                onChange(slides.filter((_, index) => index !== at));
+                setChosen(null);
+              }}
+            >
+              {t.remove}
+            </Button>
+          </div>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

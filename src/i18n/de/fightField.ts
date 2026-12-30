@@ -4,7 +4,7 @@ import type { texts as english } from '../en/fightField';
 export const texts: typeof english = {
   fightField: {
     categories: { label: "Was möchtest du tun?", attacks: "Angriff", spells: "Zauber", actions: "Aktionen", checks: "Checks" },
-    search: "Alles durchsuchen",
+    search: "Suchen",
     searchClear: "Suche leeren",
     none: "Zu „{query}“ gibt es hier nichts.",
     now: "Jetzt",
@@ -16,13 +16,14 @@ export const texts: typeof english = {
     showAll: "Alle {count} anzeigen",
     showAllHint: "Kostenlose Zauber stehen oben, dann oft benutzte",
     showLess: "Weniger anzeigen",
-    levels: { label: "Nur einen Grad zeigen", all: "Alle", cantrips: "Tricks", unlimited: "frei", level: "Grad {level}", slots: "{left} von {max} Plätzen frei" },
+    levels: { label: "Nur einen Grad zeigen", all: "Alle", cantrips: "Tricks", level: "Grad {level}", slots: "{left} von {max} Plätzen frei" },
     concentration: { own: "Du konzentrierst dich auf {spell}. Ein neuer Zauber mit Konzentration beendet das.", unnamed: "Du konzentrierst dich auf einen Zauber. Ein neuer Zauber mit Konzentration beendet das.", other: "{name} konzentriert sich auf {spell}.", otherUnnamed: "{name} konzentriert sich auf einen Zauber." },
     marks: { free: "{left} × kostenlos", concentration: "Konzentration", cantrip: "Zaubertrick", level: "Grad {level}" },
     distance: { both: "{reach} oder {range}" },
     second: { waits: "Nach einem Angriff mit einer anderen leichten Waffe", used: "In diesem Zug schon genutzt" },
     opportunity: { when: "Wenn jemand von dir weggeht", others: "Gelegenheitsangriff mit einer anderen Waffe" },
     acts: { ownTurn: "Geht nur in deinem Zug", oneOf: "Eine davon, sofort", next: "Mit deiner nächsten Aktion", nextOf: "Mit der nächsten Aktion" },
+    aim: { who: "Auf wen?", each: "Auf wen? Jedes Ziel ein Wurf", others: "Andere Ziele ({count})", fewer: "Nur Gegner zeigen", step: "Angriff {step} von {count}" },
     note: {
       keep: "Für deinen Zug vormerken",
       ready: "Jetzt vorbereitet einsetzen",

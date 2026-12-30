@@ -11,11 +11,13 @@ import { characterContentSources } from '../../lib/campaignContent/characterCont
 import { loadCampaignContext } from '../../lib/characters/campaignContext';
 import type { Identity } from '../../lib/crypto/identity';
 import { defaultConditionOf } from '../../lib/items/carried';
+import { cardKind } from '../../lib/items/cards';
 import { activeStages } from '../../lib/items/conditions';
 import { loadConditionSettings } from '../../lib/items/conditionStore';
 import { isConsumable } from '../../lib/play/equipment';
 import { createRulesContent, type ContentSource } from '../../lib/rules/srd521/content';
 import { durabilityOf } from '../../lib/rules/srd521/durability';
+import { entryImage } from '../../lib/srd/entryImage';
 import type { ItemRarity } from '../../lib/srd/schema';
 import { createEntryNames } from '../character/entryNames';
 import type { LootItemOption, LootItems } from './useLootContext';
@@ -52,6 +54,8 @@ export async function loadLootItems(
         ...(data.cost ? { cost: data.cost } : {}),
         ...(rarity ? { rarity } : {}),
         consumable: isConsumable({ ref: entry.ref, data }),
+        image: entryImage(entry),
+        kind: cardKind(entry.ref, data),
         armor: Boolean(data.armor),
         weapon: Boolean(data.weapon),
         durability: durabilityOf(entry.ref, data),

@@ -5,7 +5,6 @@
  * off by default (localStorage, never campaign data).
  */
 import { useEffect, useRef, useState } from 'react';
-import Button from '../base/Button';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { upNext, type Combatant, type EncounterState } from '../../lib/encounters/state';
@@ -63,12 +62,12 @@ export function useUpNext(state: EncounterState, own: (item: Combatant) => boole
   return item ? live : '';
 }
 
-/** The device setting for sound and vibration */
-export function UpNextSignalToggle({ dictionary }: { dictionary: TranslationDictionary }) {
-  const t = dictionary.encounters.run.youreNext;
+/** The device setting for sound and vibration, for the menu of the fight */
+export function useUpNextSignal(): [boolean, () => void] {
   const [on, setOn] = useState(false);
   useEffect(() => setOn(readSignal()), []);
-  const change = (next: boolean) => {
+  const toggle = () => {
+    const next = !on;
     setOn(next);
     try {
       window.localStorage.setItem(SIGNAL_KEY, next ? 'on' : 'off');
@@ -77,6 +76,5 @@ export function UpNextSignalToggle({ dictionary }: { dictionary: TranslationDict
     }
     if (next) playTone();
   };
-  // A compact switch beside the notice: the fight's header has little room on phones (S8)
-  return <Button variant="ghost" size="sm" icon={on ? 'bell' : 'bell-off'} aria-pressed={on} aria-label={t.signal} title={t.signal} onClick={() => change(!on)} />;
+  return [on, toggle];
 }

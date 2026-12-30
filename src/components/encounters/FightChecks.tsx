@@ -56,29 +56,30 @@ export default function FightChecks({ dictionary, userId, pid, name, entries, co
     <div className="space-y-3">
       <SegmentedControl
         options={[
+          { value: 'disadvantage' as const, label: play.disadvantage },
           { value: 'normal' as const, label: play.normal },
           { value: 'advantage' as const, label: play.advantage },
-          { value: 'disadvantage' as const, label: play.disadvantage },
         ]}
         value={roller.mode}
         onChange={roller.setMode}
         label={dictionary.encounters.attack.mode}
+        className="realm-fight-modes w-full"
       />
       {last && (
-        <p className="realm-field-line" role="status">
+        <p className="text-sm" role="status">
           <span>
             {words.result}: {formatMessage(rolls.result, { label: last.label, total: last.total })} <span className="text-fg-secondary">({rollDetail(last, rolls)})</span>
           </span>
         </p>
       )}
       {checkGroups(entries).map(({ group, entries: own }) => (
-        <section key={group} className="space-y-1.5" aria-label={headings[group]}>
-          <h4 className="text-sm font-semibold text-heading">{headings[group]}</h4>
-          <div className="realm-check-grid">
+        <section key={group} className="space-y-2" aria-label={headings[group]}>
+          <h4 className="realm-fight-heading">{headings[group]}</h4>
+          <div className="realm-surface realm-fight-pairs">
             {own.map((entry) => (
-              <button key={entry.key} type="button" className="realm-check" disabled={busy} aria-label={`${labelOf(entry)} ${signed(entry.modifier ?? 0)}`} onClick={() => roll(entry)}>
-                <span className="min-w-0 break-words text-left">{entry.name}</span>
-                <span className="ml-auto font-semibold tabular-nums text-accent">{signed(entry.modifier ?? 0)}</span>
+              <button key={entry.key} type="button" disabled={busy} aria-label={`${labelOf(entry)} ${signed(entry.modifier ?? 0)}`} onClick={() => roll(entry)}>
+                <span className="min-w-0 flex-1 break-words">{entry.name}</span>
+                <span className="realm-fight-pairs__value">{signed(entry.modifier ?? 0)}</span>
               </button>
             ))}
           </div>

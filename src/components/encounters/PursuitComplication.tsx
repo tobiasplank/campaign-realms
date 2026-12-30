@@ -7,6 +7,7 @@
  * with the answer.
  */
 import { useState } from 'react';
+import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import '../../i18n/parts/complications';
@@ -18,15 +19,17 @@ import { localDice } from '../../lib/play/dice';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
 import Button from '../base/Button';
+import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import ComplicationForm from './ComplicationForm';
 import type { Fight } from './fightActions';
+import { ACTION_LIST } from './actionPanel';
 import SceneHead from './SceneHead';
 import '../../styles/fight.css';
 
 type Step = 'card' | 'pick' | 'change' | 'own';
 
-export default function PursuitComplication({ fight, die: rolled }: { fight: Fight; die: number }) {
+export default function PursuitComplication({ fight, die: rolled, waits = false }: { fight: Fight; die: number; waits?: boolean }) {
   const { dictionary, lang, state, full, busy, send } = fight;
   const t = dictionary.chase.scene;
   const [step, setStep] = useState<Step>('card');
@@ -53,100 +56,82 @@ export default function PursuitComplication({ fight, die: rolled }: { fight: Fig
   };
   const { dc, loss } = complicationNumbers(track.rules);
 
-  if (step === 'change' && entry) return <ComplicationForm dictionary={dictionary} lang={lang} entry={entry} words={words(entry)} dc={dc} onApply={take} onClose={() => setStep('card')} />;
-  if (step === 'own') return <ComplicationForm dictionary={dictionary} lang={lang} entry={{ text: '', affects: 'quarry', ways: [{ skill: 'acrobatics', dc }], loss }} words="" dc={dc} onApply={take} onClose={() => setStep('pick')} />;
-
-  if (step === 'pick')
-    return (
-      <section className="rounded-xl border border-line-subtle bg-surface space-y-4 p-4" aria-labelledby="complication-pick">
-        <SceneHead id="complication-pick" icon="list" title={t.pick} note={formatMessage(t.place, { place: dictionary.fightStart.setup.places[track.surroundings] })} />
-        <ul className="grid gap-2">
+  const window =
+    step === 'change' && entry ? (
+      <ComplicationForm dictionary={dictionary} lang={lang} entry={entry} words={words(entry)} dc={dc} onApply={take} onClose={() => setStep('card')} />
+    ) : step === 'own' ? (
+      <ComplicationForm dictionary={dictionary} lang={lang} entry={{ text: '', affects: 'quarry', ways: [{ skill: 'acrobatics', dc }], loss }} words="" dc={dc} onApply={take} onClose={() => setStep('card')} />
+    ) : step === 'pick' ? (
+      <Dialog open title={t.pick} description={formatMessage(t.place, { place: dictionary.fightStart.setup.places[track.surroundings] })} closeLabel={dictionary.ui.close} onClose={() => setStep('card')}>
+        <ul className={`${ACTION_LIST} mb-3`}>
           {table.map((item, index) => (
-            <li key={item.id} className="grid">
-              <button type="button" className="realm-action-card" aria-pressed={entry?.id === item.id} onClick={() => take(item)}>
-                <span className="realm-action-card__icon font-serif font-semibold tabular-nums">{index + 1}</span>
+            <li key={item.id}>
+              <button type="button" className="realm-picture-rows__link" aria-pressed={entry?.id === item.id} onClick={() => take(item)}>
+                <span className="realm-picture-rows__lead">{index + 1}</span>
                 <span className="flex min-w-0 flex-col">
-                  <span className="break-words font-serif text-base font-semibold text-heading">{words(item)}</span>
-                  <span className="text-xs text-fg-secondary">{waysText(item)}</span>
+                  <span className="realm-picture-rows__name">{words(item)}</span>
+                  <span className="realm-picture-rows__detail">{waysText(item)}</span>
                 </span>
               </button>
             </li>
           ))}
         </ul>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" icon="plus" onClick={() => setStep('own')}>
-            {t.own}
-          </Button>
-          <Button variant="ghost" onClick={() => setStep('card')}>
-            {t.back}
-          </Button>
-        </div>
-      </section>
-    );
+      </Dialog>
+    ) : null;
 
   const round = state.round + 1;
   const fails = entry && [entry.loss > 0 ? formatMessage(t.lost, { distance: formatMeasure(entry.loss, 'foot', lang) }) : null, entry.damage ? damageText(entry.damage, dictionary) : null].filter((part): part is string => part !== null);
+  /** What it does, each value changed in the same window */
+  const rows = !entry
+    ? []
+    : [
+        { name: t.affects, value: t.form.sides[entry.affects] },
+        { name: t.ways, value: entry.ways.length > 0 ? waysText(entry) : t.noWays },
+        ...(entry.ways.length > 0 ? [{ name: t.fails, value: fails && fails.length > 0 ? new Intl.ListFormat(lang, { type: 'conjunction' }).format(fails) : t.noLoss }] : []),
+        ...(entry.veil ? [{ name: t.sight, value: t.veiled }] : []),
+      ];
   const working = busy !== null;
   return (
-    <section className="rounded-xl border border-line-gold bg-surface space-y-4 p-4" aria-labelledby="complication-card">
-      <SceneHead id="complication-card" icon="dices" title={t.title} note={formatMessage(t.onlyYou, { round })}>
-        <p className="inline-flex items-center gap-2 rounded-lg border border-line-gold bg-surface-sunken px-3 py-1.5 text-sm font-semibold text-gold" aria-live="polite">
-          <Icon name={hidden ? 'eye-off' : 'dices'} />
-          {formatMessage(hidden ? t.dieHidden : t.die, { die: localDice(`d${TABLE_DIE}`, dictionary.characters.rolls), result: die })}
-        </p>
-      </SceneHead>
-      <div className="rounded-lg border border-line-subtle bg-surface-sunken space-y-3 p-4" aria-live="polite">
-        {entry ? (
-          <>
-            <p className="break-words font-serif text-lg font-semibold text-heading">{words(entry)}</p>
-            <dl className="realm-chase-status grid gap-2 text-sm">
-              <div>
-                <dt className="text-fg-secondary">{t.affects}</dt>
-                <dd className="text-fg">{t.affected[entry.affects]}</dd>
-              </div>
-              <div>
-                <dt className="text-fg-secondary">{t.ways}</dt>
-                <dd className="text-fg">{entry.ways.length > 0 ? waysText(entry) : t.noWays}</dd>
-              </div>
-              {entry.ways.length > 0 && (
-                <div>
-                  <dt className="text-fg-secondary">{t.fails}</dt>
-                  <dd className="text-fg">{fails && fails.length > 0 ? new Intl.ListFormat(lang, { type: 'conjunction' }).format(fails) : t.noLoss}</dd>
-                </div>
-              )}
-              {entry.veil && (
-                <div>
-                  <dt className="text-fg-secondary">{t.sight}</dt>
-                  <dd className="text-fg">{t.veiled}</dd>
-                </div>
-              )}
-            </dl>
-          </>
-        ) : (
-          <p className="font-serif text-lg font-semibold text-heading">{t.free}</p>
+    <section aria-labelledby="complication-card">
+      <SceneHead id="complication-card" title={t.title} note={`${formatMessage(hidden ? t.dieHidden : t.die, { die: localDice(`d${TABLE_DIE}`, dictionary.characters.rolls), result: die })}. ${formatMessage(t.onlyYou, { round })}`} />
+      <div className="space-y-3" aria-live="polite">
+        <p className="break-words font-serif text-lg text-fg">{entry ? words(entry) : t.free}</p>
+        {entry && (
+          <ul className="realm-surface realm-list-rule">
+            {rows.map(({ name, value }) => (
+              <li key={name}>
+                <button type="button" className="realm-chase-value" disabled={working} onClick={() => setStep('change')}>
+                  <span className="text-fg-secondary">{name}</span>
+                  <b>{value}</b>
+                  <Icon name="pencil" className="shrink-0 text-accent" label={t.change} />
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="primary" icon={entry ? 'eye' : 'chevron-right'} busy={busy === 'turn'} disabled={working} onClick={() => begin(entry)}>
+      <div className="realm-chase-actions realm-chase-actions--links">
+        <Button icon="rotate-ccw" disabled={working} onClick={reroll}>
+          {t.reroll}
+        </Button>
+        <Button icon="list" disabled={working} onClick={() => setStep('pick')}>
+          {t.pick}
+        </Button>
+        <Button icon="plus" disabled={working} onClick={() => setStep('own')}>
+          {t.own}
+        </Button>
+      </div>
+      <div className="realm-chase-actions">
+        <Button variant="primary" busy={busy === 'turn'} disabled={working || waits} onClick={() => begin(entry)}>
           {entry ? t.show : dictionary.chase.closing.nextRound}
         </Button>
         {entry && (
-          <Button variant="secondary" icon="pencil" disabled={working} onClick={() => setStep('change')}>
-            {t.change}
-          </Button>
-        )}
-        <Button variant="secondary" icon="list" disabled={working} onClick={() => setStep('pick')}>
-          {t.pick}
-        </Button>
-        <Button variant="secondary" icon="rotate-ccw" disabled={working} onClick={reroll}>
-          {t.reroll}
-        </Button>
-        {entry && (
-          <Button variant="ghost" disabled={working} onClick={() => begin(null)}>
+          <Button disabled={working || waits} onClick={() => begin(null)}>
             {t.none}
           </Button>
         )}
       </div>
+      {window}
     </section>
   );
 }

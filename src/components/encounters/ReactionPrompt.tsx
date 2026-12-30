@@ -4,8 +4,8 @@
  * and the time left. Choosing opens the action panel with the choice; no
  * answer in time means no reaction.
  */
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import Button from '../base/Button';
-import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import type { Say } from '../../lib/ui/address';
@@ -29,32 +29,41 @@ interface ReactionPromptProps {
 export default function ReactionPrompt({ dictionary, trigger, say, spells, features, secondsLeft, onChoose, onDismiss }: ReactionPromptProps) {
   const t = dictionary.encounters.run.reactPrompt;
   const what = say(trigger.kind === 'save' ? t.saving : t.attacked, { target: trigger.target, actor: trigger.actor }, { action: trigger.name });
+  const place = useRef<HTMLElement>(null);
+  // Time is short: the keyboard goes on from here, unless somebody is writing
+  useEffect(() => {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !active.matches('input, textarea, select, [contenteditable]')) place.current?.focus();
+  }, []);
+  const [whole] = useState(secondsLeft);
+  const named = spells.length + features.length > 0;
   return (
-    <section className="realm-reaction-prompt" aria-labelledby={`reaction-${trigger.key}`}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p id={`reaction-${trigger.key}`} role="alert" className="flex min-w-0 items-start gap-2 text-sm font-semibold text-heading">
-          <Icon name="zap" className="mt-0.5 shrink-0 text-gold" />
-          <span className="min-w-0 break-words">
-            {what} {t.question}
-          </span>
-        </p>
-        <span className="realm-reaction-prompt__time">{formatMessage(t.left, { count: secondsLeft })}</span>
+    <section ref={place} tabIndex={-1} className="realm-reaction-prompt" aria-labelledby={`reaction-${trigger.key}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 id={`reaction-${trigger.key}`} className="realm-fight-heading realm-fight-heading--action">
+          {t.question}
+        </h3>
+        <span className="shrink-0 text-2xs text-fg-secondary">{formatMessage(t.left, { count: secondsLeft })}</span>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {spells.map((name) => (
-          <Button key={name} size="sm" icon="wand" onClick={() => onChoose({ spell: name })}>
+      <span className="realm-reaction-prompt__time" style={{ '--realm-time-share': whole > 0 ? secondsLeft / whole : 0 } as CSSProperties} aria-hidden="true" />
+      <p role="alert" className="break-words text-sm">
+        {what}
+      </p>
+      <div className="flex flex-col items-stretch gap-1">
+        {spells.map((name, index) => (
+          <Button key={name} variant={index === 0 ? 'primary' : undefined} fullWidth icon="wand" onClick={() => onChoose({ spell: name })}>
             {formatMessage(t.cast, { name })}
           </Button>
         ))}
-        {features.map((feature) => (
-          <Button key={feature.key} size="sm" icon="shield" onClick={() => onChoose({ feature: feature.key })}>
+        {features.map((feature, index) => (
+          <Button key={feature.key} variant={spells.length === 0 && index === 0 ? 'primary' : undefined} fullWidth icon="shield" onClick={() => onChoose({ feature: feature.key })}>
             {formatMessage(t.use, { name: feature.name })}
           </Button>
         ))}
-        <Button size="sm" variant={spells.length + features.length > 0 ? 'secondary' : 'primary'} icon="zap" onClick={() => onChoose()}>
-          {t.other}
+        <Button variant={named ? undefined : 'primary'} fullWidth icon="zap" onClick={() => onChoose()}>
+          {named ? t.other : t.react}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onDismiss}>
+        <Button fullWidth onClick={onDismiss}>
           {t.none}
         </Button>
       </div>

@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'table', 'table.late', 'words'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'table', 'table.late', 'words'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -22,7 +22,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/releases/NoteView.tsx': { area: 'releases', by: ['components/admin/AdminReleaseNotes.tsx', 'components/releases/NoteViewer.tsx', 'components/releases/WhatsNewDialog.tsx'] },
   'components/encounters/EndPicture.tsx': { area: 'fight.late', by: ['components/encounters/EncounterSummary.tsx', 'components/encounters/PursuitCaught.tsx'] },
   // The action panel stands inside the running fight, which loads the styles of its choice
-  'components/base/BottomSearch.tsx': { area: 'bottom-search', by: ['components/campaign/cockpit/AskRollDialog.tsx'], inside: ['components/encounters/ActionField.tsx'] },
+  'components/base/BottomSearch.tsx': { area: 'bottom-search', by: [], inside: ['components/campaign/cockpit/AskRollDialog.tsx', 'components/encounters/ActionField.tsx'] },
   'components/encounters/ActionField.tsx': { area: ['fight-field.late', 'bottom-search'], by: [], inside: ['components/encounters/EncounterAttacks.tsx'] },
   'components/encounters/EncounterAttacks.tsx': { area: 'fight-field.late', by: ['components/encounters/EncounterRun.tsx'] },
   'components/encounters/FightChecks.tsx': { area: 'fight-field.late', by: [], inside: ['components/encounters/EncounterAttacks.tsx'] },
@@ -32,6 +32,13 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
     by: [],
     inside: ['EncounterAttacks', 'FightReading', 'GrabPart', 'PursuitAttack', 'PursuitHurdle', 'PursuitTurn'].map((name) => `components/encounters/${name}.tsx`),
   },
+  // The steps of planning stand inside the wizard, which brings their styles
+  'components/encounters/LootStep.tsx': { area: 'encounter-plan.late', by: ['components/encounters/EncounterWizard.tsx'] },
+  'components/encounters/SlidesEditor.tsx': { area: 'encounter-plan.late', by: ['components/encounters/EncounterWizard.tsx'] },
+  'components/encounters/ParticipantBoard.tsx': { area: 'encounter-plan.late', by: ['components/encounters/EncounterWizard.tsx'] },
+  'components/encounters/FactionBoard.tsx': { area: 'encounter-plan.late', by: [], inside: ['components/encounters/ParticipantBoard.tsx'] },
+  'components/encounters/ParticipantGroup.tsx': { area: 'encounter-plan.late', by: [], inside: ['components/encounters/FactionBoard.tsx', 'components/encounters/ParticipantBoard.tsx'] },
+  'components/encounters/ParticipantTile.tsx': { area: 'encounter-plan.late', by: [], inside: ['components/encounters/ParticipantBoard.tsx'] },
   'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/GridFrame.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
@@ -53,6 +60,12 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/encounters/PursuitTurn.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
   'components/encounters/PursuitAttack.tsx': { area: 'chase.late', by: [], inside: ['components/encounters/PursuitTurn.tsx'] },
   'components/encounters/PursuitComplication.tsx': { area: 'chase.late', by: [], inside: ['components/encounters/PursuitClosing.tsx'] },
+  'components/encounters/PursuitCaught.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitClosing.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitDecided.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitIdea.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitPassing.tsx': { area: 'chase.late', by: ['components/encounters/PursuitView.tsx'] },
+  'components/encounters/PursuitHurdle.tsx': { area: 'chase.late', by: [], inside: ['components/encounters/PursuitTurn.tsx'] },
   'components/maps/MapZoom.tsx': { area: 'maps.late', by: [], inside: ['components/maps/MapView.tsx', 'components/maps/draw/DrawCanvas.tsx'] },
   'components/maps/draw/DrawCanvas.tsx': { area: ['maps.late', 'map-drawing.late'], by: ['components/maps/draw/DrawPage.tsx'] },
   'components/maps/draw/Swatches.tsx': { area: 'map-drawing.late', by: ['components/maps/draw/DrawingDialog.tsx'], inside: ['components/maps/draw/DrawPanel.tsx'] },

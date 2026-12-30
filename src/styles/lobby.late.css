@@ -1,55 +1,130 @@
-/* The painted head of an encounter before its first turn (EncounterLobby.tsx), which loads when a lobby is open */
-
-/* Lobby header (G7): the opponents' faces overlap like a hand of cards; each keeps its side-coloured ring */
-.realm-lobby-hero__faces > li + li {
-  margin-left: -0.75rem;
+/* Before the first turn of an encounter (EncounterLobby.tsx), which loads when a lobby is open.
+   Both sides stand upon the painting; the scene and what begins below them. */
+.realm-lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem 3.5rem;
 }
 
-/* With the painted field (plan 20261220 phase 8) the header is a wide stage
-   across the card; the faces stand on its faded lower edge */
-.realm-lobby-hero__stage {
-  width: 100%;
+.realm-lobby__sides {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1.5rem 2rem;
 }
 
-.realm-lobby-hero__stage[data-painted='true'] {
-  position: relative;
+.realm-lobby__versus {
+  padding-top: 2.125rem;
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
 }
 
-.realm-lobby-hero__art {
-  width: 100%;
-  aspect-ratio: 16 / 9;
+.realm-lobby-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 0.5rem;
 }
 
-/* The wide stage reaches further into its corners than the oval brush edge
-   of empty states: a rounded field with the same uneven edge */
-.realm-lobby-hero__art.realm-art--brush {
-  --realm-brush-stage: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' preserveAspectRatio='none'%3E%3Cfilter id='f' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.015' numOctaves='4' seed='11' result='n'/%3E%3CfeDisplacementMap in='SourceGraphic' in2='n' scale='50' xChannelSelector='R' yChannelSelector='G' result='d'/%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.05' numOctaves='2' seed='14' result='m'/%3E%3CfeDisplacementMap in='d' in2='m' scale='12' xChannelSelector='R' yChannelSelector='G' result='e'/%3E%3CfeGaussianBlur in='e' stdDeviation='10'/%3E%3C/filter%3E%3Crect x='26' y='26' width='348' height='248' rx='90' ry='80' fill='white' filter='url%28%23f%29'/%3E%3C/svg%3E");
-  -webkit-mask-image: var(--realm-brush-stage);
-  mask-image: var(--realm-brush-stage);
+.realm-lobby-line > li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  width: 7.5rem;
+  text-align: center;
+  line-height: 1.35;
 }
 
-@media (min-width: 40rem) {
-  .realm-lobby-hero__art {
-    aspect-ratio: 5 / 2;
+.realm-lobby-line :is(.realm-combatant-avatar, .realm-combatant-avatar > :first-child) {
+  width: 6.5rem;
+  height: 6.5rem;
+}
+
+.realm-lobby-line [data-waiting='true'] .realm-combatant-avatar {
+  opacity: 0.75;
+}
+
+.realm-lobby-line__name {
+  max-width: 100%;
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.realm-lobby__scene,
+.realm-lobby__choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-content: start;
+}
+
+.realm-lobby__scene:empty {
+  display: none;
+}
+
+.realm-lobby-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+@media (min-width: 64rem) {
+  .realm-lobby {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .realm-lobby__sides {
+    grid-column: 1 / -1;
   }
 }
 
-/* Phones: the faces sit under the picture and only touch its edge */
-.realm-lobby-hero__stage[data-painted='true'] .realm-lobby-hero__faces {
-  position: relative;
-  margin-top: -1.5rem;
+/* Phones: four faces in a line, and the scene before them */
+@media (max-width: 39.99rem) {
+  .realm-lobby {
+    gap: 1.5rem;
+  }
+
+  .realm-lobby__scene {
+    order: -1;
+  }
+
+  .realm-lobby__sides {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .realm-lobby__versus {
+    padding-top: 0;
+  }
+
+  .realm-lobby-line {
+    gap: 0.75rem 0;
+  }
+
+  .realm-lobby-line > li {
+    width: 25%;
+    min-width: 4.5rem;
+  }
+
+  .realm-lobby-line :is(.realm-combatant-avatar, .realm-combatant-avatar > :first-child) {
+    width: 4.25rem;
+    height: 4.25rem;
+  }
+
+  .realm-lobby-line__name {
+    font-size: 1rem;
+  }
+
+  .realm-lobby-ways {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
-@media (min-width: 40rem) {
-  .realm-lobby-hero__stage[data-painted='true'] .realm-lobby-hero__faces {
-    position: absolute;
-    left: 50%;
-    bottom: 0;
-    margin-top: 0;
-    transform: translate(-50%, 30%);
-  }
-
-  .realm-lobby-hero__stage[data-painted='true']:has(.realm-lobby-hero__faces) {
-    margin-bottom: 1.75rem;
-  }
+.realm-stage:has(> .realm-lobby) .realm-fight-head {
+  min-height: 0;
 }

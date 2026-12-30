@@ -59,12 +59,11 @@ export default function GrabSaves({ fight }: { fight: Fight }) {
       <Dialog
         open
         title={asked(open)}
-        icon="handshake"
         closeLabel={dictionary.ui.close}
         onClose={() => setShown(null)}
         footer={
           done ? (
-            <Button variant="secondary" onClick={() => setShown(null)}>
+            <Button onClick={() => setShown(null)}>
               {dictionary.ui.close}
             </Button>
           ) : (
@@ -105,17 +104,17 @@ export default function GrabSaves({ fight }: { fight: Fight }) {
     <>
       {window()}
       {pending.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="realm-surface realm-list-rule realm-fight-states">
           {pending.map((grab) => (
-            <li key={grab.seq} className="flex flex-wrap items-center gap-3 rounded-lg border border-line-gold bg-surface-sunken p-3">
+            <li key={grab.seq} className="flex-wrap">
               <Icon name="handshake" className="shrink-0 text-gold" />
               <p className="min-w-40 flex-1 text-sm text-fg">{asked(grab)}</p>
               {isDm ? (
-                <Button size="sm" variant="secondary" icon="dices" busy={busy === `grabsave:${grab.seq}`} disabled={busy !== null} onClick={() => roll(grab, betterAbility(modsOf(grab)))}>
+                <Button icon="dices" busy={busy === `grabsave:${grab.seq}`} disabled={busy !== null} onClick={() => roll(grab, betterAbility(modsOf(grab)))}>
                   {formatMessage(t.rollFor, { name: nameOf(grab.target) })}
                 </Button>
               ) : (
-                <Button size="sm" variant="primary" icon="dices" onClick={() => setShown(grab.seq)}>
+                <Button variant="primary" icon="dices" onClick={() => setShown(grab.seq)}>
                   {t.open}
                 </Button>
               )}

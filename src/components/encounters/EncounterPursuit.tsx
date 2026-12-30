@@ -9,7 +9,6 @@
 import { useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Icon from '../base/Icon';
 import Tag from '../base/Tag';
 import SegmentedControl from '../base/SegmentedControl';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -23,6 +22,7 @@ import { closePursuitRound, pursuitSpeedBonus } from '../../lib/encounters/pursu
 import { pursuitSide, type Combatant, type EncounterState, type PursuitMoveRecord } from '../../lib/encounters/state';
 import { rollD20 } from '../../lib/play/dice';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/fight.css';
 
 interface PursuitPanelProps {
   dictionary: TranslationDictionary;
@@ -94,22 +94,20 @@ export function PursuitPanel({ dictionary, state, isDm, mine, pcChase, exhaustio
     const bonus = isDm && move.move === 'run' ? pursuitSpeedBonus(state, move.pid) : 0;
     if (bonus > 0) parts.push(formatMessage(t.speedBonus, { bonus }));
     if (move.strain) parts.push(formatMessage(move.strain.failed ? t.strainFailed : t.strainMade, { total: move.strain.total, dc: move.strain.dc }));
-    return parts.join(' · ');
+    return parts.join(', ');
   };
 
   /** How the encounter ends after the pursuit: players who escaped lost the fight */
   const resultAfter: EncounterResult | undefined = pursuit.outcome === 'escaped' && pursuit.quarry === 'players' ? 'defeat' : undefined;
 
   return (
-    <section className="space-y-3 rounded-lg border border-line-gold bg-surface-sunken p-3" aria-labelledby="pursuit-title">
+    <section className="space-y-4" aria-labelledby="pursuit-title">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="pursuit-title" className="flex items-center gap-2 font-serif text-lg font-semibold text-heading">
-          <Icon name="footprints" className="text-gold" />
-          {t.title}
-          <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
+        <h3 id="pursuit-title" className="realm-fight-heading">
+          {t.title} <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
         </h3>
-        <p className="text-2xs text-fg-muted">
-          {t.quarries[pursuit.quarry]} · {formatMessage(t.round, { round: pursuit.round })} · {dc !== null ? formatMessage(t.strainNow, { dc }) : formatMessage(t.strainLater, { round: pursuit.strainFrom })}
+        <p className="text-2xs text-fg-secondary">
+          {t.quarries[pursuit.quarry]}, {formatMessage(t.round, { round: pursuit.round })}, {dc !== null ? formatMessage(t.strainNow, { dc }) : formatMessage(t.strainLater, { round: pursuit.strainFrom })}
         </p>
       </div>
 
@@ -120,13 +118,13 @@ export function PursuitPanel({ dictionary, state, isDm, mine, pcChase, exhaustio
             <li
               key={step}
               aria-current={step === pursuit.lead ? 'step' : undefined}
-              className={`rounded border py-1 text-center font-mono text-sm ${step === pursuit.lead ? 'border-line-accent bg-surface-hover font-bold text-accent' : 'border-line-subtle bg-surface text-fg-muted'}`}
+              className={`rounded border py-1 text-center text-sm ${step === pursuit.lead ? 'border-line-gold font-bold text-gold' : 'border-line-subtle text-fg-secondary'}`}
             >
               {step}
             </li>
           ))}
         </ol>
-        <p className="flex justify-between text-2xs text-fg-muted">
+        <p className="flex justify-between text-2xs text-fg-secondary">
           <span>{t.caughtEnd}</span>
           <span>{t.escapedEnd}</span>
         </p>
@@ -139,16 +137,16 @@ export function PursuitPanel({ dictionary, state, isDm, mine, pcChase, exhaustio
           <span className="block font-semibold">{t.outcomes[pursuit.quarry][pursuit.outcome]}</span>
           {isDm && (
             <span className="mt-2 flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" icon="swords" disabled={busy !== null} onClick={() => void onSend('chaseoff', [{ scope: 'all', event: { t: 'chaseoff' } }])}>
+              <Button icon="swords" disabled={busy !== null} onClick={() => void onSend('chaseoff', [{ scope: 'all', event: { t: 'chaseoff' } }])}>
                 {t.backToFight}
               </Button>
               {onEnd && canDistribute && (
-                <Button size="sm" variant="secondary" icon="package" busy={busy === 'loot'} disabled={busy !== null} onClick={() => onEnd(true, resultAfter)}>
+                <Button icon="package" busy={busy === 'loot'} disabled={busy !== null} onClick={() => onEnd(true, resultAfter)}>
                   {resultAfter === 'defeat' ? dictionary.encounters.run.decided.endDefeatDistribute : dictionary.encounters.run.endLoot}
                 </Button>
               )}
               {onEnd && (
-                <Button size="sm" variant="ghost" icon="flag" busy={busy === 'end'} disabled={busy !== null} onClick={() => onEnd(false, resultAfter)}>
+                <Button icon="flag" busy={busy === 'end'} disabled={busy !== null} onClick={() => onEnd(false, resultAfter)}>
                   {dictionary.encounters.run.end}
                 </Button>
               )}
@@ -163,22 +161,22 @@ export function PursuitPanel({ dictionary, state, isDm, mine, pcChase, exhaustio
                 <li key={item.pid} className="flex flex-wrap items-center gap-2">
                   <span className="min-w-32 flex-1 text-sm font-semibold text-fg">
                     {item.name}
-                    <span className="ml-2 text-2xs font-normal text-fg-muted">
+                    <span className="ml-2 text-2xs font-normal text-fg-secondary">
                       {t.sides[sideOf(item)!]}
-                      {exhaustionOf(item) > 0 && ` · ${formatMessage(t.exhausted, { level: exhaustionOf(item), penalty: exhaustionPenalty(exhaustionOf(item)) })}`}
+                      {exhaustionOf(item) > 0 && `, ${formatMessage(t.exhausted, { level: exhaustionOf(item), penalty: exhaustionPenalty(exhaustionOf(item)) })}`}
                     </span>
                   </span>
                   {allowed(item).length > 1 && (
                     <SegmentedControl label={formatMessage(t.moveFor, { name: item.name })} value={chosen(item)} options={allowed(item).map((move) => ({ value: move, label: t.moves[move] }))} onChange={(move) => setMoves((current) => ({ ...current, [item.pid]: move }))} />
                   )}
-                  <Button size="sm" variant={item.kind === 'pc' && !isDm ? 'primary' : 'secondary'} icon="dices" busy={busy === `move:${item.pid}`} disabled={busy !== null} onClick={() => void onSend(`move:${item.pid}`, [moveEvent(item, chosen(item))])}>
+                  <Button variant={item.kind === 'pc' && !isDm ? 'primary' : undefined} icon="dices" busy={busy === `move:${item.pid}`} disabled={busy !== null} onClick={() => void onSend(`move:${item.pid}`, [moveEvent(item, chosen(item))])}>
                     {t.roll}
                   </Button>
                 </li>
               ))}
             </ul>
           )}
-          {waiting.length > 0 && <p className="text-2xs text-fg-muted">{t.movesHint}</p>}
+          {waiting.length > 0 && <p className="text-2xs text-fg-secondary">{t.movesHint}</p>}
 
           {pursuit.moves.length > 0 && (
             <ul className="space-y-0.5 text-xs text-fg-secondary" aria-label={t.thisRound}>
@@ -191,21 +189,21 @@ export function PursuitPanel({ dictionary, state, isDm, mine, pcChase, exhaustio
           {isDm && (
             <div className="flex flex-wrap items-center gap-2">
               {monstersWaiting.length > 1 && (
-                <Button size="sm" variant="secondary" icon="dices" busy={busy === 'moves'} disabled={busy !== null} onClick={() => void onSend('moves', monstersWaiting.map((item) => moveEvent(item, chosen(item))))}>
+                <Button icon="dices" busy={busy === 'moves'} disabled={busy !== null} onClick={() => void onSend('moves', monstersWaiting.map((item) => moveEvent(item, chosen(item))))}>
                   {formatMessage(t.rollAll, { count: monstersWaiting.length })}
                 </Button>
               )}
-              <Button size="sm" variant="primary" icon="chevron-right" busy={busy === 'chaseround'} disabled={busy !== null || pursuit.moves.length === 0} onClick={close}>
+              <Button variant="primary" icon="chevron-right" busy={busy === 'chaseround'} disabled={busy !== null || pursuit.moves.length === 0} onClick={close}>
                 {t.closeRound}
               </Button>
-              <span className="text-2xs text-fg-muted">{formatMessage(t.movedCount, { moved: pursuit.moves.length, total: moving.length })}</span>
+              <span className="text-2xs text-fg-secondary">{formatMessage(t.movedCount, { moved: pursuit.moves.length, total: moving.length })}</span>
             </div>
           )}
         </>
       )}
 
       {pursuit.last.length > 0 && (
-        <details className="text-xs text-fg-muted">
+        <details className="text-xs text-fg-secondary">
           <summary className="cursor-pointer">{formatMessage(t.lastRound, { from: pursuit.history[pursuit.history.length - 2] ?? pursuit.lead, to: pursuit.history[pursuit.history.length - 1] ?? pursuit.lead })}</summary>
           <ul className="mt-1 space-y-0.5">
             {pursuit.last.map((move) => (

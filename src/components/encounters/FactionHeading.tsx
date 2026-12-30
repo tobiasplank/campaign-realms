@@ -13,15 +13,16 @@ import { ownFaction, type EncounterState } from '../../lib/encounters/state';
 import FactionBadge from './FactionBadge';
 import RelationTag from './RelationTag';
 import '../../styles/factions.css';
+import '../../styles/fight.css';
 
 export default function FactionHeading({ section, state, dictionary }: { section: LobbySection; state: EncounterState; dictionary: TranslationDictionary }) {
   const t = dictionary.encounters.factions;
   const { faction } = section;
   const ours = ownFaction(state);
   return (
-    <h4 className="realm-faction-lineup flex flex-wrap items-center gap-2 pb-1.5" data-faction-tone={faction?.tone ?? 'none'}>
-      {faction ? <FactionBadge faction={faction} /> : section.unknown && <Icon name="circle-help" className="text-fg-muted" />}
-      <span className="break-words font-serif text-lg font-semibold text-heading">{faction ? faction.name : section.unknown ? t.unknown : dictionary.encounters.sides[section.side]}</span>
+    <h4 className="flex flex-wrap items-center gap-2">
+      {faction ? <FactionBadge faction={faction} /> : section.unknown && <Icon name="circle-help" className="text-fg-secondary" />}
+      <span className="realm-fight-heading">{faction ? faction.name : section.unknown ? t.unknown : dictionary.encounters.sides[section.side]}</span>
       {faction && ours && faction.id !== ours.id && <RelationTag relation={relationOf(state.relations, ours, faction)} dictionary={dictionary} />}
       {faction?.hidden && (
         <Tag variant="warning">

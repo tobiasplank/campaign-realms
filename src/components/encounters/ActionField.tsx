@@ -4,7 +4,7 @@
  * there to read up; empty groups stay out. The search looks through every
  * category at once. What an entry does stands in EncounterAttacks.tsx.
  */
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
@@ -15,6 +15,9 @@ import { formatMessage } from '../../lib/ui/format';
 import BottomSearch from '../base/BottomSearch';
 import Button from '../base/Button';
 import Icon, { type IconName } from '../base/Icon';
+import SegmentedControl from '../base/SegmentedControl';
+import Tabs, { tabPanelProps } from '../base/Tabs';
+import { ACTION_LIST } from './actionPanel';
 import type { FieldCategory } from './actionPanel';
 import '../../styles/fight.css';
 
@@ -27,8 +30,8 @@ export interface FieldEntry {
   node: ReactNode;
   /** Spells: their level, for the level filter */
   level?: number;
-  /** Takes the whole row */
-  wide?: true;
+  /** Stands below the rows on its own */
+  apart?: true;
 }
 
 /** A spell level of the filter; without slots known here only its name shows */
@@ -61,7 +64,7 @@ interface ActionFieldProps {
   reading: ReactNode;
 }
 
-const ICONS: Record<FieldCategory, IconName> = { attacks: 'swords', spells: 'wand', actions: 'zap', checks: 'dices' };
+const ICONS: Record<FieldCategory, IconName> = { attacks: 'swords', spells: 'wand', actions: 'slot-gloves', checks: 'dices' };
 /** So many spells stand open before the rest waits behind a button, once there are more than SHOW_ALL_FROM */
 const FIRST_SPELLS = 6;
 const SHOW_ALL_FROM = 8;
@@ -69,32 +72,40 @@ const SHOW_ALL_FROM = 8;
 export default function ActionField({ dictionary, lang, isDm, categories, category, onCategory, query, onQuery, entries, turn, levels, concentration, notice, foot, checks, reading }: ActionFieldProps) {
   const t = dictionary.fightField;
   const { economy } = dictionary.encounters.attack;
+  const prefix = useId();
   const [level, setLevel] = useState<number | null>(null);
   const [all, setAll] = useState(false);
   const searching = query.trim() !== '';
   const picked = level !== null && levels.some((entry) => entry.level === level) ? level : null;
-  const spellCount = entries.filter((entry) => entry.category === 'spells').length;
 
   const nowNote = turn.own ? new Intl.ListFormat(lang, { type: 'disjunction' }).format(freeCosts(turn).map((cost) => economy[cost])) : t.nowReaction;
   const laterNote = turn.own ? t.laterOwn : isDm ? t.laterDm : t.laterOff;
-  const grid = (list: readonly FieldEntry[]) => (
-    <div className="grid gap-2 @xl:grid-cols-2">
-      {list.map((entry) => (
-        <div key={entry.key} className={entry.wide ? 'grid min-w-0 @xl:col-span-2' : 'grid min-w-0'}>
-          {entry.node}
-        </div>
-      ))}
-    </div>
-  );
+  const rows = (list: readonly FieldEntry[]) => {
+    const inside = list.filter((entry) => !entry.apart);
+    return (
+      <>
+        {inside.length > 0 && (
+          <div className={ACTION_LIST}>
+            {inside.map((entry) => (
+              <Fragment key={entry.key}>{entry.node}</Fragment>
+            ))}
+          </div>
+        )}
+        {list
+          .filter((entry) => entry.apart)
+          .map((entry) => (
+            <Fragment key={entry.key}>{entry.node}</Fragment>
+          ))}
+      </>
+    );
+  };
   const group = (which: FieldGroup, list: readonly FieldEntry[], more?: ReactNode) =>
     list.length === 0 ? null : (
       <section className="space-y-2" aria-label={which === 'now' ? t.now : t.later}>
-        <h4 className="realm-field-heading" data-group={which}>
-          <Icon name={which === 'now' ? 'circle-play' : 'hourglass'} />
-          {which === 'now' ? t.now : t.later}
-          <span>{which === 'now' ? nowNote : laterNote}</span>
+        <h4 className="realm-fight-heading">
+          {which === 'now' ? t.now : t.later} <span>{which === 'now' ? nowNote : laterNote}</span>
         </h4>
-        {grid(list)}
+        {rows(list)}
         {more}
       </section>
     );
@@ -111,7 +122,7 @@ export default function ActionField({ dictionary, lang, isDm, categories, catego
           which,
           cut(list) ? list.slice(0, FIRST_SPELLS) : list,
           long && (
-            <Button variant="secondary" fullWidth className="justify-center" icon={all ? 'chevron-up' : 'chevron-down'} aria-expanded={all} title={t.showAllHint} onClick={() => setAll(!all)}>
+            <Button fullWidth icon={all ? 'chevron-up' : 'chevron-down'} aria-expanded={all} title={t.showAllHint} onClick={() => setAll(!all)}>
               {all ? t.showLess : formatMessage(t.showAll, { count: list.length })}
             </Button>
           ),
@@ -123,23 +134,18 @@ export default function ActionField({ dictionary, lang, isDm, categories, catego
 
   return (
     <div className="realm-bottom-search-host" data-searching={searching}>
-      <div className="realm-field-categories" role="group" aria-label={t.categories.label}>
-        {categories.map((entry) => (
-          <button
-            key={entry}
-            type="button"
-            className="realm-field-category"
-            aria-pressed={!searching && entry === category}
-            onClick={() => {
-              onQuery('');
-              onCategory(entry);
-            }}
-          >
-            <Icon name={ICONS[entry]} />
-            <span>{t.categories[entry]}</span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        tabs={categories.map((entry) => ({ id: entry, label: t.categories[entry], icon: ICONS[entry] }))}
+        value={category}
+        onChange={(entry) => {
+          onQuery('');
+          onCategory(entry);
+        }}
+        label={t.categories.label}
+        stacked
+        className="realm-field-tabs"
+        idPrefix={prefix}
+      />
       <BottomSearch label={t.search} value={query} onChange={onQuery} clearLabel={t.searchClear} />
 
       {searching ? (
@@ -148,11 +154,8 @@ export default function ActionField({ dictionary, lang, isDm, categories, catego
             const list = found.filter((item) => item.category === entry);
             return list.length === 0 ? null : (
               <section key={entry} className="space-y-2" aria-label={t.categories[entry]}>
-                <h4 className="realm-field-heading">
-                  <Icon name={ICONS[entry]} />
-                  {t.categories[entry]}
-                </h4>
-                {grid(list)}
+                <h4 className="realm-fight-heading">{t.categories[entry]}</h4>
+                {rows(list)}
               </section>
             );
           })}
@@ -160,31 +163,32 @@ export default function ActionField({ dictionary, lang, isDm, categories, catego
           {reading}
         </>
       ) : (
-        <>
+        <div {...tabPanelProps(prefix, category, true)} className="space-y-4">
           {notice?.[category]}
           {category === 'spells' && levels.length > 1 && (
-            <div className="realm-field-levels" role="group" aria-label={t.levels.label}>
-              <button type="button" className="realm-field-level" aria-pressed={picked === null} onClick={() => setLevel(null)}>
-                <span>{t.levels.all}</span>
-                <span className="text-fg-muted">{spellCount}</span>
-              </button>
-              {levels.map(({ level: value, slots }) => (
-                <button key={value} type="button" className="realm-field-level" aria-pressed={picked === value} onClick={() => setLevel(picked === value ? null : value)}>
-                  <span>{value === 0 ? t.levels.cantrips : formatMessage(t.levels.level, { level: value })}</span>
-                  {value === 0 ? (
-                    <span className="text-fg-muted">{t.levels.unlimited}</span>
-                  ) : (
+            <div className="space-y-2">
+              <SegmentedControl
+                label={t.levels.label}
+                options={[{ value: null, label: t.levels.all }, ...levels.map(({ level: value }) => ({ value, label: value === 0 ? t.levels.cantrips : formatMessage(t.levels.level, { level: value }) }))]}
+                value={picked}
+                onChange={setLevel}
+              />
+              <ul className="flex flex-wrap gap-x-5 gap-y-1 text-2xs">
+                {levels.map(
+                  ({ level: value, slots }) =>
                     slots && (
-                      <span className="realm-slot-dots">
-                        <span className="sr-only">{formatMessage(t.levels.slots, slots)}</span>
-                        {Array.from({ length: slots.max }, (_, index) => (
-                          <i key={index} aria-hidden="true" data-left={index < slots.left} />
-                        ))}
-                      </span>
-                    )
-                  )}
-                </button>
-              ))}
+                      <li key={value} className="flex items-center gap-2">
+                        {formatMessage(t.levels.level, { level: value })}
+                        <span className="realm-slot-dots">
+                          <span className="sr-only">{formatMessage(t.levels.slots, slots)}</span>
+                          {Array.from({ length: slots.max }, (_, index) => (
+                            <i key={index} aria-hidden="true" data-left={index < slots.left} />
+                          ))}
+                        </span>
+                      </li>
+                    ),
+                )}
+              </ul>
             </div>
           )}
           {category === 'spells' && concentration && (
@@ -196,7 +200,7 @@ export default function ActionField({ dictionary, lang, isDm, categories, catego
           {category === 'checks' ? checks : groups}
           {foot?.[category]}
           {reading}
-        </>
+        </div>
       )}
     </div>
   );

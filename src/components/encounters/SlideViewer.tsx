@@ -27,7 +27,7 @@ export function SlidePicture({ image, alt, className }: { image: SlideImage; alt
   }, [image.path, image.key]);
   if (!url) {
     return (
-      <span className={`flex items-center justify-center bg-surface-sunken text-fg-faint ${className ?? ''}`} style={{ aspectRatio: `${image.width} / ${image.height}` }}>
+      <span className={`flex items-center justify-center text-fg-secondary ${className ?? ''}`} style={{ aspectRatio: `${image.width} / ${image.height}` }}>
         <Icon name={url === undefined ? 'loader' : 'image'} className={url === undefined ? 'animate-spin' : undefined} />
       </span>
     );
@@ -46,16 +46,16 @@ export default function SlideViewer({ slides, dictionary }: { slides: readonly S
       <div className="realm-slide" data-panel={slide.text ? undefined : 'comic'}>
         <SlidePicture image={slide.image} alt={slide.text ?? formatMessage(t.slideOf, { index: at + 1, count: slides.length })} className="realm-slide__image" />
       </div>
-      {slide.text && <figcaption className="whitespace-pre-line font-serif text-lg text-fg">{slide.text}</figcaption>}
+      {slide.text && <figcaption className="whitespace-pre-line font-serif text-lg">{slide.text}</figcaption>}
       {slides.length > 1 && (
         <div className="flex items-center justify-between gap-3">
-          <Button size="sm" variant="secondary" icon="arrow-left" disabled={at === 0} onClick={() => setIndex(at - 1)}>
+          <Button size="sm" icon="arrow-left" disabled={at === 0} onClick={() => setIndex(at - 1)}>
             {t.back}
           </Button>
-          <span className="text-xs text-fg-muted" aria-live="polite">
+          <span className="text-xs text-fg-secondary" aria-live="polite">
             {formatMessage(t.slideOf, { index: at + 1, count: slides.length })}
           </span>
-          <Button size="sm" variant="secondary" disabled={at === slides.length - 1} onClick={() => setIndex(at + 1)}>
+          <Button size="sm" disabled={at === slides.length - 1} onClick={() => setIndex(at + 1)}>
             <span>{t.next}</span>
             <Icon name="arrow-right" />
           </Button>
