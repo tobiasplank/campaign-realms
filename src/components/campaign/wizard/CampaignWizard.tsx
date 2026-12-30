@@ -5,7 +5,6 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import Button from '../../base/Button';
-import HeadPicture from '../../base/HeadPicture';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
@@ -19,6 +18,7 @@ import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
 import type { Identity } from '../../../lib/crypto/identity';
 import { queueToast } from '../../../lib/ui/toast';
+import CampaignHeadPicture from '../workspace/CampaignHeadPicture';
 import BasicFields from './BasicFields';
 import CampaignPreviewCard from './CampaignPreviewCard';
 import EncounterFields from './EncounterFields';
@@ -43,14 +43,11 @@ interface CampaignWizardProps {
 
 /** The chosen picture stands behind the head of the page; without one the page keeps its own */
 function ChosenPicture({ url }: { url: string }) {
-  const preset = bannerPresetOf(url);
-  if (preset) return <div data-chosen-picture><HeadPicture id={preset} /></div>;
   if (!url) return null;
+  const banner = bannerPresetOf(url);
   return (
     <div data-chosen-picture>
-      <div className="realm-head-picture" data-head-picture aria-hidden="true">
-        <img src={url} alt="" />
-      </div>
+      <CampaignHeadPicture cover={banner ? null : url} banner={banner} />
     </div>
   );
 }

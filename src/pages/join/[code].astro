@@ -3,26 +3,20 @@
  * Invite link landing page (/join/XXXXX-XXXXX): shows which campaign the
  * invite is for and lets the signed-in user accept it.
  */
-import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../../lib/images/crop';
-import Layout from '../../layouts/Layout.astro';
-import AppNavbar from '../../components/base/AppNavbar.astro';
-import Card from '../../components/base/Card.astro';
-import Heading from '../../components/base/Heading.astro';
+import WizardLayout from '../../layouts/WizardLayout.astro';
 import Icon from '../../components/base/Icon.astro';
-import IconBadge from '../../components/base/IconBadge.astro';
-import Tag from '../../components/base/Tag.astro';
 import Button from '../../components/base/Button.astro';
 import Link from '../../components/base/Link.astro';
 import Alert from '../../components/base/Alert.astro';
-import ProfileDropdown from '../../components/navigation/ProfileDropdown.astro';
-import Artwork from '../../components/base/Artwork';
-import InviteCover from '../../components/campaign/invites/InviteCover';
-import { artFor, campaignBanner } from '../../lib/art';
+import CampaignHeadPicture from '../../components/campaign/workspace/CampaignHeadPicture';
+import { campaignBanner } from '../../lib/art';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { toAssetProxyUrl } from '../../lib/assets';
 import { campaignPath, formatInviteCode, invitePath, isInviteCode, normalizeInviteCode } from '../../lib/campaign/invites';
-import { CAMPAIGN_ROLE_ICONS, roleNameKey, toInviteRole } from '../../lib/campaign/roles';
+import { roleNameKey, toInviteRole } from '../../lib/campaign/roles';
 import type { CampaignInvitePreview } from '../../types/database.types';
+import '../../styles/campaign.css';
+import '../../styles/campaign-setup.css';
 const { t } = Astro.locals;
 
 const code = normalizeInviteCode(Astro.params.code ?? '');
@@ -49,9 +43,10 @@ const locale = Astro.locals.locale || 'en';
 const expiresLabel = invite
   ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(invite.expires_at))
   : '';
-const thumbnail = invite ? toAssetProxyUrl(invite.campaign_thumbnail_url) : null;
-/** The sealed letter stands for an invite whose campaign is not known, while it is painted */
-const letter = artFor('empty-invite') !== null;
+const cover = invite ? toAssetProxyUrl(invite.campaign_thumbnail_url) : null;
+const banner = invite ? campaignBanner(invite.campaign_fallback_banner) : null;
+/** Without a picture of the campaign the page shows the road */
+const known = cover !== null || banner !== null;
 
 const errorStrings = Object.fromEntries(
   ['invite_invalid', 'invite_expired', 'invite_used_up', 'invite_campaign_full', 'invite_unknown', 'unauthenticated'].map((key) => [
@@ -61,77 +56,68 @@ const errorStrings = Object.fromEntries(
 );
 ---
 
-<Layout title={`${t('invites.join.invitedTitle')} | ${t('nav.brand')}`}>
-  <div class="min-h-screen flex flex-col">
-    <AppNavbar sticky brandHref="/dashboard">
-      <ProfileDropdown user={user} />
-    </AppNavbar>
+<WizardLayout title={`${t(invite ? 'invites.join.invitedTitle' : 'invites.join.invalidTitle')} | ${t('nav.brand')}`} picture={known ? undefined : 'banner-road'}>
+  {invite && known && <CampaignHeadPicture slot="picture" cover={cover} banner={banner} />}
+  <a slot="close" href="/dashboard" class="realm-btn realm-btn--ghost realm-btn--icon" aria-label={t('invites.join.close')} title={t('invites.join.close')}>
+    <Icon name="close" />
+  </a>
+  {invite ? (
+    <div class="realm-invite-page">
+      <header class="realm-invite-page__head realm-on-picture">
+        <h1 class="realm-module-header__title">{t('invites.join.invitedTitle')}</h1>
+        <p class="text-fg">{t('invites.join.invitedSubtitle')}</p>
+      </header>
 
-    <main class="flex-1 flex items-start justify-center px-4 py-12">
-      {invite ? (
-        <Card variant="auth" padding="none" class="w-full max-w-md overflow-hidden">
-          <div class="relative aspect-[16/9] w-full bg-surface-sunken flex items-center justify-center border-b border-line-subtle">
-            <InviteCover src={thumbnail} alt={invite.campaign_title} crop={parseImageCrops(invite.campaign_thumbnail_crops, CAMPAIGN_IMAGE_USES).card} banner={campaignBanner(invite.campaign_fallback_banner)} eager />
-            <div class="absolute inset-0 realm-cover-shade pointer-events-none" />
+      <h2 class="realm-invite-page__campaign">{invite.campaign_title}</h2>
+
+      {invite.already_member && invite.campaign_public_id ? (
+        <div class="space-y-5">
+          <div class="space-y-1">
+            <p class="realm-setup-heading">{t('invites.join.memberTitle')}</p>
+            <p class="text-fg-secondary">{t('invites.join.alreadyMember')}</p>
           </div>
-
-          <div class="p-6 space-y-5">
-            <div class="text-center space-y-1">
-              <p class="text-xs uppercase tracking-wider font-semibold text-accent">{t('invites.join.invitedTitle')}</p>
-              <Heading tagName="h1" tagSize="h3" class="!mb-0">{invite.campaign_title}</Heading>
-              <p class="text-sm text-fg-muted">{t('invites.join.invitedSubtitle')}</p>
-            </div>
-
-            <dl class="grid grid-cols-2 gap-3 text-sm">
-              <div class="p-3 rounded-xl bg-surface-sunken border border-line-subtle">
-                <dt class="text-2xs uppercase font-semibold text-fg-faint mb-1">{t('invites.join.roleLabel')}</dt>
-                <dd>
-                  <Tag variant={invite.role === 'dm' ? 'gold' : 'primary'}>
-                    <Icon name={CAMPAIGN_ROLE_ICONS[invite.role]} />
-                    {t(roleNameKey(invite.role))}
-                  </Tag>
-                </dd>
-              </div>
-              <div class="p-3 rounded-xl bg-surface-sunken border border-line-subtle">
-                <dt class="text-2xs uppercase font-semibold text-fg-faint mb-1">{t('invites.join.expiresLabel')}</dt>
-                <dd class="text-fg-secondary">{expiresLabel}</dd>
-              </div>
-            </dl>
-
-            {invite.already_member && invite.campaign_public_id ? (
-              <div class="space-y-3">
-                <Alert tone="info">{t('invites.join.alreadyMember')}</Alert>
-                <Link href={campaignPath(invite.campaign_public_id)} variant="primary" class="w-full justify-center">
-                  {t('invites.join.openCampaign')}
-                </Link>
-              </div>
-            ) : (
-              <form id="accept-invite-form" class="space-y-3" data-i18n={JSON.stringify(errorStrings)}>
-                <Alert id="accept-invite-alert" tone="danger" hidden />
-                <input type="hidden" name="code" value={code} />
-                <Button type="submit" variant="primary" fullWidth loadingLabel={t('invites.join.accepting')}>
-                  {t('invites.join.accept')}
-                </Button>
-              </form>
-            )}
+          <div class="realm-invite-page__ways">
+            <Link href={campaignPath(invite.campaign_public_id)} variant="primary" class="w-full justify-center">{t('invites.join.openCampaign')}</Link>
           </div>
-        </Card>
+        </div>
       ) : (
-        <Card variant="auth" padding="lg" class="w-full max-w-md text-center">
-          <div class="flex flex-col items-center gap-3">
-            {letter ? <Artwork id="empty-invite" sizes="13rem" eager brush className="realm-invite-letter" /> : <IconBadge icon="link-off" tone="warning" size="lg" />}
-            <Heading tagName="h1" tagSize="h3" class="!mb-0">{t('invites.join.invalidTitle')}</Heading>
-            <p class="text-sm text-fg-muted">{t('invites.join.invalidText')}</p>
+        <form id="accept-invite-form" class="space-y-5" data-i18n={JSON.stringify(errorStrings)}>
+          <dl class="realm-surface realm-setup-rows realm-invite-page__facts">
+            <div>
+              <dt>{t('invites.join.roleLabel')}</dt>
+              <dd>{t(roleNameKey(invite.role))}</dd>
+            </div>
+            <div>
+              <dt>{t('invites.join.expiresLabel')}</dt>
+              <dd>{expiresLabel}</dd>
+            </div>
+          </dl>
+          <Alert id="accept-invite-alert" tone="danger" hidden />
+          <input type="hidden" name="code" value={code} />
+          <div class="realm-invite-page__ways">
+            <Button type="submit" variant="primary" fullWidth loadingLabel={t('invites.join.accepting')}>
+              {t('invites.join.accept')}
+            </Button>
+            <Link href="/campaigns/join" variant="ghost">{t('invites.join.enterCodeInstead')}</Link>
           </div>
-          <div class="mt-6 flex flex-col sm:flex-row gap-2 justify-center">
-            <Link href="/campaigns/join" variant="secondary">{t('invites.join.enterCode')}</Link>
-            <Link href="/dashboard" variant="ghost">{t('invites.join.backToDashboard')}</Link>
-          </div>
-        </Card>
+        </form>
       )}
-    </main>
-  </div>
-</Layout>
+    </div>
+  ) : (
+    <div class="realm-invite-page">
+      <header class="realm-invite-page__head realm-on-picture">
+        <h1 class="realm-module-header__title">{t('invites.join.invalidTitle')}</h1>
+      </header>
+      <div class="space-y-5">
+        <p class="text-fg-secondary">{t('invites.join.invalidText')}</p>
+        <div class="realm-invite-page__ways">
+          <Link href="/campaigns/join" variant="primary" class="w-full justify-center">{t('invites.join.enterCode')}</Link>
+          <Link href="/dashboard" variant="ghost">{t('invites.join.backToDashboard')}</Link>
+        </div>
+      </div>
+    </div>
+  )}
+</WizardLayout>
 
 <script>
   import { setupInviteRedeemForm } from '../../lib/ui/invite-redeem';

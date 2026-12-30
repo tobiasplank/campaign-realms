@@ -3,7 +3,9 @@
  * WizardLayout: page shell for every wizard (campaign creation and
  * settings, character creation). Navbar on top, wizard island below. What
  * the slot "clock" holds stands between them and may use the middle of the
- * navbar (SessionClock.tsx). A wizard puts its own bar into the navbar.
+ * navbar (SessionClock.tsx). A wizard puts its own bar into the navbar. The
+ * slot "picture" takes a painting of the page's own instead of `picture`,
+ * "close" the way out beside the account.
  */
 import Layout from './Layout.astro';
 import HeadPicture from '../components/base/HeadPicture';
@@ -28,8 +30,10 @@ const user = Astro.locals.user;
 <Layout title={title} units={units}>
   <div class="realm-wizard-page min-h-screen flex flex-col">
     {picture && <HeadPicture id={picture} />}
+    <slot name="picture" />
     <AppNavbar sticky brandHref="/dashboard">
       {Astro.slots.has('clock') && <div slot="middle" class="hidden" data-session-clock></div>}
+      <slot name="close" />
       {user && <ProfileDropdown user={user} />}
     </AppNavbar>
 
