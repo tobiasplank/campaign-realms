@@ -68,7 +68,6 @@ export const texts = {
     page: {
       title: "Places and people",
       intro: "The world of the campaign",
-      searchHint: "Places, organizations, persons",
       viewLabel: "View",
       viewTree: "Family tree",
       viewFolders: "Folders",

@@ -333,7 +333,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
         setFound(null);
         setQuery(value);
       }}
-      placeholder={wide ? dictionary.world.searchShort : t.searchHint}
+      placeholder={dictionary.world.searchShort}
       clearLabel={dictionary.world.clearSearch}
       hideLabel
     />
@@ -361,7 +361,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
 
   if (placing && keys)
     return (
-      <div className="realm-world max-w-3xl space-y-6" data-entry-open="true">
+      <div className="realm-world space-y-6" data-entry-open="true">
         <header className="realm-on-picture space-y-2">
           <Button variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={() => setPlacing(false)}>
             {t.back}

@@ -70,7 +70,6 @@ export const texts: typeof english = {
     page: {
       title: "Orte und Personen",
       intro: "Die Welt der Kampagne",
-      searchHint: "Orte, Organisationen, Personen",
       viewLabel: "Ansicht",
       viewTree: "Stammbaum",
       viewFolders: "Ordner",

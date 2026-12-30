@@ -102,6 +102,34 @@ body:has(.realm-world [data-head-picture]) [data-head-picture]:not(.realm-world 
   pointer-events: auto;
 }
 
+/* Where everybody is, and beside it what can be set for the chosen one */
+.realm-where-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.realm-where-opened {
+  scroll-margin-bottom: 6rem;
+}
+
+@media (min-width: 64rem) {
+  .realm-where-page {
+    grid-template-columns: minmax(0, 48rem) minmax(0, 27rem);
+    gap: 1.5rem 3.5rem;
+  }
+
+  .realm-where-opened {
+    position: sticky;
+    top: calc(var(--realm-head-over) + 1rem);
+    align-self: start;
+  }
+
+  .realm-where-save {
+    grid-column: 1;
+  }
+}
+
 .realm-world-section {
   display: flex;
   align-items: baseline;
@@ -344,7 +372,7 @@ body:has(.realm-world [data-head-picture]) [data-head-picture]:not(.realm-world 
 
   .realm-world-list {
     position: sticky;
-    top: calc(var(--realm-head-height) + 1rem);
+    top: calc(var(--realm-head-over) + 1rem);
   }
 
   .realm-world-scroll {

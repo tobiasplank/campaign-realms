@@ -125,7 +125,7 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
     if (!dirty && !busy) void load();
   }, { throttleMs: 1000 });
 
-  // On the world's page what can be set stands below the list
+  // On the world's page what can be set stands beside the list, on narrow ones below it
   const openedPart = useRef<HTMLElement>(null);
   useEffect(() => {
     if (open) openedPart.current?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
@@ -316,7 +316,8 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
   };
   const opened = open && (loaded.parties.find((party) => party.id === open)?.name ?? nameOf(open));
   return (
-    <div className="grid gap-6">
+    <div className="realm-where-page" data-open={open !== null}>
+      <div className="grid gap-6">
       {loaded.parties.map((party) => {
         const members = membersOf(party.id);
         return (
@@ -338,13 +339,14 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
       })}
       {lone.length > 0 && <ul className="realm-surface realm-list-rule realm-picture-rows">{lone.map((id) => characterRow(id, null))}</ul>}
       <p className="text-fg-secondary">{t.note}</p>
+      </div>
       {open && (
-        <section ref={openedPart} className="scroll-mb-24" aria-label={opened ?? undefined}>
+        <section ref={openedPart} className="realm-where-opened" aria-label={opened ?? undefined}>
           <h2 className="mb-2 font-bold">{opened}</h2>
           <div className="realm-surface grid gap-1 p-3">{loaded.parties.some((party) => party.id === open) ? partyDetail(open) : characterDetail(open)}</div>
         </section>
       )}
-      <div className="max-sm:*:w-full">{saveButton}</div>
+      <div className="realm-where-save max-sm:*:w-full">{saveButton}</div>
     </div>
   );
 }
