@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch" },
+  "summary": "Keep a quick double tap or a held Enter from answering a button that asks before it acts"
+}

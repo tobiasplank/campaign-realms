@@ -14,7 +14,7 @@ import Icon from '../../../components/base/Icon.astro';
 import Artwork from '../../../components/base/Artwork';
 import { campaignBanner } from '../../../lib/art';
 import BringCharacter from '../../../components/campaign/welcome/BringCharacter';
-import BackLink from '../../../components/base/BackLink';
+import BackLink from '../../../components/base/BackLink.astro';
 import { characterPage, loadOwnCharacters } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
 import { NEW_CHARACTER_PATH, PREMADE_CHARACTERS_PATH } from '../../../lib/characters/paths';
@@ -22,7 +22,7 @@ import { campaignPath, isPublicId } from '../../../lib/campaign/invites';
 import { toCampaignRole } from '../../../lib/campaign/roles';
 import { canBringCharacters } from '../../../lib/rbac';
 import { parseCharacterRules } from '../../../lib/campaign/rules';
-import { resolveLocale, getTranslations } from '../../../i18n';
+import { resolveLocale } from '../../../i18n';
 import '../../../styles/play.css';
 import '../../../styles/campaign.css';
 const { t } = Astro.locals;
@@ -57,9 +57,7 @@ const banner = campaign.thumbnail_url ? null : campaignBanner(campaign.fallback_
 <WizardLayout title={`${t('campaignWelcome.pageTitle')} | ${campaign.title}`}>
   <div class="max-w-4xl mx-auto w-full space-y-6">
     <!-- Back to where the member came from (campaign page, players page); the campaign when opened directly -->
-    <div>
-      <BackLink client:load labels={getTranslations(locale).ui} fallback={home} fallbackName={campaign.title} />
-    </div>
+    <BackLink fallback={home} fallbackName={campaign.title} />
     <!-- Cover, title and premise first: the campaign itself greets the new member (feedback 2.1). -->
     <header class="relative overflow-hidden rounded-2xl border border-line bg-surface-sunken">
       <!-- The image strip keeps the 8:1 banner crop; the title sits below it -->

@@ -296,7 +296,6 @@ export const texts = {
       runningHint: "The fight keeps running while you prepare encounters here. Another one starts once it has ended.",
       join: "To the fight",
       noneRunning: "No fight is running right now.",
-      toList: "To the encounters",
       noActions: "No actions yet.",
       showPanel: "Show {name}",
       hidePanel: "Hide {name}",

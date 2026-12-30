@@ -5,7 +5,7 @@
  * SRD index; the catalog itself is decrypted and synced in the browser.
  */
 import WizardLayout from '../layouts/WizardLayout.astro';
-import Icon from '../components/base/Icon.astro';
+import BackLink from '../components/base/BackLink.astro';
 import Catalog from '../components/catalog/Catalog';
 import { createSupabaseServerClient } from '../lib/supabase';
 import { pageRulesFiles } from '../lib/srd/rulesFilesServer';
@@ -25,10 +25,7 @@ const rulesFiles = await pageRulesFiles({ supabase, locals: Astro.locals }, loca
 
 <WizardLayout title={`${t('catalog.pageTitle')} | ${t('nav.brand')}`}>
   <div class="space-y-6">
-    <a href="/dashboard" class="inline-flex items-center gap-2 text-sm text-fg-muted hover:text-accent">
-      <Icon name="arrow-left" />
-      {t('catalog.back')}
-    </a>
+    <BackLink />
     <header class="space-y-2">
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('catalog.heading')}</h1>
       <p class="max-w-3xl text-sm text-fg-secondary">{t('catalog.intro')}</p>

@@ -1,0 +1,35 @@
+{
+  "audience": "all",
+  "highlight": true,
+  "area": "character-sheet",
+  "title": {
+    "en": "A new level on the character sheet",
+    "de": "Neue Stufe auf dem Charakterbogen"
+  },
+  "points": [
+    {
+      "en": "When your character can reach a new level, an animation on the character sheet shows you which one.",
+      "de": "Kann dein Charakter eine neue Stufe erreichen, zeigt dir eine Animation auf dem Charakterbogen, welche es ist."
+    },
+    {
+      "en": "Below it you read in short what the level brings, such as new features or a higher Proficiency Bonus.",
+      "de": "Darunter liest du kurz, was die Stufe bringt, zum Beispiel neue Merkmale oder einen höheren Übungsbonus."
+    },
+    {
+      "en": "“Level up now” opens the level-up. With “Later” you keep playing and level up whenever you like.",
+      "de": "„Jetzt aufsteigen“ öffnet den Stufenaufstieg. Mit „Später“ spielst du weiter und steigst auf, wann du möchtest."
+    }
+  ],
+  "details": {
+    "en": "The animation comes by itself once per level and device when you open the character sheet. During a fight it waits until the fight is over. You also see it every time you press “Level up” on the character sheet. If you have switched off motion, the new level appears without the animation.",
+    "de": "Von selbst kommt die Animation einmal pro Stufe und Gerät, wenn du den Charakterbogen öffnest. Während eines Kampfes wartet sie, bis er vorbei ist. Außerdem siehst du sie jedes Mal, wenn du auf dem Charakterbogen auf „Stufenaufstieg“ drückst. Hast du Bewegungen ausgeschaltet, erscheint die neue Stufe ohne Animation."
+  },
+  "image": {
+    "en": "/releases/20261230-level-up-celebration/level-en.webp",
+    "de": "/releases/20261230-level-up-celebration/level-de.webp"
+  },
+  "alt": {
+    "en": "A window with a hero above misty mountains says “Level 5 reached!”, lists what is new and offers “Level up now” and “Later”",
+    "de": "Ein Fenster mit einem Helden über nebligen Bergen meldet „Stufe 5 erreicht!“, nennt das Neue und bietet „Jetzt aufsteigen“ und „Später“ an"
+  }
+}
