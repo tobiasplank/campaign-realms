@@ -205,9 +205,18 @@ body:has([data-head-picture]) .realm-wizard[data-narrow] .realm-wizard__body {
   cursor: pointer;
 }
 
-.realm-wizard-nav__item > span:not(.realm-tag) {
+.realm-wizard-nav__item > span {
   min-width: 0;
+  hyphens: auto;
   overflow-wrap: anywhere;
+}
+
+/* A tag that has no room beside the name stands below it, before the name breaks */
+.realm-wizard-nav__words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
 }
 
 .realm-wizard-nav__item > svg {

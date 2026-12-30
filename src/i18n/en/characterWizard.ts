@@ -49,7 +49,7 @@ export const texts = {
       signIn: "Sign in",
       retry: "Try again",
       editing: "Your changes count once you save.",
-      editingChanged: "Not saved yet. Cancel leaves the character as it was.",
+      editingChanged: "Not saved yet. Close leaves the character as it was.",
     },
     classStep: {
       title: "Choose a class",

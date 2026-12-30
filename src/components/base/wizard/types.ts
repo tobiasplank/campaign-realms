@@ -58,5 +58,6 @@ export interface WizardStep<TData> {
 /** Why the last save failed, and what helps; shown in the bar, on narrow screens as a word that opens it */
 export interface WizardFailure {
   message: string;
-  action?: { label: string; onClick: () => void };
+  /** `submit` is the way of the wizard's own button, with all its checks */
+  action?: { label: string; onClick: (submit: () => void) => void };
 }

@@ -51,7 +51,7 @@ export const texts: typeof english = {
       signIn: "Anmelden",
       retry: "Erneut versuchen",
       editing: "Deine Änderungen gelten erst, wenn du speicherst.",
-      editingChanged: "Noch nicht gespeichert. Mit „Abbrechen“ bleibt der Charakter, wie er war.",
+      editingChanged: "Noch nicht gespeichert. Mit „Schließen“ bleibt der Charakter, wie er war.",
     },
     classStep: {
       title: "Wähle eine Klasse",

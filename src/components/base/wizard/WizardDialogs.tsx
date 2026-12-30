@@ -15,6 +15,8 @@ import '../../../i18n/parts/wizardDialogs';
 interface WizardDialogsProps {
   closeLabel: string;
   failure?: WizardFailure;
+  /** The wizard's own way to submit, for what `failure` offers */
+  onSubmit?: () => void;
   /** The list of steps; without it and `failure` the question is asked */
   steps?: ReactNode;
   /** Below the heading of the list: what is still open */
@@ -23,13 +25,13 @@ interface WizardDialogsProps {
   onClose: () => void;
 }
 
-export default function WizardDialogs({ closeLabel, failure, steps, open, onDiscard, onClose }: WizardDialogsProps) {
+export default function WizardDialogs({ closeLabel, failure, onSubmit, steps, open, onDiscard, onClose }: WizardDialogsProps) {
   const t = getTranslations(pageLocale()).wizardDialogs;
   if (failure) {
     const { message, action } = failure;
     const act = () => {
       onClose();
-      action?.onClick();
+      if (onSubmit) action?.onClick(onSubmit);
     };
     return (
       <Dialog open title={t.notSaved} onClose={onClose} closeLabel={closeLabel} footer={action && <Button variant="primary" onClick={act}>{action.label}</Button>}>
