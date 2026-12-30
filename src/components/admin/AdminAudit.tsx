@@ -33,8 +33,8 @@ export default function AdminAudit({ first, lang }: { first: AuditPage | null; l
     setBusy(true);
     setFailed(null);
     try {
-      const query = new URLSearchParams({ filter: wanted, ...(before ? { before } : {}) });
-      const next = await fetchWire(`/api/admin/audit-logs?${query}`, undefined, pageWire, (status, message) => new ServerMessageError(message ?? '', status));
+      const params = new URLSearchParams({ filter: wanted, ...(before ? { before } : {}) });
+      const next = await fetchWire(`/api/admin/audit-logs?${params}`, undefined, pageWire, (status, message) => new ServerMessageError(message ?? '', status));
       if (turn !== asked.current) return;
       setPage((current) => (before && current ? { entries: [...current.entries, ...next.entries], next: next.next } : next));
     } catch (err) {

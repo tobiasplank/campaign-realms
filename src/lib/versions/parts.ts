@@ -394,6 +394,7 @@ export const PARTS = {
     nameKey: 'versions.parts.srd-content',
     paths: [
       'src/components/admin/AdminSrdContent.tsx',
+      'src/components/admin/SrdEntryEditor.tsx',
       'src/data/srd/',
       'src/data/srd-pictures/',
       'src/data/trinkets.json',
