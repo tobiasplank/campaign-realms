@@ -5,7 +5,7 @@
  * by how they stand to the actor, and an attack on an ally asks first (plan
  * 20261221_plan_next_stage/05_pursuits_and_factions.md, phase 1).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import { later } from '../base/Later';
@@ -63,6 +63,12 @@ interface TargetTabProps {
   queue: AttackQueue | null;
   onStopQueue: () => void;
   needsTargets: boolean;
+  /** Targets may be named but aren't needed (a spell without a roll) */
+  mayTarget: boolean;
+  /** A campaign spell whose text names no numbers */
+  unread: boolean;
+  /** What else the attack may add (Sneak Attack) */
+  extra: ReactNode;
   pool: Combatant[];
   targets: string[];
   lastTarget: string | null;
@@ -76,7 +82,7 @@ interface TargetTabProps {
   distance?: (from: string, to: string, option: AttackOption | null) => TargetNote | null;
 }
 
-export default function TargetTab({ dictionary, state, isDm, portraits, busy, actor, chosenLabel, option, acting, spell, onSpellDetails, casts, castIndex, onCastIndex, poolPoints, onPoolPoints, queue, onStopQueue, needsTargets, pool, targets, lastTarget, onTargets, mode, onMode, spent, onAct, distance, say }: TargetTabProps) {
+export default function TargetTab({ dictionary, state, isDm, portraits, busy, actor, chosenLabel, option, acting, spell, onSpellDetails, casts, castIndex, onCastIndex, poolPoints, onPoolPoints, queue, onStopQueue, needsTargets, mayTarget, unread, extra, pool, targets, lastTarget, onTargets, mode, onMode, spent, onAct, distance, say }: TargetTabProps) {
   const t = dictionary.encounters.attack;
   const f = dictionary.encounters.factions;
   const play = dictionary.characters.play;
@@ -150,10 +156,12 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
         </div>
       )}
 
-      {needsTargets && (
+      {unread && <Alert tone="info">{isDm ? t.unread.dm : t.unread.player}</Alert>}
+
+      {(needsTargets || mayTarget) && (
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-fg">{kind === 'attack' ? t.targetsEach : t.targets}</span>
+            <span className="text-xs font-semibold text-fg">{mayTarget ? t.targetsOptional : kind === 'attack' ? t.targetsEach : t.targets}</span>
             {opponents.length > 1 && (
               <Button size="sm" variant="ghost" onClick={() => onTargets(opponents.filter((item) => item.health !== 'defeated').map((item) => item.pid))}>
                 {t.allOpponents}
@@ -177,6 +185,8 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
           )}
         </div>
       )}
+
+      {extra}
 
       {asking && allies.length > 0 ? (
         <div ref={question} tabIndex={-1} role="alert">

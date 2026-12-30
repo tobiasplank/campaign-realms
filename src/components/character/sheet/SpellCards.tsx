@@ -16,8 +16,8 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
-import { spellAt, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
-import type { CastChoice, CastingStats, SheetCast, SpellbookEntry } from '../../../lib/play/spellbook';
+import { spellAt, withModifier, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
+import { castableNow, mainChoice, type CastChoice, type CastingStats, type SheetCast, type SpellbookEntry } from '../../../lib/play/spellbook';
 import type { FreeCast } from '../../../lib/rules/srd521/types';
 import type { PlayResource } from '../../../lib/play/state';
 import { formatMessage } from '../../../lib/ui/format';
@@ -65,7 +65,7 @@ export function effectText(at: SpellAtLevel, facts: SpellFacts, dictionary: Tran
   const t = dictionary.characters.spellbook.card;
   const rolls = dictionary.characters.rolls;
   const types = dictionary.vocabulary.damageTypes;
-  if (at.damage.length > 0) return at.damage.map((entry) => (entry.type ? `${localDice(entry.dice, rolls)} ${types[entry.type]}` : localDice(entry.dice, rolls))).join(' + ');
+  if (at.damage.length > 0) return at.damage.map((entry) => [localDice(withModifier(entry, healMod), rolls), entry.type ? types[entry.type] : null].filter(Boolean).join(' ')).join(' + ');
   if (at.heal) return at.heal.modifier ? formatMessage(t.healMod, { dice: localDice(at.heal.dice, rolls), mod: healMod }) : formatMessage(t.heal, { dice: localDice(at.heal.dice, rolls) });
   if (facts.conditions.length > 0) return facts.conditions.map((condition) => dictionary.vocabulary.conditions[condition]).join(', ');
   return null;
@@ -167,18 +167,16 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
     const at = cast ? spellAt(facts, entry.level, cast.level, characterLevel) : base;
     const critical = cast?.attack?.critical ?? false;
     if (at.damage.length > 0) {
-      for (const damage of at.damage) roller.formula('damage', formatMessage(critical ? t.card.criticalLabel : t.card.damageLabel, { spell: name }), damage.dice, { critical });
+      for (const damage of at.damage) roller.formula('damage', formatMessage(critical ? t.card.criticalLabel : t.card.damageLabel, { spell: name }), withModifier(damage, abilityModifier), { critical });
     } else if (at.heal) {
       roller.formula('dice', formatMessage(t.card.healingLabel, { spell: name }), at.heal.modifier ? `${at.heal.dice} + ${abilityModifier}` : at.heal.dice);
     }
     setCast(null);
   };
 
-  const dice = shown.damage.length > 0 ? shown.damage.map((damage) => localDice(damage.dice, rolls)).join(' + ') : shown.heal ? localDice(shown.heal.dice, rolls) : null;
+  const dice = shown.damage.length > 0 ? shown.damage.map((damage) => localDice(withModifier(damage, abilityModifier), rolls)).join(' + ') : shown.heal ? localDice(shown.heal.dice, rolls) : null;
   const critical = cast?.attack?.critical ?? false;
   const castable = entry.level > 0 && choices !== null && (!entry.bookOnly || choices.length > 0);
-  // A Ritual takes too long for a fight: there only the other ways count
-  const fightCast = choices?.find(({ option }) => option.kind !== 'ritual') ?? null;
   // DM roles asking a player to roll don't cast for them
   const cantripCast = entry.level === 0 && !!roller && !roller.asks;
   const cantripRoll = entry.level === 0 && !!roller;
@@ -190,8 +188,8 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
     const changes = [effectText(at, facts, dictionary, abilityModifier), areaText(at.area, t, locale), ...extrasOf(at, t, locale)].filter((value): value is string => !!value);
     return { id: `${option.kind}-${option.level}-${index}`, label: optionLabel(option), hint: changes.join(' · ') || undefined, icon: 'wand', disabled: !usable, onSelect: () => doCast(option) };
   });
-  // The main half is the first way: at will, as a Ritual, for free or with the lowest slot; used up, it stays greyed out and the arrow offers the others
-  const main = choices?.[0] ?? null;
+  // The main half is the first way that is left: at will, as a Ritual, for free or with the lowest slot; the arrow offers the others
+  const main = choices && mainChoice(choices);
 
   return (
     <li
@@ -271,7 +269,7 @@ export function SpellCard({ entry, content, labels, dictionary, locale, characte
       {notes.length > 0 && <p className="text-2xs text-fg-muted">{notes.join(' · ')}</p>}
       {fight && ((castable && !entry.bookOnly) || entry.level === 0) ? (
         <div className="realm-cover__keep flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="secondary" icon="wand" disabled={castable && !fightCast?.usable} title={play.inFightHint} onClick={() => fight.act({ kind: 'spell', ref: entry.ref })}>
+          <Button size="sm" variant="secondary" icon="wand" disabled={castable && !castableNow(choices)} title={play.inFightHint} onClick={() => fight.act({ kind: 'spell', ref: entry.ref })}>
             {play.inFight}
           </Button>
           {extraActions}

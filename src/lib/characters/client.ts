@@ -32,7 +32,8 @@ import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { reducePlayState } from '../play/detach';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
 import type { OwnerCheckpointReason } from './checkpoints';
-import { approvalRecordWire, campaignCharacterRecordWire, characterHeadWire, characterRecordWire, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterHead, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
+import { approvalRecordWire, campaignCharacterRecordWire, characterHeadWire, characterRecordWire, toCharacterStatus, type ApprovalRecord, type CampaignCharacterRecord, type CampaignRecipientKind, type CharacterHead, type CharacterRecord, type CharacterStatus, type StoredSection } from './wire';
+import type { CharacterOutline } from './freshRecords';
 import { fetchWire, type ErrorFactory } from '../api/client';
 import { arr, bool, int, looseObject, narrowed, nullable, obj, raw, record, str, type Parser } from '../api/wire';
 import { toCampaignRole } from '../campaign/roles';
@@ -472,6 +473,13 @@ export async function fetchCampaignRecords(campaignId: string): Promise<Campaign
   return (await fetchCampaignPlayers(campaignId)).records;
 }
 
+const outlineWire = looseObject({ characters: arr(obj({ id: str, status: narrowed(toCharacterStatus), keyVersion: int, card: int, sheet: int, state: int })) });
+
+/** Status and revisions of the campaign's characters: whether an open page has the newest */
+export async function fetchCharacterOutline(campaignId: string): Promise<CharacterOutline[]> {
+  return (await request(`/api/campaigns/${campaignId}/characters?outline=1`, { method: 'GET' }, outlineWire)).characters;
+}
+
 /** The caller's own characters with owner grants */
 export async function fetchOwnCharacters(): Promise<CharacterRecord[]> {
   return (await request('/api/characters', { method: 'GET' }, looseObject({ records: arr(characterRecordWire) }))).records;
@@ -485,6 +493,12 @@ export async function fetchApprovals(characterId: string): Promise<ApprovalRecor
 /** One character of the campaign as the review page shows it */
 export async function fetchCampaignCharacter(campaignId: string, publicId: string): Promise<CampaignCharacterRecord> {
   const url = `/api/campaigns/${campaignId}/characters?character=${encodeURIComponent(publicId)}`;
+  return (await request(url, { method: 'GET' }, looseObject({ record: campaignCharacterRecordWire }))).record;
+}
+
+/** One character of the campaign with its play state alone, for DM roles */
+export async function fetchCampaignState(campaignId: string, publicId: string): Promise<CampaignCharacterRecord> {
+  const url = `/api/campaigns/${campaignId}/characters?character=${encodeURIComponent(publicId)}&state=1`;
   return (await request(url, { method: 'GET' }, looseObject({ record: campaignCharacterRecordWire }))).record;
 }
 
