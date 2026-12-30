@@ -79,6 +79,41 @@
   }
 }
 
+/* Their bar lies upon the painting too, until the page scrolls under it (WizardLayout.astro) */
+[data-upon-picture]:not([data-scrolled]):has([data-clear-motif]) .realm-navbar {
+  border-color: transparent;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* Phones, pages with little to say (joining, an invitation, the welcome): the
+   title stands on top, and below it the motif stays free by day and by night.
+   Their header carries `data-clear-motif` and leaves that room (11rem high) */
+@media (max-width: 799.98px) {
+  :root:has([data-clear-motif]) .realm-head-picture:not([data-tall]) {
+    height: 21rem;
+  }
+
+  :root:has([data-clear-motif]) .realm-head-picture:not([data-tall]) img {
+    opacity: 1;
+  }
+
+  :root:has([data-clear-motif]) .realm-head-picture:not([data-tall])::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 68%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 44%, transparent) 18%,
+      color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 28%,
+      color-mix(in srgb, var(--realm-head-veil) 58%, transparent) 43%,
+      color-mix(in srgb, var(--realm-head-veil) 6%, transparent) 54%,
+      color-mix(in srgb, var(--realm-head-veil) 6%, transparent) 65%,
+      color-mix(in srgb, var(--realm-head-veil) 80%, transparent) 79%,
+      var(--realm-head-veil) 97%
+    );
+  }
+}
+
 @media (min-width: 800px) {
   .realm-head-picture {
     height: clamp(22.5rem, 17vw, 36rem);

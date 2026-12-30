@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch" },
+  "summary": "Give every field one label and one height, and keep the painting clear on pages with little text on phones"
+}
