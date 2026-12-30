@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/documents';
-import { characterNames } from '../../lib/campaign/characterCards';
+import { openCharacterCards, type CardSummary } from '../../lib/campaign/characterCards';
 import { ensureCampaignKeys, type CampaignKeys } from '../../lib/campaign/keys';
 import { loadParties } from '../../lib/campaign/parties';
 import { playersUnread } from '../../lib/campaign/playersUnread';
@@ -17,8 +17,10 @@ import { fetchCampaignRecords } from '../../lib/characters/client';
 import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
+import type { PortraitRef } from '../../lib/rules/srd521/portrait';
 import { passDocument, type Passing } from '../../lib/documents/pass';
 import { breakSeal, canReceive, deleteDocument, fetchDocumentRecipients, giveDocument, isWhole, loadDocuments, saveDocument, saveFolder, type OpenDocument } from '../../lib/documents';
+import { nameOfMember } from '../../lib/documents/view';
 import { documentsChecked } from '../../lib/documents/checked';
 import { copyDraft, draftOf, type DocumentDraft } from '../../lib/documents/draft';
 import { useRealtime } from '../../lib/realtime/useRealtime';
@@ -32,6 +34,12 @@ const LIVE_TABLES = ['campaign_content', 'campaign_document_seals', 'campaign_do
 
 /** Characters come and go, and a member who leaves changes the campaign's keys and every wrapped card */
 const PEOPLE_TABLES = ['characters', 'character_edits', 'character_key_grants', 'campaign_members', 'campaign_keys'] as const;
+
+/** A character with its picture */
+export interface CharacterOption extends NamedOption {
+  portrait: PortraitRef | null;
+  art?: string;
+}
 
 export interface NamedOption {
   id: string;
@@ -62,7 +70,7 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
   const [records, setRecords] = useState(firstRecords);
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
   const [parties, setParties] = useState<NamedOption[]>([]);
-  const [characters, setCharacters] = useState<NamedOption[]>([]);
+  const [characters, setCharacters] = useState<CharacterOption[]>([]);
   const [documents, setDocuments] = useState<OpenDocument[] | null>(null);
   /** Papers that are there but can't be opened with the key the reader was given */
   const [locked, setLocked] = useState(0);
@@ -74,17 +82,18 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
     let active = true;
     (async () => {
       const campaignKeys = await ensureCampaignKeys(campaignId, identity);
-      const [groups, names] = await Promise.all([
+      const [groups, cards] = await Promise.all([
         loadParties(campaignId, campaignKeys, identity, (text) => localize(text, lang, ['en'])).catch(() => []),
-        characterNames(campaignId, records, identity).catch(() => new Map<string, string>()),
+        openCharacterCards(campaignId, records, identity).catch(() => new Map<string, CardSummary>()),
       ]);
       if (!active) return;
       const byName = (a: NamedOption, b: NamedOption) => compareLabels(a.name, b.name, lang);
       setParties(groups.map((party) => ({ id: party.id, name: localize(party.name, lang, ['en']) })).sort(byName));
       // A card whose key is being renewed can't be opened for a moment: its character keeps the name
       setCharacters((before) => {
-        const known = new Map([...before.map(({ id, name }) => [id, name] as const), ...names]);
-        return records.flatMap(({ id }) => (known.has(id) ? [{ id, name: known.get(id) ?? '' }] : [])).sort(byName);
+        const known = new Map(before.map((entry) => [entry.id, entry]));
+        for (const [id, { name, portrait, art }] of cards) known.set(id, { id, name, portrait, ...(art ? { art } : {}) });
+        return records.flatMap(({ id }) => known.get(id) ?? []).sort(byName);
       });
       setKeys(campaignKeys);
     })().catch((err) => {
@@ -116,13 +125,11 @@ export function useDocuments({ lang, campaignId, identity, dictionary, isDm, rec
   useRealtime(campaignId, PEOPLE_TABLES, () => void fetchCampaignRecords(campaignId).then(setRecords, (err: unknown) => console.error('[documents] Loading the characters failed:', err)), { throttleMs: 1500 });
 
   const names = useMemo(() => ({ parties: new Map(parties.map((party) => [party.id, party.name])), characters: new Map(characters.map((character) => [character.id, character.name])) }), [parties, characters]);
-  /** The characters of a user, else the member's own name */
   const personName = useCallback(
     (userId: string) => {
-      const own = records.flatMap((record) => (record.owner.id === userId ? (names.characters.get(record.id) ?? []) : []));
-      return own.length > 0 ? new Intl.ListFormat(lang).format(own) : (members.find((member) => member.id === userId)?.name ?? dictionary.codex.comments.unknownAuthor);
+      return nameOfMember(userId, records, names.characters, members) ?? dictionary.codex.comments.unknownAuthor;
     },
-    [records, names, members, lang, dictionary],
+    [records, names, members, dictionary],
   );
 
   /** Runs a change, then reads the documents again. False when it failed. */

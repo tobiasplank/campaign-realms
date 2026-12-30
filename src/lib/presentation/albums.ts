@@ -101,7 +101,8 @@ export function sorted<T extends Named>({ albums }: AlbumsPayload, pictures: rea
 
 /**
  * What stands before and after a picture of an album, for leafing through it.
- * `at` is the picture shown now; the first comes next when it is none of them.
+ * `at` is the picture shown now, or the last one of the album that was; the
+ * first comes next when there is none.
  */
 export function beside(ids: readonly string[], at: string | null): { previous: string | null; next: string | null } {
   const index = at === null ? -1 : ids.indexOf(at);

@@ -1,4 +1,5 @@
-/** The pictures beside the table (plan 07b, DM roles; redesign, stage 8): the queue or an album, in its order, each with "Show" */
+/** The pictures beside the table (plans 07b and 20261229_plan_picture_albums.md, DM roles; redesign, stage 8): the queue or an album, in its order, each with "Show" */
+import { useEffect, useRef } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -19,15 +20,25 @@ interface Props {
   t: TranslationDictionary['presentation'];
 }
 
-export default function QueueList({ pictures, shownId, nextId, actions, menu, t }: Props) {
+export default function PictureList({ pictures, shownId, nextId, actions, menu, t }: Props) {
+  const list = useRef<HTMLOListElement>(null);
+  // Only the list scrolls to what is shown, never the page
+  useEffect(() => {
+    const box = list.current;
+    const row = box?.querySelector<HTMLElement>('[data-shown]');
+    if (!box || !row) return;
+    const [outer, inner] = [box.getBoundingClientRect(), row.getBoundingClientRect()];
+    if (inner.top < outer.top) box.scrollTop -= outer.top - inner.top;
+    else if (inner.bottom > outer.bottom) box.scrollTop += inner.bottom - outer.bottom;
+  }, [shownId]);
   return (
-    <ol className="realm-surface realm-list-rule realm-picture-rows">
+    <ol ref={list} className="realm-surface realm-list-rule realm-picture-rows realm-table-list">
       {pictures.map((picture, index) => {
         const name = titleOf(picture.payload) ?? t.unnamed;
         const shown = picture.id === shownId;
         const line = [shown ? t.isShown : picture.id === nextId && t.upNext, picture.payload.once && t.gallery.once].filter(Boolean).join(' · ');
         return (
-          <li key={picture.id}>
+          <li key={picture.id} data-shown={shown || undefined}>
             <span className="realm-table-thumb">
               <ParchmentPicture image={picture.payload.preview} fit="fill" rim={3} />
             </span>

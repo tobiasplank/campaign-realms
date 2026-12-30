@@ -6,7 +6,7 @@ import { DocumentInk, PageTurner } from './DocumentPaper';
 import { DocumentPassages, type DocumentNames } from './DocumentPassages';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/documents';
-import type { OpenDocument } from '../../lib/documents';
+import { isWhole, type OpenDocument } from '../../lib/documents';
 import type { DocumentPayload } from '../../lib/documents/document';
 
 interface StillPaperProps {
@@ -49,7 +49,7 @@ export function StillDocument({ document, names, dictionary }: { document: OpenD
       {text && inside.state === 'open' && (
         <div className="space-y-4">
           <DocumentPassages passages={inside.fragments.map(({ id, payload: { audience, text: words } }) => ({ id, audience, text: words }))} hints={text.veils} names={names} dictionary={dictionary}>
-            <DocumentInk outside={payload} inside={text} page={shown} dictionary={dictionary} />
+            <DocumentInk outside={payload} inside={text} page={shown} broken={Boolean(document.seal && !isWhole(document.seal))} dictionary={dictionary} />
           </DocumentPassages>
           <PageTurner page={shown} count={text.pages.length} onTurn={setPage} dictionary={dictionary} />
         </div>

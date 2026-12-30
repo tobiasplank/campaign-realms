@@ -34,6 +34,8 @@ export interface MapControls {
   fit: () => void;
   /** Brings a point of the map into view, with room for what stands beside it, and never smaller than `least` */
   show: (point: Point, room?: Partial<Room>, least?: number) => void;
+  /** Like `show` right after the map opened: does nothing once somebody moved the map */
+  arrive: (point: Point, room?: Partial<Room>) => void;
   /** Laid out anew (the numbers in `size` changed): what stood at `from` now stands at `to` and stays on its place of the screen */
   follow: (from: Point, to: Point) => void;
   /** A window covers this many pixels at the bottom; 0 when it is gone */
@@ -100,6 +102,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
   opening.current = open;
   const move = useRef<((change: (view: MapView) => MapView, glide: boolean) => void) | null>(null);
   const find = useRef<MapControls['pointAt']>(() => null);
+  const untouched = useRef<() => boolean>(() => false);
   const now = useRef(field);
   const shown = useRef<MapView | null>(null);
   const watching = useRef(new Set<(view: MapView) => void>());
@@ -134,6 +137,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     let scale = 0;
     const opened = performance.now();
     let touched = false;
+    untouched.current = () => !touched;
 
     const draw = (now: number) => {
       frame = 0;
@@ -331,6 +335,9 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       zoomOut: () => zoom(1 / ZOOM_STEP),
       fit: () => move.current?.((view) => fitView(now.current.size, view), true),
       show: (point, room, least) => move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }, least), true),
+      arrive: (point, room) => {
+        if (untouched.current()) move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }), false);
+      },
       follow: (from, to) => move.current?.((view) => follow(now.current.size, view, from, to), false),
       cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
       pointAt: (at, beside) => find.current(at, beside),

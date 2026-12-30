@@ -26,6 +26,6 @@ if (!modules.presentation || !isCampaignDm(role)) return Astro.redirect(campaign
       <p class="min-h-6 text-fg" data-head-line />
       <div slot="actions" class="realm-table-head" data-head-actions />
     </ModuleHeader>
-    <PicturesApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} />
+    <PicturesApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} tableHref={`${campaignPath(publicId)}/table`} />
   </div>
 </CampaignAreaLayout>

@@ -7,6 +7,7 @@
  * the browser like those of quests.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import ActionMenu from '../base/ActionMenu';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import SegmentedControl from '../base/SegmentedControl';
@@ -15,13 +16,15 @@ import Tabs, { tabPanelProps } from '../base/Tabs';
 import TextField from '../base/TextField';
 import Toggle from '../base/Toggle';
 import HeaderPart from '../campaign/workspace/HeaderPart';
+import CharacterAvatar from '../character/CharacterAvatar';
+import { useWide } from '../maps/useWide';
 import MentionField from '../mentions/MentionField';
 import { useSecretPassages } from '../mentions/SecretPassages';
 import ChoiceRow from './ChoiceRow';
 import { DocumentInk, DocumentPlain, PageTurner } from './DocumentPaper';
 import { DocumentPassages, type DocumentNames } from './DocumentPassages';
 import StillPaper from './StillPaper';
-import type { NamedOption } from './useDocuments';
+import type { CharacterOption, NamedOption } from './useDocuments';
 import { useRoomy } from './useRoomy';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/codex';
@@ -44,7 +47,7 @@ interface DocumentEditorProps {
   document: OpenDocument | null;
   folders: readonly string[];
   parties: NamedOption[];
-  characters: NamedOption[];
+  characters: CharacterOption[];
   names: DocumentNames;
   busy: boolean;
   onSave: (draft: DocumentDraft, give: boolean) => void;
@@ -85,6 +88,7 @@ export default function DocumentEditor(props: DocumentEditorProps) {
   const [error, setError] = useState<string | null>(null);
   const [part, setPart] = useState<Part>('text');
   const roomy = useRoomy();
+  const wide = useWide();
   const [uploading, setUploading] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -152,7 +156,7 @@ export default function DocumentEditor(props: DocumentEditorProps) {
   const giving = isDm && !isTemplate;
   const actions = (
     <>
-      {giving && (
+      {giving && wide && (
         <Button variant="ghost" icon="save" busy={busy} onClick={() => save(false)}>
           {document ? e.save : e.saveDraft}
         </Button>
@@ -160,6 +164,8 @@ export default function DocumentEditor(props: DocumentEditorProps) {
       <Button variant="primary" busy={!giving && busy} disabled={busy} onClick={() => save(giving)}>
         {giving ? e.saveGive : e.save}
       </Button>
+      {/* Two words of this length have no room beside each other there */}
+      {giving && !wide && <ActionMenu label={formatMessage(t.actions.more, { name: inside.title.trim() || title })} items={[{ id: 'save', label: document ? e.save : e.saveDraft, icon: 'save', disabled: busy, onSelect: () => save(false) }]} />}
     </>
   );
   const parts: readonly Part[] = isDm ? ['text', 'look', 'reading'] : ['text', 'look'];
@@ -314,14 +320,14 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   );
 }
 
-function PlainFor({ puzzle, characters, label, onChange }: { puzzle: NonNullable<DocumentTextPayload['puzzle']>; characters: NamedOption[]; label: string; onChange: (puzzle: { plainFor: string[] }) => void }) {
+function PlainFor({ puzzle, characters, label, onChange }: { puzzle: NonNullable<DocumentTextPayload['puzzle']>; characters: CharacterOption[]; label: string; onChange: (puzzle: { plainFor: string[] }) => void }) {
   return (
     <div className="space-y-2" role="group" aria-label={label}>
       <p className="realm-field-label">{label}</p>
       <div className="realm-surface realm-list-rule">
-        {characters.map(({ id, name }) => {
+        {characters.map(({ id, name, portrait, art }) => {
           const on = puzzle.plainFor.includes(id);
-          return <ChoiceRow key={id} several name={name} chosen={on} onChoose={() => onChange({ plainFor: on ? puzzle.plainFor.filter((other) => other !== id) : [...puzzle.plainFor, id] })} />;
+          return <ChoiceRow key={id} several lead={<CharacterAvatar portrait={portrait} art={art} size="sm" />} name={name} chosen={on} onChoose={() => onChange({ plainFor: on ? puzzle.plainFor.filter((other) => other !== id) : [...puzzle.plainFor, id] })} />;
         })}
       </div>
     </div>

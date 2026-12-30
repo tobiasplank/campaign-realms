@@ -23,6 +23,8 @@ interface Start {
   id: string;
   name: string;
   look: PaperLook;
+  /** A template bears its name in the writing of its kind */
+  titled?: boolean;
   pick: () => void;
 }
 
@@ -32,9 +34,9 @@ function Starts({ label, entries }: { label: string; entries: readonly Start[] }
     <section className="space-y-3" aria-label={label}>
       <h3 className="realm-docs-heading">{label}</h3>
       <div className="realm-docs-starts">
-        {entries.map(({ id, name, look, pick }) => (
+        {entries.map(({ id, name, look, titled, pick }) => (
           <button key={id} type="button" className="realm-docs-start" onClick={pick}>
-            <KindThumb look={look} />
+            <KindThumb look={look} title={titled ? name : undefined} />
             <span className="wrap-anywhere">{name}</span>
           </button>
         ))}
@@ -47,9 +49,9 @@ export default function TemplateDialog({ templates, pictures, dictionary, onPick
   const t = dictionary.documents;
   const own = templates.flatMap((document) => {
     const draft = draftOf(document);
-    return draft ? [{ id: document.id, name: draft.inside.title, look: { kind: draft.outside.kind, cover: '', seal: draft.outside.seal }, pick: () => onPick(copyDraft(draft, uuidV7)) }] : [];
+    return draft ? [{ id: document.id, name: draft.inside.title, look: { kind: draft.outside.kind, cover: '', seal: draft.outside.seal }, titled: true, pick: () => onPick(copyDraft(draft, uuidV7)) }] : [];
   });
-  const builtIn = BUILT_IN_IDS.map((id) => ({ id, name: t.builtIn[id].name, look: { kind: BUILT_IN_TEMPLATES[id].kind, cover: '' }, pick: () => onPick(builtInDraft(id, t.builtIn[id])) }));
+  const builtIn = BUILT_IN_IDS.map((id) => ({ id, name: t.builtIn[id].name, look: { kind: BUILT_IN_TEMPLATES[id].kind, cover: '' }, titled: true, pick: () => onPick(builtInDraft(id, t.builtIn[id])) }));
   const blank = DOCUMENT_KINDS.filter((kind) => pictures || kind !== 'picture').map((kind) => ({ id: kind, name: t.kinds[kind], look: { kind, cover: '' }, pick: () => onPick(emptyDraft(kind)) }));
   return (
     <Dialog open onClose={onClose} title={t.templateDialog.title} description={t.templateDialog.description} closeLabel={dictionary.ui.close} size="lg">

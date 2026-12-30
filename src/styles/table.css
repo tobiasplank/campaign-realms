@@ -88,6 +88,12 @@
   gap: 0.25rem 1rem;
 }
 
+/* At the end of an album they stay where they are, so that the focus does too */
+.realm-table-tools .realm-btn[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .realm-table-next {
   min-width: 0;
   max-width: 24rem;
@@ -474,5 +480,12 @@ button.realm-table-thumb[aria-pressed='true']::after {
 
   .realm-workspace:has([data-live] > aside + aside) :is(.realm-collection__bar, .realm-table-next) {
     --realm-bar-rest: 8.375rem;
+  }
+
+  /* A long album scrolls in its own place, the picture stays in sight */
+  .realm-table-list {
+    max-height: max(24rem, calc(100dvh - 26rem));
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
 }

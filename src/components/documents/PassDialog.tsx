@@ -10,7 +10,9 @@ import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
+import CharacterAvatar from '../character/CharacterAvatar';
 import ChoiceRow from './ChoiceRow';
+import type { CharacterOption } from './useDocuments';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/documents';
@@ -24,6 +26,8 @@ export interface PassTarget {
   name: string;
   /** Why it can't be given to them right now: nobody can say who it is, or no key of theirs can be used */
   blocked: string | null;
+  /** Characters: what they look like */
+  face?: Pick<CharacterOption, 'portrait' | 'art'>;
 }
 
 interface PassDialogProps {
@@ -97,7 +101,7 @@ export default function PassDialog({ name, carrier, sealed, characters, npcs, di
                     ) : (
                       entry.blocked
                     );
-                    return <ChoiceRow key={entry.key} lead={<Icon name="user" />} name={entry.name} hint={hint} chosen={on} disabled={entry.blocked !== null} onChoose={() => setChosen(entry.key)} />;
+                    return <ChoiceRow key={entry.key} lead={entry.face ? <CharacterAvatar {...entry.face} size="sm" /> : <Icon name="user" />} name={entry.name} hint={hint} chosen={on} disabled={entry.blocked !== null} onChoose={() => setChosen(entry.key)} />;
                   })}
                 </div>
               </section>

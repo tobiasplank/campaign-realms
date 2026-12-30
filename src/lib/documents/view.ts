@@ -103,3 +103,10 @@ export const tradable = <T extends Pick<OpenDocument, 'record' | 'place' | 'insi
     };
     return inside.state !== 'unreadable' && alone(record) && (inside.state !== 'open' || alone(inside.row.record));
   });
+
+/** Who did something to a paper, where only the account is known: their only character; with several nobody can tell which one it was, so the member is named */
+export function nameOfMember(userId: string, characters: readonly { id: string; owner: { id: string; name: string } }[], names: ReadonlyMap<string, string>, members: readonly { id: string; name: string }[]): string | null {
+  const own = characters.filter(({ owner }) => owner.id === userId);
+  const only = own.length === 1 && own[0] ? names.get(own[0].id) : undefined;
+  return only ?? members.find(({ id }) => id === userId)?.name ?? (own[0]?.owner.name || null);
+}

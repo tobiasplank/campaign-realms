@@ -144,7 +144,7 @@ export function useHandover({ state, dictionary, lang, isDm, userId, graph, onGo
     .filter((entry) => entry.characterId !== carrier)
     .map(({ characterId: id }): PassTarget => {
       const closed = receiversOf(`c:${id}`, recipients) === null ? t.passDialog.blocked : null;
-      return { key: `c:${id}`, name: characterName(id), blocked: names.characters.has(id) ? closed : t.passDialog.unnamed };
+      return { key: `c:${id}`, name: characterName(id), blocked: names.characters.has(id) ? closed : t.passDialog.unnamed, face: { portrait: null, ...state.characters.find((entry) => entry.id === id) } };
     })
     .sort((a, b) => compareLabels(a.name, b.name, lang));
   // Only entries the reader can open are in their graph: nobody hidden is offered, and the search doesn't know them either

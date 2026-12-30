@@ -243,6 +243,12 @@
 .realm-qp__cloth { display: block; height: 7.5em; background: repeating-linear-gradient(98deg, #6d4a33 0 7%, #8a6145 11%, #5b3c29 16%); }
 .realm-qp--wanted .realm-qp__cloth { height: 6em; width: 5.25em; margin: 0.6em auto; border: 2px solid #5d4426; background: #b89f6c; }
 
+/* A template bears its name, in the writing of its kind */
+.realm-qp--outside .realm-qp__title--tiny { display: block; margin: 0 0 0.35em; overflow: hidden; font-size: 2.1em; line-height: 1.15; white-space: nowrap; }
+
+/* What is left of a broken seal: a piece of wax at the edge where it tore */
+.realm-docs-fragment { display: block; width: 3.5rem; margin-top: 0.75rem; clip-path: polygon(0 0, 47% 0, 55% 14%, 44% 27%, 58% 41%, 47% 55%, 56% 68%, 42% 82%, 49% 100%, 0 100%); rotate: -9deg; }
+
 /* ---------- The page in the new design ---------- */
 .realm-docs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 1rem; }
 .realm-docs-heading { font-family: var(--font-serif); font-size: 1.5rem; font-weight: 500; line-height: 1.25; color: var(--realm-ink); }
@@ -303,16 +309,14 @@
   .realm-docs-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 25rem); }
 }
 @media (max-width: 39.99rem) {
-  .realm-docs-save .realm-btn--ghost .realm-icon { display: none; }
   /* Dense ground down to the phone's bar: no half lines shine through */
   .realm-docs-save::before { inset: -0.75rem -1rem calc(-1 * var(--realm-bar-rest)); background: linear-gradient(transparent, var(--realm-ground) 0.75rem); clip-path: none; }
   .realm-docs-desk .realm-tabs { flex-wrap: wrap; row-gap: 0; }
   /* Too small to read there; the list says it */
   .realm-docs-lying .realm-qp__badge { display: none; }
   .realm-empty-stage .realm-empty-stage__art { width: min(100%, 15rem); }
-  .realm-docs-save { column-gap: 0.25rem; padding: 0.25rem 0; }
-  .realm-docs-save .realm-btn--ghost { padding-inline: 0; margin-right: 0.75rem; }
-  .realm-docs-save .realm-btn--primary { padding-inline: 0.875rem; }
+  .realm-docs-save { flex-wrap: nowrap; padding: 0.25rem 0; }
+  .realm-docs-save .realm-btn--primary { flex: 1; }
   .realm-picture-actions:has(> .realm-docs-head) { flex: 1 1 100%; }
   .realm-docs-head > *, .realm-docs-head .realm-btn--primary { width: 100%; }
 }

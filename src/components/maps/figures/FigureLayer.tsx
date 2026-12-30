@@ -44,6 +44,8 @@ interface FigureLayerProps {
   /** Sizes follow the grid also where the reader doesn't see it */
   sized: MapGridSettings | null;
   controls: MapControls;
+  /** A fight runs here: a player's map opens with their own figure clear of the bars */
+  fighting?: boolean;
   /** Figure whose window is open */
   open: string | null;
   chosen: ReadonlySet<string>;
@@ -57,6 +59,8 @@ interface FigureLayerProps {
 
 /** A pointer that moved less still clicks */
 const CLICK_PX = 5;
+/** The name of the map and the bar of the fight, as high as on phones */
+const FIGHT_ROOM = { top: 140, bottom: 220 } as const;
 const KEYS: Partial<Record<string, Point>> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 
 /** Figures on their way, not yet put down */
@@ -71,7 +75,7 @@ interface Going {
 const place = ({ x, y }: Point, width: number) => ({ '--x': x, '--y': y, '--w': width }) as CSSProperties;
 
 /** Memoized: the map renders with every step of the zoom */
-export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare, sized, controls, open, chosen, choosing, onOpen, onChoose, onMove }: FigureLayerProps) {
+export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare, sized, controls, fighting = false, open, chosen, choosing, onOpen, onChoose, onMove }: FigureLayerProps) {
   const t = getTranslations(lang).mapFigures;
   const [going, setGoing] = useState<Going | null>(null);
   const held = useRef<{ token: FigureToken; offset: Point; at: Point; moved: boolean } | null>(null);
@@ -204,6 +208,13 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
       }
     };
   });
+  const arrived = useRef(false);
+  const own = fighting && !onChoose ? tokens.find((token) => token.own) : undefined;
+  useEffect(() => {
+    if (!own || arrived.current) return;
+    arrived.current = true;
+    controls.arrive(own, FIGHT_ROOM);
+  }, [own, controls]);
   // After every render, too: figures may have moved
   useEffect(() => controls.watch((view) => settle.current(view)));
 

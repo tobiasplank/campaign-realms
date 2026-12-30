@@ -66,6 +66,7 @@ describe('looking at albums', () => {
     expect(beside(ids, id(1))).toEqual({ previous: id(2), next: id(3) });
     expect([beside(ids, null), beside(ids, id(9))]).toEqual([{ previous: null, next: id(2) }, { previous: null, next: id(2) }]);
     expect(beside(ids, id(3)).next).toBeNull();
+    expect(beside([], null)).toEqual({ previous: null, next: null });
   });
   it('finds names, lines, notes and albums', () => {
     const places = sorted(albums, pictures);

@@ -74,7 +74,7 @@ export const texts: typeof english = {
     },
     place: {
       close: "Schließen",
-      dmOnly: "Nur DM",
+      dmOnly: "Nur DMs",
       move: "Verschieben",
       remove: "Von der Karte nehmen",
       removed: "„{name}“ steht nicht mehr auf der Karte.",

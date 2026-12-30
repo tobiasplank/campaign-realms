@@ -111,7 +111,7 @@ function Writing({ document, dictionary, names, plain, text, fragments }: PartPr
   return (
     <div className="space-y-4">
       <DocumentPassages passages={passages} hints={text.veils} names={names} dictionary={dictionary}>
-        {plain ? <DocumentPlain inside={text} dictionary={dictionary} /> : <DocumentInk outside={document.payload} inside={text} page={shown} dictionary={dictionary} />}
+        {plain ? <DocumentPlain inside={text} dictionary={dictionary} /> : <DocumentInk outside={document.payload} inside={text} page={shown} broken={Boolean(document.seal && !isWhole(document.seal))} dictionary={dictionary} />}
       </DocumentPassages>
       {!plain && <PageTurner page={shown} count={text.pages.length} onTurn={setPage} dictionary={dictionary} />}
     </div>

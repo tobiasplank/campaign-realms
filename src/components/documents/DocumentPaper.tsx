@@ -5,7 +5,7 @@
  * `PaperDialog`; the editor shows the same writing as a preview.
  */
 import type { ReactNode } from 'react';
-import WaxSeal from '../base/WaxSeal';
+import WaxSeal, { type WaxColor } from '../base/WaxSeal';
 import Icon from '../base/Icon';
 import HardWriting from './HardWriting';
 import OutsidePaper from './OutsidePaper';
@@ -102,10 +102,11 @@ export function PaperThumb({ document }: { document: Pick<OpenDocument, 'payload
   return <KindThumb look={{ kind, cover, seal, ...(seal && isWhole(document.seal) ? { sealed: true } : {}) }} />;
 }
 
-export function KindThumb({ look }: { look: PaperLook }) {
+/** `title`: written on it, for templates */
+export function KindThumb({ look, title }: { look: PaperLook; title?: string }) {
   return (
     <span className="realm-docs-thumb" aria-hidden="true">
-      <OutsidePaper look={look} />
+      <OutsidePaper look={look} title={title} />
     </span>
   );
 }
@@ -150,11 +151,21 @@ interface WritingProps {
   outside: Pick<DocumentPayload, 'kind' | 'seal'>;
   inside: Writing;
   page: number;
+  /** Its seal was broken: a piece of the wax still sticks to it */
+  broken?: boolean;
   dictionary: Dictionary;
 }
 
+function BrokenSeal({ color }: { color: WaxColor }) {
+  return (
+    <span className="realm-docs-fragment" aria-hidden="true">
+      <WaxSeal color={color} />
+    </span>
+  );
+}
+
 /** The writing of one page as ink on its paper. The caller provides mentions and passages. */
-export function DocumentInk({ outside, inside, page, dictionary }: WritingProps) {
+export function DocumentInk({ outside, inside, page, broken = false, dictionary }: WritingProps) {
   const t = dictionary.documents;
   const { kind, seal } = outside;
   const first = page === 0;
@@ -192,7 +203,8 @@ export function DocumentInk({ outside, inside, page, dictionary }: WritingProps)
           ))}
         </div>
       )}
-      {last && seal && (kind === 'deed' || kind === 'charter') && (
+      {last && seal && broken && <BrokenSeal color={seal} />}
+      {last && seal && !broken && (kind === 'deed' || kind === 'charter') && (
         <div className="flex justify-center" aria-hidden="true">
           <span className="w-16">
             <WaxSeal color={seal} />

@@ -437,6 +437,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
               cell={cell}
               bare={figures.bare}
               controls={controls}
+              fighting={figures.fight !== null}
               open={openFigure}
               chosen={figures.chosen}
               choosing={choosing}

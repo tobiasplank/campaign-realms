@@ -3,16 +3,17 @@
  * the original to one character or party, or a copy to each of several.
  * Nobody is chosen from the start.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ComboboxField from '../base/ComboboxField';
 import Dialog from '../base/Dialog';
-import Icon, { type IconName } from '../base/Icon';
+import Icon from '../base/Icon';
 import SegmentedControl from '../base/SegmentedControl';
 import Toggle from '../base/Toggle';
+import CharacterAvatar from '../character/CharacterAvatar';
 import ChoiceRow from './ChoiceRow';
-import type { Giving, NamedOption } from './useDocuments';
+import type { CharacterOption, Giving, NamedOption } from './useDocuments';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/documents';
@@ -23,7 +24,7 @@ interface GiveDialogProps {
   document: OpenDocument;
   dictionary: TranslationDictionary;
   parties: NamedOption[];
-  characters: NamedOption[];
+  characters: CharacterOption[];
   /** Whether anyone behind an audience key can get it now */
   reachable: (audience: string) => boolean;
   /** Who has it now; '' for nobody */
@@ -54,9 +55,9 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
   // A copy gets wax of its own, whatever happened to the original
   const locked = broken && !copies;
   const name = document.inside.state === 'open' ? document.inside.row.payload.title : t.kinds[document.payload.kind];
-  const receivers: { key: string; label: string; hint: string; icon: IconName }[] = [
-    ...characters.map(({ id, name: label }) => ({ key: `c:${id}`, label, hint: '', icon: 'user' as const })),
-    ...parties.map(({ id, name: party }) => ({ key: `p:${id}`, label: formatMessage(g.storage, { name: party }), hint: g.storageHint, icon: 'package' as const })),
+  const receivers: { key: string; label: string; hint: string; lead: ReactNode }[] = [
+    ...characters.map(({ id, name: label, portrait, art }) => ({ key: `c:${id}`, label, hint: '', lead: <CharacterAvatar portrait={portrait} art={art} size="sm" /> })),
+    ...parties.map(({ id, name: party }) => ({ key: `p:${id}`, label: formatMessage(g.storage, { name: party }), hint: g.storageHint, lead: <Icon name="package" /> })),
   ];
   const choose = (key: string) => setTargets((now) => (!copies ? [key] : now.includes(key) ? now.filter((other) => other !== key) : [...now, key]));
   const label = receivers.filter((entry) => targets.includes(entry.key)).map((entry) => entry.label).join(', ');
@@ -97,9 +98,9 @@ export default function GiveDialog({ document, dictionary, parties, characters, 
             ]}
           />
           <div role={copies ? 'group' : 'radiogroup'} aria-label={g.who} className="realm-surface realm-list-rule">
-            {receivers.map(({ key, label: receiver, hint, icon }) => {
+            {receivers.map(({ key, label: receiver, hint, lead }) => {
               const nobody = !reachable(key);
-              return <ChoiceRow key={key} lead={<Icon name={icon} />} name={receiver} hint={nobody ? g.unreachable : hint} several={copies} chosen={targets.includes(key)} disabled={nobody} onChoose={() => choose(key)} />;
+              return <ChoiceRow key={key} lead={lead} name={receiver} hint={nobody ? g.unreachable : hint} several={copies} chosen={targets.includes(key)} disabled={nobody} onChoose={() => choose(key)} />;
             })}
           </div>
           {senders.length > 0 && (
