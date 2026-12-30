@@ -86,6 +86,15 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
   );
   const detailEntry = active.find((entry) => entry.condition === detail);
 
+  // The line has room for two; the window names them all
+  const shownNames = active.map((entry) => label(entry.condition));
+  const shortList =
+    shownNames.length === 0
+      ? t.none
+      : shownNames.length > 2
+        ? new Intl.ListFormat(lang, { type: 'conjunction' }).format([shownNames[0], formatMessage(dictionary.ui.andMore, { count: shownNames.length - 1 })])
+        : new Intl.ListFormat(lang, { type: 'unit', style: 'short' }).format(shownNames);
+
   const chips = active.map((entry) => {
         const condition = entry.condition;
         return (
@@ -119,7 +128,7 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
         <button type="button" className="realm-sheet-line" aria-haspopup="dialog" disabled={disabled} onClick={() => setOpen(true)}>
           <Icon name="heart-pulse" className="text-fg-muted" />
           <span className="flex-1">{t.heading}</span>
-          <span className="min-w-0 text-right font-bold">{active.length > 0 ? new Intl.ListFormat(lang, { type: 'unit', style: 'short' }).format(active.map((entry) => label(entry.condition))) : t.none}</span>
+          <span className="min-w-0 text-right font-bold">{shortList}</span>
           <Icon name="chevron-right" className="text-fg-muted" />
         </button>
       ) : (

@@ -233,13 +233,13 @@ export default function NpcBlockSheet({
         userId={userId}
         roller={roller}
         play={{ state: shown, limits, onChange: change }}
-        toolbar={
+        toolbar={() => (
           <div className="space-y-4">
             {bar}
             {notice}
             <RollModeSwitch roller={roller} dictionary={dictionary} conditions={conditions} lang={lang} />
           </div>
-        }
+        )}
         inventory={inventory}
         portrait={portrait}
         hiddenParts={HIDDEN}

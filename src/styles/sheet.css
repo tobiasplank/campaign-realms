@@ -2232,8 +2232,8 @@ button.realm-pack-list__name:focus-visible {
 @media not all and (hover: hover) {
   /* Beside the symbol of the initiative, not upon it */
   .realm-info-host:has(> .realm-sheet-stat--roll) > .realm-info-dot {
-    top: -0.75rem;
-    right: -0.375rem;
+    top: 0;
+    right: 0;
   }
 
   .realm-info-host--row > .realm-info-dot,
@@ -2254,8 +2254,24 @@ button.realm-pack-list__name:focus-visible {
   }
 }
 
-/* Narrow phones: whole names in one column */
-@container realm-sheet (max-width: 21.5rem) {
+/* Phones: long names keep their line beside each other; where that is too narrow, one column */
+@container realm-sheet (max-width: 30rem) {
+  .realm-sheet-values {
+    padding-inline: 0.25rem;
+  }
+
+  .realm-sheet-values--rows,
+  .realm-sheet-values--groups {
+    column-gap: 0.25rem;
+  }
+
+  .realm-sheet-values .realm-sheet-value {
+    gap: 0.25rem;
+    padding-right: 0.25rem;
+  }
+}
+
+@container realm-sheet (max-width: 22.25rem) {
   .realm-sheet-values--rows {
     display: block;
   }

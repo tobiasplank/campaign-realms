@@ -388,7 +388,14 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
     );
   };
 
-  const rowOf = (entry: SpellbookEntry) => (
+  /** "Level 1, 2 slots left", for the favorites */
+  const slotsOf = (entry: SpellbookEntry): string | undefined => {
+    const slot = choicesOf(entry)?.find(({ option }) => option.kind === 'slot' || option.kind === 'pact')?.option;
+    if (entry.level === 0 || !slot || !('left' in slot)) return entry.level === 0 ? undefined : levelTitle(entry.level);
+    const left = dictionary.characters.sheet.atHandSlots;
+    return formatMessage(slot.left === 0 ? left.none : slot.left === 1 ? left.one : left.many, { level: slot.level, count: slot.left });
+  };
+  const rowOf = (entry: SpellbookEntry, among: number | 'favorites') => (
     <SpellRow
       key={entry.ref}
       entry={entry}
@@ -402,6 +409,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
       free={entry.bookOnly ? null : freeOf(entry.ref)}
       itemName={itemName}
       favorite={favorites.has(entry.ref)}
+      slotsLeft={among === 'favorites' ? slotsOf(entry) : undefined}
       current={wide && entry.ref === detailRef}
       onDetails={() => setDetailRef(entry.ref)}
     />
@@ -512,7 +520,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                   </span>
                 ))}
             </div>
-            {items.length > 0 && <ul className="realm-surface realm-list-rule px-3 py-1">{items.map(rowOf)}</ul>}
+            {items.length > 0 && <ul className="realm-surface realm-list-rule px-3 py-1">{items.map((entry) => rowOf(entry, level))}</ul>}
           </section>
         ))}
 
@@ -527,7 +535,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
             {groups.learned.map(([level, items]) => (
               <section key={level} aria-label={levelTitle(level)}>
                 <h4 className="mb-1 text-xs font-semibold text-fg-secondary">{levelTitle(level)}</h4>
-                <ul className="realm-surface realm-list-rule px-3 py-1">{items.map(rowOf)}</ul>
+                <ul className="realm-surface realm-list-rule px-3 py-1">{items.map((entry) => rowOf(entry, level))}</ul>
               </section>
             ))}
           </section>

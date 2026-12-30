@@ -37,12 +37,14 @@ interface SpellRowProps {
   itemName: (ref: string) => string;
   /** Marked by the player */
   favorite: boolean;
+  /** In the group of favorites, where no heading names its level: that and the slots left */
+  slotsLeft?: string;
   /** Its details stand beside the list right now */
   current: boolean;
   onDetails: () => void;
 }
 
-export function SpellRow({ entry, content, labels, dictionary, locale, characterLevel, stats, choices, free, itemName, favorite, current, onDetails }: SpellRowProps) {
+export function SpellRow({ entry, content, labels, dictionary, locale, characterLevel, stats, choices, free, itemName, favorite, slotsLeft, current, onDetails }: SpellRowProps) {
   const t = dictionary.spellbook;
   const spell = content.get('spell', entry.ref);
   if (!spell) return null;
@@ -85,7 +87,7 @@ export function SpellRow({ entry, content, labels, dictionary, locale, character
             )}
           </span>
           {does && <span className="block text-xs leading-snug text-fg">{does}</span>}
-          <span className="block text-2xs leading-snug text-fg-muted">{spent ? t.card.noCast : how}</span>
+          <span className="block text-2xs leading-snug text-fg-muted">{[slotsLeft, spent && !slotsLeft ? t.card.noCast : how].filter(Boolean).join(' · ')}</span>
         </span>
         {spent && <Icon name="lock" className="text-fg-muted" />}
       </button>

@@ -43,7 +43,7 @@ export function spellEffectFacts(spell: Pick<ContentEntry<'spell'>, 'ref' | 'des
   const { damage, heal, shots } = spellAt(factsOfSpell(spell), level, level, caster?.level ?? 1);
   const modifier = caster?.modifier ?? null;
   const damageOf = (entry: SpellDamage) => {
-    if (modifier !== null) return typed(withModifier(entry, modifier).replace(/\s+/g, ''), entry.type, dictionary);
+    if (modifier !== null) return typed(withModifier(entry, modifier), entry.type, dictionary);
     const dice = typed(entry.dice, entry.type, dictionary);
     return entry.modifier ? formatMessage(t.withModifier, { dice }) : dice;
   };
@@ -51,7 +51,7 @@ export function spellEffectFacts(spell: Pick<ContentEntry<'spell'>, 'ref' | 'des
   const facts: Fact[] = each ? [[t.damage, shots ? formatMessage(t.times, { count: shots, damage: each }) : each]] : [];
   if (heal) {
     const dice = typed(heal.dice, undefined, dictionary);
-    facts.push([t.healing, !heal.modifier ? dice : modifier === null ? formatMessage(t.withModifier, { dice }) : `${dice}${formatModifier(modifier)}`]);
+    facts.push([t.healing, !heal.modifier ? dice : modifier === null ? formatMessage(t.withModifier, { dice }) : dice + (modifier === 0 ? '' : ` ${modifier < 0 ? '-' : '+'} ${Math.abs(modifier)}`)]);
   }
   return facts;
 }

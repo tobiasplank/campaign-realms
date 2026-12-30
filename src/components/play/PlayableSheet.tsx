@@ -457,7 +457,7 @@ export function PlayableSheet({
         userId={userId}
         roller={roller}
         play={playProps}
-        toolbar={<RollModeSwitch roller={roller} dictionary={dictionary} conditions={conditions} lang={lang} />}
+        toolbar={(tab) => <RollModeSwitch plain={tab === 'spells'} roller={roller} dictionary={dictionary} conditions={conditions} lang={lang} />}
         companions={opened.sheet?.companions ?? []}
         companionEdit={companionEdit}
         spellbookEdit={spellbookEdit}

@@ -110,7 +110,7 @@ interface CharacterSheetTabsProps {
   /** Name and vital values, above the tabs while the head is scrolled away */
   brief?: { name: string; values?: SheetBrief };
   /** Shown above the content of tabs with rolls (advantage switch) */
-  toolbar?: ReactNode;
+  toolbar?: (tab: SheetTab) => ReactNode;
   companions?: readonly Companion[];
   /** The owner may add, rename and remove companions */
   companionEdit?: CompanionEdit;
@@ -389,7 +389,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
             <p className="pt-5 text-sm text-fg-muted">{formatMessage(s.none, { query: query.trim() })}</p>
           ) : (
             <>
-              {toolbar && ROLL_TABS.has(active) && <div className="pt-4">{toolbar}</div>}
+              {toolbar && ROLL_TABS.has(active) && <div className="pt-4">{toolbar(active)}</div>}
               {has('abilities') && panel('abilities', <AbilitiesTab sheet={sheet} labels={labels} dictionary={dictionary} lang={lang} userId={userId} roller={roller} hand={play && !creature ? { content, state: play.state, onOpen: openEntry } : undefined} />)}
               {has('actions') && panel('actions', creature ? creature.actions : <ActionsTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} inventory={inventory} />)}
               {has('spells') && panel('spells', <SpellbookTab
