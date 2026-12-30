@@ -20,6 +20,8 @@ import { readSessionAssurance } from '../../../lib/auth/mfaGate';
 import { confirmSession, hasFreshCode, sessionIdOf } from '../../../lib/auth/confirmedSessions';
 import { askForCode, openAttempt, PROBLEM_STATUS, tryCode, tryMessage } from '../../../lib/auth/signInAttempt';
 import { readCode } from '../../../lib/auth/signInCode';
+import { noteFirst, noteUsed, wasUsed } from '../../../lib/auth/passwordHistory';
+import { aboutUser, newPasswordError } from '../../../lib/auth/passwordReset';
 import { forgetTrust } from '../../../lib/auth/trustedDevices';
 import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { readProfileFlags, updateProfileAsServer } from '../../../lib/auth/profileFlags';
@@ -51,6 +53,9 @@ export const POST: APIRoute = async (context) => {
     if (!body) return apiError(context.locals.locale, 'api.invalidRequest', 400);
     const { currentPassword, newPassword, confirmNewPassword, totpCode } = body;
 
+    /** `aboutPassword`: the page says it below the new password */
+    const refusePassword = (why: 'passwordRules' | 'passwordUsed') => json({ success: false, aboutPassword: true, error: context.locals.t(`auth.errors.${why}`) }, 400);
+
     if (!currentPassword) {
       return new Response(
         JSON.stringify({
@@ -71,16 +76,7 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    // NIST SP 800-63B: Minimum 12 characters
-    if (newPassword.length < 12) {
-      return new Response(
-        JSON.stringify({
-          success: false,
-          error: context.locals.t('api.password.tooShort', { min: 12 }),
-        }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
-    }
+    if (await newPasswordError(newPassword, newPassword, aboutUser(currentUser))) return refusePassword('passwordRules');
 
     if (confirmNewPassword && newPassword !== confirmNewPassword) {
       return new Response(
@@ -152,6 +148,12 @@ export const POST: APIRoute = async (context) => {
         { status: 403, headers: { 'Content-Type': 'application/json' } }
       );
     }
+
+    // Before a code is used up for it
+    await noteFirst(serviceClient, currentUser.id, currentPassword);
+    const used = await wasUsed(serviceClient, currentUser.id, newPassword);
+    if (used === undefined) return tryLater('Reading the earlier passwords failed', null);
+    if (used) return refusePassword('passwordUsed');
 
     let claim: CodeClaim | null = null;
     // 2. If MFA is enabled, verify the TOTP code or recovery code
@@ -247,6 +249,7 @@ export const POST: APIRoute = async (context) => {
     }
 
     if (claim) void sendSecurityMail(currentUser, 'recoveryCodeUsed', { origin: context.url.origin });
+    await noteUsed(serviceClient, currentUser.id, newPassword);
     await forgetTrust(currentUser.id);
     closeStreamsOf(currentUser.id);
 

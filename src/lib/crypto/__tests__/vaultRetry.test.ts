@@ -9,23 +9,29 @@ const PASSWORD = 'a long vault password';
 
 /** The vault route in small: one identity per account, a second one is refused */
 function server() {
-  const state: { stored: Record<string, unknown> | null; loseAnswer: boolean } = { stored: null, loseAnswer: false };
+  const state: { stored: Record<string, unknown> | null; loseAnswer: boolean; needsCode: boolean } = { stored: null, loseAnswer: false, needsCode: false };
   vi.stubGlobal('fetch', async (_url: unknown, init?: RequestInit) => {
     if (init?.method !== 'POST') {
       const vaults = (state.stored?.vaults ?? []) as { vaultType: string; encryptedPrivateKey: string; kdfSalt: string; iterations?: number }[];
       return Response.json({
         success: true,
         publicKeys: state.stored?.publicKeys ?? null,
+        usedPasswords: state.stored?.usedPasswords ?? null,
         vaults: vaults.map((vault) => ({ vault_type: vault.vaultType, encrypted_private_key: vault.encryptedPrivateKey, kdf_salt: vault.kdfSalt, kdf_iterations: vault.iterations ?? null })),
       });
     }
-    const body = objectWith(JSON.parse(String(init.body)), ['publicKeys', 'vaults']);
+    const body = objectWith(JSON.parse(String(init.body)), ['publicKeys', 'vaults', 'usedPasswords']);
+    if (state.stored && !body?.publicKeys && !body?.vaults) {
+      state.stored.usedPasswords ??= body?.usedPasswords;
+      return Response.json({ success: true });
+    }
+    if (state.stored && state.needsCode) return Response.json({ success: false, code: 'mfaRequired', error: 'code' }, { status: 401 });
     const keys = JSON.stringify(body?.publicKeys);
     if (state.stored && JSON.stringify(state.stored.publicKeys) !== keys) return Response.json({ success: false, error: 'exists' }, { status: 409 });
     // As the database does: only the vaults that were sent are replaced
     const sent = (body?.vaults ?? []) as { vaultType: string }[];
     const kept = ((state.stored?.vaults ?? []) as { vaultType: string }[]).filter((vault) => !sent.some((next) => next.vaultType === vault.vaultType));
-    state.stored = body && { ...body, vaults: [...kept, ...sent] };
+    state.stored = body && { usedPasswords: state.stored?.usedPasswords, ...body, vaults: [...kept, ...sent] };
     if (state.loseAnswer) throw new TypeError('Failed to fetch');
     return Response.json({ success: true });
   });
@@ -75,4 +81,35 @@ it('says so when the stored vault has another password, and shows no words of a 
   await expect(createIdentity(USER, 'not the same password')).rejects.toMatchObject({ code: 'vault-exists' });
   expect((await createIdentity(USER, PASSWORD)).mnemonic).toBeNull();
   expect(state.stored).toBe(stored);
+}, 60_000);
+
+it('takes none of the earlier vault passwords again, and asks for a code before another one', async () => {
+  const state = server();
+  const { mnemonic } = await createIdentity(USER, PASSWORD);
+  const locked = async () => {
+    cryptoMemoryStore.lock();
+    const next = await loadIdentityState(USER);
+    if (next.state !== 'locked') throw new Error('expected a locked vault');
+    return next;
+  };
+  const recover = async (password: string) => recoverIdentityWithSeed(USER, mnemonic ?? '', password, await locked());
+  await expect(recover(PASSWORD)).rejects.toMatchObject({ code: 'password-used' });
+  state.needsCode = true;
+  await expect(recover('another vault password')).rejects.toMatchObject({ code: 'code-needed' });
+  state.needsCode = false;
+  await recover('another vault password');
+  await expect(recover(PASSWORD)).rejects.toMatchObject({ code: 'password-used' });
+  await expect(recover('another vault password')).rejects.toMatchObject({ code: 'password-used' });
+}, 60_000);
+
+it('begins the list of a vault from before it with the password that opens it', async () => {
+  const state = server();
+  await createIdentity(USER, PASSWORD);
+  if (state.stored) state.stored.usedPasswords = null;
+  cryptoMemoryStore.lock();
+  const locked = await loadIdentityState(USER);
+  if (locked.state !== 'locked') throw new Error('expected a locked vault');
+  await unlockIdentity(USER, PASSWORD, locked);
+  expect(state.stored?.usedPasswords).toEqual(expect.stringContaining('ciphertext'));
+  expect(JSON.stringify(state.stored)).not.toContain(PASSWORD);
 }, 60_000);

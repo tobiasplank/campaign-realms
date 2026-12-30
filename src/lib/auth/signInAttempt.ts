@@ -226,8 +226,16 @@ export async function enterSession(context: Context, userId: string, tokens: Ses
   return !error && data.user?.id === userId ? data.user : null;
 }
 
+/** The second factor of an account: its app, or codes by mail; null when nobody can say */
+export async function factorOf(service: ReturnType<typeof createSupabaseServiceClient>, userId: string): Promise<Factor | null> {
+  const listed = await service?.auth.admin.mfa.listFactors({ userId });
+  if (listed?.error) console.error('[auth] Listing the factors failed:', errorCode(listed.error));
+  if (!listed || listed.error) return null;
+  return listed.data.factors.some((entry) => entry.status === 'verified') ? 'app' : 'mail';
+}
+
 /**
- * Whoever changes the account's app has shown a code in the last ten minutes;
+ * Whoever changes the account's app or replaces a vault has shown a code in the last ten minutes;
  * a pause of the mails spares nobody. Otherwise the answer sends the page to
  * the code page, which comes back; null when the way is free.
  */
@@ -254,13 +262,11 @@ export type SignInStep = { step: 'in' } | { step: 'code'; factor: Factor } | { s
  */
 export async function continueSignIn(context: Context, user: User, session: SessionTokens, assistant: string | null = null): Promise<SignInStep> {
   const service = createSupabaseServiceClient();
-  const listed = await service?.auth.admin.mfa.listFactors({ userId: user.id });
-  if (!service || !listed || listed.error) {
-    if (listed?.error) console.error('[auth] Listing the factors failed:', errorCode(listed.error));
+  const factor = await factorOf(service, user.id);
+  if (!service || !factor) {
     dropSession(session);
     return { step: 'refused', problem: 'tryLater' };
   }
-  const factor: Factor = listed.data.factors.some((entry) => entry.status === 'verified') ? 'app' : 'mail';
   const enter = async (method: ConfirmedBy): Promise<SignInStep> => ((await enterSession(context, user.id, session, method)) ? { step: 'in' } : { step: 'refused', problem: 'tryLater' });
 
   if (assistant && (await isTrusted(user.id, factor, assistant))) return enter(`${factor}-device`);

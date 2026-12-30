@@ -9,6 +9,7 @@ import { getSystemSettings } from '../../../lib/settings';
 import { json, readTextFields, safeRedirectPath } from '../../../lib/http';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import { isInviteCode, normalizeInviteCode } from '../../../lib/campaign/invites';
+import { newPasswordError } from '../../../lib/auth/passwordReset';
 import { wishToStay } from '../../../lib/auth/staySignedIn';
 import { errorCode } from '../../../lib/api/errors';
 import { isNameTaken } from '../../../lib/auth/freeName';
@@ -45,9 +46,9 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    if (password.length < 8) {
+    if (await newPasswordError(password, password, { username, email })) {
       return new Response(
-        JSON.stringify({ error: 'passwordMinLengthError' }),
+        JSON.stringify({ error: 'passwordRules' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }

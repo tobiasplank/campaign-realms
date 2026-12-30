@@ -59,8 +59,8 @@ export async function readConfirmation(service: ServiceClient | null, userId: st
   return data && method ? { method, at: Date.parse(data.confirmed_at), use: { sessionId, stays: data.stays, usedAt: Date.parse(data.used_at) } } : null;
 }
 
-/** Whether the session has shown a code of the account's factor in the last ten minutes; undefined when nobody can say */
-export async function hasFreshCode(service: ServiceClient | null, userId: string, accessToken: string | undefined, factor: 'mail' | 'app', now = Date.now()): Promise<boolean | undefined> {
+/** Whether the session has shown a code of the account's factor in the last ten minutes, or in `within`; undefined when nobody can say */
+export async function hasFreshCode(service: ServiceClient | null, userId: string, accessToken: string | undefined, factor: 'mail' | 'app', now = Date.now(), within = FRESH_MS): Promise<boolean | undefined> {
   const note = await readConfirmation(service, userId, accessToken);
-  return note === undefined ? undefined : note !== null && SHOWN[factor].has(note.method) && note.at > now - FRESH_MS;
+  return note === undefined ? undefined : note !== null && SHOWN[factor].has(note.method) && note.at > now - within;
 }

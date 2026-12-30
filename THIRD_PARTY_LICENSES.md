@@ -129,6 +129,13 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+### Common passwords
+
+- Used in: `src/data/common-passwords.json` (words nobody should build a password on)
+- Source: Mark Burnett's ten million passwords release (https://medium.com/xato-security/today-i-am-releasing-ten-million-passwords-b6278bbe7495), released to the public domain by its author
+- Taken from `@zxcvbn-ts/language-common` 4.2.0 (https://github.com/zxcvbn-ts/zxcvbn), author zxcvbn-ts, MIT; as in the original zxcvbn: Mark Burnett for releasing his 10M password corpus
+- Changes: only words of letters among the most frequent entries, and German and fantasy words of our own
+
 ## Rules Content
 
 ### System Reference Document 5.2.1

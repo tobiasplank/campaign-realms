@@ -19,6 +19,7 @@ import { parseContentPayload } from '../../campaignContent/registry';
 import { parseCatalogIndex } from '../../catalog/model';
 import { parseSectionValue } from '../../characters/client';
 import { CHARACTER_SECTIONS, type CharacterSectionName } from '../../crypto/characterSections';
+import { parseUsedPasswords } from '../../crypto/usedPasswords';
 import { parseHybridPrivateKeys, parseVaultEnvelope } from '../../crypto/vaultWire';
 import { parseEventBody } from '../../encounters/events';
 import { parseRepairAnswerBody, parseRepairOfferBody } from '../../items/repairOffers';
@@ -124,6 +125,7 @@ const PARSERS: Record<Exclude<FormatId, CampaignContentKind | `character_${Chara
   },
   key_vault: (value) => parseVaultEnvelope(JSON.stringify(value)),
   vault_keys: parseHybridPrivateKeys,
+  used_vault_passwords: parseUsedPasswords,
   release_note: (value) => parseNoteContent(value),
 };
 

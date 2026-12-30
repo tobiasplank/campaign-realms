@@ -440,6 +440,7 @@ export const PARTS = {
     paths: [
       'src/components/admin/',
       'src/components/auth/',
+      'src/data/common-passwords.json',
       'src/components/feedback/',
       'src/components/legal/',
       'src/components/releases/',
@@ -448,6 +449,7 @@ export const PARTS = {
       'src/layouts/LegalLayout.astro',
       'src/styles/admin.css',
       'src/styles/auth.css',
+      'src/styles/new-password.css',
       'src/styles/words.css',
       'src/styles/code-field.css',
       'src/styles/legal.css',

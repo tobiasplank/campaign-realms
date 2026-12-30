@@ -8,14 +8,17 @@
  * public keys only.
  */
 import { ACCOUNT_HEADER } from '../auth/accountGuard';
+import { readAnswer } from '../api/client';
 import { apiFetch } from '../api/request';
 import { cryptoMemoryStore } from './memoryStore';
 import { noteSeedUnconfirmed } from './seedConfirmed';
 import { restoreIdentitySession, saveIdentitySession } from './identitySession';
+import { isUsedPassword, openUsedPasswords, sealUsedPasswords } from './usedPasswords';
 import {
   createNewIdentityVault,
   ensureSigningKeys,
   isKdfUnavailable,
+  openPasswordVault,
   planSeedRecovery,
   reencryptPasswordVault,
   reencryptRecoveryVault,
@@ -24,14 +27,14 @@ import {
   unlockVaultWithRecoverySeed,
 } from './vault';
 import { parseVaultResponse, PASSWORD_VAULT, RECOVERY_VAULT, type VaultRow } from './vaultWire';
+import { serializePrivateKeys } from './hybridKem';
 import type { HybridPrivateKeys, HybridPublicKeys, SigningPrivateKeys, SigningPublicKeys } from './types';
 
 const VAULT_URL = '/api/crypto/vault';
-export const MIN_VAULT_PASSWORD_LENGTH = 10;
 
 export type IdentityState =
   | { state: 'missing' }
-  | { state: 'locked'; publicKeys: HybridPublicKeys; passwordVault: VaultRow | null; recoveryVault: VaultRow | null }
+  | { state: 'locked'; publicKeys: HybridPublicKeys; passwordVault: VaultRow | null; recoveryVault: VaultRow | null; usedPasswords: string | null }
   | { state: 'unlocked'; identity: Identity };
 
 export interface Identity {
@@ -42,7 +45,7 @@ export interface Identity {
 }
 
 export class IdentityError extends Error {
-  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault' | 'seed-outdated' | 'device-unable' | 'vault-exists';
+  readonly code: 'request-failed' | 'wrong-password' | 'no-password-vault' | 'wrong-seed' | 'no-recovery-vault' | 'seed-outdated' | 'device-unable' | 'vault-exists' | 'password-used' | 'code-needed';
 
   constructor(
     code: IdentityError['code'],
@@ -76,7 +79,9 @@ async function postVault(userId: string, body: unknown): Promise<void> {
     headers: { 'Content-Type': 'application/json', [ACCOUNT_HEADER]: userId },
     body: JSON.stringify(body),
   });
-  if (!response.ok) throw new IdentityError('request-failed', response.status);
+  if (response.ok) return;
+  const code = (await readAnswer(response)).text('code');
+  throw new IdentityError(code === 'mfaRequired' ? 'code-needed' : 'request-failed', response.status);
 }
 
 /** Memory, then the tab session, then the server */
@@ -98,6 +103,7 @@ export async function loadIdentityState(userId: string): Promise<IdentityState> 
     publicKeys: body.publicKeys,
     passwordVault: body.vaults.find((vault) => vault.vault_type === PASSWORD_VAULT) ?? null,
     recoveryVault: body.vaults.find((vault) => vault.vault_type === RECOVERY_VAULT) ?? null,
+    usedPasswords: body.usedPasswords,
   };
 }
 
@@ -139,8 +145,10 @@ async function continueStored(userId: string, password: string): Promise<{ ident
 export async function createIdentity(userId: string, password: string): Promise<{ identity: Identity; mnemonic: string | null }> {
   const bundle = await createNewIdentityVault(password).catch(rethrowUnable);
   const publicKeys = { ...bundle.publicKeys, keyVersion: 1 };
+  const usedPasswords = await sealUsedPasswords({ v: 1, passwords: [] }, password, serializePrivateKeys(bundle.hybridKeypair)).catch(rethrowUnable);
   const upload = {
     publicKeys,
+    usedPasswords,
     vaults: [
       { vaultType: PASSWORD_VAULT, ...bundle.passwordVault },
       {
@@ -214,11 +222,32 @@ export async function unlockIdentity(
       console.warn('[identity] Renewing the vault failed:', err instanceof Error ? err.name : 'unknown');
     }
   }
+  if (!state.usedPasswords) await enterFirstPassword(userId, password, privateKeys);
 
   await saveIdentitySession(userId, privateKeys, publicKeys);
   const identity = currentIdentity(userId);
   if (!identity) throw new IdentityError('request-failed');
   return identity;
+}
+
+/** A vault from before the list of earlier passwords: this one is the first on it. Without it the vault opens all the same */
+async function enterFirstPassword(userId: string, password: string, privateKeys: HybridPrivateKeys): Promise<void> {
+  try {
+    await postVault(userId, { usedPasswords: await sealUsedPasswords({ v: 1, passwords: [] }, password, privateKeys) });
+  } catch (err) {
+    console.warn('[identity] Noting the vault password failed:', err instanceof Error ? err.name : 'unknown');
+  }
+}
+
+/** Whether the vault opens with it now, or did with one of the last five */
+async function wasVaultPassword(password: string, state: Extract<IdentityState, { state: 'locked' }>, used: Awaited<ReturnType<typeof openUsedPasswords>>): Promise<boolean> {
+  if (await isUsedPassword(used, password)) return true;
+  const vault = state.passwordVault;
+  if (!vault) return false;
+  return openPasswordVault(password, { encryptedPrivateKey: vault.encrypted_private_key, kdfSalt: vault.kdf_salt, iterations: vault.kdf_iterations ?? undefined }).then(
+    () => true,
+    () => false,
+  );
 }
 
 /**
@@ -256,6 +285,11 @@ export async function recoverIdentityWithSeed(
     cryptoMemoryStore.lock();
     throw new IdentityError(plan.kind === 'outdated' ? 'seed-outdated' : 'wrong-seed');
   }
+  const used = await openUsedPasswords(state.usedPasswords, privateKeys);
+  if (await wasVaultPassword(newPassword, state, used).catch(rethrowUnable)) {
+    cryptoMemoryStore.lock();
+    throw new IdentityError('password-used');
+  }
   const vaults: Array<Record<string, unknown>> = [];
   if (plan.kind === 'upgrade') {
     // Seed vault and account predate signing keys: both vaults get them, so
@@ -265,7 +299,7 @@ export async function recoverIdentityWithSeed(
     vaults.push({ vaultType: RECOVERY_VAULT, ...(await reencryptRecoveryVault(words, privateKeys)) });
   }
   vaults.push({ vaultType: PASSWORD_VAULT, ...(await reencryptPasswordVault(newPassword, privateKeys).catch(rethrowUnable)) });
-  await postVault(userId, { publicKeys, vaults });
+  await postVault(userId, { publicKeys, vaults, usedPasswords: await sealUsedPasswords(used, newPassword, privateKeys).catch(rethrowUnable) });
   cryptoMemoryStore.setIdentity(userId, privateKeys, publicKeys);
 
   await saveIdentitySession(userId, privateKeys, publicKeys);

@@ -37,6 +37,7 @@ const MIRA = vi.hoisted(() => ({ id: '0190a000-0000-7000-8000-000000000001', ema
 
 vi.mock('../../mail/send', () => ({ sendMail: async (mail: { to: string; text: string }) => { if (db.mailWorks) db.mails.push(mail); return db.mailWorks; } }));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ password_auth_allowed: true, auth_enabled: true }) }));
+vi.mock('../passwordHistory', () => ({ noteFirst: async () => undefined }));
 vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: false }), updateProfileAsServer: async () => true }));
 vi.mock('../guessLimit', () => ({ takeGuess: () => ({ refused: null, right: () => undefined, unchecked: () => undefined }), visitorOf: async () => ({ address: null, device: null }) }));
 vi.mock('../../supabase', () => {

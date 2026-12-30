@@ -14,6 +14,7 @@ import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import { DEVICE_COOKIE, noteSignIn } from '../../../lib/auth/devices';
 import { takeGuess, visitorOf } from '../../../lib/auth/guessLimit';
 import { MFA_CHALLENGE_PATH } from '../../../lib/auth/mfaGate';
+import { noteFirst } from '../../../lib/auth/passwordHistory';
 import { continueSignIn, PROBLEM_STATUS } from '../../../lib/auth/signInAttempt';
 import { wishToStay } from '../../../lib/auth/staySignedIn';
 import { isUnclear } from '../../../lib/auth/sessionEnd';
@@ -167,6 +168,7 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
+    if (serviceClient) void noteFirst(serviceClient, data.user.id, password);
     const next = afterLoginPath(safeRedirectPath(redirectTarget));
     wishToStay(context, fields.stay);
     const signIn = await continueSignIn(context, data.user, data.session, fields.client === 'assistant' ? fields.device : null);

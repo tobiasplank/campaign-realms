@@ -32,6 +32,7 @@ import type { CatalogIndex } from '../catalog/model';
 import type { CharacterEdit, EditedBuild } from '../characters/edits';
 import type { CharacterSectionName } from '../crypto/characterSections';
 import type { AesEncryptedPayload, HybridPrivateKeys } from '../crypto/types';
+import type { UsedPasswords } from '../crypto/usedPasswords';
 import type { DocumentPayload, DocumentSecretPayload, DocumentTextPayload } from '../documents/document';
 import type { DocumentPlacePayload } from '../documents/place';
 import type { Complication, PastEntry } from '../encounters/complicationEvents';
@@ -221,6 +222,7 @@ interface OptionalFields {
   catalog_index: OptionalKeys<CatalogIndex> | 'hashScheme';
   key_vault: Exclude<OptionalKeys<AesEncryptedPayload>, 'tag'>;
   vault_keys: OptionalKeys<HybridPrivateKeys>;
+  used_vault_passwords: OptionalKeys<UsedPasswords>;
   release_note: OptionalKeys<NoteContent>;
 }
 
@@ -376,6 +378,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   catalog_index: { ...v1('content', 'src/lib/catalog/model.ts', '0.4.0-alpha'), optional: { hashScheme: true }, ignoresUnknown: true },
   key_vault: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.0.1-alpha' }, optional: {} },
   vault_keys: { part: 'encryption', file: 'src/lib/crypto/vaultWire.ts', writes: null, reads: [], changed: { version: '0.1.0-alpha' }, optional: { ed25519PrivateKey: true, mldsaSecretKey: true } },
+  used_vault_passwords: { part: 'encryption', file: 'src/lib/crypto/usedPasswords.ts', writes: 1, reads: [1], changed: { entry: '20261230-password-rules' }, optional: {} },
   release_note: { part: 'accounts', file: 'src/lib/releases/notes.ts', writes: null, reads: [], changed: { entry: '20261223-large-release-notes' }, optional: { details: true, art: true, image: true, alt: true } },
 };
 

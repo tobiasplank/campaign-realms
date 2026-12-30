@@ -6,14 +6,16 @@
  */
 import AuthLayout from '../../layouts/AuthLayout.astro';
 import Form from '../../components/base/Form.astro';
-import Input from '../../components/base/Input.astro';
+import NewPassword from '../../components/auth/NewPassword';
 import LinkExpired from '../../components/auth/LinkExpired.astro';
 import { hasRecentRecovery } from '../../lib/auth/passwordReset';
 import { getTranslations } from '../../i18n';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
 import '../../styles/auth.css';
 const { t } = Astro.locals;
-const pageTexts = messagesAttribute(getTranslations(Astro.locals.locale).auth.errors);
+const { user } = Astro.locals;
+const { auth } = getTranslations(Astro.locals.locale);
+const pageTexts = messagesAttribute(auth.errors);
 
 const { data } = await Astro.locals.supabase.auth.getClaims();
 const allowed = hasRecentRecovery(data?.claims?.amr);
@@ -23,8 +25,9 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
   {allowed ? (
     <Form id="reset-form" title={t('auth.reset.title')} submitText={t('auth.reset.submitButton')} loadingText={t('auth.reset.loadingButton')}>
       <input type="text" name="username" autocomplete="username" value={Astro.locals.user?.email ?? ''} class="hidden" readonly />
-      <Input label={t('auth.reset.passwordLabel')} name="password" type="password" placeholder={t('auth.reset.passwordPlaceholder')} required={true} autocomplete="new-password" />
-      <Input label={t('auth.reset.confirmLabel')} name="confirmPassword" type="password" required={true} autocomplete="new-password" />
+      <div>
+        <NewPassword client:load kind="account" replaces labels={auth.newPassword} passwordLabel={t('auth.reset.passwordLabel')} confirmLabel={t('auth.reset.confirmLabel')} about={{ username: user?.username, email: user?.email }} />
+      </div>
       <p slot="footer" class="realm-auth__note">{t('auth.reset.vaultHint')}</p>
     </Form>
   ) : (
@@ -40,30 +43,25 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
   import { setButtonBusy } from '../../lib/ui/button';
-  import { setFieldError } from '../../lib/ui/fieldError';
+  import { answerPassword, typedPassword } from '../../lib/ui/newPasswordForm';
 
   const texts = pageMessages('reset-texts');
 
   const form = document.getElementById('reset-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('reset-form-submit-btn') as HTMLButtonElement | null;
 
-  /** What is wrong with one field stands below it */
-  const FIELD_OF: Record<string, string> = { passwordMinLengthError: 'password', samePassword: 'password', passwordMismatchError: 'confirmPassword' };
+  /** What is wrong with the password stands below it */
+  const OF_PASSWORD = ['passwordRules', 'passwordUsed', 'samePassword'];
   const showError = (key: string) => {
-    const field = Object.hasOwn(FIELD_OF, key) ? FIELD_OF[key] : null;
-    if (field) setFieldError(field, texts[key]);
+    if (form && OF_PASSWORD.includes(key)) answerPassword(form, texts[key]);
     else showAlert('reset-form-error-alert', texts[key] ?? texts.unknownError, 'warning');
   };
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
     hideAlert('reset-form-error-alert');
-    for (const field of new Set(Object.values(FIELD_OF))) setFieldError(field, null);
-    const fields = new FormData(form);
-    const password = fields.get('password')?.toString() ?? '';
-    const confirmPassword = fields.get('confirmPassword')?.toString() ?? '';
-    if (password.length < 8) return showError('passwordMinLengthError');
-    if (password !== confirmPassword) return showError('passwordMismatchError');
+    // Both passed their rules before this runs
+    const { password, confirm: confirmPassword } = typedPassword(form);
     setButtonBusy(submitBtn, true);
     try {
       const response = await apiFetch('/api/auth/reset', {
