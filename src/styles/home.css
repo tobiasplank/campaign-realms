@@ -38,10 +38,11 @@
   inset: 0;
 }
 
+/* A pixel past the edges, or a hair of the painting shows there on uneven sizes */
 .realm-home-backdrop::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -1px;
 }
 
 .realm-home-backdrop[data-shade="hero"] {
