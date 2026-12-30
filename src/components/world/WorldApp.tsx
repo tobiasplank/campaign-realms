@@ -15,6 +15,7 @@ import IdentityGate from '../identity/IdentityGate';
 import type { MentionSource } from './WorldEntry';
 import WorldAside from './WorldAside';
 import WorldFolders, { useFolders, WorldResults } from './WorldFolders';
+import { useWide } from '../maps/useWide';
 import { useWorldGraph } from './useWorldGraph';
 import type { Editing } from './NodeForm';
 import type { Articles } from './WorldPicture';
@@ -43,7 +44,6 @@ import { mentionsOf } from '../../lib/mentions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { WikiPayload } from '../../lib/wiki/entry';
 import { deleteWorldNode, descendantIds, importWorldNodes, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldTree, type WorldKind, type WikiSource } from '../../lib/world';
-import { topFolders } from '../../lib/world/folders';
 import { NO_PERSON_LINKS } from '../../lib/world/secret';
 import { treeRoots } from '../../lib/world/treeLayout';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
@@ -102,6 +102,7 @@ export default function WorldApp(props: WorldAppProps) {
 function World(props: WorldAppProps & { identity: Identity; dictionary: Dictionary }) {
   const { dictionary, identity } = props;
   const t = dictionary.world.page;
+  const wide = useWide();
   const { keys, failed } = useCampaignKeys(props.campaignId, identity);
   const [picked, setPicked] = useState<WorldView>(firstView);
   const [kind, setKind] = useState<WorldKind>('any');
@@ -207,7 +208,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const results = useMemo(() => (graph && query.trim() ? searchWorld(graph, query, kind) : []), [graph, query, kind]);
   const importPlan = useMemo(() => (props.isDm && graph && wiki ? planWikiImport(props.campaignId, wiki, graph) : []), [props.isDm, graph, wiki, props.campaignId]);
   const node = selected && graph ? graph.byId.get(selected) ?? null : null;
-  const loose = useMemo(() => (view === 'tree' ? treeRoots(tree) : topFolders(tree)).loose.filter(({ children }) => children.length === 0).map((item) => item.node), [view, tree]);
+  const loose = useMemo(() => treeRoots(tree).loose.map((item) => item.node), [tree]);
   const folders = useFolders(tree, graph, kind, selected ?? found);
 
   const choose = (id: string | null) => {
@@ -332,17 +333,18 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
         setFound(null);
         setQuery(value);
       }}
-      placeholder={t.searchHint}
+      placeholder={wide ? dictionary.world.searchShort : t.searchHint}
       clearLabel={dictionary.world.clearSearch}
       hideLabel
     />
   );
+  const views: { value: WorldView; label: string }[] = [
+    { value: 'tree', label: t.viewTree },
+    { value: 'folders', label: t.viewFolders },
+  ];
   const viewSwitch = (
     <SegmentedControl
-      options={[
-        { value: 'tree', label: t.viewTree },
-        { value: 'folders', label: t.viewFolders },
-      ]}
+      options={wide ? views : views.toReversed()}
       value={view}
       onChange={pickView}
       label={t.viewLabel}
@@ -365,6 +367,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
             {t.back}
           </Button>
           <h1 className="realm-module-header__title">{dictionary.world.whereabouts.tab}</h1>
+          <p>{dictionary.world.whereabouts.intro}</p>
         </header>
         <WhereaboutsEditor campaignId={props.campaignId} lang={props.lang} dictionary={dictionary} keys={keys} identity={identity} graph={graph} reloadGraph={world.reload} />
       </div>
@@ -418,15 +421,16 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           <WorldTree tree={tree} graph={graph} folders={folders} articles={articles} dictionary={dictionary} found={found} last={last} onOpen={openFromTree} tools={tools} aside={aside} beside={loose.length > 0 || takeOver !== null} />
         )}
         {graph && tree.length === 0 && <p className="text-fg-secondary">{t.nothingFound}</p>}
-        {newEntry('lg:hidden')}
+        {newEntry('realm-world-new lg:hidden')}
       </div>
     );
   const entryOpen = node !== null || editing !== null;
   return (
       <div className="realm-world realm-world-split" data-view="folders" data-entry-open={entryOpen}>
         <section ref={list} className="realm-world-list scroll-mt-24 space-y-4" aria-label={t.listLabel}>
-          {viewSwitch}
+          {wide && viewSwitch}
           {search}
+          {!wide && viewSwitch}
           {(query.trim() || kind !== 'any') && filterRow}
           {!graph ? (
             <LoadingNote>{dictionary.world.loading}</LoadingNote>
@@ -445,7 +449,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
                   )}
                 </div>
               )}
-              {newEntry('lg:hidden')}
+              {newEntry('realm-world-new lg:hidden')}
             </div>
           )}
         </section>

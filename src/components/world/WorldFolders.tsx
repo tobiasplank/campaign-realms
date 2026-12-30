@@ -9,7 +9,8 @@ import Icon, { type IconName } from '../base/Icon';
 import { entryFacts } from './WorldAside';
 import WorldPicture, { type Articles } from './WorldPicture';
 import type { WorldGraph, WorldKind, WorldNode, WorldTreeNode } from '../../lib/world';
-import { bundleId, foldersAtStart, foldersTo, sortedFolders, topFolders } from '../../lib/world/folders';
+import { bundleId, foldersAtStart, foldersTo, sortedFolders } from '../../lib/world/folders';
+import { treeRoots } from '../../lib/world/treeLayout';
 import { formatMessage } from '../../lib/ui/format';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/world';
@@ -135,13 +136,11 @@ export default function WorldFolders({ tree, folders, ...list }: ListProps & { t
     );
   };
 
-  const { places, loose } = topFolders(tree);
   return (
     // eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- arrow keys between the names, which are real buttons
     <ul className="realm-folders" onKeyDown={onArrows}>
-      {places.map(entry)}
-      {/* What holds nothing stands below, as in the family tree (WorldAside) */}
-      {loose.filter(({ children }) => children.length > 0).map(entry)}
+      {/* What belongs to nothing stands below, as beside the family tree (WorldAside) */}
+      {treeRoots(tree).roots.map(entry)}
     </ul>
   );
 }

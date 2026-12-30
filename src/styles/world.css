@@ -88,6 +88,20 @@ body:has(.realm-world [data-head-picture]) [data-head-picture]:not(.realm-world 
   }
 }
 
+/* Phones: at hand however long the list is; what runs below it fades out */
+.realm-world-new {
+  position: sticky;
+  z-index: 5;
+  bottom: 0;
+  padding: 1.75rem 0 0.5rem;
+  background: linear-gradient(transparent, var(--realm-ground) 1.5rem);
+  pointer-events: none;
+}
+
+.realm-world-new > * {
+  pointer-events: auto;
+}
+
 .realm-world-section {
   display: flex;
   align-items: baseline;
@@ -295,6 +309,12 @@ body:has(.realm-world [data-head-picture]) [data-head-picture]:not(.realm-world 
 .realm-world-pic--large {
   width: 3.5rem;
   height: 3rem;
+}
+
+/* Beside portraits in one list */
+.realm-picture-rows .realm-world-pic.realm-picture-rows__picture {
+  width: 2.75rem;
+  height: 2.75rem;
 }
 
 /* --- Folders and entry side by side; narrow: one or the other ---------------- */

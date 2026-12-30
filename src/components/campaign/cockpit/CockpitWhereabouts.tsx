@@ -58,9 +58,9 @@ export default function CockpitWhereabouts({ userId, campaignId, lang, page = fa
 
   const content = (
     <>
-      {access.kind === 'locked' && <p className={page ? 'px-4 py-3 text-fg-muted' : 'text-fg-secondary'}>{t.locked}</p>}
+      {access.kind === 'locked' && <p className="px-4 py-3 text-fg-muted">{t.locked}</p>}
       {access.kind === 'failed' && <Alert tone="danger">{t.loadFailed}</Alert>}
-      {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} rows={page} />}
+      {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} />}
     </>
   );
   if (page) return content;
@@ -78,7 +78,7 @@ export default function CockpitWhereabouts({ userId, campaignId, lang, page = fa
         <Icon name={open ? 'chevron-up' : 'chevron-down'} />
       </button>
       {open && (
-        <div id={panelId} className="px-1">
+        <div id={panelId} className="realm-surface realm-list-rule">
           {content}
         </div>
       )}
@@ -86,9 +86,9 @@ export default function CockpitWhereabouts({ userId, campaignId, lang, page = fa
   );
 }
 
-function Panel({ campaignId, lang, dictionary, identity, rows }: { campaignId: string; lang: Locale; dictionary: TranslationDictionary; identity: Identity; rows: boolean }) {
+function Panel({ campaignId, lang, dictionary, identity }: { campaignId: string; lang: Locale; dictionary: TranslationDictionary; identity: Identity }) {
   const { keys, failed } = useCampaignKeys(campaignId, identity);
   const world = useWorldGraph(campaignId, keys, identity, lang);
   if (failed) return <Alert tone="danger">{dictionary.world.whereabouts.loadFailed}</Alert>;
-  return keys && <WhereaboutsEditor compact rows={rows} campaignId={campaignId} lang={lang} dictionary={dictionary} keys={keys} identity={identity} graph={world.graph} reloadGraph={world.reload} />;
+  return keys && <WhereaboutsEditor rows campaignId={campaignId} lang={lang} dictionary={dictionary} keys={keys} identity={identity} graph={world.graph} reloadGraph={world.reload} />;
 }

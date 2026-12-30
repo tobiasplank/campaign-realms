@@ -41,6 +41,19 @@
   color: var(--realm-ink);
 }
 
+/* Phones have room for the next place only */
+@media (max-width: 39.99rem) {
+  .realm-world-way:not([data-short]) {
+    display: none;
+  }
+}
+
+@media (min-width: 40rem) {
+  .realm-world-way[data-short] {
+    display: none;
+  }
+}
+
 .realm-world-way button {
   min-height: 2.75rem;
   cursor: pointer;

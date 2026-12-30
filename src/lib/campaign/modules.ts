@@ -69,7 +69,7 @@ export const AREA_PICTURES: Partial<Record<CampaignArea, ArtId>> = {
   documents: 'place-letters',
   shops: 'place-shop',
   planning: 'place-writing-desk',
-  world: 'place-map-table',
+  world: 'banner-coast',
   codex: 'place-library',
   calendar: 'place-observatory',
   characters: 'place-hearth',

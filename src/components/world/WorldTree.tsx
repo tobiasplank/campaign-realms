@@ -29,7 +29,7 @@ import styles from '../../styles/world-tree.late.css?url';
 
 export { styles };
 
-const SCALE = { max: 1.5, fit: 1 } as const;
+const SCALE = { max: 1.5, fit: 1.25 } as const;
 /** Below this the cards show only pictures and names */
 const FAR = 0.6;
 /** An entry a search found is shown at least this large */
@@ -193,7 +193,9 @@ function Stage({ tree, graph, folders, articles, dictionary, found, last, onOpen
   useLayoutEffect(() => {
     const box = root.current;
     if (!box) return;
-    const stage = { width: box.clientWidth, height: box.clientHeight };
+    // Where there is room beside a small tree it starts larger
+    const larger = Math.min(SCALE.fit, Math.max(1, Math.min(box.clientWidth / layout.width, box.clientHeight / layout.height)));
+    const stage = { width: box.clientWidth / larger, height: box.clientHeight / larger };
     const next = { x: Math.max(0, (stage.width - layout.width) / 2), y: 0 };
     const at = (from: TreeLayout, moved: Point, id: string): Point | null => {
       const point = pointOf(from, id);

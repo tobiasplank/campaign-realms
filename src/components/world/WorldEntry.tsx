@@ -108,11 +108,22 @@ function EntryHead({ node, graph, articles, dictionary, onSelect, aiTag }: { nod
   const url = useWorldPicture(node, articles);
   const isPerson = matchesKind(node.payload.type, 'person');
   const way = worldPath(graph, node.id);
+  const above = way.at(-2);
+  const type = dictionary.codex.types[node.payload.type];
   return (
     <header className="realm-world-head realm-on-picture">
       <EntryPainting way={way} articles={articles} />
       {isPerson && url && <img src={url} alt="" className="realm-world-side" />}
       <div>
+        <p className="realm-world-way" data-short>
+          {above ? (
+            <button type="button" onClick={() => onSelect(above.id)}>
+              {formatMessage(isPerson && matchesKind(above.payload.type, 'place') ? dictionary.world.page.personIn : dictionary.world.page.typeIn, { type, place: above.payload.title })}
+            </button>
+          ) : (
+            type
+          )}
+        </p>
         <p className="realm-world-way">
           {way.slice(0, -1).map((step) => (
             <span key={step.id}>
@@ -122,7 +133,7 @@ function EntryHead({ node, graph, articles, dictionary, onSelect, aiTag }: { nod
               <Icon name="chevron-right" />
             </span>
           ))}
-          <b>{dictionary.codex.types[node.payload.type]}</b>
+          <b>{type}</b>
         </p>
         <h1 className="realm-module-header__title">{node.payload.title}</h1>
         {(node.visibility !== 'party' || node.payload.ai) && (
@@ -177,7 +188,8 @@ export default function WorldEntry(props: {
   const confirmation = useConfirmation(dictionary.world.cancel);
   const askDelete = () =>
     confirmation.ask({ key: node.id, text: formatMessage(children.length > 0 ? t.deleteAskInside : t.deleteAsk, { name: node.payload.title }), label: t.delete, run: props.onDelete });
-  const secret = props.isDm && matchesKind(node.payload.type, 'person') ? props.links?.secrets.get(node.id) : undefined;
+  const isPerson = matchesKind(node.payload.type, 'person');
+  const secret = props.isDm && isPerson ? props.links?.secrets.get(node.id) : undefined;
   const fight = fightHref(props.encountersHref, secret?.payload);
   const { questsHref, shopsHref } = props;
   return (
@@ -190,15 +202,11 @@ export default function WorldEntry(props: {
               {dictionary.world.combat.fight}
             </a>
           )}
-          {props.isDm && (
-            <>
-              <Button variant={fight ? 'ghost' : 'primary'} icon={fight ? 'plus' : undefined} onClick={props.onAddInside}>
-                {t.newInside}
-              </Button>
-              <Button variant="ghost" icon="pencil" onClick={props.onEdit}>
-                {t.edit}
-              </Button>
-            </>
+          {/* In a person nothing lies */}
+          {props.isDm && !isPerson && (
+            <Button variant="primary" onClick={props.onAddInside}>
+              {t.newInside}
+            </Button>
           )}
           {node.payload.wikiId && props.codexHref && (
             <a className="realm-btn realm-btn--ghost" href={`${props.codexHref}?entry=${wikiCode(node.payload.wikiId)}`}>
@@ -207,9 +215,14 @@ export default function WorldEntry(props: {
             </a>
           )}
           {props.isDm && (
-            <Button variant="danger" onClick={askDelete}>
-              {t.delete}
-            </Button>
+            <div className="flex gap-x-4">
+              <Button variant="ghost" icon="pencil" className="max-sm:-ml-2" onClick={props.onEdit}>
+                {t.edit}
+              </Button>
+              <Button variant="danger" onClick={askDelete}>
+                {t.delete}
+              </Button>
+            </div>
           )}
         </div>
       )}
