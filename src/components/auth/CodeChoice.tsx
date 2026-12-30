@@ -4,6 +4,7 @@
  * its recovery codes are shown once. Both ways lead on to the vault.
  */
 import '../../styles/auth.css';
+import '../../styles/words.css';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -143,7 +144,7 @@ export default function CodeChoice({ labels, codeLabels, shared, appOnly, next }
         <StepTitle focus={moved}>{labels.codesTitle}</StepTitle>
         <p className="realm-auth__lead">{labels.codesText}</p>
         <PaperList entries={codes} label={labels.codesTitle} />
-        <div className="my-2 flex flex-wrap justify-center gap-2">
+        <div className="realm-paper-ways">
           <Button variant="ghost" icon="copy" onClick={() => void copy(recoveryCodesText(codes, shared), shared.codesCopied)}>
             {labels.copyCodes}
           </Button>
@@ -165,7 +166,7 @@ export default function CodeChoice({ labels, codeLabels, shared, appOnly, next }
     <form onSubmit={choose}>
       <StepTitle focus={moved}>{labels.title}</StepTitle>
       <p className="realm-auth__lead">{labels.intro}</p>
-      <div role="radiogroup" aria-label={labels.title} className="mt-5 grid gap-3">
+      <div role="radiogroup" aria-label={labels.title} className="realm-auth__choice realm-surface realm-list-rule mt-5">
         <OptionCard title={labels.app} badge={labels.recommended} description={labels.appText} checked={way === 'app'} onSelect={() => setWay('app')} />
         <OptionCard title={labels.mail} description={labels.mailText} hint={appOnly ? labels.mailOff : undefined} checked={way === 'mail'} disabled={appOnly} onSelect={() => setWay('mail')} />
       </div>

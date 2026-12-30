@@ -32,7 +32,7 @@ const { variant = 'bar', class: className } = Astro.props;
     <a href="/privacy">{t('footer.privacy')}</a>
     {variant !== 'plain' && <a href={SRD_LICENSE_HREF}>{t('footer.srdLicense')}</a>}
   </nav>
-  {!user && <LanguageSwitch />}
+  {(!user || variant === 'plain') && <LanguageSwitch />}
   {variant !== 'plain' && (
     <div class:list={variant === 'row' ? 'flex flex-wrap gap-x-4 xl:-order-1' : 'space-y-2'}>
       <p>{t('footer.version', { brand: t('nav.brand'), version: versionLabel(ownVersion(), t) })}</p>

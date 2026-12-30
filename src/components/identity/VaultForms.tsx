@@ -4,7 +4,7 @@
  * vault password is never asked for anywhere else (FB-1).
  */
 import '../../styles/auth.css';
-import { useState, type SubmitEvent, type ReactNode } from 'react';
+import { useEffect, useState, type SubmitEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
@@ -162,6 +162,14 @@ export function VaultSeedPanel({
 }) {
   const [confirmed, setConfirmed] = useState(false);
 
+  // The words are gone with the page, so leaving it asks first
+  useEffect(() => {
+    if (confirmed) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [confirmed]);
+
   const download = () => {
     const words = mnemonic.split(' ').map((word, index) => `${index + 1}. ${word}`).join('\n');
     const blob = new Blob([`${labels.seedFileHeader}\n\n${words}\n`], { type: 'text/plain;charset=utf-8' });
@@ -177,8 +185,8 @@ export function VaultSeedPanel({
     <div>
       {step ? <StepTitle focus>{labels.seedTitle}</StepTitle> : <h3 className="font-serif text-xl font-medium text-heading">{labels.seedTitle}</h3>}
       <p className="realm-auth__lead">{labels.seedText}</p>
-      <PaperList entries={mnemonic.split(' ')} numbered label={labels.words.label} />
-      <div className="my-2 flex flex-wrap justify-center gap-2">
+      <PaperList entries={mnemonic.split(' ')} label={labels.words.label} />
+      <div className="realm-paper-ways">
         <Button
           variant="ghost"
           icon="copy"

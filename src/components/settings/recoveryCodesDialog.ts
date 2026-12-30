@@ -23,10 +23,17 @@ export function setupRecoveryCodes(modal: HTMLDialogElement): (codes: string[]) 
     if (grid) {
       // Built as nodes with textContent: never HTML from a string ([SEC-6])
       grid.replaceChildren(
-        ...codes.map((code) => {
-          const cell = document.createElement('div');
-          cell.className = 'py-1.5 px-2 rounded-md bg-surface-sunken border border-line text-success font-bold select-all';
-          cell.textContent = code;
+        ...codes.map((code, index) => {
+          const number = document.createElement('small');
+          number.className = 'text-2xs font-sans text-fg-muted';
+          number.ariaHidden = 'true';
+          number.textContent = String(index + 1);
+          const text = document.createElement('span');
+          text.className = 'font-bold select-all';
+          text.textContent = code;
+          const cell = document.createElement('li');
+          cell.className = 'flex items-baseline gap-2 py-1.5';
+          cell.append(number, text);
           return cell;
         })
       );

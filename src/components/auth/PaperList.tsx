@@ -3,16 +3,16 @@ import '../../styles/words.css';
 import type { CSSProperties } from 'react';
 import { deckle } from '../../lib/home/road';
 
-export default function PaperList({ entries, numbered = false, label }: { entries: readonly string[]; numbered?: boolean; label: string }) {
-  const List = numbered ? 'ol' : 'ul';
+/** Numbered from top to bottom in two columns, so nobody writes them down in the wrong order */
+export default function PaperList({ entries, label }: { entries: readonly string[]; label: string }) {
   return (
-    <List className="realm-paper-list" aria-label={label} data-numbered={numbered || undefined} style={{ '--deckle': deckle(3, 34, 22, 4) } as CSSProperties}>
+    <ol className="realm-paper-list" aria-label={label} style={{ '--deckle': deckle(3, 34, 22, 4), '--paper-rows': Math.ceil(entries.length / 2), '--paper-number': `${String(entries.length).length}ch` } as CSSProperties}>
       {entries.map((entry, index) => (
         <li key={index}>
-          {numbered && <small aria-hidden="true">{index + 1}</small>}
+          <small aria-hidden="true">{index + 1}</small>
           <span className="select-all">{entry}</span>
         </li>
       ))}
-    </List>
+    </ol>
   );
 }

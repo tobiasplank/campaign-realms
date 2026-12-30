@@ -4,10 +4,10 @@
  * to set a new password for the sign-in. The words stay on this device.
  */
 import '../../styles/words.css';
-import { useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import Icon from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
-import { placeSeedWords, SEED_WORDS, seedWordsIn, seedWordsOfFile } from '../../lib/crypto/seedText';
+import { allSeedWords, placeSeedWords, SEED_WORDS, seedWordsIn } from '../../lib/crypto/seedText';
 import { formatMessage } from '../../lib/ui/format';
 
 export const NO_WORDS: readonly string[] = Array.from({ length: SEED_WORDS }, () => '');
@@ -25,12 +25,15 @@ interface WordsFieldProps {
 export default function WordsField({ labels, words, onChange, error }: WordsFieldProps) {
   const id = useId();
   const root = useRef<HTMLFieldSetElement>(null);
-  const [unread, setUnread] = useState(false);
-  const problem = unread ? labels.unread : error;
+  const [unread, setUnread] = useState<string | null>(null);
+  // Shown once the browser is known to read the clipboard
+  const [pastes, setPastes] = useState(false);
+  useEffect(() => setPastes(typeof navigator.clipboard?.readText === 'function'), []);
+  const problem = unread ?? error;
   const filled = words.filter(Boolean).length;
 
   const change = (next: string[]) => {
-    setUnread(false);
+    setUnread(null);
     onChange(next);
   };
   const focusOn = (at: number) => root.current?.querySelectorAll<HTMLInputElement>('input[type="text"]')[Math.min(at, SEED_WORDS - 1)]?.focus();
@@ -56,14 +59,27 @@ export default function WordsField({ labels, words, onChange, error }: WordsFiel
   };
   const read = async (file: File | undefined) => {
     if (!file) return;
-    const found = file.size > FILE_BYTES_MAX ? null : seedWordsOfFile(await file.text().catch(() => ''));
+    const found = file.size > FILE_BYTES_MAX ? null : allSeedWords(await file.text().catch(() => ''));
     if (found) change(found);
-    else setUnread(true);
+    else setUnread(labels.unread);
+  };
+  const pasteAll = async () => {
+    // Safari and Firefox ask once more; whoever says no pastes by hand
+    const text = await navigator.clipboard.readText().catch(() => null);
+    const found = text === null ? null : allSeedWords(text);
+    if (!found) return setUnread(text === null ? labels.pasteFailed : labels.pasteEmpty);
+    change(found);
+    focusOn(SEED_WORDS - 1);
   };
 
   return (
     <fieldset ref={root} className="realm-words" aria-describedby={problem ? `${id}-error` : undefined}>
       <legend className="realm-field-label">{labels.label}</legend>
+      {pastes && (
+        <button type="button" className="realm-words__paste" onClick={() => void pasteAll()}>
+          {labels.paste}
+        </button>
+      )}
       <ol className="realm-words__places">
         {words.map((word, index) => (
           <li key={index}>

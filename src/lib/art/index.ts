@@ -24,7 +24,7 @@ export const AUTH_SCENES = {
   register: { dark: ['auth-tower', '66% 45%'], light: ['auth-gate', '30% 45%'] },
   invite: { dark: ['auth-camp', '50% 45%'], light: ['banner-road', '50% 45%'] },
   mail: { dark: ['auth-camp', '50% 45%'], light: ['banner-forest', '62% 45%'] },
-  password: { dark: ['auth-gate', '40% 45%'], light: ['auth-gate', '40% 45%'] },
+  password: { dark: ['banner-coast', '92% 45%'], light: ['banner-road', '50% 45%'] },
   code: { dark: ['banner-outpost', '50% 45%'], light: ['banner-outpost', '50% 45%'] },
   vault: { dark: ['banner-mountains', '40% 45%'], light: ['banner-mountains', '45% 45%'] },
   admin: { dark: ['auth-tower', '66% 45%'], light: ['auth-tower', '66% 45%'] },

@@ -69,6 +69,9 @@ export const texts: typeof english = {
       file: "Aus Datei einlesen",
       count: "{count} von 12",
       unread: "In dieser Datei stehen keine 12 Wörter.",
+      paste: "Einfügen",
+      pasteEmpty: "In deiner Zwischenablage stehen keine 12 Wörter. Kopiere sie alle auf einmal.",
+      pasteFailed: "Dein Browser lässt das Einfügen über den Knopf nicht zu. Füge die Wörter direkt ins erste Feld ein.",
     },
   },
   fingerprints: {

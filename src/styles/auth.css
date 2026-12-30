@@ -5,16 +5,22 @@
 .realm-auth {
   --auth-form: 26.25rem;
   --auth-edge: 1.25rem;
+  /* How far down the painting reaches on phones; svh, or it jumps with the browser's bar */
+  --auth-scene: clamp(9.5rem, 21svh, 11rem);
   position: relative;
   isolation: isolate;
   min-height: 100dvh;
+}
+
+.realm-auth[data-tall] {
+  --auth-scene: clamp(9.5rem, 33svh, 18rem);
 }
 
 .realm-auth__scene {
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
-  height: 18.5rem;
+  height: var(--auth-scene);
   overflow: hidden;
   pointer-events: none;
 }
@@ -30,13 +36,9 @@
   position: absolute;
   inset: -1px;
   background:
-    radial-gradient(ellipse 22rem 5.5rem at 5rem 2rem, color-mix(in srgb, var(--realm-ground) 80%, transparent) 45%, transparent),
     linear-gradient(180deg,
-      color-mix(in srgb, var(--realm-ground) 62%, transparent),
-      transparent 26%,
-      color-mix(in srgb, var(--realm-ground) 32%, transparent) 42%,
-      color-mix(in srgb, var(--realm-ground) 80%, transparent) 53%,
-      color-mix(in srgb, var(--realm-ground) 88%, transparent) 72%,
+      transparent 56%,
+      color-mix(in srgb, var(--realm-ground) 58%, transparent) 80%,
       var(--realm-ground) 98%);
 }
 
@@ -58,6 +60,7 @@
   margin-left: -0.75rem;
   font-size: 1.4375rem;
   color: var(--realm-ink);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--realm-ground) 78%, transparent) 40%, transparent);
 }
 
 .realm-auth__back:focus-visible {
@@ -75,13 +78,22 @@
   width: min(100%, var(--auth-form) + 2 * var(--auth-edge));
   min-height: calc(100dvh - 4.125rem);
   margin-inline: auto;
-  padding: 6rem var(--auth-edge) 1.25rem;
+  padding: calc(var(--auth-scene) - 3.875rem) var(--auth-edge) 1.25rem;
 }
 
-/* On phones and tablets the way back is the arrow, and the seal makes room for it */
-@media (max-width: 63.99rem) {
-  .realm-auth__head--back .realm-brand-seal {
-    display: none;
+/* On phones and tablets: the way back on the left where there is one, always the seal on the right */
+@media (width < 64rem) {
+  .realm-auth__head > :last-child {
+    margin-left: auto;
+  }
+
+  .realm-auth__head .realm-font-brand {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -159,6 +171,86 @@
 
 .realm-auth__foot {
   margin-top: 2.5rem;
+}
+
+/* One surface for a choice, a fine line between its options (OptionCard) */
+.realm-auth__choice .realm-option-card {
+  border-image-source: none;
+  gap: 0.125rem;
+  padding: 0.875rem 1rem 0.875rem 3.25rem;
+}
+
+.realm-auth__choice .realm-option-card > :first-child {
+  justify-content: flex-start;
+  align-items: baseline;
+}
+
+.realm-auth__choice .realm-option-card > :first-child > :first-child > span {
+  font-size: 1.3125rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.realm-auth__choice .realm-option-card__badge {
+  font-weight: 700;
+  color: var(--realm-action);
+}
+
+/* Other providers, two in a row upon one surface */
+.realm-auth__providers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0.125rem 0.5rem;
+  list-style: none;
+}
+
+.realm-auth__providers > li {
+  position: relative;
+}
+
+.realm-auth__providers > li:only-child {
+  grid-column: 1 / -1;
+}
+
+.realm-auth__providers > :nth-child(even)::before,
+.realm-auth__providers > :nth-child(n + 3)::after {
+  content: "";
+  position: absolute;
+  background: var(--realm-ink);
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.realm-auth__providers > :nth-child(even)::before {
+  inset: 0.75rem auto 0.75rem -0.5px;
+  width: 1px;
+}
+
+.realm-auth__providers > :nth-child(n + 3)::after {
+  inset: -1px 0.75rem auto;
+  height: 2px;
+  mask: var(--realm-line-thin);
+}
+
+.realm-auth__providers a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 3.25rem;
+  font-weight: 700;
+  color: var(--realm-ink);
+  text-decoration: none;
+}
+
+.realm-auth__providers a:hover {
+  color: var(--realm-action-hover);
+}
+
+.realm-auth__providers a:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -3px;
 }
 
 @media (min-width: 64rem) {
@@ -242,13 +334,6 @@
   font-size: clamp(var(--text-2xs), 4.2vw, var(--text-xs));
   color: var(--realm-ink-soft);
   text-shadow: 0 0 10px var(--realm-ground), 0 0 4px var(--realm-ground);
-}
-
-/* On phones they stand upon the painting */
-@media (width < 64rem) {
-  .realm-sign-up-steps {
-    color: var(--realm-ink);
-  }
 }
 
 .realm-sign-up-steps__step {

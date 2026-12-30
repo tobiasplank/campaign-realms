@@ -49,6 +49,8 @@ const CHALLENGE_PATHS = new Set([
   '/api/auth/seed-reset/complete',
   '/api/auth/signin-sso',
   '/api/auth/callback',
+  // Before that it changes only this device, never the account (language.ts)
+  '/api/user/language',
   '/imprint',
   '/privacy',
   '/maintenance',

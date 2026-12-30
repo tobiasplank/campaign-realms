@@ -1,21 +1,41 @@
 ---
 /**
- * Sign-in page.
+ * Sign-in page; with `?with=providers` the providers the form has no room for.
  */
 import { safeRedirectPath } from '../lib/http';
 import AuthLayout from '../layouts/AuthLayout.astro';
 import LoginForm from '../components/auth/LoginForm.astro';
+import '../styles/auth.css';
+import Divider from '../components/base/Divider.astro';
+import Heading from '../components/base/Heading.astro';
+import Icon from '../components/base/Icon.astro';
+import Link from '../components/base/Link.astro';
+import { enabledSsoProviders } from '../lib/auth/providers';
 import OAuthButtons from '../components/auth/OAuthButtons.astro';
 const { t } = Astro.locals;
 
 const redirect = safeRedirectPath(Astro.url.searchParams.get('redirect'));
+const query = `?redirect=${encodeURIComponent(redirect)}`;
+const providersOnly = Astro.url.searchParams.get('with') === 'providers' && (await enabledSsoProviders()).length > 0;
 const errorParam = Astro.url.searchParams.get('error') || '';
 ---
 
-<AuthLayout title={t('auth.login.title')} scene="login" back="/">
-  <LoginForm redirect={redirect} errorMessage={errorParam}>
-    <OAuthButtons redirect={redirect} />
-  </LoginForm>
+<AuthLayout title={t(providersOnly ? 'auth.login.oauthTitle' : 'auth.login.title')} scene="login" back={providersOnly ? `/login${query}` : '/'}>
+  {providersOnly ? (
+    <>
+      <Heading tagName="h1" class="mb-5">{t('auth.login.oauthTitle')}</Heading>
+      <OAuthButtons redirect={redirect} all />
+      <Divider label={t('auth.login.oauthOr')} class="my-4" />
+      <p class="text-center"><Link href={`/login${query}`} variant="ghost"><Icon name="arrow-left" />{t('auth.login.oauthPassword')}</Link></p>
+      <p class="realm-auth__note mt-3 text-center">
+        {t('auth.login.noAccountPrompt')} <a href={`/register${query}`} class="realm-auth__link">{t('auth.login.registerLink')}</a>
+      </p>
+    </>
+  ) : (
+    <LoginForm redirect={redirect} errorMessage={errorParam}>
+      <OAuthButtons redirect={redirect} />
+    </LoginForm>
+  )}
 </AuthLayout>
 
 <script>

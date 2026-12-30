@@ -12,19 +12,20 @@ interface Props {
   light?: ArtId;
   /** Where each one is cut (`object-position`) */
   positions?: { dark: string; light: string };
-  sizes: string;
+  sizes: string | { dark: string; light: string };
   /** The first picture of the page */
   first?: boolean;
 }
 
 const { dark, light = dark, positions, sizes, first = false } = Astro.props;
+const sizesOf = (mode: 'dark' | 'light') => (typeof sizes === 'string' ? sizes : sizes[mode]);
 const single = light === dark && positions?.dark === positions?.light;
 const pictures = single
-  ? [{ id: dark, mode: undefined, at: positions?.dark }]
-  : [{ id: dark, mode: 'dark', at: positions?.dark }, { id: light, mode: 'light', at: positions?.light }];
+  ? [{ id: dark, mode: undefined, at: positions?.dark, sizes: sizesOf('dark') }]
+  : [{ id: dark, mode: 'dark', at: positions?.dark, sizes: sizesOf('dark') }, { id: light, mode: 'light', at: positions?.light, sizes: sizesOf('light') }];
 ---
 
-{pictures.map(({ id, mode, at }) => artFor(id) && (
+{pictures.map(({ id, mode, at, sizes }) => artFor(id) && (
   <picture class="realm-art" data-art-mode={mode}>
     <source type="image/avif" srcset={artSrcSet(id, 'avif')} sizes={sizes} />
     <source type="image/webp" srcset={artSrcSet(id, 'webp')} sizes={sizes} />

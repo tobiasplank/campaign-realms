@@ -158,9 +158,11 @@ const guard = defineMiddleware(async (context, next) => {
   context.locals.signInUnclear = unanswered;
 
   // The account's language choice beats the browser's (plan 20261215_plan_system_preferences.md)
-  context.locals.locale = resolveLocale(context, user?.preferences.language);
+  // once the session has shown its second factor; until then this device decides
+  const language = assurance && isConfirmed(assurance) ? user?.preferences.language : undefined;
+  context.locals.locale = resolveLocale(context, language);
   context.locals.t = translator(context.locals.locale);
-  syncLocaleCookie(context.cookies, user?.preferences.language);
+  syncLocaleCookie(context.cookies, language);
 
   // Nobody passes without an answer, and nobody is signed out for it either
   if (unanswered && !isStaticPath(pathname)) {

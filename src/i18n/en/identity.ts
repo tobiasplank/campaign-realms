@@ -67,6 +67,9 @@ export const texts = {
       file: "Read from a file",
       count: "{count} of 12",
       unread: "There are no 12 words in this file.",
+      paste: "Paste",
+      pasteEmpty: "There are no 12 words on your clipboard. Copy all of them at once.",
+      pasteFailed: "Your browser doesn't allow pasting with this button. Paste the words right into the first field.",
     },
   },
   fingerprints: {

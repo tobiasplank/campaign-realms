@@ -5,17 +5,23 @@
  */
 export const SEED_WORDS = 12;
 
-const NUMBERED = /^[ \t]*\d{1,2}[.):]?[ \t]+(\p{L}+)[ \t]*$/gmu;
+const NUMBERED = /(?<![\p{L}\d])(\d{1,2})[.):]?\s*(\p{L}+)/gu;
+
+/** The words behind the numbers 1 to 12, beside or below each other; null without all of them in their order */
+function numberedWords(text: string): string[] | null {
+  const words: string[] = [];
+  for (const [, number, word] of text.matchAll(NUMBERED)) if (Number(number) === words.length + 1) words.push(word);
+  return words.length === SEED_WORDS ? words : null;
+}
 
 /** The words in their order; a list with numbers counts alone, so that no heading above it gets in */
 export function seedWordsIn(text: string): string[] {
-  const numbered = [...text.matchAll(NUMBERED)].map(([, word]) => word);
-  const words = numbered.length === SEED_WORDS ? numbered : (text.match(/\p{L}+/gu) ?? []);
+  const words = numberedWords(text) ?? text.match(/\p{L}+/gu) ?? [];
   return words.map((word) => word.toLowerCase());
 }
 
-/** The words of a saved file, or null when it holds anything else */
-export function seedWordsOfFile(text: string): string[] | null {
+/** All twelve words of a saved file or the clipboard, or null when it holds anything else */
+export function allSeedWords(text: string): string[] | null {
   const words = seedWordsIn(text);
   return words.length === SEED_WORDS ? words : null;
 }
