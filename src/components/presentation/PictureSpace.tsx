@@ -8,18 +8,9 @@ import { formatBytes } from '../../lib/storage/quota';
 import { formatMessage } from '../../lib/ui/format';
 import '../../styles/table.css';
 
-interface Props {
-  campaignId: string;
-  pictures: readonly OpenPicture[];
-  /** Pictures are being added: it looks again once they are */
-  adding: boolean;
-  lang: Locale;
-  t: TranslationDictionary['presentation'];
-}
-
-export default function PictureSpace({ campaignId, pictures, adding, lang, t }: Props) {
+/** Looks again when the number of pictures changes, but not while some are being added */
+export function usePictureFiles(campaignId: string, count: number, adding: boolean): PictureFiles | null {
   const [space, setSpace] = useState<PictureFiles | null>(null);
-  const count = pictures.length;
   useEffect(() => {
     if (adding) return;
     let active = true;
@@ -32,7 +23,17 @@ export default function PictureSpace({ campaignId, pictures, adding, lang, t }: 
       active = false;
     };
   }, [campaignId, count, adding]);
-  if (!space) return null;
+  return space;
+}
+
+interface Props {
+  space: PictureFiles;
+  pictures: readonly OpenPicture[];
+  lang: Locale;
+  t: TranslationDictionary['presentation'];
+}
+
+export default function PictureSpace({ space, pictures, lang, t }: Props) {
   const { here, other } = shares(space, pictures);
   const size = (bytes: number) => formatBytes(bytes, lang);
   const part = (bytes: number) => ({ width: `${space.limit > 0 ? Math.min(100, (bytes / space.limit) * 100) : 0}%` });
@@ -43,7 +44,7 @@ export default function PictureSpace({ campaignId, pictures, adding, lang, t }: 
         <span data-part="here" style={part(here)} />
         <span data-part="other" style={part(other)} />
       </div>
-      <ul className="realm-picture-space__parts text-2xs text-fg-muted">
+      <ul className="realm-picture-space__parts text-2xs">
         <li data-part="here">{formatMessage(t.gallery.spaceHere, { size: size(here) })}</li>
         <li data-part="other">{formatMessage(t.gallery.spaceOther, { size: size(other) })}</li>
       </ul>

@@ -15,5 +15,5 @@ function watch(from: string) {
 
 export function useWide(from = '40rem'): boolean {
   const { listen, matches } = useMemo(() => watch(from), [from]);
-  return useSyncExternalStore(listen, matches);
+  return useSyncExternalStore(listen, matches, () => true);
 }

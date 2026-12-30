@@ -3,10 +3,11 @@
  * roles choose here whom they place; everyone finds the figures in sight by
  * name, also with a screen reader. Loaded when it is opened.
  */
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
 import SearchField from '../../base/SearchField';
+import Tabs, { tabPanelProps } from '../../base/Tabs';
 import TextField from '../../base/TextField';
 import Toggle from '../../base/Toggle';
 import { usePartyData } from '../../campaign/workspace/usePartyData';
@@ -20,6 +21,7 @@ import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import type { MapAccess } from '../OpenMapPage';
 import type { Fighter } from '../../../lib/maps/figures/fight';
+import { MapPanel } from '../MapPage';
 import FigureFace from './FigureFace';
 import type { FigureToken } from './FigureLayer';
 import type { Face, Faces } from './useFaces';
@@ -46,8 +48,8 @@ interface FigurePanelProps {
   onPlace: (placing: Placing | null) => void;
   /** Brings a figure into view and opens its window */
   onShow: (key: string) => void;
-  choosing: boolean;
-  onChoosing: (choosing: boolean) => void;
+  /** Starts choosing several with clicks on the map */
+  onChoosing: () => void;
   onClose: () => void;
 }
 
@@ -55,33 +57,66 @@ interface FigurePanelProps {
 const NPCS_SHOWN = 8;
 const MARKER_NAME_MAX = 60;
 
-export default function FigurePanel({ lang, access, isDm, faces, tokens, placing, onPlace, onShow, choosing, onChoosing, onClose }: FigurePanelProps) {
+type Side = 'party' | 'npcs' | 'markers';
+
+export default function FigurePanel({ lang, access, isDm, faces, tokens, placing, onPlace, onShow, onChoosing, onClose }: FigurePanelProps) {
   const t = getTranslations(lang).mapFigures;
+  const [side, setSide] = useState<Side>('party');
+  const [hidden, setHidden] = useState(false);
+  const tabs = useId();
   const nameOf = (token: FigureToken) => calledIn(t, token);
   const placed = useMemo(() => new Map(tokens.flatMap((token) => (token.kind === 'character' && token.card ? [[token.card.id, token] as const] : []))), [tokens]);
-  const others = tokens.filter((token) => !isDm || !token.card || token.kind !== 'character').sort((one, other) => compareLabels(nameOf(one), nameOf(other), lang));
+  // The party of a DM role lists its characters itself; everyone else on the map stands with their kind
+  const standing = tokens
+    .filter((token) => !isDm || (side === 'markers' ? token.kind === 'marker' : side === 'party' ? token.kind === 'character' && !token.card : token.kind !== 'marker' && token.kind !== 'character'))
+    .sort((one, other) => compareLabels(nameOf(one), nameOf(other), lang));
+  const list = standing.length > 0 && (
+    <ul className="realm-surface realm-list-rule px-4">
+      {standing.map((token) => (
+        <li key={token.key}>
+          <Row kind={token.kind} face={token.card} fighter={token.fighter} name={nameOf(token)} line={token.kept ? t.kept : token.unseen ? t.inFog : token.own ? t.who.own : token.fighter && token.kind === 'fighter' ? (token.fighter.sideless ? t.unknown : t.fight.camps[token.fighter.camp]) : t.who[token.kind]} icon={token.kept ? 'eye-off' : undefined} word={t.panel.showWord} label={formatMessage(t.panel.show, { name: nameOf(token) })} onClick={() => onShow(token.key)} />
+        </li>
+      ))}
+    </ul>
+  );
+  const choose = (who: FigureOf[], name: string) => onPlace({ who, name, hidden });
+  const shared = { lang, faces, placing, onPlace, choose };
   return (
-    <section className="realm-figure-panel realm-map-panel" aria-label={t.title} data-map-panel="">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="font-serif text-lg font-bold text-heading">{t.title}</h2>
-        <Button variant="ghost" size="sm" icon="close" aria-label={t.close} title={t.close} onClick={onClose} />
-      </div>
-      {isDm && <Placer lang={lang} access={access} faces={faces} placed={placed} placing={placing} onPlace={onPlace} onShow={onShow} />}
-      {(others.length > 0 || !isDm) && (
-        <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-fg-secondary">{t.onMap}</h3>
-          {others.length === 0 && <p className="text-sm text-fg-muted">{t.nobody}</p>}
-          <ul>
-            {others.map((token) => (
-              <li key={token.key}>
-                <Row kind={token.kind} face={token.card} fighter={token.fighter} name={nameOf(token)} line={token.kept ? t.kept : token.unseen ? t.inFog : token.own ? t.who.own : token.fighter && token.kind === 'fighter' ? (token.fighter.sideless ? t.unknown : t.fight.camps[token.fighter.camp]) : t.who[token.kind]} icon={token.kept ? 'eye-off' : undefined} label={formatMessage(t.panel.show, { name: nameOf(token) })} onClick={() => onShow(token.key)} />
-              </li>
-            ))}
-          </ul>
-        </div>
+    <MapPanel title={t.title} closeLabel={t.close} onClose={onClose} id="figures">
+      {isDm ? (
+        <>
+          <Tabs<Side> label={t.panel.sidesLabel} variant="pill" idPrefix={tabs} value={side} onChange={setSide} tabs={[{ id: 'party', label: t.panel.sides.party }, { id: 'npcs', label: t.panel.sides.npcs }, { id: 'markers', label: t.panel.sides.markers }]} />
+          {faces.failed && <p className="text-sm text-warning">{t.panel.namesFailed}</p>}
+          <div {...tabPanelProps(tabs, side, true)} className="grid gap-4">
+            {list && (
+              <div className="space-y-2">
+                {side !== 'party' && <h3 className="font-serif text-xl font-medium text-heading">{t.onMap}</h3>}
+                {list}
+              </div>
+            )}
+            {side === 'party' ? <Characters {...shared} access={access} placed={placed} onShow={onShow} /> : side === 'npcs' ? <Npcs {...shared} /> : <Marker lang={lang} choose={choose} />}
+          </div>
+          <div className="realm-surface px-4 py-3">
+            <Toggle
+              label={t.panel.hidden}
+              description={t.panel.hiddenHint}
+              checked={hidden}
+              onChange={(next) => {
+                setHidden(next);
+                if (placing) onPlace({ ...placing, hidden: next });
+              }}
+            />
+          </div>
+          {tokens.length > 1 && (
+            <Button variant="ghost" icon="check-check" className="self-start justify-self-start" onClick={onChoosing}>
+              {t.panel.several}
+            </Button>
+          )}
+        </>
+      ) : (
+        list || <p className="text-fg-secondary">{t.nobody}</p>
       )}
-      {isDm && tokens.length > 1 && <Toggle label={t.panel.several} description={choosing ? t.panel.severalHint : undefined} checked={choosing} onChange={onChoosing} />}
-    </section>
+    </MapPanel>
   );
 }
 
@@ -92,36 +127,40 @@ interface RowProps {
   name: string;
   line: string;
   icon?: IconName;
+  /** What a press does, in one word */
+  word: string;
   label: string;
   pressed?: boolean;
   onClick: () => void;
 }
 
-const Row = ({ kind, face, fighter, name, line, icon, label, pressed, onClick }: RowProps) => (
-  <button type="button" className="realm-figure-row" aria-pressed={pressed} title={label} onClick={onClick}>
+const Row = ({ kind, face, fighter, name, line, icon, word, label, pressed, onClick }: RowProps) => (
+  <button type="button" className="realm-map-row" aria-pressed={pressed} title={label} onClick={onClick}>
     <span className="realm-figure-row__face">
       <FigureFace kind={kind} face={face} fighter={fighter} />
     </span>
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-sm font-semibold text-fg">{name}</span>
-      <span className="block text-xs text-fg-secondary">{line}</span>
+      <strong>{name}</strong>
+      {line && (
+        <small>
+          {icon && <Icon name={icon} className="mr-1 inline-block align-[-0.2em]" />}
+          {line}
+        </small>
+      )}
     </span>
-    {icon && <Icon name={icon} className="shrink-0 text-fg-secondary" />}
+    <span className="realm-map-row__word">{word}</span>
   </button>
 );
 
-interface PlacerProps extends Pick<FigurePanelProps, 'lang' | 'access' | 'faces' | 'placing' | 'onPlace' | 'onShow'> {
-  /** Characters on the map by their id */
-  placed: ReadonlyMap<string, FigureToken>;
+interface PlacerProps extends Pick<FigurePanelProps, 'lang' | 'faces' | 'placing' | 'onPlace'> {
+  choose: (who: FigureOf[], name: string) => void;
 }
 
-function Placer({ lang, access, faces, placed, placing, onPlace, onShow }: PlacerProps) {
+const isChosen = (placing: Placing | null, kind: 'character' | 'npc', id: string) => placing?.who.some((of) => of.kind === kind && of.id === id) ?? false;
+
+function Characters({ lang, access, faces, placed, placing, onPlace, choose, onShow }: PlacerProps & Pick<FigurePanelProps, 'access' | 'onShow'> & { /** Characters on the map by their id */ placed: ReadonlyMap<string, FigureToken> }) {
   const t = getTranslations(lang).mapFigures;
   const { parties, memberships, nameOf } = usePartyData(access.campaignId, access.identity, lang);
-  const [hidden, setHidden] = useState(false);
-  const [more, setMore] = useState<'npc' | 'marker' | null>(null);
-  const [query, setQuery] = useState('');
-  const [marker, setMarker] = useState('');
   const groups = useMemo(() => {
     const all = [...(faces.characters?.values() ?? [])].sort((one, other) => compareLabels(one.name, other.name, lang));
     const shown = parties
@@ -132,95 +171,86 @@ function Placer({ lang, access, faces, placed, placing, onPlace, onShow }: Place
     const alone = all.filter(({ id }) => !shown.some(({ members }) => members.some((member) => member.id === id)));
     return [...shown, ...(alone.length > 0 ? [{ id: '', name: t.panel.noParty, members: alone }] : [])];
   }, [faces, parties, memberships, nameOf, lang, t]);
+  if (faces.characters && groups.length === 0) return <p className="text-fg-secondary">{t.panel.noCharacters}</p>;
+  return groups.map(({ id, name, members }) => {
+    const missing = members.filter((face) => !placed.has(face.id));
+    return (
+      <div key={id} className="space-y-2">
+        {groups.length > 1 && <h3 className="font-serif text-xl font-medium text-heading">{name}</h3>}
+        <ul className="realm-surface realm-list-rule px-4">
+          {members.map((face) => {
+            const token = placed.get(face.id);
+            const chosen = isChosen(placing, 'character', face.id);
+            return (
+              <li key={face.id}>
+                <Row
+                  kind="character"
+                  face={face}
+                  name={face.name}
+                  line={chosen ? t.panel.chosen : token ? (token.kept ? t.kept : t.panel.placed) : face.line}
+                  icon={chosen ? 'crosshair' : token?.kept ? 'eye-off' : undefined}
+                  word={token ? t.panel.showWord : chosen ? t.panel.cancelWord : t.panel.placeWord}
+                  label={formatMessage(token ? t.panel.show : t.panel.place, { name: face.name })}
+                  pressed={token ? undefined : chosen}
+                  onClick={() => (token ? onShow(token.key) : chosen ? onPlace(null) : choose([{ kind: 'character', id: face.id }], face.name))}
+                />
+              </li>
+            );
+          })}
+        </ul>
+        {missing.length > 1 && id !== '' && (
+          <Button variant="ghost" icon="users" onClick={() => choose(missing.map((face) => ({ kind: 'character', id: face.id })), '')}>
+            {t.panel.wholeParty}
+          </Button>
+        )}
+      </div>
+    );
+  });
+}
+
+function Npcs({ lang, faces, placing, onPlace, choose }: PlacerProps) {
+  const t = getTranslations(lang).mapFigures;
+  const [query, setQuery] = useState('');
   const wanted = query.trim().toLocaleLowerCase(lang);
   const npcs = useMemo(() => [...(faces.npcs?.values() ?? [])].sort((one, other) => compareLabels(one.name, other.name, lang)), [faces, lang]);
   const found = npcs.filter(({ name }) => name.toLocaleLowerCase(lang).includes(wanted));
-
-  const isChosen = (kind: 'character' | 'npc', id: string) => placing?.who.some((of) => of.kind === kind && of.id === id) ?? false;
-  const choose = (who: FigureOf[], name: string) => onPlace({ who, name, hidden });
   return (
-    <>
-      {faces.failed && <p className="text-sm text-warning">{t.panel.namesFailed}</p>}
-      {faces.characters && groups.length === 0 && <p className="text-sm text-fg-muted">{t.panel.noCharacters}</p>}
-      {groups.map(({ id, name, members }) => (
-        <div key={id} className="space-y-1">
-          <h3 className="text-sm font-semibold text-fg-secondary">{name}</h3>
-          <ul>
-            {members.map((face) => {
-              const token = placed.get(face.id);
-              const chosen = isChosen('character', face.id);
-              return (
-                <li key={face.id}>
-                  <Row
-                    kind="character"
-                    face={face}
-                    name={face.name}
-                    line={chosen ? t.panel.chosen : token ? t.panel.placed : face.line}
-                    icon={chosen ? 'crosshair' : token?.kept ? 'eye-off' : token ? 'check' : undefined}
-                    label={formatMessage(token ? t.panel.show : t.panel.place, { name: face.name })}
-                    pressed={token ? undefined : chosen}
-                    onClick={() => (token ? onShow(token.key) : chosen ? onPlace(null) : choose([{ kind: 'character', id: face.id }], face.name))}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-          {members.filter((face) => !placed.has(face.id)).length > 1 && id !== '' && (
-            <Button size="sm" icon="users" fullWidth onClick={() => choose(members.filter((face) => !placed.has(face.id)).map((face) => ({ kind: 'character', id: face.id })), '')}>
-              {t.panel.wholeParty}
-            </Button>
-          )}
-        </div>
-      ))}
-      <div className="grid grid-cols-2 gap-2">
-        <Button size="sm" icon="user" aria-expanded={more === 'npc'} onClick={() => setMore(more === 'npc' ? null : 'npc')}>
-          {t.panel.npc}
-        </Button>
-        <Button size="sm" icon="map-pin" aria-expanded={more === 'marker'} onClick={() => setMore(more === 'marker' ? null : 'marker')}>
-          {t.panel.marker}
-        </Button>
-      </div>
-      {more === 'npc' && (
-        <div className="space-y-2">
-          {npcs.length > NPCS_SHOWN && <SearchField label={t.panel.findNpc} placeholder={t.panel.findNpc} hideLabel clearLabel={t.panel.clearSearch} value={query} onChange={setQuery} />}
-          {faces.npcs && found.length === 0 && <p className="text-sm text-fg-muted">{npcs.length === 0 ? t.panel.noNpcs : t.panel.noNpc}</p>}
-          <ul>
-            {found.slice(0, NPCS_SHOWN).map((face) => {
-              const chosen = isChosen('npc', face.id);
-              return (
-                <li key={face.id}>
-                  <Row kind="npc" face={face} name={face.name} line={chosen ? t.panel.chosen : face.line} icon={chosen ? 'crosshair' : undefined} label={formatMessage(t.panel.place, { name: face.name })} pressed={chosen} onClick={() => (chosen ? onPlace(null) : choose([{ kind: 'npc', id: face.id }], face.name))} />
-                </li>
-              );
-            })}
-          </ul>
-          {found.length > NPCS_SHOWN && <p className="text-xs text-fg-secondary">{formatMessage(t.panel.moreNpcs, { count: found.length - NPCS_SHOWN })}</p>}
-        </div>
+    <div className="space-y-3">
+      {npcs.length > NPCS_SHOWN && <SearchField label={t.panel.findNpc} placeholder={t.panel.findNpc} hideLabel clearLabel={t.panel.clearSearch} value={query} onChange={setQuery} />}
+      {faces.npcs && found.length === 0 && <p className="text-fg-secondary">{npcs.length === 0 ? t.panel.noNpcs : t.panel.noNpc}</p>}
+      {found.length > 0 && (
+        <ul className="realm-surface realm-list-rule px-4">
+          {found.slice(0, NPCS_SHOWN).map((face) => {
+            const chosen = isChosen(placing, 'npc', face.id);
+            return (
+              <li key={face.id}>
+                <Row kind="npc" face={face} name={face.name} line={chosen ? t.panel.chosen : face.line} icon={chosen ? 'crosshair' : undefined} word={chosen ? t.panel.cancelWord : t.panel.placeWord} label={formatMessage(t.panel.place, { name: face.name })} pressed={chosen} onClick={() => (chosen ? onPlace(null) : choose([{ kind: 'npc', id: face.id }], face.name))} />
+              </li>
+            );
+          })}
+        </ul>
       )}
-      {more === 'marker' && (
-        <form
-          className="space-y-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const name = marker.trim();
-            if (name) choose([{ kind: 'marker', name }], name);
-          }}
-        >
-          <TextField label={t.panel.markerName} hint={t.panel.markerHint} value={marker} maxLength={MARKER_NAME_MAX} onChange={setMarker} />
-          <Button type="submit" size="sm" icon="crosshair" fullWidth disabled={marker.trim() === ''}>
-            {t.panel.markerPlace}
-          </Button>
-        </form>
-      )}
-      <Toggle
-        label={t.panel.hidden}
-        description={t.panel.hiddenHint}
-        checked={hidden}
-        onChange={(next) => {
-          setHidden(next);
-          if (placing) onPlace({ ...placing, hidden: next });
-        }}
-      />
-    </>
+      {found.length > NPCS_SHOWN && <p className="text-xs text-fg-secondary">{formatMessage(t.panel.moreNpcs, { count: found.length - NPCS_SHOWN })}</p>}
+    </div>
+  );
+}
+
+function Marker({ lang, choose }: Pick<PlacerProps, 'lang' | 'choose'>) {
+  const t = getTranslations(lang).mapFigures;
+  const [marker, setMarker] = useState('');
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const name = marker.trim();
+        if (name) choose([{ kind: 'marker', name }], name);
+      }}
+    >
+      <TextField label={t.panel.markerName} hint={t.panel.markerHint} value={marker} maxLength={MARKER_NAME_MAX} onChange={setMarker} />
+      <Button type="submit" variant="ghost" icon="map-pin" disabled={marker.trim() === ''}>
+        {t.panel.markerPlace}
+      </Button>
+    </form>
   );
 }

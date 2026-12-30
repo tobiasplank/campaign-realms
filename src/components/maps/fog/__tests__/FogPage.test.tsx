@@ -52,7 +52,7 @@ describe('the fog tools', () => {
     expect(tool.down({ x: 20, y: 20 }, {} as PointerEvent)).toBe(false);
     expect(tool.key?.(enter as never)).toBe(false);
     expect(stroke).not.toHaveBeenCalled();
-    expect(html).toMatch(new RegExp(`<button[^>]*(?:disabled=""[^>]*aria-label="${t.page.undo}"|aria-label="${t.page.undo}"[^>]*disabled="")`));
+    expect(html).toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>(?:(?!</button>).)*${t.page.undo}</button>`));
   });
 
   it('never call the campaign empty while the characters are missing', () => {

@@ -194,7 +194,7 @@ export async function finishDrawing({ campaignId, drawing, settings, parts, agre
   // Stored by an earlier "Done" that never got an answer
   const before = named ?? (drawing.mapId === id ? null : await find(id));
   if (!before) {
-    const { placed } = await createMap({ campaignId, id, title: settings.title, folder: '', placeId: settings.placeId ?? null, picture: source, grid, cell }, keys, identity, options).catch(async (err: unknown) => {
+    const { placed } = await createMap({ campaignId, id, title: settings.title, folder: settings.folder ?? '', placeId: settings.placeId ?? null, picture: source, grid, cell }, keys, identity, options).catch(async (err: unknown) => {
       // Another DM finished the same drawing first; or an earlier try is there after all, which the next "Done" finds
       if (isStatus(err, 409)) throw new FinishConflictError();
       if (surelyNotStored(err) || err instanceof MapUploadError) throw err;

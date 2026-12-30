@@ -30,6 +30,8 @@ interface Props {
   previous?: OpenPicture;
   onClose: () => void;
   onSaved?: () => void | Promise<void>;
+  /** What else can be done with a picture of the collection */
+  own?: { shown: boolean; queued: boolean; onEnqueue: () => void; onUnqueue: () => void; onMove?: () => void; onRemove: () => void };
 }
 
 interface Chosen {
@@ -37,7 +39,7 @@ interface Chosen {
   url: string;
 }
 
-export default function PictureForm({ lang, context, previous, onClose, onSaved }: Props) {
+export default function PictureForm({ lang, context, previous, onClose, onSaved, own }: Props) {
   const dictionary = getTranslations(lang);
   const t = dictionary.presentation;
   const input = useRef<HTMLInputElement>(null);
@@ -66,13 +68,16 @@ export default function PictureForm({ lang, context, previous, onClose, onSaved 
   };
   const words = (): PictureWords => ({ ...(name.trim() ? { name: name.trim() } : {}), ...(line.trim() ? { line: line.trim() } : {}), ...(note.trim() ? { note: note.trim() } : {}), ...(once ? { once } : {}) });
 
+  const changed = previous !== undefined && (['name', 'line', 'note', 'once'] as const).some((key) => words()[key] !== previous.payload[key]);
+
   const store = async (then: 'show' | 'add' | 'save') => {
     setBusy(then);
     setProblem(null);
     try {
       if (previous) {
-        await keepPicture(context, null, words(), kept);
-        showToast(t.saved);
+        const { id, payload } = changed ? await keepPicture(context, null, words(), kept) : previous;
+        if (then === 'show') await showPicture(context, id, payload);
+        showToast(then === 'show' ? t.shownToast : t.saved);
       } else if (chosen) {
         const { id, payload } = await keepPicture(context, chosen.file, words(), kept);
         if (then === 'show') await showPicture(context, id, payload);
@@ -99,21 +104,32 @@ export default function PictureForm({ lang, context, previous, onClose, onSaved 
       open
       title={previous ? t.dialog.editTitle : t.dialog.title}
       description={previous ? undefined : t.dialog.hint}
-      icon="image"
       closeLabel={dictionary.ui.close}
       // A picture on its way is finished first
       onClose={() => !busy && onClose()}
       footer={
         previous ? (
-          <Button variant="primary" busy={busy === 'save'} onClick={() => void store('save')}>
-            {t.dialog.save}
-          </Button>
+          <>
+            {own && (
+              <Button variant="danger" className="mr-auto" disabled={busy !== null} onClick={own.onRemove}>
+                {t.remove}
+              </Button>
+            )}
+            <Button variant={own && !own.shown ? 'ghost' : 'primary'} busy={busy === 'save'} disabled={!changed || busy !== null} onClick={() => void store('save')}>
+              {t.dialog.save}
+            </Button>
+            {own && !own.shown && (
+              <Button variant="primary" busy={busy === 'show'} disabled={busy !== null} onClick={() => void store('show')}>
+                {t.dialog.showNow}
+              </Button>
+            )}
+          </>
         ) : (
           <>
-            <Button variant="secondary" icon="plus" busy={busy === 'add'} disabled={!chosen || busy !== null} onClick={() => void store('add')}>
+            <Button variant="ghost" icon="plus" busy={busy === 'add'} disabled={!chosen || busy !== null} onClick={() => void store('add')}>
               {t.dialog.add}
             </Button>
-            <Button variant="primary" icon="eye" busy={busy === 'show'} disabled={!chosen || busy !== null} onClick={() => void store('show')}>
+            <Button variant="primary" busy={busy === 'show'} disabled={!chosen || busy !== null} onClick={() => void store('show')}>
               {t.dialog.showNow}
             </Button>
           </>
@@ -151,7 +167,7 @@ export default function PictureForm({ lang, context, previous, onClose, onSaved 
                 <>
                   <Icon name="image" size="2rem" className="text-accent" />
                   <span className="font-semibold">{t.dialog.choose}</span>
-                  <span className="text-2xs text-fg-muted">{t.dialog.drop}</span>
+                  <span className="text-2xs text-fg-secondary">{t.dialog.drop}</span>
                 </>
               )}
             </button>
@@ -166,6 +182,18 @@ export default function PictureForm({ lang, context, previous, onClose, onSaved 
         <TextField label={t.dialog.line} value={line} onChange={setLine} maxLength={PICTURE_LIMITS.line} placeholder={t.dialog.linePlaceholder} hint={t.dialog.lineHint} />
         <TextField label={t.dialog.note} value={note} onChange={setNote} rows={3} maxLength={PICTURE_LIMITS.note} hint={t.dialog.noteHint} />
         <Toggle checked={once} onChange={setOnce} label={t.dialog.once} description={t.dialog.onceHint} />
+        {own && (
+          <div className="flex flex-wrap justify-center gap-x-4">
+            <Button variant="ghost" icon={own.queued ? 'close' : 'plus'} onClick={own.queued ? own.onUnqueue : own.onEnqueue}>
+              {own.queued ? t.unqueue : t.enqueue}
+            </Button>
+            {own.onMove && (
+              <Button variant="ghost" icon="folder" onClick={own.onMove}>
+                {t.gallery.moveShort}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </Dialog>
   );

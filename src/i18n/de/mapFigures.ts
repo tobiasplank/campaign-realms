@@ -4,11 +4,12 @@ import type { texts as english } from '../en/mapFigures';
 export const texts: typeof english = {
   mapFigures: {
     title: "Figuren",
+    you: "Du",
     close: "Schließen",
     unknown: "Unbekannt",
     onMap: "Auf der Karte",
     nobody: "Auf dieser Karte steht keine Figur.",
-    kept: "Verborgen, nur DM-Rollen sehen die Figur",
+    kept: "Verborgen, nur DMs sehen die Figur",
     inFog: "Im Nebel, Spieler sehen die Figur nicht",
     who: {
       own: "Dein Charakter",
@@ -19,7 +20,11 @@ export const texts: typeof english = {
       unknown: "Unbekannte Figur",
     },
     panel: {
-      open: "Figuren auf der Karte",
+      sides: { party: "Gruppe", npcs: "NPCs", markers: "Marker" },
+      sidesLabel: "Art der Figur",
+      showWord: "Zeigen",
+      placeWord: "Aufstellen",
+      cancelWord: "Abbrechen",
       noCharacters: "In dieser Kampagne gibt es noch keine Charaktere.",
       namesFailed: "Einige Namen konnten nicht geladen werden. Lade die Seite neu und versuche es noch einmal.",
       noParty: "Ohne Gruppe",
@@ -28,8 +33,6 @@ export const texts: typeof english = {
       show: "{name} auf der Karte zeigen",
       chosen: "Klicke auf die Karte",
       wholeParty: "Ganze Gruppe aufstellen",
-      npc: "NPC",
-      marker: "Marker",
       findNpc: "NPCs suchen",
       clearSearch: "Suche leeren",
       noNpc: "Kein NPC passt zu dieser Suche.",
@@ -40,8 +43,7 @@ export const texts: typeof english = {
       markerPlace: "Marker aufstellen",
       hidden: "Verborgen aufstellen",
       hiddenHint: "Spieler sehen sie erst, wenn du sie zeigst.",
-      several: "Mehrere auswählen",
-      severalHint: "Klicke die Figuren nacheinander an und ziehe dann eine davon, die anderen gehen mit.",
+      several: "Mehrere auf der Karte wählen",
     },
     placing: {
       one: "Klicke dorthin, wo {name} stehen soll.",
@@ -51,13 +53,15 @@ export const texts: typeof english = {
     chosen: {
       count: "{count} Figuren ausgewählt",
       one: "1 Figur ausgewählt",
-      none: "Klicke die Figuren an, die du auswählen möchtest.",
+      none: "Klicke die Figuren an, die du auswählen möchtest. Ziehst du dann eine davon, gehen die anderen mit.",
       show: "Zeigen",
       keep: "Verbergen",
       drop: "Abräumen",
       done: "Fertig",
     },
     window: {
+      keepHint: "Spieler sehen die Figur dann nicht",
+      showHint: "Jetzt sehen nur DMs die Figur",
       size: "Größe",
       show: "Spielern zeigen",
       keep: "Verbergen",
@@ -66,6 +70,8 @@ export const texts: typeof english = {
       npc: "NPC öffnen",
     },
     fight: {
+      head: "Kampf",
+      headRound: "Kampf, Runde {round}",
       bar: "Laufender Kampf",
       turnOf: "{name} ist am Zug",
       movement: "Bewegung {distance}",

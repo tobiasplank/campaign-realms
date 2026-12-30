@@ -18,9 +18,14 @@ export interface PlaceSources {
   pictures: Map<string, WikiImage>;
 }
 
+export interface Named {
+  id: string;
+  name: string;
+}
+
 export interface PlaceFacts {
-  shops: number;
-  quests: number;
+  shops: Named[];
+  quests: Named[];
   picture: WikiImage | null;
 }
 
@@ -46,5 +51,9 @@ export async function loadPlaceSources(campaignId: string, keys: CampaignKeys, i
 export function factsOf(sources: PlaceSources, graph: WorldGraph, nodeId: string): PlaceFacts {
   const inside = descendantIds(graph, nodeId);
   const wikiId = graph.byId.get(nodeId)?.payload.wikiId;
-  return { shops: shopsAt(sources.shops, nodeId, inside).length, quests: questBoard(sources.quests, nodeId, inside).length, picture: (wikiId && sources.pictures.get(wikiId)) || null };
+  return {
+    shops: shopsAt(sources.shops, nodeId, inside).map(({ id, payload }) => ({ id, name: payload.name })),
+    quests: questBoard(sources.quests, nodeId, inside).map(({ id, payload }) => ({ id, name: payload.title })),
+    picture: (wikiId && sources.pictures.get(wikiId)) || null,
+  };
 }

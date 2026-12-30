@@ -16,8 +16,8 @@ const map = (id: string, placeId: string | null, on: string[] = [], folder = '')
 describe('mapFolders', () => {
   const maps = [map('zoo', null, [], 'Woods'), map('attic', null, [], 'Coast'), map('cellar', 'Mill'), map('barn', null, [], 'Woods')];
 
-  it('puts maps without a folder first and sorts by name', () => {
-    expect(mapFolders(maps, '', graph, 'en').map(({ name, maps: list }) => [name, ...list.map(({ id }) => id)])).toEqual([['', 'cellar'], ['Coast', 'attic'], ['Woods', 'barn', 'zoo']]);
+  it('puts maps without a folder last and sorts by name', () => {
+    expect(mapFolders(maps, '', graph, 'en').map(({ name, maps: list }) => [name, ...list.map(({ id }) => id)])).toEqual([['Coast', 'attic'], ['Woods', 'barn', 'zoo'], ['', 'cellar']]);
   });
   it('finds every word in title, folder or place', () => {
     const found = (query: string) => mapFolders(maps, query, graph, 'en').flatMap((folder) => folder.maps.map(({ id }) => id));
@@ -61,9 +61,9 @@ describe('what the window says', () => {
     expect(long.length).toBeLessThanOrEqual(261);
     expect(long).toMatch(/word…$/);
   });
-  it('counts only persons, at any depth', () => {
-    expect(personsAt(graph, 'Vale')).toBe(1);
-    expect(personsAt(graph, 'Mira')).toBe(0);
+  it('names only persons, at any depth', () => {
+    expect(personsAt(graph, 'Vale').map(({ id }) => id)).toEqual(['Mira']);
+    expect(personsAt(graph, 'Mira')).toEqual([]);
   });
 });
 

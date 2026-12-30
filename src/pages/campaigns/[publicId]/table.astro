@@ -7,7 +7,6 @@
 import BaseDocument from '../../../layouts/BaseDocument.astro';
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
 import AccessLost from '../../../components/campaign/workspace/AccessLost.astro';
-import Icon from '../../../components/base/Icon.astro';
 import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import TableApp from '../../../components/presentation/TableApp';
 import TableScreen from '../../../components/presentation/TableScreen';
@@ -15,6 +14,7 @@ import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
+import '../../../styles/table.css';
 const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
@@ -37,16 +37,9 @@ const title = t('campaignWorkspace.menu.areas.table');
     <div class="space-y-6">
       <ModuleHeader area="table" title={title}>
         <p class="min-h-6 text-fg" data-head-line />
-        <div slot="actions" class="flex flex-wrap gap-2" data-head-actions>
-          {isDm && (
-            <button type="button" class="realm-btn realm-btn--primary" data-show-picture>
-              <Icon name="image" />
-              {t('campaignWorkspace.menu.showPicture')}
-            </button>
-          )}
-        </div>
+        <div slot="actions" class="realm-table-head" data-head-actions />
       </ModuleHeader>
-      <TableApp client:only="react" {...own} isDm={isDm} screenHref={`${campaignPath(publicId)}/table?view=screen`} />
+      <TableApp client:only="react" {...own} isDm={isDm} screenHref={`${campaignPath(publicId)}/table?view=screen`} picturesHref={`${campaignPath(publicId)}/pictures`} />
     </div>
   </CampaignAreaLayout>
 )}
