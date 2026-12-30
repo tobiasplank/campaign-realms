@@ -112,7 +112,7 @@ export default function ProposalView({ campaignId, characterId, status, revision
           return (
             <li key={item.id} className="space-y-1 rounded-lg border border-line-subtle bg-surface px-3 py-2">
               <p className="text-xs text-fg-muted">{item.label || changeTitle(step, content, labels, dictionary)}</p>
-              <p className="text-sm text-fg">{describeChange(item.change, stepBuilds(step, content), { dictionary, labels, creatureName })}</p>
+              <p className="text-sm text-fg">{describeChange(item.change, stepBuilds(step, content), { dictionary, labels, creatureName, lang })}</p>
               {item.change.kind === 'story' && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.change.text}</p>}
               {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
               {answer && (

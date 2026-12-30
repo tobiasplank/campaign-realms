@@ -24,6 +24,8 @@ export const texts = {
     save: "Save",
     cancel: "Cancel",
     houseRule: "House rule",
+    alreadyDecided: "This has already been decided.",
+    nameUnread: "The name could not be loaded. Reload the page, then you can decide.",
     tables: {
       label: "Edit table",
       insert: "Insert table",
@@ -191,7 +193,7 @@ export const texts = {
       proposal_answered: "{actor} answered your proposal in {campaign}.",
       xp_awarded: "{actor} awarded Experience Points to your character in {campaign}.",
       level_granted: "{actor} granted your character a new level in {campaign}.",
-      character_leveled: "{actor} leveled up a character in {campaign}; it waits for your approval.",
+      character_leveled: "{actor} leveled up a character in {campaign}.",
       advancement_requested: "{actor} entered experience for a character in {campaign}.",
       campaign_log: "New entries in the log of {campaign} reached {severity}.",
     },

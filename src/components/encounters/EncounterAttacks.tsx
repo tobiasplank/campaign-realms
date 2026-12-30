@@ -32,6 +32,7 @@ import NumberStepper from '../base/NumberStepper';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import '../../i18n/parts/characters';
+import '../../i18n/parts/sheetSearchWords';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightField';
 import '../../i18n/parts/terms';

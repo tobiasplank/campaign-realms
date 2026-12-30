@@ -8,7 +8,9 @@
  * until the answer says that this person is no member. A connection can also
  * die without a word (standby, another network): the server's beats stay out
  * then, and the page opens a new one, at once when it comes back to the front
- * or online. Loads that islands share (api/shared.ts)
+ * or online. A page the reader left may wait in memory for the way back; it
+ * gives its streams up, because without HTTP/2 a browser opens only six
+ * connections to us, and gets new ones when it is shown again. Loads that islands share (api/shared.ts)
  * hear of every signal first.
  */
 import { ownBuild, parseBuildSignal, parseChangeSignal, type ChangeSignal, type RealtimeTable } from './signal';
@@ -79,7 +81,7 @@ function retryLater(key: string, campaignId: string | null, connection: Connecti
   connection.retry = window.setTimeout(() => {
     connection.retry = null;
     void askStream(campaignId).then((answer) => {
-      if (!current()) return;
+      if (!current() || hidden) return;
       if (answer === 'open') connect(key, connection);
       else if (answer === 'later') retryLater(key, campaignId, connection);
       // Signed out: another tab may sign in again, and whoever listens stays
@@ -117,10 +119,33 @@ function look(wake = false, all = false): void {
 }
 
 const onWake = () => {
-  if (document.visibilityState === 'visible') look(true);
+  if (!hidden && document.visibilityState === 'visible') look(true);
 };
 /** Another network: what was open before is dead, whatever it looks like */
-const onOnline = () => look(true, true);
+const onOnline = () => {
+  if (!hidden) look(true, true);
+};
+/** The reader left the page; the browser may still keep it */
+let hidden = false;
+const onHide = () => {
+  hidden = true;
+  for (const [key, connection] of connections) {
+    connection.source.close();
+    if (connection.retry !== null) window.clearTimeout(connection.retry);
+    connection.retry = null;
+    connection.heard = null;
+    connection.gap = true;
+    const campaignId = campaignOf(key);
+    // What was loaded before may be old by the time the page is shown again
+    if (campaignId) setCampaignLive(campaignId, false);
+  }
+};
+const onShow = () => {
+  // The first time it is shown its streams are just being opened
+  if (!hidden) return;
+  hidden = false;
+  onWake();
+};
 let looking: ReturnType<typeof setInterval> | null = null;
 
 /** Watches the streams as long as there are any */
@@ -129,13 +154,15 @@ function watchStreams(): void {
   if (looking === null) {
     looking = setInterval(look, LOOK_MS);
     window.addEventListener('online', onOnline);
-    window.addEventListener('pageshow', onWake);
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('pageshow', onShow);
     document.addEventListener('visibilitychange', onWake);
   } else {
     clearInterval(looking);
     looking = null;
     window.removeEventListener('online', onOnline);
-    window.removeEventListener('pageshow', onWake);
+    window.removeEventListener('pagehide', onHide);
+    window.removeEventListener('pageshow', onShow);
     document.removeEventListener('visibilitychange', onWake);
   }
 }

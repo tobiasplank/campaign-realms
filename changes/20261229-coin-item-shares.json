@@ -1,0 +1,5 @@
+{
+  "parts": { "inventory": "minor", "design-system": "patch" },
+  "summary": "Show coin stacks and item pictures of everyone with what comes or goes while coins and items are given or taken, and never take more items than someone has",
+  "note": "20261230-see-what-everyone-has"
+}

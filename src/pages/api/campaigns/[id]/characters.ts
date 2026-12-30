@@ -42,7 +42,7 @@ export const GET: APIRoute = async (context) => {
     if (!isCharacterPublicId(characterPublicId)) return errorResponse('notFound', 404, locale);
     const sections = context.url.searchParams.get('state') === '1' ? (['state'] as const) : undefined;
     return answerLoad(locale, async () => {
-      const [record] = await loadCampaignCharacters(supabase, campaignId, { publicId: characterPublicId, strict: true, sections });
+      const [record] = await loadCampaignCharacters(supabase, campaignId, { publicId: characterPublicId, sections });
       return record ? json({ success: true, record }) : errorResponse('notFound', 404, locale);
     });
   }
@@ -53,7 +53,7 @@ export const GET: APIRoute = async (context) => {
 
   const role = campaignRoleOf(campaign.owner_id, userId, member?.role);
   if (context.url.searchParams.get('players') === '1') {
-    return answerLoad(locale, async () => json({ success: true, ...(await loadCampaignPlayers(supabase, campaignId, true)) }));
+    return answerLoad(locale, async () => json({ success: true, ...(await loadCampaignPlayers(supabase, campaignId)) }));
   }
-  return answerLoad(locale, async () => json({ success: true, ...(await loadCampaignCharacterLists(supabase, userId, campaignId, canBringCharacters(role), true)) }));
+  return answerLoad(locale, async () => json({ success: true, ...(await loadCampaignCharacterLists(supabase, userId, campaignId, canBringCharacters(role))) }));
 };

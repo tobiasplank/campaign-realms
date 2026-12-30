@@ -13,6 +13,9 @@ import { loadCampaignPlayers, UUID } from '../../../../lib/characters/server';
 import { SOURCE_PARTS } from '../../../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../../../lib/srd/rulesFilesServer';
 import { campaignPath } from '../../../../lib/campaign/invites';
+import Unread from '../../../../components/base/Unread.astro';
+import { unreadPage } from '../../../../lib/api/unread';
+import { pageRead } from '../../../../lib/characters/pages';
 const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
@@ -25,12 +28,13 @@ const backHref = `${campaignPath(publicId)}/players`;
 const partyParam = Astro.url.searchParams.get('party');
 let leaderPartyId: string | null = null;
 if (partyParam && UUID.test(partyParam)) {
-  const { data: settings } = await page.supabase
+  const { data: settings, error } = await page.supabase
     .from('campaign_party_settings')
     .select('party_id, leader:characters!campaign_party_settings_leader_character_id_fkey(owner_id, kind, npc:campaign_npcs(controller_id))')
     .eq('party_id', partyParam)
     .eq('campaign_id', campaign.id)
     .maybeSingle();
+  if (error) return unreadPage(Astro, error);
   // The leader's reader acts: the owner, for an NPC leader its controller (else its owner)
   const leader = settings?.leader;
   const npc = leader && (Array.isArray(leader.npc) ? leader.npc[0] : leader.npc);
@@ -42,22 +46,22 @@ if (!hasCampaignRight(page.role, 'hand_out_storage', { leadsParty: leaderPartyId
 const npcParam = Astro.url.searchParams.get('npc');
 const preselectNpc = npcParam && UUID.test(npcParam) ? npcParam : null;
 
-const [{ members, records }, rulesFiles] = await Promise.all([loadCampaignPlayers(page.supabase, campaign.id), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
+const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('distribution.wizardTitle')} current="players" width="wide">
-  <DistributionWizard
+  {players ? <DistributionWizard
     client:only="react"
     lang={locale}
     userId={page.userId}
     campaignId={campaign.id}
     rules={page.workspace.character_rules}
     rulesFiles={rulesFiles}
-    members={members}
-    records={records}
+    members={players.value.members}
+    records={players.value.records}
     isDm={isDm && !leaderPartyId}
     leaderPartyId={leaderPartyId}
     backHref={backHref}
     preselectNpc={preselectNpc}
-  />
+  /> : <Unread title={t('unread.players')} />}
 </CampaignAreaLayout>

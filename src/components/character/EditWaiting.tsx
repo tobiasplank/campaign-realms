@@ -17,10 +17,11 @@ interface EditWaitingProps {
   characterId: string;
   ownerName: string;
   userId: string;
-  t: TranslationDictionary['characterEdits'];
+  dictionary: TranslationDictionary;
 }
 
-export default function EditWaiting({ campaignId, characterId, ownerName, userId, t }: EditWaitingProps) {
+export default function EditWaiting({ campaignId, characterId, ownerName, userId, dictionary }: EditWaitingProps) {
+  const t = dictionary.characterEdits;
   const [edit, setEdit] = useState<StoredEdit | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(

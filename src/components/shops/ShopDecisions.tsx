@@ -9,17 +9,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import Button from '../base/Button';
 import SelectField from '../base/SelectField';
+import { AcceptButton, NameHint } from '../campaign/workspace/AcceptButton';
 import Tag from '../base/Tag';
 import type { Identity } from '../../lib/crypto/identity';
 import { decideShopOrder, loadDecisionRequests, type DecisionRequest, type OpenShop } from '../../lib/shops';
 import type { RepairRecord, TradeLine } from '../../lib/shops/shop';
 import { repairTargets } from '../../lib/shops/order';
+import type { NameState } from '../../lib/campaign/nameState';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { defaultStage } from '../../lib/items/conditions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { priceLabel, stageLabel, type ShopContext, type ShopLabels } from './ShopsApp';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 
 interface ShopDecisionsProps {
   shop: OpenShop;
@@ -32,6 +36,8 @@ interface ShopDecisionsProps {
   characterName: (id: string) => string;
   /** Title of a paper on the shelf */
   titleOf: (paperId: string) => string | undefined;
+  /** What is known about the character: only then the DM knows whose order it is */
+  nameState: (id: string) => NameState;
   onChanged: () => Promise<void>;
 }
 
@@ -80,7 +86,8 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
     setBusy(request.distributionId);
     try {
       const outcome = await decideShopOrder(props.campaignId, context.keys, props.identity, request.distributionId, approve, request.decidesRepairs ? chosen(request) : []);
-      showToast(outcome === null ? t.decisions.gone : outcome === 'booked' ? t.decisions.booked : t.decisions.declined, outcome === 'booked' ? 'success' : 'info');
+      if (outcome === 'waiting') showToast(t.decisions.failed, 'danger');
+      else showToast(outcome === null ? t.decisions.gone : outcome === 'booked' ? t.decisions.booked : t.decisions.declined, outcome === 'booked' ? 'success' : 'info');
       await Promise.all([load(), props.onChanged()]);
     } catch (err) {
       console.error('[shops] Deciding an order failed:', err);
@@ -142,13 +149,12 @@ export default function ShopDecisions(props: ShopDecisionsProps) {
                 {request.priced.problems.length > 0 && <p className="text-2xs text-danger">{t.reasons[request.priced.problems[0]]}</p>}
               </>
             )}
+            <NameHint state={props.nameState(request.characterId)} dictionary={props.dictionary} />
             <div className="flex flex-wrap gap-2 pt-1">
               {!CLOSED.includes(request.unchecked) && (
-                <Button variant="primary" size="sm" icon="check" busy={busy === request.distributionId} disabled={busy !== null} onClick={() => void decide(request, true)}>
-                  {t.decisions.approve}
-                </Button>
+                <AcceptButton state={props.nameState(request.characterId)} label={t.decisions.approve} busy={busy === request.distributionId} disabled={busy !== null} onAccept={() => void decide(request, true)} dictionary={props.dictionary} />
               )}
-              <Button variant="ghost" size="sm" icon="close" disabled={busy !== null} onClick={() => void decide(request, false)}>
+              <Button variant="ghost" size="sm" icon="close" disabled={busy !== null || (props.nameState(request.characterId) === 'unread' && playersUnread() !== null)} onClick={() => void decide(request, false)}>
                 {t.decisions.decline}
               </Button>
             </div>

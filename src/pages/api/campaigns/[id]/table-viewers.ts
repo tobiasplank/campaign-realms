@@ -8,7 +8,7 @@ import type { APIRoute } from 'astro';
 import { logApiError } from '../../../../lib/api/errors';
 import { toCampaignRole } from '../../../../lib/campaign/roles';
 import { contentError, contentRequest } from '../../../../lib/campaignContent/server';
-import { loadPeople } from '../../../../lib/characters/server';
+import { loadPeople, orUnread } from '../../../../lib/characters/server';
 import { json } from '../../../../lib/http';
 import { WindowLimiter } from '../../../../lib/planning/live';
 import { TableViewers } from '../../../../lib/presentation/viewers';
@@ -33,6 +33,8 @@ export const POST: APIRoute = async (context) => {
     viewers.note(campaignId, userId);
     return json({ success: true, names: null });
   }
-  const people = await loadPeople(supabase, viewers.present(campaignId));
+  // Without the names the page would say that nobody looks
+  const people = await orUnread(loadPeople(supabase, viewers.present(campaignId)));
+  if (!people) return contentError('loadFailed', 500, locale);
   return json({ success: true, names: [...people.values()].map(({ name }) => name) });
 };

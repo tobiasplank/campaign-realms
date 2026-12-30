@@ -1,0 +1,31 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "inventory",
+  "title": {
+    "en": "Handing out: see what everyone has",
+    "de": "Verteilen: sehen, was jeder hat"
+  },
+  "points": [
+    {
+      "en": "When you hand out coins, Experience Points or items, you see for every character what they have and what they gain.",
+      "de": "Verteilst du Münzen, Erfahrungspunkte oder Gegenstände, siehst du bei jedem Charakter, was er hat und was dazukommt."
+    },
+    {
+      "en": "This works for taking away too. You can't take more items or coins than someone has.",
+      "de": "Das geht auch beim Wegnehmen. Mehr Gegenstände oder Münzen, als jemand hat, kannst du nicht wegnehmen."
+    },
+    {
+      "en": "For Experience Points a bar shows how far it is to the next level.",
+      "de": "Bei Erfahrungspunkten zeigt ein Balken, wie weit es bis zur nächsten Stufe ist."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261230-see-what-everyone-has/shares-en.webp",
+    "de": "/releases/20261230-see-what-everyone-has/shares-de.webp"
+  },
+  "alt": {
+    "en": "Two characters with their stacks of coins; 40 gold pieces are added to each stack of gold",
+    "de": "Zwei Charaktere mit ihren Münzstapeln, bei jedem kommen 40 Goldmünzen dazu"
+  }
+}

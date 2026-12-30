@@ -62,7 +62,7 @@ interface Input {
 
 export function useHandover({ state, dictionary, lang, isDm, userId, graph, onGone }: Input): { actionsOf: (document: OpenDocument) => PaperActions; nameOf: (document: OpenDocument) => string; dialog: ReactNode } {
   const t = dictionary.documents;
-  const { names, ownCharacterIds, recipients } = state;
+  const { names, ownCharacterIds, recipients, playersMissing } = state;
   const [passing, setPassing] = useState<string | null>(null);
   const unknown = dictionary.codex.audience.unknown;
   const characterName = (id: string) => names.characters.get(id) ?? unknown;
@@ -95,6 +95,7 @@ export function useHandover({ state, dictionary, lang, isDm, userId, graph, onGo
   };
 
   const stepsOf = (document: OpenDocument): PaperActions => {
+    if (playersMissing) return { menu: [], hint: playersMissing };
     const movable = document.inside.state === 'open' || (document.inside.state === 'sealed' && document.sealedKey !== null);
     if (isDm || !recipients || !movable) return NONE;
     const [party] = holdersOf(document, recipients).parties;
@@ -142,10 +143,13 @@ export function useHandover({ state, dictionary, lang, isDm, userId, graph, onGo
   const carrier = carrierOf(document);
   const characters = recipients.characters
     .filter((entry) => entry.characterId !== carrier)
-    .map((entry): PassTarget => ({ key: `c:${entry.characterId}`, name: characterName(entry.characterId), blocked: receiversOf(`c:${entry.characterId}`, recipients) === null }))
+    .map(({ characterId: id }): PassTarget => {
+      const closed = receiversOf(`c:${id}`, recipients) === null ? t.passDialog.blocked : null;
+      return { key: `c:${id}`, name: characterName(id), blocked: names.characters.has(id) ? closed : t.passDialog.unnamed };
+    })
     .sort((a, b) => compareLabels(a.name, b.name, lang));
   // Only entries the reader can open are in their graph: nobody hidden is offered, and the search doesn't know them either
-  const npcs = (graph?.nodes ?? []).filter((node) => matchesKind(node.payload.type, 'person')).map((node): PassTarget => ({ key: `w:${node.id}`, name: node.payload.title, blocked: false }));
+  const npcs = (graph?.nodes ?? []).filter((node) => matchesKind(node.payload.type, 'person')).map((node): PassTarget => ({ key: `w:${node.id}`, name: node.payload.title, blocked: null }));
   return {
     actionsOf,
     nameOf,

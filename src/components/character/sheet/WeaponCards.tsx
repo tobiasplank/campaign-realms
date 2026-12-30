@@ -24,7 +24,7 @@ import SegmentedControl from '../../base/SegmentedControl';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { pageLocale } from '../../../i18n/load';
 import '../../../i18n/parts/ammunition';
-import '../../../i18n/parts/assistant';
+import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/content';
@@ -46,6 +46,7 @@ import SpentAmmo from './SpentAmmo';
 import { ammoText, useShots, type Ammo } from './useShots';
 import type { RulesLabels } from '../labels';
 import { useItemCareContext } from '../useItemCare';
+import { useWearerCheck } from '../wearer';
 import ConditionRing from './ConditionRing';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter } from './searchContext';
@@ -92,6 +93,7 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
   };
   const all = weaponAttacks(sheet, content);
   const attacks = all.filter((attack) => visible(searchId.attack(attack.ref)));
+  const wearers = useWearerCheck(dictionary);
   const fight = useSheetFight();
   const recover = ledger?.recover;
   /** Without shots fired with nothing left: they took nothing, so there is nothing to look for */
@@ -117,6 +119,7 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
             dictionary={dictionary}
             roller={roller}
             wield={wield}
+            lock={attack.ref === UNARMED_STRIKE ? null : wearers.lock(itemOf(attack.ref))}
             itemOf={itemOf}
             held={attack.ref === UNARMED_STRIKE ? 1 : Math.max(1, heldOf(attack.ref, attack.condition))}
             ammo={ammoOf(attack.ref)}
@@ -145,6 +148,7 @@ function WeaponCard({
   dictionary,
   roller,
   wield,
+  lock,
   itemOf,
   held,
   ammo,
@@ -160,6 +164,8 @@ function WeaponCard({
   dictionary: TranslationDictionary;
   roller?: Roller;
   wield?: WeaponCardsProps['wield'];
+  /** Whom it fits, where that isn't this character: it can't be taken in hand, only stay there */
+  lock: string | null;
   itemOf: (ref: string) => ItemLike;
   held: number;
   /** The ammunition the weapon needs, as the campaign's content resolves it */
@@ -210,7 +216,9 @@ function WeaponCard({
   const ammoState = ammoLeft === null ? null : ammoLevel(ammoLeft);
 
   const mustHold = !!wield && !unarmed;
-  const blocked = attack.unusable ? conditionTexts.unusable : mustHold && hands === 'none' ? play.holdToAttack : null;
+  // It doesn't fit this character; in hand already, it may still change hands
+  const locked = mustHold && hands === 'none' ? lock : null;
+  const blocked = attack.unusable ? conditionTexts.unusable : locked ? locked : mustHold && hands === 'none' ? play.holdToAttack : null;
   const twoHanded = hands === 'both' && handed === 'versatile' && attack.versatile;
   const damage = twoHanded ? attack.versatile! : attack.damage;
   const damageType = dictionary.vocabulary.damageTypes[attack.damageType];
@@ -262,7 +270,7 @@ function WeaponCard({
         <InfoMarker className="realm-info-dot--slide -mr-1 -mt-0.5 [--slide-gap:0.75rem]" />
       </div>
 
-      {mustHold && (
+      {mustHold && !locked && (
         <SegmentedControl<Hands>
           label={formatMessage(play.handsLabel, { weapon: title })}
           value={hands}
@@ -314,7 +322,7 @@ function WeaponDetails({ attack, sheet, content, labels, dictionary }: { attack:
   ];
   return (
     <div className="space-y-4">
-      <AiStageTag labels={dictionary.assistant} marked={item?.ai} />
+      <AiStageTag labels={dictionary.aiMark} marked={item?.ai} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
         {rows.map(([term, value]) => (
           <div key={term} className="contents">

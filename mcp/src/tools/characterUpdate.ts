@@ -199,6 +199,7 @@ export function planUpdate(character: LoadedCharacter, request: UpdateRequest, l
   if (request.xp !== null) {
     if (!rules) throw new Error('The campaign\'s rules could not be loaded, so Experience Points cannot be set. Try again later.');
     if (rules.advancement === 'free') throw new Error('This campaign counts no Experience Points (characters level freely). A DM can change this in the campaign settings.');
+    if (rules.advancement === 'milestone') throw new Error('This campaign advances by milestones, so Experience Points would change nothing. A DM grants the next level on the character\'s sheet in the app.');
     if (!standing) throw new Error('The Experience Points could not be loaded. Try again later.');
     if (standing.xp !== request.xp) xp = { from: standing.xp, to: request.xp };
   }
@@ -229,10 +230,11 @@ export function planUpdate(character: LoadedCharacter, request: UpdateRequest, l
 interface Words {
   dictionary: TranslationDictionary;
   labels: RulesLabels;
+  lang: Locale;
 }
 
 /** Proposals of the assistant never name a companion */
-const changeTexts = ({ dictionary, labels }: Words) => ({ dictionary, labels, creatureName: (creature: string) => creature });
+const changeTexts = ({ dictionary, labels, lang }: Words) => ({ dictionary, labels, lang, creatureName: (creature: string) => creature });
 
 /** The points of the proposal; without words of their own, so the player reads their titles in the app's language */
 export const proposalItems = (plan: SheetPlan, random: () => number = Math.random): ProposalItem[] =>
@@ -497,7 +499,7 @@ export function characterUpdateTools({ session }: ToolContext): Tool[] {
           const character = own ? await loadOwnCharacter(session, own, lang) : await loadSharedCharacter(open, id, lang);
           const other: Locale = lang === 'en' ? 'de' : 'en';
           const [dictionary, otherDictionary] = await Promise.all([loadTranslations(lang), loadTranslations(other)]);
-          const words: Words = { dictionary, labels: character.labels };
+          const words: Words = { dictionary, labels: character.labels, lang };
           const plan = planUpdate(character, request, [character.labels, createRulesLabels(otherDictionary, other, character.content, character.section.references)]);
           if (isEmptyPlan(plan)) {
             session.undo.drop(record);

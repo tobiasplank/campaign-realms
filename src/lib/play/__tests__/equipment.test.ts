@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bothHands, equip, fitsSlot, handednessOf, healingOf, isConsumable, parseEquipped, setGrip, stowFuel, unequip, wornFromLines, wornFromState, wornNow } from '../equipment';
+import { slotFor } from '../slotFor';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { fighterBuild, ref, srd } from '../../rules/srd521/__tests__/fixtures';
 
@@ -131,3 +132,24 @@ describe('stage changes of worn items', () => {
   });
 });
 
+
+describe('where "Equip" puts an item', () => {
+  const held = (...items: string[]) => items.reduce((worn, item) => equip(worn, slotFor(itemOf(item), worn, itemOf)!, { ref: item }, 9, itemOf), {});
+  it('takes the slot it fits, and none for what is not worn', () => {
+    expect(slotFor(itemOf(chain), {}, itemOf)).toBe('chest');
+    expect(slotFor(itemOf(shield), {}, itemOf)).toBe('offHand');
+    expect(slotFor(itemOf(rope), {}, itemOf)).toBeNull();
+  });
+  it('puts a weapon into the main hand and a second one into the off hand only when both are Light', () => {
+    expect(held(dagger, dagger)).toEqual({ mainHand: { ref: dagger }, offHand: { ref: dagger } });
+    expect(held(ref('item', 'longsword'), dagger)).toEqual({ mainHand: { ref: dagger } });
+  });
+  it('puts a torch beside a weapon, but not beside one that needs both hands', () => {
+    const torch = ref('item', 'torch');
+    expect(held(dagger, torch)).toEqual({ mainHand: { ref: dagger }, offHand: { ref: torch } });
+    expect(held(greatsword, torch)).toEqual({ mainHand: { ref: torch } });
+  });
+  it('takes the place of what is worn where nothing is free', () => {
+    expect(held(leather, chain)).toEqual({ chest: { ref: chain } });
+  });
+});

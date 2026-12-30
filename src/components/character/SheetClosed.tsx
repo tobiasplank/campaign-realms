@@ -17,18 +17,25 @@ const EXPLAIN_MS = 4_000;
 
 interface SheetClosedProps {
   state: 'loading' | 'key' | 'failed' | 'denied';
+  /** Why the reader can't open it, and what helps */
+  denied?: { title: string; text: string };
   onRetry: () => void;
   dictionary: TranslationDictionary;
 }
 
-export default function SheetClosed({ state, onRetry, dictionary }: SheetClosedProps) {
+export default function SheetClosed({ state, denied, onRetry, dictionary }: SheetClosedProps) {
   const t = dictionary.characters.review;
   const explain = useDelayedFlag(state === 'key', EXPLAIN_MS);
   if (state === 'failed') return <LoadFailed text={t.sheetFailed} onRetry={onRetry} dictionary={dictionary} />;
   return (
     <section className="p-5 rounded-xl border border-line realm-surface">
       {state === 'denied' ? (
-        <p className="text-sm text-fg-muted">{t.sheetLocked}</p>
+        denied && (
+          <div className="space-y-2">
+            <p className="font-semibold text-fg">{denied.title}</p>
+            <p className="text-sm text-fg-secondary">{denied.text}</p>
+          </div>
+        )
       ) : (
         <div role="status" className="space-y-1 py-6 text-center text-sm text-fg-muted">
           <p className="flex items-center justify-center gap-2">

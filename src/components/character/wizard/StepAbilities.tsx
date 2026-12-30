@@ -30,6 +30,7 @@ import {
 } from '../../../lib/rules/srd521/abilities';
 import { ABILITY_METHODS, type AbilityMethod, type AbilityScores, type CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { StepProps } from './types';
+import IncreasePicker from '../IncreasePicker';
 import { ABILITY_METHOD_ANCHOR, BACKGROUND_INCREASES_ANCHOR } from '../../../lib/characters/wizardChecklist';
 import { useRollStream } from '../../play/RollStream';
 
@@ -119,17 +120,7 @@ export default function StepAbilities({
   // Background increases
   const allowed = resolved.background?.data.abilityScores ?? [];
   const bonus = increases === 'background' ? build.backgroundBonus : {};
-  const bonusMode: 'split' | 'even' = Object.values(bonus).includes(2) || allowed.length < 3 ? 'split' : 'even';
-  const plusTwo = allowed.find((ability) => bonus[ability] === 2) ?? null;
-  const plusOne = bonusMode === 'split' ? (allowed.find((ability) => bonus[ability] === 1) ?? null) : null;
   const setBonus = (value: CharacterBuild['backgroundBonus']) => update({ build: { ...build, backgroundBonus: value } });
-  const setSplit = (two: Ability | null, one: Ability | null) => {
-    const value: CharacterBuild['backgroundBonus'] = {};
-    if (two) value[two] = 2;
-    if (one && one !== two) value[one] = 1;
-    setBonus(value);
-  };
-  const abilityOptions = allowed.map((ability) => ({ value: ability, label: labels.abilityShort(ability) }));
 
   return (
     <div className="space-y-6">
@@ -174,39 +165,7 @@ export default function StepAbilities({
             <p className="text-xs text-fg-muted">
               {formatMessage(t.bonusText, { abilities: allowed.map(labels.ability).join(', ') })}
             </p>
-            <SegmentedControl
-              label={t.bonusTitle}
-              value={Object.keys(bonus).length === 0 ? null : bonusMode}
-              onChange={(mode) =>
-                mode === 'even' ? setBonus(Object.fromEntries(allowed.map((ability) => [ability, 1]))) : setSplit(allowed[0], allowed[1])
-              }
-              options={[
-                { value: 'split' as const, label: t.bonusModes.split },
-                ...(allowed.length >= 3 ? [{ value: 'even' as const, label: t.bonusModes.even }] : []),
-              ]}
-            />
-            {bonusMode === 'split' && Object.keys(bonus).length > 0 && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-semibold text-fg-secondary">{t.plusTwo}</span>
-                  <SegmentedControl
-                    label={t.plusTwo}
-                    value={plusTwo}
-                    onChange={(value) => setSplit(value, value === plusOne ? plusTwo : plusOne)}
-                    options={abilityOptions}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-semibold text-fg-secondary">{t.plusOne}</span>
-                  <SegmentedControl
-                    label={t.plusOne}
-                    value={plusOne}
-                    onChange={(value) => setSplit(value === plusTwo ? plusOne : plusTwo, value)}
-                    options={abilityOptions}
-                  />
-                </div>
-              </div>
-            )}
+            <IncreasePicker allowed={allowed} value={bonus} base={abilities?.base ?? null} labels={labels} t={t} onChange={setBonus} />
           </>
         )}
       </section>

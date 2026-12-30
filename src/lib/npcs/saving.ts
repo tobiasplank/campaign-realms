@@ -44,6 +44,15 @@ function dmTarget(keys: CampaignKeys) {
   return { publicKeys, version };
 }
 
+/** Keys of the assigned member, null when nobody is assigned. Without them nothing is sealed anew: the member would lose the NPC without a word. */
+function assignedKeys(record: NpcRecord, list: NpcListResponse) {
+  const { controllerId } = record.settings;
+  if (!controllerId) return null;
+  const publicKeys = list.memberKeys[controllerId];
+  if (!publicKeys) throw new CharacterApiError(422, 'member keys missing');
+  return { controllerId, publicKeys };
+}
+
 /** What an NPC section holds: a character's section, or for NPCs with a stat block its sheet and play state */
 export type NpcSectionValue<S extends CharacterSectionName> = S extends 'state'
   ? SectionValues['state'] | NpcStatBlockPlay
@@ -126,6 +135,8 @@ async function revealWithKey(campaignId: string, npcId: string, keyVersion: numb
  */
 export async function setNpcRevealed(record: NpcRecord, revealed: boolean, list: NpcListResponse, keys: CampaignKeys, identity: Identity): Promise<void> {
   if (!revealed) {
+    // Before the first write, so nothing stays half done
+    assignedKeys(record, list);
     await post(record.campaignId, record.id, { action: 'reveal', revealed: false });
     await rekeyCard(record, list, keys, identity);
     return;
@@ -140,8 +151,7 @@ async function rekeyCard(record: NpcRecord, list: NpcListResponse, keys: Campaig
   const opened = await openNpcSection(record, 'card', list, keys, identity);
   if (!opened.ok) throw new CharacterApiError(422, 'locked');
   const dm = dmTarget(keys);
-  const controllerId = record.settings.controllerId;
-  const controllerKeys = controllerId ? list.memberKeys[controllerId] : null;
+  const assigned = assignedKeys(record, list);
   const { key } = newSectionHandle(record.keyVersion);
   const revision = opened.handle.revision + 1;
   const envelope = await sealSection(key, { characterId: record.id, section: 'card', keyVersion: record.keyVersion, revision }, opened.value, identity.signingKeys);
@@ -153,11 +163,11 @@ async function rekeyCard(record: NpcRecord, list: NpcListResponse, keys: Campaig
       wrappedKey: await wrapKeyForDm(key, wrapContext(record.id, 'card', record.keyVersion, 'campaign_gm', record.campaignId), dm.publicKeys),
     },
   ];
-  if (controllerId && controllerKeys) {
+  if (assigned) {
     grants.push({
       section: 'card',
       recipientKind: 'controller',
-      wrappedKey: await wrapKeyForController(key, wrapContext(record.id, 'card', record.keyVersion, 'controller', controllerId), controllerKeys),
+      wrappedKey: await wrapKeyForController(key, wrapContext(record.id, 'card', record.keyVersion, 'controller', assigned.controllerId), assigned.publicKeys),
     });
   }
   await post(record.campaignId, record.id, { action: 'reseal', section: 'card', envelope, grants });
@@ -176,6 +186,7 @@ export class NpcNotesKept extends Error {
  * play state are moved before anybody gets those two.
  */
 export async function assignNpc(record: NpcRecord, userId: string | null, canPlay: boolean, list: NpcListResponse, keys: CampaignKeys, identity: Identity): Promise<void> {
+  if (userId && !list.memberKeys[userId]) throw new CharacterApiError(422, 'member keys missing');
   // Every list of NPCs reads this file and few assign one, so the ledger loads here; before the first write, so nothing stays half done
   const [{ shareNpcEntries }, { settleNpc }] = await Promise.all([import('../campaign/inventoryStore'), import('./secretStore')]);
   if (userId && canPlay) {
@@ -223,6 +234,8 @@ async function saveCombat<Sheet extends NpcSectionValue<'sheet'>, State extends 
   identity: Identity,
 ): Promise<void> {
   const { campaignId, id, keyVersion } = record;
+  // New sections are given to the assigned member, too: asked before the first write (only DM roles add sections)
+  const assigned = record.settings.canPlay && (!record.sections.sheet || !record.sections.state) ? assignedKeys(record, list) : null;
   const created: { section: CharacterSectionName; key: Uint8Array }[] = [];
   const sheetHandle = sheet.handle ?? (await nextHandle(record, 'sheet', keys, identity));
   await saveNpcSection(campaignId, id, 'sheet', sheet.value, sheetHandle, keys, identity);
@@ -236,14 +249,12 @@ async function saveCombat<Sheet extends NpcSectionValue<'sheet'>, State extends 
   }
   if (record.settings.combat !== combat) await setNpcCombat(record, combat);
 
-  const controllerId = record.settings.controllerId;
-  const controllerKeys = controllerId ? list.memberKeys[controllerId] : null;
-  if (created.length > 0 && controllerId && controllerKeys && record.settings.canPlay) {
+  if (created.length > 0 && assigned) {
     const grants: NpcGrantWrite[] = await Promise.all(
       created.map(async ({ section, key }) => ({
         section,
         recipientKind: 'controller' as const,
-        wrappedKey: await wrapKeyForController(key, wrapContext(id, section, keyVersion, 'controller', controllerId), controllerKeys),
+        wrappedKey: await wrapKeyForController(key, wrapContext(id, section, keyVersion, 'controller', assigned.controllerId), assigned.publicKeys),
       })),
     );
     await post(campaignId, id, { action: 'grants', grants });

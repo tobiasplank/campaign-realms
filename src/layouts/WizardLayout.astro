@@ -1,7 +1,9 @@
 ---
 /**
  * WizardLayout: page shell for every wizard (campaign creation and
- * settings, character creation). Navbar on top, wizard island below.
+ * settings, character creation). Navbar on top, wizard island below. What
+ * the slot "clock" holds stands between them and may use the middle of the
+ * navbar (SessionClock.tsx).
  */
 import Layout from './Layout.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
@@ -23,8 +25,11 @@ const user = Astro.locals.user;
 <Layout title={title} units={units}>
   <div class="min-h-screen flex flex-col">
     <AppNavbar sticky brandHref="/dashboard">
+      {Astro.slots.has('clock') && <div slot="middle" class="hidden" data-session-clock></div>}
       {user && <ProfileDropdown user={user} />}
     </AppNavbar>
+
+    <slot name="clock" />
 
     <main class:list={['flex-1 mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8', wide ? 'realm-wizard-main--wide' : 'max-w-7xl']}>
       <slot />

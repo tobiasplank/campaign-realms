@@ -9,7 +9,7 @@ import { logApiError } from '../api/errors';
 import { allPages, idChunks } from '../api/paging';
 import { createSupabaseServerClient } from '../supabase';
 import { limitErrorResponse } from '../storage/media';
-import { loadPeople, UUID } from '../characters/server';
+import { loadPeople, noteUnread, orUnread, UUID } from '../characters/server';
 import { toCampaignContentKind, toCampaignContentVisibility, type CampaignContentKind } from '../../types/database.types';
 import { CONTENT_TAKEN, rowToEnvelope, rowToGrant, type ContentGrant, type ContentRecord, type ContentRevisionRecord } from './wire';
 
@@ -112,7 +112,7 @@ async function loadGrants(supabase: ServerClient, campaignId: string, ids: reado
  * that names it, and with it everything they do by the outline; nothing follows these kinds there.
  * Every new kind goes in here (outline.test.ts).
  */
-export const KINDS_ON_REQUEST: readonly CampaignContentKind[] = ['npc_secret', 'picture_albums'];
+export const KINDS_ON_REQUEST: readonly CampaignContentKind[] = ['npc_secret', 'picture_albums', 'sheet_allowance'];
 
 /** Kind, visibility and pending key change of every row the caller may read (RLS). With `kinds` the database checks the rights of those rows only. */
 export async function loadContentOutline(supabase: ServerClient, campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>[] | null> {
@@ -151,12 +151,10 @@ export async function loadCampaignContent(
   const ids = rows.map((row) => row.id);
   const [grantRows, people] = await Promise.all([
     loadGrants(supabase, campaignId, ids),
-    loadPeople(
-      supabase,
-      rows.flatMap((row) => (row.author_id ? [row.author_id] : [])),
-    ),
+    orUnread(loadPeople(supabase, rows.flatMap((row) => (row.author_id ? [row.author_id] : [])))),
   ]);
-  if (!grantRows) return null;
+  // Without its author's keys a row would look forged
+  if (!grantRows || !people) return null;
 
   const grantsByContent = new Map<string, ContentGrant[]>();
   for (const row of grantRows) {
@@ -191,12 +189,13 @@ export async function loadCampaignContent(
 
 /** Older versions of one content row, newest first (RLS: DM roles only) */
 export async function loadContentRevisions(supabase: ServerClient, campaignId: string, contentId: string): Promise<ContentRevisionRecord[]> {
-  const { data: rows } = await supabase
+  const { data: rows, error } = await supabase
     .from('campaign_content_revisions')
     .select('revision, visibility, key_version, iv, ciphertext, signature, author_id, saved_at')
     .eq('campaign_id', campaignId)
     .eq('content_id', contentId)
     .order('revision', { ascending: false });
+  noteUnread(error);
   if (!rows?.length) return [];
   const people = await loadPeople(
     supabase,

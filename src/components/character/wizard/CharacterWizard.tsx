@@ -51,10 +51,13 @@ import { saveDraft, type StoredDraft } from '../../../lib/characters/ownSave';
 import { replacedPictures } from '../../../lib/characters/replacedPictures';
 import { type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
+import Alert from '../../base/Alert';
+import { useAllowances } from '../useAllowances';
 import StepParty, { type WizardParties } from './StepParty';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
 import { ChecklistButton, ChecklistPanel, openTask } from './WizardChecklist';
-import { firstOpen } from '../../../lib/characters/wizardChecklist';
+import { anchorOf, firstOpen } from '../../../lib/characters/wizardChecklist';
+import { focusTarget } from '../../../lib/ui/focusTarget';
 import { RollStreamProvider } from '../../play/RollStream';
 import { joinParty } from '../../../lib/campaign/parties';
 import { forgetDraftCampaign, rememberDraftCampaign } from '../../../lib/characters/draftCampaign';
@@ -171,6 +174,7 @@ export function Editor({
 }) {
   const t = dictionary.characterWizard;
   const [data, setData] = useState<CharacterDraft>(initial);
+  const { points: allowed, unknown: allowedUnknown } = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, data.references), [dictionary, lang, content, data.references]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
   // "Saving..." shows only when a save takes longer than a moment; until then the changes count as unsaved ([UI-6])
@@ -296,6 +300,7 @@ export function Editor({
             dictionary,
             options: { ...toRulesOptions(rules), maxStartingLevel: undefined, maxLevel: after.build.level },
             conform: toConformRules(rules, false),
+            allowed,
           });
         }
         return saved.handle;
@@ -358,12 +363,19 @@ export function Editor({
     const key = new URLSearchParams(window.location.search).get(STEP_PARAM);
     return key ? { key, nonce: 1 } : null;
   });
+  // A link to one open choice names it behind `#`: point at it once, then forget it, or every later step would keep it
+  useEffect(() => {
+    const anchor = anchorOf(window.location.hash);
+    if (!anchor) return;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    focusTarget(anchor);
+  }, []);
   // The checklist opens steps from outside the step content (S5)
   const jump = useCallback((key: string) => setRequestedStep((previous) => ({ key, nonce: (previous?.nonce ?? 1) + 1 })), []);
 
   const steps: WizardStep<CharacterDraft>[] = [
     ...(parties && parties.data.parties.length > 0
-      ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} labels={dictionary.parties} /> }]
+      ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} dictionary={dictionary} /> }]
       : []),
     build.classStep,
     build.originStep,
@@ -547,9 +559,12 @@ export function Editor({
       aside={aside}
       asideTitle={t.checklist.title}
       contentTop={
+        <>
+        {allowedUnknown && issues.some(({ severity }) => severity === 'error') && <Alert tone="warning" className="mb-4">{dictionary.characters.fixes.allowedUnknown}</Alert>}
         <div className="mb-4 xl:hidden">
           <ChecklistButton {...checklistProps} />
         </div>
+        </>
       }
       onIncomplete={() => {
         const first = firstOpen(build.checklist);

@@ -73,6 +73,7 @@ export interface ChangeTexts {
   dictionary: TranslationDictionary;
   labels: RulesLabels;
   creatureName: (creature: string) => string;
+  lang: string;
 }
 
 /**
@@ -80,7 +81,7 @@ export interface ChangeTexts {
  * choice may stand in, the build after the change first: a new species
  * opens choices the former build doesn't have.
  */
-export function describeChange(change: BuildChange, resolved: readonly ResolvedBuild[], { dictionary, labels, creatureName }: ChangeTexts): string {
+export function describeChange(change: BuildChange, resolved: readonly ResolvedBuild[], { dictionary, labels, creatureName, lang }: ChangeTexts): string {
   const t = dictionary.proposals;
   const picks = (slotId: string, values: readonly string[]) =>
     values
@@ -92,6 +93,12 @@ export function describeChange(change: BuildChange, resolved: readonly ResolvedB
       .join(', ');
   const scores = (values: Partial<Record<Ability, number>>, text: (value: number) => string) =>
     ABILITIES.flatMap((ability) => (values[ability] === undefined ? [] : [`${labels.abilityShort(ability)} ${text(values[ability])}`])).join(', ');
+  const increases = (values: Partial<Record<Ability, number>>) =>
+    new Intl.ListFormat(lang).format(
+      ABILITIES.flatMap((ability) => (values[ability] ? [{ ability, points: values[ability] ?? 0 }] : []))
+        .sort((a, b) => b.points - a.points)
+        .map(({ ability, points }) => formatMessage(dictionary.characters.increases.byPoints, { ability: labels.ability(ability), points })),
+    );
 
   switch (change.kind) {
     case 'note':
@@ -113,7 +120,7 @@ export function describeChange(change: BuildChange, resolved: readonly ResolvedB
     case 'abilities':
       return formatMessage(t.finalScores, { scores: scores(change.base, String) });
     case 'background-bonus':
-      return Object.keys(change.bonus).length > 0 ? formatMessage(t.backgroundBonus, { scores: scores(change.bonus, labels.modifier) }) : t.cleared;
+      return Object.keys(change.bonus).length > 0 ? formatMessage(t.backgroundBonus, { scores: increases(change.bonus) }) : t.cleared;
     case 'story':
       return dictionary.characterWizard.detailsStep.fields[change.field];
     case 'alignment':

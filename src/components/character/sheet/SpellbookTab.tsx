@@ -22,7 +22,9 @@ import DetailDrawer from '../../base/DetailDrawer';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/restChoices';
 import '../../../i18n/parts/items';
+import '../../../i18n/parts/openChoices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setFavoriteSpell, setRestChoice, setSpentPact, setSpentSlots, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
@@ -49,9 +51,11 @@ import { repairPowerOf, type RepairSpell } from '../../../lib/items/care';
 import { useItemCareContext } from '../useItemCare';
 import SpellPreparePanel, { type PrepareSlot } from './SpellPreparePanel';
 import { compareSpells, emptySpellFilter, matchesSpell, type SpellFilter } from './spellFilters';
-import '../../../styles/sheet.css';
+import styles from '../../../styles/spellbook.late.css?url';
 
-interface SpellbookTabProps {
+export { styles };
+
+export interface SpellbookTabProps {
   sheet: CharacterSheet;
   /** The approved build: prepared spells change as rest choices on top of it */
   build?: CharacterBuild | null;
@@ -65,6 +69,8 @@ interface SpellbookTabProps {
   onSummon?: (spell: SummonSpell) => void;
   /** The owner may copy spells into a spellbook */
   spellbookEdit?: SpellbookEdit;
+  /** The campaign's rule: prepared spells change only in the choices after a rest; `open` leads there while the rest waits for an answer */
+  restOnly?: { open: (() => void) | null } | null;
 }
 
 interface SlotRow {
@@ -162,8 +168,9 @@ function SpellSlots({ play, dictionary }: { play: NonNullable<SpellbookTabProps[
   );
 }
 
-export default function SpellbookTab({ sheet, build = null, content, labels, dictionary, lang, roller, play, onSummon, spellbookEdit }: SpellbookTabProps) {
+export default function SpellbookTab({ sheet, build = null, content, labels, dictionary, lang, roller, play, onSummon, spellbookEdit, restOnly = null }: SpellbookTabProps) {
   const t = dictionary.characters.spellbook;
+  const r = dictionary.restChoices.onlyAfterRest;
   const p = dictionary.characters.play;
   const shows = useSearchModule();
   const visible = useSearchFilter();
@@ -349,7 +356,8 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
   const detailSpell = detailRef ? content.get('spell', detailRef) : null;
   const detailChoices = detailEntry ? choicesOf(detailEntry) : null;
   const counts = prepareSlots.length > 0 ? prepareSlots.map((slot) => ({ key: slot.slot.id, title: slot.title, count: slot.picks.length, max: slot.max })) : preparedCounts(sheet).map((entry) => ({ key: entry.key, title: labels.entry('class', entry.ref), count: entry.count, max: entry.max }));
-  const panelOpen = panel && prepareSlots.length > 0;
+  const panelOpen = panel && prepareSlots.length > 0 && !restOnly;
+  const free = prepareSlots.reduce((sum, slot) => sum + Math.max(0, slot.max - slot.picks.length), 0);
   const activeId = prepareSlots.some((slot) => slot.slot.id === activeSlot) ? activeSlot : (prepareSlots[0]?.slot.id ?? '');
 
   // The class a spell is prepared for: the panel's class when it offers the spell
@@ -372,7 +380,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
       <div className="min-w-0 space-y-5">
         {shows('spellcasting') && (
           <div className="realm-spellbook__bar">
-            <div className="flex flex-wrap items-stretch gap-2">
+            <div className="realm-spellbook__stats">
               {distinct.map((entry) => (
                 <div key={entry.key} className="realm-spellbook__stat-group">
                   <div className="realm-spellbook__capsule">
@@ -387,7 +395,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                       onClick={roller ? () => roller.d20('spell-attack', distinct.length > 1 ? `${p.spellAttack} (${sourceName(entry)})` : p.spellAttack, entry.attackBonus) : undefined}
                     />
                   </div>
-                  {distinct.length > 1 && <span className="self-center px-1 text-2xs text-fg-muted">{sourceName(entry)}</span>}
+                  {distinct.length > 1 && <span className="realm-spellbook__source">{sourceName(entry)}</span>}
                   <SearchAlias id={searchId.castingStats(entry.key)} />
                 </div>
               ))}
@@ -396,15 +404,30 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                   <StatCapsule icon="book-open" value={formatMessage(t.preparedCount, entry)} label={counts.length > 1 ? `${t.prepared} (${entry.title})` : t.prepared} />
                 </div>
               ))}
-              <div className="ml-auto flex flex-wrap items-center gap-2">
+              <div className="realm-spellbook__actions">
                 {prepareSlots.length > 0 && (
-                  <Button variant={panelOpen ? 'primary' : 'secondary'} size="sm" icon="book-open" aria-expanded={panelOpen} onClick={() => setPanel(!panel)}>
+                  <Button
+                    variant={panelOpen ? 'primary' : 'secondary'}
+                    size="sm"
+                    icon={restOnly && !restOnly.open ? 'lock' : 'book-open'}
+                    aria-expanded={restOnly ? undefined : panelOpen}
+                    aria-describedby={restOnly ? 'spells-only-after-rest' : undefined}
+                    disabled={restOnly ? !restOnly.open : false}
+                    onClick={restOnly ? (restOnly.open ?? undefined) : () => setPanel(!panel)}
+                  >
                     {t.prepare}
                   </Button>
                 )}
                 {spellbookEdit && <CopySpell edit={spellbookEdit} content={content} labels={labels} dictionary={dictionary} />}
               </div>
             </div>
+            {restOnly && prepareSlots.length > 0 && (
+              <p id="spells-only-after-rest" className="text-xs text-fg-muted">
+                {restOnly.open ? r.open : r.locked}
+              </p>
+            )}
+            {/* While a rest has to come first the line above says so */}
+            {free > 0 && !panelOpen && !(restOnly && !restOnly.open) && <p className="text-xs text-fg-muted">{free === 1 ? dictionary.openChoices.prepareOne : formatMessage(dictionary.openChoices.prepareMore, { count: free })}</p>}
             {play && shows('slots') && <SpellSlots play={play} dictionary={dictionary} />}
           </div>
         )}
@@ -457,7 +480,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                       preparedFor={slot?.title}
                       favorite={favorites.has(entry.ref)}
                       onFavorite={onFavorite?.(entry.ref)}
-                      onUnprepare={slot ? () => putBack(entry, slot.slot.id) : undefined}
+                      onUnprepare={slot && !restOnly ? () => putBack(entry, slot.slot.id) : undefined}
                       extraActions={(() => {
                         const repairSpell = care && roller && !roller.asks ? repairSpellOf(entry) : null;
                         if (!repairSpell) return undefined;
@@ -522,7 +545,7 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                 {t.learnedTitle}
                 <span className="text-xs font-normal text-fg-muted">{learnedCount}</span>
               </h3>
-              <p className="text-xs text-fg-muted">{t.learnedHint}</p>
+              <p className="text-xs text-fg-muted">{restOnly ? r.learned : t.learnedHint}</p>
             </header>
             {groups.learned.map(([level, items]) => (
               <section key={level} className="space-y-2" aria-label={levelTitle(level)}>
@@ -552,10 +575,10 @@ export default function SpellbookTab({ sheet, build = null, content, labels, dic
                         optionLabel={optionLabel}
                         onCast={play ? (option) => cast(entry, option) : undefined}
                         onDetails={() => setDetailRef(entry.ref)}
-                        onPrepare={slot ? () => prepareRef(entry.ref) : undefined}
+                        onPrepare={slot && !restOnly ? () => prepareRef(entry.ref) : undefined}
                         favorite={favorites.has(entry.ref)}
                         onFavorite={onFavorite?.(entry.ref)}
-                        prepareBlocked={slot && slot.picks.length >= slot.max ? formatMessage(t.full, { max: slot.max }) : undefined}
+                        prepareBlocked={slot && !restOnly && slot.picks.length >= slot.max ? formatMessage(t.full, { max: slot.max }) : undefined}
                       />
                     );
                   })}

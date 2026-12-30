@@ -37,6 +37,7 @@ const request = (kind: 'signals' | 'live' = 'live', signal = new AbortController
   const response = openEventStream({
     userId: USER,
     signedInUntil: Infinity,
+    signIn: null,
     kind,
     signal,
     retryMs: 3000,
@@ -173,7 +174,7 @@ describe('event streams', () => {
   it('beats so that the page hears it, also when nobody knows whether the reader may listen', async () => {
     vi.useFakeTimers();
     try {
-      const response = openEventStream({ userId: USER, signedInUntil: Infinity, kind: 'signals', signal: new AbortController().signal, retryMs: 5000, start: () => () => undefined, stillAllowed: () => Promise.reject(new Error('down')) });
+      const response = openEventStream({ userId: USER, signedInUntil: Infinity, signIn: null, kind: 'signals', signal: new AbortController().signal, retryMs: 5000, start: () => () => undefined, stillAllowed: () => Promise.reject(new Error('down')) });
       const reader = response!.body!.getReader();
       await reader.read();
       await vi.advanceTimersByTimeAsync(25_000);
@@ -186,7 +187,7 @@ describe('event streams', () => {
   it('starts with the time to wait and ends when the reader may no longer listen', async () => {
     vi.useFakeTimers();
     try {
-      const response = openEventStream({ userId: USER, signedInUntil: Infinity, kind: 'live', signal: new AbortController().signal, retryMs: 3000, start: ({ send }) => (send('ready', {}), () => undefined), stillAllowed: async () => false });
+      const response = openEventStream({ userId: USER, signedInUntil: Infinity, signIn: null, kind: 'live', signal: new AbortController().signal, retryMs: 3000, start: ({ send }) => (send('ready', {}), () => undefined), stillAllowed: async () => false });
       await vi.advanceTimersByTimeAsync(0);
       const reader = response!.body!.getReader();
       const text = async () => new TextDecoder().decode((await reader.read()).value);

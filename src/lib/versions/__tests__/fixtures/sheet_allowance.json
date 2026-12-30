@@ -1,0 +1,13 @@
+[
+  { "name": "nothing allowed", "value": { "v": 1, "points": [] } },
+  {
+    "name": "an increase and a choice",
+    "value": {
+      "v": 1,
+      "points": [
+        { "key": "backgroundBonus", "print": "[[\"[\\\"background-bonus.ability-not-allowed\\\",[[\\\"ability\\\",\\\"str\\\"]]]\"],[\"campaign:00000000-0000-7000-8000-0000000000a1\",[\"dex\",\"con\",\"wis\"],[2,0,1,0,0,0]]]" },
+        { "key": "choice.too-many|class.skills", "print": "[[\"[\\\"choice.too-many\\\",[]]\"],[[\"athletics\",\"perception\",\"stealth\"]]]" }
+      ]
+    }
+  }
+]

@@ -1,0 +1,6 @@
+{
+  "parts": { "dashboard": "minor", "character-sheet": "patch", "design-system": "none" },
+  "summary": "Change the planned end of the running session in the dialog it started with, and show the time left in words and in a bar at the top of the page",
+  "reason": "Only the colors of the session bar change",
+  "note": "20261230-change-play-time"
+}

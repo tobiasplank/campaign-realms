@@ -37,7 +37,7 @@ export interface CopyInput {
   onStored?: (done: number, total: number) => void;
 }
 
-export type CopyResult = { ok: true; newId: string; total: number } | { ok: false; reason: 'already-there' | 'missing-dependency' | 'foreign-dependency'; names: string[] };
+export type CopyResult = { ok: true; newId: string; total: number; unruled: string[] } | { ok: false; reason: 'already-there' | 'missing-dependency' | 'foreign-dependency'; names: string[] };
 
 export async function copyIntoCampaign({ contentId, from, to, identity, onStored }: CopyInput): Promise<CopyResult> {
   const sourceRows: CopyRow[] = rowsOf(from.library).map((row) => ({ ...row, creatorId: from.records.find((record) => record.id === row.id)?.creatorId ?? null }));
@@ -60,5 +60,5 @@ export async function copyIntoCampaign({ contentId, from, to, identity, onStored
     }));
   }
   const main = plan.steps.find((step) => step.sourceId === contentId);
-  return { ok: true, newId: main?.newId ?? '', total };
+  return { ok: true, newId: main?.newId ?? '', total, unruled: plan.unruled };
 }

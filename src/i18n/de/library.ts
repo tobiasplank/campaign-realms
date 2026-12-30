@@ -187,6 +187,12 @@ export const texts: typeof english = {
     weapon: "Waffe",
     weight: "Gewicht",
     xp: "EP",
+    wearers: "Nur für",
+    "wearers.species": "Spezies",
+    "wearers.classes": "Klassen",
+    "wearers.backgrounds": "Hintergründe",
+    "wearers.sizes": "Größen",
+    "wearers.characters": "Namentlich genannte Charaktere",
   },
   contentHistory: {
     open: "Versionsverlauf",
@@ -308,6 +314,12 @@ export const texts: typeof english = {
       copyButton: "Kopieren",
       noTargets: "Es gibt keine weitere Kampagne, in der du Inhalte anlegen darfst und die diesen Eintrag noch nicht hat.",
       copied: "Nach {campaign} kopiert: {count} Einträge.",
+      quoted: "„{name}“",
+      /** "Only for" named only characters or content the target campaign doesn't have */
+      fitsAll: {
+        one: "{items} passt in {campaign} jetzt allen. Wer den Gegenstand bisher ausrüsten durfte, fehlt dort. Bearbeite ihn dort, wenn er nur für bestimmte Träger sein soll.",
+        several: "{items} passen in {campaign} jetzt allen. Wer die Gegenstände bisher ausrüsten durfte, fehlt dort. Bearbeite sie dort, wenn sie nur für bestimmte Träger sein sollen.",
+      },
       copyForeign: "Das lässt sich nicht kopieren: Es braucht Inhalte anderer Autoren ({names}).",
       copyMissing: "Das lässt sich nicht kopieren: Es braucht Kampagneninhalte, die du nicht öffnen kannst.",
       copyAlready: "Die Zielkampagne hat diesen Eintrag schon. Nutze stattdessen „Korrekturen übertragen“.",
@@ -328,6 +340,8 @@ export const texts: typeof english = {
       after: "Neu",
       there: "Dort aktuell",
       states: { apply: "Wird übernommen", same: "Schon gleich", conflict: "Dort geändert", blocked: "Braucht Inhalte, die dieser Kampagne fehlen" },
+      /** A list of "Only for" that can't go, because nothing else would be left */
+      staysClosed: "Bleibt, sonst passt es dort allen",
       takeConflict: "Trotzdem übernehmen",
       adjustConflict: "Von Hand anpassen",
       adjustedValue: "Wert für diese Kopie",

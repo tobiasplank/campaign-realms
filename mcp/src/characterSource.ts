@@ -11,7 +11,8 @@
  */
 import { loadTranslations, type Locale } from '../../src/i18n';
 import { fetchCampaignCharacterLists, fetchOwnCharacters, openOwnSection } from '../../src/lib/characters/client';
-import { approvalState, approvalTarget, openGrantedSection, type ApprovalState } from '../../src/lib/characters/sharing';
+import { approvalNeed, loadApprovalRules, STRICT_APPROVAL } from '../../src/lib/characters/approvalNeed';
+import { approvalTarget, openGrantedSection, type ApprovalTarget } from '../../src/lib/characters/sharing';
 import { fetchProposal } from '../../src/lib/characters/proposals';
 import type { ProposalStatus } from '../../src/lib/characters/proposalWire';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../src/lib/characters/wire';
@@ -27,7 +28,7 @@ import type { RulesContent } from '../../src/lib/rules/srd521/content';
 import type { CharacterSheet } from '../../src/lib/rules/srd521/types';
 import { createRulesLabels, type RulesLabels } from '../../src/components/character/labels';
 import type { CampaignSummary, OpenCampaign, Session } from './session';
-import type { SheetView } from './sheetText';
+import type { SheetApproval, SheetView } from './sheetText';
 import { srdContent, srdSources } from './rulesSource';
 
 export interface LoadedCharacter {
@@ -57,7 +58,7 @@ export interface LoadedCharacter {
   holdings: Holdings | null;
   rules: CampaignCharacterRules | null;
   standing: CharacterStanding | null;
-  approval: ApprovalState['kind'] | null;
+  approval: SheetApproval | null;
   proposal: ProposalStatus | null;
   missing: SheetGap[];
 }
@@ -104,6 +105,13 @@ async function campaignParts(campaign: NonNullable<LoadedCharacter['campaign']>,
   };
 }
 
+/** Judged as the app does; without the campaign's rules only a real approval counts */
+async function approvalOf(open: OpenCampaign, target: ApprovalTarget, sheet: Parameters<typeof approvalNeed>[1], content: RulesContent): Promise<SheetApproval> {
+  const rules = (await extra('approval rules', loadApprovalRules(open.summary.id, open.keys, open.identity))) ?? STRICT_APPROVAL;
+  const { state, settled } = await approvalNeed(target, sheet, content, rules);
+  return settled && state.kind !== 'approved' ? 'settled' : state.kind;
+}
+
 /** The play state as it counts on this sheet */
 const fitted = (play: CharacterPlayState | null, sheet: CharacterSheet, content: RulesContent, revision: number) => play && openedPlayState(play, playLimits(sheet, content, revision));
 
@@ -138,9 +146,8 @@ export async function loadOwnCharacter(session: Session, record: CharacterRecord
   if (campaign) {
     const parts = await campaignParts(campaign, { id: record.id, ownerId: identity.userId, level: sheet.value.build.level }, { own: [record], shared: [] });
     const lists = await extra('approvals', fetchCampaignCharacterLists(campaign.open.summary.id));
-    const approval = lists
-      ? (await approvalState({ characterId: record.id, campaignId: campaign.open.summary.id, ruleset: record.ruleset, ownerId: identity.userId, approvals: lists.ownApprovals[record.id] ?? [] }, sheet.plaintext)).kind
-      : null;
+    const target = { characterId: record.id, campaignId: campaign.open.summary.id, ruleset: record.ruleset, ownerId: identity.userId, approvals: lists?.ownApprovals[record.id] ?? [] };
+    const approval = lists ? await approvalOf(campaign.open, target, sheet, parts.content) : null;
     return { ...base, ...parts, play: fitted(play, parts.sheet, parts.content, base.sheetRevision), approval, labels: await labelsFor(lang, parts.content, sheet.value) };
   }
   const content = await srdContent();
@@ -190,7 +197,7 @@ export async function loadSharedCharacter(open: OpenCampaign, id: string, lang: 
     sheetRevision: sheet.handle.revision,
     playKey: state.ok ? { key: state.handle.key, keyVersion: state.handle.keyVersion } : null,
     ...parts,
-    approval: (await approvalState(approvalTarget(record), sheet.plaintext)).kind,
+    approval: await approvalOf(open, approvalTarget(record), sheet, parts.content),
     labels: await labelsFor(lang, parts.content, sheet.value),
   };
 }

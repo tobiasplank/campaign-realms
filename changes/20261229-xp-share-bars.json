@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "minor", "character-sheet": "patch", "rules-engine": "patch", "design-system": "patch" },
+  "summary": "Show picture, level and a moving bar to the next level for every character while Experience Points are given or taken"
+}

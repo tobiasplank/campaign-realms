@@ -68,6 +68,8 @@ export interface NpcPageProps {
   campaignPublicId: string;
   npcPublicId: string;
   isDm: boolean;
+  /** The campaign lets the member who plays the NPC change prepared spells only after a rest */
+  spellsAfterRest: boolean;
   sources: ContentSource[];
 }
 
@@ -255,6 +257,7 @@ function NpcView({
   campaignId,
   campaignPublicId,
   isDm,
+  spellsAfterRest,
   identity,
   dictionary,
 }: InnerProps & { loaded: Loaded; back: React.ReactNode; onStored: (patch: Partial<Loaded>) => void; onChanged: () => void }) {
@@ -440,7 +443,7 @@ function NpcView({
       {playing && loaded.statBlock ? (
         <NpcBlockSheet {...shared} npcId={record.id} sheet={loaded.statBlock.sheet} handle={loaded.statBlock.handle} blockStore={isDm ? blockStore : null} onRefused={onChanged} state={loaded.statBlock.state} stateDamaged={loaded.statBlock.stateDamaged} keyVersion={record.keyVersion} store={storeBlock} rebase={rebase.statBlock} editHref={editHref} notice={changed && leaveTemplate && <NpcTemplateNotice template={labels.text(changed.name)} onLeave={leaveTemplate} onCompare={() => setDialog('template')} dictionary={dictionary} />} />
       ) : playing && loaded.sheet ? (
-        <NpcBuildSheet {...shared} opened={{ sheet: loaded.sheet.value, story: shared.story, state: loaded.state, stateDamaged: loaded.stateDamaged }} keyVersion={record.keyVersion} store={storeBuild} rebase={rebase.build} />
+        <NpcBuildSheet {...shared} opened={{ sheet: loaded.sheet.value, story: shared.story, state: loaded.state, stateDamaged: loaded.stateDamaged }} keyVersion={record.keyVersion} store={storeBuild} rebase={rebase.build} spellsAfterRest={!isDm && spellsAfterRest} restsForPlayer={isDm && spellsAfterRest && settings.canPlay && settings.controllerId !== null} />
       ) : (
         <NpcPlainSheet {...shared} carried={carried} />
       )}

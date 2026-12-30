@@ -229,8 +229,8 @@ export const texts: typeof english = {
       methodsHint: {
         "standard-array": "15, 14, 13, 12, 10, 8",
         "point-buy": "27 Punkte, Werte von 8 bis 15",
-        rolled: "4W6, der niedrigste Würfel entfällt, für alle in der Kampagne sichtbar. Lokale Würfe im Wizard zählen nie.",
-        manual: "Spielende tragen beliebige Werte ein, etwa von einem mitgebrachten Charakter. Du prüfst sie bei deiner Prüfung.",
+        rolled: "4W6, der niedrigste Würfel entfällt, für alle in der Kampagne sichtbar. Andere Würfe gelten wie von Hand eingetragen.",
+        manual: "Spielende tragen beliebige Werte ein, etwa von einem mitgebrachten Charakter. Bei der Regelprüfung steht dann ein Hinweis für dich.",
       },
       levelLabel: "Höhere Startstufe erlauben",
       levelHint: "Aus: Neue Charaktere beginnen auf Stufe 1. An: Spieler dürfen bis zur gewählten Stufe beginnen.",
@@ -239,6 +239,12 @@ export const texts: typeof english = {
       homebrewHint: "Erlaubt Klassen, Spezies, Hintergründe, Talente, Zauber und Gegenstände dieser Kampagne, die du für Charaktere freischaltest.",
       multiclassLabel: "Mehrklassen",
       multiclassHint: "Spieler dürfen ihre Startstufen auf mehrere Klassen verteilen. Jede Klasse verlangt einen Wert von 13 in ihrem Hauptattribut.",
+      approvalLabel: "Freigabe von Charakteren",
+      approval: { violations: "Nur bei Regelverstoß", always: "Nach jeder Änderung" },
+      approvalHint: {
+        violations: "Ein Charakter wartet nur auf dich, wenn er gegen die Regeln verstößt, eine Wahl offen ist oder er einen Inhalt nutzt, den du selbst freigeben möchtest. Alle Änderungen siehst du weiter im Protokoll.",
+        always: "Jede Änderung am Bogen wartet auf deine Freigabe.",
+      },
       advancementLabel: "Stufenaufstieg",
       advancement: {
         xp: "Erfahrungspunkte",
@@ -247,7 +253,7 @@ export const texts: typeof english = {
       },
       advancementHint: {
         xp: "Charaktere steigen mit Erfahrungspunkten nach der Charakteraufstiegstabelle auf. Du vergibst EP an Charaktere oder Gruppen.",
-        milestone: "Du entscheidest, wann Charaktere eine Stufe aufsteigen, und gewährst sie einzelnen Charakteren oder Gruppen.",
+        milestone: "Du entscheidest, wann Charaktere eine Stufe aufsteigen, und gewährst sie auf ihrem Bogen.",
         free: "Spieler steigen mit ihren Charakteren auf, wann sie möchten.",
       },
       freeTextItemsLabel: "Textgegenstände",
@@ -258,6 +264,8 @@ export const texts: typeof english = {
       freeTextItemsHint: "Wer Gegenstände aufschreiben darf, die nur aus Text bestehen, etwa „Silberner Schlüssel“. Sie haben keine Werte und keine Wirkung.",
       itemRequestsLabel: "Um Gegenstände bitten",
       itemRequestsHint: "Spieler können im Inventar um einen echten Gegenstand bitten. Ein DM entscheidet, vorher zählt nichts.",
+      spellsAfterRestLabel: "Zauber nur nach einer Rast ändern",
+      spellsAfterRestHint: "An: Spieler ändern ihre vorbereiteten Zauber nur direkt nach einer Rast. Aus: Sie ändern sie, wann sie möchten. Als DM kannst du sie immer anpassen.",
       unitsLabel: "Maßeinheiten",
       units: { language: "Nach Sprache", metric: "Metrisch (m, kg, l)", imperial: "Imperial (Fuß, Pfd., Gallonen)" },
       unitsHint: "Wie Bögen und Karten in dieser Kampagne Entfernungen, Gewichte und Flüssigkeiten zeigen. „Nach Sprache“ zeigt auf Deutsch metrische und auf Englisch imperiale Einheiten. Regeltexte behalten ihre eigenen Einheiten.",
@@ -272,6 +280,9 @@ export const texts: typeof english = {
         propose: "Spieler dürfen EP selbst eintragen. Sie zählen, sobald der DM sie bestätigt.",
         trusted: "Spieler tragen EP selbst ein, und sie zählen sofort. Du siehst jeden Eintrag.",
       },
+      openProposals: "{count} EP-Vorschläge warten noch auf dich. Sobald du speicherst, gelten sie sofort. Beantworte sie vorher auf der Übersicht, wenn du das nicht möchtest.",
+      openProposalsOne: "Ein EP-Vorschlag wartet noch auf dich. Sobald du speicherst, gilt er sofort. Beantworte ihn vorher auf der Übersicht, wenn du das nicht möchtest.",
+      openProposalsUnknown: "Falls noch EP-Vorschläge auf dich warten, gelten sie sofort, sobald du speicherst.",
       playerAdvancementHintMilestone: {
         none: "Nur der DM gewährt Stufen.",
         propose: "Spieler dürfen eine Stufe beantragen. Sie zählt, sobald der DM sie bestätigt.",

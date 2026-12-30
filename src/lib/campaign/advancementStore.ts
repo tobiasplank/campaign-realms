@@ -18,12 +18,26 @@ import { signHybrid, verifyHybrid } from '../crypto/signing';
 import { fetchCampaignContent, openCampaignContent, saveCampaignContent, ContentRequestError, type ContentHandle } from '../campaignContent/client';
 import { ADVANCEMENT_CONTENT } from './advancementKinds';
 import { saveWithRetry } from '../campaignContent/library';
-import type { CampaignKeys } from './keys';
+import { loadOlderCampaignKeys, type CampaignKeys } from './keys';
 import { fetchMemberKeys } from './memberKeys';
 import { fetchStreamMessages, postStreamMessage } from './rollStream';
 import { isObject } from '../validate';
-import { addLedgerEntry, emptyLedger, openRequests, parseAdvancementRequest, standingOf, xpTotalEntry, type AdvancementLedger, type AdvancementRequest, type CharacterStanding, type OpenRequest } from './advancements';
-import { parseCharacterRulesInput, type CampaignCharacterRules } from './rules';
+import {
+  addLedgerEntry,
+  emptyLedger,
+  foldTrustedEntries,
+  openRequests,
+  ownEntries,
+  parseAdvancementRequest,
+  standingOf,
+  xpTotalEntry,
+  type AdvancementLedger,
+  type AdvancementRequest,
+  type CharacterStanding,
+  type LedgerEntry,
+  type OpenRequest,
+} from './advancements';
+import { countsAtOnce, parseCharacterRulesInput, type CampaignCharacterRules } from './rules';
 import { uuidV7 } from '../crypto/campaignContent';
 import { xpForLevel } from '../rules/srd521/advancement';
 import { fetchWire } from '../api/client';
@@ -48,7 +62,8 @@ export async function loadLedger(campaignId: string, keys: CampaignKeys, identit
 /**
  * Applies `change` to the current ledger and saves it (DM roles). When
  * another DM saved in the meantime (409), the newest ledger is loaded and
- * `change` applied again, so no award gets lost.
+ * `change` applied again, so no award gets lost. A `change` that returns the
+ * same ledger saves nothing.
  */
 export async function updateLedger(
   campaignId: string,
@@ -61,6 +76,7 @@ export async function updateLedger(
   let base = current;
   for (let attempt = 0; ; attempt += 1) {
     const next = change(base.ledger);
+    if (next === base.ledger) return base;
     try {
       const previous = base.handle;
       const handle = await saveWithRetry(() =>
@@ -107,22 +123,36 @@ export async function sendAdvancementRequest(campaignId: string, keys: CampaignK
   await postStreamMessage(campaignId, { type: 'advancement', keyVersion: campaignKey.version, iv, ciphertext }, (status, text) => new AdvancementError(status, text ?? 'send failed'));
 }
 
+export interface AdvancementEntries {
+  /** Newest first */
+  requests: OpenRequest[];
+  /** Entries under a key this member has no copy of; what they say is unknown */
+  locked: { id: string; senderId: string }[];
+}
+
 /**
- * Players' entries of the campaign with a valid signature of their sender,
- * newest first. Entries under an older campaign key are left out.
+ * Players' entries of the campaign with a valid signature of their sender.
+ * Entries from before a key change are opened with the older copies of the
+ * key, so none is lost with it; a damaged one is left out.
  */
-export async function loadAdvancementRequests(campaignId: string, keys: CampaignKeys): Promise<OpenRequest[]> {
+export async function loadAdvancementEntries(campaignId: string, keys: CampaignKeys, identity: Identity): Promise<AdvancementEntries> {
   const messages = await fetchStreamMessages(campaignId, 'advancement', (status, text) => new AdvancementError(status, text ?? 'load failed'));
   const campaignKey = keys.keys.campaign;
-  if (!campaignKey || messages.length === 0) return [];
+  if (!campaignKey || messages.length === 0) return { requests: [], locked: [] };
+  const older = messages.some((envelope) => envelope.keyVersion !== campaignKey.version) ? await loadOlderCampaignKeys(campaignId, identity) : null;
   const members = new Map((await fetchMemberKeys(campaignId)).map((member) => [member.userId, member.publicKeys]));
   const result: OpenRequest[] = [];
+  const locked: AdvancementEntries['locked'] = [];
   for (const envelope of messages) {
-    if (envelope.keyVersion !== campaignKey.version) continue;
+    const key = envelope.keyVersion === campaignKey.version ? campaignKey.key : older?.get(`campaign:${envelope.keyVersion}`);
     const senderKeys = members.get(envelope.senderId);
     if (!senderKeys) continue;
+    if (!key) {
+      locked.push({ id: envelope.id, senderId: envelope.senderId });
+      continue;
+    }
     try {
-      const content = await decryptCampaignMessage(campaignKey.key, envelope.ciphertext, envelope.iv);
+      const content = await decryptCampaignMessage(key, envelope.ciphertext, envelope.iv);
       if (!isObject(content) || typeof content.signature !== 'string') continue;
       const request = parseAdvancementRequest(content.request);
       if (!request) continue;
@@ -137,8 +167,12 @@ export async function loadAdvancementRequests(campaignId: string, keys: Campaign
       // Damaged or foreign ciphertext: not counted
     }
   }
-  return result;
+  return { requests: result, locked };
 }
+
+/** The entries this member can read, newest first */
+export const loadAdvancementRequests = async (campaignId: string, keys: CampaignKeys, identity: Identity): Promise<OpenRequest[]> =>
+  (await loadAdvancementEntries(campaignId, keys, identity)).requests;
 
 /**
  * Lets the owners of the named characters know about an award (DM roles).
@@ -177,29 +211,36 @@ export interface LoadedStanding {
   standing: CharacterStanding;
   /** The player's entries for this character no DM has answered yet, newest first */
   pending: OpenRequest[];
+  /** Latest experience points the player entered themselves that the ledger holds, newest first */
+  entered: LedgerEntry[];
 }
 
-const pendingOf = (ledger: AdvancementLedger, requests: readonly OpenRequest[], input: Pick<StandingInput, 'characterId' | 'ownerId'>) =>
+/** Entries of the player a DM role sees on the sheet */
+const ENTERED_SHOWN = 3;
+
+export const pendingOf = (ledger: AdvancementLedger, requests: readonly OpenRequest[], input: Pick<StandingInput, 'characterId' | 'ownerId'>) =>
   openRequests(ledger, requests, new Map([[input.characterId, input.ownerId]])).filter((entry) => entry.request.characterId === input.characterId);
 
 /** Where a character stands, with the entries that still wait */
 export async function loadStanding(input: StandingInput, keys: CampaignKeys, identity: Identity): Promise<LoadedStanding> {
-  const [ledger, requests] = await Promise.all([loadLedger(input.campaignId, keys, identity), loadAdvancementRequests(input.campaignId, keys)]);
+  const [ledger, requests] = await Promise.all([loadLedger(input.campaignId, keys, identity), loadAdvancementRequests(input.campaignId, keys, identity)]);
   const pending = pendingOf(ledger.ledger, requests, input);
-  return { standing: standingOf(ledger.ledger, input.characterId, pending, input.rules, () => xpForLevel(input.level)), pending };
+  return { standing: standingOf(ledger.ledger, input.characterId, pending, input.rules, () => xpForLevel(input.level)), pending, entered: ownEntries(ledger.ledger, input.characterId, input.ownerId, ENTERED_SHOWN) };
 }
 
 /** DM roles: brings a character's XP to `total` with one ledger entry and tells its owner about a gain */
 export async function setXpTotal(input: StandingInput & { total: number; reason: string }, keys: CampaignKeys, identity: Identity): Promise<void> {
-  const [ledger, requests] = await Promise.all([loadLedger(input.campaignId, keys, identity), loadAdvancementRequests(input.campaignId, keys)]);
+  const [ledger, requests] = await Promise.all([loadLedger(input.campaignId, keys, identity), loadAdvancementRequests(input.campaignId, keys, identity)]);
   const startXp = () => xpForLevel(input.level);
   let gained = false;
   await updateLedger(input.campaignId, keys, identity, ledger, (current) => {
-    // Measured against what the bar shows, including trusted entries not yet folded in
-    const shown = standingOf(current, input.characterId, pendingOf(current, requests, input), input.rules, startXp).xp;
+    // Entries that count but aren't taken in yet come first, so the total is the one the bar showed
+    const counting = pendingOf(current, requests, input).filter((open) => countsAtOnce(input.rules, open.request));
+    const taken = foldTrustedEntries(current, counting, startXp, () => ({ id: uuidV7(), at: new Date().toISOString() }));
+    const shown = standingOf(taken, input.characterId, [], input.rules, startXp).xp;
     const entry = xpTotalEntry(input.characterId, shown, input.total, { id: uuidV7(), at: new Date().toISOString(), by: identity.userId, reason: input.reason.trim() });
     gained = entry !== null && entry.amount > 0;
-    return entry ? addLedgerEntry(current, entry, startXp) : current;
+    return entry ? addLedgerEntry(taken, entry, startXp) : taken;
   });
   if (gained) await notifyAdvancement(input.campaignId, 'xp_awarded', [input.characterId]);
 }

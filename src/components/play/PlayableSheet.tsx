@@ -5,6 +5,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { later } from '../base/Later';
+import { WearerContext } from '../character/wearer';
+import { wearerOf } from '../../lib/items/wearers';
 import { ItemCareContext, useItemCare } from '../character/useItemCare';
 import { RepairOffersContext, useRepairLink, useRepairOffers } from '../character/useRepairOffers';
 import { castOptions, castWith, itemSpellGrants, optionFor, spellbookEntries, type CastWay } from '../../lib/play/spellbook';
@@ -18,7 +20,6 @@ import type { CompanionEdit } from '../character/sheet/CompanionsTab';
 import type { SpellbookEdit } from '../character/sheet/CopySpell';
 import type { Locale } from '../../i18n';
 import '../../i18n/parts/characters';
-import '../../i18n/parts/encounters';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { SectionHandle, SectionValues } from '../../lib/characters/client';
 import type { RulesContent } from '../../lib/rules/srd521/content';
@@ -27,11 +28,12 @@ import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { wornFromState } from '../../lib/play/equipment';
 import { sheetContextOf } from '../../lib/items/carried';
 import { resolveBuild } from '../../lib/rules/srd521/choices';
+import { scrollBehavior } from '../../lib/ui/motion';
 import RestQuestion from './RestQuestion';
 import { restSwapSlots, withRestChoices } from '../../lib/rules/srd521/restChoices';
 import type { RestKind } from '../../lib/srd/schema';
 import { dailyNeeds } from '../../lib/items/load';
-import { emptyPlayState, heal, isDead, keepCompanions, openedPlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
+import { closeRestWindow, emptyPlayState, heal, isDead, keepCompanions, openRestWindow, openedPlayState, parsePlayState, playLimits, setCondition, setExhaustion, withoutOwnXp, type CharacterPlayState, type PlayLimits } from '../../lib/play/state';
 import { speedWithConditions } from '../../lib/play/conditions';
 import PlayPanel, { RollModeSwitch } from './PlayPanel';
 import ConditionsBar from './ConditionsBar';
@@ -50,6 +52,9 @@ import { useOwnerPlayRequests, type PlayRequestLink } from './usePlayRequests';
 import type { RollAsk } from '../../lib/play/requests';
 
 // Loaded when they are shown (fix plan S8)
+/** Brings the open choices after a rest into view; opening them again would count their changes from the start */
+const showRestChoices = () => document.getElementById('rest-choices-heading')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+
 const RestChoicesPanel = later(() => import('./RestChoicesPanel'), { spinner: true });
 const EncounterLink = later(() => import('../encounters/EncounterLink'));
 const AskedRolls = later(() => import('./AskedRolls'));
@@ -262,7 +267,7 @@ export function PlaySession({
           limits={limits}
           enabled={!opened.stateDamaged && writable && leader}
           settled={play.settled}
-          bookedText={dictionary.encounters.run.booked}
+          dictionary={dictionary}
           onFighting={setFighting}
         />
       )}
@@ -282,6 +287,8 @@ export function PlayableSheet({
   userId,
   companionEdit,
   spellbookEdit,
+  spellsAfterRest = false,
+  restsForPlayer = false,
   inventory,
   portrait,
   companionAction,
@@ -312,6 +319,10 @@ export function PlayableSheet({
   portrait?: ReactNode;
   companionEdit?: CompanionEdit;
   spellbookEdit?: SpellbookEdit;
+  /** The campaign lets this reader change prepared spells only after a rest (src/lib/campaign/spellRule.ts); never set for DM roles */
+  spellsAfterRest?: boolean;
+  /** The same rule holds for the member who plays the character: a rest started here leaves them their choices */
+  restsForPlayer?: boolean;
   inventory: InventoryLedgerView | null;
   session: PlaySessionValue;
   opened: PlayOpened;
@@ -338,8 +349,22 @@ export function PlayableSheet({
     setRestCount((count) => count + 1);
   };
   const build = opened.sheet?.build ?? null;
+  // Under the campaign's rule the open choices stand in the play state, so they wait on every device and also after a rest a DM role started
+  const waits = spellsAfterRest ? play.state.restWindow : undefined;
+  const shown = spellsAfterRest ? (waits && restOpen ? waits.rest : null) : restOpen;
+  const asked = spellsAfterRest ? (waits && !restOpen ? waits.rest : null) : restAsk;
+  const answered = () => {
+    setRestAsk(null);
+    setRestOpen(null);
+    if (waits) play.update(closeRestWindow(play.state));
+  };
+  const afterRest = (rest: RestKind, state: CharacterPlayState) => ((spellsAfterRest || restsForPlayer) && restSwaps[rest] ? openRestWindow(state, rest) : state);
+  // The spellbook changes nothing itself then: until the player has answered it leads to the choices
+  const restOnly = !spellsAfterRest ? null : { open: shown ? showRestChoices : asked && restSwaps[asked] ? () => openRest(asked) : null };
   const playProps = { state: play.state, limits, onChange: play.update };
   const speed = speedWithConditions(sheet.speed, conditions.active, conditions.exhaustion);
+  // Whom items made "only for" someone meet here (house rule)
+  const itemWearer = useMemo(() => (build ? { wearer: wearerOf(build, sheet.size, inventory?.characterId ?? null), lang } : null), [build, sheet.size, inventory?.characterId, lang]);
   const itemName = useCallback((ref: string) => labels.entry('item', ref), [labels]);
   const care = useItemCare({ sheet, content, ledger: inventory, state: play.state, update: play.update, taken: play.taken, roller, dictionary, itemName, stopped: play.stopped, countsWear, channel: session.channel });
   // Repair offers between characters (phase R): this browser answers offers for the character and spends its own casts
@@ -363,6 +388,7 @@ export function PlayableSheet({
   );
   const repairOffers = useRepairOffers({ link: useRepairLink(), enabled: countsWear, content, care, labels, dictionary, spend: spendSpell });
   return (
+    <WearerContext.Provider value={itemWearer}>
     <ItemCareContext.Provider value={care}>
     <RepairOffersContext.Provider value={repairOffers}>
       {care && repairOffers && repairOffers.incoming.length > 0 && <RepairOfferDialog offers={repairOffers} care={care} labels={labels} dictionary={dictionary} />}
@@ -377,6 +403,7 @@ export function PlayableSheet({
             labels={labels}
             variant={variant}
             className={className}
+            afterRest={afterRest}
             onLongRest={restSwaps.long ? () => askRest('long') : undefined}
             onShortRest={restSwaps.short ? () => askRest('short') : undefined}
             correctsDeath={session.correctsDeath}
@@ -408,12 +435,12 @@ export function PlayableSheet({
       {afterHead}
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}
-      {restAsk && build && restSwaps[restAsk] && (
-        <RestQuestion about={restSwaps[restAsk]} others={roller.asks} onChange={() => openRest(restAsk)} onKeep={() => setRestAsk(null)} dictionary={dictionary} />
+      {asked && build && restSwaps[asked] && (
+        <RestQuestion about={restSwaps[asked]} others={roller.asks} onChange={() => openRest(asked)} onKeep={answered} dictionary={dictionary} />
       )}
-      {restOpen && build && (
+      {shown && build && (
         // A new rest starts a new panel: its limits count from the picks at that rest
-        <RestChoicesPanel key={`${restOpen}-${restCount}`} rest={restOpen} build={build} state={play.state} onChange={play.update} onClose={() => setRestOpen(null)} content={content} labels={labels} dictionary={dictionary} />
+        <RestChoicesPanel key={`${shown}-${restCount}-${JSON.stringify(waits)}`} rest={shown} since={waits} build={build} state={play.state} onChange={play.update} onClose={answered} content={content} labels={labels} dictionary={dictionary} />
       )}
       <CharacterSheetTabs
         sheet={sheet}
@@ -432,6 +459,7 @@ export function PlayableSheet({
         companions={opened.sheet?.companions ?? []}
         companionEdit={companionEdit}
         spellbookEdit={spellbookEdit}
+        restOnly={restOnly}
         inventory={inventory}
         portrait={portrait}
         companionAction={companionAction}
@@ -439,6 +467,7 @@ export function PlayableSheet({
       />
     </RepairOffersContext.Provider>
     </ItemCareContext.Provider>
+    </WearerContext.Provider>
   );
 }
 

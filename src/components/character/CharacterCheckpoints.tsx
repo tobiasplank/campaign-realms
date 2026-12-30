@@ -15,6 +15,7 @@ import Icon from '../base/Icon';
 import Tag from '../base/Tag';
 import IdentityGate from '../identity/IdentityGate';
 import CampaignRulesGate from './CampaignRulesGate';
+import { useAllowances } from './useAllowances';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import CoreStats from './sheet/CoreStats';
 import PortraitImage from './PortraitImage';
@@ -109,6 +110,7 @@ function Checkpoints({
   const [busy, setBusy] = useState<'restore' | 'delete' | 'create' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cards = useCardLines(record, checkpoints, identity);
+  const { points: allowed } = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, opened?.sheet?.references), [dictionary, lang, content, opened]);
   const sheet = useMemo(() => (opened?.sheet ? deriveCharacterSheet(opened.sheet.build, content) : null), [opened, content]);
   const dateTime = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' }), [lang]);
@@ -188,6 +190,7 @@ function Checkpoints({
             dictionary,
             options: { ...toRulesOptions(campaignRules), maxStartingLevel: undefined, maxLevel: after.build.level },
             conform: toConformRules(campaignRules, false),
+            allowed,
           });
         }
       }

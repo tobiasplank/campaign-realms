@@ -33,7 +33,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/trades';
 import type { HeldItem } from '../../../lib/campaign/inventory';
-import { bothHands, canRefuel, equip, fitsSlot, handednessOf, isConsumable, parseDraggedLine, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { bothHands, canRefuel, EQUIPMENT_SLOTS, equip, fitsSlot, handednessOf, isConsumable, parseDraggedLine, setFuel, setGrip, unequip, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { itemUse } from '../../../lib/items/use';
 import NumberStepper from '../../base/NumberStepper';
 import type { ItemData } from '../../../lib/srd/schema';
@@ -98,12 +98,14 @@ interface PaperDollProps {
   onDragStart: (line: WornItem & { fromSlot: EquipmentSlot }) => void;
   /** Lines that can't be worn or held (a broken condition stage) */
   blocked?: (line: WornItem) => boolean;
+  /** Why the character can't put it on ("Only for"); null when it can. What is worn may still move to another slot */
+  lock?: (line: WornItem) => string | null;
 }
 
 export const lineOf = (item: HeldItem): WornItem | null => ('ref' in item ? { ref: item.ref, ...(item.condition ? { condition: item.condition } : {}) } : null);
 const sameLine = (a: WornItem, b: WornItem) => a.ref === b.ref && (a.condition ?? null) === (b.condition ?? null);
 
-export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, portrait, dictionary, dragging, onDragEnd, onPortrait, onRefuel, aside, attunedRefs, onDetails, choosing, onChoose, onDragStart, blocked }: PaperDollProps) {
+export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, portrait, dictionary, dragging, onDragEnd, onPortrait, onRefuel, aside, attunedRefs, onDetails, choosing, onChoose, onDragStart, blocked, lock }: PaperDollProps) {
   const t = dictionary.characters.equipment;
   const [over, setOver] = useState<EquipmentSlot | 'portrait' | null>(null);
   const setChoosing = onChoose;
@@ -148,12 +150,14 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
     },
   });
 
+  const locked = (line: WornItem & { fromSlot?: EquipmentSlot }) => !line.fromSlot && !!lock?.(line);
+
   const slotView = (slot: EquipmentSlot) => {
     const linked = slot === 'offHand' && !equipped.offHand && !!twoHanded;
     const worn = equipped[slot] ?? (linked ? twoHanded : null);
     const refuels = !!dragging && canRefuel(equipped, slot, itemOf(dragging.ref), itemOf);
     const fromHere = (dragging as { fromSlot?: EquipmentSlot } | null)?.fromSlot === slot;
-    const fits = !!dragging && !fromHere && ((fitsSlot(itemOf(dragging.ref), slot) && !blocked?.(dragging)) || refuels);
+    const fits = !!dragging && !fromHere && ((fitsSlot(itemOf(dragging.ref), slot) && !blocked?.(dragging) && !locked(dragging)) || refuels);
     const light = worn ? itemUse(itemOf(worn.ref)).light : undefined;
     const data = worn ? itemOf(worn.ref)?.data : undefined;
     const kind = worn ? cardKind(worn.ref, data) : null;
@@ -186,7 +190,7 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
         onDragEnd={worn ? onDragEnd : undefined}
         {...target(slot, fits, (line) => {
           if (canRefuel(equipped, slot, itemOf(line.ref), itemOf)) onRefuel(slot, line);
-          else if (fitsSlot(itemOf(line.ref), slot) && !blocked?.(line)) {
+          else if (fitsSlot(itemOf(line.ref), slot) && !blocked?.(line) && !locked(line)) {
             // Moved from another slot: it leaves that one
             const base = line.fromSlot && line.fromSlot !== slot ? unequip(equipped, line.fromSlot) : equipped;
             const { fromSlot: _from, ...plain } = line;
@@ -259,6 +263,7 @@ export default function PaperDoll({ equipped, onChange, items, itemOf, labelOf, 
           onFuel={(hours) => onChange(setFuel(equipped, choosing, hours))}
           onClose={() => setChoosing(null)}
           blocked={blocked}
+          lock={lock}
         />
       )}
     </section>
@@ -278,6 +283,7 @@ function SlotDialog({
   onFuel,
   onClose,
   blocked,
+  lock,
 }: {
   slot: EquipmentSlot;
   equipped: Equipped;
@@ -291,6 +297,7 @@ function SlotDialog({
   onFuel: (hours: number) => void;
   onClose: () => void;
   blocked?: (line: WornItem) => boolean;
+  lock?: (line: WornItem) => string | null;
 }) {
   const t = dictionary.characters.equipment;
   const [query, setQuery] = useState('');
@@ -367,12 +374,16 @@ function SlotDialog({
           <ul className="space-y-1.5">
             {candidates.map(({ line, quantity }) => {
               const selected = !!current && sameLine(current, line);
+              // What is worn already may move here from its slot
+              const moves = EQUIPMENT_SLOTS.filter((other) => equipped[other] && sameLine(equipped[other], line)).length >= quantity;
+              const reason = moves ? null : (lock?.(line) ?? null);
               return (
                 <li key={`${line.ref}|${line.condition ?? ''}`}>
                   <button
                     type="button"
                     className="realm-trade-row"
                     aria-pressed={selected}
+                    disabled={reason !== null}
                     onClick={() => {
                       onPut(line);
                       onClose();
@@ -381,6 +392,7 @@ function SlotDialog({
                     <span className="min-w-0 flex-1 text-left">
                       <span className="block truncate text-sm text-fg">{labelOf(line)}</span>
                       <span className="block text-2xs text-fg-muted">{formatMessage(dictionary.trades.held, { count: quantity })}</span>
+                      {reason && <span className="block text-2xs text-fg-secondary">{reason}</span>}
                     </span>
                     {selected && <Icon name="check" className="text-accent" />}
                   </button>

@@ -32,6 +32,8 @@ import CampaignRulesGate from '../CampaignRulesGate';
 import EditGate from '../EditGate';
 import EditHold from '../EditHold';
 import { LoadFailed } from '../SheetClosed';
+import { useAllowances } from '../useAllowances';
+import { withoutAllowed } from '../../../lib/characters/allowances';
 import { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { sheetDifferences } from '../proposalText';
 import ChoiceSlots from '../wizard/ChoiceSlots';
@@ -42,6 +44,7 @@ import { RollStreamProvider, useRollStream } from '../../play/RollStream';
 import type { CharacterDraft, StepProps } from '../wizard/types';
 import { createRulesLabels, featureDescription, featureName, type RulesLabels } from '../labels';
 import { getTranslations, type Locale } from '../../../i18n';
+import '../../../i18n/parts/characters';
 import '../../../i18n/parts/advancing';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaign';
@@ -74,6 +77,8 @@ import { refKey, withCurrentRefs, type ContentSource, type RulesContent } from '
 import { deriveFromResolved } from '../../../lib/rules/srd521/derive';
 import { averageHitDie, laterLevelDice, levelHitPoints } from '../../../lib/rules/srd521/hitPoints';
 import { collectReferences } from '../../../lib/rules/srd521/references';
+import { freePlacesAsHints } from '../../../lib/rules/srd521/problems';
+import { preparedSpellSlots } from '../../../lib/rules/srd521/restChoices';
 import { isComplete, MAX_LEVEL, validateResolved, type RulesOptions } from '../../../lib/rules/srd521/validate';
 import type { CharacterBuild, ChoiceSlot, DerivedFeature } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
@@ -227,7 +232,8 @@ function Editor({
   const sheetBefore = useMemo(() => deriveFromResolved(resolveBuild(base, content), content), [base, content]);
   const sheetAfter = useMemo(() => deriveFromResolved(finalResolved, content), [finalResolved, content]);
   const rulesOptions = useMemo<RulesOptions>(() => ({ maxLevel: earned, ...(campaign ? { homebrew: campaign.homebrew, multiclass: campaign.multiclass } : {}) }), [earned, campaign]);
-  const issues = useMemo(() => validateResolved(finalResolved, content, rulesOptions), [finalResolved, content, rulesOptions]);
+  const { points: allowed, unknown: allowedUnknown } = useAllowances();
+  const issues = useMemo(() => freePlacesAsHints(withoutAllowed(validateResolved(finalResolved, content, rulesOptions), finalResolved, allowed), finalResolved, content), [finalResolved, content, rulesOptions, allowed]);
 
   if (available === 0) {
     return (
@@ -240,7 +246,11 @@ function Editor({
 
   const name = opened.card.value.name;
   const newSlots = (info: LevelInfo): ChoiceSlot[] => info.changes.slots.map((entry) => entry.slot);
-  const openIn = (info: LevelInfo) => newSlots(info).some((slot) => isSlotOpen(slot, info.resolvedAfter.picks));
+  const openIn = (info: LevelInfo) => {
+    // Places among prepared spells may stay free
+    const prepared = preparedSpellSlots(info.resolvedAfter, content);
+    return newSlots(info).some((slot) => !prepared.has(slot.id) && isSlotOpen(slot, info.resolvedAfter.picks));
+  };
 
   /** Picks of enlarged slots made before the level (with the level's replacement): they stay */
   const keptIn = (info: LevelInfo): Map<string, Set<string>> => {
@@ -433,7 +443,7 @@ function Editor({
       await createCheckpoint(record.id, 'level_up');
       const { logId } = await saveSectionWithLog(record.id, 'sheet', sheet, opened.sheet.handle, identity);
       if (campaign && record.campaignId === campaign.id) {
-        await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options: rulesOptions, conform: null });
+        await reportSheetSave({ campaignId: campaign.id, logId, identity, characterName: name, before: opened.sheet.value, after: sheet, content, labels, dictionary, options: rulesOptions, conform: null, allowed });
       }
       const card: SectionValues['card'] = {
         ...opened.card.value,
@@ -490,6 +500,7 @@ function Editor({
         cancelHref={characterPath(record.publicId)}
         isDirty={false}
         notice={notice}
+        contentTop={allowedUnknown && issues.some(({ severity }) => severity === 'error') ? <Alert tone="warning" className="mb-4">{dictionary.characters.fixes.allowedUnknown}</Alert> : null}
         aside={aside}
       />
       {detail && (

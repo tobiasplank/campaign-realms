@@ -24,10 +24,10 @@ export interface WizardParties {
 interface StepPartyProps {
   parties: WizardParties;
   t: TranslationDictionary['characterWizard']['partyStep'];
-  labels: TranslationDictionary['parties'];
+  dictionary: TranslationDictionary;
 }
 
-export default function StepParty({ parties, t, labels }: StepPartyProps) {
+export default function StepParty({ parties, t, dictionary }: StepPartyProps) {
   const { data, memberId, chosen, setChosen } = parties;
   return (
     <div className="space-y-6">
@@ -38,7 +38,7 @@ export default function StepParty({ parties, t, labels }: StepPartyProps) {
           {t.loading}
         </p>
       ) : memberId ? (
-        <PartyAssign campaignId={parties.campaignId} characterId={memberId} isDm={false} data={data} labels={labels} />
+        <PartyAssign campaignId={parties.campaignId} characterId={memberId} isDm={false} data={data} dictionary={dictionary} />
       ) : (
         <fieldset className="space-y-2">
           <legend className="sr-only">{t.title}</legend>

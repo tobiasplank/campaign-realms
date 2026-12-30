@@ -1,0 +1,14 @@
+---
+/**
+ * Stands in for a character page whose data could not be read
+ * (`pageRead`, src/lib/characters/pages.ts): most likely a short trouble on
+ * the server, so nothing is said about the sheet itself.
+ */
+import WizardLayout from '../../layouts/WizardLayout.astro';
+import Unread from '../base/Unread.astro';
+const { t } = Astro.locals;
+---
+
+<WizardLayout title={`${t('characters.unread.title')} | ${t('nav.brand')}`}>
+  <Unread title={t('characters.unread.title')} text={t('characters.unread.text')} />
+</WizardLayout>

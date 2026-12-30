@@ -30,6 +30,9 @@ import { formatMessage } from '../../lib/ui/format';
 import SlideViewer from './SlideViewer';
 import CombatantAvatar from './CombatantAvatar';
 import '../../styles/fight.css';
+import styles from '../../styles/lobby.late.css?url';
+
+export { styles };
 
 const FactionHeading = later(() => import('./FactionHeading'));
 
