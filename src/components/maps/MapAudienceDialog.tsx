@@ -32,7 +32,7 @@ interface MapAudienceDialogProps {
 
 export default function MapAudienceDialog({ lang, access, records, item, onClose, onSaved }: MapAudienceDialogProps) {
   const dictionary = getTranslations(lang);
-  const { audience: t, open } = dictionary.maps;
+  const { audience: t, open, seen } = dictionary.maps;
   const { campaignId, keys, identity } = access;
   const [before] = useState(() => audienceOf(item.open));
   const [shownTo, setShownTo] = useState(before.shownTo);
@@ -99,9 +99,9 @@ export default function MapAudienceDialog({ lang, access, records, item, onClose
           value={shownTo}
           onChange={setShownTo}
           options={[
-            { value: 'party', label: t.party },
-            { value: 'selected', label: t.selected },
-            { value: 'gm', label: t.gm },
+            { value: 'party', label: seen.party },
+            { value: 'selected', label: seen.selected },
+            { value: 'gm', label: seen.gm },
           ]}
         />
         {shownTo === 'selected' && options && <AudiencePicker value={audience} onChange={setAudience} options={options} t={dictionary.codex.audience} />}

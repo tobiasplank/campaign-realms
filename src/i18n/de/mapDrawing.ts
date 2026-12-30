@@ -127,7 +127,8 @@ export const texts = {
     },
     drafts: {
       title: "Entwürfe",
-      text: "Nur DM-Rollen sehen sie, bis die Karte fertig ist.",
+      text: "Nur DMs",
+      goOn: "Weiter zeichnen",
       open: "„{title}“ weiter zeichnen",
       unread: "Unlesbare Zeichnung",
       label: "Entwurf",

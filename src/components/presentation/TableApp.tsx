@@ -20,7 +20,7 @@ import type { Opened, OpenPicture } from '../../lib/presentation/store';
 import { SHOW_PICTURE_EVENT } from '../../lib/ui/campaignEvents';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
-import HeaderPart from './HeaderPart';
+import HeaderPart from '../campaign/workspace/HeaderPart';
 import QueueList from './QueueList';
 import StageView from './StageView';
 import { FullTable } from './TableScreen';

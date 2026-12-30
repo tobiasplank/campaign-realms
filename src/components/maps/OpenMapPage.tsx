@@ -393,9 +393,9 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
                 </Button>
               )}
               {shownTo && (
-                <Button variant="ghost" size="sm" className="shrink-0" aria-label={`${t.open.seenBy}: ${t.open[shownTo]}`} title={t.open.seenBy} onClick={() => setDialog('audience')}>
+                <Button variant="ghost" size="sm" className="shrink-0" aria-label={`${t.open.seenBy}: ${t.seen[shownTo]}`} title={t.open.seenBy} onClick={() => setDialog('audience')}>
                   <Icon name={shownTo === 'gm' ? 'eye-off' : 'eye'} />
-                  <span className="hidden md:inline">{t.open[shownTo]}</span>
+                  <span className="hidden md:inline">{t.seen[shownTo]}</span>
                 </Button>
               )}
               <ActionMenu

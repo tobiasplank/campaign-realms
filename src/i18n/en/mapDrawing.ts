@@ -127,7 +127,8 @@ export const texts = {
     },
     drafts: {
       title: "Drafts",
-      text: "Only DM roles see them, until the map is finished.",
+      text: "DMs only",
+      goOn: "Keep drawing",
       open: "Keep drawing “{title}”",
       unread: "Unreadable drawing",
       label: "Draft",
