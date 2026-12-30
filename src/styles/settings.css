@@ -503,7 +503,51 @@
   background: color-mix(in srgb, var(--realm-tint) 8.5%, var(--realm-ground));
 }
 
+/* Experience as on the sheet: one painted stroke, filled as far as it goes */
+.realm-mixer__bar {
+  display: block;
+  height: 13px;
+  margin-top: 0.25rem;
+  background: linear-gradient(90deg, var(--realm-lamp) 49%, color-mix(in srgb, var(--realm-ink) 20%, transparent) 49%);
+  mask: var(--realm-line-gold);
+}
+
+.realm-mixer__pick {
+  flex-shrink: 0;
+  width: 3rem;
+  height: 2.75rem;
+  margin-top: 1.875rem;
+  padding: 0.25rem;
+  border: 1px solid var(--realm-border-control);
+  border-radius: 0.5rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.realm-mixer__previews {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+}
+
+/* The tokens no theme computes, for a preview in the other mode than the page */
+.realm-mixer__preview[data-mixer-mode="dark"] {
+  --realm-tint: #fff8e8;
+
+  color-scheme: dark;
+}
+
+.realm-mixer__preview[data-mixer-mode="light"] {
+  --realm-tint: #302412;
+
+  color-scheme: light;
+}
+
 @media (max-width: 49.99rem) {
+  .realm-mixer__previews {
+    order: -1;
+  }
+
   .realm-mixer__preview[data-hidden-narrow] {
     display: none;
   }
@@ -529,6 +573,10 @@
 }
 
 @media (min-width: 50rem) {
+  .realm-mixer__previews {
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  }
+
   .realm-mixer__narrow {
     display: none;
   }

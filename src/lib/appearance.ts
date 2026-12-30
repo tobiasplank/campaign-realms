@@ -223,14 +223,14 @@ export interface ThemeOption {
   i18nKey: string;
 }
 
-export const THEME_OPTIONS: ThemeOption[] = [
+export const THEME_OPTIONS = [
   { id: 'warm-coal', picture: 'place-hearth', at: 60, i18nKey: 'themeWarmCharcoal' },
   { id: 'green-forest', picture: 'banner-forest', at: 60, i18nKey: 'themeForestGreen' },
   { id: 'raven-black', picture: 'banner-underdark', at: 60, i18nKey: 'themeRavenBlack' },
   { id: 'dark-wood', picture: 'place-study', at: 60, i18nKey: 'themeDarkWood' },
   { id: 'night-blue', picture: 'banner-coast', at: 60, i18nKey: 'themeNightBlue' },
   { id: 'plum', picture: 'banner-mountains', at: 60, i18nKey: 'themePlum' },
-];
+] as const satisfies readonly ThemeOption[];
 
 export interface FontOption {
   id: FontPair;
