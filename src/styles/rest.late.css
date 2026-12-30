@@ -63,8 +63,7 @@
 /* --- The day --------------------------------------------------------------- */
 .realm-day {
   position: relative;
-  /* The day beside this one stays out of sight, the button above the picture does not */
-  overflow-x: clip;
+  overflow: hidden;
 }
 
 .realm-day__track {
@@ -259,14 +258,12 @@
   color: var(--realm-ink-soft);
 }
 
-/* Above the picture, where neither the moon nor the hour lies */
+/* Below the hours, where it covers neither the moon nor the time */
 .realm-day__turn {
-  position: absolute;
-  top: -2.5rem;
-  right: 0;
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  margin-left: auto;
   min-height: 2.75rem;
   color: var(--realm-action);
   font-size: var(--text-sm);
@@ -275,7 +272,7 @@
 
 .realm-day__turn:focus-visible {
   outline: 2.5px solid var(--realm-lamp);
-  outline-offset: 0;
+  outline-offset: -3px;
 }
 
 .realm-day-part {
