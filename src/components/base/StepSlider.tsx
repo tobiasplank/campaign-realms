@@ -1,7 +1,7 @@
 /**
- * StepSlider: a bar of whole steps that is dragged from left to right
- * (e.g. hit dice to spend). Steps below `min` are locked: they show as
- * already used and the bar can't be dragged back over them. Pointer, touch
+ * StepSlider: a painted line of whole steps that is dragged from left to right
+ * (e.g. hit dice to spend). Steps below `min` are locked: they show hatched as
+ * already used and the line can't be dragged back over them. Pointer, touch
  * and keyboard (arrows, Home, End) work; styled by .realm-step-slider in
  * global.css.
  */
@@ -23,6 +23,7 @@ interface StepSliderProps {
 export default function StepSlider({ value, min = 0, max, onChange, label, valueText, disabled = false, className }: StepSliderProps) {
   const trackRef = useRef<HTMLSpanElement>(null);
   const locked = disabled || min >= max;
+  const share = (steps: number) => `${max > 0 ? (steps / max) * 100 : 0}%`;
   const clamp = (next: number) => Math.min(max, Math.max(min, next));
   const set = (next: number) => {
     const clamped = clamp(next);
@@ -60,6 +61,8 @@ export default function StepSlider({ value, min = 0, max, onChange, label, value
       aria-valuenow={value}
       aria-valuetext={valueText}
       aria-disabled={locked || undefined}
+      // Nothing of the line is drawn yet: the handle says where to begin
+      data-start={value === min || undefined}
       className={['realm-step-slider', className].filter(Boolean).join(' ')}
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {
@@ -73,11 +76,10 @@ export default function StepSlider({ value, min = 0, max, onChange, label, value
       }}
     >
       <span ref={trackRef} className="realm-step-slider__track">
-        {Array.from({ length: max }, (_, index) => (
-          <span key={index} className="realm-step-slider__step" data-state={index < min ? 'locked' : index < value ? 'chosen' : 'free'} />
-        ))}
+        <span className="realm-step-slider__chosen" style={{ width: share(value) }} />
+        {min > 0 && <span className="realm-step-slider__locked" style={{ width: share(min) }} />}
       </span>
-      <span className="realm-step-slider__thumb" style={{ left: `${max > 0 ? (value / max) * 100 : 0}%` }} />
+      <span className="realm-step-slider__thumb" style={{ left: share(value) }} />
     </div>
   );
 }

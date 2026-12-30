@@ -1,6 +1,6 @@
 /**
  * Admin area: feedback and bug reports (phase F, redesign stage 11). Admins
- * set a status and a note; completing a report deletes it for good. Wide
+ * set a status and a note, and delete what is done. Wide
  * screens show the list beside the chosen report, phones a card for each.
  */
 import { apiFetch } from '../../lib/api/request';
@@ -287,33 +287,27 @@ export default function AdminReports({ lang }: { lang: Locale }) {
         )}
         {reports.length === 0 && <p className="text-sm text-fg-secondary">{empty}</p>}
         {reports.length > 0 && !isWide && (
-          <>
-            <p className="text-xs">{t.completeHint}</p>
-            <ul className="space-y-4">{reports.map(card)}</ul>
-          </>
+          <ul className="space-y-4">{reports.map(card)}</ul>
         )}
         {open && isWide && (
           <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-8">
-            <div className="space-y-3">
-              <ul className="realm-surface realm-list-rule px-4" aria-label={t.list}>
-                {reports.map((report) => {
-                  const isOpen = report.item.id === open.item.id;
-                  return (
-                    <li key={report.item.id}>
-                      <button type="button" className="flex w-full cursor-pointer items-center justify-between gap-3 py-2.5 text-left text-xs" aria-current={isOpen || undefined} onClick={() => setChosen(report.item.id)}>
-                        <span className="min-w-0">
-                          <strong className={isOpen ? 'realm-chosen inline-block pb-1.5 break-words' : 'break-words'}>{report.view === 'bug' ? report.item.route || '/' : dictionary.kinds[report.item.kind]}</strong>
-                          <span className="line-clamp-2 break-words">{report.item.message || t.noMessage}</span>
-                          <span className="block text-2xs text-fg-secondary">{report.view === 'bug' ? `${atTime(report.item)}, ${nameOfVersion(versionOf(report.item))}` : atTime(report.item)}</span>
-                        </span>
-                        <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="text-xs">{t.completeHint}</p>
-            </div>
+            <ul className="realm-surface realm-list-rule px-4" aria-label={t.list}>
+              {reports.map((report) => {
+                const isOpen = report.item.id === open.item.id;
+                return (
+                  <li key={report.item.id}>
+                    <button type="button" className="flex w-full cursor-pointer items-center justify-between gap-3 py-2.5 text-left text-xs" aria-current={isOpen || undefined} onClick={() => setChosen(report.item.id)}>
+                      <span className="min-w-0">
+                        <strong className={isOpen ? 'realm-chosen inline-block pb-1.5 break-words' : 'break-words'}>{report.view === 'bug' ? report.item.route || '/' : dictionary.kinds[report.item.kind]}</strong>
+                        <span className="line-clamp-2 break-words">{report.item.message || t.noMessage}</span>
+                        <span className="block text-2xs text-fg-secondary">{report.view === 'bug' ? `${atTime(report.item)}, ${nameOfVersion(versionOf(report.item))}` : atTime(report.item)}</span>
+                      </span>
+                      <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
             {detail(open)}
           </div>
         )}
@@ -321,7 +315,7 @@ export default function AdminReports({ lang }: { lang: Locale }) {
       <ConfirmDialog
         open={asked !== null}
         title={t.completeTitle}
-        label={t.completeBtn}
+        label={t.complete}
         keepLabel={admin.cancel}
         closeLabel={admin.close}
         busy={busy}

@@ -93,7 +93,7 @@ import { codeFile } from '../../../lib/ui/codeFile';
 import { focusTarget } from '../../../lib/ui/focusTarget';
 import { formatMessage } from '../../../lib/ui/format';
 import { queueToast } from '../../../lib/ui/toast';
-import { createRulesLabels } from '../../character/labels';
+import { createEntryNames } from '../../character/entryNames';
 import { activeStages, stageName, type ConditionSettings, type ConditionStage } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 import { defaultConditionOf } from '../../../lib/items/carried';
@@ -375,7 +375,7 @@ function Loader(props: Inner) {
       const content = createRulesContent(
         characterContentSources(props.sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }),
       );
-      const labels = createRulesLabels(dictionary, lang, content);
+      const labels = createEntryNames(dictionary, lang, content);
       const itemOptions = content
         .list('item')
         .map((entry) => ({ ref: entry.ref, label: labels.entry('item', entry.ref), armor: Boolean(entry.data.armor) }))
@@ -1505,7 +1505,6 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
     <Wizard
       title={leaderParty ? formatMessage(t.leaderTitle, { party: parties.nameOf(leaderParty.name) }) : t.wizardTitle}
       subtitle={leaderPartyId ? t.leaderSubtitle : t.wizardSubtitle}
-      icon="package"
       steps={steps}
       data={data}
       onUpdate={update}

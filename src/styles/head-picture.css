@@ -2,6 +2,7 @@
    header, which has no ground of its own there, and fades into the page. */
 .realm-head-picture {
   --realm-head-veil: var(--realm-ground);
+  /* `--realm-head-strength` on `body`: a page whose words stand in the middle of the painting makes it quieter */
 
   position: absolute;
   z-index: -1;
@@ -20,6 +21,7 @@
   height: 100%;
   object-fit: cover;
   object-position: 66% 45%;
+  opacity: var(--realm-head-strength, 1);
 }
 
 .realm-head-picture::after {

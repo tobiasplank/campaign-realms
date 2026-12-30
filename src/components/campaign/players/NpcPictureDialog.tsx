@@ -7,6 +7,7 @@ import { later } from '../../base/Later';
 import { usePortraitUrl } from '../../character/usePortraitUrl';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
+import '../../../i18n/parts/imageUpload';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/npcPage';
 import type { ImageCrop } from '../../../lib/images/crop';
