@@ -56,9 +56,9 @@ export default function RollAskDialog({ roll, more, character, roller, busy, onR
     >
       <div className="space-y-4">
         <p className="text-sm text-fg-secondary">{t.rollHint}</p>
-        <div className="realm-tile flex items-center justify-between gap-4 p-4">
+        <div className="realm-surface flex items-center justify-between gap-4 px-5 py-4">
           <span className="font-semibold text-heading">{roll.label}</span>
-          <span className="font-mono text-lg font-bold text-fg">{value}</span>
+          <span className="font-serif text-2xl font-semibold text-heading">{value}</span>
         </div>
         {roll.type === 'd20' && <RollModeSwitch roller={roller} dictionary={dictionary} plain />}
       </div>

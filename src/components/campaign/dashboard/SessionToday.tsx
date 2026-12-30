@@ -40,7 +40,7 @@ function Where({ lang, userId, campaignId, whereabouts, calendarHref }: Props) {
           {date && (
             <div className="flex flex-wrap items-center gap-x-3 px-4 py-2">
               <Icon name="calendar" size="1.375rem" className="text-fg-secondary" />
-              <span className="min-w-0 flex-1">{date}</span>
+              <span className="min-w-0 flex-1 basis-36">{date}</span>
               <a href={calendarHref} className="realm-btn realm-btn--ghost realm-btn--sm">
                 {t.advance}
               </a>
