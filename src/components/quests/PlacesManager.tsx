@@ -5,12 +5,13 @@
  * (`WhereaboutsEditor`, plan 20261220_plan_session_and_sheet_polish.md,
  * phase 6). The show rule of a shop is set in the shop editor.
  */
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import Button from '../base/Button';
 import ActionMenu from '../base/ActionMenu';
 import { useConfirmation } from '../base/ConfirmBar';
-import Icon from '../base/Icon';
-import SegmentedControl from '../base/SegmentedControl';
+import PictureRow from '../base/PictureRow';
+import SelectField from '../base/SelectField';
+import { QuestSign } from './QuestBoards';
 import type { NamedOption } from './QuestsApp';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/quests';
@@ -27,6 +28,7 @@ import { deleteBoard, saveBoard, type OpenBoard, type Places } from '../../lib/q
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
+import '../../styles/campaign.css';
 
 interface PlacesManagerProps {
   campaignId: string;
@@ -46,6 +48,7 @@ interface PlacesManagerProps {
   /** Notices per board id */
   noticeCount: (boardId: string) => number;
   onChanged: () => Promise<void>;
+  onBack: () => void;
 }
 
 export default function PlacesManager(props: PlacesManagerProps) {
@@ -108,132 +111,96 @@ export default function PlacesManager(props: PlacesManagerProps) {
     }, b.showSaved);
   };
 
-  const rows = props.places.boards.map((board) => ({
-    id: board.id,
-    name: board.payload.name,
-    worldId: boardPlaceOf(board, props.shops ?? []),
-    show: board.payload.show,
-    detail: formatMessage(b.notices, { count: props.noticeCount(board.id) }),
-    board,
-  }));
-
+  const editing = draft !== null;
+  const count = props.places.boards.length;
   return (
-    <div>
-      <section className="realm-surface space-y-4 rounded-xl border border-line-subtle p-5" aria-labelledby="boards-title">
-        <div>
-          <h2 id="boards-title" className="font-serif text-lg font-bold text-heading">
-            {b.boardsTitle}
-          </h2>
-          <p className="text-xs text-fg-muted">{b.showHint}</p>
-        </div>
-        {!recipients && <p className="text-xs text-fg-muted">{b.noRecipients}</p>}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[46rem] text-sm">
-            <thead>
-              <tr className="border-b border-line-subtle text-left font-serif text-xs text-gold">
-                <th className="py-2 pr-3 font-semibold">{b.colName}</th>
-                <th className="py-2 pr-3 font-semibold">{b.colPlace}</th>
-                <th className="py-2 pr-3 font-semibold">{b.colShow}</th>
-                <th className="py-2 font-semibold">{b.colSees}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const sees = seesLabel(row.board, row.worldId);
-                return [
-                  <tr key={row.id} className="border-b border-line-subtle align-middle">
-                    <td className="py-3 pr-3">
-                      <span className="flex items-center gap-3">
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line-gold bg-surface-sunken text-gold">
-                          <Icon name="scroll-text" />
+    <div className="max-w-3xl space-y-5" data-own-head>
+      <header className="realm-on-picture space-y-1">
+        <Button variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={editing ? () => setDraft(null) : props.onBack}>
+          {editing ? b.views.manage : b.back}
+        </Button>
+        <h1 className="realm-module-header__title">{!editing ? b.views.manage : draft.board ? b.editBoardTitle : b.newBoardTitle}</h1>
+        <p>{editing ? b.boardFormIntro : count === 1 ? b.countOne : formatMessage(b.count, { count })}</p>
+      </header>
+      {editing ? (
+        <BoardForm
+          key={draft.board?.id ?? 'new'}
+          campaignId={props.campaignId}
+          dictionary={dictionary}
+          keys={props.keys}
+          identity={props.identity}
+          graph={graph}
+          reloadGraph={props.reloadGraph}
+          whereabouts={props.places.whereabouts}
+          recipients={recipients}
+          shops={props.shops}
+          shopsOff={props.shopsOff}
+          initial={draft}
+          onSaved={async () => {
+            setDraft(null);
+            await props.onChanged();
+          }}
+          onCancel={() => setDraft(null)}
+        />
+      ) : (
+        <>
+          <p>{b.boardsHintDm}</p>
+          {!recipients && <p className="text-fg-secondary">{b.noRecipients}</p>}
+          {count > 0 && (
+            <ul className="realm-surface realm-list-rule realm-picture-rows">
+              {props.places.boards.map((board) => {
+                const { name, show } = board.payload;
+                const notices = props.noticeCount(board.id);
+                const place = boardPlaceLabel(graph, board, props.shops ?? [], dictionary.world.unknown) ?? b.noPlace;
+                return (
+                  <Fragment key={board.id}>
+                    <PictureRow
+                      picture={<QuestSign icon="scroll-text" />}
+                      name={name}
+                      detail={[place, notices === 1 ? b.noticesOne : formatMessage(b.notices, { count: notices }), formatMessage(b.sees, { names: seesLabel(board, boardPlaceOf(board, props.shops ?? [])) })].join(', ')}
+                      end={
+                        <span className="flex items-center gap-1 max-sm:flex-col max-sm:items-end">
+                          <SelectField
+                            label={formatMessage(b.showOf, { name })}
+                            hideLabel
+                            value={show}
+                            onChange={(next) => setBoardShow(board, next)}
+                            options={SHOW_RULES.map((value) => ({ value, label: b.show[value] }))}
+                          />
+                          <ActionMenu
+                            label={formatMessage(b.boardActions, { name })}
+                            busy={busy}
+                            items={[
+                              { id: 'edit', label: b.editBoard, icon: 'pencil', onSelect: () => setDraft(boardDraftOf(board, props.shops)) },
+                              {
+                                id: 'delete',
+                                label: b.deleteBoard,
+                                icon: 'trash',
+                                tone: 'danger',
+                                onSelect: () =>
+                                  confirmation.ask({
+                                    key: board.id,
+                                    text: formatMessage(b.deleteBoardQuestion, { name }),
+                                    label: b.deleteBoard,
+                                    run: () => run(() => deleteBoard(props.campaignId, board, props.shops ?? [], props.keys, props.identity), b.boardDeleted),
+                                  }),
+                              },
+                            ]}
+                          />
                         </span>
-                        <span>
-                          <b className="block font-serif text-heading">{row.name}</b>
-                          <span className="text-2xs text-fg-muted">{row.detail}</span>
-                        </span>
-                      </span>
-                    </td>
-                    <td className="py-3 pr-3 text-fg-secondary">
-                      <span className="inline-flex items-center gap-1">
-                        <Icon name="map-pin" />
-                        {boardPlaceLabel(graph, row.board, props.shops ?? [], dictionary.world.unknown) ?? b.noPlace}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-3">
-                      <SegmentedControl
-                        label={`${b.colShow}: ${row.name}`}
-                        value={row.show}
-                        onChange={(show) => setBoardShow(row.board, show)}
-                        options={SHOW_RULES.map((value) => ({ value, label: b.show[value] }))}
-                        className="!flex-nowrap whitespace-nowrap"
-                      />
-                    </td>
-                    <td className="py-3">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full px-2 py-0.5 text-2xs font-semibold ${sees === b.seesNobody ? 'text-fg-muted' : 'bg-accent/15 text-accent'}`}>{sees}</span>
-                        <ActionMenu
-                          label={formatMessage(b.boardActions, { name: row.name })}
-                          busy={busy}
-                          items={[
-                            { id: 'edit', label: b.editBoard, icon: 'pencil', onSelect: () => setDraft(boardDraftOf(row.board, props.shops)) },
-                            {
-                              id: 'delete',
-                              label: b.deleteBoard,
-                              icon: 'trash',
-                              tone: 'danger',
-                              onSelect: () =>
-                                confirmation.ask({
-                                  key: row.id,
-                                  text: formatMessage(b.deleteBoardQuestion, { name: row.name }),
-                                  label: b.deleteBoard,
-                                  run: () => run(() => deleteBoard(props.campaignId, row.board, props.shops ?? [], props.keys, props.identity), b.boardDeleted),
-                                }),
-                            },
-                          ]}
-                        />
-                      </span>
-                    </td>
-                  </tr>,
-                  confirmation.bar(row.id) && (
-                    <tr key={`${row.id}-confirm`}>
-                      <td colSpan={4} className="pb-3">
-                        {confirmation.bar(row.id)}
-                      </td>
-                    </tr>
-                  ),
-                ];
+                      }
+                    />
+                    {confirmation.bar(board.id) && <li>{confirmation.bar(board.id)}</li>}
+                  </Fragment>
+                );
               })}
-            </tbody>
-          </table>
-        </div>
-        {draft ? (
-          <div className="rounded-lg border border-line-gold bg-surface-sunken p-4">
-            <BoardForm
-              key={draft.board?.id ?? 'new'}
-              campaignId={props.campaignId}
-              dictionary={dictionary}
-              keys={props.keys}
-              identity={props.identity}
-              graph={graph}
-              reloadGraph={props.reloadGraph}
-              whereabouts={props.places.whereabouts}
-              recipients={recipients}
-              shops={props.shops}
-              shopsOff={props.shopsOff}
-              initial={draft}
-              onSaved={async () => {
-                setDraft(null);
-                await props.onChanged();
-              }}
-              onCancel={() => setDraft(null)}
-            />
-          </div>
-        ) : (
-          <Button variant="secondary" size="sm" icon="plus" onClick={() => setDraft(NEW_BOARD)} disabled={!recipients}>
+            </ul>
+          )}
+          <Button variant="primary" onClick={() => setDraft(NEW_BOARD)} disabled={!recipients} className="max-sm:w-full">
             {b.addBoard}
           </Button>
-        )}
-      </section>
+        </>
+      )}
     </div>
   );
 }
