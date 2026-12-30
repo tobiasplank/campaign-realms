@@ -36,9 +36,12 @@ export default function OwnCharacter({ picture, name, href, line, vital, readine
       <div className="realm-own">
         {picture}
         <div className="min-w-0">
-          <p className="realm-own__name">
-            <a href={href}>{name}</a>
-          </p>
+          <div className="realm-own__title">
+            <p className="realm-own__name">
+              <a href={href}>{name}</a>
+            </p>
+            {menu && <div className="realm-own__menu">{menu}</div>}
+          </div>
           <p className="realm-group__line">{line}</p>
           {vital?.hp && <HitPoints hp={vital.hp} dictionary={dictionary} />}
           {issue && (
@@ -72,7 +75,6 @@ export default function OwnCharacter({ picture, name, href, line, vital, readine
               </a>
             )}
           </p>
-          {menu && <div className="realm-own__menu">{menu}</div>}
         </div>
       </div>
     </OverviewZone>

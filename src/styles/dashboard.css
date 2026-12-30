@@ -325,6 +325,15 @@
   background: var(--realm-status-success-text);
 }
 
+/* One line beside the picture, two below it, so that the members keep the same height */
+.realm-group__seen {
+  white-space: nowrap;
+}
+
+.realm-group__seen::before {
+  content: ", ";
+}
+
 /* The name's link covers the whole member */
 .realm-group__open {
   color: inherit;
@@ -456,6 +465,15 @@
     margin: -0.625rem -0.875rem 0 0;
   }
 
+  .realm-group:not([data-vitals]) .realm-group__seen {
+    display: block;
+    padding-left: 1.0625rem;
+  }
+
+  .realm-group:not([data-vitals]) .realm-group__seen::before {
+    content: none;
+  }
+
   .realm-group:not([data-vitals]) .realm-group__name {
     padding-right: 0;
   }
@@ -512,14 +530,15 @@
   align-items: start;
 }
 
-.realm-own__name:has(~ .realm-own__menu) {
-  padding-right: 1.75rem;
+.realm-own__title {
+  display: flex;
+  align-items: start;
+  gap: 0.125rem;
 }
 
 .realm-own__menu {
-  position: absolute;
-  top: -0.375rem;
-  right: -0.625rem;
+  flex-shrink: 0;
+  margin: -0.375rem -0.625rem -0.375rem 0;
 }
 
 .realm-own__picture {

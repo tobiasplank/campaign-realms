@@ -38,6 +38,8 @@ interface Props {
   vital?: Vital;
   /** Who plays it; with `online` for DM roles, who know whether they are there */
   owner?: string;
+  /** When they were last there, for DM roles */
+  seen?: string;
   online?: boolean;
   /** Opens what is missing before the session */
   onWhy?: () => void;
@@ -48,7 +50,7 @@ interface Props {
   dictionary: TranslationDictionary;
 }
 
-export default function GroupMember({ picture, name, href, hrefLabel, line, vital, owner, online, onWhy, whyLabel, extra, menu, dictionary }: Props) {
+export default function GroupMember({ picture, name, href, hrefLabel, line, vital, owner, seen, online, onWhy, whyLabel, extra, menu, dictionary }: Props) {
   return (
     <li className="realm-group__member">
       {picture}
@@ -67,7 +69,8 @@ export default function GroupMember({ picture, name, href, hrefLabel, line, vita
           <div className="realm-group__there">
             {owner && (
               <p className={online === undefined ? 'realm-group__line' : 'realm-group__line realm-group__presence'} data-online={online || undefined}>
-                {owner}
+                <span>{owner}</span>
+                {seen && <span className="realm-group__seen">{seen}</span>}
               </p>
             )}
             {onWhy && (
