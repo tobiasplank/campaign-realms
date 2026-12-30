@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch" },
+  "summary": "Load the list of NPCs faster"
+}

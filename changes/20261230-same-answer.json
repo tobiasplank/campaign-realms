@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "accounts": "patch"
+  },
+  "summary": "Give the same answer for every address when signing up or asking for a mail"
+}
