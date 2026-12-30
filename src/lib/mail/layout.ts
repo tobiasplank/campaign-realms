@@ -11,7 +11,7 @@
 import type { Locale } from '../../i18n';
 import { ATTACHED_SEAL, type HOSTED_SEAL, MAIL_SEAL_EDGE } from './seal';
 
-/** The colors of midnight-realm (src/lib/themeColors.ts), mixed where the pages use transparency: light, dark */
+/** The colors of deep-forest, the default theme (src/lib/themeColors.ts), mixed where the pages use transparency: light, dark */
 export const MAIL_COLORS = {
   ground: ['#f2efdc', '#0c140b'],
   card: ['#e3e1ce', '#1c231a'],
