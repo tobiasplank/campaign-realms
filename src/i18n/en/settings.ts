@@ -191,8 +191,8 @@ export const texts = {
     },
     appearance: {
       theme: "Theme",
-      themeWarmCoal: "Warm Coal",
-      themeDeepForest: "Deep Forest",
+      themeWarmCharcoal: "Warm Charcoal",
+      themeForestGreen: "Forest Green",
       themeAncientGold: "Ancient Gold",
       themeMidnightRealm: "Midnight",
       themeAmethystSanctum: "Amethyst",

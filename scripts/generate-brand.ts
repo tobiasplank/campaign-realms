@@ -9,7 +9,7 @@
  *   public/mail-seal.png          beside the name in the mails of the sign-in service
  *   src/lib/mail/seal.generated.ts  the same picture, sent along with our own mails
  *
- * What has no theme shows the default one, Warm Coal.
+ * What has no theme shows the default one, Warm Charcoal.
  *
  * Usage: pnpm brand
  */

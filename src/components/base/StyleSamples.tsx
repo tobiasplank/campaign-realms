@@ -18,6 +18,7 @@ import PictureRow from './PictureRow';
 import SearchField from './SearchField';
 import SegmentedControl from './SegmentedControl';
 import SelectField from './SelectField';
+import StepSlider from './StepSlider';
 import Tabs, { tabPanelProps } from './Tabs';
 import Tag from './Tag';
 import TextField from './TextField';
@@ -137,6 +138,7 @@ export default function StyleSamples() {
   const [many, setMany] = useState<readonly string[]>([S.goal1]);
   const [found, setFound] = useState(true);
   const [oil, setOil] = useState(false);
+  const [size, setSize] = useState(3);
   const [shown, setShown] = useState(true);
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null);
   const close = () => setDialog(null);
@@ -157,6 +159,11 @@ export default function StyleSamples() {
         <Tabs tabs={TABS} value={tab} onChange={setTab} label={S.tabsLabel} idPrefix="sg" />
         <div {...tabPanelProps('sg', tab, true)}>
           <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} label={S.filterLabel} />
+        </div>
+        <div className="grid max-w-3xl gap-8 md:grid-cols-3">
+          <StepSlider label={S.long} value={size} max={20} onChange={setSize} />
+          <StepSlider label={S.long} value={5} min={2} max={8} onChange={() => undefined} />
+          <StepSlider label={S.long} value={0} max={8} onChange={() => undefined} />
         </div>
         <div className="grid max-w-3xl gap-8 md:grid-cols-2">
           <div className="space-y-4">

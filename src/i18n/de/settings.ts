@@ -193,8 +193,8 @@ export const texts: typeof english = {
     },
     appearance: {
       theme: "Thema",
-      themeWarmCoal: "Warme Kohle",
-      themeDeepForest: "Tiefer Wald",
+      themeWarmCharcoal: "Warme Kohle",
+      themeForestGreen: "Waldgrün",
       themeAncientGold: "Altes Gold",
       themeMidnightRealm: "Mitternacht",
       themeAmethystSanctum: "Amethyst",
