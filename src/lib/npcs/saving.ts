@@ -11,15 +11,18 @@ import type { CampaignKeys } from '../campaign/keys';
 import { CharacterApiError, createdWire, newSectionHandle, recordRevision, request, type SectionHandle, type SectionValues } from '../characters/client';
 import { SECTION_VERSION, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../rules/srd521/parse';
 import { emptyPlayState, parsePlayState } from '../play/state';
-import { emptyStatBlockPlay, npcStatBlockSheet, parseNpcStatBlockPlay, type NpcStatBlockPlay, type NpcStatBlockSheet } from './statBlock';
-import type { LocalizedText } from '../srd/content';
-import type { MonsterData } from '../srd/schema';
-import type { CharacterBuild } from '../rules/srd521/types';
+import { emptyStatBlockPlay, parseNpcStatBlockPlay, type NpcStatBlockPlay, type NpcStatBlockSheet } from './statBlock';
 import type { NpcAction, NpcCombat, NpcGrantWrite, NpcListResponse, NpcRecord } from './wire';
-import { npcsUrl, wrapContext, sectionKey, openNpcSectionWith, openNpcSection, fetchNpcs } from './client';
+import { npcsUrl, wrapContext, sectionKey, openNpcSectionWith, openNpcSection } from './client';
 
-const post = (campaignId: string, npcId: string, action: NpcAction) =>
-  request(`${npcsUrl(campaignId)}/${npcId}`, { method: 'POST', body: JSON.stringify(action) });
+/** Browsers let requests outlive their page only up to 64 KiB */
+const KEPT_BYTES_MAX = 60_000;
+
+/** `kept`: goes on when the page is left, as far as browsers allow */
+const post = (campaignId: string, npcId: string, action: NpcAction, kept = false) => {
+  const body = JSON.stringify(action);
+  return request(`${npcsUrl(campaignId)}/${npcId}`, { method: 'POST', body, ...(kept && body.length <= KEPT_BYTES_MAX ? { keepalive: true } : {}) });
+};
 
 /**
  * The handle to store the next revision of a section without reading it:
@@ -57,6 +60,8 @@ export async function saveNpcSection<S extends CharacterSectionName>(
   handle: SectionHandle,
   keys: CampaignKeys,
   identity: Identity,
+  /** The save outlives the page; true while it closes */
+  leaving?: boolean,
 ): Promise<SectionHandle> {
   const revision = handle.revision + 1;
   const envelope = await sealSection(handle.key, { characterId: npcId, section, keyVersion: handle.keyVersion, revision }, value, identity.signingKeys);
@@ -65,7 +70,7 @@ export async function saveNpcSection<S extends CharacterSectionName>(
     const dmWrappedKey = await wrapKeyForDm(handle.key, wrapContext(npcId, section, handle.keyVersion, 'campaign_gm', campaignId), dm.publicKeys);
     await post(campaignId, npcId, { action: 'section', section, envelope, dmWrappedKey, dmKeyVersion: dm.version });
   } else {
-    await post(campaignId, npcId, { action: 'section', section, envelope });
+    await post(campaignId, npcId, { action: 'section', section, envelope, ...(leaving ? { leaving: true as const } : {}) }, leaving !== undefined);
   }
   recordRevision(npcId, section, revision);
   return { ...handle, revision };
@@ -80,6 +85,11 @@ export const npcCard = (name: string, role: string, portrait: CharacterCardSecti
   level: 1,
 });
 
+/** The empty row of a new NPC, a draft until `completeNpc` */
+export const createNpcRow = (campaignId: string) => request(npcsUrl(campaignId), { method: 'POST', body: '{}' }, createdWire);
+
+export const completeNpc = (campaignId: string, npcId: string) => post(campaignId, npcId, { action: 'status', status: 'complete' });
+
 /**
  * A DM role creates an NPC: the row, then card and story sealed with new
  * section keys for the DM key; revealed NPCs also get the card grant of the
@@ -93,11 +103,11 @@ export async function createNpc(
   story: CharacterStorySection,
   revealed: boolean,
 ): Promise<{ id: string; publicId: string }> {
-  const created = await request(npcsUrl(campaignId), { method: 'POST', body: '{}' }, createdWire);
+  const created = await createNpcRow(campaignId);
   const cardHandle = newSectionHandle(created.keyVersion);
   await saveNpcSection(campaignId, created.id, 'card', card, cardHandle, keys, identity);
   await saveNpcSection(campaignId, created.id, 'story', story, newSectionHandle(created.keyVersion), keys, identity);
-  await post(campaignId, created.id, { action: 'status', status: 'complete' });
+  await completeNpc(campaignId, created.id);
   if (revealed) await revealWithKey(campaignId, created.id, created.keyVersion, cardHandle.key, keys);
   return { id: created.id, publicId: created.publicId };
 }
@@ -276,24 +286,6 @@ export async function saveNpcStatBlock(
 ): Promise<void> {
   const state = { empty: emptyStatBlockPlay, parse: parseNpcStatBlockPlay, reset: freshState };
   await saveCombat(record, 'statblock', { value: sheet, handle: current?.handle ?? null }, state, list, keys, identity);
-}
-
-/** Combat values a new NPC copies from a commoner */
-export type NpcCombatCopy = { kind: 'statblock'; name: LocalizedText; data: MonsterData } | { kind: 'build'; build: CharacterBuild };
-
-/**
- * Copies a commoner's stat block or class levels to a new NPC (an
- * independent copy). Runs after `createNpc`, with the fresh record.
- */
-export async function copyNpcCombat(campaignId: string, npcId: string, combat: NpcCombatCopy, keys: CampaignKeys, identity: Identity): Promise<void> {
-  const list = await fetchNpcs(campaignId);
-  const record = list.records.find((entry) => entry.id === npcId);
-  if (!record) throw new CharacterApiError(404, 'npc missing');
-  if (combat.kind === 'statblock') {
-    await saveNpcStatBlock(record, npcStatBlockSheet(combat.name, combat.data, 'commoner'), null, false, list, keys, identity);
-  } else {
-    await saveNpcSheet(record, { version: SECTION_VERSION, build: combat.build, notes: '' }, null, null, list, keys, identity);
-  }
 }
 
 /** The story at `revision` (0: there is none) holds nothing the assigned member must not read */

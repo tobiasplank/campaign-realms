@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeReward } from '../fightReward';
+import { computeReward, plannedLoot } from '../fightReward';
 import type { OpponentFacts } from '../reward';
 import { parseRewardPlan } from '../events';
 import { rewardPlan } from '../launch';
@@ -40,6 +40,13 @@ describe('reward of a fight', () => {
     const auto = computeReward({ ...low, defeated: [{ pid: 'a', source: 'srd:goblin-warrior' }], plan: { mode: 'auto', groups: [] } });
     expect(auto.trinket).toBe(11);
     expect(computeReward({ ...low, defeated: [{ pid: 'a', source: 'srd:goblin-warrior' }], plan: { mode: 'semi', groups: [] } }).trinket).toBeUndefined();
+  });
+
+  it('tells what was planned for the NPCs and beside them, not the gear of others', () => {
+    const [dagger, rope] = [{ ref: 'srd:item:dagger', quantity: 1 }, { ref: 'srd:item:rope', quantity: 1 }];
+    const plan = { mode: 'manual' as const, groups: [{ pids: ['a'], loot: [{ ref: 'srd:item:club', quantity: 1 }] }, { pids: ['n', 'm'], loot: [{ ...dagger, condition: 'worn' }] }], items: [rope], coins: { gp: 5 } };
+    expect(plannedLoot(plan, new Set(['n']))).toEqual({ items: [dagger, rope], coins: { gp: 5 } });
+    expect(plannedLoot(null, new Set(['n']))).toEqual({ items: [], coins: {} });
   });
 
   it('builds a plan the event parser accepts', () => {

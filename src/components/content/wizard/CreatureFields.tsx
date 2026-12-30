@@ -9,7 +9,7 @@ import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import NumberField from '../../base/NumberField';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
-import { formatChallengeRating } from '../StatBlock';
+import { formatChallengeRating } from '../statBlockLines';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/content';

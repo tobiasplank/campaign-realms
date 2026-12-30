@@ -916,6 +916,18 @@ export interface MonsterData {
   sections: Partial<Record<MonsterSection, MonsterSectionData>>;
 }
 
+/** What an NPC does with an entry of its stat block (npcs/blockUses.ts): it rests, or its attack has the values of the weapon itself */
+export type EntryUse = 'rest' | 'weapon';
+
+export interface NpcBlockEntry extends MonsterEntry {
+  use?: EntryUse;
+}
+
+/** An NPC's own copy of a stat block; creatures never have `use` */
+export interface NpcBlock extends Omit<MonsterData, 'sections'> {
+  sections: Partial<Record<MonsterSection, Omit<MonsterSectionData, 'entries'> & { entries: readonly NpcBlockEntry[] }>>;
+}
+
 /**
  * A campaign commoner is two rows of kind `commoner` with the same lineage
  * (plan section 7.1): the profile the party may learn (`part: 'profile'`,

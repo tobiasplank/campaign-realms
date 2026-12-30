@@ -18,7 +18,7 @@ import { lootHref, type OpenEncountersProps } from './encounterPages';
 import type { LootContext } from './useLootContext';
 
 /** `loadItems` waits for the items of the campaign and rejects when they can't be had: loot is never worked out without them */
-export function useFightLoot({ campaignId, campaignBase, identity }: OpenEncountersProps, keys: CampaignKeys | null, loadItems: () => Promise<LootContext>) {
+export function useFightLoot({ campaignId, campaignBase, identity, sources: rules, dictionary }: OpenEncountersProps, keys: CampaignKeys | null, loadItems: () => Promise<LootContext>) {
   /** XP the end event carries for the end screen (plan G7) */
   const countXp = useCallback(
     async (state: EncounterState) => {
@@ -38,10 +38,10 @@ export function useFightLoot({ campaignId, campaignBase, identity }: OpenEncount
       const sources = sourcesOf(defeated);
       // With the items comes the code that works the loot out (lootHandoff.ts)
       const [{ handOverLoot }, items, creatures] = await Promise.all([codeFile(() => import('./lootItems')), loadItems(), defeatedCreatures(campaignId, identity, sources, keys)]);
-      await handOverLoot({ campaignId, state, fight, result, defeated, creatures, items });
+      await handOverLoot({ campaignId, keys, identity, sources: rules, dictionary, state, fight, result, defeated, creatures, items });
       window.location.assign(lootHref(campaignBase));
     },
-    [keys, campaignId, campaignBase, identity, loadItems],
+    [keys, campaignId, campaignBase, identity, rules, dictionary, loadItems],
   );
 
   return { countXp, prepareLoot };

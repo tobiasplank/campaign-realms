@@ -163,9 +163,9 @@ export function multiattackOf(data: Record<string, unknown>, options: readonly A
   const add = (count: number, name: string | undefined) => {
     if (name) for (let index = 0; index < count; index++) steps.push(name);
   };
-  // "Javelin or Morningstar": the first choice
-  const first = (names: string) => find(names.split(/ or | and /)[0]);
-  for (const match of sentence.matchAll(/\b(one|two|three|four|five|six) (?:other )?attacks, using ([A-Z][\w'’ -]*?)(?: or | and |,| in any)/g)) add(COUNTS[match[1]], first(match[2]));
+  // "Javelin or Morningstar": the first choice the creature has; an NPC may let one of them rest
+  const first = (names: string) => names.split(/,? or |,? and |, /).map(find).find(Boolean);
+  for (const match of sentence.matchAll(/\b(one|two|three|four|five|six) (?:other )?attacks, using (.+?)(?: in any\b.*)?$/g)) add(COUNTS[match[1]], first(match[2]));
   for (const match of sentence.matchAll(/\b(one|two|three|four|five|six) ([A-Z][\w'’ -]*?) attacks?\b/g)) add(COUNTS[match[1]], first(match[2]));
   for (const match of sentence.matchAll(/\buses ([A-Z][\w'’ -]*?)(?: twice|\.|,|$| and)/g)) add(/ twice/.test(match[0]) ? 2 : 1, first(match[1]));
   return steps.slice(0, MULTIATTACK_MAX);

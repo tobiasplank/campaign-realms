@@ -18,5 +18,14 @@ export class CancelledError extends Error {
 
 export const runCancellable = <T>(signal: AbortSignal, run: () => T): T => current.run(signal, run);
 
+/**
+ * Runs the steps of one record that make sense only together: a cancellation
+ * counts before the first of them and again after the last, never in between.
+ */
+export async function finishing<T>(run: () => Promise<T>): Promise<T> {
+  if (isCancelled()) throw new CancelledError();
+  return current.run(new AbortController().signal, run);
+}
+
 /** True once the call this code runs for was cancelled */
 export const isCancelled = (): boolean => current.getStore()?.aborted === true;

@@ -11,12 +11,13 @@ import { HYBRID_SIGNATURE_BYTES } from '../../crypto/signing';
 import { base64ToBytea } from '../wire';
 
 const ID = '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
-const db = vi.hoisted(() => ({ error: null as { code: string; details?: string } | null, deadlocks: 0, status: 'draft', calls: [] as [string, Record<string, unknown>][], writes: [] as string[] }));
+const db = vi.hoisted(() => ({ error: null as { code: string; details?: string } | null, deadlocks: 0, limited: 0, status: 'draft', calls: [] as [string, Record<string, unknown>][], writes: [] as string[] }));
 
 vi.mock('../../supabase', () => {
   const answer = (data: unknown) => {
-    const error = db.deadlocks > 0 ? { code: '40P01' } : db.error;
+    const error = db.deadlocks > 0 ? { code: '40P01' } : db.limited > 0 ? { code: 'PT429', message: 'rate_limited' } : db.error;
     db.deadlocks -= 1;
+    db.limited -= 1;
     return { data: error ? null : data, error };
   };
   const query = (name: string) => {
@@ -53,7 +54,7 @@ async function call(route: APIRoute, method: string, body: object) {
 const own = () => call(section, 'PUT', { envelope, wrappedKey: wrapped });
 const ofNpc = () => call(npc, 'POST', { action: 'section', section: 'sheet', envelope, dmWrappedKey: wrapped, dmKeyVersion: 2 });
 
-beforeEach(() => Object.assign(db, { error: null, deadlocks: 0, status: 'draft', calls: [], writes: [] }));
+beforeEach(() => Object.assign(db, { error: null, deadlocks: 0, limited: 0, status: 'draft', calls: [], writes: [] }));
 
 describe('the first revision of a section', () => {
   it('goes with its key in one call, for player characters and NPCs', async () => {
@@ -130,5 +131,30 @@ describe('two writes that waited for each other', () => {
     Object.assign(db, { deadlocks: 2, calls: [], writes: [] });
     expect((await save()).status).toBe(500);
     expect(db.calls.length + db.writes.length).toBe(2);
+  });
+});
+
+describe('the last save of a page that closes', () => {
+  const later = (more: object = {}) => call(npc, 'POST', { action: 'section', section: 'sheet', envelope: { ...envelope, revision: 2 }, ...more });
+
+  it('waits out the second between two saves, once', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    const settle = async (answer: ReturnType<typeof later>) => {
+      await vi.advanceTimersByTimeAsync(1000);
+      return (await answer).status;
+    };
+    db.limited = 1;
+    expect(await settle(later({ leaving: true }))).toBe(200);
+    expect(db.writes).toHaveLength(2);
+    db.limited = 2;
+    expect(await settle(later({ leaving: true }))).toBe(429);
+    // A page that stays tries again by itself
+    db.limited = 1;
+    expect((await later()).status).toBe(429);
+    vi.useRealTimers();
+  });
+
+  it('says so with true or not at all', async () => {
+    for (const leaving of [false, 1, 'yes']) expect((await later({ leaving })).status).toBe(400);
   });
 });

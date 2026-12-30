@@ -132,6 +132,12 @@ async function step(client, role, tool, args, expect = 'ok') {
   return outcome;
 }
 
+/** A step whose answer must hold a text */
+function expectText(role, tool, outcome, part) {
+  const pass = outcome.text.includes(part);
+  results.push({ role, tool, expect: 'text', pass, ms: 0, note: pass ? '' : `"${part}" is missing` });
+}
+
 const idOf = (outcome) => outcome.text.match(UUID)?.[0] ?? null;
 
 async function runDm(client) {
@@ -207,6 +213,19 @@ async function runDm(client) {
   await step(client, 'dm', 'shop_restock', { ...c, shopId: shop });
   await step(client, 'dm', 'shop_list', { ...c, details: true });
 
+  await step(client, 'dm', 'npc_list', c);
+  const captain = { ...c, name: `E2E Captain ${STAMP}`, role: 'Captain of the guard', story: { personality: 'Counts every coin twice.' }, statBlock: 'Bandit Captain' };
+  const npc = idOf(await step(client, 'dm', 'npc_create', captain));
+  const again = await step(client, 'dm', 'npc_create', captain);
+  expectText('dm', 'npc_create', again, npc ?? 'none');
+  expectText('dm', 'npc_read', await step(client, 'dm', 'npc_read', { ...c, id: npc }), 'Challenge Rating 2');
+  await step(client, 'dm', 'npc_statblock', { ...c, id: npc, statBlock: 'wolf' }, 'refused');
+  await step(client, 'dm', 'npc_create', { ...c, name: `E2E Nobody ${STAMP}`, statBlock: 'E2E no such creature' }, 'refused');
+  await step(client, 'dm', 'npc_create', { ...c, name: `E2E Nobody ${STAMP}`, story: { secrets: 'E2E' } }, 'refused');
+  const plain = idOf(await step(client, 'dm', 'npc_create', { ...c, name: `E2E Baker ${STAMP}` }));
+  await step(client, 'dm', 'npc_statblock', { ...c, id: plain, statBlock: 'commoner' });
+  expectText('dm', 'npc_read', await step(client, 'dm', 'npc_read', { ...c, id: plain }), 'Stat block');
+
   await step(client, 'dm', 'encounter_list', c);
   await step(client, 'dm', 'encounter_prepare', { ...c, name: `E2E Ambush ${STAMP}`, placeId: place, opponents: [{ monster: 'Wolf', count: 2 }] });
   await step(client, 'dm', 'encounter_state', c);
@@ -254,6 +273,7 @@ async function runPlayer(client) {
   await step(client, 'player', 'campaign_roster', c);
   await step(client, 'player', 'encounter_state', c);
   await step(client, 'player', 'chat_read', c);
+  await step(client, 'player', 'npc_list', c);
   // DM tools: refused for players
   for (const [tool, args] of [
     ['world_create', { ...c, title: 'E2E nope', type: 'building' }],
@@ -269,6 +289,8 @@ async function runPlayer(client) {
     ['quest_update', { ...c, id: '00000000-0000-4000-8000-000000000000', dmNotes: 'E2E nope' }],
     ['session_backfill', { ...c, date: '2015-01-01' }],
     ['encounter_prepare', { ...c, name: 'E2E nope' }],
+    ['npc_create', { ...c, name: 'E2E nope' }],
+    ['npc_statblock', { ...c, id: '00000000-0000-4000-8000-000000000000', statBlock: 'wolf' }],
     ['calendar_advance', { ...c, days: 1 }],
     ['character_update', { ...c, id: '00000000-0000-4000-8000-000000000000', xp: 1 }],
     ['character_undo', { ...c, id: '00000000-0000-4000-8000-000000000000' }],

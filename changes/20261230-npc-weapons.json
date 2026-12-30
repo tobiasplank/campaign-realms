@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "minor", "encounters": "minor", "content": "patch" },
+  "summary": "Weapons in the inventory of an NPC are attacks of its own, entries of its stat block can rest, and an attack can take the values of its weapon"
+}

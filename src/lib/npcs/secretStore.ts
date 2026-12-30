@@ -11,8 +11,10 @@
 import type { CampaignKeys } from '../campaign/keys';
 import { ContentRequestError, deleteCampaignContent, fetchCampaignContent, openCampaignContent, saveCampaignContent, type ContentHandle } from '../campaignContent/client';
 import { saveWithRetry } from '../campaignContent/library';
+import { deletePortrait } from '../characters/client';
 import { unreadableRow } from '../campaignContent/unreadable';
 import type { Identity } from '../crypto/identity';
+import type { PortraitRef } from '../rules/srd521/portrait';
 import { keyedRowId } from '../crypto/rowId';
 import { fetchNpcs, openNpcSection } from './client';
 import { confirmNpcStory, deleteNpc, saveNpcSection } from './saving';
@@ -20,7 +22,7 @@ import { NPC_CONTENT } from './kinds';
 import { emptyCompanionPlay, setCompanionNotes } from '../play/companions';
 import { setCompanionPlay, setPlayNotes, setTurnNote, type CharacterPlayState } from '../play/state';
 import type { CharacterSheetSection } from '../rules/srd521/parse';
-import { withSheetText, type NpcBase } from './secret';
+import { withSheetText, type NpcBase, type NpcSecretPayload } from './secret';
 import type { NpcListResponse, NpcRecord } from './wire';
 
 interface OpenSecret {
@@ -51,18 +53,44 @@ async function openSecret(campaignId: string, npcId: string, keys: CampaignKeys,
   return { text: '', row: null };
 }
 
-export const loadNpcSecret = async (campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<string> => (await openSecret(campaignId, npcId, keys, identity)).text;
+/** The creature the NPC's values were copied from; it counts only beside a sheet with the same `assigned` */
+export const loadNpcBase = async (campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<NpcBase | null> => (await openSecret(campaignId, npcId, keys, identity)).base ?? null;
 
-/** Applies a change to the newest note, again when another DM role saved in between (409) */
-export async function changeNpcSecret(campaignId: string, npcId: string, change: (text: string) => string, keys: CampaignKeys, identity: Identity): Promise<void> {
+export async function loadNpcSecret(campaignId: string, npcId: string, keys: CampaignKeys, identity: Identity): Promise<{ text: string; base: NpcBase | null }> {
+  const { text, base } = await openSecret(campaignId, npcId, keys, identity);
+  return { text, base: base ?? null };
+}
+
+/** Applies a change to the newest note; what the values were copied from stays */
+export const changeNpcSecret = (campaignId: string, npcId: string, change: (text: string) => string, keys: CampaignKeys, identity: Identity): Promise<void> =>
+  changeSecret(campaignId, npcId, ({ text, base }) => ({ text: change(text), base }), keys, identity);
+
+/** Notes what the NPC's values were copied from, null for values made from nothing; the text stays */
+export const saveNpcBase = (campaignId: string, npcId: string, base: NpcBase | null, keys: CampaignKeys, identity: Identity): Promise<void> =>
+  changeSecret(campaignId, npcId, ({ text }) => ({ text, base: base ?? undefined }), keys, identity);
+
+/** Notes the state of the creature a DM decided about, so nobody is asked about it again. Values given meanwhile keep their own note */
+export const saveTemplatePrint = (campaignId: string, npcId: string, known: NpcBase, print: string, keys: CampaignKeys, identity: Identity): Promise<void> =>
+  changeSecret(campaignId, npcId, ({ text, base }) => ({ text, base: base && base.assigned === known.assigned && base.ref === known.ref ? { ...base, print } : base }), keys, identity);
+
+/** Ids of the other NPCs a creature's values were noted for, with the mark of those values */
+export async function npcsWithBase(campaignId: string, ref: string, keys: CampaignKeys, identity: Identity): Promise<{ npcId: string; base: NpcBase }[]> {
+  const opened = await Promise.all((await fetchCampaignContent(campaignId, ['npc_secret'])).map((record) => openCampaignContent(NPC_CONTENT, record, keys, identity)));
+  return opened.flatMap((row) => (row.ok && row.value.payload.base?.ref === ref ? [{ npcId: row.value.payload.npcId, base: row.value.payload.base }] : []));
+}
+
+type Held = Pick<NpcSecretPayload, 'text'> & { base: NpcBase | undefined };
+
+/** Again when another DM role saved in between (409) */
+async function changeSecret(campaignId: string, npcId: string, change: (held: Held) => Held, keys: CampaignKeys, identity: Identity): Promise<void> {
   const dm = keys.keys.dm;
   if (!dm) throw new Error('keys-missing');
   for (let attempt = 0; ; attempt += 1) {
     const { text, base, row } = await openSecret(campaignId, npcId, keys, identity);
-    const next = change(text);
-    if (next === text) return;
+    const next = change({ text, base });
+    if (next.text === text && JSON.stringify(next.base) === JSON.stringify(base)) return;
     const save = (at: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
-      saveWithRetry(() => saveCampaignContent(NPC_CONTENT, { campaignId, kind: 'npc_secret', visibility: 'gm', payload: { v: 1, npcId, text: next, ...(base ? { base } : {}) }, ...at }, keys, identity));
+      saveWithRetry(() => saveCampaignContent(NPC_CONTENT, { campaignId, kind: 'npc_secret', visibility: 'gm', payload: { v: 1, npcId, text: next.text, ...(next.base ? { base: next.base } : {}) }, ...at }, keys, identity));
     try {
       if (row) await save({ previous: row.handle, rekey: row.rekey });
       else {
@@ -184,9 +212,10 @@ async function removeSecret({ campaignId, id: npcId }: NpcRecord, keys: Campaign
   }
 }
 
-/** Deletes the NPC and what DM roles noted about it */
-export async function deleteNpcWithSecret(record: NpcRecord, keys: CampaignKeys, identity: Identity): Promise<void> {
+/** Deletes the NPC, what DM roles noted about it and its picture, unless other places show that too */
+export async function deleteNpcWithSecret(record: NpcRecord, keys: CampaignKeys, identity: Identity, portrait: PortraitRef | null = null): Promise<void> {
   await deleteNpc(record);
+  if (portrait && !portrait.shared) void deletePortrait(portrait.path);
   // The NPC is gone; a note that stays is read by DM roles only
   await removeSecret(record, keys, identity).catch((err: unknown) => console.error('[npc] Removing the note failed:', err instanceof Error ? err.name : 'unknown'));
 }

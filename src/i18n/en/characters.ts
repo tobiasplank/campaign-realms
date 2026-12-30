@@ -477,6 +477,7 @@ export const texts = {
       armorClassShield: "Shield: {name}",
       armorClassUnarmored: "Unarmored Defense",
       armorClassBase: "No armor: 10 + Dexterity modifier",
+      fromStatBlock: "From the stat block",
       armorClassHint: "Armor Class follows your equipped armor and shield. Change them in the character editor.",
       abilityChecks: "Ability checks",
       savingThrows: "Saving throws",

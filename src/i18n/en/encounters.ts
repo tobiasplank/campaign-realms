@@ -458,6 +458,7 @@ export const texts = {
       carries: "Carries:",
       eachCarries: "Each of them carries:",
       fromStatBlock: "Gear from the stat block",
+      fromInventory: "Plus whatever {name} has in the inventory when the fight ends. You decide then who gets it.",
       backToGear: "Back to the stat block's gear",
       xpEach: "XP each",
       extra: "Extra loot",

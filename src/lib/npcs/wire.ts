@@ -83,7 +83,7 @@ export interface NpcGrantWrite {
 
 /** POST /api/campaigns/<id>/npcs/<npcId> */
 export type NpcAction =
-  | { action: 'section'; section: CharacterSectionName; envelope: SectionEnvelope; dmWrappedKey?: string; dmKeyVersion?: number }
+  | { action: 'section'; section: CharacterSectionName; envelope: SectionEnvelope; dmWrappedKey?: string; dmKeyVersion?: number; leaving?: true }
   | { action: 'grants'; grants: NpcGrantWrite[] }
   | { action: 'reseal'; section: CharacterSectionName; envelope: SectionEnvelope; grants: NpcGrantWrite[] }
   | { action: 'reveal'; revealed: boolean }

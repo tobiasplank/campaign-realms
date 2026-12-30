@@ -38,6 +38,11 @@ export default defineConfig({
   security: {
     allowedDomains: [{ hostname: 'campaign-realms.eu', protocol: 'https' }],
   },
+  // The editors for the values of an NPC became one page (plan 20261229_plan_npc_like_characters.md, phase 3)
+  redirects: {
+    '/campaigns/[publicId]/players/npcs/[npcId]/sheet': '/campaigns/[publicId]/players/npcs/[npcId]/edit',
+    '/campaigns/[publicId]/players/npcs/[npcId]/statblock': '/campaigns/[publicId]/players/npcs/[npcId]/edit',
+  },
   integrations: [react(), srdPictures, streamPressure()],
   adapter: node({
     mode: 'standalone',

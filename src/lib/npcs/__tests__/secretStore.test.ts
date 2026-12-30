@@ -89,14 +89,14 @@ const OTHER = '0193a1b2-0000-7000-8000-00000000c0df';
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
 import { NPC_SECRET_MAX, parseNpcSecret, withSheetText, type NpcBase } from '../secret';
-import { changeNpcSecret, deleteNpcWithSecret, saveNpcSecret, fetchSettledNpcs, loadNpcSecret, npcSecretRowId, settleNpc, settleNpcStories } from '../secretStore';
+import { changeNpcSecret, deleteNpcWithSecret, loadNpcBase, saveNpcBase, saveNpcSecret, fetchSettledNpcs, loadNpcSecret, npcSecretRowId, settleNpc, settleNpcStories } from '../secretStore';
 import type { NpcRecord } from '../wire';
 
 const key = new Uint8Array(32).fill(3);
 const keys = { keys: { dm: { key, version: 1 } } } as unknown as CampaignKeys;
 const dm = { userId: 'dm' } as unknown as Identity;
 const settle = () => settleNpcStories('c', keys, dm);
-const note = () => loadNpcSecret('c', NPC, keys, dm);
+const note = async () => (await loadNpcSecret('c', NPC, keys, dm)).text;
 const row = (over: Partial<Row> & { text?: string } = {}): Row => ({ id: 'row', revision: 1, createdAt: '0', payload: { v: 1, npcId: NPC, text: over.text ?? 'Is a spy.' }, ...over });
 
 beforeEach(() => {
@@ -245,6 +245,19 @@ describe('changes of the note', () => {
     server.rows = [row({ payload: { v: 1, npcId: NPC, text: 'Old', base } })];
     await changeNpcSecret('c', NPC, () => 'New', keys, dm);
     expect(rows()[0].payload).toEqual({ v: 1, npcId: NPC, text: 'New', base });
+  });
+
+  it('notes the creature beside the text and takes it away again', async () => {
+    const base: NpcBase = { assigned: OTHER, ref: 'srd:wolf' };
+    await saveNpcBase('c', NPC, null, keys, dm);
+    expect(rows()).toEqual([]);
+    await saveNpcBase('c', NPC, base, keys, dm);
+    await saveNpcBase('c', NPC, base, keys, dm);
+    expect(rows()).toMatchObject([{ revision: 1, payload: { text: '', base } }]);
+    await changeNpcSecret('c', NPC, () => 'New', keys, dm);
+    expect(await loadNpcBase('c', NPC, keys, dm)).toEqual(base);
+    await saveNpcBase('c', NPC, null, keys, dm);
+    expect(rows()[0].payload).toEqual({ v: 1, npcId: NPC, text: 'New' });
   });
 
   it('writes over the stored row and never touches the one of another NPC', async () => {

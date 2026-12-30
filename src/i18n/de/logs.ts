@@ -343,8 +343,8 @@ export const texts: typeof english = {
         actor: "Du hast einen NPC gelöscht.",
       },
       "npc.revealed": {
-        other: "{actor} hat den NPC {character} den Mitgliedern enthüllt.",
-        actor: "Du hast den NPC {character} den Mitgliedern enthüllt.",
+        other: "{actor} hat den NPC {character} für die Mitglieder aufgedeckt.",
+        actor: "Du hast den NPC {character} für die Mitglieder aufgedeckt.",
       },
       "npc.hidden": {
         other: "{actor} hat den NPC {character} wieder vor den Mitgliedern verborgen.",

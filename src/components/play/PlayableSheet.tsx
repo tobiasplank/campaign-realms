@@ -10,6 +10,7 @@ import { RepairOffersContext, useRepairLink, useRepairOffers } from '../characte
 import { castOptions, castWith, itemSpellGrants, optionFor, spellbookEntries, type CastWay } from '../../lib/play/spellbook';
 import Alert from '../base/Alert';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
+import type { SheetPersona } from '../character/sheet/PersonaTab';
 import CoreStats from '../character/sheet/CoreStats';
 import type { InventoryLedgerView } from '../character/useInventoryLedger';
 import type { RulesLabels } from '../character/labels';
@@ -285,6 +286,7 @@ export function PlayableSheet({
   portrait,
   companionAction,
   countsWear = true,
+  persona,
   head,
   afterHead,
 }: {
@@ -302,6 +304,8 @@ export function PlayableSheet({
    * (audit WP-05, F-A9c-3).
    */
   countsWear?: boolean;
+  /** NPC pages: story and notes of the persona tab */
+  persona?: SheetPersona;
   /** Another action in the Companions tab (DM roles: assign a companion) */
   companionAction?: ReactNode;
   /** The portrait in the middle of the paper doll (inventory tab) */
@@ -395,8 +399,8 @@ export function PlayableSheet({
           head({ vitals: panel('hero'), conditions: conditionsBar(true) })
         ) : (
           // Hit points with the core values; the conditions take the rest of the row
-          <div className="flex flex-wrap 2xl:flex-nowrap items-stretch gap-3">
-            {panel('panel', 'max-w-full 2xl:shrink-0')}
+          <div className="flex flex-wrap items-stretch gap-3">
+            {panel('panel', 'max-w-full')}
             {conditionsBar(false)}
           </div>
         );
@@ -431,6 +435,7 @@ export function PlayableSheet({
         inventory={inventory}
         portrait={portrait}
         companionAction={companionAction}
+        persona={persona}
       />
     </RepairOffersContext.Provider>
     </ItemCareContext.Provider>

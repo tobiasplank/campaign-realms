@@ -207,7 +207,7 @@ export default function Wizard<TData>({
             <Icon name={icon} size={20} />
           </span>
           <div className="min-w-0">
-            <h1 id="wizard-title" className="text-lg font-serif font-bold text-heading truncate">
+            <h1 id="wizard-title" className="text-lg font-serif font-bold text-heading max-sm:line-clamp-2 sm:truncate">
               {title}
             </h1>
             {subtitle && <p className="hidden sm:block text-xs text-fg-muted">{subtitle}</p>}

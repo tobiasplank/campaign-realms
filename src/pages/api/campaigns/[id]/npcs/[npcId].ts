@@ -9,6 +9,7 @@ import { againAfterDeadlock } from '../../../../../lib/api/errors';
 import { parseSectionEnvelope } from '../../../../../lib/crypto/characterSections';
 import { envelopeToSectionColumns, firstSectionArgs, isWrappedKey, MAX_SECTION_BODY_BYTES, resealArgs, toCharacterSection, toCharacterStatus } from '../../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../../lib/characters/server';
+import { isRateLimitError } from '../../../../../lib/storage/quota';
 import { toNpcCombat, toNpcRecipientKind } from '../../../../../lib/npcs/wire';
 
 /**
@@ -18,6 +19,8 @@ import { toNpcCombat, toNpcRecipientKind } from '../../../../../lib/npcs/wire';
  * POST `{ action }`:
  * - `section`  next revision of a section; the first revision brings the
  *              section key wrapped for the DM key (`dmWrappedKey`, `dmKeyVersion`).
+ *              `leaving`: the page is closing and can't try again, so a save too
+ *              soon after the last one waits here.
  * - `grants`   grants of the current key version (campaign, DM key, controller).
  * - `reseal`   next revision of a section under a new key, with all its grants.
  * - `reveal`   reveal to the members or hide again.
@@ -28,6 +31,8 @@ import { toNpcCombat, toNpcRecipientKind } from '../../../../../lib/npcs/wire';
  * DELETE removes the NPC.
  */
 const MAX_GRANTS = 16;
+/** The database takes one save of a section per second */
+const SECTION_SPACE_MS = 1000;
 
 async function npcOf(supabase: Awaited<ReturnType<typeof characterRequest>>, campaignId: string, npcId: string) {
   if (supabase instanceof Response) return null;
@@ -37,7 +42,7 @@ async function npcOf(supabase: Awaited<ReturnType<typeof characterRequest>>, cam
 
 /** The keys each action of the body may carry besides `action` ([SEC-3]: anything else is rejected) */
 const ACTION_KEYS = new Map<string, readonly string[]>([
-  ['section', ['section', 'envelope', 'dmWrappedKey', 'dmKeyVersion']],
+  ['section', ['section', 'envelope', 'dmWrappedKey', 'dmKeyVersion', 'leaving']],
   ['grants', ['grants']],
   ['reseal', ['section', 'envelope', 'grants']],
   ['reveal', ['revealed']],
@@ -92,7 +97,8 @@ export const POST: APIRoute = async (context) => {
         if (error) return characterWriteError(error, locale);
         return json({ success: true, revision: 1 });
       }
-      const { data, error } = await againAfterDeadlock(() =>
+      if (value.leaving !== undefined && value.leaving !== true) return errorResponse('invalidRequest', 400, locale);
+      const save = () => againAfterDeadlock(() =>
         supabase
           .from('character_sections')
           .update(envelopeToSectionColumns(envelope))
@@ -101,6 +107,11 @@ export const POST: APIRoute = async (context) => {
           .eq('revision', envelope.revision - 1)
           .select('revision'),
       );
+      let { data, error } = await save();
+      if (value.leaving && isRateLimitError(error)) {
+        await new Promise((resolve) => setTimeout(resolve, SECTION_SPACE_MS));
+        ({ data, error } = await save());
+      }
       if (error) return characterWriteError(error, locale);
       if (!data?.length) return errorResponse('revisionConflict', 409, locale);
       return json({ success: true, revision: envelope.revision });

@@ -110,7 +110,7 @@ export default function ConditionsBar({ set: setList, onSet, exhaustion: exhaust
   );
 
   return (
-    <div className={panel ? 'flex-1 min-w-64 xl:min-w-0 p-4 rounded-xl border border-line bg-surface space-y-3' : 'flex flex-wrap items-center gap-2'}>
+    <div className={panel ? 'flex-1 min-w-64 p-4 rounded-xl border border-line bg-surface space-y-3' : 'flex flex-wrap items-center gap-2'}>
       {panel ? (
         <>
           <div className="flex items-center justify-between gap-2">

@@ -16,7 +16,7 @@ import PortraitImage from '../../PortraitImage';
 import PortraitGallery from '../PortraitGallery';
 import { artFor } from '../../../../lib/art';
 import { artPicturePath } from '../../../../lib/srd/pictureKinds';
-import { SpellDetails } from '../SpellPicker';
+import SpellDetails from '../SpellDetails';
 import type { CharacterDraft, StepProps } from '../types';
 
 // As if the packs were there: the path stands for the picture

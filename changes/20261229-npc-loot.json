@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "minor", "players": "minor", "inventory": "minor" },
+  "summary": "Defeated NPCs leave what they carry as loot, and what is handed out leaves their inventory in the same step"
+}

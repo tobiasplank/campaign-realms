@@ -47,6 +47,10 @@ export async function preparePastLoot({ campaignId, keys, identity, sources, dic
   // Title and result as a DM role changed them since
   await handOverLoot({
     campaignId,
+    keys,
+    identity,
+    sources,
+    dictionary,
     state: report ? { ...state, title: report.title } : state,
     fight,
     result: (report ? report.result : state.result) ?? undefined,

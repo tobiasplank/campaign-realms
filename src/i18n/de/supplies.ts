@@ -4,6 +4,7 @@ import type { texts as english } from '../en/supplies';
 export const texts: typeof english = {
   needs: {
     heading: "Traglast und Vorräte",
+    load: "Traglast",
     ofCapacity: "von {capacity} Traglast",
     unburdened: "Unbelastet",
     ofNeed: "{amount} von {need}",

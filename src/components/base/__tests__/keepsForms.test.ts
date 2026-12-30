@@ -19,8 +19,7 @@ const LOADED_ONCE = [
   'campaign/conditions/ConditionEditor.tsx',
   'campaign/currency/CurrencyEditor.tsx',
   'campaign/distribution/PlunderPapers.tsx',
-  'campaign/players/NpcSheetWizard.tsx',
-  'campaign/players/NpcStatBlockEditor.tsx',
+  'campaign/players/NpcBlockEditor.tsx',
   'shops/ShopPapersField.tsx',
 ];
 /** Nobody types in them */

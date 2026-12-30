@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch", "character-sheet": "patch" },
+  "summary": "Take over what others changed on a sheet while its search has the focus, and keep the conditions of an NPC inside their card"
+}

@@ -14,7 +14,7 @@
  * belong to plan 20261229_plan_npc_like_characters.md, section 8.
  */
 import { parseLocalizedText, type LocalizedText } from '../srd/content';
-import { MONSTER_SECTIONS, parseContentData, type MonsterData, type MonsterEntry, type MonsterSection } from '../srd/schema';
+import { MONSTER_SECTIONS, parseContentData, type MonsterData, type MonsterEntry, type MonsterSection, type NpcBlock } from '../srd/schema';
 import { parseBookedFights, parseCarriedPlay, parseEncounterMarker, type BookedFight, type CarriedPlay } from '../play/state';
 import { creatureAttack, creatureMaxHp, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
 import { hasOnly, isObject, isUuid } from '../validate';
@@ -31,7 +31,7 @@ export interface NpcStatBlockSheet {
   kind: 'statblock';
   /** Name of the stat block ("Bandit Captain"), shown under the NPC's name */
   name: LocalizedText;
-  statBlock: MonsterData;
+  statBlock: NpcBlock;
   /** Where the stat block was copied from */
   source: StatBlockSource;
   /**
@@ -63,7 +63,7 @@ export const USED_LIMITS = { entries: 64, key: 160, item: 100 } as const;
 
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;
 
-export function npcStatBlockSheet(name: LocalizedText, statBlock: MonsterData, source: StatBlockSource, assigned?: string): NpcStatBlockSheet {
+export function npcStatBlockSheet(name: LocalizedText, statBlock: NpcBlock, source: StatBlockSource, assigned?: string): NpcStatBlockSheet {
   return { version: NPC_STATBLOCK_VERSION, kind: 'statblock', name, statBlock, source, ...(assigned ? { assigned } : {}) };
 }
 
@@ -75,8 +75,9 @@ export function parseNpcStatBlockSheet(value: unknown): NpcStatBlockSheet | null
   if (value.version !== NPC_STATBLOCK_VERSION || value.kind !== 'statblock') return null;
   const source = STATBLOCK_SOURCES.find((entry) => entry === value.source);
   const name = parseLocalizedText(value.name);
-  const statBlock = parseContentData('monster', value.statBlock);
+  const statBlock: NpcBlock | null = parseContentData('monster', value.statBlock);
   if (!source || !name || !statBlock) return null;
+  if (Object.values(statBlock.sections).some(({ entries }) => entries.some(({ use }) => use !== undefined && use !== 'rest' && use !== 'weapon'))) return null;
   if (value.assigned !== undefined && !isUuid(value.assigned)) return null;
   return npcStatBlockSheet(name, statBlock, source, value.assigned);
 }

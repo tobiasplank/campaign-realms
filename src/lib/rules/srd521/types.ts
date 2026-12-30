@@ -9,7 +9,7 @@
 import type { WornArmor } from '../../play/equipment.ts';
 import type { ContentKind, LocalizedText } from '../../srd/content.ts';
 import { ABILITIES, ARMOR_TRAINING, SKILLS, WEAPON_CATEGORIES } from '../../srd/vocabulary.ts';
-import type { Ability, ChoiceKind, DamageType, ContentDataByKind, RerollRoll, RestKind, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
+import type { Ability, ChoiceKind, DamageType, ContentDataByKind, MonsterDetail, RerollRoll, RestKind, Sense, Size, Skill, SpeedMode } from '../../srd/schema.ts';
 import type { GrantUse, TraitAction, TraitRollMode } from './grantEffects.ts';
 import type { ConditionStage } from '../../items/conditions.ts';
 import type { AiStage } from '../../campaignContent/aiMark.ts';
@@ -371,6 +371,16 @@ export interface CharacterSheet {
   itemConditions?: SheetConditions;
   /** What homebrew traits add (grantEffects.ts); absent when they add nothing */
   traits?: SheetTraits;
+  /** Printed values of a stat block (src/lib/npcs/blockSheet.ts); absent on every sheet with class levels */
+  creature?: SheetCreature;
+}
+
+/** What a stat block prints and a character's sheet has no place for */
+export interface SheetCreature {
+  speedText: LocalizedText;
+  senses: SheetTraits['senses'];
+  /** Resistances, immunities, vulnerabilities, languages, ... as printed: they may say more than their values */
+  details: Partial<Record<MonsterDetail, LocalizedText>>;
 }
 
 /** Effects of homebrew grants on the sheet (plan 20261215_plan_homebrew_mechanics_and_reserve.md, A) */
