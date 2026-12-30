@@ -1,0 +1,27 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "dashboard",
+  "title": {
+    "en": "A clock during the session",
+    "de": "Uhr während der Session"
+  },
+  "points": [
+    {
+      "en": "During a session everyone sees at the top how long you have been playing and what time it is, on the character sheet too.",
+      "de": "Während einer Session sehen alle oben in der Mitte, wie lange ihr schon spielt und wie spät es ist, auch auf dem Charakterbogen."
+    },
+    {
+      "en": "On a phone the clock can be folded away and opened again.",
+      "de": "Auf dem Handy lässt sich die Uhr ein- und ausklappen."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261230-session-clock/clock-en.webp",
+    "de": "/releases/20261230-session-clock/clock-de.webp"
+  },
+  "alt": {
+    "en": "A character sheet with the clock of the session at the top: 1:47 hours played, 1:15 hours left, 3:25 PM",
+    "de": "Ein Charakterbogen mit der Uhr der Session ganz oben: 1:47 Stunden gespielt, noch 1:15 Stunden, 15:25 Uhr"
+  }
+}
