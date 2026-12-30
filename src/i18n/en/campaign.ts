@@ -264,7 +264,6 @@ export const texts = {
     assign: "Parties",
     unknownParty: "Unknown party",
     requested: "Waiting for the DM",
-    requestedShort: "requested",
     accept: "Accept",
     accepted: "{party}: request accepted.",
     added: "Added to {party}.",

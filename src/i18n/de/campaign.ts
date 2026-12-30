@@ -266,7 +266,6 @@ export const texts: typeof english = {
     assign: "Gruppen",
     unknownParty: "Unbekannte Gruppe",
     requested: "Wartet auf den DM",
-    requestedShort: "angefragt",
     accept: "Annehmen",
     accepted: "{party}: Anfrage angenommen.",
     added: "Zu {party} hinzugefügt.",

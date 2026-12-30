@@ -14,8 +14,8 @@ export default function NpcTemplateNotice({ template, onLeave, onCompare, dictio
     setBusy(false);
   };
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-accent bg-surface-sunken px-4 py-3">
-      <p className="min-w-0 flex-1 basis-64 text-sm text-fg-secondary">{formatMessage(t.templateChanged, { template })}</p>
+    <div className="flex flex-wrap items-center justify-between gap-3 realm-surface px-4 py-3">
+      <p className="min-w-0 flex-1 basis-64 text-sm">{formatMessage(t.templateChanged, { template })}</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="ghost" size="sm" busy={busy} onClick={() => void leave()}>
           {t.templateLeave}
