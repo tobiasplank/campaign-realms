@@ -44,7 +44,6 @@ export default function StepCrowns({ campaignId, userId, crowns, dictionary, onP
   const isOwner = crowns.ownerId === userId;
   const others = crowns.dms.filter((dm) => dm.id !== crowns.ownerId);
   const nameOf = (id: string | null) => crowns.dms.find((dm) => dm.id === id)?.name || c.unnamed;
-  const me = crowns.dms.find((dm) => dm.id === userId) ?? { id: userId, name: '', avatarUrl: null };
   // The holder of the silver crown first: most likely the next owner
   const heirs = [...others].sort((a, b) => Number(b.id === deputyId) - Number(a.id === deputyId));
 
@@ -80,7 +79,7 @@ export default function StepCrowns({ campaignId, userId, crowns, dictionary, onP
           <div className="min-w-0 flex-1 basis-48">
             <p className="font-semibold text-fg">
               {formatMessage(t.owner, { name: nameOf(crowns.ownerId) })}
-              {isOwner && <span className="ml-2 text-2xs font-normal text-fg-muted">({c.pass.you})</span>}
+              {isOwner && <span className="ml-2 text-2xs font-normal text-fg-muted">({c.you})</span>}
             </p>
             <p className="text-xs text-fg-muted">{t.ownerHint}</p>
           </div>
@@ -95,7 +94,7 @@ export default function StepCrowns({ campaignId, userId, crowns, dictionary, onP
           <div className="min-w-0 flex-1 basis-48">
             <p className="font-semibold text-fg">
               {deputyId ? formatMessage(t.deputy, { name: nameOf(deputyId) }) : t.none}
-              {deputyId === userId && <span className="ml-2 text-2xs font-normal text-fg-muted">({c.pass.you})</span>}
+              {deputyId === userId && <span className="ml-2 text-2xs font-normal text-fg-muted">({c.you})</span>}
             </p>
             <p className="text-xs text-fg-muted">{deputyId ? formatMessage(t.deputyHint, { days: CROWN_TERMS.deputy.absent }) : formatMessage(t.noneHint, { days: CROWN_TERMS.dm.absent })}</p>
           </div>
@@ -123,7 +122,6 @@ export default function StepCrowns({ campaignId, userId, crowns, dictionary, onP
           candidates={heirs}
           deputyId={deputyId}
           deputyName={deputyId ? nameOf(deputyId) : null}
-          me={me}
           dictionary={dictionary}
           onClose={() => setOpen(null)}
           onPassed={(name) => {

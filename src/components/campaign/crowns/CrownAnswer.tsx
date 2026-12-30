@@ -56,22 +56,21 @@ export function CrownAnswerDialog({ request, lang, onClose, onKept }: { request:
       iconClassName={CROWN_CLASS.gold}
       onClose={onClose}
       closeLabel={c.close}
-      footer={
-        <>
-          <ConfirmButton size="sm" variant="secondary" confirmLabel={c.pass.confirm} busy={busy === 'give'} disabled={busy !== null || !request.requesterName} onConfirm={() => answer('give')}>
-            {formatMessage(t.give, values)}
-          </ConfirmButton>
-          <Button size="sm" variant="primary" icon="crown" busy={busy === 'keep'} disabled={busy !== null} onClick={() => void answer('keep')}>
-            {t.keep}
-          </Button>
-        </>
-      }
+      size="sm"
     >
-      <div className="space-y-3 text-sm text-fg-secondary">
+      <div className="space-y-4 pb-3 text-sm">
         {error && <Alert tone="danger">{error}</Alert>}
         <p>{formatMessage(t.text, values)}</p>
         <p>{t.stay}</p>
         {!request.requesterName && <Alert tone="warning">{dictionary.ui.nameUnread}</Alert>}
+        <div className="flex flex-col items-center gap-1 pt-1">
+          <Button variant="primary" className="w-full max-w-80" busy={busy === 'keep'} disabled={busy !== null} onClick={() => void answer('keep')}>
+            {t.keep}
+          </Button>
+          <ConfirmButton variant="ghost" confirmLabel={c.pass.confirm} busy={busy === 'give'} disabled={busy !== null || !request.requesterName} onConfirm={() => answer('give')}>
+            {formatMessage(t.give, values)}
+          </ConfirmButton>
+        </div>
       </div>
     </Dialog>
   );

@@ -1,22 +1,26 @@
 /**
- * DM roles hand their own character of a campaign to another member, park it
- * in reserve for a later player or take it out of reserve, from the roster
+ * DM roles pass their own character of a campaign on: to another member, into
+ * reserve for a later player or out of it, or to the NPCs (`onConvert` asks
+ * in a window of its own), from the roster
  * (players page and dashboard; plans 20261214_plan_character_handover.md and
  * 20261215_plan_homebrew_mechanics_and_reserve.md, G). The handover runs in
  * this browser (characters/handover.ts): section and inventory keys are
  * wrapped for the new owner, whose keys are checked against the keys this
  * browser pinned before (keyTrust.ts).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
-import SelectField from '../base/SelectField';
-import Icon from '../base/Icon';
+import ChoiceRows from '../base/ChoiceRows';
+import { PlaceholderRows } from '../base/Placeholder';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
+import '../../i18n/parts/characters';
+import '../../i18n/parts/crowns';
 import '../../i18n/parts/handover';
 import type { Identity } from '../../lib/crypto/identity';
-import { handoverError } from './changeReserve';
+import { changeReserve, handoverError } from './changeReserve';
 import { keyTrust } from '../../lib/crypto/keyTrust';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { fetchMemberKeys, type MemberKeys } from '../../lib/campaign/memberKeys';
@@ -24,13 +28,18 @@ import { fetchOwnCharacter } from '../../lib/characters/client';
 import { handOverCharacter } from '../../lib/characters/handover';
 import type { CharacterRecord } from '../../lib/characters/wire';
 import { formatMessage } from '../../lib/ui/format';
+import { shownRole } from '../../lib/campaign/roles';
 import { canBringCharacters } from '../../lib/rbac';
 import { showToast } from '../../lib/ui/toast';
 
 interface HandoverDialogProps {
   /** The character to hand over */
   characterId: string;
+  name: string;
+  /** It is parked in reserve now */
+  reserve: boolean;
   onClose: () => void;
+  onConvert: () => void;
   identity: Identity;
   campaignId: string;
   /** After the handover: the character belongs to someone else now */
@@ -38,7 +47,11 @@ interface HandoverDialogProps {
   dictionary: TranslationDictionary;
 }
 
-export default function HandoverDialog({ characterId, onClose, identity, campaignId, onDone, dictionary }: HandoverDialogProps) {
+/** What can be chosen besides a member */
+const RESERVE = 'reserve';
+const NPC = 'npc';
+
+export default function HandoverDialog({ characterId, name, reserve, onClose, onConvert, identity, campaignId, onDone, dictionary }: HandoverDialogProps) {
   const t = dictionary.handover;
   const [members, setMembers] = useState<MemberKeys[] | null>(null);
   const [record, setRecord] = useState<CharacterRecord | null>(null);
@@ -57,7 +70,7 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
         if (!active) return;
         const others = list.filter((member) => member.userId !== identity.userId && canBringCharacters(member.role));
         setMembers(others);
-        setChoice((current) => current || (others[0] ? others[0].userId : ''));
+        setChoice((current) => current || (others[0] ? others[0].userId : RESERVE));
         if (!own || own.campaignId !== campaignId || own.rekeyRequired || own.status !== 'complete') setError(t.failed);
         else setRecord(own);
       })
@@ -71,18 +84,21 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
     // eslint-disable-next-line react-hooks/exhaustive-deps -- members are loaded once and kept
   }, [characterId, campaignId, identity.userId, t.failed]);
 
-  const options = useMemo(
-    () =>
-      (members ?? []).map((member) => ({
-        value: member.userId,
-        label: formatMessage(member.role === 'player' ? t.playerOption : t.memberOption, { name: member.name }),
-      })),
-    [members, t],
-  );
+  const options = [
+    ...(members ?? []).map((member) => ({ value: member.userId, label: member.name, detail: member.role ? dictionary.roles[shownRole(member.role)] : undefined, disabled: busy })),
+    { value: RESERVE, label: reserve ? t.unreserve : t.reserve, detail: reserve ? t.unreserveHint : t.reserveHint, disabled: busy },
+    { value: NPC, label: t.toNpc, detail: t.toNpcHint, disabled: busy },
+  ];
+  const receiver = members?.find((entry) => entry.userId === choice);
 
   const confirm = async () => {
     setError(null);
-    const member = members?.find((entry) => entry.userId === choice);
+    if (choice === NPC) return onConvert();
+    if (choice === RESERVE) {
+      onClose();
+      return changeReserve(characterId, campaignId, !reserve, dictionary.characters.handover, onDone);
+    }
+    const member = receiver;
     if (!member || !record) return;
     if (!member.publicKeys) {
       setError(formatMessage(t.keysMissing, { name: member.name }));
@@ -107,33 +123,21 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
     }
   };
 
-  const loading = members === null || (record === null && !error);
+  const label = receiver ? formatMessage(t.confirm, { name: receiver.name }) : choice === NPC ? t.toNpc : reserve ? t.unreserve : t.confirmReserve;
   return (
-    <Dialog
-      open
-      title={t.title}
-      description={t.text}
-      onClose={() => !busy && onClose()}
-      closeLabel={t.cancel}
-      footer={
-        <>
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
+    <Dialog open size="sm" title={formatMessage(t.title, { name })} description={t.text} onClose={() => !busy && onClose()} closeLabel={dictionary.ui.close}>
+      <div className="space-y-4 pb-3">
+        {members === null && !error ? <PlaceholderRows count={3} /> : <ChoiceRows label={t.recipient} hideLabel value={choice} onChange={setChoice} options={options} />}
+        {receiver && <p className="text-xs text-fg-secondary">{t.belongs}</p>}
+        {error && (receiver || members === null) && <Alert tone="danger">{error}</Alert>}
+        <div className="flex flex-col items-center gap-1 pt-1">
+          <Button variant="primary" className="w-full max-w-80" busy={busy} disabled={!choice || (receiver !== undefined && !record)} onClick={() => void confirm()}>
+            {label}
+          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
             {t.cancel}
           </Button>
-          <Button variant="primary" size="sm" icon="user-check" busy={busy} disabled={busy || !record || !choice} onClick={() => void confirm()}>
-            {busy ? t.working : t.confirm}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3">
-        {loading && !error ? (
-          <Icon name="loader" className="animate-spin text-fg-faint" />
-        ) : (
-          options.length > 0 && <SelectField label={t.recipient} value={choice} options={options} onChange={setChoice} disabled={busy} />
-        )}
-        {members !== null && members.length === 0 && <p className="text-xs text-fg-muted">{t.noMembers}</p>}
-        {error && <Alert tone="danger">{error}</Alert>}
+        </div>
       </div>
     </Dialog>
   );

@@ -1,22 +1,27 @@
 /**
  * Members of the campaign (plan
- * documentation/20261221_plan_next_stage/03_roles.md, section 3): one list by
- * role with profile picture, crown, characters and led parties. The role
- * opens a menu for whoever may change it. Every change says first what it
- * means and is sent with a second click; the database does the rest (see
- * lib/campaign/memberRoles.ts). While only one member holds a key, it says
- * that before they go, and they can't go by themselves. Above the list DMs read when the owner is
- * away, below it everyone can leave.
+ * documentation/20261221_plan_next_stage/03_roles.md, section 3; redesign,
+ * stage 9): a list per role with picture, crown, characters and led parties,
+ * and beside them the fingerprints of their keys. Whoever may change a member
+ * does it from the row's menu, in a window that says first what it means; the
+ * database does the rest (see lib/campaign/memberRoles.ts). While only one
+ * member holds a key, it says that before they go, and they can't go by
+ * themselves. Above the lists DMs read when the owner is away, below them
+ * everyone can leave.
  */
 import { useCallback, useEffect, useState } from 'react';
-import Alert from '../../base/Alert';
 import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Button from '../../base/Button';
-import Icon from '../../base/Icon';
+import ChoiceRows from '../../base/ChoiceRows';
+import ConfirmDialog from '../../base/ConfirmDialog';
+import Dialog from '../../base/Dialog';
+import PictureRow from '../../base/PictureRow';
 import UserAvatar from '../../base/UserAvatar';
-import CrownNotice from '../crowns/CrownNotice';
-import CrownTag, { CROWN_CLASS } from '../crowns/CrownTag';
+import HeaderPart from '../../presentation/HeaderPart';
 import { PassCrownDialog, SilverCrownDialog } from '../crowns/CrownDialogs';
+import CrownNotice from '../crowns/CrownNotice';
+import { CROWN_CLASS, CrownMark } from '../crowns/CrownTag';
+import KeyFingerprints from '../workspace/KeyFingerprints';
 import type { PartyData } from '../workspace/usePartyData';
 import type { Locale } from '../../../i18n';
 import '../../../i18n/parts/crowns';
@@ -27,7 +32,7 @@ import type { CampaignPlayer } from '../../../lib/characters/server';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import { changeMemberRole, fetchCrowns, leaveCampaign, removeMember, setDeputy, type Crowns } from '../../../lib/campaign/crowns';
 import { fetchOnlyKeys } from '../../../lib/campaign/onlyKeys';
-import { CAMPAIGN_ROLE_ICONS, shownRole } from '../../../lib/campaign/roles';
+import { shownRole } from '../../../lib/campaign/roles';
 import { ASSIGNABLE_ROLES, assignableRoles, mayLeaveCampaign, mayRemoveMember, roleChangeEffect, type AssignableRole } from '../../../lib/campaign/memberRoles';
 import { fetchRoster, EMPTY_ROSTER, type Roster } from '../../../lib/campaign/roster';
 import { hasCampaignRight, isCampaignDm, ROLE_HIERARCHY } from '../../../lib/rbac';
@@ -35,7 +40,12 @@ import { useRealtime } from '../../../lib/realtime/useRealtime';
 import type { CampaignKeyKind } from '../../../types/database.types';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
+import { scrollBehavior } from '../../../lib/ui/motion';
+import { OPEN_INVITES_EVENT } from '../../../lib/ui/campaignEvents';
 import { queueToast, showFailure, showToast } from '../../../lib/ui/toast';
+import { counted } from './Roster';
+import '../../../styles/campaign.css';
+import '../../../styles/party.css';
 
 interface Props {
   campaignId: string;
@@ -46,14 +56,12 @@ interface Props {
   parties: PartyData;
   /** Character names from the opened cards */
   characterName: (id: string) => string | null;
-  /** Member to scroll to and mark (from "Change role" elsewhere) */
-  focus: string | null;
   onChanged: () => void;
   lang: Locale;
   dictionary: TranslationDictionary;
 }
 
-/** What waits for its second click below a member's row */
+/** What a window asks about a member; `role` is the one chosen so far */
 type Pending = { userId: string } & ({ kind: 'role'; role: AssignableRole } | { kind: 'remove' });
 
 const CROWN_TABLES = ['campaign_crown_requests', 'campaigns', 'campaign_members'] as const;
@@ -108,32 +116,16 @@ function useLedParties(campaignId: string, parties: PartyData): (characterId: st
       .map((party) => parties.nameOf(party.name));
 }
 
-/** The consequence of a change and its two buttons */
-function Consequence({ text, warning = null, label, danger = false, ready = true, busy, onCancel, onConfirm, cancelLabel }: { text: string; warning?: string | null; label: string; danger?: boolean; ready?: boolean; busy: boolean; onCancel: () => void; onConfirm: () => void; cancelLabel: string }) {
-  return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle bg-surface-sunken px-4 py-3" role="status">
-      <p className="flex min-w-0 flex-1 basis-64 gap-2 text-xs text-fg-secondary">
-        <Icon name="info" className="mt-0.5 shrink-0 text-accent" />
-        {text}
-      </p>
-      {warning && (
-        <Alert tone="warning" className="basis-full text-xs">
-          {warning}
-        </Alert>
-      )}
-      <div className="ml-auto flex flex-wrap justify-end gap-2">
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-          {cancelLabel}
-        </Button>
-        <Button size="sm" variant={danger ? 'danger' : 'primary'} icon={danger ? undefined : 'check'} busy={busy} disabled={!ready} onClick={onConfirm}>
-          {label}
-        </Button>
-      </div>
-    </div>
-  );
-}
+/** Links from elsewhere point at a member with #member-<id>; the rows stand after the browser looked for it */
+let scrolledToLinked = false;
+const scrollToLinked = (element: HTMLElement | null) => {
+  const row = element && !scrolledToLinked && window.location.hash.startsWith('#member-') ? document.getElementById(window.location.hash.slice(1)) : null;
+  if (!row) return;
+  scrolledToLinked = true;
+  requestAnimationFrame(() => row.scrollIntoView({ behavior: scrollBehavior(), block: 'center' }));
+};
 
-export default function MembersPanel({ campaignId, campaignTitle, userId, members, records, parties, characterName, focus, onChanged, lang, dictionary }: Props) {
+export default function MembersPanel({ campaignId, campaignTitle, userId, members, records, parties, characterName, onChanged, lang, dictionary }: Props) {
   const t = dictionary.players.members;
   const only = dictionary.onlyKey;
   const actor = members.find((member) => member.id === userId);
@@ -146,14 +138,15 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
   const [crown, setCrown] = useState<{ kind: 'gold' | 'silver'; member: CampaignPlayer } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const goesFrom = members.find((member) => member.id === pending?.userId);
-  const asksKeys = isDm && goesFrom && (pending?.kind === 'remove' || (isCampaignDm(goesFrom.role) && pending?.kind === 'role' && !isCampaignDm(pending.role)));
-  const onlyTheirs = useOnlyKeys(campaignId, asksKeys ? goesFrom.id : null);
+  const target = members.find((member) => member.id === pending?.userId);
+  const asksKeys = isDm && target && (pending?.kind === 'remove' || (isCampaignDm(target.role) && pending?.kind === 'role' && !isCampaignDm(pending.role)));
+  const onlyTheirs = useOnlyKeys(campaignId, asksKeys ? target.id : null);
   const onlyMine = useOnlyKeys(campaignId, leaving && isDm ? userId : null);
 
   const nameOf = (member: CampaignPlayer | undefined) => member?.name || dictionary.players.unnamedMember;
   const memberName = (id: string) => nameOf(members.find((member) => member.id === id));
   const deputy = members.find((member) => member.deputy);
+  const close = () => setPending(null);
 
   const refresh = () => {
     onChanged();
@@ -164,7 +157,7 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
     try {
       await work();
       showToast(done);
-      setPending(null);
+      close();
       refresh();
     } catch (err) {
       showFailure(err, t.errors.failed);
@@ -186,149 +179,169 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
 
   const menuOf = (member: CampaignPlayer): ActionMenuItem[] => {
     if (!actor) return [];
-    const options = assignableRoles(actor, member);
-    const items: ActionMenuItem[] = options.map((role, index) => ({
-      id: role,
-      label: dictionary.roles[role],
-      icon: CAMPAIGN_ROLE_ICONS[role],
-      hint: t.hints[role],
-      selected: role === member.role,
-      onSelect: () => setPending(role === member.role ? null : { userId: member.id, kind: 'role', role }),
-      ...(index === options.length - 1 && !options.includes('dm') ? { note: t.dmsByOwner } : {}),
-    }));
+    const items: ActionMenuItem[] = [];
+    if (assignableRoles(actor, member).length > 0) items.push({ id: 'role', label: t.changeRole, icon: 'user-check', onSelect: () => setPending({ userId: member.id, kind: 'role', role: shownRole(member.role) }) });
     if (givesCrowns && member.role === 'dm') {
       items.push(
-        { id: 'owner', label: t.makeOwner, icon: 'crown', iconClassName: CROWN_CLASS.gold, separated: true, onSelect: () => setCrown({ kind: 'gold', member }) },
+        { id: 'owner', label: t.makeOwner, icon: 'crown', iconClassName: CROWN_CLASS.gold, onSelect: () => setCrown({ kind: 'gold', member }) },
         member.deputy
           ? { id: 'no-deputy', label: t.takeDeputy, icon: 'crown', iconClassName: CROWN_CLASS.silver, onSelect: () => void run(() => setDeputy(campaignId, null), dictionary.crowns.silver.takenBack) }
           : { id: 'deputy', label: t.makeDeputy, icon: 'crown', iconClassName: CROWN_CLASS.silver, onSelect: () => setCrown({ kind: 'silver', member }) },
       );
     }
-    if (mayRemoveMember(actor, member)) {
-      items.push({ id: 'remove', label: t.remove, icon: 'user-minus', tone: 'danger', separated: true, onSelect: () => setPending({ userId: member.id, kind: 'remove' }) });
-    }
+    if (mayRemoveMember(actor, member)) items.push({ id: 'remove', label: t.remove, icon: 'user-minus', tone: 'danger', separated: true, onSelect: () => setPending({ userId: member.id, kind: 'remove' }) });
     return items;
   };
 
   const row = (member: CampaignPlayer) => {
-    const name = nameOf(member);
-    const role = shownRole(member.role);
     const own = records.filter((record) => record.owner.id === member.id && !record.reserve);
     const names = own.map((record) => characterName(record.id)).filter((value): value is string => Boolean(value));
-    const led = own.flatMap((record) => leads(record.id));
+    const plays = own.length === 0 ? null : names.length > 0 ? names.join(', ') : own.length === 1 ? t.oneCharacter : formatMessage(t.characters, { count: own.length });
+    const crownWord = member.role === 'owner' ? dictionary.crowns.owner : member.deputy ? dictionary.crowns.deputy : null;
+    // Who has neither a crown nor a character says why the line would be empty; the reader reads "You"
+    const nothing = member.role === 'guest' ? t.watches : isCampaignDm(member.role) ? (member.id === userId ? null : dictionary.roles.dm) : t.noCharacter;
+    const detail = [member.id === userId ? t.you : null, crownWord, plays ?? (crownWord ? null : nothing), ...own.flatMap((record) => leads(record.id)).map((party) => formatMessage(t.leads, { party }))].filter(Boolean);
     const items = menuOf(member);
-    const change = pending?.userId === member.id ? pending : null;
-    const nextRole = change?.kind === 'role' ? change.role : null;
-    // A change of role takes only the DM key away
-    const taken = change ? (onlyTheirs ?? []).filter((kind) => !nextRole || kind === 'dm') : [];
-    const warning = taken.length > 0 ? formatMessage(only[taken.includes('campaign') ? 'campaign' : 'dm'], { name }) : null;
     return (
-      <li key={member.id} id={`member-${member.id}`} className={focus === member.id ? 'bg-surface-hover' : undefined}>
-        <div className="flex items-center gap-3 px-4 py-3">
-          <UserAvatar src={member.avatarUrl} name={name} size="md" />
-          <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="min-w-0 truncate font-semibold text-fg">{name}</span>
-              {member.id === userId && <span className="text-2xs text-fg-muted">({t.you})</span>}
-              {member.role === 'owner' && <CrownTag kind="gold" label={dictionary.crowns.owner} />}
-              {member.deputy && <CrownTag kind="silver" label={dictionary.crowns.deputy} />}
-            </p>
-            <p className="flex flex-wrap items-center gap-x-3 text-xs text-fg-muted">
-              <span>{own.length === 0 ? (role === 'guest' ? t.watches : t.noCharacter) : names.length > 0 ? names.join(', ') : own.length === 1 ? t.oneCharacter : formatMessage(t.characters, { count: own.length })}</span>
-              {led.map((party) => (
-                <span key={party} className="inline-flex items-center gap-1 text-accent">
-                  <Icon name="flag" />
-                  {formatMessage(t.leads, { party })}
-                </span>
-              ))}
-            </p>
-          </div>
-          {items.length > 0 ? (
-            <ActionMenu
-              label={formatMessage(t.roleLabel, { name })}
-              heading={t.menuRole}
-              items={items}
-              busy={busy && change !== null}
-              disabled={busy}
-              trigger={{ icon: 'chevron-down', className: 'realm-btn realm-btn--secondary realm-btn--sm whitespace-nowrap', text: dictionary.roles[nextRole ?? role], leading: CAMPAIGN_ROLE_ICONS[nextRole ?? role] }}
-            />
-          ) : (
-            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs text-fg-secondary">
-              <Icon name={CAMPAIGN_ROLE_ICONS[role]} />
-              {dictionary.roles[role]}
-            </span>
-          )}
-        </div>
-        {change && (
-          <Consequence
-            text={nextRole ? formatMessage(t.effects[roleChangeEffect(member.role, nextRole)], { name, role: dictionary.roles[nextRole] }) : formatMessage(t.removeText, { name })}
-            warning={warning}
-            label={warning ? only[nextRole ? 'change' : 'remove'] : nextRole ? t.apply[nextRole] : t.removeButton}
-            danger={!nextRole || warning !== null}
-            ready={onlyTheirs !== null}
-            busy={busy}
-            cancelLabel={t.cancel}
-            onCancel={() => setPending(null)}
-            onConfirm={() =>
-              void (nextRole
-                ? run(() => changeMemberRole(campaignId, member.id, nextRole), formatMessage(t.saved, { name, role: dictionary.roles[nextRole] }))
-                : run(() => removeMember(campaignId, member.id), formatMessage(t.removed, { name })))
-            }
-          />
-        )}
-      </li>
+      <PictureRow
+        key={member.id}
+        picture={<UserAvatar src={member.avatarUrl} name={nameOf(member)} size="md" className="realm-member__picture" />}
+        name={
+          <span id={`member-${member.id}`} className="scroll-mt-40">
+            {nameOf(member)}
+            {crownWord && <CrownMark kind={member.role === 'owner' ? 'gold' : 'silver'} className="ml-1.5 inline-block text-lg" />}
+          </span>
+        }
+        detail={detail.join(', ')}
+        end={items.length > 0 && <ActionMenu label={formatMessage(t.roleLabel, { name: nameOf(member) })} items={items} disabled={busy} />}
+      />
     );
   };
 
   const sorted = [...members].sort((a, b) => ROLE_HIERARCHY[a.role] - ROLE_HIERARCHY[b.role] || Number(b.deputy) - Number(a.deputy) || compareLabels(nameOf(a), nameOf(b), lang));
   const canLeave = actor ? mayLeaveCampaign(actor.role, deputy !== undefined) : false;
+  const blocked = Boolean(onlyMine?.length);
+  const invite = (className: string) =>
+    hasCampaignRight(actor?.role, 'manage_members') && (
+      <div className={className}>
+        <Button variant="primary" className="max-lg:w-full" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_INVITES_EVENT))}>
+          {t.invite}
+        </Button>
+      </div>
+    );
+
+  // What a change of the target means, with the keys that would be lost
+  const name = nameOf(target);
+  const nextRole = pending?.kind === 'role' ? pending.role : null;
+  const changes = target !== undefined && nextRole !== null && nextRole !== shownRole(target.role);
+  const taken = pending ? (onlyTheirs ?? []).filter((kind) => !nextRole || kind === 'dm') : [];
+  const warning = taken.length > 0 ? formatMessage(only[taken.includes('campaign') ? 'campaign' : 'dm'], { name }) : null;
+  const options = actor && target ? assignableRoles(actor, target) : [];
 
   return (
-    <section className="space-y-4" aria-labelledby="players-members">
-      <p id="players-members" className="max-w-3xl text-sm text-fg-secondary">
-        {t.intro}
-        {!isDm && ` ${t.readOnly}`}
-      </p>
+    <div className="space-y-6">
+      <HeaderPart place="line">{counted(members.length, dictionary.players.counts.people)}</HeaderPart>
+      <div className="realm-module-top max-lg:hidden">{invite('')}</div>
       {crowns && isDm && <CrownNotice campaignId={campaignId} campaignTitle={campaignTitle} userId={userId} crowns={crowns} nameOf={memberName} lang={lang} dictionary={dictionary} onChanged={refresh} />}
-      <div className="rounded-xl border border-line bg-surface">
+      <div className="realm-members" ref={scrollToLinked}>
         {ASSIGNABLE_ROLES.map((role) => {
           const group = sorted.filter((member) => shownRole(member.role) === role);
           if (group.length === 0) return null;
           return (
-            <section key={role} aria-labelledby={`members-${role}`} className="group/role">
-              <h3 id={`members-${role}`} className="flex items-baseline gap-2 border-b border-line-subtle bg-surface-sunken px-4 py-2 text-xs font-semibold text-fg-secondary group-first/role:rounded-t-xl">
+            <section key={role} aria-labelledby={`members-${role}`} data-role={role}>
+              <h2 id={`members-${role}`} className="realm-section-title">
                 {t.groups[role]}
-                <span className="font-normal text-fg-muted">{group.length}</span>
-              </h3>
-              <ul className="divide-y divide-line-subtle">{group.map(row)}</ul>
+              </h2>
+              <ul className="realm-surface realm-list-rule realm-picture-rows">{group.map(row)}</ul>
             </section>
           );
         })}
+        <KeyFingerprints lang={lang} userId={userId} campaignId={campaignId} />
+        {actor && (
+          <div className="realm-members__leave">
+            <Button variant="danger" size="sm" className="max-md:w-full" disabled={!canLeave || busy} aria-haspopup="dialog" onClick={() => setLeaving(true)}>
+              {t.leave}
+            </Button>
+            {!canLeave && <p className="text-xs text-fg-secondary">{t.leaveBlocked}</p>}
+          </div>
+        )}
       </div>
+      {invite('realm-module-new lg:hidden')}
 
-      {actor && (
-        <div className="space-y-2">
-          <Button size="sm" variant="ghost" icon="log-out" tone="danger-hover" disabled={!canLeave || busy} aria-expanded={leaving} onClick={() => setLeaving(!leaving)}>
-            {t.leave}
-          </Button>
-          {!canLeave && <p className="text-xs text-fg-muted">{t.leaveBlocked}</p>}
-          {leaving && canLeave && onlyMine && onlyMine.length > 0 && <Alert tone="warning">{only.mine}</Alert>}
-          {leaving && canLeave && !onlyMine?.length && (
-            <div className="overflow-hidden rounded-xl border border-line">
-              <Consequence
-                text={actor.role === 'owner' ? `${t.leaveText} ${formatMessage(t.leaveOwner, { name: nameOf(deputy) })}` : t.leaveText}
-                label={t.leaveConfirm}
-                ready={onlyMine !== null}
-                danger
+      {target && nextRole && (
+        <Dialog open size="sm" title={formatMessage(t.roleOf, { name })} description={formatMessage(t.roleNow, { role: dictionary.roles[shownRole(target.role)] })} onClose={close} closeLabel={t.close}>
+          <div className="space-y-4 pb-3">
+            <ChoiceRows
+              label={t.menuRole}
+              hideLabel
+              value={nextRole}
+              onChange={(role) => setPending({ userId: target.id, kind: 'role', role })}
+              options={options.map((role) => ({ value: role, label: dictionary.roles[role], detail: t.hints[role], disabled: busy }))}
+            />
+            {changes && (
+              <p role="status" className="text-sm">
+                {formatMessage(t.effects[roleChangeEffect(target.role, nextRole)], { name, role: dictionary.roles[nextRole] })}
+              </p>
+            )}
+            {changes && warning && <p className="text-sm text-warning">{`${only.title}: ${warning}`}</p>}
+            {!options.includes('dm') && <p className="text-xs text-fg-secondary">{t.dmsByOwner}</p>}
+            <div className="flex flex-col items-center gap-1 pt-1">
+              <Button
+                variant={warning ? 'danger' : 'primary'}
+                className="w-full max-w-80"
                 busy={busy}
-                cancelLabel={t.cancel}
-                onCancel={() => setLeaving(false)}
-                onConfirm={() => void leave()}
-              />
+                disabled={!changes || onlyTheirs === null}
+                onClick={() => void run(() => changeMemberRole(campaignId, target.id, nextRole), formatMessage(t.saved, { name, role: dictionary.roles[nextRole] }))}
+              >
+                {warning ? only.change : t.apply[nextRole]}
+              </Button>
+              <Button variant="ghost" disabled={busy} onClick={close}>
+                {t.cancel}
+              </Button>
+              {actor && mayRemoveMember(actor, target) && (
+                <Button variant="danger" disabled={busy} onClick={() => setPending({ userId: target.id, kind: 'remove' })}>
+                  {t.remove}
+                </Button>
+              )}
             </div>
-          )}
-        </div>
+          </div>
+        </Dialog>
       )}
+      <ConfirmDialog
+        open={target !== undefined && pending?.kind === 'remove'}
+        title={formatMessage(t.removeTitle, { name })}
+        points={warning ? [{ icon: 'warning', title: only.title, text: warning }] : []}
+        keepLabel={t.keep}
+        label={warning ? only.remove : t.removeButton}
+        closeLabel={t.close}
+        busy={busy || onlyTheirs === null}
+        onConfirm={() => target && void run(() => removeMember(campaignId, target.id), formatMessage(t.removed, { name }))}
+        onClose={close}
+      >
+        {formatMessage(t.removeText, { name })}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={leaving && !blocked}
+        title={t.leaveTitle}
+        keepLabel={t.stay}
+        label={t.leaveConfirm}
+        closeLabel={t.close}
+        busy={busy || onlyMine === null}
+        onConfirm={() => void leave()}
+        onClose={() => setLeaving(false)}
+      >
+        {actor?.role === 'owner' ? `${t.leaveText} ${formatMessage(t.leaveOwner, { name: nameOf(deputy) })}` : t.leaveText}
+      </ConfirmDialog>
+      <Dialog open={leaving && blocked} size="sm" title={t.leaveNotYet} onClose={() => setLeaving(false)} closeLabel={t.close}>
+        <div className="space-y-4 pb-3">
+          <p className="text-sm">{only.mine}</p>
+          <div className="flex justify-center">
+            <Button variant="primary" className="w-full max-w-80" onClick={() => setLeaving(false)}>
+              {t.stay}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       {crown?.kind === 'gold' && actor && (
         <PassCrownDialog
@@ -336,12 +349,11 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
           candidates={[crown.member]}
           deputyId={deputy?.id ?? null}
           deputyName={deputy ? nameOf(deputy) : null}
-          me={actor}
           dictionary={dictionary}
           onClose={() => setCrown(null)}
-          onPassed={(name) => {
+          onPassed={(passedTo) => {
             // Menus and pages depend on who the owner is
-            queueToast(formatMessage(dictionary.crowns.pass.done, { name }));
+            queueToast(formatMessage(dictionary.crowns.pass.done, { name: passedTo }));
             window.location.reload();
           }}
         />
@@ -354,13 +366,13 @@ export default function MembersPanel({ campaignId, campaignTitle, userId, member
           deputyName={deputy ? nameOf(deputy) : null}
           dictionary={dictionary}
           onClose={() => setCrown(null)}
-          onGiven={(_id, name) => {
-            showToast(formatMessage(dictionary.crowns.silver.done, { name }));
+          onGiven={(_id, given) => {
+            showToast(formatMessage(dictionary.crowns.silver.done, { name: given }));
             setCrown(null);
             refresh();
           }}
         />
       )}
-    </section>
+    </div>
   );
 }

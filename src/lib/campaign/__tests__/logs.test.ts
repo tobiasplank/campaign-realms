@@ -5,7 +5,10 @@ import {
   clampLogDetails,
   contentIdsOf,
   DEFAULT_LOG_FILTER,
+  LOG_CATEGORIES,
+  LOG_GROUPS,
   logFilterParams,
+  logGroupOf,
   logOrder,
   logReader,
   logText,
@@ -168,5 +171,18 @@ describe('names of quests and shops in entries', () => {
     expect(read(new Map([['q1', 'The lost bell']]))).toContain('The lost bell');
     expect(read(new Map([['q2', 'The lost bell']]))).not.toContain('The lost bell');
     expect(read(new Map([['q2', 'The lost bell']]))).toBe(read());
+  });
+});
+
+describe('groups of the log', () => {
+  it('hold every category exactly once', () => {
+    expect(Object.values(LOG_GROUPS).flat().sort()).toEqual([...LOG_CATEGORIES].sort());
+  });
+
+  it('are found for a filter that stays within one', () => {
+    expect(logGroupOf([])).toBeNull();
+    expect(logGroupOf(['quest'])).toBe('play');
+    expect(logGroupOf([...LOG_GROUPS.goods])).toBe('goods');
+    expect(logGroupOf(['quest', 'wiki'])).toBe('mixed');
   });
 });

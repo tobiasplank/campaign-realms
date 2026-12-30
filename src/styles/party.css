@@ -1,0 +1,533 @@
+/* The group's pages (src/components/campaign/players/, crowns/, workspace/KeyFingerprints.tsx) */
+
+/* --- What waits or belongs beside the list ----------------------------------- */
+.realm-group-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2.5rem;
+}
+
+@media (min-width: 64rem) {
+  .realm-group-page[data-aside] {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    gap: 3rem;
+  }
+}
+
+/* A row with a symbol or picture, words and what to do about them */
+.realm-waiting {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.625rem 1rem;
+  text-align: start;
+}
+
+.realm-waiting:has(> .realm-picture-rows__picture) {
+  align-items: flex-start;
+}
+
+.realm-waiting--link {
+  color: inherit;
+  cursor: pointer;
+}
+
+.realm-waiting--link:hover strong,
+.realm-waiting--link:hover > span {
+  color: var(--realm-action);
+}
+
+.realm-waiting__answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  margin: 0.125rem -0.625rem 0;
+}
+
+/* --- One party: emblem, name, what to do with it, its members ----------------- */
+.realm-party {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  scroll-margin-top: 6rem;
+}
+
+.realm-party__emblem {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  background: var(--realm-action);
+  color: var(--realm-ground);
+  font-size: 1.5rem;
+  mask: var(--realm-picture-edge);
+}
+
+/* The picture is 3:1; on phones it stands above the name */
+.realm-party__emblem[data-picture] {
+  position: relative;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3;
+  overflow: hidden;
+  background: var(--realm-bg-surface);
+}
+
+.realm-party__words {
+  min-width: 0;
+}
+
+.realm-party__emblem[data-picture] + .realm-party__words {
+  grid-column: 1 / 3;
+}
+
+.realm-party__name {
+  font-family: var(--font-serif);
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--realm-ink);
+  overflow-wrap: anywhere;
+}
+
+.realm-party__about,
+.realm-party__list {
+  grid-column: 1 / -1;
+}
+
+.realm-party__about {
+  max-width: 44rem;
+}
+
+.realm-party__list {
+  margin-top: 0.625rem;
+}
+
+.realm-party__ways {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 0 1rem;
+}
+
+@media (min-width: 48rem) {
+  .realm-party {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .realm-party__emblem[data-picture] {
+    grid-column: auto;
+    width: 10.5rem;
+  }
+
+  .realm-party__emblem[data-picture] + .realm-party__words {
+    grid-column: auto;
+  }
+
+  .realm-party__ways {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .realm-party__menu {
+    grid-column: 4;
+  }
+}
+
+/* --- Its people: rows on phones ------------------------------------------------- */
+.realm-person {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.875rem;
+  padding: 0.75rem;
+}
+
+.realm-person > * {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.realm-person > :empty {
+  display: none;
+}
+
+.realm-person__picture {
+  grid-row: 1 / 6;
+  grid-column: 1;
+  align-self: start;
+  overflow: hidden;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-person__picture > .realm-person__portrait {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 0;
+}
+
+.realm-person__name {
+  font-family: var(--font-serif);
+  font-size: 1.34375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--realm-ink);
+  overflow-wrap: anywhere;
+}
+
+/* The name opens the sheet from anywhere on the tile */
+.realm-person__open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.realm-person:hover .realm-person__open {
+  color: var(--realm-action);
+}
+
+.realm-person__who,
+.realm-person__role,
+.realm-person__state,
+.realm-person__act {
+  font-size: var(--text-xs);
+}
+
+.realm-person__who {
+  color: var(--realm-ink-soft);
+}
+
+.realm-person__role {
+  color: var(--realm-text-gold);
+}
+
+.realm-person__state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+}
+
+.realm-person__act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.875rem;
+}
+
+.realm-person__act > *,
+.realm-person > .realm-person__menu {
+  position: relative;
+  z-index: 1;
+}
+
+.realm-person > .realm-person__menu {
+  grid-row: 1 / 6;
+  grid-column: 3;
+}
+
+.realm-people-head {
+  display: none;
+}
+
+/* --- Large portraits ---------------------------------------------------------------- */
+@media (min-width: 48rem) {
+  .realm-people[data-view="cards"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+    gap: 1.75rem 1.5rem;
+    background: none;
+  }
+
+  .realm-people[data-view="cards"]::before,
+  .realm-people[data-view="cards"] > *::before,
+  .realm-people[data-view="cards"] > *::after {
+    content: none;
+  }
+
+  .realm-people[data-view="cards"] .realm-person {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    column-gap: 0.5rem;
+    padding: 0;
+  }
+
+  .realm-people[data-view="cards"] .realm-person > * {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+
+  .realm-people[data-view="cards"] .realm-person__picture {
+    aspect-ratio: 1;
+    margin-bottom: 0.625rem;
+  }
+
+  .realm-people[data-view="cards"] .realm-person > .realm-person__name {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .realm-people[data-view="cards"] .realm-person > .realm-person__menu {
+    grid-row: 2;
+    grid-column: 2;
+    align-self: start;
+  }
+
+  .realm-people[data-view="cards"][data-shape="wide"] .realm-person__picture {
+    aspect-ratio: 8 / 5;
+  }
+
+  /* Faces stand in the upper half of a square portrait */
+  .realm-people[data-view="cards"][data-shape="wide"] .realm-person__portrait {
+    margin-top: -12%;
+  }
+
+  /* --- Table ------------------------------------------------------------------------ */
+  .realm-people-area:has(> .realm-people[data-view="table"]) {
+    --realm-people-columns: 2.75rem minmax(8rem, 1.3fr) minmax(5rem, 0.9fr) minmax(8rem, 1.2fr) minmax(6rem, 1fr) minmax(8rem, 1.2fr) minmax(0, auto) 2.75rem;
+  }
+
+  .realm-people-area:has(> [data-view="table"][data-shape="wide"]) {
+    --realm-people-columns: 2.75rem minmax(8rem, 1.2fr) minmax(8rem, 1.2fr) minmax(8rem, 1.2fr) minmax(5rem, 0.8fr) 2.75rem;
+  }
+
+  .realm-people[data-view="table"] .realm-person,
+  .realm-people-head {
+    display: grid;
+    grid-template-columns: var(--realm-people-columns);
+    align-items: center;
+    column-gap: 1rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .realm-people-head {
+    padding-block: 0 0.375rem;
+    color: var(--realm-ink-soft);
+    font-size: var(--text-xs);
+  }
+
+  .realm-people-head > :first-child {
+    grid-column: 1 / 3;
+  }
+
+  .realm-people[data-view="table"] .realm-person > *,
+  .realm-people[data-view="table"] .realm-person > .realm-person__menu {
+    grid-row: 1;
+    grid-column: auto;
+  }
+
+  .realm-people[data-view="table"] .realm-person > :empty {
+    display: block;
+  }
+
+  .realm-people[data-view="table"] .realm-person__name {
+    font-size: 1.1875rem;
+  }
+
+  .realm-people[data-view="table"] .realm-person__who {
+    display: contents;
+  }
+
+  .realm-people[data-view="table"] .realm-person__comma {
+    display: none;
+  }
+
+  .realm-people[data-view="table"] :is(.realm-person__player, .realm-person__what) {
+    grid-row: 1;
+    min-width: 0;
+    color: var(--realm-ink-soft);
+    font-size: var(--text-xs);
+    overflow-wrap: anywhere;
+  }
+
+  .realm-people[data-view="table"] .realm-person > .realm-person__menu {
+    grid-column: -2;
+  }
+
+  .realm-people[data-view="table"][data-shape="wide"] .realm-person__act {
+    display: none;
+  }
+}
+
+/* --- Members --------------------------------------------------------------------------- */
+.realm-members {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 2rem 2.5rem;
+}
+
+.realm-member__picture {
+  mask: var(--realm-picture-edge);
+}
+
+.realm-member__picture > span {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.realm-members__leave {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+}
+
+@media (min-width: 48rem) {
+  .realm-members {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .realm-members__leave {
+    justify-items: start;
+  }
+}
+
+/* DMs, guests and the way out below each other; players and fingerprints beside them */
+@media (min-width: 64rem) {
+  .realm-members {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .realm-members > * {
+    grid-column: 1;
+  }
+
+  .realm-members > [data-role="player"],
+  .realm-members > .realm-members__keys {
+    grid-row: 1 / span 4;
+    grid-column: 2;
+  }
+
+  .realm-members > .realm-members__keys {
+    grid-column: 3;
+  }
+}
+
+.realm-crown-notice {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  gap: 0.875rem;
+  max-width: 48rem;
+  padding: 1rem 1.25rem;
+}
+
+.realm-crown-notice::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: color-mix(in srgb, var(--realm-lamp) 16%, transparent);
+  mask: var(--realm-picture-edge);
+}
+
+/* --- Log: what to show on the left, the entries beside it --------------------------------- */
+.realm-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 2.5rem;
+}
+
+.realm-log__side,
+.realm-log__sort {
+  display: none;
+}
+
+.realm-log__top {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.realm-log__entries {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.75rem;
+}
+
+.realm-log__entries .realm-waiting {
+  position: relative;
+}
+
+.realm-waiting[data-top] {
+  align-items: flex-start;
+}
+
+/* The whole row opens what the entry is about */
+.realm-log__open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.realm-waiting:hover .realm-log__open {
+  color: var(--realm-action);
+}
+
+.realm-log__group {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.375rem 1rem;
+  text-align: start;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.realm-log__group .realm-chosen {
+  display: inline-block;
+  padding-bottom: 0.375rem;
+  font-weight: 700;
+}
+
+.realm-log__notice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.625rem;
+  min-height: 2.75rem;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+@media (min-width: 64rem) {
+  .realm-log {
+    grid-template-columns: 14rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .realm-log > .realm-module-top {
+    grid-column: 1 / -1;
+  }
+
+  .realm-log__side {
+    display: grid;
+    grid-row: 2 / span 2;
+    align-content: start;
+    gap: 1.25rem;
+  }
+
+  .realm-log__top {
+    justify-content: flex-end;
+  }
+
+  .realm-log__sort {
+    display: block;
+  }
+
+  .realm-log__sort > div {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    white-space: nowrap;
+  }
+}
