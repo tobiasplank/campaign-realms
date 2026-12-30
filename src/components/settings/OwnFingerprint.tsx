@@ -19,7 +19,7 @@ export default function OwnFingerprint({ lang, userId }: { lang: Locale; userId:
 
   const groups = digits ? fingerprintGroups(digits) : null;
   return (
-    <div className="realm-surface min-h-36 px-4 py-3">
+    <div className={`realm-surface px-4 py-3${own?.state === 'locked' ? '' : ' min-h-36'}`}>
       {groups ? (
         <>
           <p className="flex flex-wrap gap-x-3 gap-y-1 font-serif text-xl font-semibold tabular-nums lining-nums select-all">

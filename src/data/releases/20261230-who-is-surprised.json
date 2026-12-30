@@ -1,0 +1,27 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "encounters",
+  "title": {
+    "en": "Encounters: who is surprised?",
+    "de": "Encounter: Wer ist überrascht?"
+  },
+  "points": [
+    {
+      "en": "Before an encounter starts, you choose as DM who is surprised: single combatants or a whole side at once.",
+      "de": "Vor dem Start eines Encounters legst du als DM fest, wer überrascht ist: einzelne Teilnehmer oder eine ganze Seite auf einmal."
+    },
+    {
+      "en": "Surprised combatants roll their Initiative with Disadvantage.",
+      "de": "Überraschte würfeln ihre Initiative mit Nachteil."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261230-who-is-surprised/surprised-en.webp",
+    "de": "/releases/20261230-who-is-surprised/surprised-de.webp"
+  },
+  "alt": {
+    "en": "The dialog “Who is surprised?” before an encounter starts: Wolf 2 is marked as surprised",
+    "de": "Das Fenster „Wer ist überrascht?“ vor dem Start eines Encounters: Wolf 2 ist als überrascht markiert"
+  }
+}

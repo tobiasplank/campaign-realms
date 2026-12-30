@@ -11,5 +11,6 @@
     "rules-engine": "patch",
     "streams": "patch"
   },
-  "summary": "Let a character wait for approval only when it breaks the campaign's rules, unless the campaign wants every change approved"
+  "summary": "Let a character wait for approval only when it breaks the campaign's rules, unless the campaign wants every change approved",
+  "note": "20261230-less-waiting"
 }

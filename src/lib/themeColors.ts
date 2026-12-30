@@ -100,7 +100,10 @@ function paper(lightness: number, chroma: number, hue: number): string {
 }
 
 /** Colors of a built-in theme chosen by hand; words are still moved until they read everywhere */
-type LightColors = Record<'ground' | 'well' | 'ink' | 'ink-soft' | 'ink-dim' | 'lamp' | 'action' | 'button' | 'switch-on' | 'seal', string>;
+type LightColors = Record<'ground' | 'well' | 'ink' | 'ink-soft' | 'ink-dim' | 'lamp' | 'action' | 'button' | 'switch-on' | 'seal', string> & {
+  /** Another red, where the usual one stands too close to what acts */
+  danger?: string;
+};
 type DarkColors = LightColors & Record<'edge' | 'patch', string>;
 
 export interface ThemeSeed {
@@ -115,7 +118,7 @@ export const THEME_SEEDS = {
   'warm-coal': {
     main: '#7c401c',
     dark: { ground: '#15110d', well: '#29231d', ink: '#f2eadb', 'ink-soft': '#cdc2b7', 'ink-dim': '#afa295', lamp: '#e2b55c', action: '#eacba0', edge: '#8f7c69', patch: '#42372b', button: '#7c401c', 'switch-on': '#a65c2d', seal: '#a65c2d' },
-    light: { ground: '#f6eddd', well: '#e8decd', ink: '#272019', 'ink-soft': '#4f463c', 'ink-dim': '#63594f', lamp: '#7c500e', action: '#774915', button: '#7c401c', 'switch-on': '#a65c2d', seal: '#8a481f' },
+    light: { ground: '#f6eddd', well: '#e8decd', ink: '#272019', 'ink-soft': '#4f463c', 'ink-dim': '#63594f', lamp: '#6e4e00', action: '#7d3108', danger: '#a81226', button: '#7c401c', 'switch-on': '#a65c2d', seal: '#8a481f' },
   },
   'green-forest': {
     main: '#2c582b',
@@ -238,7 +241,7 @@ export function themeColors(own: OwnColors, mode: ThemeMode, picked: Partial<Dar
   };
   const accent: Lch = picked.lamp ? toLch(picked.lamp) : [dark ? Math.max(aL, 0.72) : Math.min(aL, 0.5), aC, aH];
   // Red stays red, but not the red of what is chosen
-  const danger = clearOf(REDS[mode].map(status), [readable(accent, step, [ground, well], 5.2)]);
+  const danger = picked.danger ? status(toLch(picked.danger)) : clearOf(REDS[mode].map(status), [readable(accent, step, [ground, well], 5.2)]);
   const warning = status(dark ? [0.84, 0.125, 1.5] : [0.47, 0.11, 1.2]);
   const success = status(dark ? [0.83, 0.1, 2.78] : [0.44, 0.09, 2.75]);
   const info = status(dark ? [0.78, 0.085, 4.35] : [0.46, 0.105, 4.45]);
@@ -249,7 +252,10 @@ export function themeColors(own: OwnColors, mode: ThemeMode, picked: Partial<Dar
     return readable(toLch(color), step, min < 4.5 ? surfaces : [...surfaces, ...hints], Math.min(min, 4.5));
   };
   /** A color chosen by hand in place of the computed one */
-  const word = (name: keyof DarkColors, computed: Lch, min: number): string => on(picked[name] ? toLch(picked[name]) : computed, min);
+  const word = (name: keyof DarkColors, computed: Lch, min: number): string => {
+    const byHand = picked[name];
+    return on(byHand ? toLch(byHand) : computed, min);
+  };
   const lamp = on(accent, 5.2);
   /** Words that act have the main tone; close to what is chosen or to deleting, the nearest tone that is neither */
   function* actions(): Generator<string> {
