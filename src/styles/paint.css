@@ -179,6 +179,7 @@
   line-height: 1.2;
   color: var(--realm-ink);
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .realm-picture-rows__detail {

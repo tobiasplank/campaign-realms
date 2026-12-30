@@ -122,15 +122,15 @@ export function WikiOriginBlock({ source, context, t }: { source: WikiOriginRef;
     state.text.source === 'srd' && context ? (
       <SrdNotice dictionary={getTranslations(context.lang)} modified={state.text.modified} />
     ) : (
-      <p className="text-2xs text-fg-faint">{formatMessage(t.fromCampaign, { name: state.text.name })}</p>
+      <p className="text-2xs text-fg-secondary">{formatMessage(t.fromCampaign, { name: state.text.name })}</p>
     );
   if (source.mode === 'replace') {
     return (
-      <p className="flex flex-wrap items-center gap-2 text-2xs text-fg-muted">
+      <p className="flex flex-wrap items-center gap-x-4 text-fg-secondary">
         <span>{formatMessage(t.basedOn, { name: state.text.name })}</span>
-        <button type="button" className="realm-details-link" onClick={() => setOpen(true)}>
+        <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
           {t.showOriginal}
-        </button>
+        </Button>
         {open && (
           <DetailDrawer open title={state.text.name} onClose={() => setOpen(false)} closeLabel={t.close}>
             <div className="space-y-3">
@@ -143,8 +143,8 @@ export function WikiOriginBlock({ source, context, t }: { source: WikiOriginRef;
     );
   }
   return (
-    <section className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-4" aria-label={state.text.name}>
-      {state.text.description ? <RulesText text={state.text.description} className="text-sm text-fg" /> : <p className="text-sm text-fg-muted">{state.text.name}</p>}
+    <section className="realm-surface space-y-2 p-4" aria-label={state.text.name}>
+      {state.text.description ? <RulesText text={state.text.description} className="text-fg" /> : <p className="text-fg-secondary">{state.text.name}</p>}
       {notice}
     </section>
   );

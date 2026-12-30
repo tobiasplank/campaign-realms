@@ -5,12 +5,24 @@
  */
 import { useSyncExternalStore } from 'react';
 
-const query = () => window.matchMedia('(min-width: 64rem)');
-
-function listen(onChange: () => void): () => void {
-  const wide = query();
-  wide.addEventListener('change', onChange);
-  return () => wide.removeEventListener('change', onChange);
+function listener(width: string) {
+  const query = () => window.matchMedia(`(min-width: ${width})`);
+  return {
+    listen: (onChange: () => void) => {
+      const wide = query();
+      wide.addEventListener('change', onChange);
+      return () => wide.removeEventListener('change', onChange);
+    },
+    read: () => query().matches,
+  };
 }
 
-export const useSplit = (): boolean => useSyncExternalStore(listen, () => query().matches);
+const LISTENERS = { '64rem': listener('64rem'), '80rem': listener('80rem') };
+
+/** Whether the window is at least this wide */
+export function useAtLeast(width: keyof typeof LISTENERS): boolean {
+  const { listen, read } = LISTENERS[width];
+  return useSyncExternalStore(listen, read);
+}
+
+export const useSplit = (): boolean => useAtLeast('64rem');

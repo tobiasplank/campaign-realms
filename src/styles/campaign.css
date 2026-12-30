@@ -370,6 +370,64 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   }
 }
 
+/* What is known of an entry in a word each: name and value (world, wiki) */
+.realm-facts {
+  display: grid;
+  padding: 0.25rem 1rem;
+  border: 1px solid transparent;
+  border-image: var(--realm-leaf) 24 fill / 24px / 0 stretch;
+}
+
+.realm-facts > div {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 9rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding-block: 0.25rem;
+}
+
+/* In a narrow column the values need the room */
+aside > .realm-facts > div {
+  grid-template-columns: 6rem minmax(0, 1fr);
+}
+
+.realm-facts > div + div::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  background: var(--realm-ink);
+  opacity: 0.22;
+  mask: var(--realm-line-thin);
+}
+
+.realm-facts dt {
+  color: var(--realm-ink-soft);
+}
+
+.realm-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.realm-facts :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--realm-action);
+  font-weight: 700;
+  text-align: start;
+}
+
+.realm-facts :is(button, a):hover {
+  text-decoration: underline;
+}
+
 /* A part of a page: its name, and at the end a number or a word */
 .realm-section-title {
   display: flex;

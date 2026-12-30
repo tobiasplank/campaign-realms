@@ -45,8 +45,8 @@ export function cleanVeilHint(value: unknown): string | undefined {
   return text || undefined;
 }
 
-/** Number of veil palettes (`.realm-veil--v1` to `--v6` in global.css) */
-export const VEIL_VARIANTS = 6;
+/** Number of forms of the stroke (`.realm-veil--v1` to `--v4` in writing.css) */
+export const VEIL_VARIANTS = 4;
 
 /** Palette of a veil, stable for its id, so neighbouring veils differ */
 export function veilVariant(id: string | null | undefined): number {

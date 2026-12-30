@@ -234,7 +234,7 @@ export default function WorldEntry(props: {
       )}
       {confirmation.bar(node.id)}
       {(groups.length > 0 || article?.rank) && (
-        <dl className="realm-world-facts">
+        <dl className="realm-facts max-w-2xl">
           {groups.length > 0 && (
             <div>
               <dt>{t.partOf}</dt>

@@ -7,7 +7,7 @@
  * With `href` or `onOpen` picture and words are one link or button; `end`
  * (a number, a menu, a button) stays outside of it.
  */
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 interface PictureRowProps {
   /** Marks the row, so the page can find it again (`data-row`) */
@@ -19,8 +19,9 @@ interface PictureRowProps {
   /** Before the picture, e.g. the place in the order of turns */
   lead?: ReactNode;
   end?: ReactNode;
+  /** With `onOpen` as well the page may open it itself (openInside, src/lib/ui/openInside.ts) */
   href?: string;
-  onOpen?: () => void;
+  onOpen?: (event: MouseEvent<HTMLElement>) => void;
   /** Whose turn it is, or what is open beside the list: a golden ground */
   current?: boolean;
 }

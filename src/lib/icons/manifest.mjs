@@ -151,6 +151,7 @@ export const ICON_MANIFEST = {
   users: 'lucide:users',
   eye: 'lucide:eye',
   'eye-off': 'lucide:eye-off',
+  filter: 'lucide:list-filter',
   'circle-help': 'lucide:circle-help',
   table: 'lucide:table-2',
   'layout-grid': 'lucide:layout-grid',
