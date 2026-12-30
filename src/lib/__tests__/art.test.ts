@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ART_CATALOG as SOURCE, ART_ORIGINS, ART_WORDS } from '../art/catalog.mjs';
-import { ART_CATALOG, AUTH_SCENES, BANNER_PRESETS, artFor, artPhoneSrcSet, artSrcSet, artUrl, bannerPresetOf, campaignBanner, entryArt, isArtId, landscapeFor, portraitArt, speciesPortraits } from '../art';
+import { ART_CATALOG, AUTH_SCENES, BANNER_PRESETS, artFor, artPhoneSrcSet, artSrcSet, artUrl, bannerPresetOf, campaignBanner, entryArt, isArtId, portraitArt, speciesPortraits } from '../art';
 
 const scenes = Object.values(AUTH_SCENES).flatMap(({ dark, light }) => [dark[0], light[0]]);
 
@@ -41,13 +41,11 @@ describe('default artwork', () => {
 
   it('takes only painted banners from the stored fallback of a campaign', () => {
     for (const preset of BANNER_PRESETS) expect(campaignBanner(preset)).toBe(preset);
-    expect(campaignBanner('banner-volcano')).toBeNull();
-    expect(campaignBanner('empty-invite')).toBeNull();
-    expect(campaignBanner('')).toBeNull();
-    expect(campaignBanner(null)).toBeNull();
-    // Without any picture: a landscape that stays with the campaign, and not one for all
-    expect(landscapeFor('K7QMX2HABC')).toBe(landscapeFor('K7QMX2HABC'));
-    expect(new Set(['K7QMX2HABC', 'K7QMX2HABD', 'Z1QMX2HAB4', 'M7QTX2HAB9', 'A7QMP2H0BC'].map(landscapeFor)).size).toBeGreaterThan(2);
+    // One this release doesn't have: a landscape all the same, and always the same one
+    for (const id of ['banner-volcano', 'empty-invite', '']) {
+      expect(BANNER_PRESETS).toContain(campaignBanner(id));
+      expect(campaignBanner(id)).toBe(campaignBanner(id));
+    }
   });
 
   it('lists every width of a painted picture, versioned, and nothing for an empty slot', () => {

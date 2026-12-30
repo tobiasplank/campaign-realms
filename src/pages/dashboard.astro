@@ -21,7 +21,7 @@ import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import RollLogButton from '../components/play/RollLogButton';
 import { resolveLocale } from '../i18n';
 import { logApiError } from '../lib/api/errors';
-import { campaignBanner, landscapeFor } from '../lib/art';
+import { campaignBanner } from '../lib/art';
 import { toAssetProxyUrl } from '../lib/assets';
 import { adminRequest } from '../lib/auth/admin';
 import { campaignApprovalMode } from '../lib/campaign/approvalMode';
@@ -79,7 +79,7 @@ async function loadCampaigns(userId: string): Promise<CampaignCardData[] | null>
       description: c.description,
       thumbnailUrl: toAssetProxyUrl(c.thumbnail_url),
       thumbnailCrop: parseImageCrops(c.thumbnail_crops, CAMPAIGN_IMAGE_USES).card ?? null,
-      banner: campaignBanner(c.fallback_banner) ?? landscapeFor(c.public_id),
+      banner: campaignBanner(c.fallback_banner),
       role,
       isGameMaster: isCampaignDm(role),
       approvesAll: campaignApprovalMode(c.module_settings) === 'always',
@@ -132,7 +132,9 @@ const [crownRequests, openItems] = await Promise.all([
   campaigns.length > 0 ? partRead(() => loadOpenItems(supabase, user.id, campaigns.map((campaign) => ({ id: campaign.id, isDm: campaign.isGameMaster, approvesAll: campaign.approvesAll })))) : none,
 ]);
 const drafts = (characters ?? []).filter((character) => character.status === 'draft' && !character.reserveCampaignId).map(({ id, publicId, updatedAt }) => ({ id, publicId, updatedAt }));
-const waiting = crownRequests.length + (openItems?.value.length ?? 0) + drafts.length > 0;
+/** Something may wait that could not be read */
+const waitingUnread = crownRequests === null || (campaigns.length > 0 && !openItems);
+const waiting = waitingUnread || (crownRequests?.length ?? 0) + (openItems?.value.length ?? 0) + drafts.length > 0;
 
 const last = lastVisited(campaigns, visits);
 const goOn = last ?? campaigns.at(0) ?? null;
@@ -211,8 +213,9 @@ const counted = (key: 'newReports' | 'proposals', count: number) => t(`dashboard
       )}
 
       {waiting && (
-        <div class="realm-start__needs">
-          <NeedsYou client:load lang={locale} items={openItems?.value ?? []} crowns={crownRequests} drafts={drafts} campaigns={campaigns.map(({ id, publicId, name }) => ({ id, publicId, title: name }))} />
+        <div class="realm-start__needs space-y-4">
+          {waitingUnread && <Unread title={t('unread.waiting')} />}
+          <NeedsYou client:load lang={locale} items={openItems?.value ?? []} crowns={crownRequests ?? []} drafts={drafts} campaigns={campaigns.map(({ id, publicId, name }) => ({ id, publicId, title: name }))} />
         </div>
       )}
 

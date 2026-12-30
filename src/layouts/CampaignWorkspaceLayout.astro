@@ -97,7 +97,7 @@ let mapStorage: StorageNoticeData | null = null;
 // What guests see on the invite, for the preview in the invite dialog
 let inviteCover: InviteCoverData = { src: null, crop: null, banner: null };
 // Requests for the gold crown wait only for the owner
-const crownRequests = campaign.id && hasCampaignRight(userRole, 'transfer_ownership') ? await loadOwnerCrownRequests(createSupabaseServerClient(Astro), [{ id: campaign.id, title: campaignTitle }]) : [];
+const crownRequests = campaign.id && hasCampaignRight(userRole, 'transfer_ownership') ? ((await loadOwnerCrownRequests(createSupabaseServerClient(Astro), [{ id: campaign.id, title: campaignTitle }])) ?? []) : [];
 if (campaign.id) {
   // Every page of a campaign starts by opening its keys; platform admins hold none
   if (!user?.isAdmin) (Astro.locals.early ??= []).push(campaignKeysUrl(campaign.id));
