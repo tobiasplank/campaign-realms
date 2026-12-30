@@ -124,6 +124,7 @@ export default function PursuitView({ fight, panel, asked, onLog, prompts, addin
   /** At the end of the round nobody acts */
   const acting = closing ? null : state.turn;
   const runnerOf = (item: Combatant) => track.runners.find((entry) => entry.pid === item.pid);
+  const runs = (item: Combatant) => runnerOf(item)?.out === null;
   /** What is over for a combatant: the pursuit, or its turn this round */
   const over = (item: Combatant): string | null => {
     const mover = runnerOf(item);
@@ -163,9 +164,33 @@ export default function PursuitView({ fight, panel, asked, onLog, prompts, addin
     const combatant = end.fate ? state.combatants.find((item) => item.pid === end.pid) : undefined;
     return combatant ? [{ combatant, end }] : [];
   });
+  /**
+   * Who doesn't run is on no track, so only this row opens its values; whoever is out stays for DM roles alone.
+   * A narrow page shows nobody twice: whoever runs stands on the track, the others below the turn.
+   */
+  const shows = (item: Combatant) => item.initiative !== null && (wide || !runs(item)) && (isDm || (runnerOf(item)?.out ?? null) === null);
+  const order = (
+    <InitiativeTrack
+      dictionary={dictionary}
+      lang={lang}
+      state={state}
+      next={closing || decided ? null : (next?.pid ?? null)}
+      isDm={isDm}
+      round={{ acting: decided ? null : acting, shows, over }}
+      portraits={portraits}
+      isYou={(item) => !isDm && mine(item)}
+      onSelect={(item) => onSelect(item.pid)}
+    />
+  );
   /** Beside the turn, on a narrow page below it */
   const aside = (
     <>
+      {!wide && state.combatants.some((item) => !item.away && shows(item)) && (
+        <section className="space-y-2" aria-label={t.status.beside}>
+          <h3 className="realm-fight-heading">{t.status.beside}</h3>
+          {order}
+        </section>
+      )}
       {gone.length > 0 && !decided && (
         <section className="space-y-2" aria-labelledby="pursuit-gone">
           <h3 id="pursuit-gone" className="realm-fight-heading">
@@ -231,18 +256,7 @@ export default function PursuitView({ fight, panel, asked, onLog, prompts, addin
             !wide && items.length > 0 && <ActionMenu label={run.head.menu} items={items} />
           )}
         </div>
-        {/* Who doesn't run is on no track, so only this row opens its values; whoever is out stays for DM roles alone */}
-        <InitiativeTrack
-          dictionary={dictionary}
-          lang={lang}
-          state={state}
-          next={closing || decided ? null : (next?.pid ?? null)}
-          isDm={isDm}
-          round={{ acting: decided ? null : acting, shows: (item) => item.initiative !== null && (isDm || (runnerOf(item)?.out ?? null) === null), over }}
-          portraits={portraits}
-          isYou={(item) => !isDm && mine(item)}
-          onSelect={(item) => onSelect(item.pid)}
-        />
+        {wide && order}
       </header>
 
       <PursuitTrack dictionary={dictionary} lang={lang} state={state} portraits={portraits} you={you} acting={acting} onSelect={onSelect} />

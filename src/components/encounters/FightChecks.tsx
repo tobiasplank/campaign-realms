@@ -31,10 +31,12 @@ interface FightChecksProps {
   entries: readonly CheckEntry[];
   conditions: RollConditions;
   busy: boolean;
+  /** Only DM roles learn of the roll */
+  veiled?: boolean;
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
 }
 
-export default function FightChecks({ dictionary, userId, pid, name, entries, conditions, busy, onSend }: FightChecksProps) {
+export default function FightChecks({ dictionary, userId, pid, name, entries, conditions, busy, veiled = false, onSend }: FightChecksProps) {
   const { play, rolls, sheet: texts } = dictionary.characters;
   const roller = useRoller(userId, name, dictionary, conditions);
   const [last, setLast] = useState<RollEntry | null>(null);
@@ -47,7 +49,7 @@ export default function FightChecks({ dictionary, userId, pid, name, entries, co
     // The log reads as many dice as the formula names: with two d20s it gets the one that counts, and the mode by name
     const mode = rolled.mode === 'normal' ? null : rolls[rolled.mode];
     const event = trayRollEvent({ ...rolled, label: mode ? `${rolled.label} (${mode})` : rolled.label, dice: [rolled.total - rolled.modifier] }, pid);
-    if (event) void onSend([{ scope: 'all', event }]);
+    if (event) void onSend([veiled ? { scope: 'gm', event } : { scope: 'all', event }]);
   };
   const words = dictionary.fightField.checks;
   const headings: Record<CheckGroup, string> = { often: words.often, more: words.more, skill: texts.skills, check: texts.abilityChecks, save: texts.savingThrows };
@@ -79,7 +81,7 @@ export default function FightChecks({ dictionary, userId, pid, name, entries, co
             {own.map((entry) => (
               <button key={entry.key} type="button" disabled={busy} aria-label={`${labelOf(entry)} ${signed(entry.modifier ?? 0)}`} onClick={() => roll(entry)}>
                 <span className="min-w-0 flex-1 break-words">{entry.name}</span>
-                <span className="realm-fight-pairs__value">{signed(entry.modifier ?? 0)}</span>
+                <span className="realm-fight-pairs__value">{signed(entry.modifier ?? 0).replace('-', '\u2212')}</span>
               </button>
             ))}
           </div>

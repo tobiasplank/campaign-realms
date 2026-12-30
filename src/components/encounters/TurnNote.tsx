@@ -12,6 +12,7 @@ import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
+import '../../i18n/parts/fightField';
 import { setTurnNote, TURN_NOTE_MAX } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -35,7 +36,7 @@ export default function TurnNote({ dictionary, play, name, wide, active }: TurnN
   const stored = play.state.turnNote ?? '';
   const [draft, setDraft] = useState<string | null>(null);
   const place = useRef<HTMLDivElement>(null);
-  const heading = name === null ? t.own.plan : formatMessage(t.own.planOf, { name });
+  const heading = name === null ? dictionary.fightField.own.plan : formatMessage(dictionary.fightField.own.planOf, { name });
   // A plan crossed off or saved elsewhere (another tab, the sheet) ends the writing here
   useEffect(() => setDraft(null), [stored]);
   const writing = draft !== null;
@@ -49,7 +50,7 @@ export default function TurnNote({ dictionary, play, name, wide, active }: TurnN
     setDraft(null);
   };
   const pencil = (
-    <Button className="realm-btn--icon" icon="pencil" aria-label={`${heading}: ${t.own.editPlan}`} title={t.own.editPlan} onClick={() => setDraft(stored)} />
+    <Button className="realm-btn--icon" icon="pencil" aria-label={`${heading}: ${dictionary.fightField.own.editPlan}`} title={dictionary.fightField.own.editPlan} onClick={() => setDraft(stored)} />
   );
   if (draft !== null)
     return (
@@ -80,14 +81,14 @@ export default function TurnNote({ dictionary, play, name, wide, active }: TurnN
     ) : (
       <Button className="realm-btn--icon" icon="check" aria-label={`${heading}: ${texts.done}`} title={texts.done} onClick={() => save('')} />
     ));
-  if (!wide && !stored) return <Button className="realm-btn--icon" icon="notebook" aria-label={`${heading}: ${t.own.editPlan}`} title={heading} onClick={() => setDraft('')} />;
+  if (!wide && !stored) return <Button className="realm-btn--icon" icon="notebook" aria-label={`${heading}: ${dictionary.fightField.own.editPlan}`} title={heading} onClick={() => setDraft('')} />;
   return wide ? (
     <section aria-label={heading}>
       <div className="flex items-center justify-between gap-3">
         <h3 className="realm-fight-heading">{heading}</h3>
         {pencil}
       </div>
-      <p className={stored ? 'whitespace-pre-wrap break-words text-sm text-fg' : 'text-sm text-fg-secondary'}>{stored || t.own.noPlan}</p>
+      <p className={stored ? 'whitespace-pre-wrap break-words text-sm text-fg' : 'text-sm text-fg-secondary'}>{stored || dictionary.fightField.own.noPlan}</p>
       {done}
     </section>
   ) : (

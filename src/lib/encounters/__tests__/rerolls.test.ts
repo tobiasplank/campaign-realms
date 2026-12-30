@@ -58,6 +58,26 @@ describe('re-rolls in encounters (M9)', () => {
     expect(deriveState(list, authority).attacks[0]).toMatchObject({ natural: 12, total: 16, rerolls: [{ old: 12, die: 5, keep: 'old' }] });
   });
 
+  it('keeps an offer with both dice until one is picked', () => {
+    const list = opening();
+    list.push(ev(swing(9), PLAYER));
+    const attack = seq;
+    const roll = (die: number, keep: 'new' | 'old' | 'open'): PublicEvent => ({ t: 'reroll', attack, target: 'b1', pid: 'bram', die, keep });
+    list.push(ev(roll(14, 'open'), PLAYER));
+    expect(deriveState(list, authority).attacks[0]).toMatchObject({ natural: 9, total: 13, outcome: 'pending', rerolls: [{ old: 9, die: 14, keep: 'open' }] });
+    // Neither another die nor another open one
+    for (const event of [roll(20, 'open'), roll(20, 'new'), roll(14, 'open')]) list.push(ev(event, PLAYER));
+    expect(deriveState(list, authority).attacks[0]).toMatchObject({ natural: 9, rerolls: [{ die: 14, keep: 'open' }] });
+    list.push(ev(roll(14, 'new'), PLAYER));
+    list.push(ev(roll(14, 'old'), PLAYER));
+    const state = deriveState(list, authority);
+    expect(state.attacks[0].rerolls).toEqual([{ pid: 'bram', old: 9, die: 14, keep: 'new' }]);
+    expect(state.attacks[0]).toMatchObject({ natural: 14, total: 18 });
+    const lines = describeEncounter(list, authority, { ...en.cockpitChat.encounter, ...en.fightLines }, {}, {}).map((line) => line.text);
+    expect(lines).toContain('Bram re-rolls the d20: 9 or 14.');
+    expect(lines).toContain('Bram re-rolls the d20 from 9 to 14 and keeps 14.');
+  });
+
   it('lets the attacked character re-roll the attacker, not others or after the outcome', () => {
     const list = opening();
     list.push(ev(strike(18), DM));

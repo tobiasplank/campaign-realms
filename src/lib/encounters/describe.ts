@@ -298,7 +298,8 @@ export function describeEncounter(
       }
       case 'reroll': {
         const entry = recordOf(event.attack, event.target)?.rerolls?.find((item) => item.pid === event.pid);
-        return entry ? say(t.reroll, { name: event.pid }, { old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old }) : null;
+        if (entry && event.keep === 'open') return say(t.rerollOpen, { name: event.pid }, { old: entry.old, die: entry.die });
+        return entry ? say(t.reroll, { name: event.pid }, { old: entry.old, die: entry.die, kept: event.keep === 'new' ? entry.die : entry.old }) : null;
       }
       case 'cond':
         return say(event.on ? t.conditionOn : t.conditionOff, { name: event.pid }, { condition: conditions[event.condition] ?? event.condition });

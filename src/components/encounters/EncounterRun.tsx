@@ -22,6 +22,7 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
+import '../../i18n/parts/fightField';
 import '../../i18n/parts/vocabulary';
 import { trayRollEvent } from '../../lib/encounters/actions';
 import type { EncounterResult } from '../../lib/encounters/events';
@@ -49,7 +50,7 @@ import FightNow from './FightNow';
 import FightNews from './FightNews';
 import InitiativeTrack from './InitiativeTrack';
 import OwedSaves from './OwedSaves';
-import OwnFighters from './OwnFighters';
+import OwnFighters, { DyingFighters, hasThrown } from './OwnFighters';
 import ReactionPrompt from './ReactionPrompt';
 import { useUpNext } from './UpNext';
 import { useInitiativeCall } from './useInitiativeCall';
@@ -228,6 +229,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   const attackPanel = (distance?: ComponentProps<typeof AttackPanel>['distance'], columns?: Pick<ComponentProps<typeof AttackPanel>, 'split' | 'shownEconomy' | 'idle' | 'foot'>) => (
         <AttackPanel
           {...columns}
+          veiled={isDm && hiddenRolls}
           key={panelKey}
           preset={preset}
           noted={noted}
@@ -264,7 +266,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   const headed = isDm || partly || state.ended || state.round === 0 ? null : current && mine(current) ? current : ownInFight.length === 1 ? ownInFight[0] : null;
   const economyOf = (item: Combatant) =>
     item.away || item.pc?.dying || item.pc?.dead ? null : (
-    <FightEconomy dictionary={dictionary} state={state} item={item} speed={item.characterId ? pcSpeed.get(item.characterId) : undefined} exhaustion={fight.exhaustionNow(item)} />
+    <FightEconomy dictionary={dictionary} state={state} item={item} speed={item.characterId ? pcSpeed.get(item.characterId) : item.chase?.speed} exhaustion={fight.exhaustionNow(item)} />
   );
   const head = (wide: boolean) => (
     <FightHeader
@@ -283,7 +285,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       onLog={stage && !wide && logCount(state) > 0 ? () => setOver('log') : null}
       economy={wide && stage && headed ? economyOf(headed) : null}
       strip={
-        stage && !(wide && isDm) && state.combatants.length > 1 ? (
+        stage && !(wide && isDm) && !(ownDying && !wide) && state.combatants.length > 1 ? (
           <InitiativeTrack dictionary={dictionary} lang={lang} state={state} next={next?.pid ?? null} isDm={isDm} portraits={portraits} isYou={(item) => !isDm && mine(item)} onSelect={(item) => setDetail(item.pid)} />
         ) : null
       }
@@ -356,24 +358,29 @@ export default function EncounterRun(props: EncounterRunProps) {
   /** Every character of this player lies on the ground: nothing to choose, only the death saving throw */
   const down = !isDm && ownInFight.length > 0 && ownInFight.every((item) => item.pc?.dying || item.pc?.dead);
   const dying = isDm ? current?.pc?.dying === true : down && ownInFight.some((item) => item.pc?.dying);
+  /** The death saving throw of this turn is still to come */
+  const throwFirst = dying && !!current && !hasThrown(state, current.pid);
   /** Every character of this player got away, was caught or left */
   const out = !isDm && ownInFight.length > 0 && ownInFight.every((item) => item.away);
   const endTurn = (primary: boolean) => (
-    <Button variant={primary && !savesFirst && !showDecided && !dying ? 'primary' : undefined} fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
+    <Button variant={primary && !savesFirst && !showDecided && !throwFirst ? 'primary' : undefined} fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
       {!state.turn ? t.startFight : t.endTurn}
     </Button>
   );
-  const fights = !state.ended && state.combatants.length > 1 && !partly && (isDm || myTurn || ownInFight.length > 0) && !down && !out;
+  const fights = !state.ended && state.combatants.length > 1 && !partly && (isDm ? !dying : (myTurn || ownInFight.length > 0) && !down) && !out;
   const now = (records: ComponentProps<typeof FightNow>['records']) => current && !state.ended && <FightNow fight={fight} current={current} economy={isDm ? economyOf(current) : null} records={records} onOpen={setDetail} />;
   const hiddenToggle = isDm && fight.onHiddenRolls && !state.ended && (
     <div className="realm-surface realm-fight-switches">
       <Toggle checked={hiddenRolls} onChange={fight.onHiddenRolls} label={t.hiddenRolls} description={t.hiddenRollsHint} />
     </div>
   );
+  /** Instead of the turn: the reader's characters lie dying */
+  const ownDying = !isDm && dying && !state.ended && !partly;
   const turn = (wide: boolean) => (
     <div {...(myTurn ? OCCUPIED : {})} className="space-y-4">
-      {!wide && !isDm && !partly && !state.ended && ownInFight.length > 0 && <OwnFighters fight={fight} wide={false} economyOf={(item) => (state.round > 0 ? economyOf(item) : null)} onOpen={setDetail} />}
-      {(isDm || !fights) && now(isDm ? [] : turnLines)}
+      {ownDying && <DyingFighters fight={fight} />}
+      {!wide && !isDm && !partly && !state.ended && ownInFight.length > 0 && !ownDying && <OwnFighters fight={fight} wide={false} economyOf={(item) => (state.round > 0 ? economyOf(item) : null)} onOpen={setDetail} />}
+      {(isDm || (!fights && !(ownDying && myTurn))) && now(isDm ? [] : turnLines)}
       {!isDm && !wide && fights && !myTurn && turnLines.length > 0 && now(turnLines)}
       {fights &&
         attackPanel(undefined, {
@@ -382,8 +389,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           idle: now(turnLines),
           foot: wide && fight.mayEnd ? endTurn : undefined,
         })}
-      {!isDm && dying && !state.ended && !partly && <p className="text-sm text-fg-secondary">{t.own.dying}</p>}
-      {out && !state.ended && !partly && <p className="text-sm text-fg-secondary">{t.own.out}</p>}
+      {out && !state.ended && !partly && <p className="text-sm text-fg-secondary">{dictionary.fightField.own.out}</p>}
       {hiddenToggle}
       {wide && !fights && fight.mayEnd && endTurn(true)}
       {!wide && fight.mayEnd && <div className="realm-turn-bar">{endTurn(true)}</div>}
@@ -549,7 +555,7 @@ export default function EncounterRun(props: EncounterRunProps) {
             </>
           ) : (
             <>
-              {!partly && !state.ended && <OwnFighters fight={fight} wide onOpen={setDetail} />}
+              {!partly && !state.ended && <OwnFighters fight={fight} wide dying={ownDying} onOpen={setDetail} />}
               {happened}
               {legend}
             </>

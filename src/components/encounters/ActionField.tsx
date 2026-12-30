@@ -166,14 +166,14 @@ export default function ActionField({ dictionary, lang, isDm, categories, catego
         <div {...tabPanelProps(prefix, category, true)} className="space-y-4">
           {notice?.[category]}
           {category === 'spells' && levels.length > 1 && (
-            <div className="space-y-2">
+            <div className="realm-field-levels">
               <SegmentedControl
                 label={t.levels.label}
                 options={[{ value: null, label: t.levels.all }, ...levels.map(({ level: value }) => ({ value, label: value === 0 ? t.levels.cantrips : formatMessage(t.levels.level, { level: value }) }))]}
                 value={picked}
                 onChange={setLevel}
               />
-              <ul className="flex flex-wrap gap-x-5 gap-y-1 text-2xs">
+              <ul>
                 {levels.map(
                   ({ level: value, slots }) =>
                     slots && (
@@ -192,7 +192,7 @@ export default function ActionField({ dictionary, lang, isDm, categories, catego
             </div>
           )}
           {category === 'spells' && concentration && (
-            <p className="flex items-start gap-2 text-sm text-fg-secondary">
+            <p className="realm-field-concentration flex items-start gap-2 text-sm text-fg-secondary">
               <Icon name="sparkles" className="mt-0.5 shrink-0 text-gold" />
               {concentration}
             </p>

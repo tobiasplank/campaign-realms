@@ -361,7 +361,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         <div className="space-y-6">
           {summary}
           {pausedFights}
-          {running.loaded.paused.length === 0 && <NoFight dictionary={dictionary} isDm campaignBase={props.campaignBase} />}
+          {running.loaded.paused.length === 0 && <NoFight dictionary={dictionary} isDm campaignBase={props.campaignBase} below={!!summary} />}
         </div>
       );
     const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} href={fightHref(props.campaignBase)} portraits={portraits} onChanged={running.reload} /> : null;

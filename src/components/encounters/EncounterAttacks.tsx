@@ -40,7 +40,7 @@ import '../../i18n/parts/vocabulary';
 import { formatMessage } from '../../lib/ui/format';
 import { plainTerm, termText } from '../../lib/terms/terms';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
-import { checkEntries, findChecks } from '../../lib/encounters/checks';
+import { checkEntries, creatureChecks, findChecks } from '../../lib/encounters/checks';
 import { bySpellRank, groupOf, secondAttack, secondGroup, type FieldTurn } from '../../lib/encounters/fieldGroups';
 import { panelAfterTurn } from '../../lib/encounters/panelTurn';
 import { opensSecond, weaponFacts, type WeaponFacts } from '../../lib/encounters/weaponFacts';
@@ -73,7 +73,7 @@ const FightReading = later(() => import('./FightReading'), { start: 'idle' });
 /** What an option uses of the turn when taken on the own turn */
 const costOf = (item: AttackOption): ActionCost => item.cost ?? 'action';
 
-export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, say, busy, onSend, preset, sheetParts, userId, noted, onNote, split = false, shownEconomy = null, idle, foot }: ActionPanelProps) {
+export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks, pcAttackCount, pcSpells, pcSheets, lang, pcFeatures, pcSpeed, pcChase, exhaustionNow, distance, ownPlay, blockedPlay, portraits, say, busy, onSend, preset, sheetParts, userId, noted, onNote, veiled = false, split = false, shownEconomy = null, idle, foot }: ActionPanelProps) {
   const t = dictionary.encounters.attack;
   const field = dictionary.fightField;
   const economy = t.economy;
@@ -145,7 +145,11 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     () => (derived ? weaponFacts(derived.sheet, derived.content, lang, dictionary.characters.play.unarmedStrike, t.offHandName) : new Map<string, WeaponFacts>()),
     [derived, lang, dictionary, t],
   );
-  const checks = useMemo(() => (derived ? checkEntries(derived.sheet, dictionary, SKILL_ABILITY, lang) : []), [derived, dictionary, lang]);
+  // A creature rolls with its stat block
+  const checks = useMemo(() => {
+    const values = derived ? derived.sheet : isDm && actor && !actor.characterId ? creatureChecks(actor, SKILL_ABILITY) : null;
+    return values ? checkEntries(values, dictionary, SKILL_ABILITY, lang) : [];
+  }, [derived, isDm, actor, dictionary, lang]);
   const weaponList = useMemo(() => [...weapons.values()], [weapons]);
   /** A player outside the own turn: Reactions act at once, everything else waits or is readied */
   const offTurn = !isDm && !!actor && actor.pid !== state.turn;
@@ -610,7 +614,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const words = field.concentration;
   const concentration = !actor.concentrating ? null : formatMessage(isDm ? (concentrating ? words.other : words.otherUnnamed) : concentrating ? words.own : words.unnamed, { name: actor.name, spell: concentrating ?? '' });
 
-  const categories = FIELD_CATEGORIES.filter((entry) => (entry === 'spells' ? spells.length > 0 : entry === 'checks' ? derived !== undefined : true));
+  const categories = FIELD_CATEGORIES.filter((entry) => (entry === 'spells' ? spells.length > 0 : entry === 'checks' ? checks.length > 0 : true));
   const shown = categories.includes(category) ? category : 'attacks';
   const foundChecks = findChecks(checks, query);
   const searching = query.trim() !== '';
@@ -695,8 +699,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
         actions: actor.characterId ? sheetParts?.(actor) : undefined,
       }}
       checks={
-        derived && (!searching || foundChecks.length > 0) && (searching || shown === 'checks') ? (
-          <FightChecks key={actor.pid} dictionary={dictionary} userId={userId} pid={actor.pid} name={actor.name} entries={foundChecks} conditions={rollConditions} busy={busy} onSend={onSend} />
+        checks.length > 0 && (!searching || foundChecks.length > 0) && (searching || shown === 'checks') ? (
+          <FightChecks key={actor.pid} dictionary={dictionary} userId={userId} pid={actor.pid} name={actor.name} entries={foundChecks} conditions={rollConditions} busy={busy} veiled={veiled || (isDm && actor.hidden === true)} onSend={onSend} />
         ) : null
       }
       reading={
@@ -717,7 +721,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
             weapon={weaponLookup}
             onWeaponClosed={closeWeapon}
           />
-        ) : searching && !entries.some((entry) => textsMatch(query, entry.words)) ? (
+        ) : searching && foundChecks.length === 0 && !entries.some((entry) => textsMatch(query, entry.words)) ? (
           <p className="text-sm text-fg-secondary" role="status">{formatMessage(field.none, { query: query.trim() })}</p>
         ) : null
       }

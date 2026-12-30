@@ -25,7 +25,7 @@ export default function FightDecided({ fight, decided, onPursue, onFightOn }: { 
   );
   return (
     <section className="realm-fight-decided" aria-labelledby="fight-decided">
-      {src && <img src={src} alt="" />}
+      {src && <img src={src} alt="" className="realm-art--brush" />}
       <h2 id="fight-decided" className="realm-fight-heading realm-fight-heading--action">
         {won ? (peace ? dictionary.encounters.factions.peace : t.decided.victory) : t.decided.defeat}
       </h2>

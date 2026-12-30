@@ -35,6 +35,45 @@
   }
 }
 
+/* Short or very narrow phones: spells begin on the first view, what concentration means stands below them */
+@media (max-width: 39.99rem) and (max-height: 46rem), (max-width: 23rem) {
+  [role='tabpanel']:has(> .realm-field-concentration) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .realm-field-concentration {
+    order: 1;
+    margin-top: 1rem;
+  }
+}
+
+/* The levels to pick, beside them the slots that are left */
+.realm-field-levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.realm-field-levels > ul {
+  display: flex;
+  flex: 1 1 5.5rem;
+  flex-wrap: wrap;
+  gap: 0.125rem 1.25rem;
+  font-size: var(--text-2xs);
+}
+
+@media (max-width: 23rem) {
+  .realm-field-levels {
+    column-gap: 0.5rem;
+  }
+
+  .realm-field-levels .realm-segmented__option {
+    padding-inline: 0.5rem;
+  }
+}
+
 .realm-field-fold > summary {
   display: flex;
   align-items: center;
