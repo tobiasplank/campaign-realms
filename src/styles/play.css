@@ -79,17 +79,16 @@
 
 .realm-roll-log-anchor {
   bottom: calc(1.25rem + var(--realm-bottom-inset));
-  transition: left 250ms;
 }
 
-/* Pages outside the workspace that show the dice hexagon (dashboard, character
+/* Pages outside the workspace that show the floating dice (dashboard, character
    pages): on phones the page ends above it, so the footer isn't covered (S8) */
 @media (max-width: 39.99rem) {
   body:has(.realm-roll-log-anchor):not(.realm-workspace) {
     padding-bottom: 5rem;
   }
 
-  /* The hint of the table stands above the hexagon, the page ends above both */
+  /* The hint of the table stands above the button, the page ends above both */
   body:not(.realm-workspace) .realm-live {
     bottom: calc(5.5rem + var(--realm-bottom-inset));
   }
