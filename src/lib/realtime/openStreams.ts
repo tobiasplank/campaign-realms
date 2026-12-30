@@ -5,6 +5,8 @@
  * After a ban the browser reconnects and the middleware refuses it.
  * They also say who is online in a campaign and when somebody was last.
  */
+import { createHash } from 'node:crypto';
+
 /** `signals` are the change signals of a page, `live` the sealed packets of documents edited together */
 export type StreamKind = 'signals' | 'live';
 
@@ -14,6 +16,7 @@ type Close = (reason?: 'replaced') => void;
 interface OpenStream {
   kind: StreamKind;
   campaignId: string | null;
+  signIn: string | null;
 }
 
 const open = new Map<string, Map<Close, OpenStream>>();
@@ -29,10 +32,13 @@ function noteLeft(userId: string, campaignId: string): void {
   times.set(userId, Date.now());
 }
 
-/** Remembers how to close a stream; returns the function that forgets it again */
-export function trackStream(userId: string, close: Close, kind: StreamKind = 'signals', campaignId: string | null = null): () => void {
+/** What a stream keeps of the sign-in it was opened with: enough to know the same token again, not the token */
+export const signInMark = (token: string): string => createHash('sha256').update(token).digest('base64url');
+
+/** Remembers how to close a stream, the campaign it shows and the `signInMark` of its sign-in; returns the function that forgets it again */
+export function trackStream(userId: string, close: Close, kind: StreamKind = 'signals', { campaignId = null, signIn = null }: { campaignId?: string | null; signIn?: string | null } = {}): () => void {
   const streams = open.get(userId) ?? new Map<Close, OpenStream>();
-  streams.set(close, { kind, campaignId });
+  streams.set(close, { kind, campaignId, signIn });
   open.set(userId, streams);
   return () => {
     if (campaignId !== null) noteLeft(userId, campaignId);
@@ -63,6 +69,20 @@ export function closeOldestStream(userId: string, kind: StreamKind): void {
 export function closeStreamsOf(userId: string): number {
   const streams = [...(open.get(userId)?.keys() ?? [])];
   open.delete(userId);
+  streams.forEach((close) => close());
+  return streams.length;
+}
+
+/**
+ * Closes the streams opened with this very token, for a sign-out while the
+ * sign-in service can't say whose it is. Whoever sends the token held it, so
+ * no other account's streams can be meant; an account id read from a token
+ * nobody checked would allow that. Streams from before the token was last
+ * renewed stay until their own sign-in runs out.
+ */
+export function closeStreamsWith(token: string): number {
+  const mark = signInMark(token);
+  const streams = [...open.values()].flatMap((account) => [...account].filter(([, { signIn }]) => signIn === mark).map(([close]) => close));
   streams.forEach((close) => close());
   return streams.length;
 }

@@ -9,12 +9,12 @@
  *   shows which DM saved it.
  * - Players' entries are signed campaign messages of type 'advancement'
  *   (`AdvancementRequest`). With the campaign rule playerAdvancement
- *   'trusted' they count right away until a DM client folds them into the
- *   ledger; with 'propose' they count once a DM accepts them.
+ *   'trusted' they count right away and every open DM page folds them into the
+ *   ledger (trustedEntries.ts); with 'propose' they count once a DM accepts them.
  * - XP gifts of homebrew grants (phase M6) are added by a DM client once per
  *   character, gift and level (`gifts`, `addXpGift`).
  */
-import type { CampaignCharacterRules } from './rules';
+import { countsAtOnce, type CampaignCharacterRules } from './rules';
 import { earnedLevel, xpForLevel } from '../rules/srd521/advancement';
 import { hasOnly, isObject, UUID } from '../validate';
 
@@ -75,6 +75,8 @@ export interface AdvancementRequest {
   characterId: string;
   amount: number;
   reason: string;
+  /** Level of the sheet when the entry was written; optional, older entries lack it */
+  level?: number;
 }
 
 export const emptyLedger = (): AdvancementLedger => ({ v: LEDGER_VERSION, characters: {}, log: [], handled: [] });
@@ -151,15 +153,17 @@ export function addXpGift(ledger: AdvancementLedger, characterId: string, giftId
 }
 
 export function parseAdvancementRequest(value: unknown): AdvancementRequest | null {
-  if (!isObject(value) || value.v !== REQUEST_VERSION || !hasOnly(value, ['v', 'kind', 'characterId', 'amount', 'reason'])) return null;
-  const { kind, characterId, amount, reason } = value;
+  if (!isObject(value) || value.v !== REQUEST_VERSION || !hasOnly(value, ['v', 'kind', 'characterId', 'amount', 'reason', 'level'])) return null;
+  const { kind, characterId, amount, reason, level } = value;
   if ((kind !== 'xp' && kind !== 'level') || typeof characterId !== 'string' || !UUID.test(characterId)) return null;
   // Players add XP or ask for a level; corrections are the DM's
   if (!isAmount(kind, amount) || (kind === 'xp' && (amount as number) < 0) || !isReason(reason)) return null;
-  return { v: REQUEST_VERSION, kind, characterId, amount: amount as number, reason };
+  if (level !== undefined && !isLevel(level)) return null;
+  return { v: REQUEST_VERSION, kind, characterId, amount: amount as number, reason, ...(level !== undefined ? { level } : {}) };
 }
 
-const clampXp = (xp: number) => Math.min(ADVANCEMENT_LIMITS.xp, Math.max(0, xp));
+/** A total within what the ledger keeps */
+export const clampXp = (xp: number) => Math.min(ADVANCEMENT_LIMITS.xp, Math.max(0, xp));
 
 /** The standing after one entry */
 function applyStanding(standing: CharacterStanding, entry: Pick<LedgerEntry, 'kind' | 'amount'>): CharacterStanding {
@@ -186,6 +190,8 @@ const remember = (handled: readonly string[], id: string | undefined) =>
  */
 export function addLedgerEntry(ledger: AdvancementLedger, entry: LedgerEntry, startXp: StartXp = noStart): AdvancementLedger {
   if (entry.request && ledger.handled.includes(entry.request)) return ledger;
+  // Sent again after a lost answer
+  if (ledger.log.some(({ id }) => id === entry.id)) return ledger;
   const characters = { ...ledger.characters };
   for (const id of new Set(entry.characters)) characters[id] = applyStanding(characters[id] ?? startStanding(id, startXp), entry);
   return {
@@ -232,6 +238,59 @@ export function openRequests(ledger: AdvancementLedger, requests: readonly OpenR
   return requests.filter((entry) => !handled.has(entry.id) && owners.get(entry.request.characterId) === entry.senderId);
 }
 
+type AdvancementRules = Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>;
+
+/**
+ * The start value seen from entries that counted before the ledger knew the
+ * character: they were written at a lower level than the sheet has once
+ * their experience points were used to level up, and must not count twice.
+ */
+const startBefore = (pending: readonly OpenRequest[], startXp: StartXp): StartXp => (id) =>
+  Math.min(startXp(id), ...pending.flatMap(({ request }) => (request.characterId === id && request.level !== undefined ? [xpForLevel(request.level)] : [])));
+
+/**
+ * Takes the entries that already count into the ledger, oldest first.
+ * Handled ones change nothing, so several DM pages doing this at once, or
+ * one doing it again, count each entry exactly once.
+ */
+export function foldTrustedEntries(ledger: AdvancementLedger, open: readonly OpenRequest[], startXp: StartXp, meta: () => Pick<LedgerEntry, 'id' | 'at'>): AdvancementLedger {
+  const handled = new Set(ledger.handled);
+  const due = open.filter((entry) => entry.request.kind === 'xp' && !handled.has(entry.id)).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
+  const start = startBefore(due, startXp);
+  return due.reduce((next, entry) => {
+    const { id, at } = meta();
+    return addLedgerEntry(next, entryForRequest(entry, id, at), start);
+  }, ledger);
+}
+
+/** The level a character may have by what DM roles granted; never below its sheet */
+export const grantedUpTo = (standing: Pick<CharacterStanding, 'level'> | undefined, sheetLevel: number): number =>
+  earnedLevel({ advancement: 'milestone', grantedLevel: standing?.level ?? null, floor: sheetLevel });
+
+/**
+ * A DM role grants a level or takes a granted one back, as long as the
+ * character stands where the page showed it (`from`); otherwise the ledger
+ * stays as it is. Requests the granted level answers count as handled.
+ */
+export function changeGrantedLevel(
+  ledger: AdvancementLedger,
+  { characterId, sheetLevel, from, to }: { characterId: string; sheetLevel: number; from: number; to: number },
+  open: readonly OpenRequest[],
+  meta: Pick<LedgerEntry, 'id' | 'at' | 'by' | 'reason'>,
+): AdvancementLedger {
+  if (to < sheetLevel || to === from || grantedUpTo(ledger.characters[characterId], sheetLevel) !== from) return ledger;
+  const next = addLedgerEntry(ledger, { ...meta, kind: 'level', characters: [characterId], amount: to }, () => xpForLevel(sheetLevel));
+  if (to < from) return next;
+  return open.filter(({ request }) => request.characterId === characterId && request.kind === 'level' && request.amount <= to).reduce((current, entry) => rejectRequest(current, entry.id), next);
+}
+
+/** Latest experience points the player entered for the character themselves, newest first */
+export const ownEntries = (ledger: AdvancementLedger, characterId: string, ownerId: string, count: number): LedgerEntry[] =>
+  ledger.log
+    .filter((entry) => entry.kind === 'xp' && entry.request !== undefined && entry.by === ownerId && entry.characters.includes(characterId))
+    .slice(-count)
+    .reverse();
+
 /**
  * Where a character stands: the ledger (or the start value before its first
  * entry), plus (with 'trusted') the player's own XP entries no DM client has
@@ -241,14 +300,11 @@ export function standingOf(
   ledger: AdvancementLedger,
   characterId: string,
   pending: readonly OpenRequest[],
-  rules: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>,
+  rules: AdvancementRules,
   startXp: StartXp = noStart,
 ): CharacterStanding {
-  let standing = ledger.characters[characterId] ?? startStanding(characterId, startXp);
-  if (rules.advancement === 'xp' && rules.playerAdvancement === 'trusted') {
-    for (const entry of pending) if (entry.request.characterId === characterId && entry.request.kind === 'xp') standing = applyStanding(standing, entry.request);
-  }
-  return standing;
+  const counting = pending.filter((entry) => entry.request.characterId === characterId && countsAtOnce(rules, entry.request));
+  return counting.reduce((standing, entry) => applyStanding(standing, entry.request), ledger.characters[characterId] ?? startStanding(characterId, startBefore(counting, startXp)));
 }
 
 /** The ledger entry for an accepted or folded request */
@@ -274,13 +330,12 @@ export function advancementWaiting(
   characterId: string,
   level: number,
   pending: readonly OpenRequest[],
-  rules: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>,
+  rules: AdvancementRules,
 ): boolean {
   if (rules.advancement === 'free') return false;
   const own = pending.filter((entry) => entry.request.characterId === characterId);
   // Trusted XP entries count at once; every other entry waits for a DM
-  const trustedXp = rules.advancement === 'xp' && rules.playerAdvancement === 'trusted';
-  if (own.some((entry) => !(trustedXp && entry.request.kind === 'xp'))) return true;
+  if (own.some((entry) => !countsAtOnce(rules, entry.request))) return true;
   const standing = standingOf(ledger, characterId, own, rules, () => xpForLevel(level));
   return earnedLevel({ advancement: rules.advancement, xp: standing.xp, grantedLevel: standing.level, floor: level }) > level;
 }

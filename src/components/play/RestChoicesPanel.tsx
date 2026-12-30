@@ -19,7 +19,7 @@ import type { RulesContent } from '../../lib/rules/srd521/content';
 import { draftPicks, filledPicks, picksToKeep, restChanges, restOverride, restSwapSlots, withRestChoices, type PickDraft, type RestSwap } from '../../lib/rules/srd521/restChoices';
 import type { CharacterBuild } from '../../lib/rules/srd521/types';
 import type { RestKind } from '../../lib/srd/schema';
-import { resetRestChoices, setRestChoice, type CharacterPlayState } from '../../lib/play/state';
+import { resetRestChoices, setRestChoice, type CharacterPlayState, type RestWindow } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { scrollBehavior } from '../../lib/ui/motion';
@@ -27,6 +27,8 @@ import { scrollBehavior } from '../../lib/ui/motion';
 interface RestChoicesPanelProps {
   /** The rest that just ended */
   rest: RestKind;
+  /** The rest as the play state keeps it: its limits count from the picks at that rest, also when the panel opens later */
+  since?: RestWindow;
   /** The approved build */
   build: CharacterBuild;
   state: CharacterPlayState;
@@ -37,14 +39,14 @@ interface RestChoicesPanelProps {
   dictionary: TranslationDictionary;
 }
 
-export default function RestChoicesPanel({ rest, build, state, onChange, onClose, content, labels, dictionary }: RestChoicesPanelProps) {
+export default function RestChoicesPanel({ rest, since, build, state, onChange, onClose, content, labels, dictionary }: RestChoicesPanelProps) {
   const t = dictionary.restChoices;
   const text = rest === 'short' ? { title: t.titleShort, text: t.textShort } : { title: t.title, text: t.text };
   const base = useMemo(() => resolveBuild(build, content), [build, content]);
   const resolved = useMemo(() => resolveBuild(withRestChoices(build, state.restChoices, content), content), [build, state.restChoices, content]);
   const swaps = useMemo(() => restSwapSlots(resolved, content, rest), [resolved, content, rest]);
-  // Picks when the panel opened: the changes of this rest count against them
-  const [start] = useState(() => new Map(swaps.map((swap) => [swap.slot.id, swap.picks])));
+  // Picks at the rest, or when the panel opened: the changes of this rest count against them
+  const [start] = useState(() => new Map((since ? restSwapSlots(resolveBuild(withRestChoices(build, since.before, content), content), content, rest) : swaps).map((swap) => [swap.slot.id, swap.picks])));
   const basePicks = useMemo(() => new Map(restSwapSlots(base, content, rest).map((swap) => [swap.slot.id, swap.picks])), [base, content, rest]);
 
   // A slot with a pick removed and no replacement yet stays a draft here; stored with it is an earlier pick

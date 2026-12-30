@@ -13,6 +13,7 @@ import { DEFAULT_LOOT_MODE, type LootMode, type EncounterPayload, type Encounter
 import { attackOptionsOf, resourcesOf, sourceKey, type CombatStats } from './sources';
 import { savesOf } from './actions';
 import { monsterChase } from './pursuit';
+import { characterSeat, numberedName, participantSeat } from './surprise';
 
 export interface LaunchContext {
   /** Names by `source:ref` */
@@ -25,8 +26,8 @@ export interface LaunchContext {
   partyMembers: ReadonlyMap<string, readonly string[]>;
   /** Player characters of the campaign that may take part */
   characters: ReadonlySet<string>;
-  /** Sides that are surprised */
-  surprised: ReadonlySet<EncounterSide>;
+  /** Seats of who is surprised (surprise.ts) */
+  surprised: ReadonlySet<string>;
   unknownName: string;
   /** Initiative modifiers from the character sheets, by character id */
   characterInitMods?: ReadonlyMap<string, number>;
@@ -85,12 +86,11 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
       side,
       kind: 'pc',
       characterId,
-      ...(ctx.surprised.has(side) ? { surprised: true } : {}),
+      ...(ctx.surprised.has(characterSeat(characterId)) ? { surprised: true } : {}),
     });
   };
 
   for (const participant of participants) {
-    const surprised = ctx.surprised.has(participant.side);
     const pids: string[] = [];
     launch.members.push({ key: participant.key, pids });
     if (participant.source === 'pc') {
@@ -112,10 +112,11 @@ export async function buildLaunch(participants: readonly PreparedParticipant[], 
     launch.groups.push({ key: participant.key, pids });
     for (let index = 1; index <= participant.count; index++) {
       const pid = newPid();
+      const surprised = ctx.surprised.has(participantSeat(participant.key, index));
       pids.push(pid);
       launch.combatants.push({
         pid,
-        name: participant.count > 1 ? `${base} ${index}` : base,
+        name: numberedName(base, participant.count, index),
         side: participant.side,
         kind: participant.source === 'npc' ? 'npc' : 'monster',
         ...(surprised ? { surprised: true } : {}),

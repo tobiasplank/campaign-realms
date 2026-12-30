@@ -6,7 +6,7 @@
 import type { APIContext, APIRoute } from 'astro';
 import { createSupabaseServerClient } from '../../lib/supabase';
 import { holdTopics, listen, realtimeAvailable } from '../../lib/realtime/hub';
-import { openEventStream, signInEnd } from '../../lib/realtime/eventStream';
+import { openEventStream, signInEnd, signInOf } from '../../lib/realtime/eventStream';
 import { trackStream } from '../../lib/realtime/openStreams';
 import { NO_MEMBER_HEADER } from '../../lib/realtime/access';
 import { readCampaignRole, readStreamRole } from '../../lib/campaign/currentRole';
@@ -62,12 +62,18 @@ export const GET: APIRoute = async (context) => {
   // The page loads what it missed when the stream opens: from then on nothing may get lost. That can take a while, so the role is read
   // afterwards; and a sign-out, a new password or a ban ends the account's streams, also this one that is not open yet
   let closed = false;
-  const forget = trackStream(user.id, () => {
-    closed = true;
-  });
+  const signIn = await signInOf(supabase);
+  const forget = trackStream(
+    user.id,
+    () => {
+      closed = true;
+    },
+    'signals',
+    { signIn },
+  );
   const letGo = await holdTopics([`user:${user.id}`, ...(campaignParam ? [`campaign:${campaignParam}`] : [])]);
   try {
-    return await openSignals(context, supabase, user.id, campaignParam, () => {
+    return await openSignals(context, supabase, user.id, signIn, campaignParam, () => {
       forget();
       return closed;
     });
@@ -77,7 +83,7 @@ export const GET: APIRoute = async (context) => {
   }
 };
 
-async function openSignals(context: APIContext, supabase: ReturnType<typeof createSupabaseServerClient>, userId: string, campaignParam: string | null, wasClosed: () => boolean): Promise<Response> {
+async function openSignals(context: APIContext, supabase: ReturnType<typeof createSupabaseServerClient>, userId: string, signIn: string | null, campaignParam: string | null, wasClosed: () => boolean): Promise<Response> {
   let role: CampaignRole | null = null;
   if (campaignParam) {
     // RLS only returns campaigns the user owns or is a member of (or may read as a platform admin)
@@ -103,6 +109,7 @@ async function openSignals(context: APIContext, supabase: ReturnType<typeof crea
   const response = openEventStream({
     userId,
     signedInUntil,
+    signIn,
     kind: 'signals',
     campaignId: role ? campaignParam : null,
     signal: context.request.signal,

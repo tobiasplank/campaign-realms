@@ -3,8 +3,8 @@
  * `campaigns.character_rules`. The database checks the shape; the character
  * wizard and the DM review apply the rules through the rules engine.
  *
- * In a campaign, `rolled` means rolling in the campaign's dice stream, never
- * locally in the wizard: nobody can verify local rolls.
+ * In a campaign, `rolled` means rolling in the campaign's dice stream. Any
+ * other roll is like a value typed in by hand (characters/rollProof.ts).
  */
 import type { ConformRules } from '../rules/srd521/conform';
 import type { Json } from '../../types/database.types';
@@ -131,3 +131,7 @@ export const toConformRules = (rules: CampaignCharacterRules, joining: boolean):
  * stream (src/lib/campaign/rollStream.ts).
  */
 export const wizardRulesOptions = toRulesOptions;
+
+/** Whether a player's own entry (experience points or a level) counts without an answer of a DM role */
+export const countsAtOnce = (rules: Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>, request: { kind: 'xp' | 'level' }): boolean =>
+  rules.advancement === 'xp' && rules.playerAdvancement === 'trusted' && request.kind === 'xp';

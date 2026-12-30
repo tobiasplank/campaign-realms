@@ -26,20 +26,6 @@ export const texts: typeof english = {
       whyVault: "Diese Seite kommt vom Assistenzprogramm auf deinem Gerät, nicht aus dem Internet. Dein Tresorpasswort verlässt dieses Gerät nicht. Die KI sieht es nie.",
     },
     title: "Assistent für diese Kampagne",
-    tags: {
-      generated: "KI",
-      assisted: "KI-unterstützt",
-      translated: "KI-übersetzt",
-    },
-    tagHints: {
-      generated: "Von einem KI-Assistenten geschrieben",
-      assisted: "Eigener Text eines Mitglieds, mit einem KI-Assistenten formuliert, ergänzt oder importiert",
-      translated: "Eigener Text eines Mitglieds, von einem KI-Assistenten übersetzt",
-    },
-    removeTag: "KI-Markierung entfernen",
-    removeTagConfirm: "Wirklich entfernen?",
-    tagRemoved: "KI-Markierung entfernt.",
-    removeTagFailed: "Die KI-Markierung konnte nicht entfernt werden.",
     setupLink: "Assistenten auf deinem Gerät einrichten",
     setup: {
       pageTitle: "Assistent einrichten",

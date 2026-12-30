@@ -27,7 +27,7 @@ import {
   type LocalizedText,
 } from './content.ts';
 import { ACT_ACTIONS, ACT_TARGETED, type ActAction } from '../play/standardActions.ts';
-import { hasOnly, isObject } from '../validate.ts';
+import { hasOnly, isObject, isUuid } from '../validate.ts';
 import {
   ABILITIES,
   ALIGNMENTS,
@@ -671,7 +671,28 @@ export interface ItemUse {
   length?: number;
 }
 
+/** What an item names as fitting: the reference and the name it had when it was chosen */
+export interface WearerEntry {
+  ref: string;
+  name: LocalizedText;
+}
+
+/** Who may equip a campaign item (house rule "Only for", src/lib/items/wearers.ts); at least one field */
+export interface ItemWearers {
+  species?: readonly WearerEntry[];
+  classes?: readonly WearerEntry[];
+  backgrounds?: readonly WearerEntry[];
+  sizes?: readonly Size[];
+  /** Ids of characters and NPCs that always may */
+  characters?: readonly string[];
+}
+
+export const WEARER_ENTRIES_MAX = 20;
+export const WEARER_CHARACTERS_MAX = 50;
+
 export interface ItemData {
+  /** House rule: only these characters may equip it (campaign items) */
+  wearers?: ItemWearers;
   /** Set only on SRD 5.1 items (slug `srd51-*`); absent means SRD 5.2.1 or campaign content */
   edition?: SrdEdition;
   /** How it is used on the sheet; SRD items use the table in src/lib/items/use.ts */
@@ -1881,7 +1902,37 @@ function checkItemUse(c: Checker, value: unknown) {
   });
 }
 
+function checkItemWearers(c: Checker, value: unknown) {
+  c.object('wearers', value, (w) => {
+    const kinds = ['species', 'classes', 'backgrounds'] as const;
+    if (!hasOnly(w, [...kinds, 'sizes', 'characters']) || Object.keys(w).length === 0) c.fail('wearers', 'unknown or no keys');
+    for (const kind of kinds) {
+      if (w[kind] === undefined) continue;
+      const path = `wearers.${kind}`;
+      c.array(
+        path,
+        w[kind],
+        (p, e) =>
+          c.object(p, e, (entry) => {
+            if (!hasOnly(entry, ['ref', 'name'])) c.fail(p, 'unknown keys');
+            if (!parseContentRef(entry.ref)) c.fail(`${p}.ref`, 'not a content reference');
+            // The name stands in the language it was chosen in, like the name of any campaign entry
+            if (!parseLocalizedText(entry.name)) c.fail(`${p}.name`, 'not a localized text');
+          }),
+        { min: 1 },
+      );
+      if (Array.isArray(w[kind]) && w[kind].length > WEARER_ENTRIES_MAX) c.fail(path, 'too many entries');
+    }
+    if (w.sizes !== undefined) c.listOf('wearers.sizes', SIZES, w.sizes, { min: 1 });
+    if (w.characters !== undefined) {
+      c.array('wearers.characters', w.characters, (p, id) => (isUuid(id) ? undefined : c.fail(p, 'not an id')), { min: 1 });
+      if (Array.isArray(w.characters) && (w.characters.length > WEARER_CHARACTERS_MAX || new Set(w.characters).size !== w.characters.length)) c.fail('wearers.characters', 'too many or duplicate entries');
+    }
+  });
+}
+
 function checkItem(c: Checker, d: Unknown) {
+  if (d.wearers !== undefined) checkItemWearers(c, d.wearers);
   if (d.edition !== undefined) c.oneOf('edition', SRD_EDITIONS, d.edition);
   if (d.cost !== undefined) c.int('cost', d.cost, 0, 100_000_000);
   if (d.weight !== undefined && !isNumber(d.weight, 0, 10_000)) c.fail('weight', 'not a weight');

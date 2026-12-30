@@ -68,7 +68,7 @@ export const limitsFor = (subject: StorageSubjectType, limits: PlanLimitsRow): S
     ? { textBytes: limits.user_text_bytes, mediaBytes: limits.user_media_bytes, mapBytes: 0 }
     : { textBytes: limits.campaign_text_bytes, mediaBytes: limits.campaign_media_bytes, mapBytes: limits.campaign_map_bytes };
 
-/** From here on DM roles read on the overview how full a campaign's texts are (dismissable) */
+/** From here on DM roles read on the overview how full a campaign's texts or maps are (dismissable) */
 const NOTICE_NEAR = 80;
 /** From here on every page of the campaign says so */
 const NOTICE_FULL = 95;
@@ -79,7 +79,7 @@ export interface StorageNotice {
   percent: number;
 }
 
-/** What DM roles are told about the room for texts of their campaign; null while there is enough */
+/** What DM roles are told about the room for texts or for maps of their campaign; null while there is enough */
 export function storageNotice(usedBytes: number, limitBytes: number, onOverview: boolean): StorageNotice | null {
   if (!(limitBytes > 0) || !(usedBytes >= 0)) return null;
   // Rounded down: never says "full" before it is

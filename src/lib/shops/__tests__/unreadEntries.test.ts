@@ -230,7 +230,7 @@ describe('shop orders', () => {
     world.authors = {};
     expect(await shopRun()).toEqual(NONE);
     expect(await loadDecisionRequests(CAMPAIGN, NOW, ME)).toMatchObject([{ unchecked: 'order', outlook: 'lasting' }]);
-    expect(await decideShopOrder(CAMPAIGN, NOW, ME, DIST, true)).toBeNull();
+    expect(await decideShopOrder(CAMPAIGN, NOW, ME, DIST, true)).toBe('waiting');
     expect(entry.status).toBe('pending');
     expect(await decideShopOrder(CAMPAIGN, NOW, ME, DIST, false)).toBe('declined');
   });
@@ -330,7 +330,7 @@ describe('rules content that can’t be read', () => {
     world.missing = missingItem(ITEM, reason);
     expect(await shopRun()).toEqual(NONE);
     expect(await loadDecisionRequests(CAMPAIGN, NOW, ME)).toMatchObject([{ unchecked: 'rules', priced: null }]);
-    expect(await decideShopOrder(CAMPAIGN, NOW, ME, DIST, true)).toBeNull();
+    expect(await decideShopOrder(CAMPAIGN, NOW, ME, DIST, true)).toBe('waiting');
     expect([entry.status, stock()]).toEqual(['pending', 2]);
     expect(await decideShopOrder(CAMPAIGN, NOW, ME, DIST, false)).toBe('declined');
   });

@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "Say in the privacy policy what the server knows about a deviation a DM allows on a character sheet"
+}

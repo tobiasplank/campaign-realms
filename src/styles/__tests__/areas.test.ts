@@ -9,10 +9,11 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'fight', 'fight.late', 'fight-field.late', 'bottom-search', 'chase.late', 'campaign', 'writing', 'collab.late', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'materials', 'table', 'table.late'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'fight', 'fight.late', 'fight-field.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'materials', 'table', 'table.late'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
+  'components/character/IncreaseQuestions.tsx': { area: 'increase.late', by: ['components/character/ProposalPanel.tsx', 'components/character/SheetFixes.tsx'] },
   'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/NoteView.tsx', 'components/releases/WhatsNewDialog.tsx'] },
   'components/encounters/EndPicture.tsx': { area: 'fight.late', by: ['components/encounters/EncounterSummary.tsx', 'components/encounters/PursuitCaught.tsx'] },
   // The action panel stands inside the running fight, which loads the styles of its choice

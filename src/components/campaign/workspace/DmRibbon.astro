@@ -70,6 +70,17 @@ const groups = menuGroups(links);
 ---
 
 <nav id="dm-workspace-ribbon" class="realm-ribbon realm-navbar" data-collapsed="false" aria-label={tr('title')}>
+  {/* Stands first, so the menu never shows in another state than the one it was left in */}
+  <script is:inline>
+    try {
+      const ribbon = document.currentScript.parentElement;
+      if (localStorage.getItem('realm_dm_ribbon_collapsed') === 'true') ribbon.dataset.collapsed = 'true';
+      const closed = JSON.parse(localStorage.getItem('realm_ribbon_groups_closed') ?? '[]');
+      if (Array.isArray(closed)) ribbon.dataset.closedGroups = closed.join(' ');
+    } catch {
+      // Storage unavailable: everything starts open
+    }
+  </script>
   <div class="realm-ribbon__bar realm-navbar">
     <button
       id="dm-ribbon-menu"
@@ -113,6 +124,17 @@ const groups = menuGroups(links);
             <Icon name="chevron-down" size="1rem" />
           </button>
         )}
+        {id !== 'campaign' && (
+          <script is:inline>
+            {
+              const group = document.currentScript.parentElement;
+              if (group.closest('nav').dataset.closedGroups?.split(' ').includes(group.dataset.ribbonGroup)) {
+                group.dataset.closed = '';
+                group.querySelector('button').setAttribute('aria-expanded', 'false');
+              }
+            }
+          </script>
+        )}
         <div id={`ribbon-entries-${id}`} class="realm-ribbon__entries">
           {areas.map((area) => <RibbonItem {...item(area)} />)}
         </div>
@@ -125,18 +147,6 @@ const groups = menuGroups(links);
 <script is:inline define:vars={{ useKey: MENU_USE_KEY, visitKey: MENU_VISIT_KEY, tabKey: MATERIAL_TAB_KEY }}>
   {
     const ribbon = document.getElementById('dm-workspace-ribbon');
-    try {
-      if (localStorage.getItem('realm_dm_ribbon_collapsed') === 'true') ribbon.dataset.collapsed = 'true';
-      const closed = JSON.parse(localStorage.getItem('realm_ribbon_groups_closed') ?? '[]');
-      for (const group of ribbon.querySelectorAll('[data-ribbon-group]')) {
-        const head = group.querySelector('.realm-ribbon__head');
-        if (!head || !Array.isArray(closed) || !closed.includes(group.dataset.ribbonGroup)) continue;
-        group.dataset.closed = '';
-        head.setAttribute('aria-expanded', 'false');
-      }
-    } catch {
-      // Storage unavailable: everything starts open
-    }
     try {
       // "Handouts" opens the tab opened last on this device
       for (const entry of ribbon.querySelectorAll('[data-ribbon-tabs]')) {
@@ -196,7 +206,8 @@ const groups = menuGroups(links);
 <script>
   import { whenIdle } from '../../../lib/ui/whenIdle';
 
-  // Width and labels follow data-collapsed, a closed group carries data-closed;
+  // Width and labels follow data-collapsed, a closed group carries data-closed; they
+  // move only once the member uses them (data-moves), never while a page loads;
   // both are remembered in this browser. On phones the menu button opens the
   // groups as tiles above the bar (data-menu-open, never stored).
   const COLLAPSED_KEY = 'realm_dm_ribbon_collapsed';
@@ -258,6 +269,7 @@ const groups = menuGroups(links);
     head.addEventListener('click', () => {
       const group = head.closest<HTMLElement>('[data-ribbon-group]');
       if (!group) return;
+      ribbon.dataset.moves = '';
       const closing = group.dataset.closed === undefined;
       if (closing) group.dataset.closed = '';
       else delete group.dataset.closed;
@@ -294,6 +306,7 @@ const groups = menuGroups(links);
     });
     toggleBtn.addEventListener('click', () => {
       before = null;
+      ribbon.dataset.moves = '';
       setCollapsed(ribbon.dataset.collapsed !== 'true');
       store(COLLAPSED_KEY, String(ribbon.dataset.collapsed));
     });

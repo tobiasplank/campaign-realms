@@ -28,6 +28,7 @@ import { useWorldGraph } from '../world/useWorldGraph';
 import MentionField from '../mentions/MentionField';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory, type VeilScope } from '../mentions/mentions';
 import { useSecretPassages } from '../mentions/SecretPassages';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import type { AudienceOptions } from '../codex/AudiencePicker';
 import { deleteFragments, loadFragments, passagesOf, resolveVeils, saveFragments, veilIdsOf, keepPassages, keptHints, type FragmentDraft, type OpenFragment, type VeilHints } from '../../lib/textFragments';
 import { audienceLabel, DM_ONLY } from '../../lib/wiki/audience';
@@ -936,14 +937,16 @@ function EntryForm(props: {
             <SelectField
               label={t.form.assignUser}
               value={assignedUserId}
-              options={[{ value: NONE, label: t.form.nobody }, ...props.members.map((member) => ({ value: member.id, label: member.name }))]}
+              options={[{ value: NONE, label: t.form.nobody }, ...props.members.map((member) => ({ value: member.id, label: member.name })), ...(assignedUserId !== NONE && !props.members.some((member) => member.id === assignedUserId) ? [{ value: assignedUserId, label: t.unknownAuthor }] : [])]}
               onChange={setAssignedUserId}
+              hint={playersUnread() ?? undefined}
             />
             <SelectField
               label={t.form.assignCharacter}
               value={assignedCharacterId}
-              options={[{ value: NONE, label: t.form.nobody }, ...props.records.map((record) => ({ value: record.id, label: props.names.get(record.id) ?? t.unknownCharacter }))]}
+              options={[{ value: NONE, label: t.form.nobody }, ...props.records.map((record) => ({ value: record.id, label: props.names.get(record.id) ?? t.unknownCharacter })), ...(assignedCharacterId !== NONE && !props.records.some((record) => record.id === assignedCharacterId) ? [{ value: assignedCharacterId, label: t.unknownCharacter }] : [])]}
               onChange={setAssignedCharacterId}
+              hint={playersUnread() ?? undefined}
             />
           </>
         )}

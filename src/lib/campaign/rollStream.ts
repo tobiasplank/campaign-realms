@@ -28,6 +28,8 @@ import { ROLL_KINDS, type RollKind } from '../play/rollLog';
 export const ROLL_MESSAGE_VERSION = 1;
 /** Latest rolls the stream shows */
 export const ROLL_STREAM_LIMIT = 50;
+/** Latest rolls of one member, to look a roll up (characters/rollProof.ts) */
+export const MEMBER_ROLLS_LIMIT = 1000;
 
 /** Why the dice were rolled; each reader translates it */
 export type RollOccasion =

@@ -11,6 +11,7 @@ import { withRules } from '../base/withRules';
 import Alert from '../base/Alert';
 import BackLink from '../base/BackLink';
 import Icon from '../base/Icon';
+import { later } from '../base/Later';
 import IdentityGate from '../identity/IdentityGate';
 import { RollStreamProvider } from '../play/RollStream';
 import { RepairLinkContext } from './useRepairOffers';
@@ -33,6 +34,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/dashboards';
 import '../../i18n/parts/identity';
 import '../../i18n/parts/players';
+import '../../i18n/parts/advancement';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
@@ -42,6 +44,8 @@ import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath, textBoardPath } from '../../lib/campaign/invites';
 import { characterConformPath, characterEditPath, characterLevelUpPath, characterPath, characterCheckpointsPath } from '../../lib/characters/paths';
 import { earnedLevel, levelUpAvailable, xpForLevel } from '../../lib/rules/srd521/advancement';
+import AdvancementEntry from '../play/AdvancementEntry';
+import LevelGrant from '../play/LevelGrant';
 import XpBar from '../play/XpBar';
 import { toConformRules, toRulesOptions, type CampaignCharacterRules } from '../../lib/campaign/rules';
 import { reportSheetSave } from './logReport';
@@ -65,11 +69,11 @@ import type { SpellbookEdit } from './sheet/CopySpell';
 import { collectReferences } from '../../lib/rules/srd521/references';
 import type { ContentSource, RulesContent } from '../../lib/rules/srd521/content';
 import CampaignRulesGate from './CampaignRulesGate';
-import { later } from '../base/Later';
 import EditGate from './EditGate';
-import ProposalPanel from './ProposalPanel';
+import { useAllowances } from './useAllowances';
 import { useCampaignSheet } from './useCampaignSheet';
 import { useOwnRecord } from './useOwnRecord';
+import { useApprovalNeed } from './useApprovalNeed';
 import { useGiftBooking } from './useGiftBooking';
 import { queueToast, showToast } from '../../lib/ui/toast';
 import { whenIdle } from '../../lib/ui/whenIdle';
@@ -87,15 +91,21 @@ import '../../styles/sheet.css';
 
 const LevelUpNotice = later<LevelUpNoticeProps>(() => import('./levelUp/LevelUpNotice'), { start: 'idle', event: LEVEL_UP_EVENT, failed: (props) => props.onMissing?.() });
 
+const SheetFixes = later(() => import('./SheetFixes'));
+// Without it nobody knows which points it shows, so the sheet shows them all itself
+const ProposalPanel = later(() => import('./ProposalPanel'), { failed: ({ onPoints }) => onPoints(NOTHING_ASKED) });
+
 interface CharacterPageProps {
   lang: Locale;
   userId: string;
   sources: ContentSource[];
   record: CharacterRecord;
   /** The character's campaign, when it plays in one, with how it advances characters */
-  campaign: ({ id: string; publicId: string; title: string; rules: CampaignCharacterRules; ownerIsDm?: boolean; modules: CampaignModules } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
+  campaign: ({ id: string; publicId: string; title: string; rules: CampaignCharacterRules; ownerIsDm?: boolean; spellsAfterRest?: boolean; modules: CampaignModules } & Pick<CampaignCharacterRules, 'advancement' | 'playerAdvancement'>) | null;
   approvals: ApprovalRecord[];
 }
+
+const NOTHING_ASKED: ReadonlySet<string> = new Set();
 
 interface Opened {
   card: SectionValues['card'] | null;
@@ -152,12 +162,15 @@ function View({
   const t = dictionary.characters;
   const [opened, setOpened] = useState<Opened | null>(null);
   const references = opened?.sheet?.references;
+  const allowances = useAllowances();
   const labels = useMemo(() => createRulesLabels(dictionary, lang, content, references), [dictionary, lang, content, references]);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
   const [busy, setBusy] = useState<'duplicate' | 'delete' | null>(null);
   const levelUpAsked = useRef(false);
   // The record with the latest play state envelope: rekey and reshare re-encrypt every section
   const [liveRecord, setLiveRecord] = useState(record);
+  // Points an open proposal of the DM shows; null until that is known, so no point appears twice or jumps
+  const [asked, setAsked] = useState<ReadonlySet<string> | null>(null);
   // The owner grant of the play state comes with its first revision and is kept afterwards
   const stateKey = useRef<string | null>(record.sections.state?.wrappedKey ?? null);
   const storeState = useCallback<PlayStateWriter>(
@@ -177,6 +190,12 @@ function View({
       }),
     [record.id, identity],
   );
+
+  // Both are asked for while the sections are opened, so neither waits for the other
+  useEffect(() => {
+    if (record.campaignId) ProposalPanel.preload();
+    SheetFixes.preload();
+  }, [record.campaignId]);
 
   useEffect(() => {
     let active = true;
@@ -200,18 +219,24 @@ function View({
   // Gold and items DM roles gave or took in the campaign (inventory ledger)
   const inventory = useInventoryLedger(inCampaign && !record.rekeyRequired ? record.campaignId : null, record.id, identity, lang, 'owner', campaign?.ownerIsDm === true, campaign ? textBoardPath(campaign.publicId) : null);
   const sheet = useCampaignSheet(opened?.sheet?.build ?? null, content, inventory);
-  // Gifts of homebrew grants the approved build owes go into the ledger (phase M6)
-  const giftTarget = useMemo(
+  const approvalOf = useMemo(
     () => (inCampaign && campaign ? { characterId: record.id, campaignId: campaign.id, ruleset: record.ruleset, ownerId: identity.userId, approvals } : null),
     [inCampaign, campaign, record.id, record.ruleset, identity.userId, approvals],
   );
+  const openedSheet = useMemo(
+    () => (opened?.sheet && opened.sheetHandle && opened.sheetPlaintext ? { value: opened.sheet, handle: opened.sheetHandle, plaintext: opened.sheetPlaintext } : null),
+    [opened],
+  );
+  // Characters of DM roles need no approval
+  const ownerIsDm = campaign?.ownerIsDm === true;
+  const approval = useApprovalNeed(ownerIsDm ? null : approvalOf, openedSheet, content, identity);
+  const everyChangeWaits = inCampaign && !ownerIsDm && approval?.mode === 'always';
+  // Gifts of homebrew grants the sheet owes go into the ledger (phase M6)
   useGiftBooking({
     inventory,
     build: opened?.sheet?.build ?? null,
     content,
-    sheetPlaintext: opened?.sheetPlaintext ?? null,
-    target: giftTarget,
-    ownerIsDm: campaign?.ownerIsDm === true,
+    settled: inCampaign && (ownerIsDm || approval?.settled === true),
     lang,
     texts: t.gifts,
   });
@@ -305,14 +330,16 @@ function View({
       // These saves keep the level; the level-up wizard checks earned levels
       options: { ...toRulesOptions(campaign.rules), maxStartingLevel: undefined, maxLevel: next.build.level },
       conform: toConformRules(campaign.rules, false),
+      allowed: allowances.points,
     });
   };
   const companionsBefore = opened.sheet?.companions ?? [];
-  // Companions change the sheet: in a campaign the DM approves the new revision
+  // A new companion always waits for a DM role (approvalNeed.ts)
+  const companionWaits = inCampaign && !ownerIsDm;
   const companionEdit: CompanionEdit | undefined =
     opened.sheet && opened.sheetHandle && !opened.damaged && !record.rekeyRequired
       ? {
-          needsApproval: inCampaign,
+          needsApproval: companionWaits,
           save: async (next: Companion[]) => {
             const current = opened.sheet;
             const handle = opened.sheetHandle;
@@ -320,17 +347,17 @@ function View({
             const { companions: _previous, ...rest } = current;
             await saveSheet(current, { ...rest, ...(next.length > 0 ? { companions: next } : {}) }, handle);
             const c = t.companions;
-            queueToast(next.length > companionsBefore.length ? (inCampaign ? c.addedApproval : c.added) : next.length < companionsBefore.length ? c.removed : c.renamed);
+            queueToast(next.length > companionsBefore.length ? (companionWaits ? c.addedApproval : c.added) : next.length < companionsBefore.length ? c.removed : c.renamed);
             window.location.reload();
           },
         }
       : undefined;
-  // Copied spells change the build: in a campaign the DM approves the new revision
+  // Copied spells change the build: a campaign may want every new revision approved
   const spellbookEdit: SpellbookEdit | undefined =
     playable && opened.sheet && opened.sheetHandle && !opened.damaged && !record.rekeyRequired
       ? {
           build: opened.sheet.build,
-          needsApproval: inCampaign,
+          needsApproval: everyChangeWaits,
           save: async (next, message) => {
             const current = opened.sheet;
             const handle = opened.sheetHandle;
@@ -338,7 +365,7 @@ function View({
             const { references: _previous, ...rest } = current;
             const collected = collectReferences(next, content, current.references ?? {});
             await saveSheet(current, { ...rest, build: next, ...(Object.keys(collected).length > 0 ? { references: collected } : {}) }, handle);
-            queueToast(message);
+            if (message) queueToast(message);
             window.location.reload();
           },
         }
@@ -352,14 +379,23 @@ function View({
   // The DM changed the campaign's rules since the character was approved (plan level-up, section 6)
   const needsConform = playable && build !== null && inCampaign && campaign !== null && !record.rekeyRequired && hasRuleConflicts(build, toConformRules(campaign.rules, false));
   // Sharing toggles are a step of the edit wizard; the header shows the approval
+  // The level a character reached by playing is no open point
+  const fixOptions = { ...(inCampaign && campaign ? toRulesOptions(campaign.rules) : {}), maxStartingLevel: undefined, maxLevel: earned ?? build?.level };
+  const handled = record.campaignId && !record.rekeyRequired ? asked : NOTHING_ASKED;
+  const needsApproval = inCampaign && campaign?.ownerIsDm !== true;
   const showApproval = inCampaign && !record.rekeyRequired && record.status === 'complete';
   const canLevelUp = playable && build !== null && !record.rekeyRequired && !needsConform && earned !== null && levelUpAvailable(build, earned);
 
-  // XP bar: the DM's ledger in an XP campaign, the player's own count outside a campaign
+  // Advancement: the DM's ledger in a campaign with what the member may enter, the player's own count outside a campaign
   const xpBar = (session: PlaySessionValue | null, level: number) => {
     const bar = dictionary.advancement.bar;
     if (inCampaign) {
-      if (advancementRules.advancement !== 'xp' || !standing) return null;
+      if (!standing) return null;
+      const entry = !campaign?.ownerIsDm && <AdvancementEntry state={advancementState} rules={advancementRules} level={level} labels={dictionary.advancement} closeLabel={dictionary.ui.close} lang={lang} />;
+      if (advancementRules.advancement === 'milestone') {
+        return <div className="pt-2 max-w-md">{campaign?.ownerIsDm ? <LevelGrant state={advancementState} level={level} own labels={dictionary.advancement} /> : entry}</div>;
+      }
+      if (advancementRules.advancement !== 'xp') return null;
       // DM roles keep the XP of their own characters in the ledger, like the players' ones
       const setDmXp = campaign?.ownerIsDm
         ? (xp: number) =>
@@ -372,8 +408,9 @@ function View({
             )
         : undefined;
       return (
-        <div className="pt-2 max-w-md">
+        <div className="pt-2 max-w-md space-y-3">
           <XpBar xp={standing.xp} level={level} labels={bar} lang={lang} onChange={setDmXp} />
+          {entry}
         </div>
       );
     }
@@ -431,12 +468,8 @@ function View({
         aside={
           showApproval && campaign ? (
             <CampaignApproval
-              record={liveRecord}
-              identity={identity}
-              campaign={campaign}
-              approvals={approvals}
-              sheetPlaintext={opened.sheetPlaintext}
-              noApprovalNeeded={campaign.ownerIsDm === true}
+              need={approval}
+              ownerIsDm={ownerIsDm}
               dictionary={dictionary}
               lang={lang}
             />
@@ -483,6 +516,21 @@ function View({
           </span>
         </Alert>
       )}
+      {spellbookEdit && !needsConform && handled && (
+        <SheetFixes
+          characterId={record.id}
+          build={spellbookEdit.build}
+          content={content}
+          options={fixOptions}
+          labels={labels}
+          dictionary={dictionary}
+          lang={lang}
+          editHref={characterEditPath(record.publicId)}
+          needsApproval={needsApproval}
+          handled={handled}
+          save={spellbookEdit.save}
+        />
+      )}
       <RekeyNotice record={liveRecord} identity={identity} labels={t.campaign} handoverLabels={t.handover} />
       {record.campaignId && !record.rekeyRequired && (
         <ProposalPanel
@@ -493,6 +541,10 @@ function View({
           labels={labels}
           dictionary={dictionary}
           lang={lang}
+          editHref={characterEditPath(record.publicId)}
+          options={fixOptions}
+          needsApproval={needsApproval}
+          onPoints={setAsked}
           onApplied={() => window.location.reload()}
         />
       )}
@@ -525,6 +577,7 @@ function View({
               userId={identity.userId}
               companionEdit={companionEdit}
               spellbookEdit={spellbookEdit}
+              spellsAfterRest={campaign?.spellsAfterRest}
               inventory={inventory}
               portrait={<PortraitImage portrait={opened.card?.portrait ?? null} art={opened.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name })} className="realm-doll__image" tall />}
               head={head}

@@ -13,6 +13,9 @@ import EncountersApp from './EncountersApp';
 import type { MemberPage } from '../../lib/campaignContent/pages';
 import { campaignPath } from '../../lib/campaign/invites';
 import { isCampaignDm } from '../../lib/rbac';
+import Unread from '../base/Unread.astro';
+import { logApiError } from '../../lib/api/errors';
+import { pageRead } from '../../lib/characters/pages';
 import { loadCampaignPlayers, loadOwnCharacters } from '../../lib/characters/server';
 import { SOURCE_PARTS } from '../../lib/srd/rulesFiles';
 import { monstersAddress, pageRulesFiles } from '../../lib/srd/rulesFilesServer';
@@ -31,14 +34,16 @@ const { campaign, locale, publicId, role } = page;
 const isDm = isCampaignDm(role);
 const xpUsed = page.workspace.character_rules?.advancement === 'xp';
 // The sheets give initiative modifiers; the play states take hit point changes (P6b)
-const [{ records: allRecords }, own, rulesFiles, statBlocksFile, moduleRow] = await Promise.all([
-  loadCampaignPlayers(page.supabase, campaign.id),
-  loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet', 'state'] }),
+const [loaded, rulesFiles, statBlocksFile, moduleRow] = await Promise.all([
+  pageRead(Astro, () => Promise.all([loadCampaignPlayers(page.supabase, campaign.id), loadOwnCharacters(page.supabase, page.userId, { sections: ['sheet', 'state'] })])),
   pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
   isDm ? monstersAddress(page.supabase, locale) : null,
   page.supabase.from('campaigns').select('module_settings').eq('id', campaign.id).maybeSingle(),
 ]);
 const { lootMode, reactionSeconds, history, hiddenRolls } = parseEncounterSettings(moduleRow.data?.module_settings);
+const [{ records: allRecords }, own] = loaded?.value ?? [{ records: [] }, []];
+if (moduleRow.error) logApiError('encounters', 'Loading the settings failed', moduleRow.error);
+const unread = !loaded || moduleRow.error !== null;
 // Drafts (sheets still in the wizard) never take part; missing DM approval doesn't matter
 const records = allRecords.filter((record) => record.status === 'complete');
 const ownRecords = own.filter((record) => record.campaignId === campaign.id && record.status === 'complete');
@@ -64,6 +69,6 @@ const titleKey = fight ? 'encounters.stage.pageTitle' : historyView ? 'encounter
         />
       )
     }
-    <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} rulesFiles={rulesFiles} statBlocksFile={statBlocksFile} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} maps={page.workspace.modules.battlemaps} pursuitRules={campaignPursuitRules(moduleRow.data?.module_settings)} />
+    {unread ? <Unread title={t('unread.players')} /> : <EncountersApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} campaignPublicId={publicId} campaignBase={campaignBase} view={view} isDm={isDm} records={records} ownRecords={ownRecords} rulesFiles={rulesFiles} statBlocksFile={statBlocksFile} xpUsed={xpUsed} lootMode={lootMode} reactionSeconds={reactionSeconds} history={history} hiddenRolls={hiddenRolls} maps={page.workspace.modules.battlemaps} pursuitRules={campaignPursuitRules(moduleRow.data?.module_settings)} />}
   </div>
 </CampaignAreaLayout>

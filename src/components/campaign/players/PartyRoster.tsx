@@ -7,7 +7,7 @@
  * manage parties, characters, leaders and the inactive state; players manage
  * their own characters and vote for a leader.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
 import Icon from '../../base/Icon';
@@ -18,6 +18,7 @@ import ConfirmBar, { type Confirmation } from '../../base/ConfirmBar';
 import CharacterAvatar from '../../character/CharacterAvatar';
 import { useWikiImage } from '../../codex/useWikiImage';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/npcs';
@@ -25,6 +26,7 @@ import '../../../i18n/parts/players';
 import type { Identity } from '../../../lib/crypto/identity';
 import type { CampaignCharacterRecord } from '../../../lib/characters/wire';
 import type { CardSummary } from '../../../lib/campaign/characterCards';
+import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
 import { acceptPartyRequest, joinParty, type OpenParty, type PartyMembership } from '../../../lib/campaign/parties';
 import {
   changeRoster,
@@ -80,12 +82,16 @@ interface PartyRosterProps {
   npcs: readonly NpcSummary[];
   /** Display names of the members by user id */
   memberNames: ReadonlyMap<string, string>;
+  /** DM roles: characters that wait for them, with what the tag says */
+  waiting?: ReadonlyMap<string, 'pending' | 'changed'>;
   /** Rules content, for the names of items in party storages */
   sources: ContentSource[];
   /** Which papers may lie in the chests, and where mentions on them lead */
   modules: CampaignModules;
   /** Which parties to show; new parties get this cast */
   cast: PartyCast;
+  /** DM roles: what waits for them about a player character, below its row */
+  pointsOf: ((characterId: string, asksToJoin: boolean) => ReactNode) | null;
   /** Reloads the characters after a handover or a reserve change */
   onChanged: () => void;
   dictionary: TranslationDictionary;
@@ -142,6 +148,11 @@ export default function PartyRoster(props: PartyRosterProps) {
       parties.reload();
       reload();
     } catch (err) {
+      if (err instanceof AlreadyDecidedError) {
+        showToast(dictionary.ui.alreadyDecided, 'info');
+        parties.reload();
+        return;
+      }
       console.error('[roster] Action failed:', err);
       showToast(t.failed, 'danger');
     } finally {
@@ -159,6 +170,7 @@ export default function PartyRoster(props: PartyRosterProps) {
     const npc = isNpc ? (npcById.get(characterId) ?? null) : null;
     const key = `${party.id}:${characterId}`;
     const name = nameOf(characterId);
+    const approval = props.waiting?.get(characterId);
     // The row opens the sheet; an NPC the caller can't read has none
     const href = record ? sheetHrefs([record], props.userId, props.campaignPublicId).get(record.id) : npc?.name ? npcPath(props.campaignPublicId, npc.publicId) : undefined;
     const target: MenuCharacter = {
@@ -203,6 +215,7 @@ export default function PartyRoster(props: PartyRosterProps) {
               )}
               {inactive && <Tag variant="neutral">{t.inactive}</Tag>}
               {membership.status === 'requested' && <Tag variant="warning">{p.requested}</Tag>}
+              {approval && <Tag variant="warning">{dictionary.characters.review.status[approval]}</Tag>}
             </p>
             <p className="text-xs text-fg-muted">{facts.filter(Boolean).join(' · ')}</p>
           </div>
@@ -210,6 +223,7 @@ export default function PartyRoster(props: PartyRosterProps) {
             <ActionMenu label={formatMessage(t.characterActions, { character: name })} items={items} busy={busy === key} />
           </div>
         </div>
+        {!isNpc && props.pointsOf?.(characterId, membership.status === 'requested')}
         {menu.panel(key, target, party.id)}
       </li>
     );

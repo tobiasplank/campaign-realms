@@ -21,7 +21,7 @@ describe('sheet report', () => {
     const entry = spellbookClasses(resolveBuild(build, srd))[0];
     const spell = entry.candidates[0];
     const after = copySpell(build, srd, entry.prefix, spell)!;
-    const { severity, details } = sheetReport({ characterName: 'Elowen', before: sheet(build), after: sheet(after), content: srd, labels, dictionary, options: { maxLevel: after.level }, conform });
+    const { severity, details } = sheetReport({ characterName: 'Elowen', before: sheet(build), after: sheet(after), content: srd, labels, dictionary, options: { maxLevel: after.level }, conform, allowed: [] });
     expect(severity).toBe('warning');
     expect(details.character).toBe('Elowen');
     expect(details.changes).toEqual([{ slot: expect.any(String), added: [labels.entry('spell', spell)], removed: [] }]);
@@ -30,7 +30,7 @@ describe('sheet report', () => {
 
   it('raises conflicts with the campaign rules to an error', () => {
     const after = { ...build, level: build.level + 1, multiclass: [{ class: 'srd:class:fighter', level: 1 }] };
-    const { severity, details } = sheetReport({ characterName: null, before: sheet(build), after: sheet(after), content: srd, labels, dictionary, options: { maxLevel: after.level }, conform });
+    const { severity, details } = sheetReport({ characterName: null, before: sheet(build), after: sheet(after), content: srd, labels, dictionary, options: { maxLevel: after.level }, conform, allowed: [] });
     expect(severity).toBe('error');
     expect(details.issues?.[0]).toBe(dictionary.campaignLogs.issues.ruleConflict);
     expect(details.level).toEqual({ from: build.level, to: build.level + 1 });

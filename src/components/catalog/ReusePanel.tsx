@@ -29,6 +29,7 @@ import { copyIntoCampaign, rowsOf, type LibraryRow } from '../../lib/catalog/cop
 import { showToast } from '../../lib/ui/toast';
 
 interface ReusePanelProps {
+  locale: string;
   group: CatalogGroup;
   dictionary: TranslationDictionary;
   identity: Identity;
@@ -50,7 +51,7 @@ function failureText(err: unknown, campaign: string, dictionary: TranslationDict
   return formatMessage(t.resultFailed, { campaign, reason });
 }
 
-export default function ReusePanel({ group, dictionary, identity, campaigns, sources, campaignTitles, valueText, onChanged }: ReusePanelProps) {
+export default function ReusePanel({ locale, group, dictionary, identity, campaigns, sources, campaignTitles, valueText, onChanged }: ReusePanelProps) {
   const own = group.members.filter((member) => !member.readonly && sources.get(member.campaignId)?.campaign && isCampaignDm(sources.get(member.campaignId)?.campaign.role));
   // Libraries are opened once per campaign while the panel is open
   const libraries = useRef(new Map<string, Promise<CampaignLibrary>>());
@@ -75,7 +76,7 @@ export default function ReusePanel({ group, dictionary, identity, campaigns, sou
   if (own.length === 0) return null;
   return (
     <div className="space-y-5">
-      <CopySection {...{ group, dictionary, identity, campaigns, sources, own, library, title, memberLabel, onChanged }} />
+      <CopySection {...{ locale, group, dictionary, identity, campaigns, sources, own, library, title, memberLabel, onChanged }} />
       {own.length > 1 && <TransferSection {...{ dictionary, identity, sources, own, library, title, memberLabel, valueText, onChanged }} />}
     </div>
   );
@@ -96,7 +97,7 @@ interface SectionProps {
   onChanged: () => void;
 }
 
-function CopySection({ group, dictionary, identity, campaigns, sources, own, library, title, memberLabel, onChanged }: SectionProps & { group: CatalogGroup; campaigns: readonly CatalogCampaign[] }) {
+function CopySection({ locale, group, dictionary, identity, campaigns, sources, own, library, title, memberLabel, onChanged }: SectionProps & { locale: string; group: CatalogGroup; campaigns: readonly CatalogCampaign[] }) {
   const t = dictionary.catalog.reuse;
   const used = new Set(group.members.map((member) => member.campaignId));
   const targets = campaigns.filter((campaign) => isCampaignDm(campaign.role) && !used.has(campaign.id) && !sources.get(campaign.id)?.failed);
@@ -133,6 +134,10 @@ function CopySection({ group, dictionary, identity, campaigns, sources, own, lib
       }
       total = result.total;
       showToast(formatMessage(t.copied, { campaign: title(target), count: total }));
+      if (result.unruled.length > 0) {
+        const items = new Intl.ListFormat(locale, { type: 'conjunction' }).format(result.unruled.map((name) => formatMessage(t.quoted, { name })));
+        setMessage({ tone: 'warning', text: formatMessage(result.unruled.length === 1 ? t.fitsAll.one : t.fitsAll.several, { items, campaign: title(target) }) });
+      }
       onChanged();
     } catch (err) {
       console.error('[catalog] Copying failed:', err);
@@ -401,7 +406,7 @@ function TransferSection({ dictionary, identity, sources, own, library, title, m
                                 <td className="whitespace-pre-line px-3 py-2 text-fg">{valueText(field.after, field.path) || dictionary.contentHistory.emptyValue}</td>
                                 <td className="whitespace-pre-line px-3 py-2 text-fg-secondary">{valueText(field.target, field.path) || dictionary.contentHistory.emptyValue}</td>
                                 <td className="space-y-1.5 px-3 py-2">
-                                  <Tag variant={STATE_TAG[field.state]}>{t.states[field.state]}</Tag>
+                                  <Tag variant={STATE_TAG[field.state]}>{field.state === 'blocked' && field.after === undefined ? t.staysClosed : t.states[field.state]}</Tag>
                                   {field.state === 'conflict' && !manual.has(key) && (
                                     <Checkbox
                                       label={t.takeConflict}

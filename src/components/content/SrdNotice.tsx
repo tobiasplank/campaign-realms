@@ -6,7 +6,7 @@
  * campaign changed (variants), and the image credit.
  */
 import type { TranslationDictionary } from '../../i18n/en';
-import '../../i18n/parts/assistant';
+import '../../i18n/parts/aiMark';
 import '../../i18n/parts/base';
 import { formatMessage } from '../../lib/ui/format';
 import type { SrdEdition } from '../../lib/srd/schema';
@@ -70,6 +70,6 @@ export function SheetSrdNotice({ dictionary, sheet, content, className = '' }: {
  * it (seen only by readers who see the content)
  */
 export function EntryNotice({ dictionary, entry, className }: { dictionary: TranslationDictionary; entry: { ref: string; modified?: true; ai?: AiStage }; className?: string }) {
-  if (!entry.ref.startsWith('srd:')) return entry.ai ? <p className={className}><AiStageTag labels={dictionary.assistant} marked={entry.ai} /></p> : null;
+  if (!entry.ref.startsWith('srd:')) return entry.ai ? <p className={className}><AiStageTag labels={dictionary.aiMark} marked={entry.ai} /></p> : null;
   return <SrdNotice dictionary={dictionary} modified={entry.modified} className={className} />;
 }

@@ -10,7 +10,9 @@ import { createSupabaseServerClient, createSupabaseServiceClient } from '../../.
 import { canManageCampaign, hasCampaignRight } from '../../../../lib/rbac';
 import type { CampaignRole, TablesUpdate } from '../../../../types/database.types';
 import { parseCampaignModules, parseModulesInput } from '../../../../lib/campaign/modules';
+import { parseApprovalMode, withApprovalMode } from '../../../../lib/campaign/approvalMode';
 import { parseUnitChoice, withUnitChoice } from '../../../../lib/campaign/units';
+import { withSpellsAfterRest } from '../../../../lib/campaign/spellRule';
 import { parseEncounterOptionsInput, withEncounterOptions } from '../../../../lib/encounters/settings';
 import { parseJournalSettingsInput, withJournalSettings } from '../../../../lib/journal/entry';
 import { parseCampaignLanguages } from '../../../../lib/campaign/wizard';
@@ -37,6 +39,8 @@ const SETTINGS_KEYS = [
   'log_retention',
   'character_rules',
   'units',
+  'spells_after_rest',
+  'approval',
   'encounters',
   'journal',
 ] as const;
@@ -313,6 +317,17 @@ export const PATCH: APIRoute = async (context) => {
       const units = parseUnitChoice(body.units);
       if (!units) return apiError(context.locals.locale, 'api.invalidRequest', 400);
       updates.module_settings = withUnitChoice(existingCampaign.module_settings, units);
+    }
+
+    if (body.spells_after_rest !== undefined) {
+      if (typeof body.spells_after_rest !== 'boolean') return apiError(context.locals.locale, 'api.invalidRequest', 400);
+      updates.module_settings = withSpellsAfterRest(updates.module_settings ?? existingCampaign.module_settings, body.spells_after_rest);
+    }
+
+    if (body.approval !== undefined) {
+      const approval = parseApprovalMode(body.approval);
+      if (!approval) return apiError(context.locals.locale, 'api.invalidRequest', 400);
+      updates.module_settings = withApprovalMode(updates.module_settings ?? existingCampaign.module_settings, approval);
     }
 
     if (body.encounters !== undefined) {

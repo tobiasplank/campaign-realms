@@ -21,7 +21,7 @@ import { isCampaignDm } from '../../../../lib/rbac';
 import { isUuid } from '../../../../lib/validate';
 import { lastOn } from '../../../../lib/realtime/openStreams';
 import { presenceOf } from '../../../../lib/campaign/readiness';
-import { errorCode } from '../../../../lib/api/errors';
+import { errorCode, logApiError } from '../../../../lib/api/errors';
 import { limitErrorResponse } from '../../../../lib/storage/media';
 
 /** Entries one request may mark read (a dashboard row bundles a few) */
@@ -32,10 +32,14 @@ export const GET: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const { supabase, locale, campaignId, userId } = request;
 
-  const [{ data: campaign }, { data: member }] = await Promise.all([
+  const [{ data: campaign, error: campaignError }, { data: member, error: memberError }] = await Promise.all([
     supabase.from('campaigns').select('owner_id').eq('id', campaignId).maybeSingle(),
     supabase.from('campaign_members').select('role').eq('campaign_id', campaignId).eq('user_id', userId).maybeSingle(),
   ]);
+  if (campaignError || memberError) {
+    logApiError('dashboard', 'Loading the campaign failed', campaignError ?? memberError);
+    return contentError('loadFailed', 500, locale);
+  }
   if (!campaign || (!member && campaign.owner_id !== userId)) return contentError('notFound', 404, locale);
   const role = campaignRoleOf(campaign.owner_id, userId, member?.role);
 

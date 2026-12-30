@@ -38,6 +38,7 @@ import { formatGameDate, type CalendarPayload, type GameDate } from '../../lib/c
 import type { Roster } from '../../lib/campaign/roster';
 import { stageName } from '../../lib/items/conditions';
 import { passagesOf } from '../../lib/textFragments';
+import { playersUnread } from '../../lib/campaign/playersUnread';
 import { formatMessage } from '../../lib/ui/format';
 import { audienceLabel } from '../../lib/wiki/audience';
 import { parseWorldRef } from '../../lib/world';
@@ -160,6 +161,8 @@ export default function QuestDetails(props: DetailsProps) {
   const audience = payload.audience
     ? [...(payload.audience === 'gm' ? [] : payload.audience.split(' ').map((token) => (token.startsWith('p:') ? nameOfParty(token.slice(2)) : nameOfCharacter(token.slice(2)))))].join(', ')
     : null;
+  /** Releasing shows the quest to people the page can't name right now */
+  const unnamed = (payload.audience ?? '').split(' ').some((token) => token.startsWith('c:') && !props.characterNames.has(token.slice(2))) ? playersUnread() : null;
   const released = isReleased(payload, quest.visibility);
   const kind = questKindOf(payload);
   const due = isDm ? duePayments(payload, quest.secret?.payload ?? null, props.acceptance !== null) : [];
@@ -479,9 +482,10 @@ export default function QuestDetails(props: DetailsProps) {
 
       {isDm && (
         <div ref={acts} className="space-y-4">
+          {!released && unnamed && <p className="text-xs text-fg-secondary">{unnamed}</p>}
           <div className="realm-paper__acts">
             {!released ? (
-              <PaperButton look="main" icon="send" onClick={props.onRelease} disabled={props.busy}>
+              <PaperButton look="main" icon="send" onClick={props.onRelease} disabled={props.busy || unnamed !== null}>
                 {t.release}
               </PaperButton>
             ) : payload.status === 'active' ? (
@@ -619,7 +623,7 @@ function Acceptance(props: {
           </PaperButton>
         </div>
       )}
-      {((kind === 'single' && choices.length === 0) || (kind === 'party' && partyChoices.length === 0)) && <p className="text-2xs text-fg-muted">{kind === 'single' ? a.noCharacter : a.noLead}</p>}
+      {((kind === 'single' && choices.length === 0) || (kind === 'party' && partyChoices.length === 0)) && <p className="text-2xs text-fg-muted">{(isDm ? null : playersUnread()) ?? (kind === 'single' ? a.noCharacter : a.noLead)}</p>}
     </div>
   );
 }

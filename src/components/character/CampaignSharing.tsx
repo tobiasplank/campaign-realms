@@ -7,7 +7,7 @@
  * off re-encrypts the whole character with new keys, so the members who
  * lose access can't read later revisions.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Alert from '../base/Alert';
 import Icon from '../base/Icon';
 import type { IconName } from '../../lib/icons/registry.generated';
@@ -18,8 +18,9 @@ import { formatMessage } from '../../lib/ui/format';
 import type { Identity } from '../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { CharacterApiError, fetchOwnCharacter } from '../../lib/characters/client';
-import { approvalState, reshareCharacter, shareSection, type ApprovalState } from '../../lib/characters/sharing';
-import { OPTIONAL_SHARES, type ApprovalRecord, type CharacterRecord, type CharacterShare } from '../../lib/characters/wire';
+import type { ApprovalNeed } from '../../lib/characters/approvalNeed';
+import { reshareCharacter, shareSection, type ApprovalState } from '../../lib/characters/sharing';
+import { OPTIONAL_SHARES, type CharacterRecord, type CharacterShare } from '../../lib/characters/wire';
 
 interface CampaignSharingProps {
   record: CharacterRecord;
@@ -33,20 +34,10 @@ interface CampaignSharingProps {
   dictionary: TranslationDictionary;
 }
 
-interface CampaignApprovalProps {
-  record: CharacterRecord;
-  identity: Identity;
-  campaign: { id: string };
-  approvals: ApprovalRecord[];
-  /** Unpadded sheet plaintext, null when the sheet couldn't be opened */
-  sheetPlaintext: Uint8Array | null;
-  /** The owner is a DM role in the campaign: their characters need no approval */
-  noApprovalNeeded?: boolean;
-  dictionary: TranslationDictionary;
-  lang: string;
-}
-
 const shareKey = (share: CharacterShare) => `${share.section}:${share.recipientKind}`;
+
+/** Pages of one sheet do not open without its approvals */
+type KnownApproval = Exclude<ApprovalState, { kind: 'unread' }>;
 
 interface ApprovalSummary {
   icon: IconName;
@@ -57,7 +48,7 @@ interface ApprovalSummary {
   full: string;
 }
 
-function approvalSummary(state: ApprovalState, labels: TranslationDictionary['characters']['approval'], lang: string): ApprovalSummary {
+function approvalSummary(state: KnownApproval, labels: TranslationDictionary['characters']['approval'], lang: string): ApprovalSummary {
   if (state.kind === 'pending') return { icon: 'clock', tone: 'text-warning', short: labels.pendingShort, full: labels.pending };
   const values = {
     name: state.approval.approver.name || labels.unknownApprover,
@@ -80,9 +71,12 @@ function ApprovalStatus({ summary, heading }: { summary: ApprovalSummary; headin
   );
 }
 
-/** The approval state of a character in the review */
-export function ApprovalLine({ state, dictionary, lang }: { state: ApprovalState; dictionary: TranslationDictionary; lang: string }) {
+/** The approval state of a character; one that breaks no rule waits for nobody */
+export function ApprovalLine({ need: { state, settled, excused, renew }, dictionary, lang }: { need: Pick<ApprovalNeed, 'state' | 'settled' | 'excused' | 'renew'>; dictionary: TranslationDictionary; lang: string }) {
   const labels = dictionary.characters.approval;
+  if (settled && state.kind !== 'approved') return <ApprovalStatus summary={{ icon: 'check-circle', tone: 'text-success', ...(excused ? { short: labels.excusedShort, full: labels.excused } : { short: labels.withinRulesShort, full: labels.withinRules }) }} heading={labels.heading} />;
+  if (state.kind === 'unread') return null;
+  if (renew) return <ApprovalStatus summary={{ icon: 'alert-circle', tone: 'text-warning', short: labels.renewShort, full: labels.renew }} heading={labels.heading} />;
   return <ApprovalStatus summary={approvalSummary(state, labels, lang)} heading={labels.heading} />;
 }
 
@@ -96,25 +90,10 @@ export function NoApprovalNeeded({ dictionary }: { dictionary: TranslationDictio
   );
 }
 
-/** The DM approval of the character's current sheet: one quiet line in the character page header */
-export function CampaignApproval({ record, identity, campaign, approvals, sheetPlaintext, noApprovalNeeded = false, dictionary, lang }: CampaignApprovalProps) {
-  const labels = dictionary.characters.approval;
-  const [approval, setApproval] = useState<ApprovalState | null>(null);
-
-  useEffect(() => {
-    if (!sheetPlaintext || noApprovalNeeded) return;
-    let active = true;
-    void approvalState({ characterId: record.id, campaignId: campaign.id, ruleset: record.ruleset, ownerId: identity.userId, approvals }, sheetPlaintext).then(
-      (state) => active && setApproval(state),
-    );
-    return () => {
-      active = false;
-    };
-  }, [record, campaign.id, approvals, sheetPlaintext, identity.userId, noApprovalNeeded]);
-
-  if (noApprovalNeeded) return <NoApprovalNeeded dictionary={dictionary} />;
-  if (!approval) return null;
-  return <ApprovalStatus summary={approvalSummary(approval, labels, lang)} heading={labels.heading} />;
+/** Whether the character's current sheet waits for a DM role: one quiet line in the character page header */
+export function CampaignApproval({ need, ownerIsDm, dictionary, lang }: { need: ApprovalNeed | null; ownerIsDm: boolean; dictionary: TranslationDictionary; lang: string }) {
+  if (ownerIsDm) return <NoApprovalNeeded dictionary={dictionary} />;
+  return need && <ApprovalLine need={need} dictionary={dictionary} lang={lang} />;
 }
 
 export default function CampaignSharing({ record, identity, campaign, beforeChange, dictionary }: CampaignSharingProps) {

@@ -6,7 +6,7 @@
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
--- became of a play request; and edits of DM roles on characters of players; and answers to proposals; and the loot of fights. Works on accounts and campaigns of its own and rolls
+-- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -864,6 +864,73 @@ begin
 end
 $test$;
 
+-- What DM roles allow on a sheet (documentation/rules/characters.md)
+do $allowed$
+declare
+  v_player uuid := pg_temp.uid('player');
+  v_other uuid := pg_temp.uid('player2');
+  v_camp uuid;
+  v_char uuid;
+  v_theirs uuid;
+  v_name text;
+  v_read text := 'select 1 from public.campaign_content where id = %L';
+  v_row text := 'select count(*)::text from public.campaign_content where id = %L';
+  v_left text;
+begin
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  select pg_temp.uid('dm'), 'Allowances test', 1, c.campaign_key_check, 1, c.dm_key_check, c.dm_public_key_x25519, c.dm_public_key_mlkem
+    from public.campaigns c where c.campaign_key_version > 0 and c.owner_id in (select id from t_users) limit 1
+  returning id into strict v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('dm'), 'dm'), (v_camp, v_player, 'player'), (v_camp, v_other, 'player'), (v_camp, pg_temp.uid('guest'), 'guest')
+    on conflict do nothing;
+  insert into public.characters (owner_id, campaign_id, status) values (v_player, v_camp, 'complete') returning id into v_char;
+  insert into public.characters (owner_id, status) values (v_other, 'complete') returning id into v_theirs;
+
+  foreach v_name in array array['player', 'player2', 'guest'] loop
+    perform pg_temp.expect(v_name || ' allows something', pg_temp.try_as(v_name, pg_temp.save_doc(v_camp, v_char, 'sheet_allowance', 'selected', 1, 1, array[v_player])), '42501');
+  end loop;
+  foreach v_name in array array['party', 'gm'] loop
+    perform pg_temp.expect('for ' || v_name, left(pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_char, 'sheet_allowance', v_name, 1, 1, null)), 5), '23514');
+  end loop;
+  perform pg_temp.expect('for no character', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, gen_random_uuid(), 'sheet_allowance', 'selected', 1, 1, array[v_player])), '23514 character_not_in_campaign');
+  perform pg_temp.expect('for a character elsewhere', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_theirs, 'sheet_allowance', 'selected', 1, 1, array[v_player])), '23514 character_not_in_campaign');
+
+  perform pg_temp.expect('a DM allows it', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_char, 'sheet_allowance', 'selected', 1, 1, array[v_player])), 'ok');
+  foreach v_name in array array['dm', 'player'] loop
+    perform pg_temp.expect(v_name || ' reads it', pg_temp.try_as(v_name, format(v_read, v_char)), 'ok');
+  end loop;
+  foreach v_name in array array['player2', 'guest', 'stranger'] loop
+    perform pg_temp.expect(v_name || ' reads it', pg_temp.try_as(v_name, format(v_read, v_char)), 'nothing');
+  end loop;
+  perform pg_temp.expect('the player changes it', pg_temp.try_as('player', pg_temp.save_doc(v_camp, v_char, 'sheet_allowance', 'selected', 1, 2, array[v_player])), '42501');
+  perform pg_temp.expect('the player deletes it', pg_temp.try_as('player', format('delete from public.campaign_content where id = %L', v_char)), 'nothing');
+
+  -- It goes with the character and with whoever played it
+  foreach v_left in array array['another owner', 'out of the campaign', 'deleted'] loop
+    if v_left <> 'another owner' then
+      perform pg_temp.expect('allowed again', pg_temp.try_as('dm', pg_temp.save_doc(v_camp, v_char, 'sheet_allowance', 'selected', 1, 1, array[v_player])), 'ok');
+    end if;
+    execute format(v_row, v_char) into v_name;
+    perform pg_temp.expect('there before: ' || v_left, v_name, '1');
+    if v_left = 'another owner' then
+      update public.characters set owner_id = v_other where id = v_char;
+    elsif v_left = 'out of the campaign' then
+      update public.characters set campaign_id = null where id = v_char;
+    else
+      delete from public.characters where id = v_char;
+    end if;
+    execute format(v_row, v_char) into v_name;
+    perform pg_temp.expect('gone: ' || v_left, v_name, '0');
+    if v_left = 'out of the campaign' then
+      update public.characters set campaign_id = v_camp where id = v_char;
+    end if;
+  end loop;
+  delete from public.campaigns where id = v_camp;
+  raise notice 'What DM roles allow on a sheet stays between them and its player.';
+end;
+$allowed$;
+
 -- Passing documents on without a DM role (documentation/20261224_plan_document_handover.md)
 do $test$
 declare
@@ -1565,7 +1632,7 @@ begin
   -- Nobody writes the tables past the functions, not even a DM
   foreach v_what in array array[format('insert into public.campaign_map_drawings (id, campaign_id) values (%L, %L)', v_map, v_camp), 'update public.campaign_map_drawings set map_id = null',
     'delete from public.campaign_map_drawings', 'update public.campaign_map_pieces set revision = 1', 'delete from public.campaign_map_pieces', 'delete from public.campaign_map_copies',
-    'truncate public.campaign_map_pieces', 'select * from private.map_action_counts', format('select private.charge_maps(%L, -5)', v_camp), format('select private.tell_map_drawing(%L)', v_camp)] loop
+    'truncate public.campaign_map_pieces', 'select * from private.map_action_counts', format('select private.map_file_limit(%L, null)', v_camp), format('select private.charge_map_room(%L, -5, 1)', v_camp), format('select private.tell_map_drawing(%L)', v_camp)] loop
     perform pg_temp.expect('a DM runs ' || left(v_what, 50), pg_temp.try_as('dm', v_what), '42501');
   end loop;
 
@@ -1649,7 +1716,48 @@ begin
   perform pg_temp.expect('the nightly check counts drawings', pg_temp.map_room(v_camp)::text, v_bytes::text);
 
   -- Limits: room, and how often per minute
-  update public.campaign_map_usage set bytes = (private.current_plan_limits()).campaign_map_bytes - 100 where campaign_id = v_camp;
+  -- A campaign above its room, which was 200 MB before: nothing is lost or locked, only new maps are refused. All of it is taken back.
+  begin
+    update public.campaign_map_usage set bytes = (private.current_plan_limits()).campaign_map_bytes * 3 / 2 where campaign_id = v_camp;
+    begin
+      perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/above.bin', 1, v_camp, gen_random_uuid());
+      raise exception 'A campaign above its room stores another map';
+    exception when sqlstate 'PT413' then null;
+    end;
+    begin
+      perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/above.bin', 1, v_camp, v_drawing);
+      raise exception 'A file names a drawing to get more room';
+    exception when sqlstate 'PT413' then null;
+    end;
+    begin
+      perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/above.bin', 1, v_camp, v_far_map);
+      raise exception 'A file names the map of another campaign to get more room';
+    exception when sqlstate 'PT413' then null;
+    end;
+    -- The new picture of a stored map comes before the old one goes
+    perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/above.bin', 9, v_camp, v_map);
+    perform pg_temp.expect('a stored map gets its new picture', pg_temp.map_room(v_camp)::text, ((private.current_plan_limits()).campaign_map_bytes * 3 / 2 + 9)::text);
+    perform pg_temp.expect('and loses the old one', pg_temp.try_as('dm', format(v_tidy, v_map, 2, format('{%s/above.bin}', v_owner), format('{%s/drawn-young.bin}', v_owner))), 'ok');
+    perform pg_temp.expect('its files are still read', public.can_read_media(v_owner, 'campaign-maps', v_owner || '/drawn-a.bin')::text, 'true');
+    perform pg_temp.expect('its drawing changes', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(0, 10)))), 'ok');
+    perform pg_temp.expect('and grows', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(1, 1)))), 'ok');
+    perform pg_temp.expect('a copy is kept', pg_temp.try_as('dm', format('select public.keep_map_copy(%L)', v_drawing)), 'ok');
+    perform public.release_media('campaign-maps', v_owner || '/drawn-a.bin');
+    perform pg_temp.expect('a file goes', (select count(*)::text from public.media_objects m where m.object_path = v_owner || '/drawn-a.bin'), '0');
+    -- From twice the room on only what gains nothing is stored
+    update public.campaign_map_usage set bytes = (private.current_plan_limits()).campaign_map_bytes * 3 where campaign_id = v_camp;
+    begin
+      perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/far-above.bin', 1, v_camp, v_map);
+      raise exception 'A stored map fills more than twice the room';
+    exception when sqlstate 'PT413' then null;
+    end;
+    perform pg_temp.expect('the same size far above', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(0, 11)))), 'ok');
+    raise exception 'taken back' using errcode = 'P0004';
+  exception when assert_failure then null;
+  end;
+  -- From twice the room on drawings don't grow any more
+  perform pg_temp.expect('100 MB per campaign', (private.current_plan_limits()).campaign_map_bytes::text, '104857600');
+  update public.campaign_map_usage set bytes = 2 * (private.current_plan_limits()).campaign_map_bytes - 100 where campaign_id = v_camp;
   perform pg_temp.expect('no room left', pg_temp.try_as('dm', format(v_save, v_drawing, jsonb_build_array(pg_temp.piece(1, 1)))), 'PT413 campaign_maps');
   update public.campaign_map_usage set bytes = v_bytes where campaign_id = v_camp;
   update private.map_action_counts set amount = 320 where campaign_id = v_camp and action = 'pieces';
@@ -2117,15 +2225,15 @@ begin
   perform pg_temp.expect('a fog moves to another map', pg_temp.try_as('dm', format(v_save, v_map2, pg_temp.fog(v_a, 3))), '40001 revision_conflict');
 
   -- Covering again, in a campaign far over its room and with a row that grows; pictures are refused as before, also right after it
-  update public.campaign_map_usage set bytes = bytes + (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
+  update public.campaign_map_usage set bytes = bytes + 2 * (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
   perform pg_temp.expect('covering without room', pg_temp.try_as('dm', format(v_save, v_map, pg_temp.fog(v_a, 3, pg_temp.sees('{a1}'), 4096))), 'ok');
-  perform pg_temp.expect('counted all the same', (select (u.bytes - (private.current_plan_limits()).campaign_map_bytes)::text from public.campaign_map_usage u where u.campaign_id = v_camp), (3 * s + 500 + 3072)::text);
+  perform pg_temp.expect('counted all the same', (select (u.bytes - 2 * (private.current_plan_limits()).campaign_map_bytes)::text from public.campaign_map_usage u where u.campaign_id = v_camp), (3 * s + 500 + 3072)::text);
   begin
     perform public.reserve_media(v_owner, 'campaign-maps', v_owner || '/full.bin', 100, v_camp, v_a);
     raise exception 'Pictures of views grow past the room';
   exception when sqlstate 'PT413' then null;
   end;
-  update public.campaign_map_usage set bytes = bytes - (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
+  update public.campaign_map_usage set bytes = bytes - 2 * (private.current_plan_limits()).campaign_map_bytes where campaign_id = v_camp;
   perform pg_temp.expect('covered picture', pg_temp.can('player', 'a1') || pg_temp.can('player', 'a2') || pg_temp.can('dm', 'a2'), 'truefalsefalse');
   perform pg_temp.expect('and queued', (select string_agg(r.object_path, ' ') from public.media_removals r where r.object_path in ('old', 'running', 'a1', 'a2')), 'a2');
   perform pg_temp.expect('one signal', (select count(*)::text from realtime.messages m where m.topic = 'user:' || pg_temp.uid('player') and m.payload ->> 'campaign' = v_camp::text and m.payload ->> 'table' = 'campaign_map_views'), '1');

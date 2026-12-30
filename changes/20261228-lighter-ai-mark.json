@@ -1,0 +1,4 @@
+{
+  "parts": { "assistant": "patch" },
+  "summary": "Load only the few words of the AI mark on pages that show one, not all texts of the assistant"
+}

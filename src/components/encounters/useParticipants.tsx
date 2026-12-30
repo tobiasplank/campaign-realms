@@ -8,6 +8,7 @@ import { useCallback, useMemo } from 'react';
 import '../../i18n/parts/encounters';
 import { campOf, type ParticipantSource, type PreparedParticipant } from '../../lib/encounters/prepared';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
+import { surpriseSeats } from '../../lib/encounters/surprise';
 import { sourceKey, type EncounterSources, type SourceOption } from '../../lib/encounters/sources';
 import { later } from '../base/Later';
 import type { usePartyData } from '../campaign/workspace/usePartyData';
@@ -15,7 +16,7 @@ import type { OpenEncountersProps } from './encounterPages';
 
 const ParticipantDetails = later(() => import('./ParticipantDetails'), { spinner: true });
 
-export function useParticipants({ campaignBase, dictionary, lang }: OpenEncountersProps, sources: EncounterSources | null, parties: ReturnType<typeof usePartyData>, sheets: ReadonlyMap<string, DerivedSheet>) {
+export function useParticipants({ campaignBase, dictionary, lang, records }: OpenEncountersProps, sources: EncounterSources | null, parties: ReturnType<typeof usePartyData>, sheets: ReadonlyMap<string, DerivedSheet>) {
   const t = dictionary.encounters;
   const options = useMemo<Record<ParticipantSource, SourceOption[]>>(
     () => ({
@@ -76,5 +77,18 @@ export function useParticipants({ campaignBase, dictionary, lang }: OpenEncounte
     [characterIdsOf, sheets],
   );
 
-  return { options, names, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf };
+  /** Everyone who would stand in a fight with these participants, to choose who is surprised */
+  const seatsOf = useCallback(
+    (participants: readonly PreparedParticipant[]) => {
+      const known = new Set(records.map((record) => record.id));
+      return surpriseSeats(participants, {
+        nameOf,
+        membersOf: (partyId) => parties.memberships.filter((member) => member.partyId === partyId && member.status === 'active').map((member) => member.characterId),
+        characterName: (id) => (known.has(id) ? (characterNames.get(id) ?? t.unknownParticipant) : null),
+      });
+    },
+    [records, nameOf, parties.memberships, characterNames, t.unknownParticipant],
+  );
+
+  return { options, names, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf, seatsOf };
 }

@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch", "realtime": "patch", "planning": "patch" },
+  "summary": "End the live connections of this browser's other tabs with signing out also while the sign-in service doesn't answer"
+}

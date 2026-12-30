@@ -16,7 +16,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { fetchContentRevisions, openContentRevision, saveCampaignContent, type ContentHandle, type OpenRevisionResult } from '../../lib/campaignContent/client';
 import { LIBRARY_CONTENT } from '../../lib/campaignContent/kinds';
 import { saveWithRetry } from '../../lib/campaignContent/library';
-import { diffFields, fieldText, type FieldValue } from '../../lib/campaignContent/diff';
+import { diffFields, fieldText, wearerCount, type FieldPath, type FieldValue } from '../../lib/campaignContent/diff';
 import type { EntryKind, EntryPayload } from '../../lib/campaignContent/payload';
 import type { ContentIn } from '../../lib/campaignContent/registry';
 import { showToast } from '../../lib/ui/toast';
@@ -87,7 +87,7 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
     }
   };
 
-  const valueText = (value: FieldValue | undefined) => fieldText(value) || t.emptyValue;
+  const valueText = (value: FieldValue | undefined, path: FieldPath) => wearerCount(value, path) ?? (fieldText(value, locale) || t.emptyValue);
 
   return (
     <section className="space-y-3 rounded-xl border border-line-subtle realm-surface p-4" aria-label={t.open}>
@@ -153,8 +153,8 @@ export default function HistoryPanel({ campaignId, handle, current, keys, identi
                           {changes.map((change) => (
                             <tr key={change.path.join('/')} className="align-top">
                               <th scope="row" className="px-3 py-2 font-medium text-fg-secondary">{fieldLabel(change.path, dictionary)}</th>
-                              <td className="whitespace-pre-line px-3 py-2 text-danger">{valueText(change.before)}</td>
-                              <td className="whitespace-pre-line px-3 py-2 text-success">{valueText(change.after)}</td>
+                              <td className="whitespace-pre-line px-3 py-2 text-danger">{valueText(change.before, change.path)}</td>
+                              <td className="whitespace-pre-line px-3 py-2 text-success">{valueText(change.after, change.path)}</td>
                             </tr>
                           ))}
                         </tbody>

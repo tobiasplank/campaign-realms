@@ -47,6 +47,12 @@ export interface BookedFight {
 /** Fights remembered beside the one booked last: as many as a campaign may pause */
 export const FIGHTS_MAX = 10;
 
+/** The choices after a rest that still wait for the player; `before`: the changed picks at that rest, which limits count from */
+export interface RestWindow {
+  rest: 'short' | 'long';
+  before?: Record<string, string[]>;
+}
+
 export interface CharacterPlayState {
   version: typeof PLAY_STATE_VERSION;
   /** Hit points lost; current hit points are `max - damage` */
@@ -93,6 +99,13 @@ export interface CharacterPlayState {
    * the rules allow the change. Absent when none.
    */
   restChoices?: Record<string, string[]>;
+  /**
+   * A rest whose choices are not answered yet. Kept only where the campaign
+   * lets players change prepared spells after a rest alone
+   * (src/lib/campaign/spellRule.ts), so the choices stay open on every device
+   * until the player answers. Absent when nothing waits.
+   */
+  restWindow?: RestWindow;
   /** Spells the player marked as favorites in the spellbook (refs); absent when none */
   favoriteSpells?: string[];
   /**
@@ -591,7 +604,7 @@ const exhaustionField = (level: number) => (level > 0 ? { exhaustion: Math.min(l
 /** Drops optional fields that are undefined, so the stored JSON stays minimal */
 function compact(state: CharacterPlayState): CharacterPlayState {
   const result = { ...state };
-  for (const key of ['conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'doses'] as const) if (result[key] === undefined) delete result[key];
+  for (const key of ['conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'xp', 'companions', 'summons', 'restChoices', 'restWindow', 'favoriteSpells', 'attuned', 'doses'] as const) if (result[key] === undefined) delete result[key];
   return result;
 }
 
@@ -670,6 +683,25 @@ export function setRestChoice(state: CharacterPlayState, slotId: string, picks: 
   return compact({ ...state, restChoices: parsed ?? undefined });
 }
 
+/**
+ * The state with the choices of a finished rest open. A Short Rest leaves
+ * the choices of a Long Rest open that nobody has answered: they allow more.
+ */
+export function openRestWindow(state: CharacterPlayState, rest: RestWindow['rest']): CharacterPlayState {
+  if (rest === 'short' && state.restWindow?.rest === 'long') return state;
+  return { ...state, restWindow: { rest, ...(state.restChoices ? { before: state.restChoices } : {}) } };
+}
+
+/** The state once the player has answered the choices after a rest */
+export const closeRestWindow = (state: CharacterPlayState): CharacterPlayState => compact({ ...state, restWindow: undefined });
+
+function parseRestWindow(value: unknown): RestWindow | null {
+  if (!isObject(value) || !hasOnly(value, ['rest', 'before']) || (value.rest !== 'short' && value.rest !== 'long')) return null;
+  if (value.before === undefined) return { rest: value.rest };
+  const before = parseRestChoices(value.before);
+  return before ? { rest: value.rest, before } : null;
+}
+
 // Favorite spells (spellbook tab): the player's own marks, no DM approval
 
 const FAVORITE_REF = /^[a-z]+:[a-z0-9:@._-]{1,200}$/i;
@@ -746,7 +778,7 @@ const COUNT_KEY = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|(?:item|grant):[a-z0-9:@._-]{1,2
  * `tempMax` came later; states stored before it are still read. `trackers`
  * once held a list of the player's own counters; any such list is dropped.
  */
-const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
+const OPTIONAL_STATE_KEYS = ['tempMax', 'trackers', 'xp', 'conditions', 'exhaustion', 'chased', 'notes', 'turnNote', 'companions', 'summons', 'restChoices', 'restWindow', 'favoriteSpells', 'attuned', 'encounter', 'fights', 'wear', 'repairs', 'equipped', 'packs', 'sustenance', 'liquids', 'stowedFuel', 'doses'];
 /** Highest Experience Point total a play state keeps */
 export const PLAY_XP_MAX = 1_000_000;
 const STATE_KEYS = ['version', 'damage', 'tempHp', 'deathSaves', 'spentSlots', 'spentPact', 'spentHitDice', 'spentUses', 'inspiration'];
@@ -822,6 +854,8 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     if (!parsed) return null;
     restChoices = parsed;
   }
+  const restWindow = value.restWindow === undefined ? undefined : parseRestWindow(value.restWindow);
+  if (restWindow === null) return null;
   let favoriteSpells: string[] | undefined;
   if (value.favoriteSpells !== undefined) {
     const list = value.favoriteSpells;
@@ -858,6 +892,7 @@ export function parsePlayState(value: unknown): CharacterPlayState | null {
     ...(companions ? { companions } : {}),
     ...(summons ? { summons } : {}),
     ...(restChoices ? { restChoices } : {}),
+    ...(restWindow ? { restWindow } : {}),
     ...(favoriteSpells ? { favoriteSpells } : {}),
     ...(encounter ? { encounter } : {}),
     ...(fights ? { fights } : {}),

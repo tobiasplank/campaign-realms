@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "encounters": "patch" },
+  "summary": "Load the notices for Dungeon Masters and the link to the fight after the character sheet stands, so the sheet opens with less to load"
+}

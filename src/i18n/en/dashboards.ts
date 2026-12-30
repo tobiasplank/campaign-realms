@@ -35,6 +35,7 @@ export const texts = {
     noDescription: "No campaign description provided yet.",
     languagesLabel: "Languages",
     unassignedCharacter: "Unassigned",
+    unreadCampaign: "Campaign not loaded just now",
   },
   campaignDashboard: {
     banner: {
@@ -112,6 +113,7 @@ export const texts = {
     details: "Details",
     accepted: "Accepted.",
     declined: "Declined.",
+    levelUnknown: "Not added yet: the character's level can't be read right now. Please try again later.",
     answerFailed: "The answer could not be saved. Please try again.",
     unknownParty: "an adventuring party",
     loadFailed: "The dashboard could not be loaded.",
@@ -123,7 +125,7 @@ export const texts = {
     guest: "As a guest you follow the campaign without a character.",
     create: {
       title: "Create a character",
-      text: "Start the character wizard. The finished character joins this campaign and waits for the DM's approval.",
+      text: "Start the character wizard. The finished character joins this campaign.",
       action: "Create character",
       premade: "Use a premade",
     },

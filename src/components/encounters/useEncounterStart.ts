@@ -20,7 +20,7 @@ import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { isFightStale, reloadedFight } from '../../lib/encounters/liveFight';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
-import { participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
 import { markPlayed, type CombatStats, type EncounterSources, type OpenEncounter, type SourceOption } from '../../lib/encounters/sources';
 import type { useRunningFight } from '../../lib/encounters/useRunningFight';
@@ -33,7 +33,6 @@ import { whenIdle } from '../../lib/ui/whenIdle';
 import type { usePartyData } from '../campaign/workspace/usePartyData';
 import type { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, type OpenEncountersProps } from './encounterPages';
-import type { Surprise } from './EncounterWizard';
 import type { useCharacterSheets } from './useCharacterSheets';
 import type { useParticipants } from './useParticipants';
 
@@ -118,7 +117,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       return sheets;
     });
 
-  const launchContext = (surprised: Surprise, npcStats: ReadonlyMap<string, CombatStats>, images: ReadonlyMap<string, CombatantImage>, complete: ReadonlyMap<string, DerivedSheet>) => ({
+  const launchContext = (surprised: ReadonlySet<string>, npcStats: ReadonlyMap<string, CombatStats>, images: ReadonlyMap<string, CombatantImage>, complete: ReadonlyMap<string, DerivedSheet>) => ({
     npcStats,
     images,
     names,
@@ -127,7 +126,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       parties.parties.map((party) => [party.id, parties.memberships.filter((member) => member.partyId === party.id && member.status === 'active').map((member) => member.characterId)]),
     ),
     characters: new Set(props.records.map((record) => record.id)),
-    surprised: new Set<EncounterSide>(surprised === 'none' ? [] : [surprised]),
+    surprised,
     unknownName: t.unknownParticipant,
     characterInitMods: new Map([...complete].map(([id, derived]) => [id, derived.sheet.initiative])),
     locale: props.lang,
@@ -159,7 +158,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   };
 
   /** Starts a running encounter from a prepared or quick one */
-  const start = async (payload: EncounterPayload, surprised: Surprise, preparedId: string | null = null) => {
+  const start = async (payload: EncounterPayload, surprised: ReadonlySet<string>, preparedId: string | null = null) => {
     if (!keys) return;
     setBusy(true);
     try {
@@ -217,7 +216,7 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     setAdding(true);
     try {
       const [{ buildLaunch }, { joiningEvents }, npcStats, images, complete] = await Promise.all([launching(), arranging(), npcStatsFor([participant]), imagesFor([participant]), completeSheets(), fillGearOf([participant])]);
-      const launch = await buildLaunch([participant], launchContext('none', npcStats, images, complete), present);
+      const launch = await buildLaunch([participant], launchContext(new Set(), npcStats, images, complete), present);
       if (launch.combatants.length === 0) {
         showToast(t.alreadyIn);
         return;

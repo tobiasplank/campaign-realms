@@ -11,6 +11,8 @@ import { createSupabaseServerClient } from '../lib/supabase';
 import { pageRulesFiles } from '../lib/srd/rulesFilesServer';
 import { loadCatalogCampaigns } from '../lib/catalog/server';
 import { resolveLocale, type Locale } from '../i18n';
+import Unread from '../components/base/Unread.astro';
+import { pageRead } from '../lib/characters/pages';
 const { t } = Astro.locals;
 
 const user = Astro.locals.user;
@@ -19,7 +21,7 @@ if (!user) return Astro.redirect('/login?redirect=' + encodeURIComponent(Astro.u
 const locale = (Astro.locals.locale || resolveLocale(Astro)) as Locale;
 const supabase = createSupabaseServerClient(Astro);
 
-const campaigns = await loadCatalogCampaigns(supabase, user.id);
+const campaigns = await pageRead(Astro, () => loadCatalogCampaigns(supabase, user.id));
 const rulesFiles = await pageRulesFiles({ supabase, locals: Astro.locals }, locale, ['names']);
 ---
 
@@ -30,6 +32,6 @@ const rulesFiles = await pageRulesFiles({ supabase, locals: Astro.locals }, loca
       <h1 class="font-serif text-2xl sm:text-3xl font-bold text-heading">{t('catalog.heading')}</h1>
       <p class="max-w-3xl text-sm text-fg-secondary">{t('catalog.intro')}</p>
     </header>
-    <Catalog client:only="react" lang={locale} userId={user.id} campaigns={campaigns} rulesFiles={rulesFiles} />
+    {campaigns ? <Catalog client:only="react" lang={locale} userId={user.id} campaigns={campaigns.value} rulesFiles={rulesFiles} /> : <Unread title={t('unread.campaigns')} />}
   </div>
 </WizardLayout>

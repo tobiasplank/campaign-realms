@@ -29,6 +29,8 @@ export default function NpcBuildSheet({
   content,
   labels,
   inventory,
+  spellsAfterRest,
+  restsForPlayer,
   persona,
   portrait,
   top,
@@ -39,6 +41,10 @@ export default function NpcBuildSheet({
   store: PlayStateWriter;
   rebase: PlayStateRebase<CharacterPlayState>;
   inventory: InventoryLedgerView | null;
+  /** The assigned player changes prepared spells only right after a rest */
+  spellsAfterRest: boolean;
+  /** A DM role rests for the player this rule holds for */
+  restsForPlayer: boolean;
 }) {
   const { build } = opened.sheet;
   const sheet = useCampaignSheet(build, content, inventory);
@@ -60,6 +66,8 @@ export default function NpcBuildSheet({
             inventory={inventory}
             portrait={portrait}
             persona={persona}
+            spellsAfterRest={spellsAfterRest}
+            restsForPlayer={restsForPlayer}
             head={(parts) =>
               head({
                 ...parts,

@@ -41,6 +41,7 @@ export const texts: typeof english = {
       dmAlwaysHint: "DM-Rollen sehen es immer mit. Spieler erhalten es über ihre Charaktere; tritt ein Charakter einer Gruppe bei oder verlässt sie, folgen die Schlüssel.",
       dmOnly: "Nur DM",
       unknown: "Unbekannt",
+      more: "{count} weitere gewählt",
     },
     secrets: {
       hint: "Markiere Text und wähle „Wer sieht das“, um eine Stelle geheim zu halten. Geheime Stellen werden einzeln verschlüsselt; nur ihre Zielgruppe erhält sie.",

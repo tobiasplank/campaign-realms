@@ -14,6 +14,7 @@ import {
   creatureFromMonster,
   creatureToMonster,
   itemFromData,
+  itemIsWorn,
   itemToData,
   itemTakesWeaponBonus,
   withItemBase,
@@ -211,6 +212,16 @@ describe('spell and item forms', () => {
       const single = only(data, 'en');
       expect(itemToData(itemFromData(single, 'en'), 'en'), slug).toEqual(single);
     }
+  });
+
+  it('keeps who an item is for only on what is worn or held', () => {
+    const wearers = { sizes: ['small' as const] };
+    const worn = { ...blankItem(), useKind: 'wear' as const, useSlots: ['head' as const], wearers };
+    expect(itemToData(worn, 'en').wearers).toEqual(wearers);
+    expect(itemFromData(itemToData(worn, 'en'), 'en').wearers).toEqual(wearers);
+    expect(itemToData({ ...blankItem(), wearers }, 'en')).not.toHaveProperty('wearers');
+    expect(itemToData({ ...worn, wearers: {} }, 'en')).not.toHaveProperty('wearers');
+    expect([itemIsWorn(worn), itemIsWorn(blankItem()), itemIsWorn({ ...blankItem(), itemKind: 'weapon' })]).toEqual([true, false, true]);
   });
 
   it('writes magic items the schema accepts', () => {

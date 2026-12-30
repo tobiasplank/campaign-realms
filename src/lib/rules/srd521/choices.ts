@@ -41,6 +41,7 @@
  */
 import type { LocalizedText } from '../../srd/content.ts';
 import {
+  SIZES,
   ABILITIES,
   SKILLS,
   type BackgroundFeatChoice,
@@ -53,6 +54,7 @@ import {
   type LevelScope,
   type ItemGroup,
   type SpeciesOption,
+  type Size,
 } from '../../srd/schema.ts';
 import { refKey, withCurrentRefs, type RulesContent } from './content.ts';
 import { classSlotPrefix, initialClassLevel, multiclassesOf, subclassFeaturePrefix, subclassSlotId } from './multiclass.ts';
@@ -847,4 +849,11 @@ export function pruneChoices(build: CharacterBuild, content: RulesContent): Char
     current = { ...current, choices: Object.fromEntries(kept) };
   }
   return current;
+}
+
+/** The character's own size: the pick of a species that offers several, otherwise the species' one; null while it is open */
+export function sizeOf(resolved: ResolvedBuild): Size | null {
+  const picked = resolved.picks.get('species.size')?.[0];
+  const sizes = resolved.species?.data.sizes;
+  return SIZES.find((size) => size === picked) ?? (sizes?.length === 1 ? sizes[0] : null);
 }

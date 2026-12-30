@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch" },
+  "summary": "Say after a few seconds that the sign-in can't be checked, and ask only once per page who is signed in"
+}

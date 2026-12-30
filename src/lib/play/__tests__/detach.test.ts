@@ -10,6 +10,7 @@ describe('reducePlayState', () => {
       ...emptyPlayState(),
       spentUses: { rages: 1, [`item:${CAMP}`]: 2 },
       encounter: { id: '0190a000-0000-7000-8000-000000000009', seq: 4 },
+      restWindow: { rest: 'long', before: { prepared: [CAMP] } },
       restChoices: { prepared: ['srd:spell:bless', CAMP], mastery: [CAMP] },
       favoriteSpells: [CAMP, 'srd:spell:bless'],
       wear: { 'srd:item:longsword|good': 3, [`${CAMP}|good`]: 1 },
@@ -22,6 +23,7 @@ describe('reducePlayState', () => {
     const next = reducePlayState(state);
     expect(next.spentUses).toEqual({ rages: 1 });
     expect(next.encounter).toBeUndefined();
+    expect(next).not.toHaveProperty('restWindow');
     expect(next.restChoices).toEqual({ prepared: ['srd:spell:bless'] });
     expect(next.favoriteSpells).toEqual(['srd:spell:bless']);
     expect(next.wear).toEqual({ 'srd:item:longsword|good': 3 });

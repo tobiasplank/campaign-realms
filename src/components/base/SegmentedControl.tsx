@@ -8,6 +8,7 @@ interface SegmentOption<T> {
   value: T;
   label: string;
   icon?: IconName;
+  disabled?: boolean;
 }
 
 interface SegmentedControlProps<T> {
@@ -34,6 +35,7 @@ export default function SegmentedControl<T extends string | number | null>({
           role="radio"
           className="realm-segmented__option"
           aria-checked={option.value === value ? 'true' : 'false'}
+          disabled={option.disabled}
           onClick={() => onChange(option.value)}
         >
           {option.icon && <Icon name={option.icon} className="mr-1.5 inline-block align-[-0.2em]" />}

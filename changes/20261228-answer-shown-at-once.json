@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "patch" },
+  "summary": "Show on the Dungeon Master's page at once what a player answered to a proposal, and offer to approve the sheet once nothing is open"
+}

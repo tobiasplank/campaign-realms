@@ -12,6 +12,7 @@ import Icon, { type IconName } from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
 import { formatMessage } from '../../../lib/ui/format';
+import { streamView, type StreamState } from '../../../lib/campaign/streamState';
 import { useCampaignStreams } from '../cockpit/useCampaignStreams';
 import { openCockpit, type CockpitTab } from '../../../lib/ui/cockpit';
 import RollEntry from './RollEntry';
@@ -54,7 +55,10 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignStreams;
   const c = dictionary.cockpitChat;
-  const { locked, chat, rolls, encounterLines, encounterCombatants, failed } = useCampaignStreams(campaignId, userId, encounters, dictionary);
+  const { locked, chat: chatState, rolls: rollState, encounter, encounterCombatants } = useCampaignStreams(campaignId, userId, encounters, dictionary);
+  const chat = chatState.list ?? [];
+  const rolls = rollState.list ?? [];
+  const encounterLines = encounter.list ?? [];
   const time = new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' });
 
   const chatLines = useLatest();
@@ -62,14 +66,17 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
   const fightLines = useLatest();
 
   // Newest first; a divider opens each day (plan F4)
-  const chatNewest = (chat ?? []).slice(-chatLines.limit).reverse();
-  const rollsShown = (rolls ?? []).slice(0, rollLines.limit);
+  const chatNewest = chat.slice(-chatLines.limit).reverse();
+  const rollsShown = rolls.slice(0, rollLines.limit);
   const chatDays = dayBreaks(chatNewest, (entry) => entry.createdAt, lang);
   const rollDays = dayBreaks(rollsShown, (roll) => roll.createdAt, lang);
 
   if (locked) return null;
-  const loading = !failed && (chat === null || rolls === null);
-  const state = (list: readonly unknown[] | null, empty: string) => (failed ? c.loadFailed : list && list.length === 0 ? empty : null);
+  /** Every card stands for itself: what one could not load says nothing about the others */
+  const card = (state: StreamState<unknown>, empty: string, failed: string) => {
+    const view = streamView(state);
+    return { loading: view === 'loading', empty: view === 'failed' ? failed : view === 'entries' && state.list?.length === 0 ? empty : null };
+  };
   const seeAll = (stream: string) => formatMessage(t.seeAllLabel, { stream });
   const stamp = (at: string) => (
     <time className="shrink-0 text-2xs text-fg-faint" dateTime={at}>
@@ -80,7 +87,7 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
   return (
     <section className="@container mb-6 space-y-3" aria-label={t.heading}>
       <div className={`grid grid-cols-1 gap-4 @3xl:grid-cols-2 ${encounters ? '@6xl:grid-cols-3' : ''}`}>
-          <StreamCard drawing={2} title={t.chat} icon="message-square" tab="chat" seeAll={t.seeAll} seeAllLabel={seeAll(t.chat)} loading={loading} empty={state(chat, c.emptyChat)}>
+          <StreamCard drawing={2} title={t.chat} icon="message-square" tab="chat" seeAll={t.seeAll} seeAllLabel={seeAll(t.chat)} {...card(chatState, c.emptyChat, c.loadFailed)}>
             {chatNewest.map((entry, index) => [
               chatDays[index] && (
                 <li key={`day-${entry.id}`}>
@@ -95,9 +102,9 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
                 <p className="whitespace-pre-wrap break-words text-xs text-fg">{entry.text}</p>
               </li>,
             ])}
-            {(chat ?? []).length > chatLines.limit && <OlderLines label={c.older} onMore={chatLines.more} />}
+            {chat.length > chatLines.limit && <OlderLines label={c.older} onMore={chatLines.more} />}
           </StreamCard>
-          <StreamCard drawing={3} title={t.rolls} icon="dices" tab="roll" seeAll={t.seeAll} seeAllLabel={seeAll(t.rolls)} loading={loading} empty={state(rolls, c.emptyRolls)}>
+          <StreamCard drawing={3} title={t.rolls} icon="dices" tab="roll" seeAll={t.seeAll} seeAllLabel={seeAll(t.rolls)} {...card(rollState, c.emptyRolls, dictionary.rollStream.loadFailed)}>
             {rollsShown.map((roll, index) => [
               rollDays[index] && (
                 <li key={`day-${roll.id}`}>
@@ -108,10 +115,10 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
                 <RollEntry roll={roll} dictionary={dictionary} time={time} someone={c.someone} />
               </li>,
             ])}
-            {(rolls ?? []).length > rollLines.limit && <OlderLines label={c.older} onMore={rollLines.more} />}
+            {rolls.length > rollLines.limit && <OlderLines label={c.older} onMore={rollLines.more} />}
           </StreamCard>
           {encounters && (
-            <StreamCard drawing={1} title={t.encounter} icon="swords" tab="encounter" seeAll={t.seeAll} seeAllLabel={seeAll(t.encounter)} loading={loading} empty={state(encounterLines, c.emptyEncounter)}>
+            <StreamCard drawing={1} title={t.encounter} icon="swords" tab="encounter" seeAll={t.seeAll} seeAllLabel={seeAll(t.encounter)} {...card(encounter, c.emptyEncounter, c.encounterFailed)}>
               {encounterLines.slice(-fightLines.limit).reverse().map((line) => (
                 <li key={line.seq}>
                   <EncounterLineItem line={line} combatants={encounterCombatants} time={time} roundLabel={c.encounter.roundDivider} />

@@ -26,6 +26,7 @@ import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
 import { useAllTranslations } from '../../../i18n/useAllTranslations';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/sheetSearch';
+import type { SpellbookTabProps } from './SpellbookTab';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
@@ -110,6 +111,8 @@ interface CharacterSheetTabsProps {
   companionEdit?: CompanionEdit;
   /** The owner may copy spells into a spellbook */
   spellbookEdit?: SpellbookEdit;
+  /** Prepared spells change only after a rest (campaign rule); `open` leads to the choices while one waits for an answer */
+  restOnly?: SpellbookTabProps['restOnly'];
   /** Gold and items from the campaign's inventory ledger */
   inventory?: InventoryLedgerView | null;
   /** Tabs left out (other members' view of a character: no persona, no inventory) */
@@ -133,7 +136,7 @@ const watchTouch = (changed: () => void) => {
 };
 
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
-  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, inventory = null, portrait, hiddenTabs, companionAction, persona, creature } = props;
+  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, restOnly, inventory = null, portrait, hiddenTabs, companionAction, persona, creature } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.sheetSearch;
   const touch = useSyncExternalStore(watchTouch, () => window.matchMedia(TOUCH).matches, () => false);
@@ -327,6 +330,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                     roller={roller}
                     play={play}
                     spellbookEdit={spellbookEdit}
+                    restOnly={restOnly}
                     onSummon={(spell) => {
                       setSummonRequest({ spell, id: Date.now() });
                       select('companions');

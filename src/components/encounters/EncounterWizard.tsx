@@ -9,7 +9,6 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Wizard from '../base/wizard/Wizard';
 import type { WizardStep } from '../base/wizard/types';
 import TextField from '../base/TextField';
-import SelectField from '../base/SelectField';
 import type { PartyData } from '../campaign/workspace/usePartyData';
 import WorldBreadcrumb from '../world/WorldBreadcrumb';
 import WorldPicker from '../world/WorldPicker';
@@ -34,7 +33,6 @@ import {
   type Camp,
   type EncounterDraft,
   type EncounterPayload,
-  type EncounterSide,
   type ParticipantSource,
   type PreparedParticipant,
 } from '../../lib/encounters/prepared';
@@ -42,6 +40,8 @@ import { aligned } from '../../lib/encounters/factionDraft';
 import type { PreparedFaction } from '../../lib/encounters/factions';
 import type { LootMode } from '../../lib/encounters/prepared';
 import { movedPursuit } from '../../lib/encounters/placeSurroundings';
+import type { SurpriseSeat } from '../../lib/encounters/surprise';
+import type { CombatantImage } from '../../lib/encounters/events';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
 import type { PursuitRules } from '../../lib/encounters/pursuitRules';
 import { later } from '../base/Later';
@@ -51,6 +51,7 @@ import { StatBlockFailed } from '../content/useStatBlock';
 import type { SourceOption } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import ParticipantBoard from './ParticipantBoard';
+import type { CharacterPicture } from './useCharacterPortraits';
 import SlidesEditor from './SlidesEditor';
 import LootStep, { LootItemsFailed, LootModeChooser } from './LootStep';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
@@ -63,18 +64,16 @@ import type { MonsterData } from '../../lib/srd/schema';
 import '../../styles/play.css';
 import '../../styles/fight.css';
 
-export type Surprise = 'none' | EncounterSide;
-
-
 interface WizardData extends EncounterDraft {
   /** Tags as typed, separated by commas */
   tagsText: string;
-  /** Quick encounters: who is surprised at the start */
-  surprise: Surprise;
+  /** Quick encounters: seats of who is surprised at the start; null for the characters, as until someone chooses */
+  surprised: ReadonlySet<string> | null;
 }
 
 /** Pursuits are rare: their fields load when one is planned */
 const PursuitWizardFields = later(() => import('./PursuitWizardFields'));
+const SurprisePicker = later(() => import('./SurprisePicker'), { spinner: true });
 
 export interface EncounterWizardProps {
   dictionary: TranslationDictionary;
@@ -106,7 +105,11 @@ export interface EncounterWizardProps {
   levelsOf: (participants: readonly PreparedParticipant[]) => number[];
   busy: boolean;
   cancelHref: string;
-  onSubmit: (payload: EncounterPayload, surprise: Surprise) => void;
+  /** Everyone who would stand in the fight, for the choice of who is surprised */
+  seatsOf: (participants: readonly PreparedParticipant[]) => SurpriseSeat[];
+  imagesFor: (participants: readonly PreparedParticipant[]) => Promise<ReadonlyMap<string, CombatantImage>>;
+  portraits: ReadonlyMap<string, CharacterPicture>;
+  onSubmit: (payload: EncounterPayload, surprised: ReadonlySet<string>) => void;
 }
 
 /** Every faction with who fights in it */
@@ -125,7 +128,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     const draft = draftOf(props.initial, props.defaultLootMode);
     // Without the loot step, suggestions pay what the opponents carry
     const lootMode = mode === 'quick' && draft.lootMode === 'semi' ? 'manual' : draft.lootMode;
-    return { ...draft, lootMode, tagsText: draft.tags.join(', '), surprise: mode === 'quick' && !draft.pursuit ? 'players' : 'none' };
+    return { ...draft, lootMode, tagsText: draft.tags.join(', '), surprised: null };
   });
   const [dirty, setDirty] = useState(false);
   const update = (patch: Partial<WizardData>) => {
@@ -175,13 +178,8 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     return props.xpUsed ? formatMessage(t.loot.reviewXp, { xp, difficulty: t.loot.difficulties[difficulty] }) : t.loot.difficulties[difficulty];
   })();
 
-  const surpriseOptions: { value: Surprise; label: string }[] = [
-    { value: 'none', label: t.surpriseNone },
-    { value: 'players', label: t.sides.players },
-    { value: 'enemies', label: t.sides.enemies },
-    { value: 'allies', label: t.sides.allies },
-    { value: 'neutral', label: t.sides.neutral },
-  ];
+  const seats = mode === 'quick' ? props.seatsOf(data.participants) : [];
+  const surprised = data.surprised ?? new Set(seats.flatMap((seat) => (seat.side === 'players' ? [seat.id] : [])));
 
   const basics: WizardStep<WizardData> = {
     key: 'basics',
@@ -382,7 +380,12 @@ export default function EncounterWizard(props: EncounterWizardProps) {
             </section>
           )}
           {mode === 'quick' && !current.pursuit && (
-            <SelectField<Surprise> label={t.surprise} value={current.surprise} options={surpriseOptions} onChange={(surprise) => update({ surprise })} hint={t.surpriseHint} className="max-w-xs" />
+            <section className="realm-tile space-y-3 p-4" aria-labelledby="review-surprise">
+              <h2 id="review-surprise" className="font-serif font-bold text-heading">
+                {t.surprise.title}
+              </h2>
+              <SurprisePicker dictionary={dictionary} lang={props.lang} participants={current.participants} seats={seats} value={surprised} onChange={(next) => update({ surprised: next })} imagesFor={props.imagesFor} portraits={props.portraits} />
+            </section>
           )}
         </div>
       );
@@ -393,7 +396,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
   const submit = () => {
     const payload = payloadOf(data);
     // Nobody is surprised in a pursuit
-    if (payload) props.onSubmit(payload, payload.pursuit ? 'none' : data.surprise);
+    if (payload) props.onSubmit(payload, payload.pursuit ? new Set() : surprised);
   };
 
   return (

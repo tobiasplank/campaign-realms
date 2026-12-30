@@ -42,6 +42,18 @@ export function remainingParts(remainingMs: number): { hours: number; minutes: n
   return { hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60, totalMinutes };
 }
 
+/** Whole hours and minutes played so far */
+export function playedParts(start: number, now: number): { hours: number; minutes: number } {
+  const total = Math.max(Math.floor((now - start) / 60000), 0);
+  return { hours: Math.floor(total / 60), minutes: total % 60 };
+}
+
+/** Milliseconds until the time played or the time of day shows the next minute */
+export function nextClockChange(start: number, now: number): number {
+  const untilMinute = (from: number) => 60000 - ((((now - from) % 60000) + 60000) % 60000);
+  return Math.min(untilMinute(start), untilMinute(0));
+}
+
 /** New planned end after extending: from the planned end, or from now once it passed */
 export function extendedEnd(plannedEndAt: string | null, minutes: number, now: number): Date {
   const planned = plannedEndAt ? Date.parse(plannedEndAt) : NaN;
