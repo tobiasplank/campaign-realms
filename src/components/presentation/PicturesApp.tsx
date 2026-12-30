@@ -19,10 +19,10 @@ import { ALBUM_LIMITS, albumOf, movedTo, NO_ALBUMS, renamed, searched, sorted, w
 import type { Opened, OpenPicture } from '../../lib/presentation/store';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
-import { isObject, isUuid } from '../../lib/validate';
 import AddingStatus from './AddingStatus';
 import AlbumStack from './AlbumStack';
 import { counted } from './counted';
+import { keepOpened, openedAlbum, showAlbumOnTable } from './openedAlbum';
 import PictureCard, { type CardActions } from './PictureCard';
 import PictureSpace from './PictureSpace';
 import { useActions } from './useActions';
@@ -37,6 +37,7 @@ interface Props {
   lang: Locale;
   userId: string;
   campaignId: string;
+  tableHref: string;
 }
 
 export default function PicturesApp(props: Props) {
@@ -47,11 +48,11 @@ export default function PicturesApp(props: Props) {
   );
 }
 
-function Pictures({ campaignId, identity, lang }: Props & { identity: Identity }) {
+function Pictures({ campaignId, identity, lang, tableHref }: Props & { identity: Identity }) {
   const t = getTranslations(lang).presentation;
   const { context, table, failed, reload } = useTable(campaignId, identity, true);
   const waiting = useDelayedFlag(!table && !failed);
-  if (table && context) return <Gallery context={context} table={table} reload={reload} lang={lang} />;
+  if (table && context) return <Gallery context={context} table={table} reload={reload} lang={lang} tableHref={tableHref} />;
   if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
   return (
     <p className="flex min-h-6 items-center gap-2 text-sm text-fg-muted" role="status">
@@ -67,13 +68,7 @@ function Pictures({ campaignId, identity, lang }: Props & { identity: Identity }
 
 type Naming = { album?: Album; moving?: readonly OpenPicture[] };
 
-/** The open album stands in the history, never in the address: its id comes from what only DM roles read */
-const openedAlbum = (): string | null => {
-  const state: unknown = window.history.state;
-  return isObject(state) && isUuid(state.pictureAlbum) ? state.pictureAlbum : null;
-};
-
-function Gallery({ context, table, reload, lang }: { context: Opened; table: LoadedTable; reload: () => Promise<void>; lang: Locale }) {
+function Gallery({ context, table, reload, lang, tableHref }: { context: Opened; table: LoadedTable; reload: () => Promise<void>; lang: Locale; tableHref: string }) {
   const dictionary = getTranslations(lang);
   const t = dictionary.presentation;
   const { pictures, queue } = table;
@@ -103,8 +98,7 @@ function Gallery({ context, table, reload, lang }: { context: Opened; table: Loa
     return () => window.removeEventListener('popstate', back);
   }, []);
   const openAlbum = (id: string) => {
-    const state: unknown = window.history.state;
-    window.history.pushState({ ...(isObject(state) ? state : {}), pictureAlbum: id }, '');
+    keepOpened(id, 'push');
     setAlbumId(id);
     setQuery('');
     setChosen(null);
@@ -225,6 +219,11 @@ function Gallery({ context, table, reload, lang }: { context: Opened; table: Loa
                 {open.album.name} <span className="text-sm font-normal text-fg-muted">{counted(t.gallery.count, open.pictures.length, lang)}</span>
               </h2>
               <div className="ml-auto flex flex-wrap items-center gap-2">
+                {open.pictures.length > 0 && (
+                  <Button variant="primary" icon="eye" onClick={() => showAlbumOnTable(context.campaignId, open.album.id, tableHref)}>
+                    {t.gallery.showAlbum}
+                  </Button>
+                )}
                 {addButton}
                 {selectButton}
                 <ActionMenu
