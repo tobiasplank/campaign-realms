@@ -24,5 +24,12 @@
       "de": "Brichst du das Verteilen ab, fragt die App jetzt nach, damit deine Eingaben nicht versehentlich verloren gehen."
     }
   ],
-  "art": "event-victory"
+  "image": {
+    "en": "/releases/20261230-reward-later/reward-later-en.webp",
+    "de": "/releases/20261230-reward-later/reward-later-de.webp"
+  },
+  "alt": {
+    "en": "A past fight with the tags “Victory” and “Reward open” and the buttons “Hand out reward”, “Skip” and “View”",
+    "de": "Ein vergangener Kampf mit den Hinweisen „Sieg“ und „Belohnung offen“ und den Knöpfen „Belohnung verteilen“, „Überspringen“ und „Ansehen“"
+  }
 }
