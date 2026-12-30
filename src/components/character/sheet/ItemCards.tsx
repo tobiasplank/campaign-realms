@@ -54,6 +54,8 @@ const VIEW_KEY = 'realm-inventory-view';
 const FIRST_ROWS = 7;
 const SPARE_ROWS = 2;
 const WORDS_MAX = 5;
+/** Which kinds become words first; always the same, so the words don't change with what one carries more of */
+const WORD_ORDER: readonly CardFacts['kind'][] = ['weapon', 'consumable', 'gear', 'container', 'armor', 'tool', 'clothing', 'ammunition', 'light', 'focus', 'text'];
 
 interface ItemCardsProps {
   cards: readonly ItemCard[];
@@ -94,12 +96,11 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
   // Only kinds the character holds get a word
   const heldKinds = CARD_KINDS.filter((kind) => cards.some((card) => card.kind === kind));
   const hasMagic = cards.some((card) => card.rarity !== 'mundane');
-  // Five words at most, so they fit beside the menu, the kinds with the most items first; the others stand in the menu beside them
-  const countOf = (kind: CardFacts['kind']) => cards.filter((card) => card.kind === kind).length;
+  // Five words at most, so they fit beside the menu; the others stand in the menu beside them
   const room = WORDS_MAX - 1 - (hasMagic ? 1 : 0);
   // One chosen in the menu takes the last place as long as it filters
-  const counted = [...heldKinds].sort((a, b) => countOf(b) - countOf(a));
-  const often = counted.findIndex((kind) => kind === query.kind) >= room ? [...counted.slice(0, room - 1), query.kind] : counted.slice(0, room);
+  const ranked = WORD_ORDER.filter((kind) => heldKinds.includes(kind));
+  const often = ranked.findIndex((kind) => kind === query.kind) >= room ? [...ranked.slice(0, room - 1), query.kind] : ranked.slice(0, room);
   const wordKinds = heldKinds.length > 1 ? heldKinds.filter((kind) => often.includes(kind)) : [];
   const menuKinds = heldKinds.length > 1 ? heldKinds.filter((kind) => !often.includes(kind)) : [];
   const toggleKind = (kind: CardFacts['kind']) => set('kind', query.kind === kind ? 'all' : kind);

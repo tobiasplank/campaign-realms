@@ -7,6 +7,7 @@
  */
 import { useCallback, useContext, useState, type ReactNode } from 'react';
 import ArtPicture from '../../base/ArtPicture';
+import EntityAvatar from '../../base/EntityAvatar';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
 import RulesText from '../../base/RulesText';
@@ -20,6 +21,9 @@ import '../../../i18n/parts/sheetInfo';
 import { entryArt, type ArtId } from '../../../lib/art';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../../lib/rules/srd521/types';
+import { entryImage } from '../../../lib/srd/entryImage';
+import type { SrdImage } from '../../../lib/srd/overrides';
+import { useSrdPicture } from '../../../lib/srd/useSrdPicture';
 import { featureDescription, featureName, type RulesLabels } from '../labels';
 import { formatMessage } from '../../../lib/ui/format';
 import SearchAlias from './SearchAlias';
@@ -46,6 +50,8 @@ interface Entry {
   note?: string;
   /** Campaign content the assistant worked on: the tag shows with its text */
   ai?: AiStage;
+  /** Feats have pictures of their own; null for one without */
+  image?: SrdImage | null;
 }
 
 /** The first words of a rules text, without its Markdown marks */
@@ -54,6 +60,8 @@ const teaser = (text: string) =>
     .replace(/[*_#>`]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+
+const FeatPicture = ({ image }: { image: SrdImage | null }) => <EntityAvatar src={useSrdPicture('option', image?.path)} crop={image?.crops?.avatar} size="md" shape="square" fallback="star" className="realm-picture-rows__picture" />;
 
 /** The painted class or species before the heading of its list; its features have no pictures of their own */
 function EntryList({ title, art, entries, onDetails, detailsLabel }: { title: string; art?: ArtId | null; entries: Entry[]; onDetails: (entry: Entry) => void; detailsLabel: (name: string) => string }) {
@@ -68,6 +76,7 @@ function EntryList({ title, art, entries, onDetails, detailsLabel }: { title: st
         {entries.map((entry) => {
           const inner = (
             <>
+              {entry.image !== undefined && <FeatPicture image={entry.image} />}
               <span className="min-w-0 flex-1">
                 <span className="font-serif text-lg leading-tight font-semibold text-heading">{entry.name}</span>
                 {entry.note && <span className="text-2xs text-fg-muted"> {entry.note}</span>}
@@ -123,7 +132,7 @@ export default function FeaturesTab({ sheet, content, labels, dictionary, facts,
   const feats = sheet.feats
     .map((ref): Entry => {
       const feat = content.get('feat', ref);
-      return { key: searchId.feat(ref), name: labels.entry('feat', ref), description: labels.text(feat?.description), ...(feat?.ai ? { ai: feat.ai } : {}) };
+      return { key: searchId.feat(ref), name: labels.entry('feat', ref), description: labels.text(feat?.description), image: entryImage(feat), ...(feat?.ai ? { ai: feat.ai } : {}) };
     })
     .filter(shown);
 

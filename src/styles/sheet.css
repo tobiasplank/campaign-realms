@@ -1045,6 +1045,7 @@
 .realm-sheet-title--art > :first-child {
   width: 3rem;
   height: 3rem;
+  mask: var(--realm-picture-edge);
 }
 
 /* A trained value: a dot in the room before its name */
@@ -1344,3 +1345,55 @@
   outline: 2.5px solid var(--realm-lamp);
 }
 
+
+/* --- Companions (CompanionsTab.tsx, CompanionCard.tsx) ---------------------- */
+.realm-companion-picture {
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  object-position: 50% 25%;
+  mask: var(--realm-picture-edge);
+  transition: filter 400ms;
+}
+
+.realm-companion-picture[data-side="right"] {
+  object-position: 100% 50%;
+}
+
+.realm-companion-picture[data-down] {
+  filter: grayscale(1);
+}
+
+.realm-companion-value {
+  width: auto;
+  min-width: 4rem;
+  padding-inline: 0.1875rem;
+}
+
+/* Several creatures: chosen by their picture */
+.realm-companion-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.realm-companion-row__item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.realm-companion-row__item[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.realm-companion-row__item:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 2px;
+}

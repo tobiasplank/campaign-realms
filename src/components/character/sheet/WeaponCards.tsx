@@ -52,6 +52,7 @@ import { ammoText, useShots, type Ammo } from './useShots';
 import type { RulesLabels } from '../labels';
 import { useItemCareContext } from '../useItemCare';
 import { useWearerCheck } from '../wearer';
+import RollValue from './RollValue';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter, useSearching } from './searchContext';
 import { useSheetFight } from '../../play/SheetFight';
@@ -340,21 +341,6 @@ function WeaponCard({
       {(attack.unusable || locked) && <p className="text-2xs text-fg-muted">{blocked}</p>}
       {!blocked && ammoState === 'none' && roller && !fight && <p className="text-2xs text-fg-muted">{words.noAmmo}</p>}
     </li>
-  );
-}
-
-/** Attack or damage: the word small, the value large; a button while it can be rolled */
-function RollValue({ term, value, label, onRoll, ready = false }: { term: string; value: string; label: string; onRoll?: () => void; ready?: boolean }) {
-  const inner = (
-    <>
-      <span className="text-2xs text-fg-secondary">{term}</span> <span className="realm-num text-xl font-semibold">{value}</span>
-    </>
-  );
-  if (!onRoll) return <span className="realm-weapon-card__roll">{inner}</span>;
-  return (
-    <button type="button" className="realm-weapon-card__roll realm-rollable realm-cover__keep" data-ready={ready || undefined} aria-label={label} onClick={onRoll}>
-      {inner}
-    </button>
   );
 }
 

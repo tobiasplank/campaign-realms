@@ -190,7 +190,9 @@
   box-shadow: 0 0 0.75rem 0.25rem color-mix(in srgb, var(--realm-lamp) 22%, transparent);
 }
 
-:is(.realm-doll__slot, .realm-doll__hand, .realm-doll__portrait, .realm-item-drop)[data-fits="no"] {
+/* What doesn't take it steps back; its words stay readable */
+:is(.realm-doll__slot, .realm-doll__hand)[data-fits="no"] .realm-item-picture__frame,
+:is(.realm-doll__portrait, .realm-item-drop)[data-fits="no"] {
   opacity: 0.45;
 }
 

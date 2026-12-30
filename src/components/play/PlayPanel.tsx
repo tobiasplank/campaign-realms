@@ -8,7 +8,7 @@
  */
 import { InlineNumber } from './Vitals';
 import HitPointBar from './HitPointBar';
-import type { HitPointChange } from './HitPointDialog';
+import { characterPool, type HitPointChange } from '../../lib/play/hitPointPool';
 import { useEffect, useState, type ReactNode } from 'react';
 import Button from '../base/Button';
 import ConfirmButton from '../base/ConfirmButton';
@@ -349,7 +349,13 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
       </div>
     </div>
 
-      {change && !dead && <HitPointDialog kind={change} state={state} limits={limits} onChange={onChange} onClose={() => setChange(null)} creature={creature !== undefined} dictionary={dictionary} />}
+      {change && !dead && <HitPointDialog
+          kind={change}
+          pool={characterPool(state, limits, onChange, creature !== undefined)}
+          hitDice={limits.hitDice.map(({ die, count }) => ({ die, count, left: count - spentHitDice(state, die) }))}
+          onClose={() => setChange(null)}
+          dictionary={dictionary}
+        />}
       <Dialog open={resting && !dead} title={t.shortRest} onClose={() => setResting(false)} closeLabel={dictionary.ui.close} size="sm">
         <ShortRestPanel
           state={state}
