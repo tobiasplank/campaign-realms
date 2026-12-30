@@ -87,6 +87,8 @@
     --realm-font-body: var(--realm-font-family-alegreya-sans);
     --realm-font-narrative: var(--realm-font-family-alegreya-sans);
     --realm-font-numeric: var(--realm-font-family-garamond);
+    /* The space of Alegreya Sans is only 0.15em wide, so words ran into one another on screens; the text gets this much more between them */
+    --realm-word-gap: 0.07em;
     /* The wordmark (BrandLogo), whatever the member chooses */
     --realm-font-brand: "Realm Wordmark", var(--realm-font-family-garamond);
 
@@ -373,6 +375,7 @@
     --realm-font-body: var(--realm-font-family-inter);
     --realm-font-narrative: var(--realm-font-family-inter);
     --realm-font-numeric: var(--realm-font-family-inter);
+    --realm-word-gap: 0em;
     font-size: 15px;
   }
 
@@ -448,6 +451,15 @@
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
+  }
+
+  /* Browsers take the word gap back in form controls */
+  body,
+  button,
+  input,
+  select,
+  textarea {
+    word-spacing: var(--realm-word-gap);
   }
 
   body {
