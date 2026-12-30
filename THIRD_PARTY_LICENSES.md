@@ -83,6 +83,52 @@ Icons used: `github`, `google`
 
 Icons used: `archive`, `armchair`, `arrow-down`, `arrow-left`, `arrow-left-right`, `arrow-right`, `arrow-up`, `at-sign`, `backpack`, `ban`, `bed`, `bell`, `bell-off`, `bold`, `book-open`, `bot`, `bow-arrow`, `brain`, `brick-wall`, `bring-to-front`, `brush`, `bug`, `calculator`, `calendar-days`, `castle`, `check`, `check-check`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle`, `circle-alert`, `circle-arrow-up`, `circle-check`, `circle-dot`, `circle-help`, `circle-pause`, `circle-play`, `clock`, `cloud-fog`, `coins`, `copy`, `crop`, `crosshair`, `crown`, `database`, `diamond`, `dices`, `door-open`, `download`, `droplet`, `ellipsis-vertical`, `eraser`, `eye`, `eye-off`, `files`, `fingerprint`, `flag`, `flame`, `flask-conical`, `folder`, `footprints`, `gem`, `gift`, `globe`, `grid-3x3`, `grip-horizontal`, `hand`, `hand-coins`, `handshake`, `hard-drive`, `hard-hat`, `heading`, `heart`, `heart-handshake`, `heart-pulse`, `hexagon`, `history`, `hourglass`, `house`, `image`, `image-off`, `info`, `italic`, `key-round`, `landmark`, `languages`, `lasso`, `layers`, `layout-dashboard`, `layout-grid`, `link`, `link-2-off`, `list`, `list-checks`, `list-ordered`, `list-tree`, `loader-circle`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `mail-check`, `map`, `map-pin`, `maximize-2`, `menu`, `message-square`, `minus`, `monitor`, `moon-star`, `mouse-pointer-2`, `music`, `network`, `notebook-pen`, `octagon`, `package`, `palette`, `panels-top-left`, `paw-print`, `pencil`, `plus`, `redo-2`, `rotate-ccw`, `route`, `ruler`, `save`, `scroll-text`, `search`, `send`, `send-to-back`, `settings`, `shield`, `shield-alert`, `shield-check`, `shirt`, `shopping-cart`, `skull`, `sparkle`, `sparkles`, `square`, `star`, `store`, `strikethrough`, `sun`, `sword`, `swords`, `table-2`, `tags`, `text-quote`, `trash-2`, `trees`, `triangle-alert`, `type`, `underline`, `undo-2`, `upload`, `user`, `user-check`, `user-minus`, `user-plus`, `users`, `utensils`, `venetian-mask`, `vote`, `wand-sparkles`, `watch`, `waves`, `weight`, `wind`, `wrench`, `x`, `zap`
 
+## Software
+
+### jSquash WebP
+
+- Package: `@jsquash/webp` 1.5.0 (https://github.com/jamsinclair/jSquash)
+- Author: Jamie Sinclair; based on Squoosh, Copyright 2020 Google Inc.
+- License: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
+- Unmodified
+
+### libwebp
+
+- Part of `@jsquash/webp`, compiled to WebAssembly (https://chromium.googlesource.com/webm/libwebp)
+- License: BSD 3-Clause
+
+```text
+Copyright (c) 2010, Google Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+  * Neither the name of Google nor the names of its contributors may
+    be used to endorse or promote products derived from this software
+    without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 ## Rules Content
 
 ### System Reference Document 5.2.1

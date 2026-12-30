@@ -5,6 +5,7 @@
  * phones refuse large ones. Drawing it anew also drops what cameras write
  * into a file, such as the place it was taken.
  */
+import { encodePicture } from '../images/encode';
 import { lockTile, tileKey } from './tileKeys';
 import { packPlan, storedSize, tileArea, tilePixels, TILE_EDGE, type MapSize, type TileAt } from './tiles';
 
@@ -32,25 +33,16 @@ export interface Sheet {
   picture: () => Promise<Blob>;
 }
 
-/** WebP, or JPEG where the browser can't write WebP (Safari answers with a far larger PNG) */
-async function compressed(write: (type: string) => Promise<Blob | null>): Promise<Blob> {
-  const webp = await write('image/webp');
-  if (webp?.type === 'image/webp') return webp;
-  const jpeg = await write('image/jpeg');
-  if (jpeg?.type !== 'image/jpeg') throw new Error('tile not written');
-  return jpeg;
-}
-
 export function newSheet(): Sheet {
   if (typeof OffscreenCanvas !== 'undefined') {
     const canvas = new OffscreenCanvas(TILE_EDGE, TILE_EDGE);
     const draw = canvas.getContext('2d');
-    if (draw) return { draw, picture: () => compressed((type) => canvas.convertToBlob({ type, quality: QUALITY })) };
+    if (draw) return { draw, picture: () => encodePicture(canvas, QUALITY) };
   }
   const canvas = document.createElement('canvas');
   const draw = canvas.getContext('2d');
   if (!draw) throw new Error('canvas unavailable');
-  return { draw, picture: () => compressed((type) => new Promise((resolve) => canvas.toBlob(resolve, type, QUALITY))) };
+  return { draw, picture: () => encodePicture(canvas, QUALITY) };
 }
 
 /** The cutter of a map whose tiles `draw` paints onto the sheet, which has the tile's size and is empty */

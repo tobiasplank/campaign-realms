@@ -7,6 +7,7 @@
  * before decrypting, then the strict parsers from the rules engine run; a
  * section that fails any step is reported as damaged, never shown in part.
  */
+import { pictureBlob } from '../images/pictureBlob';
 import { apiFetch } from '../api/request';
 import { generateRawAesKey } from '../crypto/aes';
 import { base64ToBytes, bytesToBase64 } from '../crypto/encoding';
@@ -413,10 +414,10 @@ export async function copyPortrait(portrait: PortraitFile, campaignId?: string):
     const response = await apiFetch(portraitSource(portrait).url);
     if (!response.ok) return null;
     const bytes = await decryptPortrait(new Uint8Array(await response.arrayBuffer()), base64ToBytes(portrait.key));
-    const picture = new Blob([bytes.slice().buffer], { type: 'image/webp' });
+    const picture = pictureBlob(bytes);
     // Pictures of the campaign may be larger than portraits
-    const webp = portrait.shared ? (await (await import('../wiki/images')).toWebp(picture, MAX_PORTRAIT_EDGE)).blob : picture;
-    return await uploadPortrait(webp, campaignId);
+    const small = portrait.shared ? (await (await import('../wiki/imageUpload')).toWebp(picture, MAX_PORTRAIT_EDGE)).blob : picture;
+    return await uploadPortrait(small, campaignId);
   } catch {
     return null;
   }

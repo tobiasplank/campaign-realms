@@ -57,6 +57,8 @@ export default defineConfig({
       __REALM_RELEASES__: JSON.stringify(releases),
       __REALM_MIGRATION__: JSON.stringify(latestMigration(import.meta.dirname)),
     },
+    // It finds its .wasm file beside itself, which a bundled copy of the dev server would not
+    optimizeDeps: { exclude: ['@jsquash/webp'] },
     // Top-level await: the i18n core loads the page's dictionary before islands render (fix plan WP-25)
     // One list of browsers for the styles of pages and of parts loaded later, otherwise both ship their own copy of a file
     build: {
