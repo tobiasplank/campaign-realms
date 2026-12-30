@@ -81,6 +81,7 @@
   align-items: center;
   gap: 0.875rem;
   width: 100%;
+  height: 100%;
   min-height: 4.25rem;
   padding: 0.5rem 0.75rem;
   color: var(--realm-ink);
@@ -140,4 +141,55 @@
   .realm-world-side {
     width: 6.5rem;
   }
+}
+
+/* What a person or group belongs to, and its rank there */
+.realm-world-facts {
+  display: grid;
+  max-width: 40rem;
+  padding: 0.25rem 1rem;
+  border: 1px solid transparent;
+  border-image: var(--realm-leaf) 24 fill / 24px / 0 stretch;
+}
+
+.realm-world-facts > div {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 9rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.75rem;
+}
+
+.realm-world-facts > div + div::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  background: var(--realm-ink);
+  opacity: 0.22;
+  mask: var(--realm-line-thin);
+}
+
+.realm-world-facts dt {
+  color: var(--realm-ink-soft);
+}
+
+.realm-world-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.realm-world-facts button {
+  min-height: 2.75rem;
+  color: var(--realm-action);
+  font-weight: 700;
+  text-align: start;
+}
+
+.realm-world-facts button:hover {
+  text-decoration: underline;
 }

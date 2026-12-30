@@ -32,6 +32,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { wikiCode } from '../../lib/wiki/graph';
 import { matchesKind, worldPath, type WorldGraph, type WorldNode } from '../../lib/world';
 import { sortedEntries } from '../../lib/world/folders';
+import { shownMemberships } from '../../lib/world/shown';
 import '../../styles/world.css';
 import styles from '../../styles/world.late.css?url';
 
@@ -192,6 +193,8 @@ export default function WorldEntry(props: {
   const secret = props.isDm && isPerson ? props.links?.secrets.get(node.id) : undefined;
   const fight = fightHref(props.encountersHref, secret?.payload);
   const { questsHref, shopsHref } = props;
+  const article = props.articles.get(node.payload.wikiId ?? '') ?? null;
+  const groups = shownMemberships(node, article, props.graph);
   return (
     <article className="space-y-8">
       <EntryHead {...props} aiTag={<AiTag lang={props.lang} marked={node.payload.ai} onRemove={props.onRemoveAi} />} />
@@ -227,6 +230,28 @@ export default function WorldEntry(props: {
         </div>
       )}
       {confirmation.bar(node.id)}
+      {(groups.length > 0 || article?.rank) && (
+        <dl className="realm-world-facts">
+          {groups.length > 0 && (
+            <div>
+              <dt>{t.partOf}</dt>
+              <dd>
+                {groups.map((group) => (
+                  <button key={group.id} type="button" onClick={() => props.onSelect(group.id)}>
+                    {group.payload.title}
+                  </button>
+                ))}
+              </dd>
+            </div>
+          )}
+          {article?.rank && (
+            <div>
+              <dt>{t.rank}</dt>
+              <dd>{article.rank}</dd>
+            </div>
+          )}
+        </dl>
+      )}
       {props.links && secret && (secret.payload.npcId || secret.payload.statBlock) && (
         <section>
           <h2 className="realm-section-title">

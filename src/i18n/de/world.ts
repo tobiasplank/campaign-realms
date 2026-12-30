@@ -28,7 +28,7 @@ export const texts: typeof english = {
       saved: "Aufenthaltsorte gespeichert; Bretter und Läden ziehen nach.",
     },
     combat: {
-      legend: "Bogen und Werteblock (nur DM)",
+      legend: "Für den Kampf",
       hint: "Spieler sehen diese Verweise nie. Im Kampf zählt der Werteblock; ohne ihn kämpft der NPC-Bogen.",
       npc: "NPC-Bogen",
       npcNone: "Kein NPC-Bogen",
@@ -92,6 +92,8 @@ export const texts: typeof english = {
       newInside: "Neu darin",
       personIn: "{type} in {place}",
       typeIn: "{type}, {place}",
+      partOf: "Gehört zu",
+      rank: "Rang",
       editTitle: "Registereintrag bearbeiten",
       edit: "Bearbeiten",
       save: "Speichern",

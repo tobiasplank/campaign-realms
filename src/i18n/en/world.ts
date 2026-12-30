@@ -26,7 +26,7 @@ export const texts = {
       saved: "Whereabouts saved; boards and shops follow.",
     },
     combat: {
-      legend: "Sheet and stat block (DM only)",
+      legend: "For the fight",
       hint: "Players never see these links. In a fight the stat block is used; without one, the NPC sheet fights.",
       npc: "NPC sheet",
       npcNone: "No NPC sheet",
@@ -90,6 +90,8 @@ export const texts = {
       newInside: "New inside",
       personIn: "{type} in {place}",
       typeIn: "{type}, {place}",
+      partOf: "Belongs to",
+      rank: "Rank",
       editTitle: "Edit register entry",
       edit: "Edit",
       save: "Save",
