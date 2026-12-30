@@ -6,6 +6,7 @@
  * campaign membership.
  */
 import CampaignAreaLayout from '../../../../../layouts/CampaignAreaLayout.astro';
+import HeadPicture from '../../../../../components/base/HeadPicture';
 import { NpcPageFallback } from '../../../../../components/campaign/players/NpcPlaceholder';
 import NpcPage from '../../../../../components/campaign/players/NpcPage';
 import { memberPage } from '../../../../../lib/campaignContent/pages';
@@ -28,6 +29,7 @@ const [rulesFiles, { data: settings }] = await Promise.all([
 ---
 
 <CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="npcs" width="wide">
+  <div class="realm-sheet-landscape"><HeadPicture id="banner-forest" /></div>
   <NpcPage
     client:only="react"
     lang={locale}

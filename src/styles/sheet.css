@@ -1567,7 +1567,9 @@ button.realm-pack-list__name:focus-visible {
  * ------------------------------------------------------------------------- */
 .realm-sheet {
   container: realm-sheet / inline-size;
-  --realm-sheet-top: calc(4rem + var(--realm-top-inset));
+  /* The bar above the page, and where what stays in view begins below it */
+  --realm-sheet-over: calc(4rem + var(--realm-top-inset));
+  --realm-sheet-top: var(--realm-sheet-over);
 }
 
 /* Two columns of lists beside the head need more than the usual width */
@@ -1575,9 +1577,22 @@ button.realm-pack-list__name:focus-visible {
   max-width: 88rem;
 }
 
-/* Campaign pages scroll in a box of their own, which starts below the navbar */
+/* Campaign pages scroll in a box of their own; upon the painting it begins behind the header */
 .realm-workspace .realm-sheet {
-  --realm-sheet-top: 0px;
+  --realm-sheet-over: var(--realm-head-height, 0px);
+}
+
+/* Values stand all over it: only a breath of the landscape */
+.realm-sheet-landscape img {
+  opacity: 0.42;
+}
+
+/* Upon the painting the navbar gets its ground once the page scrolls under it */
+[data-upon-picture]:not([data-scrolled]) .realm-navbar {
+  border-color: transparent;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 
 .realm-sheet__grid {
@@ -1802,6 +1817,9 @@ button.realm-pack-list__name:focus-visible {
     position: sticky;
     top: var(--realm-sheet-top, calc(4rem + var(--realm-top-inset)));
     z-index: 18;
+  }
+
+  .realm-sheet-bar[data-stuck] {
     background: var(--realm-ground);
   }
 
@@ -1876,6 +1894,35 @@ button.realm-pack-list__name:focus-visible {
     mask: linear-gradient(#000 45%, transparent 97%);
   }
 
+  /* The navbar scrolls away: name, values and tabs are what stays */
+  [data-upon-picture] .realm-navbar {
+    position: relative;
+  }
+
+  [data-upon-picture] .realm-sheet {
+    --realm-sheet-top: var(--realm-top-inset);
+  }
+
+  /* It begins at the top of the window, the bar lies upon it; the painting stays for wider pages */
+  body:has(.realm-sheet-head__picture) .realm-head-picture {
+    display: none;
+  }
+
+  body:has(.realm-head-picture) .realm-sheet-head__picture {
+    height: calc(min(21rem, 100vw) + 2rem);
+    margin-top: calc(-1 * (var(--realm-sheet-over) + 1.5rem));
+  }
+
+  .realm-sheet-head__picture::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: 6rem;
+    background: linear-gradient(color-mix(in srgb, var(--realm-ground) 72%, transparent), color-mix(in srgb, var(--realm-ground) 50%, transparent) 55%, transparent);
+    pointer-events: none;
+  }
+
   .realm-sheet-head__identity {
     position: relative;
   }
@@ -1894,6 +1941,7 @@ button.realm-pack-list__name:focus-visible {
       display: block;
     }
 
+    body:has(.realm-head-picture) & .realm-sheet-head__picture,
     .realm-sheet-head__picture {
       height: 14rem;
       margin-bottom: -5rem;

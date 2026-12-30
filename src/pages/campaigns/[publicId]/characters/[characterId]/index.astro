@@ -17,6 +17,7 @@ import { parseCharacterRules } from '../../../../../lib/campaign/rules';
 import { spellsOnlyAfterRest } from '../../../../../lib/campaign/spellRule';
 import { isCampaignDm } from '../../../../../lib/rbac';
 import { SOURCE_PARTS } from '../../../../../lib/srd/rulesFiles';
+import HeadPicture from '../../../../../components/base/HeadPicture';
 import { pageRulesFiles } from '../../../../../lib/srd/rulesFilesServer';
 import { resolveLocale } from '../../../../../i18n';
 const { t } = Astro.locals;
@@ -44,6 +45,7 @@ const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro
 {
   sheet && shown ? (
     <CampaignAreaLayout campaign={shown} userRole={sheet.ownRole} locale={locale} title={`${t('characters.review.heading')}`} width="wide">
+      <div class="realm-sheet-landscape"><HeadPicture id="banner-forest" /></div>
       <CharacterReview
         client:only="react"
         lang={locale}

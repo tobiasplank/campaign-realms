@@ -8,6 +8,8 @@
 import Layout from './Layout.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
+import HeadPicture from '../components/base/HeadPicture';
+import type { ArtId } from '../lib/art';
 import type { UnitSystem } from '../lib/ui/units';
 
 interface Props {
@@ -16,14 +18,17 @@ interface Props {
   units?: UnitSystem;
   /** Wider page (character wizard: class cards with emblems) */
   wide?: boolean;
+  /** A painting behind the navbar and the top of the page (character sheets) */
+  picture?: ArtId;
 }
 
-const { title, units, wide = false } = Astro.props;
+const { title, units, wide = false, picture } = Astro.props;
 const user = Astro.locals.user;
 ---
 
 <Layout title={title} units={units}>
-  <div class="min-h-screen flex flex-col">
+  <div class:list={['min-h-screen flex flex-col', picture && 'relative isolate']} data-upon-picture={picture}>
+    {picture && <div class="realm-sheet-landscape"><HeadPicture id={picture} /></div>}
     <AppNavbar sticky brandHref="/dashboard">
       {Astro.slots.has('clock') && <div slot="middle" class="hidden" data-session-clock></div>}
       {user && <ProfileDropdown user={user} />}
@@ -36,3 +41,13 @@ const user = Astro.locals.user;
     </main>
   </div>
 </Layout>
+
+<script>
+  // Upon a painting the navbar has no ground of its own until the page scrolls under it (sheet.css)
+  const page = document.querySelector<HTMLElement>('[data-upon-picture]');
+  if (page) {
+    const mark = () => page.toggleAttribute('data-scrolled', window.scrollY > 8);
+    mark();
+    window.addEventListener('scroll', mark, { passive: true });
+  }
+</script>
