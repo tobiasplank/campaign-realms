@@ -27,7 +27,7 @@ import type { PartyPayload, PartyPicture } from '../campaign/party';
 import type { CastRepair, RollMessage, RollOccasion } from '../campaign/rollStream';
 import type { PaperLook } from '../campaign/paperLook';
 import type { CharacterOptionRule, EntryKind, EntryPayload, NotePayload, RulesetManifest } from '../campaignContent/payload';
-import type { CalendarPayload } from '../calendar/index';
+import type { CalendarMonth, CalendarPayload } from '../calendar/index';
 import type { CatalogIndex } from '../catalog/model';
 import type { CharacterEdit, EditedBuild } from '../characters/edits';
 import type { CharacterSectionName } from '../crypto/characterSections';
@@ -140,7 +140,7 @@ interface OptionalFields {
   world: OptionalKeys<WorldNodePayload>;
   world_secret: OptionalKeys<WorldSecretPayload | WorldLinksPayload | HiddenWhereaboutsPayload>;
   whereabouts: OptionalKeys<WhereaboutsPayload>;
-  calendar: OptionalKeys<CalendarPayload>;
+  calendar: OptionalKeys<CalendarPayload> | Inside<'months[]', CalendarMonth>;
   plan_folder: OptionalKeys<PlanFolderPayload>;
   plan_entry: OptionalKeys<PlanEntryPayload>;
   map: OptionalKeys<MapPayload> | Inside<'fog', MapFog> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink> | Inside<'places[]', MapPlace>;
@@ -357,7 +357,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   world: { ...v1('world', 'src/lib/world/node.ts', '0.29.0-alpha'), changed: { entry: '20261225-world-tree-data' }, optional: { ai: true, image: true, memberOf: true } },
   world_secret: { ...v1('world', 'src/lib/world/links.ts', ''), changed: { entry: '20261225-hidden-whereabouts' }, optional: { parentId: true, wikiId: true } },
   whereabouts: { ...v1('world', 'src/lib/world/whereabouts.ts', '0.30.0-alpha'), changed: { entry: '20261225-hidden-whereabouts' }, optional: { apart: true } },
-  calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), optional: {} },
+  calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), changed: { entry: '20261230-shared-rest' }, optional: { time: true, clockOnly: true, 'months[].outsideWeek': true } },
   plan_folder: { ...v1('planning', 'src/lib/planning/entry.ts', '0.14.0-alpha'), optional: {} },
   plan_entry: { ...v1('planning', 'src/lib/planning/entry.ts', '0.29.0-alpha'), changed: { entry: '20261223-planning-tables' }, optional: { ai: true } },
 

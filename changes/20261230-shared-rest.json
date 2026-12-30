@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "world": "major",
+    "assistant": "patch"
+  },
+  "summary": "The campaign calendar knows the time of day, and feast days between two months can stand outside the week",
+  "minClient": true
+}

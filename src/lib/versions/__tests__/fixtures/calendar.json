@@ -20,5 +20,30 @@
       "firstWeekday": 0,
       "current": {"year": 1, "month": 0, "day": 1}
     }
+  },
+  {
+    "name": "time of day and a feast day outside the week",
+    "value": {
+      "v": 1,
+      "months": [{"name": "Thaw", "days": 30}, {"name": "Lantern Feast", "days": 1, "outsideWeek": true}, {"name": "Reed", "days": 28}],
+      "weekdays": ["Oar", "Net", "Rest"],
+      "yearLabel": "",
+      "firstWeekday": 0,
+      "current": {"year": 3, "month": 1, "day": 1},
+      "time": 870
+    }
+  },
+  {
+    "name": "only the time of day, no calendar set up",
+    "value": {
+      "v": 1,
+      "months": [{"name": "Day", "days": 400}],
+      "weekdays": [],
+      "yearLabel": "",
+      "firstWeekday": 0,
+      "current": {"year": 1, "month": 0, "day": 3},
+      "time": 0,
+      "clockOnly": true
+    }
   }
 ]

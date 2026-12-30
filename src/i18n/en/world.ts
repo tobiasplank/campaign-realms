@@ -155,6 +155,8 @@ export const texts = {
     monthFallback: "Month {number}",
     days: "Days",
     addMonth: "Add month",
+    outsideWeek: "Does not count towards the week",
+    outsideWeekHint: "For feast days between two months: they have no weekday, and afterwards the week goes on where it stopped.",
     weekdays: "Weekdays",
     weekdaysHint: "Leave empty for a calendar without weeks.",
     weekdayName: "Weekday {number}",
