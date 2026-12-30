@@ -19,11 +19,12 @@ import { NPC_CONTENT } from './kinds';
 import { emptyCompanionPlay, setCompanionNotes } from '../play/companions';
 import { setCompanionPlay, setPlayNotes, setTurnNote, type CharacterPlayState } from '../play/state';
 import type { CharacterSheetSection } from '../rules/srd521/parse';
-import { withSheetText } from './secret';
+import { withSheetText, type NpcBase } from './secret';
 import type { NpcListResponse, NpcRecord } from './wire';
 
 interface OpenSecret {
   text: string;
+  base?: NpcBase;
   /** Null while nothing is stored */
   row: { handle: ContentHandle; rekey: boolean } | null;
 }
@@ -40,7 +41,10 @@ async function openSecret(campaignId: string, npcId: string, keys: CampaignKeys,
   for (const record of records) {
     const opened = await openCampaignContent(NPC_CONTENT, record, keys, identity);
     if (!opened.ok) locked ||= opened.reason === 'no-key';
-    else if (sameNpc(opened.value.payload.npcId, npcId)) return { text: opened.value.payload.text, row: { handle: opened.handle, rekey: record.rekeyRequired } };
+    else if (sameNpc(opened.value.payload.npcId, npcId)) {
+      const { text, base } = opened.value.payload;
+      return { text, ...(base ? { base } : {}), row: { handle: opened.handle, rekey: record.rekeyRequired } };
+    }
   }
   if (locked) throw new Error('npc-secret-locked');
   return { text: '', row: null };
@@ -53,11 +57,11 @@ export async function changeNpcSecret(campaignId: string, npcId: string, change:
   const dm = keys.keys.dm;
   if (!dm) throw new Error('keys-missing');
   for (let attempt = 0; ; attempt += 1) {
-    const { text, row } = await openSecret(campaignId, npcId, keys, identity);
+    const { text, base, row } = await openSecret(campaignId, npcId, keys, identity);
     const next = change(text);
     if (next === text) return;
     const save = (at: { previous: ContentHandle; rekey: boolean } | { id: string }) =>
-      saveWithRetry(() => saveCampaignContent(NPC_CONTENT, { campaignId, kind: 'npc_secret', visibility: 'gm', payload: { v: 1, npcId, text: next }, ...at }, keys, identity));
+      saveWithRetry(() => saveCampaignContent(NPC_CONTENT, { campaignId, kind: 'npc_secret', visibility: 'gm', payload: { v: 1, npcId, text: next, ...(base ? { base } : {}) }, ...at }, keys, identity));
     try {
       if (row) await save({ previous: row.handle, rekey: row.rekey });
       else {

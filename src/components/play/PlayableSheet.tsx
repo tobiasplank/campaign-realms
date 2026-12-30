@@ -39,7 +39,7 @@ import ConditionsBar from './ConditionsBar';
 import { showSheetConflict } from './ownPlayState';
 import { useFittedPlay } from './useFittedPlay';
 import { useExternal, type ExternalState } from './useExternal';
-import { usePlayState, type PlayStateRebase, type PlayStateStore, type PlayStateWriter } from './usePlayState';
+import { usePlayState, type HeardRevision, type PlayStateRebase, type PlayStateStore, type PlayStateWriter } from './usePlayState';
 import type { EncounterLinkTarget } from '../encounters/useEncounterLink';
 import { SheetFightContext, type SheetFight } from './SheetFight';
 import { encodeSheetAct, SHEET_ACT_MAX, sheetActTarget } from '../../lib/encounters/sheetAct';
@@ -88,6 +88,7 @@ export function PlaySession({
   writable,
   store,
   rebase,
+  heard = null,
   userId,
   opened,
   sheet,
@@ -126,8 +127,10 @@ export function PlaySession({
   /** False while the sections can't be written (rekey pending) */
   writable: boolean;
   store: PlayStateWriter;
-  /** The owner: how changes go on top of what another device stored */
+  /** The owner, and whoever plays an NPC: how changes go on top of what another device stored */
   rebase?: PlayStateRebase<CharacterPlayState>;
+  /** NPCs: the revision of the play state the page last loaded (`usePlayState`) */
+  heard?: HeardRevision;
   /** Who rolls (roll log) */
   userId: string;
   opened: PlayOpened;
@@ -150,7 +153,7 @@ export function PlaySession({
     enabled: !opened.stateDamaged && writable,
     store,
     onConflict: (own) => showSheetConflict(dictionary, own),
-    ...(rebase ? { rebase } : {}),
+    ...(rebase ? { rebase, heard } : {}),
     ...(channel ? { channel, parse: parsePlayState } : {}),
   });
   const { update, leader } = stored;

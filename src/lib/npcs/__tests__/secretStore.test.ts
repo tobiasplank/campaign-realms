@@ -9,7 +9,7 @@ interface Row {
   id: string;
   revision: number;
   createdAt: string;
-  payload: { v: 1; npcId: string; text: string };
+  payload: { v: 1; npcId: string; text: string; base?: NpcBase };
   /** Why it can't be opened */
   closed?: string;
 }
@@ -86,7 +86,7 @@ const OTHER = '0193a1b2-0000-7000-8000-00000000c0df';
 
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
-import { NPC_SECRET_MAX, parseNpcSecret, withSheetText } from '../secret';
+import { NPC_SECRET_MAX, parseNpcSecret, withSheetText, type NpcBase } from '../secret';
 import { changeNpcSecret, deleteNpcWithSecret, saveNpcSecret, fetchSettledNpcs, loadNpcSecret, npcSecretRowId, settleNpc, settleNpcStories } from '../secretStore';
 import type { NpcRecord } from '../wire';
 
@@ -107,6 +107,13 @@ describe('the note', () => {
     const value = { v: 1, npcId: NPC, text: '' };
     expect(parseNpcSecret(value)).toEqual(value);
     for (const wrong of [{ ...value, v: 2 }, { ...value, npcId: 'x' }, { ...value, more: 1 }, { ...value, text: 1 }, { ...value, text: 'a'.repeat(NPC_SECRET_MAX + 1) }]) expect(parseNpcSecret(wrong)).toBeNull();
+  });
+
+  it('reads the creature the values come from, with or without a fingerprint', () => {
+    const assigned = '00000000-0000-7000-8000-000000000001';
+    const read = (base: unknown) => parseNpcSecret({ v: 1, npcId: NPC, text: '', base });
+    for (const base of [{ assigned, ref: 'srd:goblin-warrior', print: 'ab'.repeat(32) }, { assigned, ref: `campaign:${assigned}` }, { assigned, ref: 'commoner' }]) expect(read(base)?.base).toEqual(base);
+    for (const base of [null, 'srd:wolf', {}, { ref: 'srd:wolf' }, { assigned: 'x', ref: 'srd:wolf' }, { assigned, ref: 'Goblin Warrior' }, { assigned, ref: 'srd:Wolf' }, { assigned, ref: 'campaign:1' }, { assigned, ref: `srd:${'a'.repeat(200)}` }, { assigned, ref: 'srd:wolf', print: 'ab' }, { assigned, ref: 'srd:wolf', name: 'Wolf' }]) expect(read(base)).toBeNull();
   });
 
   it('takes a text from the sheet once', () => {
@@ -231,6 +238,13 @@ describe('a character that became an NPC', () => {
 });
 
 describe('changes of the note', () => {
+  it('keeps the creature the values come from', async () => {
+    const base: NpcBase = { assigned: OTHER, ref: 'srd:wolf' };
+    server.rows = [row({ payload: { v: 1, npcId: NPC, text: 'Old', base } })];
+    await changeNpcSecret('c', NPC, () => 'New', keys, dm);
+    expect(rows()[0].payload).toEqual({ v: 1, npcId: NPC, text: 'New', base });
+  });
+
   it('writes over the stored row and never touches the one of another NPC', async () => {
     server.rows = [row({ id: 'other', payload: { v: 1, npcId: OTHER, text: 'Theirs' } }), row()];
     await changeNpcSecret('c', NPC, () => 'New', keys, dm);
