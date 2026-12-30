@@ -75,6 +75,10 @@ export function reworded(stage: StagePayload, id: string, line: string | undefin
   return { ...stage, shown: shown?.id === id ? change(shown) : shown, today: today.map((piece) => (piece.id === id ? change(piece) : piece)) };
 }
 
+/** Out of what was shown today, but still on the table if it lies there: from now on it is shown only once */
+export const onlyOnTable = (stage: StagePayload, id: string): StagePayload =>
+  stage.today.some((piece) => piece.id === id) ? { ...stage, today: stage.today.filter((piece) => piece.id !== id) } : stage;
+
 /** Without a piece anywhere, so the row everyone reads holds neither its file nor its key: before it is deleted, or when it was shown by mistake */
 export const withoutPiece = (stage: StagePayload, id: string): StagePayload =>
   isOnStage(stage, id) ? { ...stage, shown: stage.shown?.id === id ? null : stage.shown, today: stage.today.filter((piece) => piece.id !== id) } : stage;
