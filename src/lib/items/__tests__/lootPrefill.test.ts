@@ -62,6 +62,7 @@ describe('loot prefill', () => {
   });
 
   it('names the defeated NPCs with what was planned, and drops anything malformed', () => {
+    stubStorage();
     const id = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
     const read = (npcs: unknown) => {
       sessionStorage.setItem(`realm-loot:${C}`, JSON.stringify({ v: 1, title: 'x', characters: [], xp: 0, gear: [], npcs }));

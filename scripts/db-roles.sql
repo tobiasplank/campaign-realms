@@ -6,7 +6,7 @@
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
--- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights. Works on accounts and campaigns of its own and rolls
+-- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights; and rows that follow what a member can open. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -3437,5 +3437,77 @@ begin
   raise notice 'The loot of a fight is handed out once or skipped, and handing out wins.';
 end;
 $loot$;
+
+-- Rows a member can open (20261230095500): editors of wiki entries and acceptances of quests with their entry, storage
+-- and the list of files for DM roles and for one's own; files themselves open as before
+do $opens$
+declare
+  v_camp uuid;
+  v_far uuid;
+  v_entry uuid := gen_random_uuid();
+  v_quest uuid := gen_random_uuid();
+  v_char uuid;
+  v_name text;
+  v_seen text;
+  v_got text;
+  v_editors text;
+  v_quests text;
+  v_file text;
+begin
+  insert into t_users (name) values ('openowner'), ('opendm'), ('openplayer'), ('openother'), ('openguest'), ('openfar');
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || name), now() - interval '100 days', now()
+  from t_users where name like 'open%';
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('openowner'), 'Open test') returning id into v_camp;
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('openfar'), 'Far open test') returning id into v_far;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('openowner'), 'owner'), (v_camp, pg_temp.uid('opendm'), 'dm'), (v_camp, pg_temp.uid('openplayer'), 'player'),
+    (v_camp, pg_temp.uid('openother'), 'player'), (v_camp, pg_temp.uid('openguest'), 'guest'), (v_far, pg_temp.uid('openfar'), 'owner');
+  insert into public.characters (owner_id, campaign_id) values (pg_temp.uid('openplayer'), v_camp) returning id into v_char;
+  insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+  select e.id, v_camp, pg_temp.uid('opendm'), e.kind, 'party', 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01'
+  from (values (v_entry, 'wiki'), (v_quest, 'quest')) as e (id, kind);
+  insert into public.wiki_editors (campaign_id, content_id, character_id) values (v_camp, v_entry, v_char);
+  insert into public.campaign_quest_acceptances (quest_id, campaign_id, character_id, accepted_by) values (v_quest, v_camp, v_char, pg_temp.uid('openplayer'));
+  v_editors := format('select 1 from public.wiki_editors where content_id = %L', v_entry);
+  v_quests := format('select 1 from public.campaign_quest_acceptances where quest_id = %L', v_quest);
+
+  foreach v_seen in array array['party', 'gm', 'selected', 'selected for the player', 'selected before'] loop
+    update public.campaign_content set visibility = split_part(v_seen, ' ', 1), key_version = key_version + 1, revision = revision + 1 where id in (v_entry, v_quest);
+    if v_seen = 'selected for the player' then
+      insert into public.campaign_content_key_grants (content_id, campaign_id, key_version, recipient_kind, recipient_id, wrapped_key)
+      select c.id, v_camp, c.key_version, 'user', pg_temp.uid('openplayer'), '\x01' from public.campaign_content c where c.id in (v_entry, v_quest);
+    end if;
+    v_got := '';
+    foreach v_name in array array['openowner', 'opendm', 'openplayer', 'openother', 'openguest', 'openfar'] loop
+      perform pg_temp.expect('editors and acceptances go together: ' || v_seen || ' ' || v_name, pg_temp.try_as(v_name, v_editors), pg_temp.try_as(v_name, v_quests));
+      if pg_temp.try_as(v_name, v_editors) = 'ok' then v_got := v_got || ' ' || substr(v_name, 5); end if;
+    end loop;
+    perform pg_temp.expect('who opens the rows: ' || v_seen, v_got, case v_seen when 'party' then ' owner dm player other guest' when 'selected for the player' then ' owner dm player' else ' owner dm' end);
+  end loop;
+  perform pg_temp.expect('a DM role takes the right to write', pg_temp.try_as('opendm', format('delete from public.wiki_editors where content_id = %L', v_entry)), 'ok');
+  perform pg_temp.expect('and gives it again', pg_temp.try_as('opendm', format('insert into public.wiki_editors (campaign_id, content_id, character_id) values (%L, %L, %L) returning id', v_camp, v_entry, v_char)), 'ok');
+
+  insert into public.storage_usage (subject_type, subject_id) values ('campaign', v_camp), ('user', pg_temp.uid('openplayer')), ('user', pg_temp.uid('openother')) on conflict do nothing;
+  v_file := v_camp || '/open-';
+  insert into public.media_objects (bucket_id, object_path, subject_type, subject_id, uploaded_by, byte_size) values
+    ('campaign-assets-secure', v_file || 'dm.bin', 'campaign', v_camp, pg_temp.uid('opendm'), 5),
+    ('campaign-assets-secure', v_file || 'player.bin', 'campaign', v_camp, pg_temp.uid('openplayer'), 5),
+    ('user-avatars', pg_temp.uid('openother') || '/open.webp', 'user', pg_temp.uid('openother'), pg_temp.uid('openother'), 5);
+  foreach v_name in array array['openowner', 'opendm', 'openplayer', 'openother', 'openguest', 'openfar'] loop
+    v_seen := case when v_name in ('openowner', 'opendm') then 'ok' else 'nothing' end;
+    perform pg_temp.expect('storage of the campaign: ' || v_name, pg_temp.try_as(v_name, format('select 1 from public.storage_usage where subject_id = %L', v_camp)), v_seen);
+    perform pg_temp.expect('its parts: ' || v_name, pg_temp.try_as(v_name, format('select * from public.campaign_storage_breakdown(%L)', v_camp)), case v_seen when 'ok' then 'ok' else '42501' end);
+    perform pg_temp.expect('a file of a DM role: ' || v_name, pg_temp.try_as(v_name, format('select 1 from public.media_objects where object_path = %L', v_file || 'dm.bin')), v_seen);
+    perform pg_temp.expect('a file of a player: ' || v_name, pg_temp.try_as(v_name, format('select 1 from public.media_objects where object_path = %L', v_file || 'player.bin')), case v_name when 'openplayer' then 'ok' else v_seen end);
+    perform pg_temp.expect('a picture of an account: ' || v_name, pg_temp.try_as(v_name, format('select 1 from public.media_objects where object_path like %L', '%/open.webp')), case v_name when 'openother' then 'ok' else 'nothing' end);
+    perform pg_temp.expect('the file itself opens for members: ' || v_name, public.can_read_media(pg_temp.uid(v_name), 'campaign-assets-secure', v_file || 'dm.bin')::text, (v_name <> 'openfar')::text);
+  end loop;
+  perform pg_temp.expect('one''s own storage', pg_temp.try_as('openplayer', format('select 1 from public.storage_usage where subject_id = %L', pg_temp.uid('openplayer'))), 'ok');
+  perform pg_temp.expect('nobody else''s', pg_temp.try_as('openplayer', format('select 1 from public.storage_usage where subject_id = %L', pg_temp.uid('openother'))), 'nothing');
+  raise notice 'Editors, acceptances, storage and files are listed for whoever can open them.';
+end;
+$opens$;
 
 rollback;

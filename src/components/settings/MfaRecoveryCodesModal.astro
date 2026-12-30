@@ -91,6 +91,7 @@ const clientStrings = {
 </dialog>
 
 <script>
+  import { openModal } from '../../lib/ui/modal';
   import { showToast } from '../../lib/ui/toast';
 
   // Native dialog: focus moves in, the page behind is inert, Escape closes it and focus returns
@@ -108,7 +109,7 @@ const clientStrings = {
 
     let currentCodes: string[] = [];
 
-    function openModal(codes: string[]) {
+    function show(codes: string[]) {
       currentCodes = codes;
       if (grid) {
         // Built as nodes with textContent: never HTML from a string ([SEC-6])
@@ -121,7 +122,7 @@ const clientStrings = {
           })
         );
       }
-      if (!modal.open) modal.showModal();
+      openModal(modal);
     }
 
     // Copy action
@@ -166,7 +167,7 @@ const clientStrings = {
     window.addEventListener('open-recovery-codes-modal', (e: Event) => {
       const detail = e instanceof CustomEvent ? e.detail : null;
       const codes: unknown = detail && typeof detail === 'object' ? detail.codes : null;
-      if (Array.isArray(codes) && codes.every((code) => typeof code === 'string')) openModal(codes);
+      if (Array.isArray(codes) && codes.every((code) => typeof code === 'string')) show(codes);
     });
   }
 

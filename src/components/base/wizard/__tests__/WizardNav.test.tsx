@@ -7,7 +7,7 @@ import type { WizardStep } from '../types';
 const step = (key: string, more: Partial<WizardStep<null>> = {}): WizardStep<null> => ({ key, label: `Label ${key}`, render: () => null, ...more });
 
 function Nav({ steps }: { steps: WizardStep<null>[] }) {
-  return <WizardNav wizard={useWizard(steps, null)} title="Steps" counterTemplate="{current} of {total}" />;
+  return <WizardNav wizard={useWizard(steps, null)} title="Steps" />;
 }
 
 const current = (html: string) => [...html.matchAll(/aria-current="step"/g)].length;
@@ -18,7 +18,6 @@ describe('wizard navigation', () => {
     expect(html).toContain('Label class');
     expect(html).toContain('Label spells');
     expect(html).not.toContain('Label species');
-    expect(html).toContain('1 of 2');
     expect(current(html)).toBe(1);
     expect(html).toMatch(/aria-expanded="true"/);
     expect(html).toMatch(/aria-expanded="false"/);

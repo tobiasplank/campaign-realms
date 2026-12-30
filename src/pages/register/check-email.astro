@@ -16,7 +16,6 @@ const { t } = Astro.locals;
 const redirect = safeRedirectPath(Astro.url.searchParams.get('redirect'));
 const strings = {
   sent: t('auth.confirm.resent'),
-  rateLimited: t('auth.errors.rateLimited'),
   failed: t('auth.errors.unknownError'),
 };
 ---
@@ -41,7 +40,8 @@ const strings = {
       </Button>
       <p class="text-2xs text-fg-muted">{t('auth.confirm.hint')}</p>
     </form>
-    <div class="text-center">
+    <div class="space-y-1 text-center">
+      <p class="text-sm text-fg-secondary">{t('auth.confirm.haveAccount')}</p>
       <Link href={`/login?redirect=${encodeURIComponent(redirect)}`} variant="ghost" size="sm">{t('auth.confirm.backToLogin')}</Link>
     </div>
   </div>
@@ -56,7 +56,7 @@ const strings = {
   const root = document.querySelector<HTMLElement>('[data-check-email]');
   const form = root?.querySelector<HTMLFormElement>('[data-resend-form]');
   if (root && form) {
-    const strings: { sent: string; rateLimited: string; failed: string } = JSON.parse(root.dataset.strings || '{}');
+    const strings: { sent: string; failed: string } = JSON.parse(root.dataset.strings || '{}');
     const input = form.querySelector<HTMLInputElement>('input[name="email"]');
     const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
     const known = pendingEmail();
@@ -78,7 +78,7 @@ const strings = {
           body: JSON.stringify({ email: input.value, redirect: root.dataset.redirect }),
         });
         if (response.ok) showToast(strings.sent);
-        else showToast(response.status === 429 ? strings.rateLimited : strings.failed, response.status === 429 ? 'warning' : 'danger');
+        else showToast(strings.failed, 'danger');
       } catch {
         showToast(strings.failed, 'danger');
       } finally {

@@ -3,7 +3,7 @@
  * WizardLayout: page shell for every wizard (campaign creation and
  * settings, character creation). Navbar on top, wizard island below. What
  * the slot "clock" holds stands between them and may use the middle of the
- * navbar (SessionClock.tsx).
+ * navbar (SessionClock.tsx). A wizard puts its own bar into the navbar.
  */
 import Layout from './Layout.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
@@ -11,6 +11,7 @@ import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
 import HeadPicture from '../components/base/HeadPicture';
 import type { ArtId } from '../lib/art';
 import type { UnitSystem } from '../lib/ui/units';
+import '../styles/wizard.css';
 
 interface Props {
   title: string;
@@ -18,7 +19,7 @@ interface Props {
   units?: UnitSystem;
   /** Wider page (character wizard: class cards with emblems) */
   wide?: boolean;
-  /** A painting behind the navbar and the top of the page (character sheets); the dice stand in the navbar */
+  /** A painting behind the navbar and the top of the page (character sheets, wizards); the dice stand in the navbar */
   picture?: ArtId;
 }
 
@@ -27,7 +28,7 @@ const user = Astro.locals.user;
 ---
 
 <Layout title={title} units={units}>
-  <div class:list={['min-h-screen flex flex-col', picture && 'relative isolate']} data-upon-picture={picture}>
+  <div class="realm-wizard-page min-h-screen flex flex-col" data-upon-picture={picture}>
     {picture && <div data-soft-picture><HeadPicture id={picture} /></div>}
     <AppNavbar sticky brandHref="/dashboard">
       {Astro.slots.has('clock') && <div slot="middle" class="hidden" data-session-clock></div>}
@@ -44,7 +45,7 @@ const user = Astro.locals.user;
 </Layout>
 
 <script>
-  // Upon a painting the navbar has no ground of its own until the page scrolls under it (sheet.css)
+  // Upon a painting the navbar has no ground of its own until the page scrolls under it (sheet.css, wizard.css)
   const page = document.querySelector<HTMLElement>('[data-upon-picture]');
   if (page) {
     const mark = () => page.toggleAttribute('data-scrolled', window.scrollY > 8);

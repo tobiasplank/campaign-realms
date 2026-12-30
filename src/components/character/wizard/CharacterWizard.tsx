@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../../base/Icon';
 import Toggle from '../../base/Toggle';
+import { wizardSearch } from '../../base/wizard/WizardSearch';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
@@ -542,7 +543,6 @@ export function Editor({
     <Wizard
       title={forPlayer?.npc?.title ?? (initialStored ? t.editTitle : t.createTitle)}
       subtitle={forPlayer?.npc?.subtitle ?? (campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle)}
-      icon="user-plus"
       steps={steps}
       data={data}
       onUpdate={update}
@@ -551,7 +551,7 @@ export function Editor({
       submittingLabel={editing || forPlayer ? dictionary.wizard.saving : t.submitting}
       saveAnytime={editing}
       requestedStep={requestedStep}
-      search={t.search}
+      search={wizardSearch(t.search)}
       isSubmitting={submitting}
       onSubmit={() => void handleSubmit()}
       cancelHref={cancelHref}
