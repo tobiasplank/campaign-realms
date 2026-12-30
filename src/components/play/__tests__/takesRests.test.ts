@@ -215,6 +215,25 @@ describe('a rest of the group', () => {
     expect([stored.value.damage, stored.revision, server.told]).toEqual([12, 4, [[A]]]);
   });
 
+  it('that is gone by the time the player comes back leaves the sheet as it is', async () => {
+    dmChanges('late', 3000, { damage: 4 });
+    open();
+    await wait(3000);
+    expect([view.rested, view.idle, stored.value.damage, stored.value.groupRest ?? null, server.told]).toEqual([true, true, 4, null, []]);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it('that goes while the page is open holds nothing up', async () => {
+    server.fails = 1;
+    server.rests = [long(A, 1000)];
+    open();
+    await wait(1000);
+    server.rests = [];
+    server.signal();
+    await wait(4000);
+    expect([view.rested, view.idle, stored.value.damage, server.told]).toEqual([true, true, 12, []]);
+  });
+
   it('is asked for again after a failure, and only after a signal about rests', async () => {
     server.fails = 1;
     server.rests = [long(A, 1000)];

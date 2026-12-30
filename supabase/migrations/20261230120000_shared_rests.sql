@@ -12,8 +12,8 @@
 -- to the terms of that moment, so a change takes it back, and an answer to
 -- terms that are gone is refused.
 --
--- A started rest stays until every character has taken it over, at most 400
--- days, as what a fight changed does (character_play_requests).
+-- A started rest stays until every character has taken it over, at most 30
+-- days. Whoever comes back later finds none and keeps the sheet as it was.
 
 create table public.campaign_rests (
   id           uuid primary key,
@@ -293,7 +293,8 @@ grant execute on function public.take_campaign_rests(uuid, uuid[]) to authentica
 
 /*
  * Rests everyone has taken over go within the hour (pages still show what they
- * brought), all others after 400 days; one nobody started goes after two.
+ * brought), all others after 30 days at the latest: the job runs once an hour,
+ * so the last hour is taken off. One nobody started goes after two days.
  */
 create function private.purge_campaign_rests()
 returns void
@@ -303,7 +304,7 @@ set search_path = ''
 as $$
   delete from public.campaign_rests r
    where (r.status = 'open' and r.created_at < now() - interval '2 days')
-      or r.started_at < now() - interval '400 days'
+      or r.started_at < now() - interval '30 days' + interval '1 hour'
       or (r.started_at < now() - interval '10 minutes'
           and not exists (select 1 from public.campaign_rest_characters c where c.rest_id = r.id and c.taken_at is null));
 $$;

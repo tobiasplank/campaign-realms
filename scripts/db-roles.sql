@@ -3526,6 +3526,17 @@ begin
   perform pg_temp.expect('the next one opens', pg_temp.try_as('reowner', format(v_open, v_second)), 'ok');
   perform pg_temp.expect('and is called off', pg_temp.try_as('redm', format('select public.cancel_campaign_rest(%L)', v_second)), 'ok');
   perform pg_temp.expect('without a trace', (select count(*)::text from public.campaign_rests where campaign_id = v_camp), '0');
+
+  -- The hourly job keeps what is not yet 30 days old at its next run
+  insert into public.campaign_rests (id, campaign_id, status, key_version, iv, ciphertext, started_at)
+  values (v_second, v_camp, 'started', 1, decode(v_iv, 'hex'), decode(v_sealed, 'hex'), now() - interval '30 days' + interval '61 minutes');
+  insert into public.campaign_rest_characters (rest_id, character_id, campaign_id, state) values (v_second, v_char, v_camp, 'ready');
+  perform private.purge_campaign_rests();
+  perform pg_temp.expect('one nobody took over waits', (select count(*)::text from public.campaign_rests where id = v_second), '1');
+  update public.campaign_rests set started_at = started_at - interval '2 minutes' where id = v_second;
+  perform private.purge_campaign_rests();
+  perform pg_temp.expect('at most 30 days', (select count(*)::text from public.campaign_rests where id = v_second), '0');
+  perform pg_temp.expect('and taking it over late changes nothing', pg_temp.try_as('replayer', format('select public.take_campaign_rests(%L, array[%L]::uuid[])', v_char, v_second)), 'ok');
 end;
 $rests$;
 
