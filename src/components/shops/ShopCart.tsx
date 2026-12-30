@@ -27,6 +27,7 @@ import { partiesOf } from '../../lib/campaign/parties';
 import { loadCharacterSheets, type DerivedSheet } from '../../lib/encounters/initiative';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
+import { OCCUPIED } from '../../lib/ui/occupied';
 import { showToast } from '../../lib/ui/toast';
 import { InventoryError } from '../../lib/campaign/inventoryStore';
 import { buyPrice, haggleKey, haggleShift, lineTotal, paperHaggleKey, paperPrice, priceOrder, repairPrice, repairTargets, sellPrice, type Customer, type ShopOrder } from '../../lib/shops/order';
@@ -419,7 +420,7 @@ export default function ShopCart(props: ShopCartProps) {
       )}
 
       {trading && !empty && priced && (
-        <section className="space-y-3 rounded-md border border-line-accent bg-surface-sunken p-4" aria-labelledby="shop-cart">
+        <section {...OCCUPIED} className="space-y-3 rounded-md border border-line-accent bg-surface-sunken p-4" aria-labelledby="shop-cart">
           <h3 id="shop-cart" className="font-serif text-base font-bold text-heading">
             {t.cart}
           </h3>

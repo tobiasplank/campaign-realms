@@ -1,0 +1,25 @@
+/** English texts of what waits for the member on any campaign page: rolls DM roles ask for, offers to own characters (see ../en.ts). */
+export const texts = {
+  asks: {
+    roll: "The DM asks you for a roll: {roll}.",
+    rollFor: "The DM asks {character} for a roll: {roll}.",
+    rollTitleFor: "The DM asks {character} for a roll",
+    rollNow: "Roll",
+    rollGone: "This roll is already done or no longer asked for.",
+    rollFailed: "That didn't work. Try again.",
+    rollOnSheet: "The DM asks you for a roll. You can make it on your sheet.",
+    rollOnSheetFor: "The DM asks {character} for a roll. You can make it on the sheet.",
+    openSheet: "Open sheet",
+    trade: "{partner} offers you a trade.",
+    tradeFor: "{partner} offers {character} a trade.",
+    tradeAnswer: "{partner} waits for you in your trade.",
+    tradeAnswerFor: "{partner} waits for {character} in a trade.",
+    gift: "{partner} wants to give you something.",
+    giftFor: "{partner} wants to give {character} something.",
+    repair: "{partner} offers to repair an item of yours.",
+    repairFor: "{partner} offers {character} to repair an item.",
+    someone: "Someone",
+    view: "View",
+    open: "Open",
+  },
+};

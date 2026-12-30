@@ -1,0 +1,4 @@
+{
+  "parts": { "dashboard": "minor", "character-sheet": "minor", "encounters": "patch", "shops": "patch", "design-system": "patch" },
+  "summary": "Roll what the DM asks for on every campaign page, and see trades, gifts and repairs offered to your characters there and in the overview"
+}
