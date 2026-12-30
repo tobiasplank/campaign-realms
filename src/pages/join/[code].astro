@@ -69,7 +69,6 @@ const errorStrings = Object.fromEntries(
     <div class="realm-invite-page">
       <header class="realm-invite-page__head realm-on-picture">
         <h1 class="realm-module-header__title">{t(member ? 'invites.join.memberTitle' : 'invites.join.invitedTitle')}</h1>
-        {!member && <p class="text-fg">{t('invites.join.invitedSubtitle')}</p>}
       </header>
 
       <h2 class="realm-invite-page__campaign">{invite.campaign_title}</h2>
