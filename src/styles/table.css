@@ -409,7 +409,7 @@ button.realm-table-thumb[aria-pressed='true'] {
 
   /* A long album scrolls in its own place, the picture stays in sight */
   .realm-table-list {
-    max-height: max(24rem, calc(100dvh - 22rem));
+    max-height: max(24rem, calc(100dvh - 26rem));
     overflow-y: auto;
     scrollbar-width: thin;
   }
