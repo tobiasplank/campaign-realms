@@ -65,6 +65,37 @@ export type Database = {
         }
         Relationships: []
       }
+      account_events: {
+        Row: {
+          browser: string | null
+          country: string | null
+          created_at: string
+          event: string
+          id: string
+          system: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          browser?: string | null
+          country?: string | null
+          created_at?: string
+          event: string
+          id?: string
+          system?: string | null
+          user_id: string
+        }
+        Update: {
+          browser?: string | null
+          country?: string | null
+          created_at?: string
+          event?: string
+          id?: string
+          system?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       admin_audit_logs: {
         Row: {
           action: string
@@ -2962,30 +2993,42 @@ export type Database = {
       }
       confirmed_sessions: {
         Row: {
+          browser: string | null
           confirmed_at: string
+          country: string | null
+          described: boolean
           method: string
           ran_out_at: string | null
           session_id: string
           stays: boolean
+          system: string | null
           used_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          browser?: string | null
           confirmed_at?: string
+          country?: string | null
+          described?: boolean
           method: string
           ran_out_at?: string | null
           session_id: string
           stays?: boolean
+          system?: string | null
           used_at?: string
           user_id: string
         }
         Update: {
+          browser?: string | null
           confirmed_at?: string
+          country?: string | null
+          described?: boolean
           method?: string
           ran_out_at?: string | null
           session_id?: string
           stays?: boolean
+          system?: string | null
           used_at?: string
           user_id?: string
         }
@@ -4412,6 +4455,10 @@ export type Database = {
         Args: { p_campaign_id: string; p_passage_ids: string[] }
         Returns: number
       }
+      end_account_session: {
+        Args: { p_session_id: string; p_user_id: string }
+        Returns: boolean
+      }
       end_crown_request: { Args: { p_campaign_id: string }; Returns: string }
       end_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
       enrich_campaign_log: {
@@ -4521,6 +4568,17 @@ export type Database = {
       link_map_drawing: {
         Args: { p_drawing_id: string; p_map_id: string }
         Returns: undefined
+      }
+      list_account_sessions: {
+        Args: { p_user_id: string }
+        Returns: {
+          browser: string
+          country: string
+          session_id: string
+          signed_in_at: string
+          system: string
+          used_at: string
+        }[]
       }
       log_quest_status: {
         Args: { p_campaign_id: string; p_content_id: string; p_status: string }
@@ -4790,6 +4848,10 @@ export type Database = {
       }
       replace_npc_grants: {
         Args: { p_character_id: string; p_grants: Json }
+        Returns: undefined
+      }
+      replace_recovery_codes: {
+        Args: { p_hashes: string[]; p_user_id: string }
         Returns: undefined
       }
       request_campaign_crown: {

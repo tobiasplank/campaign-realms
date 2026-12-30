@@ -1,0 +1,50 @@
+---
+/** How full the account's own storage is (plan section 8.6), read with the member's own session: RLS returns only their row */
+import SettingsLayout from '../../layouts/SettingsLayout.astro';
+import Alert from '../../components/base/Alert.astro';
+import { formatBytes, limitsFor, storageNotice } from '../../lib/storage/quota';
+import { createSupabaseServerClient } from '../../lib/supabase';
+import '../../styles/settings.css';
+const { t, locale, user } = Astro.locals;
+if (!user) return Astro.redirect('/login?redirect=/settings/storage');
+
+const supabase = createSupabaseServerClient(Astro);
+const [usage, plan] = await Promise.all([
+  supabase.from('storage_usage').select('text_bytes, media_bytes').eq('subject_type', 'user').eq('subject_id', user.id).maybeSingle(),
+  supabase.from('plan_limits').select('*').eq('plan', 'free').maybeSingle(),
+]);
+const limits = usage.error || !plan.data ? null : limitsFor('user', plan.data);
+const rows = limits && [
+  { key: 'text', used: usage.data?.text_bytes ?? 0, limit: limits.textBytes, advice: 'nearlyFullText' },
+  { key: 'media', used: usage.data?.media_bytes ?? 0, limit: limits.mediaBytes, advice: 'nearlyFullMedia' },
+];
+---
+
+<SettingsLayout area="storage">
+  {rows ? (
+    <>
+      {rows.map(({ key, used, limit, advice }) => {
+        const notice = storageNotice(used, limit, true);
+        const label = t(`settings.storage.${key}`);
+        const value = t('settings.storage.value', { used: formatBytes(used, locale), limit: formatBytes(limit, locale) });
+        return (
+          <div>
+            <div class="mb-1 flex items-baseline justify-between gap-3">
+              <strong>{label}</strong>
+              <span>{value}</span>
+            </div>
+            <div class="realm-settings-meter" role="meter" aria-label={label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.min(100, Math.round((used / limit) * 100))} aria-valuetext={value} style={`--share:${used > 0 ? Math.max(3, Math.min(100, (used / limit) * 100)) : 0}%`} />
+            {notice && (
+              <p class="mt-1 text-warning">
+                <strong>{t(notice.level === 'full' ? 'settings.storage.full' : 'settings.storage.nearlyFull')}</strong> {t(`settings.storage.${advice}`)}
+              </p>
+            )}
+          </div>
+        );
+      })}
+      <p class="text-fg-secondary">{t('settings.storage.note')}</p>
+    </>
+  ) : (
+    <Alert tone="danger">{t('settings.storage.failed')}</Alert>
+  )}
+</SettingsLayout>

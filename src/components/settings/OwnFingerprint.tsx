@@ -1,52 +1,39 @@
-/**
- * The user's own key fingerprint in the key vault settings (phase 12). It
- * is computed from the unlocked vault, never from keys the server reports.
- */
+/** The member's own key fingerprint (phase 12), computed from the open vault, never from keys the server reports */
+import '../../styles/settings.css';
 import { useEffect, useState } from 'react';
+import { useOwnIdentity } from './useOwnIdentity';
 import Button from '../base/Button';
-import UnlockNotice from '../identity/UnlockNotice';
-import FingerprintDisplay from '../identity/FingerprintDisplay';
 import { getTranslations, type Locale } from '../../i18n';
-import '../../i18n/parts/identity';
+import '../../i18n/parts/settings';
 import { fingerprintGroups, hasFullKeys, keyFingerprint } from '../../lib/crypto/fingerprint';
-import { loadIdentityState, type Identity } from '../../lib/crypto/identity';
-import { onIdentityUnlocked } from '../../lib/realtime/events';
-import { showToast } from '../../lib/ui/toast';
+import { copyText } from '../../lib/ui/copyText';
 
 export default function OwnFingerprint({ lang, userId }: { lang: Locale; userId: string }) {
-  const dictionary = getTranslations(lang);
-  const t = dictionary.fingerprints;
-  const [identity, setIdentity] = useState<Identity | null>(null);
+  const { vault: t, appSetup } = getTranslations(lang).settings;
+  const own = useOwnIdentity(userId);
   const [digits, setDigits] = useState<string | null>(null);
-
+  const publicKeys = own?.state === 'open' ? own.identity.publicKeys : null;
   useEffect(() => {
-    const check = () =>
-      void loadIdentityState(userId)
-        .then((state) => {
-          if (state.state === 'unlocked') setIdentity(state.identity);
-        })
-        .catch(() => undefined);
-    check();
-    return onIdentityUnlocked(check);
-  }, [userId]);
-  useEffect(() => {
-    if (identity && hasFullKeys(identity.publicKeys)) void keyFingerprint(userId, identity.publicKeys).then(setDigits);
-  }, [identity, userId]);
+    if (publicKeys && hasFullKeys(publicKeys)) void keyFingerprint(userId, publicKeys).then(setDigits);
+  }, [publicKeys, userId]);
 
-  if (digits) {
-    return (
-      <div className="space-y-3">
-        <FingerprintDisplay digits={digits} label={t.yours} />
-        <Button
-          size="sm"
-          variant="ghost"
-          icon="copy"
-          onClick={() => void navigator.clipboard.writeText(fingerprintGroups(digits).join(' ')).then(() => showToast(t.copied))}
-        >
-          {t.copy}
-        </Button>
-      </div>
-    );
-  }
-  return <UnlockNotice labels={dictionary.identity} text={t.unlock} />;
+  const groups = digits ? fingerprintGroups(digits) : null;
+  return (
+    <div className={`realm-surface px-4 py-3${own?.state === 'locked' ? '' : ' min-h-36'}`}>
+      {groups ? (
+        <>
+          <p className="flex flex-wrap gap-x-3 gap-y-1 font-serif text-xl font-semibold tabular-nums lining-nums select-all">
+            {groups.map((group, index) => (
+              <span key={index}>{group}</span>
+            ))}
+          </p>
+          <Button size="sm" icon="copy" className="mt-1 -ml-2.5" onClick={() => copyText(groups.join(' '), t.copied, appSetup.copyFailed)}>
+            {t.copy}
+          </Button>
+        </>
+      ) : (
+        own?.state === 'locked' && <p className="text-fg-secondary">{t.fingerprintLocked}</p>
+      )}
+    </div>
+  );
 }

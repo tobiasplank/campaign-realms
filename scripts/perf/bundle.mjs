@@ -127,7 +127,7 @@ const textsOf = (files) => {
 };
 /** Pages only signed-out visitors open; the islands every page gets for its member don't load there */
 const GUESTS = ['/login', '/login/forgot', '/login/reset', '/register', '/register/check-email'];
-const MEMBER_PARTS = ['src/layouts/BaseDocument.astro', 'src/components/navigation/ProfileDropdown.astro', 'src/components/settings/'];
+const MEMBER_PARTS = ['src/layouts/BaseDocument.astro', 'src/components/navigation/ProfileDropdown.astro'];
 /**
  * The views of an island that loads one of them on its own, by its reader's role
  * (src/components/encounters/laterViews.ts). `first` holds the page's place

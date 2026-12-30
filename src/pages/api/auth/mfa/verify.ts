@@ -3,6 +3,7 @@
  * of fresh recovery codes.
  */
 import type { APIRoute } from 'astro';
+import { noteEvent } from '../../../../lib/auth/accountEvents';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { confirmSession } from '../../../../lib/auth/confirmedSessions';
 import { forgetTrust } from '../../../../lib/auth/trustedDevices';
@@ -110,6 +111,7 @@ export const POST: APIRoute = async (context) => {
 
     const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: true } });
     if (metadataError) logApiError('mfa', 'Saving the account metadata failed', metadataError);
+    await noteEvent(context, currentUser.id, 'appOn');
     void sendSecurityMail(currentUser, 'mfaOn', { origin: context.url.origin });
 
     return new Response(

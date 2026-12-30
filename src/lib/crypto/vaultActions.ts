@@ -7,7 +7,7 @@ import { ACCOUNT_HEADER } from '../auth/accountGuard';
 import { readAnswer } from '../api/client';
 import { apiFetch } from '../api/request';
 import { serializePrivateKeys } from './hybridKem';
-import { currentIdentity, IdentityError, loadIdentityState, VAULT_URL, type Identity, type IdentityState } from './identity';
+import { currentIdentity, IdentityError, loadIdentityState, loadStoredVault, VAULT_URL, type Identity, type IdentityState } from './identity';
 import { saveIdentitySession } from './identitySession';
 import { cryptoMemoryStore } from './memoryStore';
 import { noteSeedUnconfirmed } from './seedConfirmed';
@@ -238,6 +238,33 @@ export async function recoverIdentityWithSeed(
   const identity = currentIdentity(userId);
   if (!identity) throw new IdentityError('request-failed');
   return identity;
+}
+
+/**
+ * A new vault password for an unlocked identity. The keys lie open in the
+ * browser already, the present password only proves that its owner sits
+ * there. The keys and the words for emergencies stay the same.
+ */
+export async function changeVaultPassword(identity: Identity, current: string, next: string): Promise<void> {
+  const stored = await loadStoredVault(identity.userId);
+  const vault = stored.state === 'locked' ? stored.passwordVault : null;
+  if (stored.state !== 'locked' || !vault) throw new IdentityError('no-password-vault');
+  try {
+    await openPasswordVault(current, { encryptedPrivateKey: vault.encrypted_private_key, kdfSalt: vault.kdf_salt, iterations: vault.kdf_iterations ?? undefined });
+  } catch (err) {
+    throw new IdentityError(isKdfUnavailable(err) ? 'device-unable' : 'wrong-password');
+  }
+  const keys = identity.privateKeys;
+  let used = await openUsedPasswords(stored.usedPasswords, keys);
+  if (next === current || (await isUsedPassword(used, next).catch(rethrowUnable))) throw new IdentityError('password-used');
+  // A vault from before the list: the password it had until now is the first on it
+  if (used.passwords.length === 0) used = await openUsedPasswords(await sealUsedPasswords(used, current, keys).catch(rethrowUnable), keys);
+  const passwordVault = await reencryptPasswordVault(next, keys).catch(rethrowUnable);
+  await postVault(identity.userId, {
+    publicKeys: identity.publicKeys,
+    vaults: [{ vaultType: PASSWORD_VAULT, ...passwordVault }],
+    usedPasswords: await sealUsedPasswords(used, next, keys).catch(rethrowUnable),
+  });
 }
 
 /**

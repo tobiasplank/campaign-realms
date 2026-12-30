@@ -6,11 +6,12 @@
  *
  * GET /api/auth/confirm?next=<path>&token_hash=<hash>&type=signup|email_change|email|recovery
  */
-import type { APIRoute } from 'astro';
+import type { APIContext, APIRoute } from 'astro';
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { safeRedirectPath } from '../../../lib/http';
 import { afterSignUpPath } from '../../../lib/auth/vaultOnboarding';
 import { ADDRESS_CHANGED_PATH, PASSWORD_FORGOT_PATH, PASSWORD_RESET_PATH } from '../../../lib/auth/passwordReset';
+import { noteEvent } from '../../../lib/auth/accountEvents';
 import { confirmSession } from '../../../lib/auth/confirmedSessions';
 import { forgetTrust } from '../../../lib/auth/trustedDevices';
 import { forgetStay, wantsToStay } from '../../../lib/auth/staySignedIn';
@@ -30,11 +31,12 @@ async function pendingChange(tokenHash: string): Promise<{ userId: string; oldEm
 }
 
 /** Once the change took effect (after the second link): forgets the remembered devices and tells both addresses */
-async function finishChange({ userId, oldEmail }: { userId: string; oldEmail: string }, origin: string): Promise<void> {
+async function finishChange(context: Pick<APIContext, 'request' | 'url'>, { userId, oldEmail }: { userId: string; oldEmail: string }): Promise<void> {
   const user = (await createSupabaseServiceClient()?.auth.admin.getUserById(userId))?.data.user;
   if (!user?.email || user.email === oldEmail) return;
   await forgetTrust(userId);
-  for (const to of [oldEmail, user.email]) void sendSecurityMail(user, 'emailChanged', { to, origin, oldEmail, newEmail: user.email });
+  await noteEvent(context, userId, 'emailChanged');
+  for (const to of [oldEmail, user.email]) void sendSecurityMail(user, 'emailChanged', { to, origin: context.url.origin, oldEmail, newEmail: user.email });
 }
 
 export const GET: APIRoute = async (context) => {
@@ -61,7 +63,7 @@ export const GET: APIRoute = async (context) => {
   if (type === 'email_change' && data.session && data.user) await forgetTrust(data.user.id);
   // The reset link only ever leads to the new password form
   if (type === 'recovery') return redirect(PASSWORD_RESET_PATH, 302);
-  if (change) await finishChange(change, url.origin);
+  if (change) await finishChange(context, change);
   // A changed address takes effect once the links to both addresses are
   // confirmed; the first one answers without a session
   if (type === 'email_change') return redirect(data.session ? withNotice(next, 'emailChanged') : `${ADDRESS_CHANGED_PATH}?redirect=${encodeURIComponent(next)}`, 302);

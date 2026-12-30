@@ -18,10 +18,13 @@ const { t } = Astro.locals;
 const redirect = safeRedirectPath(Astro.url.searchParams.get('redirect'));
 const query = `?redirect=${encodeURIComponent(redirect)}`;
 const providersOnly = Astro.url.searchParams.get('with') === 'providers' && (await enabledSsoProviders()).length > 0;
+/** Nobody is signed in, and the sign-in service said so */
+const signedOut = !Astro.locals.user && !Astro.locals.signInUnclear;
 const errorParam = Astro.url.searchParams.get('error') || '';
 ---
 
 <AuthLayout title={t(providersOnly ? 'auth.login.oauthTitle' : 'auth.login.title')} scene="login" back={providersOnly ? `/login${query}` : '/'}>
+  {signedOut && <div hidden data-signed-out />}
   {providersOnly ? (
     <>
       <Heading tagName="h1" class="mb-5">{t('auth.login.oauthTitle')}</Heading>
@@ -45,4 +48,7 @@ const errorParam = Astro.url.searchParams.get('error') || '';
 
   // Signed out in another tab: this one keeps nothing of the menu either
   followMenuUse();
+
+  // Keys of a sign-in that ran out: open pages keep what they show, but no later page needs them
+  if (document.querySelector('[data-signed-out]')) void import('../lib/crypto/identitySession').then(({ clearIdentitySession }) => clearIdentitySession(false));
 </script>

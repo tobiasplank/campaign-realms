@@ -7,6 +7,7 @@
  */
 import type { APIContext, APIRoute } from 'astro';
 import type { User } from '@supabase/supabase-js';
+import { noteEvent } from '../../../../lib/auth/accountEvents';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { isUnclear } from '../../../../lib/auth/sessionEnd';
 import { claimRecoveryCode, removeFactors } from '../../../../lib/mfa/recoveryServer';
@@ -146,6 +147,7 @@ async function byApp(context: APIContext, wish: Wish, attempt: OpenAttempt | nul
     if (attempt) await finishAttempt(context);
     const user = await enter('recovery');
     if (!user) return refused(t('auth.errors.tryLater'), 503, true);
+    await noteEvent(context, userId, 'recoveryCodeUsed');
     void sendSecurityMail(user, 'mfaRecovered', { origin: context.url.origin });
     await noteSignIn(context, user);
     return done(context, wish, userId, null);

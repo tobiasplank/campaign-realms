@@ -8,7 +8,7 @@
  * attributes, so no component needs to know about the active choice.
  */
 import type { AstroCookies } from 'astro';
-import type { IconName } from './icons/registry.generated';
+import type { ArtId } from './art';
 import { parseHexColor, THEME_SEEDS } from './themeColors';
 import { isObject } from './validate';
 
@@ -216,22 +216,21 @@ export function appearanceToAttributes(appearance: AppearanceSettings): Record<s
 
 export interface ThemeOption {
   id: Exclude<RealmTheme, 'own'>;
-  icon: IconName;
-  /** i18n key prefix below settings.appearance, e.g. "themeForestGreen" */
+  /** The scene of its card, and which part of its width shows (percent) */
+  picture: ArtId;
+  at: number;
+  /** i18n key below settings.appearance */
   i18nKey: string;
 }
 
-export const THEME_OPTIONS: ThemeOption[] = [
-  { id: 'warm-coal', icon: 'flame', i18nKey: 'themeWarmCharcoal' },
-  { id: 'green-forest', icon: 'trees', i18nKey: 'themeForestGreen' },
-  { id: 'raven-black', icon: 'shield', i18nKey: 'themeRavenBlack' },
-  { id: 'dark-wood', icon: 'home', i18nKey: 'themeDarkWood' },
-  { id: 'night-blue', icon: 'moon-star', i18nKey: 'themeNightBlue' },
-  { id: 'plum', icon: 'wand', i18nKey: 'themePlum' },
-];
-
-/** Theme tokens shown as color swatches in the theme picker */
-export const THEME_SWATCH_TOKENS = ['--realm-ground', '--realm-patch', '--realm-button', '--realm-action', '--realm-lamp'] as const;
+export const THEME_OPTIONS = [
+  { id: 'warm-coal', picture: 'place-hearth', at: 60, i18nKey: 'themeWarmCharcoal' },
+  { id: 'green-forest', picture: 'banner-forest', at: 60, i18nKey: 'themeForestGreen' },
+  { id: 'raven-black', picture: 'banner-underdark', at: 60, i18nKey: 'themeRavenBlack' },
+  { id: 'dark-wood', picture: 'place-study', at: 60, i18nKey: 'themeDarkWood' },
+  { id: 'night-blue', picture: 'banner-coast', at: 60, i18nKey: 'themeNightBlue' },
+  { id: 'plum', picture: 'banner-mountains', at: 60, i18nKey: 'themePlum' },
+] as const satisfies readonly ThemeOption[];
 
 export interface FontOption {
   id: FontPair;

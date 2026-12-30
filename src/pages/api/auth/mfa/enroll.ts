@@ -3,6 +3,7 @@
  * secret for the authenticator app).
  */
 import type { APIRoute } from 'astro';
+import { noteEvent } from '../../../../lib/auth/accountEvents';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { hasMfaFactor, readSessionAssurance } from '../../../../lib/auth/mfaGate';
 import { refuseWithoutFreshCode } from '../../../../lib/auth/signInAttempt';
@@ -70,6 +71,7 @@ export const POST: APIRoute = async (context) => {
       if (error || left.factors.some((factor) => factor.status === 'verified')) return apiError(context.locals.locale, 'api.serverError', 503);
     }
     if (replaces) await forgetTrust(currentUser.id);
+    if (replaces) await noteEvent(context, currentUser.id, 'appReplaced');
     if (replaces) void sendSecurityMail(currentUser, 'mfaReplaced', { origin: context.url.origin });
 
     // 2. Enroll a new TOTP factor

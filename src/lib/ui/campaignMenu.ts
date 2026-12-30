@@ -207,7 +207,7 @@ export function startPhoneMenu(): void {
   sheet.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     // Beside the sheet, or something that opens a dialog of its own
-    if (event.target === sheet || event.target.closest('[data-show-picture], [data-open-campaign-invites], [data-open-settings], [data-open-feedback], [data-open-whats-new]')) sheet.close();
+    if (event.target === sheet || event.target.closest('[data-show-picture], [data-open-campaign-invites], [data-open-feedback], [data-open-whats-new]')) sheet.close();
   });
   window.matchMedia(WIDE_WORKSPACE).addEventListener('change', () => sheet.close());
   window.addEventListener('pageshow', (event) => {

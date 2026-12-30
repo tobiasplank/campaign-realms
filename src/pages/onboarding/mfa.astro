@@ -27,7 +27,7 @@ const labels = {
 };
 ---
 
-<AuthLayout title={labels.title} scene="admin" settingsModal={false}>
+<AuthLayout title={labels.title} scene="admin">
   <CodeChoice client:load labels={labels} {...codeChoiceTexts(texts)} appOnly next={redirect} />
   <form action="/api/auth/logout" method="POST" class="mt-3 text-center">
     <Button type="submit" variant="ghost">{t('auth.mfaSetup.signOut')}</Button>

@@ -1,10 +1,9 @@
 ---
 /**
- * Default page layout: BaseDocument with the page title, the settings dialog
- * and the site footer (both optional).
+ * Default page layout: BaseDocument with the page title and the site footer
+ * (optional).
  */
 import BaseDocument from './BaseDocument.astro';
-import SettingsModal from '../components/settings/SettingsModal.astro';
 import SiteFooter from '../components/navigation/SiteFooter.astro';
 import type { UnitSystem } from '../lib/ui/units';
 
@@ -12,19 +11,15 @@ interface Props {
   title?: string;
   /** Layouts with their own footer (AuthLayout) turn this one off */
   footer?: boolean;
-  /** Pages that render a settings part themselves (MFA setup) turn the modal off */
-  settingsModal?: boolean;
   /** The campaign's unit system on pages of a campaign character */
   units?: UnitSystem;
 }
 
-const { title = 'Campaign Realms', footer = true, settingsModal = true, units } = Astro.props;
-const user = Astro.locals.user;
+const { title = 'Campaign Realms', footer = true, units } = Astro.props;
 ---
 
 <BaseDocument title={title} bodyClass="min-h-screen flex flex-col font-sans" units={units}>
   <slot name="head" slot="head" />
   <slot />
-  {user && settingsModal && <SettingsModal user={user} />}
   {footer && <SiteFooter />}
 </BaseDocument>

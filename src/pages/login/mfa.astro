@@ -35,7 +35,7 @@ const pageTexts = messagesAttribute({
 });
 ---
 
-<AuthLayout title={t('auth.mfaChallenge.title')} scene="code" settingsModal={false} back={within ? back : undefined}>
+<AuthLayout title={t('auth.mfaChallenge.title')} scene="code" back={within ? back : undefined}>
   <Heading tagName="h1" id="mfa-challenge-title">{t('auth.mfaChallenge.title')}</Heading>
   <p id="mfa-challenge-hint" class="realm-auth__lead" hidden={Boolean(problem)}>
     {byMail ? <>{beforeAddress}<strong class="break-words">{email}</strong>{afterAddress}</> : t('auth.mfaChallenge.fromApp')}

@@ -69,6 +69,11 @@ export async function loadIdentityState(userId: string): Promise<IdentityState> 
     if (restored) return { state: 'unlocked', identity: restored };
   }
 
+  return loadStoredVault(userId);
+}
+
+/** What the server holds, also while the keys are open here */
+export async function loadStoredVault(userId: string): Promise<Exclude<IdentityState, { state: 'unlocked' }>> {
   const response = await apiFetch(VAULT_URL, { headers: { Accept: 'application/json', [ACCOUNT_HEADER]: userId } });
   if (!response.ok) throw new IdentityError('request-failed');
   const body = parseVaultResponse(await response.json().catch(() => null));

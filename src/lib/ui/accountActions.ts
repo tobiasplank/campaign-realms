@@ -9,7 +9,6 @@ import { watchSignOut } from '../auth/signOutForms';
 import { WHATS_NEW_OPEN_EVENT, WHATS_NEW_SEEN_EVENT } from '../releases/wire';
 
 const ACTIONS: readonly [selector: string, event: string, detail?: unknown][] = [
-  ['[data-open-settings]', 'open-settings-modal', { tab: 'account' }],
   ['[data-open-feedback]', 'realm:feedback'],
   ['[data-open-whats-new]', WHATS_NEW_OPEN_EVENT],
   ['[data-open-bug-report]', 'realm:report-bug', { code: 'manual', message: '' }],

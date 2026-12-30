@@ -6,6 +6,7 @@
  * handled by the recovery code path in mfa/challenge.ts.
  */
 import type { APIRoute } from 'astro';
+import { noteEvent } from '../../../../lib/auth/accountEvents';
 import { createSupabaseAnonClient, createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
 import { refuseWithoutFreshCode } from '../../../../lib/auth/signInAttempt';
 import { forgetTrust } from '../../../../lib/auth/trustedDevices';
@@ -86,6 +87,7 @@ export const POST: APIRoute = async (context) => {
   const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: false } });
   if (metadataError) console.error('[auth] Saving the account metadata failed:', metadataError.status ?? 'unknown');
 
+  await noteEvent(context, currentUser.id, 'appOff');
   void sendSecurityMail(currentUser, 'mfaOff', { origin: context.url.origin });
   return json({ success: true });
 };

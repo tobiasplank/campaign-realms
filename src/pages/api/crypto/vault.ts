@@ -7,6 +7,7 @@
  * (`vaultWire.ts`); the database repeats the limits.
  */
 import type { APIRoute } from 'astro';
+import { noteEvent } from '../../../lib/auth/accountEvents';
 import { resolveLocale, type Locale, translate } from '../../../i18n';
 import { json, readJsonBody } from '../../../lib/http';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../lib/supabase';
@@ -117,6 +118,7 @@ export const POST: APIRoute = async (context) => {
   }
 
   for (const type of vaultMails(data.replaced, upload.vaults.map((vault) => vault.vaultType), data.added_signing_keys)) {
+    await noteEvent(context, user.id, type === RECOVERY_VAULT ? 'seedRenewed' : 'vaultPasswordChanged');
     void sendSecurityMail(user, type === RECOVERY_VAULT ? 'recoverySeed' : 'vaultPassword', { origin: context.url.origin });
   }
   return json({ success: true });

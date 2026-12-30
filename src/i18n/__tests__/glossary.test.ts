@@ -23,7 +23,7 @@ const FORBIDDEN: { term: RegExp; use: string }[] = [
 ];
 
 /** Login sessions are not game sessions */
-const ALLOWED = new Set(['auth.errors.sessionExpired', 'settings.account.otherSessionsNote']);
+const ALLOWED = new Set(['auth.errors.sessionExpired']);
 
 describe('German glossary', () => {
   const all = strings(de);

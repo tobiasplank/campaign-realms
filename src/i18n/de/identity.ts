@@ -30,7 +30,7 @@ export const texts: typeof english = {
     seedFileName: "campaignrealms-wiederherstellungsphrase.txt",
     seedFileHeader: "Campaign-Realms-Wiederherstellungsphrase. Bewahre diese Datei offline und privat auf; wer diese Wörter kennt, kann deine Schlüssel entsperren.",
     seedConfirmCheck: "Ich habe die 12 Wörter sicher aufbewahrt",
-    seedUnconfirmed: "Dein Tresor ist eingerichtet. Falls du deine 12 Wörter nicht hast, erneuere sie in den Einstellungen unter „Schlüsseltresor & Recovery“.",
+    seedUnconfirmed: "Dein Tresor ist eingerichtet. Falls du deine 12 Wörter nicht hast, erstelle neue in den Einstellungen unter „Tresor“.",
     continue: "Weiter",
     forgotPassword: "Tresor-Passwort vergessen?",
     recoverTitle: "Tresor wiederherstellen",

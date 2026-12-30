@@ -2,11 +2,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CLIENT_HEADER } from '../../versions/client';
 import { isPageOutdated, OUTDATED_EVENT } from '../../versions/outdated';
+import { SIGN_IN_NEEDED_EVENT } from '../../crypto/sessionEnd';
 import { apiFetch } from '../request';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('apiFetch', () => {
+  it('asks for a new sign-in when a write is refused, and only then', async () => {
+    const page = new EventTarget();
+    const heard = vi.fn();
+    page.addEventListener(SIGN_IN_NEEDED_EVENT, heard);
+    vi.stubGlobal('window', page);
+    vi.stubGlobal('document', { documentElement: { dataset: { account: 'someone' } } });
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response('{}', { status: Number(url.split('/').at(-1)) })));
+    await apiFetch('/api/x/401');
+    await apiFetch('/api/x/403', { method: 'POST' });
+    await apiFetch('/api/auth/login/401', { method: 'POST' });
+    expect(heard).not.toHaveBeenCalled();
+    await apiFetch('/api/x/401', { method: 'POST' });
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+
   it('adds the version and keeps the given headers', async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}'));
     vi.stubGlobal('fetch', send);

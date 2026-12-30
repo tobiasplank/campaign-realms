@@ -7,7 +7,7 @@
 import type { AstroCookies } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
 import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, extendSessionCookies, keepSessionCookies, refusedByService, sentAccessToken } from './lib/supabase';
-import { hasRunOut, noteRanOut } from './lib/auth/confirmedSessions';
+import { describeSession, hasRunOut, noteRanOut } from './lib/auth/confirmedSessions';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, refusesAccount } from './lib/auth/accountGuard';
 import { renewDevice } from './lib/auth/devices';
@@ -165,6 +165,7 @@ const guard = defineMiddleware(async (context, next) => {
         }
         void noteUse(authUser.id, use, renewDevice(context));
       }
+      if (assurance?.use && assurance.described === false) void describeSession(assurance.use.sessionId, context.request.headers);
       user = {
         id: authUser.id,
         email: authUser.email,

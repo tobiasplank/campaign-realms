@@ -27,7 +27,7 @@ We have concluded a data processing agreement with netcup under Art. 28 GDPR, un
 
 We use services of Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA ("Cloudflare") for name resolution (DNS), the encrypted connection of our server (Cloudflare Tunnel) and protection against attacks and overload.
 
-Requests from your browser are routed through Cloudflare's network to our server. In doing so, Cloudflare processes technical data such as your IP address, browser and device details, the requested addresses and information about the traffic. Cloudflare cannot read end-to-end encrypted content.
+Requests from your browser are routed through Cloudflare's network to our server. In doing so, Cloudflare processes technical data such as your IP address, browser and device details, the requested addresses and information about the traffic. Cloudflare also derives the country from your IP address and passes it to us as a code. Cloudflare cannot read end-to-end encrypted content.
 
 The legal basis is our legitimate interest in the availability and security of Campaign Realms (Art. 6(1)(f) GDPR). Transfers to the USA are based on the European Commission's Standard Contractual Clauses. Cloudflare is also certified under the EU-US Data Privacy Framework:<br>
 <https://www.dataprivacyframework.gov/participant/5666>
@@ -52,7 +52,13 @@ Registration is only possible with a personal registration link. For each link w
 
 For your account we store your email address, your username, optionally a display name and a profile picture, your password solely as an irreversible hash, your language and appearance settings, the times of registration, confirmation and last sign-in, and, if set up, the data of two-factor authentication. We also store the public parts of your keys and your encrypted key vault.
 
-So that we can tell you about a sign-in from a new device, we store for each device you signed in with a random identifier as an irreversible hash and the times of the first sign-in and the last use. We do not store the IP address, browser or operating system for this; the latter two appear only in the email. We delete the entries 30 days after the last use of the device or together with your account. The legal basis is our legitimate interest in the security of accounts (Art. 6(1)(f) GDPR).
+So that we can tell you about a sign-in from a new device, we store for each device you signed in with a random identifier as an irreversible hash and the times of the first sign-in and the last use. We delete these entries 30 days after the last use of the device or together with your account.
+
+Your settings show where you are currently signed in and let you sign out each device on its own. For this we store for each sign-in the name of the browser and the operating system, the country it came from, and the times of the sign-in and of the last use. We delete this information as soon as the sign-in ends, at the latest 30 days after the last use.
+
+Under "Security of your account" we show you what has changed about your account, such as a sign-in from a new device, a changed password or new recovery words. For this we store the kind of change, the time, the name of the browser and the operating system, and the country. We delete these entries after 180 days or together with your account.
+
+Cloudflare tells us the country as a country code, which it derives from your IP address. We do not store the IP address itself, a city or a more precise location for these purposes. In the app, only you can see the device list and the history. The legal basis is our legitimate interest in the security of accounts (Art. 6(1)(f) GDPR).
 
 To protect accounts against the guessing of passwords, we count failed sign-ins per account and internet connection. For this we keep your IP address and your account in unrecognisable form in the server's memory, for 60 minutes at most. The legal basis is our legitimate interest in the security of the accounts (Art. 6(1)(f) GDPR).
 

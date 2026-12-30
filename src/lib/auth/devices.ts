@@ -9,6 +9,7 @@ import type { User } from '@supabase/supabase-js';
 import { errorCode } from '../api/errors';
 import { sendSecurityMail } from '../mail/security';
 import { createSupabaseServiceClient } from '../supabase';
+import { noteEvent } from './accountEvents';
 import { sha256Hex } from './seedReset';
 
 export const DEVICE_COOKIE = 'realm_device';
@@ -18,7 +19,12 @@ const DEVICE_VALUE = /^[A-Za-z0-9_-]{43}$/;
 /** An account this young signs in for the first time: nothing to warn about */
 const FRESH_ACCOUNT_MS = 60 * 60 * 1000;
 
+/** As the browser of the assistant's sign-ins; the pages say it in their language */
+export const ASSISTANT = 'Assistant';
+
 const BROWSERS: [pattern: RegExp, name: string][] = [
+  // Our own program on a member's computer (mcp/src/runtime.ts)
+  [/^CampaignRealmsAssistant\b/, ASSISTANT],
   [/\bEdg(?:e|A|iOS)?\//, 'Edge'],
   [/\b(?:OPR|Opera)\//, 'Opera'],
   [/\bSamsungBrowser\//, 'Samsung Internet'],
@@ -36,11 +42,26 @@ const SYSTEMS: [pattern: RegExp, name: string][] = [
   [/\bLinux\b/, 'Linux'],
 ];
 
-/** Browser and system as fixed names, never the header's own words; null when neither is known */
-export function describeDevice(userAgent: string | null): string | null {
-  const agent = userAgent ?? '';
-  const nameIn = (list: [RegExp, string][]) => list.find(([pattern]) => pattern.test(agent))?.[1];
-  return [nameIn(BROWSERS), nameIn(SYSTEMS)].filter(Boolean).join(', ') || null;
+/** What an account's list of devices and its history say about a request */
+export interface DeviceNames {
+  browser: string | null;
+  system: string | null;
+  /** Two letters, from the network that passes requests on to us; null when it says none */
+  country: string | null;
+}
+
+/** Fixed names, never the headers' own words. `XX` and `T1` stand for no country (unknown, Tor) */
+export function deviceNames(headers: Pick<Headers, 'get'>): DeviceNames {
+  const agent = headers.get('user-agent') ?? '';
+  const nameIn = (list: [RegExp, string][]) => list.find(([pattern]) => pattern.test(agent))?.[1] ?? null;
+  const country = headers.get('cf-ipcountry') ?? '';
+  return { browser: nameIn(BROWSERS), system: nameIn(SYSTEMS), country: /^[A-Z]{2}$/.test(country) && country !== 'XX' ? country : null };
+}
+
+/** Browser and system for a mail; null when neither is known */
+export function describeDevice(headers: Pick<Headers, 'get'>): string | null {
+  const { browser, system } = deviceNames(headers);
+  return [browser, system].filter(Boolean).join(', ') || null;
 }
 
 const keepDevice = ({ cookies, url }: Pick<APIContext, 'cookies' | 'url'>, device: string): void =>
@@ -86,8 +107,10 @@ export async function noteSignIn(context: Pick<APIContext, 'cookies' | 'request'
       return;
     }
     keepDevice(context, device);
-    if (!told && isStrangeDevice(data, user.created_at, Date.now())) {
-      void sendSecurityMail(user, 'newDevice', { origin: context.url.origin, device: describeDevice(context.request.headers.get('user-agent')) });
+    if (!isStrangeDevice(data, user.created_at, Date.now())) return;
+    await noteEvent(context, user.id, 'newDevice');
+    if (!told) {
+      void sendSecurityMail(user, 'newDevice', { origin: context.url.origin, device: describeDevice(context.request.headers) });
     }
   } catch (err) {
     console.error('[auth] Remembering the device failed:', errorCode(err));
