@@ -59,7 +59,8 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
 <div id="reset-texts" data-messages={pageTexts} hidden></div>
 
 <script>
-    import { apiFetch } from '../../lib/api/request';
+  import { apiFetch } from '../../lib/api/request';
+  import { hideAlert, showAlert } from '../../lib/ui/alert';
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
 
@@ -67,18 +68,12 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
 
   const form = document.getElementById('reset-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('reset-form-submit-btn') as HTMLButtonElement | null;
-  const errorAlert = document.getElementById('reset-form-error-alert');
-  const errorText = document.getElementById('reset-form-error-text');
 
-  function showError(key: string) {
-    if (!errorAlert || !errorText) return;
-    errorText.textContent = texts[key] ?? texts.unknownError;
-    errorAlert.classList.remove('hidden');
-  }
+  const showError = (key: string) => showAlert('reset-form-error-alert', texts[key] ?? texts.unknownError, 'danger');
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    errorAlert?.classList.add('hidden');
+    hideAlert('reset-form-error-alert');
     const fields = new FormData(form);
     const password = fields.get('password')?.toString() ?? '';
     const confirmPassword = fields.get('confirmPassword')?.toString() ?? '';

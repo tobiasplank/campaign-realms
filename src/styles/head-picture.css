@@ -30,19 +30,20 @@
     180deg,
     color-mix(in srgb, var(--realm-head-veil) 72%, transparent) 0,
     color-mix(in srgb, var(--realm-head-veil) 14%, transparent) 20%,
-    color-mix(in srgb, var(--realm-head-veil) 30%, transparent) 44%,
-    color-mix(in srgb, var(--realm-head-veil) 84%, transparent) 74%,
+    color-mix(in srgb, var(--realm-head-veil) 36%, transparent) 38%,
+    color-mix(in srgb, var(--realm-head-veil) 72%, transparent) 52%,
+    color-mix(in srgb, var(--realm-head-veil) 86%, transparent) 66%,
     var(--realm-head-veil) 97%
   );
 }
 
 @media (min-width: 800px) {
   .realm-head-picture {
-    height: 22.5rem;
+    height: clamp(22.5rem, 17vw, 36rem);
   }
 
   .realm-head-picture[data-tall] {
-    height: 32.5rem;
+    height: clamp(32.5rem, 22vw, 46rem);
   }
 
   .realm-head-picture img {
@@ -64,10 +65,12 @@
   }
 }
 
-/* Beside it stands the column "At the table": the painting runs out before it */
-@media (min-width: 68.75rem) {
-  .realm-workspace .realm-head-picture {
-    mask: linear-gradient(90deg, #000 calc(100% - 6rem), transparent);
+/* On very wide windows the page stands in the middle: the motif moves right of it, and more of its height shows */
+@media (min-width: 137.5rem) {
+  .realm-head-picture:not([data-tall]) img {
+    width: max(90rem, 56%);
+    margin-left: auto;
+    mask: linear-gradient(90deg, transparent, #000 32rem);
   }
 }
 

@@ -112,12 +112,13 @@ const avatar = toAssetProxyUrl(user?.avatarUrl);
     })}
   </nav>
 
-  <div class="realm-head__now">
+  <div class="realm-head__now" data-head-now>
     <div data-session-clock></div>
     <div data-live></div>
     <div data-dice></div>
-    {campaignId && user && assistant && <AssistantMenu client:only="react" lang={locale} campaignId={campaignId} />}
-    {user && <NotificationBell client:idle labels={getTranslations(locale).notifications} locale={locale} />}
+    {/* Boxes of their own: islands have none, and fitHeader measures these */}
+    {campaignId && user && assistant && <div><AssistantMenu client:only="react" lang={locale} campaignId={campaignId} /></div>}
+    {user && <div><NotificationBell client:idle labels={getTranslations(locale).notifications} locale={locale} /></div>}
     {user && (
       <div class="realm-head__place realm-head__account">
         <button type="button" class="realm-head__item" data-menu-toggle aria-expanded="false" aria-controls="realm-menu-account">

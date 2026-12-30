@@ -1,10 +1,12 @@
 /**
  * TextField: labeled text input or textarea for React islands.
  * Styled by the token-based .realm-input class in global.css.
- * Shows a required marker, optional character counter, hint and error.
+ * Shows a required marker, optional character counter, hint and error;
+ * passwords can be shown with the eye at their end.
  */
-import { useId, type ChangeEvent } from 'react';
+import { useId, useState, type ChangeEvent } from 'react';
 import Icon from './Icon';
+import RevealButton from './RevealButton';
 
 interface TextFieldProps {
   label: string;
@@ -49,6 +51,7 @@ export default function TextField({
   className,
 }: TextFieldProps) {
   const id = useId();
+  const [shown, setShown] = useState(false);
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value);
 
@@ -85,10 +88,19 @@ export default function TextField({
         )}
       </div>
 
-      {rows ? <textarea rows={rows} {...sharedProps} /> : <input type={type} {...sharedProps} />}
+      {rows ? (
+        <textarea rows={rows} {...sharedProps} />
+      ) : type === 'password' ? (
+        <div className="relative">
+          <input {...sharedProps} type={shown ? 'text' : 'password'} className={`${sharedProps.className} realm-input--reveal`} />
+          <RevealButton shown={shown} disabled={disabled} onChange={setShown} />
+        </div>
+      ) : (
+        <input type={type} {...sharedProps} />
+      )}
 
       {error ? (
-        <p id={`${id}-error`} className="text-xs text-danger flex items-center gap-1.5">
+        <p id={`${id}-error`} className="realm-field-error">
           <Icon name="alert-circle" />
           <span>{error}</span>
         </p>
