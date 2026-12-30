@@ -6,7 +6,8 @@
  */
 import type { AstroCookies } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
-import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, extendSessionCookies, keepSessionCookies, refusedByService } from './lib/supabase';
+import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, extendSessionCookies, keepSessionCookies, refusedByService, sentAccessToken } from './lib/supabase';
+import { hasRunOut, noteRanOut } from './lib/auth/confirmedSessions';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, refusesAccount } from './lib/auth/accountGuard';
 import { renewDevice } from './lib/auth/devices';
@@ -50,6 +51,12 @@ function syncLocaleCookie(cookies: AstroCookies, language: LocaleSetting | undef
   }
 }
 
+/** A sign-in that only ran out is over like one whose cookies are gone: an open page keeps what was typed, and its keys, until somebody signs in again */
+function forgetUnused(context: Parameters<typeof dropSessionCookies>[0]): void {
+  forgetStay(context);
+  dropSessionCookies(context);
+}
+
 const guard = defineMiddleware(async (context, next) => {
   if (!context.isPrerendered) keepRemoving();
   const { pathname, search } = context.url;
@@ -91,6 +98,11 @@ const guard = defineMiddleware(async (context, next) => {
     refusedAsBanned = error?.code === 'user_banned';
     unanswered = Boolean(error) && isUnclear(error);
     ended = isEndedSession(error, refusedByService(context));
+    if (ended && (await hasRunOut(createSupabaseServiceClient(), sentAccessToken(context.request)))) {
+      ended = false;
+      unused = true;
+      forgetUnused(context);
+    }
     // Unclear: the next request may work. Ended: every open page has to hear it, also after a request that names no account
     if (ended || unanswered) keepSessionCookies(context);
 
@@ -139,13 +151,12 @@ const guard = defineMiddleware(async (context, next) => {
       unanswered = assurance === null;
       const use = assurance?.use;
       if (use && isUnused(use)) {
-        unused = ended = true;
+        unused = true;
         assurance = null;
-        forgetStay(context);
+        await noteRanOut(createSupabaseServiceClient(), use.sessionId);
         const { error: endError } = await supabase.auth.signOut({ scope: 'local' });
         if (endError) console.error('[auth] Ending an unused sign-in failed:', errorCode(endError));
-        // As with one ended elsewhere: every open page has to hear it
-        keepSessionCookies(context);
+        forgetUnused(context);
       } else if (use && (isNoteDue(use) || (use.stays && !wantsToStay(context)))) {
         // Used again after a while, or signed in before there was a choice
         if (use.stays) {
@@ -200,7 +211,7 @@ const guard = defineMiddleware(async (context, next) => {
   }
 
   // The request may still carry it, so no route gets to see it
-  if (unused && pathname.startsWith('/api/') && !WITHOUT_ACCOUNT.test(pathname)) return json({ success: false, code: SESSION_ENDED_CODE, error: context.locals.t('api.unauthenticated') }, 401);
+  if (unused && pathname.startsWith('/api/') && !WITHOUT_ACCOUNT.test(pathname)) return json({ success: false, error: context.locals.t('api.unauthenticated') }, 401);
 
   // 1. Check if user is banned
   if (user?.isBanned || refusedAsBanned) {

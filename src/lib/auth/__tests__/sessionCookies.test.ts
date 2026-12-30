@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { POST as logout } from '../../../pages/api/auth/logout';
 import { isUnclear } from '../sessionEnd';
 import { STAY_COOKIE, STAY_SECONDS } from '../stayCookie';
-import { createSupabaseServerClient, extendSessionCookies, keepSessionCookies } from '../../supabase';
+import { createSupabaseServerClient, extendSessionCookies, keepSessionCookies, sentAccessToken } from '../../supabase';
 
 const NAME = 'sb-realm-auth-token';
 let answer: { status: number; body: object | string; type?: string };
@@ -155,4 +155,11 @@ it('gives every piece of a used sign-in its full time again', () => {
   extendSessionCookies(context);
   expect(written).toEqual({ ...context.sent, [STAY_COOKIE]: '1' });
   expect(options.map((how) => how.maxAge)).toEqual([STAY_SECONDS, STAY_SECONDS]);
+});
+
+it('reads the token of a sign-in that came in pieces, and none from anything else', () => {
+  expect(sentAccessToken(browser().request)).toBe('a.b.c');
+  for (const Cookie of ['theme=dark', `${NAME}=base64-broken`, `${NAME}=base64-${Buffer.from('{"access_token":1}').toString('base64url')}`]) {
+    expect(sentAccessToken(new Request('https://realm.example/', { headers: { Cookie } }))).toBeUndefined();
+  }
 });

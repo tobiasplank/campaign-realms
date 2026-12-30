@@ -20,7 +20,7 @@ const SHOWN: Record<'mail' | 'app', ReadonlySet<ConfirmedBy | null>> = { mail: n
 /** And for how long, no matter when the sign-in began */
 const FRESH_MS = 10 * 60 * 1000;
 
-/** The session a token belongs to. Only for tokens the sign-in service just gave or checked */
+/** The session a token belongs to. What it says counts only for tokens the sign-in service just gave or checked */
 export function sessionIdOf(accessToken: string | undefined): string | null {
   try {
     const claims: unknown = JSON.parse(Buffer.from(accessToken?.split('.')[1] ?? '', 'base64url').toString());
@@ -57,6 +57,21 @@ export async function readConfirmation(service: ServiceClient | null, userId: st
   }
   const method = METHODS.find((known) => known === data?.method);
   return data && method ? { method, at: Date.parse(data.confirmed_at), use: { sessionId, stays: data.stays, usedAt: Date.parse(data.used_at) } } : null;
+}
+
+/** Notes that the session ended only because it went unused; when that fails, open pages leave as with any other end */
+export async function noteRanOut(service: ServiceClient | null, sessionId: string): Promise<void> {
+  const answer = await service?.from('confirmed_sessions').update({ ran_out_at: new Date().toISOString() }).eq('session_id', sessionId).is('ran_out_at', null);
+  if (answer?.error) console.error('[auth] Noting an unused sign-in failed:', errorCode(answer.error));
+}
+
+/** Whether a session the sign-in service no longer knows ended only because it went unused. The token is not checked, so this decides nothing but what the page does */
+export async function hasRunOut(service: ServiceClient | null, accessToken: string | undefined): Promise<boolean> {
+  const sessionId = sessionIdOf(accessToken);
+  if (!service || !sessionId) return false;
+  const { data, error } = await service.from('confirmed_sessions').select('ran_out_at').eq('session_id', sessionId).maybeSingle();
+  if (error) console.error('[auth] Reading an ended sign-in failed:', errorCode(error));
+  return Boolean(data?.ran_out_at);
 }
 
 /** Whether the session has shown a code of the account's factor in the last ten minutes, or in `within`; undefined when nobody can say */

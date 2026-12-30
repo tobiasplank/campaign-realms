@@ -6,7 +6,9 @@
 -- Whoever is signed in now stays so
 alter table public.confirmed_sessions
   add column stays boolean not null default true,
-  add column used_at timestamptz not null default now();
+  add column used_at timestamptz not null default now(),
+  -- It ended only because nobody used it: an open page then keeps what was typed (middleware.ts)
+  add column ran_out_at timestamptz;
 
 -- When a sign-in without use ends
 create or replace function private.sign_in_ends(p_stays boolean, p_used_at timestamptz)
@@ -54,6 +56,8 @@ security definer
 set search_path = ''
 as $$
 begin
+  update public.confirmed_sessions c set ran_out_at = now()
+  where c.ran_out_at is null and private.sign_in_ends(c.stays, c.used_at) <= now() and exists (select 1 from auth.sessions s where s.id = c.session_id);
   delete from auth.sessions s
   where s.created_at < now() - interval '1 day'
     and case
@@ -74,6 +78,46 @@ security definer
 set search_path = ''
 as $$
   delete from public.account_devices where last_seen_at < now() - interval '30 days';
+$$;
+
+-- As in 20261230110000_second_factor.sql, and forgets which sign-ins ran out:
+-- pages of the account that are still open then leave like all others
+create or replace function public.forget_second_factors(p_user_id uuid)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from public.trusted_devices d where d.user_id = p_user_id;
+  delete from public.confirmed_sessions c where c.user_id = p_user_id and (c.method in ('mail-device', 'app-device') or c.ran_out_at is not null);
+  update public.sign_in_attempts a set finished_at = now(), sealed_session = null where a.user_id = p_user_id and a.finished_at is null;
+$$;
+
+-- As there, but keeps the note of a sign-in that ran out for 30 days
+create or replace function private.purge_sign_ins()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.sign_in_attempts a set finished_at = now(), sealed_session = null
+  where a.finished_at is null and private.sign_in_attempt_ends(a) <= now();
+  delete from public.sign_in_attempts a where a.created_at < now() - interval '23 hours 30 minutes';
+  delete from public.trusted_devices d where d.expires_at <= now();
+  delete from public.confirmed_sessions c where not exists (select 1 from auth.sessions s where s.id = c.session_id)
+    and (c.ran_out_at is null or c.ran_out_at < now() - interval '30 days');
+
+  with over as (
+    update public.mail_code_pauses p set ended_at = p.ends_at
+    where p.ended_at is null and p.ends_at <= now()
+    returning p.id, p.started_by, p.ends_at
+  )
+  insert into public.admin_audit_logs (admin_id, action, target_type, target_id, metadata, created_at)
+  select o.started_by, 'mail_code_pause_expired', 'system', o.id::text, '{}'::jsonb, o.ends_at from over o;
+  perform private.end_paused_sign_ins();
+  delete from public.mail_code_pauses p where p.ended_at < now() - interval '30 days';
+end;
 $$;
 
 revoke all on function private.sign_in_ends(boolean, timestamptz) from public, anon, authenticated;
