@@ -32,6 +32,8 @@ interface Props {
   modules: CampaignModules;
   /** Players enter experience points themselves (campaign rule) */
   playersEnterXp?: boolean;
+  /** The page doesn't count itself what waits for DM roles */
+  counts: boolean;
   /** The fight page, where the pill leads; missing on the fight's own pages */
   fightHref?: string;
   /** Where the hint leads that something lies on the table; missing on that page and without the module */
@@ -44,13 +46,13 @@ interface Props {
   invite?: { title: string; cover: InviteCoverData; canInviteDms: boolean };
 }
 
-export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, playersEnterXp, fightHref, tableHref, ownDocuments, ownCharacters, invite }: Props) {
+export default function WorkspaceParts({ lang, userId, campaignId, isDm, modules, playersEnterXp, counts, fightHref, tableHref, ownDocuments, ownCharacters, invite }: Props) {
   const own = { lang, userId, campaignId };
   return (
     <>
       {isDm && (
         <>
-          <DmWork {...own} modules={modules} playersEnterXp={playersEnterXp} />
+          <DmWork {...own} modules={modules} playersEnterXp={playersEnterXp} counts={counts} />
           {modules.presentation && <ShowPicture {...own} />}
           <SessionEndDialog {...own} encounters={modules.encounters} />
         </>

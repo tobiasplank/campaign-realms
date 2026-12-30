@@ -20,6 +20,11 @@ describe('campaign menu', () => {
     expect(menuCategories(player).map(({ id }) => id)).toEqual(['overview', 'character', 'play', 'adventure', 'world', 'group']);
   });
 
+  it('shows leaders of a party where they hand out', () => {
+    const led = (ledParties: string[]) => menuCategories({ ...player, ledParties }).flatMap(({ entries }) => entries).find(({ area }) => area === 'distribution')?.href;
+    expect([led([]), led(['p1']), led(['p1', 'p2'])]).toEqual([undefined, '/campaigns/ab12/players/distribute?party=p1', '/campaigns/ab12/players']);
+  });
+
   it('leaves out modules that are off, and categories without an entry', () => {
     const modules = { ...DEFAULT_CAMPAIGN_MODULES, encounters: false, presentation: false, battlemaps: false, codex: false };
     const menu = menuCategories({ ...player, modules, characters: [] });
