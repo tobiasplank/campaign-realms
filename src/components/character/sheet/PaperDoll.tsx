@@ -14,6 +14,7 @@
  * what fits it, a filled one the item's window.
  */
 import { useState, type DragEvent, type ReactNode } from 'react';
+import type { IconName } from '../../base/Icon';
 import { later } from '../../base/Later';
 import ItemSymbol from './ItemSymbol';
 import { WearStroke, type ItemCard } from './ItemCards';
