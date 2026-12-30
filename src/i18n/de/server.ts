@@ -33,6 +33,7 @@ export const texts: typeof english = {
     privacyControllerText: "Verantwortlich für die Verarbeitung personenbezogener Daten in Campaign Realms:",
     phone: "Telefon",
     email: "E-Mail",
+    contents: "Inhalt",
     updated: "Stand: {date}",
     contactMissing: "Die Kontaktdaten des Betreibers sind noch nicht eingerichtet (LEGAL_NAME und LEGAL_EMAIL in der Server-Umgebung).",
   },

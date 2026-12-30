@@ -18,16 +18,17 @@ import type { UnitSystem } from '../lib/ui/units';
 import '../styles/campaign-head.css';
 
 interface Props {
-  /** Name of the page: its title and that of the browser tab */
   title: string;
+  /** Name in the browser tab where the title is a sentence */
+  tabTitle?: string;
   /** A line below the title */
   intro?: string;
   picture: ArtId;
-  /** The painting is what the page shows (404, maintenance): it stands high, and what is written on phones stands below it */
+  /** The painting is what the page shows (404, maintenance): it stands high, what is written on phones stands below it, and there is no cross */
   stage?: boolean;
   /** The place in the header the page belongs to */
   current?: 'overview' | 'catalog' | 'admin';
-  /** Only seal and name in the header, no way back: pages that must work without the database */
+  /** Only seal and name in the header: pages that must work without the database */
   plain?: boolean;
   /** Where the cross leads when nobody knows where the visitor came from */
   closeHref?: string;
@@ -36,12 +37,12 @@ interface Props {
   units?: UnitSystem;
 }
 
-const { title, intro, picture, stage = false, current, plain = false, footer = true, units } = Astro.props;
+const { title, tabTitle = title, intro, picture, stage = false, current, plain = false, footer = true, units } = Astro.props;
 const { t, user } = Astro.locals;
 const { closeHref = user ? '/dashboard' : '/' } = Astro.props;
 ---
 
-<Layout title={`${title} | ${t('nav.brand')}`} footer={footer} settingsModal={!plain} units={units}>
+<Layout title={`${tabTitle} | ${t('nav.brand')}`} footer={footer} settingsModal={!plain} units={units}>
   <slot name="head" slot="head" />
   <div class="realm-page relative isolate flex-1" data-stage={stage || undefined}>
     <HeadPicture id={picture} tall={stage} />
@@ -53,7 +54,7 @@ const { closeHref = user ? '/dashboard' : '/' } = Astro.props;
           <h1>{title}</h1>
           {intro && <p>{intro}</p>}
         </div>
-        {!plain && (
+        {!stage && (
           <a href={closeHref} class="realm-btn realm-btn--icon realm-page__close" data-page-close aria-label={t('ui.close')}>
             <Icon name="close" size="1.5rem" />
           </a>

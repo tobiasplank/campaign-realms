@@ -129,13 +129,10 @@ export const texts = {
     },
     maintenance: {
       pageTitle: "Realm maintenance",
-      badge: "Emergency seal",
       heading: "The realm is under maintenance",
       defaultMessage: "Dungeon masters and arcane engineers are performing critical platform updates. Access will be restored shortly.",
-      subtext: "Global administrators can still access the platform via the administrative gateway.",
       retryButton: "Check status (refresh)",
       adminLoginLink: "Administrator sign in",
-      statusLine: "Status: maintenance mode active",
     },
     limitsSection: {
       heading: "Limits & quotas",

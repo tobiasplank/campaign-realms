@@ -4,14 +4,14 @@
  */
 import LegalLayout from '../layouts/LegalLayout.astro';
 import LegalContact from '../components/legal/LegalContact.astro';
-import { LEGAL_UPDATED, legalDocument } from '../lib/legal/documents';
+import { LEGAL_UPDATED, legalDocument, legalHeadings } from '../lib/legal/documents';
 const { t } = Astro.locals;
 
 const locale = Astro.locals.locale || 'en';
 const Body = legalDocument('privacy', locale);
 ---
 
-<LegalLayout title={t('legal.privacyTitle')} updated={LEGAL_UPDATED}>
+<LegalLayout title={t('legal.privacyTitle')} updated={LEGAL_UPDATED} headings={legalHeadings('privacy', locale)}>
   <h2>{t('legal.privacyController')}</h2>
   <p>{t('legal.privacyControllerText')}</p>
   <LegalContact />

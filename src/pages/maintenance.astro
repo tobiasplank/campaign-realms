@@ -1,76 +1,20 @@
 ---
 /**
  * Maintenance page shown while the platform is in maintenance mode (admins can
- * still sign in).
+ * still sign in), upon the painted repair of a bridge.
  */
-import Layout from '../layouts/Layout.astro';
-import Card from '../components/base/Card.astro';
-import Heading from '../components/base/Heading.astro';
-import Tag from '../components/base/Tag.astro';
+import PictureLayout from '../layouts/PictureLayout.astro';
+import StageWords from '../components/navigation/StageWords.astro';
 import Link from '../components/base/Link.astro';
-import BrandLogo from '../components/base/BrandLogo.astro';
 import { getSystemSettings } from '../lib/settings';
-import Artwork from '../components/base/Artwork';
-import { artFor } from '../lib/art';
-const { t } = Astro.locals;
+const { t, supabase } = Astro.locals;
 
-const supabase = Astro.locals.supabase;
-const settings = await getSystemSettings(supabase);
-const maintenanceMessage = settings.maintenance_message;
+const { maintenance_message: message } = await getSystemSettings(supabase);
 ---
 
-<Layout title={`${t('admin.maintenance.pageTitle')} | ${t('nav.brand')}`}>
-  <div class="min-h-screen flex items-center justify-center p-4 sm:p-6 relative overflow-hidden bg-canvas">
-    <div class="w-full max-w-lg relative z-10 space-y-6 text-center">
-      <!-- Realm Brand Emblem, or the painted bridge repair once it exists (plan 20261220 phase 8) -->
-      {artFor('page-maintenance') ? <Artwork id="page-maintenance" sizes="(min-width: 32rem) 32rem, 100vw" className="realm-event-art" brush eager /> : <BrandLogo size="xl" showName={false} pulse />}
-
-      <!-- Main Status Card -->
-      <Card variant="auth" padding="xl" class="space-y-6 text-center">
-        <div class="space-y-2">
-          <div class="flex justify-center">
-            <Tag variant="gold">
-              {t('admin.maintenance.badge')}
-            </Tag>
-          </div>
-
-          <Heading tagName="h1" tagSize="h2" variant="gold" class="tracking-wide">
-            {t('admin.maintenance.heading')}
-          </Heading>
-
-          <p class="text-sm text-fg-secondary leading-relaxed font-sans max-w-md mx-auto">
-            {maintenanceMessage || t('admin.maintenance.defaultMessage')}
-          </p>
-        </div>
-
-        <div class="pt-2 border-t border-line-subtle space-y-3">
-          <p class="text-xs text-fg-muted">
-            {t('admin.maintenance.subtext')}
-          </p>
-
-          <div class="flex items-center justify-center gap-3">
-            <Link
-              href="/"
-              variant="secondary"
-              size="md"
-            >
-              <span>{t('admin.maintenance.retryButton')}</span>
-            </Link>
-
-            <Link
-              href="/login"
-              variant="ghost"
-              size="md"
-            >
-              <span>{t('admin.maintenance.adminLoginLink')}</span>
-            </Link>
-          </div>
-        </div>
-      </Card>
-
-      <p class="text-xs text-fg-faint font-mono">
-        {t('admin.maintenance.statusLine')}
-      </p>
-    </div>
-  </div>
-</Layout>
+<PictureLayout title={t('admin.maintenance.heading')} tabTitle={t('admin.maintenance.pageTitle')} picture="page-maintenance" stage plain>
+  <StageWords text={message || t('admin.maintenance.defaultMessage')}>
+    <Link href="/" variant="primary">{t('admin.maintenance.retryButton')}</Link>
+    <Link href="/login">{t('admin.maintenance.adminLoginLink')}</Link>
+  </StageWords>
+</PictureLayout>

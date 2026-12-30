@@ -1,0 +1,17 @@
+---
+/**
+ * What a page says whose painting is the page (404, maintenance, not
+ * reachable; PictureLayout `stage`): a few words and what can be done. The
+ * first action is the green one, on phones wide with the others below it.
+ */
+import '../../styles/campaign-head.css';
+
+interface Props {
+  text: string;
+}
+---
+
+<div class="realm-stage-words">
+  <p class="realm-on-picture">{Astro.props.text}</p>
+  <div><slot /></div>
+</div>

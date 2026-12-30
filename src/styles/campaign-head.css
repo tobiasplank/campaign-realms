@@ -666,10 +666,12 @@
 .realm-page__title h1 {
   color: var(--realm-ink);
   font-family: var(--font-serif);
-  font-size: clamp(2.1875rem, 1.6rem + 2.4vw, 3.375rem);
+  font-size: clamp(1.9375rem, 1.4rem + 2.4vw, 3.375rem);
   font-weight: 500;
   line-height: 1.08;
   hyphens: auto;
+  /* Only a word that is longer than the line of a phone */
+  hyphenate-limit-chars: 14 6 5;
   overflow-wrap: break-word;
 }
 
@@ -703,7 +705,44 @@
   min-height: 19rem;
 }
 
+.realm-stage-words {
+  display: grid;
+  gap: 2rem;
+  max-width: 36rem;
+}
+
+.realm-stage-words > p {
+  font-family: var(--font-serif);
+  font-size: 1.3125rem;
+  line-height: 1.4;
+}
+
+.realm-stage-words > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.realm-stage-words .realm-btn--primary {
+  width: 100%;
+  max-width: 20rem;
+}
+
 @media (min-width: 50rem) {
+  .realm-stage-words {
+    gap: 1.5rem;
+  }
+
+  .realm-stage-words > div {
+    flex-direction: row;
+    gap: 1rem;
+  }
+
+  .realm-stage-words .realm-btn--primary {
+    width: auto;
+  }
+
   .realm-page {
     --realm-page-edge: max(2rem, (100% - 84rem) / 2);
   }
@@ -736,6 +775,10 @@
     gap: 1rem 2rem;
     min-height: 0;
     padding-block: 1rem 2rem;
+  }
+
+  .realm-page[data-stage] .realm-page__title h1 {
+    max-width: 48rem;
   }
 
   .realm-page__close {

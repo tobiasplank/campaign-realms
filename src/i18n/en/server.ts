@@ -31,6 +31,7 @@ export const texts = {
     privacyControllerText: "Responsible for processing personal data in Campaign Realms:",
     phone: "Phone",
     email: "Email",
+    contents: "Contents",
     updated: "Last updated: {date}",
     contactMissing: "The operator's contact details are not configured yet (LEGAL_NAME and LEGAL_EMAIL in the server environment).",
   },
