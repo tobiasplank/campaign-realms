@@ -368,7 +368,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
   const lineOf = (shop: OpenShop) => {
     const { payload } = shop;
     const { merchant } = payload;
-    const link = (id: string, unknown?: string) => <WorldLink graph={graph} id={id} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={shop.visibility !== 'gm'} unknown={unknown} />;
+    const link = (id: string, unknown?: string) => <WorldLink graph={graph} id={id} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={shop.visibility !== 'gm'} unknown={unknown} short />;
     const isLinked = merchant.worldId !== null && graph !== null && (graph.byId.has(merchant.worldId) || !merchant.name);
     const parts: ReactNode[] = [
       payload.type && t.types[payload.type],
