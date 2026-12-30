@@ -14,6 +14,8 @@
 
 /* The leaf of a field lets the painting of the page through: here one torn piece carries it, legible */
 .realm-maps-head .realm-search {
+  /* The torn edge would cut into the stroke below the words */
+  padding-bottom: 0.25rem;
   background: color-mix(in srgb, var(--realm-bg-panel) 92%, transparent);
   clip-path: var(--realm-cut-panel);
 }

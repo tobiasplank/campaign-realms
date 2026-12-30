@@ -42,7 +42,7 @@ export function mapFolders<T extends ListedMap>(maps: readonly T[], query: strin
     folders.set(map.folder, [...(folders.get(map.folder) ?? []), map]);
   }
   return [...folders]
-    .sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : compareLabels(a, b, lang)))
+    .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : compareLabels(a, b, lang)))
     .map(([name, list]) => ({ name, maps: list.sort((a, b) => compareLabels(a.title, b.title, lang)) }));
 }
 
