@@ -1583,7 +1583,7 @@ button.realm-pack-list__name:focus-visible {
 }
 
 /* Values stand all over it: only a breath of the landscape */
-.realm-sheet-landscape img {
+[data-soft-picture] img {
   opacity: 0.42;
 }
 
@@ -1904,11 +1904,11 @@ button.realm-pack-list__name:focus-visible {
   }
 
   /* It begins at the top of the window, the bar lies upon it; the painting stays for wider pages */
-  body:has(.realm-sheet-head__picture) .realm-head-picture {
+  body:has(.realm-sheet-head__picture) [data-head-picture] {
     display: none;
   }
 
-  body:has(.realm-head-picture) .realm-sheet-head__picture {
+  body:has([data-head-picture]) .realm-sheet-head__picture {
     height: calc(min(21rem, 100vw) + 2rem);
     margin-top: calc(-1 * (var(--realm-sheet-over) + 1.5rem));
   }
@@ -1941,7 +1941,7 @@ button.realm-pack-list__name:focus-visible {
       display: block;
     }
 
-    body:has(.realm-head-picture) & .realm-sheet-head__picture,
+    body:has([data-head-picture]) & .realm-sheet-head__picture,
     .realm-sheet-head__picture {
       height: 14rem;
       margin-bottom: -5rem;

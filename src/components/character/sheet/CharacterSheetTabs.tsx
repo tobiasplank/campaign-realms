@@ -229,6 +229,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
       }
       card.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
       card.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+      // A spell opens at once, ready to be cast
+      card.querySelector<HTMLElement>('[data-open-entry]')?.click();
     };
     requestAnimationFrame(look);
   };

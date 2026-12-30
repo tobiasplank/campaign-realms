@@ -91,14 +91,3 @@
     transform: translateX(var(--from));
   }
 }
-
-/* Search and tabs already stay in view, a second bar would leave no room for the spells */
-@media (max-width: 39.9375rem) {
-  .realm-spellbook .realm-spellbook__bar {
-    position: static;
-  }
-
-  .realm-spellbook .realm-spellbook__stat-group {
-    flex-wrap: wrap;
-  }
-}

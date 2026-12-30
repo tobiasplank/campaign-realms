@@ -45,7 +45,7 @@ const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro
 {
   sheet && shown ? (
     <CampaignAreaLayout campaign={shown} userRole={sheet.ownRole} locale={locale} title={`${t('characters.review.heading')}`} width="wide">
-      <div class="realm-sheet-landscape"><HeadPicture id="banner-forest" /></div>
+      <div data-soft-picture><HeadPicture id="banner-forest" /></div>
       <CharacterReview
         client:only="react"
         lang={locale}
