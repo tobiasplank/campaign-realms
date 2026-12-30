@@ -95,6 +95,7 @@ const clientStrings = {
 </dialog>
 
 <script>
+  import { recoveryCodesText, saveRecoveryCodes } from '../../lib/auth/recoveryCodeText';
   import { showToast } from '../../lib/ui/toast';
 
   // Native dialog: focus moves in, the page behind is inert, Escape closes it and focus returns
@@ -131,9 +132,8 @@ const clientStrings = {
     // Copy action
     copyBtn?.addEventListener('click', async () => {
       if (currentCodes.length === 0) return;
-      const textToCopy = `${strings.fileHeader}\n\n${currentCodes.join('\n')}\n\n${strings.fileFooter}`;
       try {
-        await navigator.clipboard.writeText(textToCopy);
+        await navigator.clipboard.writeText(recoveryCodesText(currentCodes, strings));
         showToast(strings.copied);
       } catch (err) {
         // Clipboard unavailable: the codes stay visible and can be downloaded
@@ -145,24 +145,7 @@ const clientStrings = {
     // Download action
     downloadBtn?.addEventListener('click', () => {
       if (currentCodes.length === 0) return;
-      const fileContent = [
-        strings.fileHeader,
-        '',
-        ...currentCodes.map((code, index) => `${index + 1}. ${code}`),
-        '',
-        new Date().toISOString(),
-        strings.fileFooter,
-      ].join('\n');
-
-      const blob = new Blob([fileContent], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `campaign-realms-recovery-codes-${new Date().toISOString().slice(0, 10)}.txt`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      saveRecoveryCodes(currentCodes, strings);
     });
 
     // Close actions: only the confirm button and Escape, so a stray click beside the codes keeps them on screen

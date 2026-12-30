@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "minor", "design-system": "minor", "encryption": "patch" },
+  "summary": "Let new accounts choose between codes from an app and codes by mail while they register, and show the four steps of the registration"
+}

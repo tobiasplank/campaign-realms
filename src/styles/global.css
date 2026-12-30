@@ -2309,6 +2309,124 @@
 }
 
 /* ==========================================================================
+   One choice out of a few (src/components/base/ChoiceList.tsx)
+   ========================================================================== */
+.realm-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background-color: var(--realm-bg-sunken);
+}
+
+.realm-choice__row {
+  /* Holds the hidden native input, see .realm-checkbox */
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.125rem 0.75rem;
+  padding: 0.875rem 0;
+  cursor: pointer;
+}
+
+.realm-choice__row + .realm-choice__row {
+  border-top: 1px solid var(--realm-border-subtle);
+}
+
+.realm-choice__row--disabled {
+  cursor: not-allowed;
+}
+
+/* The description says why it can't be chosen, so it stays readable */
+.realm-choice__row--disabled .realm-choice__dot,
+.realm-choice__row--disabled .realm-choice__label {
+  opacity: 0.55;
+}
+
+.realm-choice__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.realm-choice__dot {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--realm-border-control);
+  border-radius: 50%;
+}
+
+.realm-choice__input:checked + .realm-choice__dot {
+  border-color: var(--realm-text-gold);
+}
+
+/* A border, not a background: forced system colors keep it */
+.realm-choice__input:checked + .realm-choice__dot::after {
+  content: '';
+  border: 0.3125rem solid var(--realm-text-gold);
+  border-radius: 50%;
+}
+
+.realm-choice__input:focus-visible + .realm-choice__dot {
+  box-shadow: 0 0 0 3px var(--realm-border-accent-strong);
+}
+
+.realm-choice__label {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.5rem;
+  color: var(--realm-text-primary);
+}
+
+.realm-choice__mark {
+  font-size: var(--text-xs);
+  color: var(--realm-text-accent);
+}
+
+.realm-choice__description {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  color: var(--realm-text-muted);
+}
+
+/* ==========================================================================
+   Steps of the registration (src/components/auth/SignUpSteps.astro)
+   ========================================================================== */
+.realm-sign-up-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.125rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  color: var(--realm-text-muted);
+}
+
+.realm-sign-up-steps__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-bottom: 2px solid transparent;
+}
+
+.realm-sign-up-steps__step--done {
+  color: var(--realm-text-accent);
+}
+
+.realm-sign-up-steps__step[aria-current] {
+  border-color: var(--realm-text-gold);
+  font-weight: 600;
+  color: var(--realm-text-primary);
+}
+
+/* ==========================================================================
    React island buttons (src/components/base/Button.tsx)
    Rounded variant set for islands; colors come from the theme tokens.
    ========================================================================== */

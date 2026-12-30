@@ -13,15 +13,14 @@ import Button from '../../components/base/Button.astro';
 import MfaSettingsTab from '../../components/settings/MfaSettingsTab.astro';
 import MfaRecoveryCodesModal from '../../components/settings/MfaRecoveryCodesModal.astro';
 import { safeRedirectPath } from '../../lib/http';
+import { targetAfterSteps } from '../../lib/auth/vaultOnboarding';
 const { t } = Astro.locals;
 
 const user = Astro.locals.user;
 if (!user) {
   return Astro.redirect(`/login?redirect=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
 }
-const requested = safeRedirectPath(Astro.url.searchParams.get('redirect'));
-// Never back into an auth or onboarding step (would loop)
-const redirect = /^\/(onboarding|login|register)(\/|\?|$)/.test(requested) ? '/dashboard' : requested;
+const redirect = targetAfterSteps(safeRedirectPath(Astro.url.searchParams.get('redirect')));
 const forAdmin = redirect === '/admin' || redirect.startsWith('/admin?') || redirect.startsWith('/admin/');
 ---
 

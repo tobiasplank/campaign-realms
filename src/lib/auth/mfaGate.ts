@@ -15,6 +15,7 @@ import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { errorCode } from '../api/errors';
 import { createSupabaseServiceClient } from '../supabase';
 import { PASSWORD_FORGOT_PATH } from './passwordReset';
+import { CODE_CHOICE_PATH } from './vaultOnboarding';
 import { readConfirmation, type ConfirmedBy } from './confirmedSessions';
 import type { Database } from '../../types/database.types';
 
@@ -57,6 +58,8 @@ const CHALLENGE_PATHS = new Set([
 const SETUP_PATHS = new Set([
   ...CHALLENGE_PATHS,
   MFA_SETUP_PATH,
+  // The step of new accounts, which then offers only the app
+  CODE_CHOICE_PATH,
   '/api/auth/mfa/enroll',
   '/api/auth/mfa/verify',
 ]);

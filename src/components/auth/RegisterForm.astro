@@ -5,6 +5,7 @@
  */
 import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
+import SignUpSteps from './SignUpSteps.astro';
 import Alert from '../base/Alert.astro';
 const { t } = Astro.locals;
 import { getTranslations } from '../../i18n';
@@ -44,7 +45,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   <input type="hidden" name="redirect" value={redirect} />
   {inviteCode && <input type="hidden" name="invite" value={inviteCode} />}
 
-  <p class="text-2xs font-semibold uppercase tracking-wide text-fg-muted">{t('auth.register.stepAccount')}</p>
+  <SignUpSteps current="account" />
   {inviteCode && <Alert tone="info">{t('auth.register.invitedNotice')}</Alert>}
 
   <Input

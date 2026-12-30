@@ -167,6 +167,9 @@
     "/maintenance": {
       "css": 44
     },
+    "/onboarding/code": {
+      "css": 44
+    },
     "/onboarding/mfa": {
       "css": 44
     },

@@ -62,6 +62,11 @@ describe('mfaGate', () => {
     expect(mfaGate('/api/campaigns/x/content', noFactor, false)).toBe('pass');
   });
 
+  it('leaves new accounts at the choice for their codes, but not before the session is confirmed', () => {
+    expect(mfaGate('/onboarding/code', noFactor, true)).toBe('pass');
+    expect(mfaGate('/onboarding/code', unshown, false)).toBe('challenge');
+  });
+
   it('sends accounts without a factor to the setup while MFA is enforced', () => {
     expect(mfaGate('/dashboard', noFactor, true)).toBe('setup');
     expect(mfaGate('/api/campaigns/x/content', noFactor, true)).toBe('setup');

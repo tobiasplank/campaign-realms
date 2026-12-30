@@ -12,11 +12,12 @@ interface CodeFieldProps {
   field: string;
   labels: Pick<TranslationDictionary['auth'], 'codeField' | 'mfaChallenge'>;
   hint?: string;
+  /** Also takes a recovery code, behind a switch below the field */
+  recovery?: boolean;
 }
 
-const SHAPES = ['app', 'recovery'] as const;
-
-export default function CodeField({ field, labels, hint }: CodeFieldProps) {
+export default function CodeField({ field, labels, hint, recovery = true }: CodeFieldProps) {
+  const shapes = recovery ? (['app', 'recovery'] as const) : (['app'] as const);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => (root.current ? wireCodeField(root.current) : undefined), []);
@@ -26,9 +27,11 @@ export default function CodeField({ field, labels, hint }: CodeFieldProps) {
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={id} className="text-sm font-medium text-fg">
           <span data-code-for="app">{labels.mfaChallenge.appLabel}</span>
-          <span data-code-for="recovery" hidden>
-            {labels.mfaChallenge.recoveryLabel}
-          </span>
+          {recovery && (
+            <span data-code-for="recovery" hidden>
+              {labels.mfaChallenge.recoveryLabel}
+            </span>
+          )}
         </label>
         <button type="button" className="realm-code-paste" data-code-paste hidden>
           {labels.codeField.paste}
@@ -49,7 +52,7 @@ export default function CodeField({ field, labels, hint }: CodeFieldProps) {
           spellCheck={false}
           aria-describedby={hint ? `${id}-hint` : undefined}
         />
-        {SHAPES.map((shape) => (
+        {shapes.map((shape) => (
           <span key={shape} className="realm-code__places" data-code-places={shape} data-code-for={shape} hidden={shape !== 'app'} aria-hidden="true">
             {CODE_GROUPS[shape].map((size, group) => (
               <Fragment key={group}>
@@ -67,12 +70,14 @@ export default function CodeField({ field, labels, hint }: CodeFieldProps) {
           {hint}
         </p>
       )}
-      <button type="button" className="realm-code-switch" data-code-switch>
-        <span data-code-for="app">{labels.mfaChallenge.useRecoveryPrompt}</span>
-        <span data-code-for="recovery" hidden>
-          {labels.mfaChallenge.useTotpPrompt}
-        </span>
-      </button>
+      {recovery && (
+        <button type="button" className="realm-code-switch" data-code-switch>
+          <span data-code-for="app">{labels.mfaChallenge.useRecoveryPrompt}</span>
+          <span data-code-for="recovery" hidden>
+            {labels.mfaChallenge.useTotpPrompt}
+          </span>
+        </button>
+      )}
     </div>
   );
 }

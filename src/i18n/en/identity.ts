@@ -32,7 +32,6 @@ export const texts = {
     seedUnconfirmed: "Your vault is set up. If you don't have your 12 words, renew them in the settings under \"Key vault & recovery\".",
     continue: "Continue",
     differentPasswordHint: "Use a different password than for signing in: the operators never see the vault password.",
-    stepVault: "Step 2 of 2: Vault",
     forgotPassword: "Forgot your vault password?",
     recoverTitle: "Restore with your recovery seed",
     recoverText: "Enter your 12 words and choose a new vault password. This happens in your browser; the words never leave it.",

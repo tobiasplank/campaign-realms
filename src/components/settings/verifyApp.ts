@@ -3,8 +3,7 @@
  * Loaded by MfaSettingsTab.astro when it is sent, because the settings stand
  * in every page and hardly anyone sets up an app there.
  */
-import { readAnswer } from '../../lib/api/client';
-import { apiFetch } from '../../lib/api/request';
+import { sendFirstAppCode } from '../../lib/auth/connectApp';
 import { readCodeField, refuseCode } from '../../lib/ui/codeField';
 
 const FIELD = 'mfa-verification-code';
@@ -16,13 +15,8 @@ export async function verifyApp(factorId: string, texts: Record<string, string>)
     refuseCode(FIELD);
     return { on: false, problem: texts.mfaCodeFormatError };
   }
-  const response = await apiFetch('/api/auth/mfa/verify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ factorId, code }),
-  });
-  const data = await readAnswer(response);
-  if (response.ok && data.flag('success')) return { on: true, recoveryCodes: data.texts('recoveryCodes') };
-  if (response.status === 400) refuseCode(FIELD);
-  return { on: false, problem: data.text('error') ?? texts.mfaInvalidCode };
+  const answer = await sendFirstAppCode(factorId, code);
+  if (answer.on) return answer;
+  if (answer.wrongCode) refuseCode(FIELD);
+  return { on: false, problem: answer.problem ?? texts.mfaInvalidCode };
 }

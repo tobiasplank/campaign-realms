@@ -1,0 +1,40 @@
+---
+/**
+ * Third step of the registration: codes from an app or by mail
+ * (src/components/auth/CodeChoice.tsx). Only the confirmation link of a new
+ * account leads here; whoever already has an app or a vault goes on.
+ */
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import SignUpSteps from '../../components/auth/SignUpSteps.astro';
+import CodeChoice from '../../components/auth/CodeChoice';
+import { getTranslations } from '../../i18n';
+import { targetAfterSteps, VAULT_ONBOARDING_PATH } from '../../lib/auth/vaultOnboarding';
+import { safeRedirectPath } from '../../lib/http';
+import { getSystemSettings } from '../../lib/settings';
+const { t, locale, user } = Astro.locals;
+
+if (!user) return Astro.redirect(`/login?redirect=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
+const next = `${VAULT_ONBOARDING_PATH}?redirect=${encodeURIComponent(targetAfterSteps(safeRedirectPath(Astro.url.searchParams.get('redirect'))))}`;
+if (user.mfaEnabled || user.hasIdentity) return Astro.redirect(next);
+
+const { mfa_enforced_globally: appOnly } = await getSystemSettings();
+const { auth, settings } = getTranslations(locale);
+const { account } = settings;
+const shared = {
+  fileHeader: account.recoveryCodesFileHeader,
+  fileFooter: account.recoveryCodesFileFooter,
+  keyCopied: account.copiedKey,
+  codesCopied: account.codesCopied,
+  copyFailed: account.copyFailed,
+  qrAlt: account.scanQrAlt,
+  startFailed: account.mfaEnrollError,
+  codeFormat: account.mfaCodeFormatError,
+  codeWrong: account.mfaInvalidCode,
+  offline: account.networkError,
+};
+---
+
+<AuthLayout title={t('auth.codeChoice.title')}>
+  <SignUpSteps current="code" />
+  <CodeChoice client:load labels={auth.codeChoice} codeLabels={{ codeField: auth.codeField, mfaChallenge: auth.mfaChallenge }} shared={shared} appOnly={appOnly} next={next} />
+</AuthLayout>

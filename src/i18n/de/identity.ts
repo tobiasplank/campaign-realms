@@ -34,7 +34,6 @@ export const texts: typeof english = {
     seedUnconfirmed: "Dein Tresor ist eingerichtet. Falls du deine 12 Wörter nicht hast, erneuere sie in den Einstellungen unter „Schlüsseltresor & Recovery“.",
     continue: "Weiter",
     differentPasswordHint: "Nimm ein anderes Passwort als für die Anmeldung: Das Tresor-Passwort sehen auch die Betreiber nie.",
-    stepVault: "Schritt 2 von 2: Tresor",
     forgotPassword: "Tresor-Passwort vergessen?",
     recoverTitle: "Mit der Wiederherstellungsphrase wiederherstellen",
     recoverText: "Gib deine 12 Wörter ein und wähle ein neues Tresor-Passwort. Das passiert in deinem Browser; die Wörter verlassen ihn nie.",
