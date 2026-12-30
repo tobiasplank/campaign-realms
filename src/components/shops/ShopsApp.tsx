@@ -1,19 +1,20 @@
 /**
- * Shops (phase H, plan 20261212_plan_alpha_launch section 15): the shops of a
- * campaign with merchant, location, stock and prices. Players pick one of
- * their characters, fill a cart (buy, sell, haggle) and send it as a
- * request; an open DM browser books it (ShopAutomat). DM roles write shops,
- * see cash and the trade journal and undo trades.
+ * Shops (phase H, plan 20261212_plan_alpha_launch section 15; redesign, plan
+ * 20261230_plan_redesign_foundation.md): the shops of a campaign with
+ * merchant, location, stock and prices. Players pick one of their characters,
+ * fill a cart (buy, sell, repair, haggle) and send it as a request; an open
+ * DM browser books it (ShopAutomat). DM roles write shops, see cash and the
+ * last deals and undo them. What is open, where the back button leads and
+ * every write of a shop stand here, the views in PlayerShops and ShopDesk.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { withRules } from '../base/withRules';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
-import Icon from '../base/Icon';
-import SearchField from '../base/SearchField';
-import Tag from '../base/Tag';
+import { LoadingNote } from '../base/Placeholder';
+import { useBackStep } from '../base/useBackStep';
+import { useUnsaved } from '../base/useUnsaved';
 import IdentityGate from '../identity/IdentityGate';
 import { WorldLink } from '../world/WorldPicker';
 import { fightHref, rememberFightLabel } from '../world/fightLinks';
@@ -22,11 +23,15 @@ import { keptPlaceKey } from '../../lib/quests/board';
 import { placeKeys } from '../../lib/quests/placeKeys';
 import { storeLootPrefill } from '../../lib/items/lootPrefill';
 import { useWorldGraph } from '../world/useWorldGraph';
-import { createEntryNames } from '../character/entryNames';
-import { wearersLine } from '../character/wearer';
-import { formatPurse } from '../campaign/currency/labels';
 import type { ShopDraft } from './ShopEditor';
+import type { ShopViewProps } from './PlayerShops';
+import { merchantName } from './context';
+import { useRoom } from './useRoom';
+import { useShopContext } from './useShopContext';
 import AiTag from '../campaign/assistant/AiTag';
+import HeaderPart from '../campaign/workspace/HeaderPart';
+import KeyEmpty from '../campaign/workspace/KeyEmpty';
+import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
 import { keepAiMark } from '../../lib/campaignContent/aiMark';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
@@ -37,40 +42,25 @@ import '../../i18n/parts/shops';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
-import type { CampaignKeys } from '../../lib/campaign/keys';
-import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
-import { characterNames } from '../../lib/campaign/characterCards';
-import { nameStateOf } from '../../lib/campaign/nameState';
-import { playersUnread } from '../../lib/campaign/playersUnread';
-import { fetchMemberships, loadParties, type PartyMembership } from '../../lib/campaign/parties';
-import { loadCurrencyBook } from '../../lib/campaign/currencyStore';
-import { copperToCoins } from '../../lib/campaign/inventory';
-import { defaultCurrencyBook, type CurrencyBook } from '../../lib/campaign/currency';
-import { loadCampaignContext } from '../../lib/characters/campaignContext';
-import { characterContentSources } from '../../lib/campaignContent/characterContent';
 import { ContentRequestError } from '../../lib/campaignContent/client';
 import type { CampaignCharacterRecord, CharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
-import { activeStages, defaultStage, stageName, type ConditionSettings, type ConditionStage } from '../../lib/items/conditions';
-import { defaultConditionOf } from '../../lib/items/carried';
-import { loadConditionSettings } from '../../lib/items/conditionStore';
-import { createRulesContent, type ContentSource, type RulesContent } from '../../lib/rules/srd521/content';
-import { campaignRef, contentKey, localize, parseContentRef } from '../../lib/srd/content';
+import type { ContentSource } from '../../lib/rules/srd521/content';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { formatMessage } from '../../lib/ui/format';
 import { showFailure, showToast } from '../../lib/ui/toast';
 import { describedStock } from '../../lib/shops/describedStock';
-import { itemInfoOf, plunderShop, recordedStages, type ItemInfo } from '../../lib/shops/order';
+import { plunderShop } from '../../lib/shops/order';
 import type { ShelfReading } from '../../lib/shops/shelfCopies';
-import { hasShelfRoom, shelfPapers, type PlunderRecord, type RepairRecord, type ShopCategory, type BaseStockLine, type ShopEvent, type StockLine } from '../../lib/shops/shop';
-import { PaperMovedError, deleteShop, fetchShopRecipients, loadShops, previewUndo, restockFromBase, saveShop, undoShopTrade, updateShop, type OpenShop, type ShopRecipients, type UndoPreview } from '../../lib/shops';
-import KeyEmpty from '../campaign/workspace/KeyEmpty';
+import { shelfPapers, type BaseStockLine, type StockLine } from '../../lib/shops/shop';
+import { deleteShop, fetchShopRecipients, loadShops, restockFromBase, saveShop, updateShop, type OpenShop, type ShopRecipients } from '../../lib/shops';
+import '../../styles/shops.css';
 
-// Loaded when they are shown (fix plan S8)
+// Loaded when they are shown (fix plan S8); the view of the reader's role comes while the shops load
+const PlayerShops = later(() => import('./PlayerShops'), { spinner: true });
+const ShopDesk = later(() => import('./ShopDesk'), { spinner: true });
 const ShopEditor = later(() => import('./ShopEditor'), { spinner: true });
-// A shop is open as soon as the shops are loaded; the files come while they load
-const ShopCart = later(() => import('./ShopCart'), { spinner: true });
-const ShopDecisions = later(() => import('./ShopDecisions'));
+const ShopMore = later(() => import('./ShopMore'));
 const ShopPaperReader = later(() => import('./ShopPaperReader'));
 
 interface ShopsAppProps {
@@ -97,39 +87,6 @@ interface ShopsAppProps {
 }
 
 type Dictionary = TranslationDictionary;
-export type ShopLabels = Dictionary['shops'];
-
-export interface NamedOption {
-  id: string;
-  name: string;
-}
-
-/** Everything list, details, cart and editor need besides the shops */
-export interface ShopContext {
-  keys: CampaignKeys;
-  parties: NamedOption[];
-  characters: NamedOption[];
-  /** None of their names could be loaded */
-  namesUnread: boolean;
-  memberships: PartyMembership[];
-  /** Items the DM may stock: reference, label, price info */
-  items: { ref: string; label: string; info: ItemInfo }[];
-  itemLabel: (ref: string) => string;
-  /** The name of a campaign item the reader can open; null for others */
-  campaignName: (ref: string) => string | null;
-  /** The reference with today's revision, as the items to pick have it */
-  currentRef: (ref: string) => string;
-  /** Prices as both sides compute them: SRD as seeded, campaign items by id */
-  infoOf: (ref: string) => ItemInfo | null;
-  /** Whom a campaign item fits (house rule "Only for"); null when everyone can equip it */
-  wearersOf: (ref: string) => string | null;
-  stages: readonly ConditionStage[];
-  conditions: ConditionSettings | null;
-  defaultCondition: string | null;
-  book: CurrencyBook;
-  /** SRD content for deriving own sheets */
-  srd: RulesContent;
-}
 
 const LIVE_TABLES = ['campaign_content', 'campaign_party_members'] as const;
 
@@ -142,18 +99,32 @@ function ShopsApp(props: ShopsAppProps) {
   );
 }
 
+/** The open shop stands in the address, so a reload keeps it */
+function showInAddress(id: string | null) {
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set('shop', id);
+  else url.searchParams.delete('shop');
+  window.history.replaceState(window.history.state, '', url);
+}
+
 function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictionary }) {
   const { dictionary, identity, isDm } = props;
   const t = dictionary.shops;
-  const [context, setContext] = useState<ShopContext | null>(null);
+  const place = useRef<HTMLDivElement>(null);
+  const room = useRoom(place) ?? 'one';
   const [shops, setShops] = useState<OpenShop[] | null>(null);
   const [recipients, setRecipients] = useState<ShopRecipients | null>(null);
   const { keys: campaignKeys, failed: keysFailed } = useCampaignKeys(props.campaignId, identity);
+  const { context, failed: contextFailed } = useShopContext({ campaignId: props.campaignId, keys: campaignKeys, identity, records: props.records, sources: props.sources, lang: props.lang, dictionary });
   const [loadFailed, setFailed] = useState(false);
-  const failed = loadFailed || keysFailed;
+  const failed = loadFailed || keysFailed || contextFailed;
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<string | null>(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('shop')));
+  /** Searched for in one shop; another one starts anew */
+  const [ware, setWare] = useState({ shop: '', text: '' });
+  const [selected, setSelected] = useState<string | null>(() => new URLSearchParams(window.location.search).get('shop'));
   const [editing, setEditing] = useState<{ shop: OpenShop | null } | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   /** Those the names were opened with, so names and rows change together */
   const keys = context?.keys ?? null;
@@ -172,82 +143,9 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
   }, [isDm, keys, identity, props.campaignId, props.encountersHref]);
 
   useEffect(() => {
-    ShopCart.preload();
-    if (isDm) ShopDecisions.preload();
+    if (isDm) ShopDesk.preload();
+    else PlayerShops.preload();
   }, [isDm]);
-
-  // Names, items, stages and coins: loaded once, and again with new keys
-  useEffect(() => {
-    if (!campaignKeys) return;
-    let active = true;
-    (async () => {
-      const byName = (a: NamedOption, b: NamedOption) => a.name.localeCompare(b.name, props.lang);
-      const [parties, names, campaign, conditions, currencies, memberships] = await Promise.all([
-        loadParties(props.campaignId, campaignKeys, identity, (text) => localize(text, props.lang, ['en'])).catch(() => []),
-        characterNames(props.campaignId, props.records, identity).catch(() => null),
-        loadCampaignContext(props.campaignId, campaignKeys, identity).catch(() => null),
-        loadConditionSettings(props.campaignId, campaignKeys, identity)
-          .then((loaded) => loaded.settings)
-          .catch(() => null),
-        loadCurrencyBook(props.campaignId, campaignKeys, identity).catch(() => null),
-        fetchMemberships(props.campaignId).catch(() => [] as PartyMembership[]),
-      ]);
-      const srd = createRulesContent(props.sources);
-      const content = createRulesContent(
-        campaign ? characterContentSources(props.sources, campaign.library.ruleset.manifest, campaign.library.entries, campaign.revisions, { characterId: null, partyIds: [] }) : props.sources,
-      );
-      const { entry: nameOf } = createEntryNames(dictionary, props.lang, content);
-      // Campaign items by id, so a newer revision still prices the same line
-      const campaignInfo = new Map<string, ItemInfo>();
-      for (const entry of campaign?.library.entries ?? []) if (entry.kind === 'item') campaignInfo.set(`campaign:${entry.id}`, itemInfoOf(entry.payload.data, `campaign:${entry.id}`));
-      const wearersOf = (ref: string): string | null => {
-        const wearers = content.get('item', ref)?.data.wearers;
-        return wearers ? wearersLine(wearers, dictionary, props.lang) : null;
-      };
-      const infoOf = (ref: string): ItemInfo | null => {
-        if (ref.startsWith('campaign:')) return campaignInfo.get(contentKey(ref)) ?? null;
-        const item = srd.get('item', ref);
-        return item ? itemInfoOf(item.data, ref) : null;
-      };
-      // Goods may be items only DM roles read or unlocked for some: who can open them reads their name
-      const campaignNames = new Map<string, string>((campaign?.library.entries ?? []).flatMap((entry) => (entry.kind === 'item' ? [[`campaign:${entry.id}`, localize(entry.payload.name, props.lang, ['en'])] as const] : [])));
-      const itemLabel = (ref: string) => (content.get('item', ref) ? '' : campaignNames.get(contentKey(ref))) || nameOf('item', ref);
-      const currentRef = (ref: string) => {
-        const parsed = parseContentRef(ref);
-        const revision = parsed?.source === 'campaign' ? campaign?.revisions.get(parsed.contentId) : undefined;
-        return parsed?.source === 'campaign' && revision ? campaignRef(parsed.contentId, revision) : ref;
-      };
-      const items = content
-        .list('item')
-        .map((entry) => ({ ref: entry.ref, label: nameOf('item', entry.ref), info: infoOf(entry.ref) ?? itemInfoOf(entry.data, entry.ref) }))
-        .sort((a, b) => a.label.localeCompare(b.label, props.lang));
-      if (!active) return;
-      setContext({
-        keys: campaignKeys,
-        parties: parties.map((party) => ({ id: party.id, name: localize(party.name, props.lang, ['en']) })).sort(byName),
-        characters: [...(names ?? [])].map(([id, name]) => ({ id, name })).sort(byName),
-        namesUnread: names === null,
-        memberships,
-        items,
-        itemLabel,
-        campaignName: (ref) => campaignNames.get(contentKey(ref)) || null,
-        currentRef,
-        infoOf,
-        wearersOf,
-        stages: activeStages(conditions),
-        conditions,
-        defaultCondition: defaultConditionOf(conditions),
-        book: currencies?.book ?? defaultCurrencyBook(),
-        srd,
-      });
-    })().catch((err) => {
-      console.error('[shops] Opening the shops failed:', err);
-      if (active) setFailed(true);
-    });
-    return () => {
-      active = false;
-    };
-  }, [props.campaignId, props.records, props.sources, props.lang, campaignKeys, identity, dictionary]);
 
   const reload = useCallback(async () => {
     if (!keys) return;
@@ -299,17 +197,10 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
       active = false;
     };
   }, [isDm, hasDocuments, keys, identity, props.campaignId, shops]);
-  const titleOf = useCallback((shop: OpenShop, paperId: string) => titles.get(shop.secret?.payload.papers?.[paperId] ?? ''), [titles]);
 
-  const visible = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    return (shops ?? []).filter((shop) => {
-      const location = shop.payload.worldId ? (graph?.byId.get(shop.payload.worldId)?.payload.title ?? '') : '';
-      const text = `${shop.payload.name} ${shop.payload.merchant.name} ${location}`.toLowerCase();
-      return words.every((word) => text.includes(word));
-    });
-  }, [shops, query, graph]);
-  const current = shops?.find((shop) => shop.id === selected) ?? null;
+  // Beside the list there is room for a shop from the start
+  const current = shops?.find((shop) => shop.id === selected) ?? (room === 'three' ? (shops?.[0] ?? null) : null);
+  const hasCart = cartOpen && room === 'one' && current !== null;
 
   // Reading a paper without a seal, before anybody buys it
   const nameById = useMemo(() => new Map((context?.characters ?? []).map(({ id, name }) => [id, name])), [context]);
@@ -332,11 +223,36 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
 
   const select = (id: string | null) => {
     setSelected(id);
-    const url = new URL(window.location.href);
-    if (id) url.searchParams.set('shop', id);
-    else url.searchParams.delete('shop');
-    window.history.replaceState(null, '', url);
+    setCartOpen(false);
+    showInAddress(id);
   };
+
+  // The back button leads from a form, the cart or a shop to where it was opened, not out of the shops
+  const unsaved = useUnsaved(editing, () => setEditing(null), dictionary.ui.close);
+  const isInside = room !== 'three' && current !== null;
+  useBackStep(editing !== null || isInside, () => {
+    if (editing !== null) return unsaved.leave() || isInside;
+    if (hasCart) {
+      setCartOpen(false);
+      return true;
+    }
+    select(null);
+    return false;
+  });
+  // The step before still names what was opened from it: the address says what shows now
+  const showing = useRef(selected);
+  showing.current = selected;
+  useEffect(() => {
+    let wait = 0;
+    const back = () => {
+      wait = window.setTimeout(() => showInAddress(showing.current));
+    };
+    window.addEventListener('popstate', back);
+    return () => {
+      window.removeEventListener('popstate', back);
+      window.clearTimeout(wait);
+    };
+  }, []);
 
   const save = async (draft: ShopDraft, previous: OpenShop | null) => {
     if (!context || !recipients) return;
@@ -423,6 +339,7 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     try {
       await deleteShop(props.campaignId, shop);
       showToast(t.deleted);
+      setMore(false);
       select(null);
       await reload();
     } catch (err) {
@@ -433,396 +350,181 @@ function Shops(props: ShopsAppProps & { identity: Identity; dictionary: Dictiona
     }
   };
 
-  if (failed && !shops) return <Alert tone="danger">{t.loadFailed}</Alert>;
-  if (!context || !shops) return <p className="text-sm text-fg-muted">{t.loading}</p>;
-
-  if (editing) {
-    return (
-      <ShopEditor
-        dictionary={dictionary}
-        campaignId={props.campaignId}
-        identity={identity}
-        context={context}
-        graph={graph}
-        reloadGraph={reloadGraph}
-        shop={editing.shop}
-        documentsHref={props.documentsHref}
-        taken={new Set(shops.flatMap((shop) => (shop.id === editing.shop?.id ? [] : Object.values(shop.secret?.payload.papers ?? {}))))}
-        busy={busy || !recipients}
-        onCancel={() => setEditing(null)}
-        onSave={(draft) => void save(draft, editing.shop)}
-      />
-    );
-  }
-
-  if (shops.length === 0) {
-    return (
-      <KeyEmpty
-        rows={['shop']}
-        size="stage"
-        art="empty-shops"
-        title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
-        action={(first) =>
-          isDm && (
-            <Button variant="primary" icon="plus" onClick={() => setEditing({ shop: null })}>
-              {first ? t.emptyPage.action : t.create}
-            </Button>
-          )
-        }
-      >
-        {isDm ? t.emptyPage.text : t.emptyPage.playerText}
-      </KeyEmpty>
-    );
-  }
-
-  const isNamed = (id: string) => context.characters.some((character) => character.id === id);
-  const characterName = (id: string) => context.characters.find((character) => character.id === id)?.name ?? t.unknown;
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-      <section className="space-y-3" aria-label={t.listLabel}>
-        <div className="flex flex-wrap items-center gap-2">
-          <SearchField value={query} onChange={setQuery} placeholder={t.search} label={t.search} clearLabel={t.clearSearch} hideLabel className="min-w-0 flex-1" />
-          {isDm && (
-            <Button variant="primary" icon="plus" onClick={() => setEditing({ shop: null })}>
-              {t.create}
-            </Button>
-          )}
-        </div>
-        {isDm && <p className="text-2xs text-fg-muted">{t.automatHint}</p>}
-        {visible.length === 0 ? (
-          <p className="rounded-lg border border-line-subtle bg-surface p-4 text-sm text-fg-muted">{t.noMatches}</p>
-        ) : (
-          <ul className="space-y-2">
-            {visible.map((shop) => {
-              const location = graph && shop.payload.worldId ? (graph.byId.get(shop.payload.worldId)?.payload.title ?? dictionary.world.unknown) : null;
-              return (
-                <li key={shop.id}>
-                  <button
-                    type="button"
-                    onClick={() => select(shop.id)}
-                    aria-current={shop.id === selected ? 'true' : undefined}
-                    className={`w-full rounded-lg border p-3 text-left transition-colors ${shop.id === selected ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface hover:bg-surface-hover'}`}
-                  >
-                    <span className="flex items-start gap-2">
-                      <Icon name="store" className="mt-0.5 text-fg-muted" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-medium text-heading">{shop.payload.name}</span>
-                        {(shop.payload.merchant.name || location) && <span className="block truncate text-xs text-fg-secondary">{[shop.payload.merchant.name, location].filter(Boolean).join(' · ')}</span>}
-                      </span>
-                      {!shop.payload.open && <Tag variant="warning">{t.closed}</Tag>}
-                      {isDm && shop.visibility === 'gm' && shop.payload.show !== 'place' && <Tag variant="neutral">{t.hidden}</Tag>}
-                      <AiTag lang={props.lang} marked={shop.payload.ai} />
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <section aria-live="polite">
-        {current ? (
-          <article className="space-y-5 rounded-lg border border-line-subtle bg-surface p-5">
-            <header className="space-y-2">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-serif text-xl font-bold text-heading">{current.payload.name}</h2>
-                  <AiTag lang={props.lang} marked={current.payload.ai} onRemove={isDm ? () => removeAi(current) : undefined} />
-                </div>
-                {isDm && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="secondary" size="sm" icon="pencil" onClick={() => setEditing({ shop: current })} disabled={busy}>
-                      {t.edit}
-                    </Button>
-                    <Button variant="secondary" size="sm" icon="package" title={t.restockHint} onClick={() => void restock(current)} disabled={busy}>
-                      {t.restock}
-                    </Button>
-                    {(() => {
-                      const merchant = current.payload.merchant;
-                      const secret = merchant.worldId ? personLinks.get(merchant.worldId)?.payload : undefined;
-                      const href = merchant.worldId ? fightHref(props.encountersHref ?? null, secret) : null;
-                      const merchantName = merchant.name || (merchant.worldId ? (graph?.byId.get(merchant.worldId)?.payload.title ?? '') : '');
-                      if (href) {
-                        return (
-                          <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href} onClick={() => rememberFightLabel(secret, merchantName)}>
-                            <Icon name="swords" />
-                            {t.fight}
-                          </a>
-                        );
-                      }
-                      return props.encountersHref ? (
-                        <Button variant="ghost" size="sm" icon="swords" title={t.fightMissing} onClick={() => showToast(t.fightMissing)} disabled={busy}>
-                          {t.fight}
-                        </Button>
-                      ) : null;
-                    })()}
-                    {props.distributeHref && (
-                      <ConfirmButton variant="secondary" size="sm" icon="hand-coins" confirmLabel={t.plunderConfirm} onConfirm={() => plunder(current)} busy={busy}>
-                        {t.plunder}
-                      </ConfirmButton>
-                    )}
-                    <ConfirmButton variant="danger" size="sm" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={() => remove(current)} busy={busy}>
-                      {t.delete}
-                    </ConfirmButton>
-                  </div>
-                )}
-              </div>
-              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary">
-                {current.payload.type && <span className="font-medium text-fg">{t.types[current.payload.type]}</span>}
-                {current.payload.worldId ? (
-                  <WorldLink graph={graph} id={current.payload.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={current.visibility !== 'gm'} />
-                ) : (
-                  <span className="text-fg-muted">{t.noLocation}</span>
-                )}
-                {((graph && current.payload.merchant.worldId) || current.payload.merchant.name) && (
-                  <span className="inline-flex items-center gap-1">
-                    <span className="text-fg-muted">{t.merchant}:</span>
-                    {current.payload.merchant.worldId && (graph?.byId.has(current.payload.merchant.worldId) || !current.payload.merchant.name) ? (
-                      <WorldLink graph={graph} id={current.payload.merchant.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={current.visibility !== 'gm'} unknown={dictionary.world.unknownPerson} />
-                    ) : (
-                      current.payload.merchant.name
-                    )}
-                  </span>
-                )}
-              </p>
-              {current.payload.description && <p className="whitespace-pre-line text-sm text-fg">{current.payload.description}</p>}
-              {!current.payload.open && <Alert tone="warning">{t.closedHint}</Alert>}
-            </header>
-
-            <ShopCart
-              key={current.id}
-              shop={current}
-              t={t}
-              dictionary={dictionary}
-              lang={props.lang}
-              userId={props.userId}
-              campaignId={props.campaignId}
-              identity={identity}
-              context={context}
-              ownRecords={props.ownRecords}
-              sources={props.sources}
-              isDm={isDm}
-              hasDocuments={hasDocuments}
-              titleOf={(paperId) => titleOf(current, paperId)}
-              onRead={(paperId) => void read(current, paperId)}
-              reading={reading && !reading.paper ? reading.id : null}
-            />
-
-            {isDm && <ShopDecisions titleOf={(paperId) => titleOf(current, paperId)} shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} nameState={(id) => nameStateOf(id, context.namesUnread ? null : { has: isNamed }, props.records)} onChanged={reload} />}
-            {isDm && <ShopJournal titles={titles} shop={current} t={t} dictionary={dictionary} lang={props.lang} context={context} campaignId={props.campaignId} identity={identity} characterName={characterName} isNamed={isNamed} onChanged={reload} />}
-          </article>
-        ) : (
-          <p className="rounded-lg border border-line-subtle bg-surface p-6 text-sm text-fg-muted">{t.pickHint}</p>
-        )}
-      </section>
-      {reading?.paper && (
-        <ShopPaperReader
-          reading={reading.paper}
-          onClose={() => setReading(null)}
-          lang={props.lang}
-          dictionary={dictionary}
-          isDm={isDm}
-          campaignId={props.campaignId}
-          campaignPublicId={props.campaignPublicId}
-          keys={context.keys}
-          identity={identity}
-          records={props.records}
-          ownCharacterIds={props.ownRecords.map((record) => record.id)}
-          graph={graph}
-          codexHref={props.codexHref}
-          questsHref={props.questsHref}
-          characterNames={nameById}
-        />
-      )}
-    </div>
-  );
-}
-
-/** Price label: copper as the campaign's standard coins */
-export function priceLabel(copper: number, context: ShopContext, dictionary: Dictionary, lang: string): string {
-  if (copper === 0) return dictionary.shops.free;
-  return formatPurse(copperToCoins(copper, context.book), context.book, dictionary.currencies, lang);
-}
-
-export function stageLabel(context: ShopContext, dictionary: Dictionary, id: string | undefined): string | null {
-  const stage = id ? context.stages.find((entry) => entry.id === id) : undefined;
-  return stage ? stageName(stage, dictionary.itemConditions.stages) : null;
-}
-
-export const categoryLabel = (t: ShopLabels, category: ShopCategory) => t.categories[category];
-
-interface JournalProps {
-  /** Titles of documents by id */
-  titles: ReadonlyMap<string, string>;
-  shop: OpenShop;
-  t: ShopLabels;
-  dictionary: Dictionary;
-  lang: string;
-  context: ShopContext;
-  campaignId: string;
-  identity: Identity;
-  characterName: (id: string) => string;
-  isNamed: (id: string) => boolean;
-  onChanged: () => Promise<void>;
-}
-
-/** DM roles: cash, notes and the trade journal with undo */
-function ShopJournal(props: JournalProps) {
-  const { shop, t, dictionary, context } = props;
-  const secret = shop.secret?.payload ?? null;
-  /** Without room a paper that comes back stays with the DM roles */
-  const shelfRoom = hasShelfRoom(shop.payload, shop.secret?.payload ?? {});
-  const [undoing, setUndoing] = useState<{ event: ShopEvent; preview: UndoPreview | null; loading: boolean } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const price = (copper: number) => priceLabel(copper, context, dictionary, props.lang);
-  const lineText = (line: ShopEvent['bought'][number]) => {
-    const stage = stageLabel(context, dictionary, line.condition);
-    return `${line.quantity} x ${line.stockId ? (shop.payload.stock.find((entry) => entry.id === line.stockId)?.name ?? context.itemLabel(line.ref)) : context.itemLabel(line.ref)}${stage ? ` (${stage})` : ''}`;
-  };
-  // Old repairs keep the names of their stages while item conditions are off
-  const stages = recordedStages(context.conditions);
-  const stageText = (id: string | undefined) => {
-    const stage = id ? stages.find((entry) => entry.id === id) : defaultStage(context.stages.length > 0 ? context.stages : stages);
-    return stage ? stageName(stage, dictionary.itemConditions.stages) : '';
-  };
-  const repairText = (line: RepairRecord) => {
-    const text = line.to
-      ? formatMessage(t.repairLine, { count: line.quantity, item: context.itemLabel(line.ref), from: stageText(line.from), to: stageText(line.to) })
-      : formatMessage(t.repairAsked, { count: line.quantity, item: context.itemLabel(line.ref), from: stageText(line.from), target: stageText(line.target) });
-    return line.roll ? `${text} (${formatMessage(t.repairRoll, { total: line.roll.total, dc: line.roll.dc })})` : text;
-  };
-
-  const paperText = (documentId: string | null) => {
-    const title = props.titles.get(documentId ?? '');
-    return title ? formatMessage(t.papers.named, { title }) : t.papers.one;
-  };
-  const takerName = (to: string) => (to.startsWith('c:') ? props.characterName(to.slice(2)) : (context.parties.find((party) => party.id === to.slice(2))?.name ?? t.unknown));
-  // Trades and papers taken along in one list, newest first
-  const lines: ({ event: ShopEvent; at: string } | { taken: PlunderRecord; at: string })[] = [...(secret?.journal ?? []).map((event) => ({ event, at: event.at })), ...(secret?.plundered ?? []).map((taken) => ({ taken, at: taken.at }))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  /** Whoever left the campaign stays unnamed for good, their trades can still be undone */
-  const unnamed = (event: ShopEvent) => !props.isNamed(event.characterId) && playersUnread() !== null;
-
-  const startUndo = async (event: ShopEvent) => {
-    setUndoing({ event, preview: null, loading: true });
-    try {
-      const preview = await previewUndo(props.campaignId, context.keys, props.identity, event.characterId, event);
-      setUndoing({ event, preview, loading: false });
-    } catch (err) {
-      console.error('[shops] Checking the undo failed:', err);
-      setUndoing({ event, preview: null, loading: false });
-    }
-  };
-
-  const undo = async (moneyOnly: boolean) => {
-    if (!undoing?.preview) return;
+  const toggleOpen = async (shop: OpenShop, open: boolean) => {
+    if (!context) return;
     setBusy(true);
     try {
-      await undoShopTrade(props.campaignId, shop.id, undoing.event, undoing.preview, moneyOnly, context.keys, props.identity);
-      showToast(t.undone);
-      setUndoing(null);
-      await props.onChanged();
+      await updateShop(props.campaignId, shop.id, (payload, secret) => ({ shop: { ...payload, open }, secret }), context.keys, identity);
+      showToast(open ? t.nowOpen : t.nowClosed);
+      await reload();
     } catch (err) {
-      if (err instanceof PaperMovedError) {
-        showToast(t.papers.undoMoved, 'warning');
-        return void startUndo(undoing.event);
-      }
-      console.error('[shops] Undoing the trade failed:', err);
-      showToast(t.undoFailed, 'danger');
+      console.error('[shops] Opening or closing the shop failed:', err instanceof Error ? err.name : 'unknown');
+      showToast(t.saveFailed, 'danger');
     } finally {
       setBusy(false);
     }
   };
 
+  const lineOf = (shop: OpenShop) => {
+    const { payload } = shop;
+    const { merchant } = payload;
+    const link = (id: string, unknown?: string) => <WorldLink graph={graph} id={id} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={shop.visibility !== 'gm'} unknown={unknown} />;
+    const isLinked = merchant.worldId !== null && graph !== null && (graph.byId.has(merchant.worldId) || !merchant.name);
+    const parts: ReactNode[] = [
+      payload.type && t.types[payload.type],
+      payload.worldId && link(payload.worldId),
+      merchant.worldId && isLinked ? link(merchant.worldId, dictionary.world.unknownPerson) : merchant.name,
+      isDm && (payload.open ? t.isOpen : t.isClosed),
+      isDm && shop.visibility === 'gm' && payload.show !== 'place' && t.isHidden,
+    ].filter(Boolean);
+    return (
+      <>
+        {parts.map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 && ', '}
+            {part}
+          </Fragment>
+        ))}{' '}
+        <AiTag lang={props.lang} marked={payload.ai} onRemove={isDm ? () => removeAi(shop) : undefined} />
+      </>
+    );
+  };
+
+  const moreOf = (shop: OpenShop) => {
+    const { merchant } = shop.payload;
+    const secret = merchant.worldId ? personLinks.get(merchant.worldId)?.payload : undefined;
+    const name = merchantName(shop, graph);
+    return (
+      <ShopMore
+        shop={shop}
+        merchant={name || t.theMerchant}
+        dictionary={dictionary}
+        fight={props.encountersHref ? { href: merchant.worldId ? fightHref(props.encountersHref, secret) : null, onLeave: () => rememberFightLabel(secret, name) } : null}
+        onPlunder={props.distributeHref ? () => plunder(shop) : null}
+        onToggle={(open) => toggleOpen(shop, open)}
+        onDelete={() => remove(shop)}
+        busy={busy}
+        onClose={() => setMore(false)}
+      />
+    );
+  };
+
+  const content = () => {
+    if (failed && !shops) return <Alert tone="danger">{t.loadFailed}</Alert>;
+    if (!context || !shops) return <LoadingNote>{t.loading}</LoadingNote>;
+
+    if (editing) {
+      return (
+        <div {...unsaved.watch}>
+          <ShopEditor
+            dictionary={dictionary}
+            lang={props.lang}
+            campaignId={props.campaignId}
+            identity={identity}
+            context={context}
+            graph={graph}
+            reloadGraph={reloadGraph}
+            shop={editing.shop}
+            documentsHref={props.documentsHref}
+            taken={new Set(shops.flatMap((shop) => (shop.id === editing.shop?.id ? [] : Object.values(shop.secret?.payload.papers ?? {}))))}
+            busy={busy || !recipients}
+            onChanged={unsaved.watch.onChange}
+            onCancel={unsaved.leave}
+            onSave={(draft) => void save(draft, editing.shop)}
+          />
+        </div>
+      );
+    }
+
+    if (shops.length === 0) {
+      return (
+        <KeyEmpty
+          rows={['shop']}
+          size="stage"
+          art="empty-shops"
+          title={isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
+          action={(first) =>
+            isDm && (
+              <Button variant="primary" icon="plus" onClick={() => setEditing({ shop: null })}>
+                {first ? t.emptyPage.action : t.create}
+              </Button>
+            )
+          }
+        >
+          {isDm ? t.emptyPage.text : t.emptyPage.playerText}
+        </KeyEmpty>
+      );
+    }
+
+    const view: ShopViewProps = {
+      shops,
+      shop: current,
+      room,
+      graph,
+      context,
+      dictionary,
+      lang: props.lang,
+      campaignId: props.campaignId,
+      identity,
+      query,
+      onQuery: setQuery,
+      ware: current && ware.shop === current.id ? ware.text : '',
+      onWare: (text) => setWare({ shop: current?.id ?? '', text }),
+      onOpen: select,
+      title: current?.payload.name,
+      line: current && lineOf(current),
+      onRead: (paperId) => current && void read(current, paperId),
+      reading: reading && !reading.paper ? reading.id : null,
+    };
+    const count = shops.length === 1 ? (isDm ? t.countOne : t.knownOne) : formatMessage(isDm ? t.count : t.known, { count: shops.length });
+    return (
+      <>
+        {!current && <HeaderPart place="line">{count}</HeaderPart>}
+        {isDm ? (
+          <ShopDesk
+            {...view}
+            records={props.records}
+            titles={titles}
+            hasDocuments={hasDocuments}
+            busy={busy}
+            onEdit={() => setEditing({ shop: current })}
+            onMore={() => setMore(true)}
+            onRestock={() => current && void restock(current)}
+            onNew={() => setEditing({ shop: null })}
+            onChanged={reload}
+          />
+        ) : (
+          <PlayerShops {...view} userId={props.userId} ownRecords={props.ownRecords} sources={props.sources} hasDocuments={hasDocuments} cartOpen={hasCart} onCart={setCartOpen} />
+        )}
+        {more && current && moreOf(current)}
+        {reading?.paper && (
+          <ShopPaperReader
+            reading={reading.paper}
+            onClose={() => setReading(null)}
+            lang={props.lang}
+            dictionary={dictionary}
+            isDm={isDm}
+            campaignId={props.campaignId}
+            campaignPublicId={props.campaignPublicId}
+            keys={context.keys}
+            identity={identity}
+            records={props.records}
+            ownCharacterIds={props.ownRecords.map((record) => record.id)}
+            graph={graph}
+            codexHref={props.codexHref}
+            questsHref={props.questsHref}
+            characterNames={nameById}
+          />
+        )}
+      </>
+    );
+  };
+
   return (
-    <section className="space-y-3 border-t border-line-subtle pt-4" aria-labelledby="shop-journal">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id="shop-journal" className="font-serif text-base font-bold text-heading">
-          {t.journal}
-        </h3>
-        <p className="text-xs text-fg-secondary">
-          {t.cash}: {secret?.cash === null || !secret ? t.cashUnlimited : secret.cash === 0 ? t.cashEmpty : price(secret.cash)}
-        </p>
-      </div>
-      {secret?.notes && <p className="whitespace-pre-line rounded-md border border-line-subtle bg-surface-sunken p-3 text-xs text-fg-secondary">{secret.notes}</p>}
-      {lines.length === 0 ? (
-        <p className="text-sm text-fg-muted">{t.journalEmpty}</p>
-      ) : (
-        <ul className="space-y-2">
-          {lines.map((line) => {
-            if ('taken' in line)
-              return (
-                <li key={line.taken.id} className="space-y-1 rounded-md border border-line-subtle bg-surface-sunken p-3 text-sm">
-                  <p className="text-right text-2xs text-fg-muted">{new Date(line.at).toLocaleString(props.lang)}</p>
-                  <p className="text-xs text-fg-secondary">{formatMessage(t.papers.taken, { items: line.taken.papers.map((paper) => formatMessage(t.papers.takenBy, { paper: paperText(paper.documentId), name: takerName(paper.to) })).join(', ') })}</p>
-                </li>
-              );
-            const { event } = line;
-            return (
-            <li key={event.id} className="space-y-1 rounded-md border border-line-subtle bg-surface-sunken p-3 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium text-heading">{props.characterName(event.characterId)}</span>
-                <span className="flex items-center gap-2 text-2xs text-fg-muted">
-                  {new Date(event.at).toLocaleString(props.lang)}
-                  {event.status !== 'booked' && <Tag variant={event.status === 'declined' ? 'danger' : 'neutral'}>{t.statuses[event.status]}</Tag>}
-                </span>
-              </div>
-              {event.bought.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalBought, { items: event.bought.map(lineText).join(', ') })}</p>}
-              {event.sold.length > 0 && <p className="text-xs text-fg-secondary">{formatMessage(t.journalSold, { items: event.sold.map(lineText).join(', ') })}</p>}
-              {event.papers && <p className="text-xs text-fg-secondary">{formatMessage(t.papers.line, { items: event.papers.map((paper) => paperText(paper.documentId)).join(', ') })}</p>}
-              {event.repaired && <p className="text-xs text-fg-secondary">{formatMessage(t.journalRepaired, { items: event.repaired.map(repairText).join(', ') })}</p>}
-              {event.status === 'booked' && event.returnId && !event.returned && <p className="text-2xs text-warning">{t.repairPending}</p>}
-              <p className="text-xs text-fg">{event.total >= 0 ? formatMessage(t.journalPaid, { amount: price(event.total) }) : formatMessage(t.journalReceived, { amount: price(-event.total) })}</p>
-              {event.reason && <p className="text-2xs text-danger">{t.reasons[event.reason]}</p>}
-              {event.status === 'booked' && undoing?.event.id !== event.id && (
-                <Button variant="ghost" size="sm" icon="undo" onClick={() => void startUndo(event)} disabled={busy || unnamed(event)}>
-                  {t.undo}
-                </Button>
-              )}
-              {event.status === 'booked' && unnamed(event) && <p className="text-2xs text-warning">{dictionary.ui.nameUnread}</p>}
-              {undoing?.event.id === event.id && (
-                <div className="space-y-2 rounded-md border border-warning-line bg-warning-surface p-3">
-                  {undoing.loading ? (
-                    <p className="text-xs text-fg-muted">{t.undoChecking}</p>
-                  ) : !undoing.preview ? (
-                    <p className="text-xs text-danger">{t.undoMissing}</p>
-                  ) : (
-                    <>
-                      <p className="text-xs text-fg">{t.undoIntro}</p>
-                      {event.papers && (
-                        <p className={`text-xs ${undoing.preview.papersGone || !shelfRoom ? 'text-warning' : 'text-fg'}`}>
-                          {formatMessage(undoing.preview.papersGone ? t.papers.undoGone : shelfRoom ? t.papers.undoBack : t.papers.undoFull, { name: props.characterName(event.characterId) })}
-                        </p>
-                      )}
-                      {undoing.preview.missingItems.length > 0 && (
-                        <p className="text-xs text-warning">{formatMessage(t.undoMissingItems, { items: undoing.preview.missingItems.map((item) => `${item.quantity} x ${context.itemLabel(item.ref)}`).join(', ') })}</p>
-                      )}
-                      {undoing.preview.missingCoins && <p className="text-xs text-warning">{t.undoMissingCoins}</p>}
-                    </>
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    {undoing.preview && (
-                      <>
-                        <Button variant="primary" size="sm" icon="undo" busy={busy} onClick={() => void undo(false)}>
-                          {t.undoFull}
-                        </Button>
-                        <Button variant="secondary" size="sm" icon="coins" disabled={busy} onClick={() => void undo(true)}>
-                          {t.undoMoneyOnly}
-                        </Button>
-                      </>
-                    )}
-                    <Button variant="ghost" size="sm" disabled={busy} onClick={() => setUndoing(null)}>
-                      {t.undoCancel}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
+    <div ref={place}>
+      {content()}
+      {unsaved.question}
+    </div>
   );
 }
 

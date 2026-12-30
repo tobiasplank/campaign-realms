@@ -1,17 +1,17 @@
 /**
- * Papers in the shop editor (plan 20261221_plan_next_stage/07, DM roles):
- * documents nobody has yet, each with its price, or a new one written right
- * here. Which document a paper is stands only in the secret row of the shop.
+ * Papers in the shop editor (plan 20261221_plan_next_stage/07, DM roles;
+ * redesign): documents nobody has yet, each with its price, or a new one
+ * written right here. A dialog changes price and wax of one. Which document a paper is stands only in the secret row of the shop.
  */
 import { useEffect, useMemo, useState } from 'react';
+import ActionMenu from '../base/ActionMenu';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ComboboxField from '../base/ComboboxField';
-import Icon from '../base/Icon';
 import { later } from '../base/Later';
+import { LoadingNote } from '../base/Placeholder';
 import NumberField from '../base/NumberField';
 import SelectField from '../base/SelectField';
-import PaperLine from '../character/trades/PaperLine';
 import { paperName } from '../character/trades/paperName';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
@@ -26,8 +26,13 @@ import { isUnheld, judgeShelf, loadPaperStore, seenAnew, shelfLook, shelfWax, ty
 import type { OpenShop } from '../../lib/shops';
 import { SHOP_LIMITS, shelfPapers, type ShelfPaper } from '../../lib/shops/shop';
 import { formatMessage } from '../../lib/ui/format';
+import { showUndoToast } from '../../lib/ui/toast';
+import { RowDialog } from './StockDialog';
+import '../../styles/campaign.css';
+import '../../styles/shops.css';
 
 const NewShopPaper = later(() => import('./NewShopPaper'));
+const OutsidePaper = later(() => import('../documents/OutsidePaper'));
 
 interface ShopPapersFieldProps {
   shop: OpenShop | null;
@@ -36,6 +41,9 @@ interface ShopPapersFieldProps {
   documentsHref: string;
   /** Every paper that stays; never called while the documents are not loaded, so nothing is lost then */
   onChange: (papers: ShelfPaper[], seals: ReadonlyMap<string, SealColor | null>) => void;
+  /** The member changed something, not only what loaded */
+  onTouched: () => void;
+  price: (copper: number) => string;
   campaignId: string;
   keys: CampaignKeys;
   identity: Identity;
@@ -60,13 +68,14 @@ const rowsOf = (shop: OpenShop | null, store: PaperStore): Row[] =>
     return { paper: now, before: now, note: 'changed' };
   });
 
-export default function ShopPapersField({ shop, taken, documentsHref, onChange, campaignId, keys, identity, dictionary }: ShopPapersFieldProps) {
+export default function ShopPapersField({ shop, taken, documentsHref, onChange, onTouched, price, campaignId, keys, identity, dictionary }: ShopPapersFieldProps) {
   const t = dictionary.shops.papers;
   const [store, setStore] = useState<PaperStore | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Row | null>(null);
 
   const change = (next: Row[]) => {
     setRows(next);
@@ -77,11 +86,14 @@ export default function ShopPapersField({ shop, taken, documentsHref, onChange, 
     );
   };
   /** The wax goes on or off when the shop is saved; until then the row shows it already */
-  const chooseWax = (row: Row, wax: SealColor | null) => {
-    const { price } = row.paper;
+  const withWax = (row: Row, wax: SealColor | null, copper: number): Row => {
     const { kind, cover } = row.before.look;
-    const paper = wax === shelfWax(row.before.look) ? { ...row.before, price } : { ...seenAnew(row.before, { kind, cover, ...(wax ? { seal: wax, sealed: true as const } : {}) }), price };
-    change(rows.map((entry) => (entry.paper.id === row.paper.id ? { ...entry, paper } : entry)));
+    const paper = wax === shelfWax(row.before.look) ? row.before : seenAnew(row.before, { kind, cover, ...(wax ? { seal: wax, sealed: true as const } : {}) });
+    return { ...row, paper: { ...paper, price: copper } };
+  };
+  const edit = (next: Row[]) => {
+    change(next);
+    onTouched();
   };
   useEffect(() => {
     let active = true;
@@ -112,21 +124,21 @@ export default function ShopPapersField({ shop, taken, documentsHref, onChange, 
   );
 
   if (failed) return <Alert tone="info">{t.loadFailed}</Alert>;
-  if (!store) return <p className="text-xs text-fg-muted">{dictionary.documents.loading}</p>;
+  if (!store) return <LoadingNote>{dictionary.documents.loading}</LoadingNote>;
 
-  const add = (document: OpenDocument | undefined, price: number) => {
+  const add = (document: OpenDocument | undefined, copper: number) => {
     if (document) {
-      const paper = { id: uuidV7(), look: shelfLook(document), price, documentId: document.id };
-      change([...rows, { paper, before: paper }]);
+      const paper = { id: uuidV7(), look: shelfLook(document), price: copper, documentId: document.id };
+      edit([...rows, { paper, before: paper }]);
     }
     setAdding(false);
   };
-  const created = async (documentId: string, price: number) => {
+  const created = async (documentId: string, copper: number) => {
     setCreating(false);
     try {
       const loaded = await loadPaperStore(campaignId, keys, identity);
       setStore(loaded);
-      add(loaded.documents.find((document) => document.id === documentId), price);
+      add(loaded.documents.find((document) => document.id === documentId), copper);
     } catch (err) {
       console.error('[shops] Loading the documents failed:', err instanceof Error ? err.name : 'unknown');
       setAdding(false);
@@ -134,71 +146,99 @@ export default function ShopPapersField({ shop, taken, documentsHref, onChange, 
   };
   const full = rows.length >= SHOP_LIMITS.papers;
 
+  const nameOf = ({ paper }: Row) => titleOf(byId.get(paper.documentId)) || paperName(paper.look, dictionary);
+  const remove = (row: Row) => {
+    const name = nameOf(row);
+    const before = rows;
+    edit(rows.filter((entry) => entry.paper.id !== row.paper.id));
+    showUndoToast(formatMessage(dictionary.shops.form.removed, { name }), () => edit(before));
+  };
+
   return (
-    <div className="space-y-3">
+    <section className="space-y-4">
+      <h2 className="realm-section-title !mb-0 !items-center">
+        {t.heading}
+        {!full && (
+          <Button type="button" variant="ghost" size="sm" icon="plus" onClick={() => setCreating(true)}>
+            {t.create}
+          </Button>
+        )}
+      </h2>
       {rows.length > 0 && (
-        <ul className="space-y-1.5">
-          {rows.map((entry) => {
-            const { paper, note } = entry;
-            const title = titleOf(byId.get(paper.documentId));
-            const name = title || paperName(paper.look, dictionary);
+        <ul className="realm-surface realm-list-rule realm-shop-more">
+          {rows.map((row) => {
+            const { paper, note } = row;
+            const name = nameOf(row);
+            const cost = price(paper.price);
             return (
-              <PaperLine key={paper.id} look={paper.look} title={title} dictionary={dictionary}>
-                {/* Broken wax stays broken */}
-                {note !== 'gone' && (!paper.look.seal || paper.look.sealed) && (
-                  <SelectField<SealColor | 'none'>
-                    label={t.dialog.seal}
-                    value={shelfWax(paper.look) ?? 'none'}
-                    options={(['none', ...SEAL_COLORS] as const).map((value) => ({ value, label: dictionary.documents.seals[value] }))}
-                    onChange={(value) => chooseWax(entry, value === 'none' ? null : value)}
-                    className="w-36"
+              <li key={paper.id}>
+                <span>
+                  <span className="grid h-14 w-16 shrink-0 place-items-center" aria-hidden="true">
+                    <OutsidePaper look={paper.look} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words text-sm font-semibold text-fg">{name}</span>
+                    <span className="block break-words text-2xs text-fg-secondary">{formatMessage(paper.look.sealed ? t.sealedFor : t.readableFor, { price: cost })}</span>
+                    {note && <span className="block text-2xs text-warning">{t[note]}</span>}
+                  </span>
+                  <ActionMenu
+                    label={formatMessage(dictionary.shops.form.actionsFor, { name })}
+                    items={[
+                      ...(note === 'gone' ? [] : [{ id: 'change', label: t.change, icon: 'pencil' as const, onSelect: () => setEditing(row) }]),
+                      // Beside the form, which must not be left
+                      { id: 'open', label: t.open, icon: 'eye' as const, onSelect: () => window.open(`${documentsHref}?document=${paper.documentId}`, '_blank', 'noopener') },
+                      { id: 'remove', label: t.remove, icon: 'trash' as const, tone: 'danger' as const, separated: true, onSelect: () => remove(row) },
+                    ]}
                   />
-                )}
-                {note !== 'gone' && (
-                  <NumberField
-                    label={t.price}
-                    value={paper.price / 100}
-                    onChange={(price) => change(rows.map((row) => (row.paper.id === paper.id ? { ...row, paper: { ...paper, price: Math.round((price ?? 0) * 100) } } : row)))}
-                    min={0}
-                    max={SHOP_LIMITS.price / 100}
-                    step={0.01}
-                    className="w-28"
-                  />
-                )}
-                <span className="flex items-center gap-1 self-end">
-                  <a className="realm-btn realm-btn--ghost" href={`${documentsHref}?document=${paper.documentId}`} target="_blank" rel="noopener" aria-label={`${t.open}: ${name}`} title={t.open}>
-                    <Icon name="eye" />
-                  </a>
-                  <Button type="button" variant="ghost" icon="trash" aria-label={formatMessage(t.removeNamed, { name })} onClick={() => change(rows.filter((row) => row.paper.id !== paper.id))} />
                 </span>
-                {note && <span className="basis-full text-2xs text-warning">{t[note]}</span>}
-              </PaperLine>
+              </li>
             );
           })}
         </ul>
       )}
-      {adding && (
-        <ComboboxField single label={t.pick} searchLabel={t.pick} placeholder={t.pickOne} options={free} value={[]} onChange={([id]) => add(byId.get(id ?? ''), 100)} clearLabel={dictionary.ui.clearSearch} noMatches={dictionary.ui.noMatches} />
-      )}
+      <p className="text-sm text-fg-secondary">{t.hint}</p>
+      {adding && <ComboboxField single label={t.pick} searchLabel={t.pick} placeholder={t.pickOne} options={free} value={[]} onChange={([id]) => add(byId.get(id ?? ''), 100)} clearLabel={dictionary.ui.clearSearch} noMatches={dictionary.ui.noMatches} />}
       {full ? (
         <p className="text-2xs text-fg-muted">{formatMessage(t.limit, { count: SHOP_LIMITS.papers })}</p>
+      ) : free.length === 0 ? (
+        <p className="text-2xs text-fg-muted">{t.none}</p>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="secondary" size="sm" icon="plus" onClick={() => setCreating(true)}>
-            {t.create}
+        !adding && (
+          <Button type="button" variant="ghost" size="sm" icon="mail" className="-ml-2" onClick={() => setAdding(true)}>
+            {t.add}
           </Button>
-          {free.length > 0 ? (
-            !adding && (
-              <Button type="button" variant="secondary" size="sm" icon="folder" onClick={() => setAdding(true)}>
-                {t.add}
-              </Button>
-            )
-          ) : (
-            <span className="text-2xs text-fg-muted">{t.none}</span>
-          )}
-        </div>
+        )
       )}
-      {creating && <NewShopPaper onCreated={(id, price) => void created(id, price)} onClose={() => setCreating(false)} campaignId={campaignId} keys={keys} identity={identity} dictionary={dictionary} />}
-    </div>
+      {creating && <NewShopPaper onCreated={(id, copper) => void created(id, copper)} onClose={() => setCreating(false)} campaignId={campaignId} keys={keys} identity={identity} dictionary={dictionary} />}
+      {editing && (
+        <PaperDialog
+          key={editing.paper.id}
+          row={editing}
+          name={nameOf(editing)}
+          dictionary={dictionary}
+          onDone={(wax, copper) => {
+            const next = withWax(editing, wax, copper);
+            edit(rows.map((row) => (row.paper.id === next.paper.id ? next : row)));
+            setEditing(null);
+          }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+function PaperDialog({ row: { paper }, name, dictionary, onDone, onClose }: { row: Row; name: string; dictionary: TranslationDictionary; onDone: (wax: SealColor | null, copper: number) => void; onClose: () => void }) {
+  const t = dictionary.shops.papers;
+  const [gold, setGold] = useState<number | null>(paper.price / 100);
+  const [wax, setWax] = useState(shelfWax(paper.look));
+  return (
+    <RowDialog title={name} label={dictionary.shops.form.apply} disabled={false} dictionary={dictionary} onDone={() => onDone(wax, Math.round((gold ?? 0) * 100))} onClose={onClose}>
+      <NumberField label={t.price} value={gold} onChange={setGold} min={0} max={SHOP_LIMITS.price / 100} step={0.01} />
+      {/* Broken wax stays broken */}
+      {(!paper.look.seal || paper.look.sealed) && (
+        <SelectField<SealColor | 'none'> label={t.dialog.seal} value={wax ?? 'none'} options={(['none', ...SEAL_COLORS] as const).map((value) => ({ value, label: dictionary.documents.seals[value] }))} onChange={(value) => setWax(value === 'none' ? null : value)} hint={t.sealHint} />
+      )}
+    </RowDialog>
   );
 }

@@ -37,7 +37,10 @@ const ownRecords = (own?.value ?? []).filter((record) => record.campaignId === c
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('shops.pageTitle')} current="shops" width="wide">
   <div class="space-y-6">
-    <ModuleHeader area="shops" title={t('shops.title')} intro={t(isDm ? 'shops.intro' : 'shops.introPlayer')} />
+    <ModuleHeader area="shops" title={t('shops.title')}>
+      {/* How many shops there are, once they are open */}
+      <p class="min-h-6 text-fg" data-head-line />
+    </ModuleHeader>
     {(!loaded || !own) && <Unread players title={t('unread.players')} />}
     <ShopsApp
       client:only="react"
