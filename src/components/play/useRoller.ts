@@ -83,6 +83,8 @@ export interface Roller {
    * result (death saves, hit dice, repair checks, the food save) stay off.
    */
   asks?: boolean;
+  /** What changes such a d20 roll right now (conditions, Exhaustion, traits), in words */
+  changes?: (kind: RollKind, ability?: Ability, skill?: Skill) => string | undefined;
 }
 
 /** The character's conditions for their own rolls */
@@ -101,27 +103,41 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
   const [mode, setMode] = useState<RollMode>('normal');
   const stream = useRollStream();
 
+  const namesOf = useCallback((list: Condition[], trait?: true) => [...list.map((condition) => conditionNames[condition]), ...(trait ? [play.traitReason] : [])].join(', '), [conditionNames, play]);
+  const noteOf = useCallback(
+    (adjustment: RollAdjustment) =>
+      [
+        adjustment.advantage.length > 0 || adjustment.traitAdvantage ? formatMessage(play.advantageFrom, { reasons: namesOf(adjustment.advantage, adjustment.traitAdvantage) }) : null,
+        adjustment.disadvantage.length > 0 || adjustment.traitDisadvantage ? formatMessage(play.disadvantageFrom, { reasons: namesOf(adjustment.disadvantage, adjustment.traitDisadvantage) }) : null,
+        adjustment.modifier !== 0 ? formatMessage(texts.exhaustionNote, { value: adjustment.modifier }) : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    [namesOf, play, texts],
+  );
+  const changes = useCallback(
+    (kind: RollKind, ability?: Ability, skill?: Skill): string | undefined => {
+      if (!conditions) return undefined;
+      const adjustment = rollAdjustment(conditions.active, conditions.exhaustion, kind, ability, conditions.rollModes, skill);
+      return (adjustment.autoFail.length > 0 ? formatMessage(texts.failsFrom, { reasons: namesOf(adjustment.autoFail) }) : noteOf(adjustment)) || undefined;
+    },
+    [conditions, namesOf, noteOf, texts],
+  );
+
   const d20 = useCallback(
     function roll(kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill, ask?: string): RollEntry | null {
       const adjustment: RollAdjustment = conditions
         ? rollAdjustment(conditions.active, conditions.exhaustion, kind, ability, conditions.rollModes, skill)
         : { modifier: 0, advantage: [], disadvantage: [], autoFail: [] };
-      const names = (list: Condition[], trait?: true) => [...list.map((condition) => conditionNames[condition]), ...(trait ? [play.traitReason] : [])].join(', ');
       if (adjustment.autoFail.length > 0) {
-        showRollToast(formatMessage(texts.autoFail, { label, reasons: names(adjustment.autoFail) }), 'warning');
+        showRollToast(formatMessage(texts.autoFail, { label, reasons: namesOf(adjustment.autoFail) }), 'warning');
         if (ask) stream?.(unrolledAnnouncement(ask, label, adjustment.autoFail));
         setMode('normal');
         return null;
       }
       const rollMode = combinedMode(mode, adjustment);
       const modifier = base + adjustment.modifier;
-      const note = [
-        adjustment.advantage.length > 0 || adjustment.traitAdvantage ? formatMessage(play.advantageFrom, { reasons: names(adjustment.advantage, adjustment.traitAdvantage) }) : null,
-        adjustment.disadvantage.length > 0 || adjustment.traitDisadvantage ? formatMessage(play.disadvantageFrom, { reasons: names(adjustment.disadvantage, adjustment.traitDisadvantage) }) : null,
-        adjustment.modifier !== 0 ? formatMessage(texts.exhaustionNote, { value: adjustment.modifier }) : null,
-      ]
-        .filter(Boolean)
-        .join(' · ');
+      const note = noteOf(adjustment);
       const result = rollD20(modifier, rollMode, cryptoRng);
       const entry = pushRoll(userId, {
         kind,
@@ -166,7 +182,7 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
       setMode('normal');
       return entry;
     },
-    [mode, userId, source, labels, conditions, conditionNames, texts, play, stream, rerolls],
+    [mode, userId, source, labels, conditions, namesOf, noteOf, texts, stream, rerolls],
   );
 
   const formula = useCallback(
@@ -227,5 +243,5 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
     [userId, source, labels, stream, rerolls],
   );
 
-  return useMemo(() => ({ mode, setMode, d20, formula }), [mode, d20, formula]);
+  return useMemo(() => ({ mode, setMode, d20, formula, changes }), [mode, d20, formula, changes]);
 }

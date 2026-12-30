@@ -19,7 +19,7 @@ import type { HitPointChange, HitPointPool } from '../../lib/play/hitPointPool';
 import { localDice } from '../../lib/play/dice';
 import { PLAY_LIMITS } from '../../lib/play/state';
 import { formatMessage } from '../../lib/ui/format';
-import { StatFacts } from '../character/sheet/CoreStats';
+import StatFacts from '../character/sheet/StatFacts';
 import AmountStepper from './AmountStepper';
 import HitPointBar from './HitPointBar';
 

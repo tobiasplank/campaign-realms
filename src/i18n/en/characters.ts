@@ -723,6 +723,7 @@ export const texts = {
       exhaustionUp: "Add one Exhaustion level",
       exhaustionHint: "Each level takes 2 from every d20 test and 5 feet from your Speed. A Long Rest removes one level. At level 6 the character dies.",
       autoFail: "{label} fails automatically ({reasons}).",
+      failsFrom: "Fails automatically: {reasons}",
       exhaustionNote: "Exhaustion {value}",
       rules: {
         blinded: "You can't see and fail every ability check that needs sight. Attack rolls against you have Advantage, and your attack rolls have Disadvantage.",
@@ -770,8 +771,9 @@ export const texts = {
       hpUp: "Increase hit points",
       hpDown: "Decrease hit points",
       correctDeath: {
-        hintPlayer: "Dead. By the rules healing no longer helps; your Dungeon Master can correct the death if it should not have happened.",
-        hintDm: "Dead. By the rules healing no longer helps. If the death should not have happened, correct it here.",
+        dead: "Dead",
+        hintPlayer: "By the rules healing no longer helps; your Dungeon Master can correct the death if it should not have happened.",
+        hintDm: "By the rules healing no longer helps. If the death should not have happened, correct it here.",
         action: "Correct death",
         title: "Correct death",
         text: "For deaths that should not have happened, such as a wrong roll or a mistake at the table. The death saves are cleared and the character gets the hit points set here.",

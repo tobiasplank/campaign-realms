@@ -334,6 +334,53 @@
   color: var(--realm-text-primary);
 }
 
+/* One of a few ways: a round mark before each (WayList.tsx) */
+.realm-way {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.875rem;
+  align-items: center;
+  min-height: 3.25rem;
+  padding-block: 0.375rem;
+  cursor: pointer;
+}
+
+.realm-way:has(:disabled) {
+  color: var(--realm-ink-dim);
+  cursor: not-allowed;
+}
+
+.realm-way input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--realm-ink-soft);
+  border-radius: 50%;
+}
+
+.realm-way input:checked {
+  border-color: var(--realm-lamp);
+}
+
+.realm-way input:checked::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--realm-lamp);
+}
+
+.realm-way input:disabled {
+  opacity: 0.6;
+}
+
+.realm-way input:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 2px;
+}
+
 /* Items that can't be used (broken): greyed out with diagonal stripes */
 .realm-unusable {
   position: relative;

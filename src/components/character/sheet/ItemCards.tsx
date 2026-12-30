@@ -5,10 +5,11 @@
  * pictures. A row opens the item's window and can be dragged onto a slot, a
  * container or the portrait. Long lists show their first rows.
  */
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { conditionLevel } from '../../../lib/items/conditions';
 import { KIND_ICONS } from './itemIcons';
 import ItemSymbol from './ItemSymbol';
+import WearStroke from './WearStroke';
 import type { SrdImage } from '../../../lib/srd/overrides';
 import ActionMenu from '../../base/ActionMenu';
 import Button from '../../base/Button';
@@ -67,12 +68,6 @@ interface ItemCardsProps {
   onDetails: (card: ItemCard) => void;
   /** List items before the rows, e.g. requests that wait for a DM role */
   extra?: React.ReactNode;
-}
-
-/** The condition as a stroke, from red over yellow to green */
-export function WearStroke({ level }: { level: NonNullable<ItemCard['level']> }) {
-  const share = Math.round(level.fraction * 100);
-  return <span className="realm-weapon-card__wear" data-kind={level.kind} style={{ '--cond-fill': `${share}%`, '--need-level': level.kind === 'worn' ? share : 100 } as CSSProperties} aria-hidden="true" />;
 }
 
 export default function ItemCards({ cards, dictionary, lang, draggable, onDragStart, onDragEnd, onDetails, extra }: ItemCardsProps) {

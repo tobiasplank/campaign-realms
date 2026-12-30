@@ -725,6 +725,7 @@ export const texts: typeof english = {
       exhaustionUp: "Eine Erschöpfungsstufe hinzufügen",
       exhaustionHint: "Jede Stufe zieht 2 von jedem W20-Test und 1,5 m von deiner Bewegungsrate ab. Eine lange Rast entfernt eine Stufe. Auf Stufe 6 stirbt der Charakter.",
       autoFail: "{label} misslingt automatisch ({reasons}).",
+      failsFrom: "Misslingt automatisch: {reasons}",
       exhaustionNote: "Erschöpfung {value}",
       rules: {
         blinded: "Du kannst nicht sehen, und Attributswürfe, die Sicht erfordern, misslingen. Angriffswürfe gegen dich sind im Vorteil, deine Angriffswürfe im Nachteil.",
@@ -772,8 +773,9 @@ export const texts: typeof english = {
       hpUp: "Trefferpunkte erhöhen",
       hpDown: "Trefferpunkte senken",
       correctDeath: {
-        hintPlayer: "Tot. Nach den Regeln hilft Heilung nicht mehr; dein DM kann den Tod korrigieren, wenn er nicht hätte passieren dürfen.",
-        hintDm: "Tot. Nach den Regeln hilft Heilung nicht mehr. Wenn der Tod nicht hätte passieren dürfen, korrigiere ihn hier.",
+        dead: "Tot",
+        hintPlayer: "Nach den Regeln hilft Heilung nicht mehr; dein DM kann den Tod korrigieren, wenn er nicht hätte passieren dürfen.",
+        hintDm: "Nach den Regeln hilft Heilung nicht mehr. Wenn der Tod nicht hätte passieren dürfen, korrigiere ihn hier.",
         action: "Tod korrigieren",
         title: "Tod korrigieren",
         text: "Für Tode, die nicht hätten passieren dürfen, etwa durch einen falschen Wurf oder einen Fehler am Tisch. Die Todesrettungswürfe werden zurückgesetzt und der Charakter bekommt die hier gesetzten Trefferpunkte.",

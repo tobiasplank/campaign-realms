@@ -30,7 +30,7 @@ import { canTakeBack, type TakeBack } from './takeBack';
 import type { ToggleCondition } from '../../../lib/play/conditions';
 import { localDice } from '../../../lib/play/dice';
 import { averageOfDice } from '../../../lib/rules/srd521/monsters';
-import { applyInventoryChanges, copperToCoins, itemKey, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
+import { applyInventoryChanges, itemKey, type HeldItem, type TransferLine } from '../../../lib/campaign/inventory';
 import { isAlreadyDecided } from '../../../lib/campaign/inventoryStore';
 import { useItemCareContext } from '../useItemCare';
 import RepairDrawer from './RepairDrawer';
@@ -49,6 +49,8 @@ import { useWearerCheck } from '../wearer';
 import type { RulesLabels } from '../labels';
 import type { Roller } from '../../play/useRoller';
 import SearchAlias from './SearchAlias';
+import ItemSymbol from './ItemSymbol';
+import { KIND_ICONS } from './itemIcons';
 import { searchId, useSearchFilter } from './searchContext';
 import { activeStages, conditionLevel, stageName } from '../../../lib/items/conditions';
 import { defaultConditionOf } from '../../../lib/items/carried';
@@ -144,16 +146,6 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const book = ledger?.book ?? defaultCurrencyBook();
   // With item conditions on, lines carry their stage and split by it
   const stages = activeStages(ledger?.conditions);
-  // Damaged (below the default stage), nicked (uses worn off in its stage) or repairable right now
-  const needsRepair = (ref: string, condition: string) => {
-    if (!care) return false;
-    const durability = care.durability(ref, condition);
-    return (
-      ['worn', 'unusable'].includes(conditionLevel(stages, condition)?.kind ?? '') ||
-      (!!durability && durability.stageLeft < durability.stageTotal) ||
-      care.optionsFor(ref, condition).length > 0
-    );
-  };
   // Condition ring on a card: items that wear (weapons, armor) and any item off the default stage
   const ringOf = (ref: string, condition: string | undefined) => {
     const durability = care?.durability(ref, condition) ?? null;
@@ -188,6 +180,14 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const [usingOpen, setUsingOpen] = useState(false);
   const care = useItemCareContext();
   const [repairing, setRepairing] = useState<{ ref: string; condition: string } | null>(null);
+  const pictureOf = (ref: string) => {
+    const item = itemOf(ref);
+    return item ? (
+      <span className="realm-item-picture">
+        <ItemSymbol image={entryImage(item)} icon={KIND_ICONS[cardKind(ref, item.data)]} className="realm-item-picture__frame" />
+      </span>
+    ) : null;
+  };
   const closeRepair = useCallback(() => setRepairing(null), []);
   const labelWithCondition = (entry: HeldItem) => {
     const base = 'ref' in entry ? labels.entry('item', entry.ref) : entry.name;
@@ -313,12 +313,13 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const attunedOf = (ref: string): boolean | null => (equipment && content.get('item', ref)?.data.magic?.attunement ? equipment.attuned.includes(ref) : null);
 
   const packLabel = (line: { ref: string; condition?: string }) => labelWithCondition({ ...line, quantity: 1 });
-  /** Where pieces of a line are that don't lie loose: worn, in which container; with their number where that isn't all of them */
-  const placesOf = (line: WornItem, among: number): string[] => {
+  /** Where pieces of a line are that don't lie loose: worn, in which container; with their number where that isn't all of them; `bare` behind a label that already says "in" */
+  const placesOf = (line: WornItem, among: number, bare = false): string[] => {
     const wornCount = heldOfLine(line) - looseOf(line);
     const lying = containers.flatMap((container) => {
       const count = packs[container.key]?.items.find((entry) => entry.ref === line.ref && (entry.condition ?? null) === (line.condition ?? null))?.quantity ?? 0;
-      return count > 0 ? [{ count, text: formatMessage(e.inPack, { pack: packName(container, packs[container.key], packLabel) }) }] : [];
+      const pack = packName(container, packs[container.key], packLabel);
+      return count > 0 ? [{ count, text: bare ? pack : formatMessage(e.inPack, { pack }) }] : [];
     });
     return [...(wornCount > 0 && among === heldOfLine(line) ? [{ count: wornCount, text: e.states.worn }] : []), ...lying].map(({ count, text }) => (count < among ? formatMessage(e.someOf, { count, place: text }) : text));
   };
@@ -593,7 +594,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         place={
           packable
             ? {
-                text: placesOf(line, free).join(', ') || e.loose,
+                text: placesOf(line, free, true).join(', ') || e.loose,
                 choices: [
                   { id: 'loose', label: e.loose, onSelect: () => savePacks(looseNow(line)) },
                   ...containers.map((container) => ({ id: container.key, label: packName(container, packs[container.key], packLabel), onSelect: () => pack(container.key, line) })),
@@ -607,7 +608,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
                 name: stageName,
                 durability: care.durability(line.ref, line.condition),
                 onRepair:
-                  line.condition && needsRepair(line.ref, line.condition)
+                  line.condition && care.needsRepair(line.ref, line.condition)
                     ? () => {
                         setRepairing({ ref: line.ref, condition: line.condition! });
                         close();
@@ -922,16 +923,16 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         />
       )}
       {itemWindow()}
-      {care && (
+      {care && repairing && (
         <RepairDrawer
           line={repairing}
+          picture={pictureOf(repairing.ref)}
           care={care}
+          book={book}
           onClose={closeRepair}
           labels={labels}
           dictionary={dictionary}
           locale={lang}
-          stageLabel={(id) => conditionName(id) ?? id}
-          costLabel={(copper) => formatPurse(copperToCoins(copper, book), book, dictionary.currencies, lang)}
         />
       )}
     </div>

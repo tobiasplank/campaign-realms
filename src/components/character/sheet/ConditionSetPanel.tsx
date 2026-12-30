@@ -2,22 +2,24 @@
  * DM roles set the condition stage of held items directly (plan
  * 20261217_plan_item_quality_and_shop_services, Q1 follow-up): pieces of one
  * line move to any stage, quality stages included, as one DM entry of the
- * ledger (`changeCondition` with `stageShift`). Shown in the item details
- * of the DM's playable sheet, only while item conditions are on.
+ * ledger (`changeCondition` with `stageShift`). Opens in the item's window
+ * on the DM's playable sheet, only while item conditions are on.
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import Button from '../../base/Button';
-import NumberField from '../../base/NumberField';
-import SelectField from '../../base/SelectField';
+import NumberStepper from '../../base/NumberStepper';
 import Tag from '../../base/Tag';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
+import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
 import { stageName, type ConditionStage } from '../../../lib/items/conditions';
 import { stageShift } from '../../../lib/items/care';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
+import WayList from './WayList';
+import '../../../styles/sheet.css';
 
 interface ConditionSetPanelProps {
   itemRef: string;
@@ -35,13 +37,16 @@ interface ConditionSetPanelProps {
 export default function ConditionSetPanel({ itemRef, itemName, from, held, stages, ledger, dictionary, onDone }: ConditionSetPanelProps) {
   const t = dictionary.itemConditions;
   const [to, setTo] = useState(from);
-  const [count, setCount] = useState<number | null>(1);
+  const heading = useId();
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState(1);
   const [busy, setBusy] = useState(false);
   const nameOf = (id: string) => {
     const stage = stages.find((entry) => entry.id === id);
     return stage ? stageName(stage, t.stages) : id;
   };
-  const pieces = Math.min(held, Math.max(1, count ?? 1));
+  const e = dictionary.characters.equipment;
+  const pieces = Math.min(held, count);
 
   const apply = async () => {
     setBusy(true);
@@ -57,18 +62,33 @@ export default function ConditionSetPanel({ itemRef, itemName, from, held, stage
     }
   };
 
+  if (!open) {
+    return (
+      <Button className="w-full" icon="wrench" aria-expanded={false} onClick={() => setOpen(true)}>
+        {t.setTitle}
+      </Button>
+    );
+  }
   return (
-    <section className="space-y-3 rounded-md border border-line-subtle bg-surface-sunken p-3" aria-labelledby={`set-condition-${itemRef}`}>
-      <h3 id={`set-condition-${itemRef}`} className="flex flex-wrap items-center gap-2 text-sm font-semibold text-heading">
+    <section className="space-y-3">
+      <h3 id={heading} className="realm-sheet-title flex flex-wrap items-center gap-2">
         {t.setTitle}
         <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
       </h3>
-      <p className="text-2xs text-fg-muted">{t.setHint}</p>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem] sm:items-end">
-        <SelectField label={t.setStage} value={to} onChange={setTo} options={stages.map((stage) => ({ value: stage.id, label: stageName(stage, t.stages) }))} />
-        {held > 1 && <NumberField label={t.setCount} value={count} onChange={setCount} min={1} max={held} />}
-      </div>
-      <Button variant="secondary" size="sm" icon="wrench" busy={busy} disabled={to === from} onClick={() => void apply()}>
+      <p className="text-2xs text-fg-secondary">{t.setHint}</p>
+      <WayList
+        labelledBy={heading}
+        value={to}
+        onChange={setTo}
+        ways={stages.map((stage) => ({ value: stage.id, label: stageName(stage, t.stages), detail: [stage.id === from ? t.repairNow : null, stage.unusable ? t.stageUnusable : null].filter(Boolean).join(' · ') }))}
+      />
+      {held > 1 && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-semibold">{t.setCount}</span>
+          <NumberStepper label={t.setCount} value={pieces} min={1} max={held} onChange={setCount} decreaseLabel={e.countLess} increaseLabel={e.countMore} />
+        </div>
+      )}
+      <Button variant="primary" fullWidth busy={busy} disabled={to === from} onClick={() => void apply()}>
         {t.setApply}
       </Button>
     </section>

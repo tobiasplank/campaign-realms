@@ -8,6 +8,7 @@
 import { useCallback, useState } from 'react';
 import Icon, { type IconName } from '../../base/Icon';
 import InfoDot from './InfoDot';
+import StatFacts from './StatFacts';
 import DetailDrawer from '../../base/DetailDrawer';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
@@ -35,20 +36,6 @@ interface CoreStatsProps {
 
 type Detail = 'initiative' | 'speed' | 'proficiency' | 'passive';
 
-/** Values at the top of a stat's details */
-export function StatFacts({ rows }: { rows: [string, string][] }) {
-  return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-      {rows.map(([term, value]) => (
-        <div key={term} className="contents">
-          <dt className="text-fg-muted">{term}</dt>
-          <dd className="font-mono font-semibold text-fg">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 /** The Armor Class as a number; it opens what it is made of */
 export function ArmorValue({ sheet, labels, dictionary }: Pick<CoreStatsProps, 'sheet' | 'labels' | 'dictionary'>) {
   const t = dictionary.characters.sheet;
@@ -71,9 +58,12 @@ export function ArmorValue({ sheet, labels, dictionary }: Pick<CoreStatsProps, '
       <DetailDrawer open={open} title={formatMessage(t.armorClassDetails, { value: ac.value })} onClose={close} closeLabel={dictionary.ui.close}>
         {open && (
           <div className="space-y-3">
-            <ul className="space-y-1 text-sm text-fg-secondary">
+            <h3 className="realm-sheet-title">{dictionary.sheetInfo.madeUp}</h3>
+            <ul className="realm-surface realm-list-rule px-4">
               {parts.map((part) => (
-                <li key={part}>{part}</li>
+                <li key={part} className="py-2.5 text-sm font-semibold">
+                  {part}
+                </li>
               ))}
             </ul>
             <p className="text-sm text-fg-secondary">{dictionary.sheetInfo.stats.ac}</p>

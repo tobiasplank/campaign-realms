@@ -21,6 +21,7 @@ import { showRollToast } from '../../../lib/ui/toast';
 import { useRollStream } from '../../play/RollStream';
 import { useSheetFight } from '../../play/SheetFight';
 import type { Roller } from '../../play/useRoller';
+import WayList from './WayList';
 import type { RulesLabels } from '../labels';
 import { areaText, effectText, extrasOf, factsOf } from './spellTexts';
 
@@ -153,23 +154,18 @@ export default function SpellCasting({ entry, content, labels, dictionary, local
           <h3 id={heading} className="mb-1.5 font-serif text-lg font-semibold text-heading">
             {t.castWithWhat}
           </h3>
-          <div className="realm-surface realm-list-rule px-4" role="radiogroup" aria-labelledby={heading}>
-            {ways.map((way, index) => {
+          <WayList
+            labelledBy={heading}
+            value={chosen ? ways.indexOf(chosen) : -1}
+            onChange={setPicked}
+            ways={ways.map((way, index) => {
               const { label, left } = optionText(way.option);
               const at = spellAt(facts, entry.level, way.option.level, characterLevel);
               // What a higher slot changes stands with it; the spell's own values stand above
               const more = way.option.level > entry.level ? [effectText(at, facts, dictionary, modifier), areaText(at.area, t, locale), ...extrasOf(at, t, locale)].filter(Boolean) : [];
-              return (
-                <label key={`${way.option.kind}-${way.option.level}-${index}`} className="realm-spell-way">
-                  <input type="radio" name={heading} checked={way === chosen} disabled={!way.usable} onChange={() => setPicked(index)} />
-                  <span className="min-w-0">
-                    <span className="block font-serif text-base leading-tight font-semibold">{label}</span>
-                    {(left || more.length > 0) && <span className="block text-2xs text-fg-secondary">{[left, ...more].filter(Boolean).join(' · ')}</span>}
-                  </span>
-                </label>
-              );
+              return { value: index, label, disabled: !way.usable, detail: [left, ...more].filter(Boolean).join(' · ') };
             })}
-          </div>
+          />
         </section>
       )}
       {hit && diceAt(hit.level, hit.critical) && (
