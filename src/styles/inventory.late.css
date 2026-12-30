@@ -148,6 +148,11 @@
     justify-items: center;
   }
 
+  /* A weapon in both hands leaves room for the attunement beside it */
+  .realm-doll__hands:not(:has(.realm-doll__hand + .realm-doll__hand)) {
+    display: flex;
+  }
+
   .realm-doll__slot[data-slot="head"] { grid-area: 1 / 1; }
   .realm-doll__slot[data-slot="cloak"] { grid-area: 2 / 1; }
   .realm-doll__slot[data-slot="chest"] { grid-area: 3 / 1; }

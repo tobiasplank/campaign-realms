@@ -1,15 +1,14 @@
 /**
- * The person in short, above the features in their tab (redesign, stage 6):
- * background and alignment as tiles (the background opens its rules text like
- * the cards of the other tabs) and the profile facts (physical
- * characteristics, lifestyle, faith).
+ * The person in short, at the head of the features tab (redesign, stage 6):
+ * background, alignment and the profile facts (physical characteristics,
+ * lifestyle, faith) as rows; the background opens what it gives by the rules.
  */
 import { useCallback, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
+import Icon from '../../base/Icon';
 import RulesText from '../../base/RulesText';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { formatMessage } from '../../../lib/ui/format';
-import { InfoMarker } from './InfoDot';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
@@ -21,7 +20,7 @@ import type { RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
 import { profileFacts } from './profileFacts';
 import { searchId, useSearchFilter } from './searchContext';
-import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 interface PersonaFactsProps {
   build: CharacterBuild | null;
@@ -29,9 +28,12 @@ interface PersonaFactsProps {
   story: CharacterStorySection | null;
   labels: RulesLabels;
   dictionary: TranslationDictionary;
+  name?: string;
+  /** Where the owner changes them */
+  editHref?: string;
 }
 
-export default function PersonaFacts({ build, content, story, labels, dictionary }: PersonaFactsProps) {
+export default function PersonaFacts({ build, content, story, labels, dictionary, name, editHref }: PersonaFactsProps) {
   const t = dictionary.characters.sheet;
   const visible = useSearchFilter();
   const [open, setOpen] = useState(false);
@@ -60,27 +62,41 @@ export default function PersonaFacts({ build, content, story, labels, dictionary
   if (known.length === 0) return null;
 
   return (
-    <>
-      <dl className="grid gap-2 sm:grid-cols-2">
-        {known.map(([id, term, value, opens]) => (
-          <div key={id} className={`realm-tile flex items-start gap-2 px-3 py-2${opens ? ' realm-cover' : ''}`}>
-            <div className="min-w-0 flex-1">
-              <dt className="text-2xs text-fg-muted">{term}</dt>
-              <dd className="text-sm font-semibold text-fg">
-                {opens ? (
-                  <button type="button" className="realm-cover__open" aria-haspopup="dialog" aria-label={formatMessage(dictionary.sheetInfo.details, { name: value })} onClick={() => setOpen(true)}>
-                    <span className="font-semibold">{value}</span>
-                  </button>
-                ) : (
-                  value
-                )}
+    <section>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h3 className="realm-sheet-title">{name ? formatMessage(t.about, { name }) : dictionary.characterWizard.detailsStep.profileTitle}</h3>
+        {editHref && (
+          <a className="realm-btn realm-btn--ghost realm-btn--sm -my-2" href={editHref}>
+            <Icon name="pencil" />
+            {t.editProfile}
+          </a>
+        )}
+      </div>
+      <ul className="realm-surface realm-list-rule px-4 py-1">
+        {known.map(([id, term, value, opens]) => {
+          const inner = (
+            <>
+              <span className="shrink-0 text-xs text-fg-secondary">{term}</span>
+              <span className="min-w-0 flex-1 break-words text-right font-semibold">
+                {value}
                 <SearchAlias id={id} />
-              </dd>
-            </div>
-            {opens && <InfoMarker className="realm-info-dot--slide -mr-1" />}
-          </div>
-        ))}
-      </dl>
+              </span>
+            </>
+          );
+          return (
+            <li key={id}>
+              {opens ? (
+                <button type="button" className="realm-sheet-line" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+                  {inner}
+                  <Icon name="chevron-right" className="text-fg-muted" />
+                </button>
+              ) : (
+                <div className="realm-sheet-line">{inner}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       <DetailDrawer open={open && !!background} title={labels.entry('background', build?.background)} subtitle={t.background} onClose={close} closeLabel={dictionary.ui.close}>
         <div className="space-y-4">
           <ul className="space-y-1 text-sm text-fg-secondary">
@@ -91,6 +107,6 @@ export default function PersonaFacts({ build, content, story, labels, dictionary
           {backgroundText && <RulesText text={backgroundText} />}
         </div>
       </DetailDrawer>
-    </>
+    </section>
   );
 }

@@ -450,6 +450,7 @@ export const texts = {
       storyHeading: "Story",
       notesHeading: "Notes",
       noStory: "No story written yet.",
+      secretsHidden: "Other players do not see this",
       coins: "{gp} GP",
       savingThrow: "Saving throw",
       languages: "Languages",
@@ -473,8 +474,10 @@ export const texts = {
     sheet: {
       tremorsense: "Tremorsense",
       truesight: "Truesight",
-      featureSource: "{source} · Level {level}",
-      featSource: "Feat",
+      featureLevel: "Level {level}",
+      featureSource: "{source}, level {level}",
+      about: "About {name}",
+      editProfile: "Change profile",
       coins: "Coins",
       copySpell: {
         open: "Copy a spell",

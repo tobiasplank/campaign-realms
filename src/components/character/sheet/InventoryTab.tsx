@@ -37,7 +37,6 @@ import RepairDrawer from './RepairDrawer';
 import { itemFacts } from './itemFacts';
 import ConditionSetPanel from './ConditionSetPanel';
 import { defaultCurrencyBook } from '../../../lib/campaign/currency';
-import { ExchangeForm } from '../../campaign/currency/CoinPurse';
 import { itemsText } from '../../campaign/distribution/shared';
 import { openItemRequests } from '../../../lib/campaign/itemRequests';
 import type { TextItem } from '../../../lib/campaign/textReplace';
@@ -86,6 +85,7 @@ const ItemWindow = later(() => import('./ItemWindow'));
 const ConsumablesDialog = later(() => import('./ConsumablesDialog'));
 const ItemNotices = later(() => import('./ItemNotices'));
 const WaitingRequests = later(() => import('./WaitingRequests'));
+const ExchangeDialog = later(() => import('../../campaign/currency/ExchangeDialog'));
 const AskDialog = later(() => import('./AskDialog'));
 
 interface InventoryTabProps {
@@ -667,7 +667,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   const heading = (title: string, actions: ReactNode) => (
     <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
       <h3 className="realm-sheet-title">{title}</h3>
-      <div className="flex flex-wrap gap-x-1">{actions}</div>
+      <div className="-ml-2.5 flex flex-wrap gap-x-1">{actions}</div>
     </div>
   );
   /** Taken off a slot or out of a container when dropped onto the items */
@@ -713,7 +713,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             t.coins,
             <>
               {ledger && ledger.actor === 'owner' && hasCoins && (
-                <Button variant="ghost" size="sm" icon="swap" aria-expanded={exchanging} onClick={() => setExchanging((open) => !open)}>
+                <Button variant="ghost" size="sm" icon="swap" aria-haspopup="dialog" onClick={() => setExchanging(true)}>
                   {e.exchange}
                 </Button>
               )}
@@ -732,7 +732,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           )}
           <CurrencyMenu choice={currency} labels={dictionary.currencies} />
           <ChosenCoins choice={currency} book={book} labels={dictionary.currencies} lang={lang} />
-          {exchanging && ledger && <ExchangeForm purse={coins} book={book} t={dictionary.currencies} lang={lang} onExchange={ledger.exchange} onClose={() => setExchanging(false)} />}
+          {exchanging && ledger && <ExchangeDialog purse={currency.shown} book={book} dictionary={dictionary} lang={lang} onExchange={ledger.exchange} onClose={() => setExchanging(false)} />}
           {ledger && canTrade && <TradeList ledger={guardedLedger ?? ledger} lineText={lineText} dictionary={dictionary} inline onNew={() => setTrading({ startNew: true })} onOpen={(tradeId) => setTrading({ tradeId })} />}
         </section>
       )}

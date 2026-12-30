@@ -291,6 +291,7 @@ export function PlayableSheet({
   lang,
   userId,
   companionEdit,
+  profileHref,
   spellbookEdit,
   spellsAfterRest = false,
   restsForPlayer = false,
@@ -321,6 +322,7 @@ export function PlayableSheet({
   /** The portrait in the middle of the paper doll (inventory tab) */
   portrait?: ReactNode;
   companionEdit?: CompanionEdit;
+  profileHref?: string;
   spellbookEdit?: SpellbookEdit;
   /** The campaign lets this reader change prepared spells only after a rest (src/lib/campaign/spellRule.ts); never set for DM roles */
   spellsAfterRest?: boolean;
@@ -460,6 +462,7 @@ export function PlayableSheet({
         toolbar={(tab) => <RollModeSwitch plain={tab === 'spells'} roller={roller} dictionary={dictionary} conditions={conditions} lang={lang} />}
         companions={opened.sheet?.companions ?? []}
         companionEdit={companionEdit}
+        profileHref={profileHref}
         spellbookEdit={spellbookEdit}
         restOnly={restOnly}
         inventory={inventory}

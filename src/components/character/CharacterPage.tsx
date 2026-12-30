@@ -337,6 +337,7 @@ function View({
   const companionsBefore = opened.sheet?.companions ?? [];
   // A new companion always waits for a DM role (approvalNeed.ts)
   const companionWaits = inCampaign && !ownerIsDm;
+  const profileHref = `${characterEditPath(record.publicId)}?step=details`;
   const companionEdit: CompanionEdit | undefined =
     opened.sheet && opened.sheetHandle && !opened.damaged && !record.rekeyRequired
       ? {
@@ -560,6 +561,7 @@ function View({
               lang={lang}
               userId={identity.userId}
               companionEdit={companionEdit}
+              profileHref={profileHref}
               spellbookEdit={spellbookEdit}
               spellsAfterRest={campaign?.spellsAfterRest}
               inventory={inventory}
@@ -586,6 +588,7 @@ function View({
                 userId={identity.userId}
                 companions={opened.sheet?.companions ?? []}
                 companionEdit={companionEdit}
+                profileHref={profileHref}
                 inventory={inventory}
               />
               ) : (

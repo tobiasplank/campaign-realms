@@ -452,6 +452,7 @@ export const texts: typeof english = {
       storyHeading: "Geschichte",
       notesHeading: "Notizen",
       noStory: "Noch keine Geschichte geschrieben.",
+      secretsHidden: "Mitspieler sehen das nicht",
       coins: "{gp} GM",
       savingThrow: "Rettungswurf",
       languages: "Sprachen",
@@ -475,8 +476,10 @@ export const texts: typeof english = {
     sheet: {
       tremorsense: "Erschütterungssinn",
       truesight: "Wahrsicht",
-      featureSource: "{source} · Stufe {level}",
-      featSource: "Talent",
+      featureLevel: "Stufe {level}",
+      featureSource: "{source}, Stufe {level}",
+      about: "Über {name}",
+      editProfile: "Steckbrief ändern",
       coins: "Geld",
       copySpell: {
         open: "Zauber abschreiben",

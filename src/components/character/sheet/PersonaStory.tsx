@@ -1,10 +1,12 @@
 /**
- * The longer texts of the person, below the features in their tab (redesign,
- * stage 6): the story fields (appearance, personality, ideals, bonds, flaws,
- * backstory, secrets) as tiles, the player's own play notes (play state: no DM
- * approval, only the owner reads them) and the notes of the sheet.
+ * The longer texts of the person, at the end of the features tab (redesign,
+ * stage 6): the story as text to read (backstory first, then appearance,
+ * personality, ideals, bonds and flaws), the secrets on their own, the
+ * player's play notes (play state: no DM approval, only the owner reads them)
+ * and the notes of the sheet.
  */
 import type { ReactNode } from 'react';
+import Icon from '../../base/Icon';
 import TextField from '../../base/TextField';
 import { PLAY_NOTES_MAX } from '../../../lib/play/state';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -13,7 +15,7 @@ import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
 import { STORY_FIELDS, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import { searchId, useSearchFilter, useSearchModule } from './searchContext';
-import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 
 interface PersonaStoryProps {
   story: CharacterStorySection | null;
@@ -21,7 +23,7 @@ interface PersonaStoryProps {
   dictionary: TranslationDictionary;
   /** Editable play notes of a complete character */
   playNotes?: { value: string; onChange: (value: string) => void; max?: number };
-  /** NPC pages: the story as tiles of their own, changed in place, and who reads the notes */
+  /** NPC pages: the story with fields of its own, changed in place, and who reads the notes */
   persona?: SheetPersona;
 }
 
@@ -30,7 +32,10 @@ export interface SheetPersona {
   notesHint: string;
 }
 
-const heading = 'font-serif font-bold text-heading mb-2';
+const heading = 'realm-sheet-title';
+const prose = 'break-words font-serif text-base leading-relaxed text-fg-secondary whitespace-pre-line';
+/** The secrets have a heading of their own */
+const TOLD = ['backstory', ...STORY_FIELDS.filter((field) => field !== 'backstory' && field !== 'secrets')] as const;
 
 export default function PersonaStory({ story, notes, dictionary, playNotes, persona }: PersonaStoryProps) {
   const view = dictionary.characters.view;
@@ -38,34 +43,49 @@ export default function PersonaStory({ story, notes, dictionary, playNotes, pers
   const visible = useSearchFilter();
   const shows = useSearchModule();
   const c = dictionary.characters.conditions;
-  const fields = story ? STORY_FIELDS.filter((field) => story.fields[field].trim() && visible(searchId.story(field))) : [];
+  const fields = story ? TOLD.filter((field) => story.fields[field].trim() && visible(searchId.story(field))) : [];
+  const secrets = story && visible(searchId.story('secrets')) ? story.fields.secrets.trim() : '';
 
   return (
-    <div className="space-y-6">
+    <>
       {persona?.story}
-      {!persona && shows('story') && (
-      <section>
-        <h3 className={heading}>{view.storyHeading}</h3>
-        {fields.length > 0 && story ? (
-          <dl className="grid gap-3 sm:grid-cols-2">
-            {fields.map((field) => (
-              // Long texts (backstory, appearance) take the full width
-              <div key={field} className={`realm-tile px-3 py-2${story.fields[field].length > 160 ? ' sm:col-span-2' : ''}`}>
-                <dt className="text-2xs font-semibold text-fg-muted">{fieldLabels[field]}</dt>
-                <dd className="text-sm text-fg-secondary whitespace-pre-line">{story.fields[field]}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p className="text-sm text-fg-muted">{view.noStory}</p>
-        )}
-      </section>
+      {!persona && shows('story') && (fields.length > 0 || !secrets) && (
+        <section>
+          <h3 className={heading}>{view.storyHeading}</h3>
+          {fields.length > 0 && story ? (
+            <dl className="space-y-3">
+              {fields.map((field) => (
+                <div key={field}>
+                  {/* The backstory is the story itself */}
+                  <dt className={field === 'backstory' ? 'sr-only' : 'text-2xs font-semibold text-fg'}>{fieldLabels[field]}</dt>
+                  <dd className={prose}>{story.fields[field]}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <p className="text-sm text-fg-muted">{view.noStory}</p>
+          )}
+        </section>
+      )}
+      {!persona && secrets && (
+        <section>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+            <h3 className={heading}>{fieldLabels.secrets}</h3>
+            <span className="inline-flex items-center gap-1.5 text-2xs text-fg-muted">
+              <Icon name="eye-off" />
+              {view.secretsHidden}
+            </span>
+          </div>
+          <p className={prose}>{secrets}</p>
+        </section>
       )}
 
       {playNotes && visible(searchId.playNotes) && (
         <section>
+          <h3 className={heading}>{c.playNotes}</h3>
           <TextField
             label={c.playNotes}
+            hideLabel
             value={playNotes.value}
             onChange={playNotes.onChange}
             rows={6}
@@ -79,9 +99,9 @@ export default function PersonaStory({ story, notes, dictionary, playNotes, pers
       {notes.trim() && visible(searchId.notes) && (
         <section>
           <h3 className={heading}>{playNotes ? c.sheetNotes : view.notesHeading}</h3>
-          <p className="realm-tile px-3 py-2 text-sm text-fg-secondary whitespace-pre-line">{notes}</p>
+          <p className={prose}>{notes}</p>
         </section>
       )}
-    </div>
+    </>
   );
 }

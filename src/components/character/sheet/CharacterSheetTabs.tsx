@@ -128,6 +128,8 @@ interface CharacterSheetTabsProps {
   persona?: SheetPersona;
   /** NPCs with a stat block: its entries in place of the actions of a class */
   creature?: { actions: ReactNode; entries: readonly CreatureEntryTerms[]; /** Above the inventory */ gear?: ReactNode };
+  /** Where the owner changes the person's facts */
+  profileHref?: string;
   /** The part whose tab is shown first, when it isn't the first there is */
   start?: SheetPart;
 }
@@ -141,7 +143,7 @@ const watchTouch = (changed: () => void) => {
 };
 
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
-  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, notices, brief, companions = [], companionEdit, spellbookEdit, restOnly, inventory = null, portrait, hiddenParts, companionAction, persona, creature } = props;
+  const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, notices, brief, companions = [], companionEdit, spellbookEdit, restOnly, inventory = null, portrait, hiddenParts, companionAction, persona, creature, profileHref } = props;
   const t = dictionary.characters.sheet;
   const s = dictionary.sheetSearch;
   const touch = useSyncExternalStore(watchTouch, () => window.matchMedia(TOUCH).matches, () => false);
@@ -329,6 +331,18 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   );
   const searchValue = useMemo(() => ({ result }), [result]);
 
+  // The person in short, what the character can do, then the longer texts
+  const facts = has('persona') && <PersonaFacts build={build} content={content} story={story} labels={labels} dictionary={dictionary} name={brief?.name} editHref={profileHref} />;
+  const longTexts = has('persona') && (
+    <PersonaStory
+      story={story}
+      notes={notes}
+      dictionary={dictionary}
+      playNotes={play ? { value: play.state.notes ?? '', onChange: (value) => play.onChange(setPlayNotes(play.state, value)), ...(sheet.creature ? { max: COMPANION_PLAY_LIMITS.notes } : {}) } : undefined}
+      persona={persona}
+    />
+  );
+
   return (
     <SheetSearchContext.Provider value={searchValue}>
       <section>
@@ -458,24 +472,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
                 />
                 </>,
               )}
-              {(has('features') || has('persona')) &&
-                panel(
-                  'features',
-                  // The person in short, what the character can do, then the longer texts
-                  <div className="space-y-6">
-                    {has('persona') && <PersonaFacts build={build} content={content} story={story} labels={labels} dictionary={dictionary} />}
-                    {has('features') && <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} />}
-                    {has('persona') && (
-                      <PersonaStory
-                        story={story}
-                        notes={notes}
-                        dictionary={dictionary}
-                        playNotes={play ? { value: play.state.notes ?? '', onChange: (value) => play.onChange(setPlayNotes(play.state, value)), ...(sheet.creature ? { max: COMPANION_PLAY_LIMITS.notes } : {}) } : undefined}
-                        persona={persona}
-                      />
-                    )}
-                  </div>,
-                )}
+              {(has('features') || has('persona')) && panel('features', has('features') ? <FeaturesTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} facts={facts} story={longTexts} /> : <div className="realm-sheet-column">{facts}{longTexts}</div>)}
               {has('companions') &&
                 panel(
                   'companions',

@@ -510,19 +510,6 @@
   }
 }
 
-/* Feature cards (FeaturesTab.tsx): a tile with title, source and the start of the text */
-.realm-feature-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  padding: 0.75rem 0.875rem;
-}
-
-/* Feats: the gold of the sheet's feat entries */
-.realm-feature-card[data-gold] {
-  box-shadow: inset 3px 0 0 var(--realm-border-gold);
-}
-
 /* Rarity gives item cards a soft gradient */
 .realm-item-card:not([data-rarity='mundane']) {
   background-image: linear-gradient(135deg, color-mix(in srgb, var(--realm-rarity) 12%, transparent), transparent 60%);
@@ -624,17 +611,21 @@
   outline-offset: 2px;
 }
 
-.realm-sheet-head__picture[data-fits="yes"] {
-  outline: 2px dashed var(--realm-lamp);
-  outline-offset: -0.75rem;
+/* A golden rim inside the brushed edge, which would cut off an outline */
+.realm-sheet-head__picture[data-fits="yes"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 2.25rem 1.5rem color-mix(in srgb, var(--realm-lamp) 70%, transparent);
 }
 
 .realm-sheet-head__picture[data-fits="no"] {
   opacity: 0.45;
 }
 
-.realm-sheet-head__picture[data-over] {
-  outline-style: solid;
+.realm-sheet-head__picture[data-over]::after {
+  background: color-mix(in srgb, var(--realm-lamp) 22%, transparent);
 }
 
 .realm-sheet-head__identity {
@@ -1190,6 +1181,31 @@
   height: 3.75rem;
   border: 0;
   mask: var(--realm-picture-edge);
+}
+
+/* Rows without a picture */
+.realm-sheet-hand--text {
+  display: flex;
+  min-height: 3.625rem;
+}
+
+/* Terms and what they say, without a surface */
+.realm-sheet-terms {
+  display: grid;
+  grid-template-columns: fit-content(42%) minmax(0, 1fr);
+  gap: 0.375rem 1.25rem;
+  font-size: var(--text-xs);
+}
+
+.realm-sheet-terms > div {
+  display: contents;
+}
+
+/* Long German words break at a syllable on narrow phones */
+.realm-sheet-terms dt {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  color: var(--realm-ink-soft);
 }
 
 /* With a mouse every value shows its own "i"; on touch screens one per list does */
