@@ -9,12 +9,13 @@ import type { CampaignModules } from '../../../types/database.types';
 const AudienceAutomat = later(() => import('./AudienceAutomat'));
 const TransferAutomat = later(() => import('../distribution/TransferAutomat'));
 const TrustedEntriesAutomat = later(() => import('./TrustedEntriesAutomat'));
+const AttentionCount = later(() => import('./AttentionCount'));
 const QuestAutomat = later(() => import('../../quests/QuestAutomat'));
 const ShopAutomat = later(() => import('../../shops/ShopAutomat'));
 const NpcPapers = later(() => import('../../documents/NpcPapers'));
 const EventCopier = later(() => import('../../encounters/EventCopier'));
 
-export default function DmWork({ modules, playersEnterXp, ...own }: { lang: Locale; userId: string; campaignId: string; modules: CampaignModules; playersEnterXp?: boolean }) {
+export default function DmWork({ modules, playersEnterXp, counts, ...own }: { lang: Locale; userId: string; campaignId: string; modules: CampaignModules; playersEnterXp?: boolean; /** What waits is counted here, because the page itself doesn't */ counts: boolean }) {
   const { userId, campaignId } = own;
   return (
     <>
@@ -22,6 +23,7 @@ export default function DmWork({ modules, playersEnterXp, ...own }: { lang: Loca
       <AudienceAutomat userId={userId} campaignId={campaignId} modules={modules} />
       <TransferAutomat {...own} />
       {playersEnterXp && <TrustedEntriesAutomat userId={userId} campaignId={campaignId} />}
+      {counts && <AttentionCount userId={userId} campaignId={campaignId} />}
       {modules.quests && <QuestAutomat {...own} />}
       {modules.handouts && <NpcPapers {...own} />}
       {modules.encounters && <EventCopier userId={userId} campaignId={campaignId} />}

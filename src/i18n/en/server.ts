@@ -463,6 +463,7 @@ export const texts = {
       hintsPlayer: {
         table: "What the DM shows you",
         characters: "Everyone who plays",
+        distribution: "From your party's chest",
         logs: "What concerns you",
       },
     },
