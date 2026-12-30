@@ -15,6 +15,8 @@ import '../../styles/head-picture.css';
 
 interface Props {
   id: ArtId;
+  /** A picture of the page's own (the campaign's cover) in place of the painting; `at`: the point it stays centred on, in percent */
+  own?: { src: string; at?: { x: number; y: number } } | null;
   /** Pages that begin with the painting (dashboards); other pages show a lower strip */
   tall?: boolean;
 }
@@ -25,7 +27,14 @@ const SIZES = { tall: '(max-width: 799.98px) max(100vw, 1004px), max(100vw, 1214
 /** Phones pack three dots into a pixel; under the veil two thirds of them look the same at half the bytes */
 const PHONE_SIZES = { tall: 'max(68vw, 292px)', low: '68vw' };
 
-export default function HeadPicture({ id, tall = false }: Props) {
+export default function HeadPicture({ id, own, tall = false }: Props) {
+  if (own) {
+    return (
+      <div className="realm-head-picture" data-head-picture data-tall={tall || undefined} aria-hidden="true">
+        <img src={own.src} alt="" loading="eager" fetchPriority="high" decoding="async" style={own.at && { objectPosition: `${own.at.x}% ${own.at.y}%` }} />
+      </div>
+    );
+  }
   const image = artFor(id);
   if (!image) return null;
   const phone = artPhoneSrcSet(id);

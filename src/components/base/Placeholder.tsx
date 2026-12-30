@@ -65,11 +65,13 @@ interface KeptAreaProps {
   placeholder: ReactNode;
   /** Without a height from the last visit: keep a place in the placeholder's own size (default), or none */
   expected?: boolean;
+  /** Where the area stands on its page, while it loads and afterwards */
+  className?: string;
   /** null or false: nothing to show, which the next visit remembers too */
   children: ReactNode;
 }
 
-export function KeptArea({ area, ready, placeholder, expected = true, children }: KeptAreaProps) {
+export function KeptArea({ area, ready, placeholder, expected = true, className, children }: KeptAreaProps) {
   const box = useRef<HTMLDivElement>(null);
   const [kept] = useState(() => readKeptHeight(area));
   const shown = children !== null && children !== undefined && children !== false;
@@ -97,11 +99,11 @@ export function KeptArea({ area, ready, placeholder, expected = true, children }
     };
   }, [area, ready, shown]);
 
-  if (ready) return shown ? <div ref={box}>{children}</div> : null;
+  if (ready) return shown ? <div ref={box} className={className}>{children}</div> : null;
   if (kept === 0) return null;
   // Hidden rather than left out: the server doesn't know the height, the page's script does
   return (
-    <div data-kept-area={area} style={kept !== null ? { height: kept } : expected ? undefined : { display: 'none' }}>
+    <div data-kept-area={area} className={className} style={kept !== null ? { height: kept } : expected ? undefined : { display: 'none' }}>
       {placeholder}
     </div>
   );

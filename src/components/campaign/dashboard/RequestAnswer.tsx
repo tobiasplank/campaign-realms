@@ -30,11 +30,11 @@ export default function RequestAnswer({ characterId, cards, cardsRead, records, 
   // Declining stays possible unless all names are missing
   const undecided = state === 'unread' && (!cardsRead || playersUnread() !== null);
   return (
-    <div className="space-y-2 sm:max-w-xs">
+    <div className="sm:max-w-xs">
       {cardsRead !== null && <NameHint state={state} dictionary={dictionary} />}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap">
         <AcceptButton state={state} label={t.accept} busy={busy} disabled={disabled} onAccept={onAccept} dictionary={dictionary} />
-        <Button size="sm" variant="ghost" icon="close" disabled={disabled || undecided} onClick={onDecline}>
+        <Button size="sm" variant="ghost" disabled={disabled || undecided} onClick={onDecline}>
           {t.decline}
         </Button>
       </div>
