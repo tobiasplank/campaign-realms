@@ -377,7 +377,7 @@
   isolation: isolate;
 }
 
-[data-live]:has(.realm-live + .realm-live)::before {
+[data-live]:has(.realm-live + .realm-live)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -492,7 +492,7 @@
   }
 
   [data-live] .realm-live::before,
-  [data-live]:has(.realm-live + .realm-live)::before {
+  [data-live]:has(.realm-live + .realm-live)::after {
     content: none;
   }
 
