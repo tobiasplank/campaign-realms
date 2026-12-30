@@ -15,7 +15,7 @@ import IdentityGate from '../identity/IdentityGate';
 import type { MentionSource } from './WorldEntry';
 import WorldAside from './WorldAside';
 import WorldFolders, { useFolders, WorldResults } from './WorldFolders';
-import { useWide } from '../maps/useWide';
+import { useWide } from '../../lib/ui/useWide';
 import { useWorldGraph } from './useWorldGraph';
 import type { Editing } from './NodeForm';
 import type { Articles } from './WorldPicture';
