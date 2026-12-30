@@ -23,7 +23,9 @@ export default function AddingStatus({ adding, lang, t }: { adding: Adding; lang
         <Button variant="ghost" size="sm" onClick={adding.stop}>
           {t.gallery.stop}
         </Button>
-        <progress className="realm-picture-progress" value={done} max={total} aria-hidden="true" />
+        <div className="realm-picture-space realm-picture-space--wide" aria-hidden="true">
+          <span data-part="here" style={{ width: `${(done / total) * 100}%` }} />
+        </div>
       </div>
     );
   }

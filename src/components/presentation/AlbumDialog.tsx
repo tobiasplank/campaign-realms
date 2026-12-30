@@ -7,6 +7,7 @@ import TextField from '../base/TextField';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/presentation';
+import '../../styles/table.css';
 import { ALBUM_LIMITS, type Album } from '../../lib/presentation/albums';
 import { formatMessage } from '../../lib/ui/format';
 
@@ -34,16 +35,18 @@ export default function AlbumDialog({ lang, onClose, onName, album, moving, full
               .filter((entry) => entry.id !== moving.from)
               .map((entry) => (
                 <li key={entry.id}>
-                  <Button variant="ghost" fullWidth className="justify-start wrap-anywhere" icon="folder" onClick={() => moving.onMove(entry.id)}>
+                  <button type="button" className="realm-album-choice" onClick={() => moving.onMove(entry.id)}>
+                    <Icon name="folder" className="shrink-0 text-gold" />
                     {entry.name}
-                  </Button>
+                  </button>
                 </li>
               ))}
             {moving.from !== null && (
               <li>
-                <Button variant="ghost" fullWidth className="justify-start" icon="image" onClick={() => moving.onMove(null)}>
+                <button type="button" className="realm-album-choice" onClick={() => moving.onMove(null)}>
+                  <Icon name="image" className="shrink-0 text-fg-muted" />
                   {t.loose}
-                </Button>
+                </button>
               </li>
             )}
           </ul>
