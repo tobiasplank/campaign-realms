@@ -789,8 +789,6 @@ export const texts: typeof english = {
       hands: { none: "Weggesteckt", main: "Haupthand", off: "Nebenhand", both: "Beide Hände" },
       handed: { one: "Einhändig", two: "Zweihändig", versatile: "Vielseitig" },
       holdToAttack: "Zum Angreifen in eine Hand nehmen.",
-      noAmmo: "Keine {ammo} mehr.",
-      ammoLeft: "{ammo}: noch {count}",
       rollAttack: "Angriff würfeln {bonus}",
       inFight: "Im Kampf: Ziel wählen",
       inFightHint: "Deine Figur ist im laufenden Kampf: Angriffe und Zauber werden dort gewürfelt, damit die Runde sie im Kampfprotokoll sieht.",

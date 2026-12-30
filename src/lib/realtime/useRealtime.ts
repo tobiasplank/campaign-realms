@@ -14,8 +14,11 @@ export function useRealtime(
   options: {
     throttleMs?: number;
     enabled?: boolean;
-    /** Also when the stream opens only after subscribing: for callers that load at once and would miss what changes until then */
-    catchUp?: boolean;
+    /**
+     * Also when the stream opens only after subscribing: for callers that load at once and would miss what changes
+     * until then. `always`: also when it was open already, for callers that start from what the page was made with
+     */
+    catchUp?: boolean | 'always';
   } = {}
 ): void {
   const { throttleMs = 800, enabled = true, catchUp = false } = options;
@@ -36,7 +39,7 @@ export function useRealtime(
     const soon = () => {
       if (timer === null) timer = window.setTimeout(flush, throttleMs);
     };
-    // An open stream says so while subscribing: nothing was missed then
+    // An open stream says so while subscribing: who loads from now on missed nothing
     let subscribing = true;
     const unsubscribe = subscribeRealtime(campaignId, {
       tables: tableKey.split(',') as RealtimeTable[],
@@ -45,7 +48,7 @@ export function useRealtime(
         soon();
       },
       onOpen: () => {
-        if (catchUp && !subscribing) soon();
+        if (catchUp === 'always' || (catchUp && !subscribing)) soon();
       },
     });
     subscribing = false;

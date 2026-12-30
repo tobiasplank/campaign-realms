@@ -19,6 +19,7 @@ const KINDS = ['change', 'roll'] as const;
  * POST `{ id, kind, keyVersion, iv, ciphertext }`: a DM role sends a request.
  * DELETE `{ ids, applied? }`: the owner removes requests (RLS checks who may);
  * `applied: false` when the stored play state does not hold them (unreadable).
+ * DELETE `{ take }`: one window takes an asked roll; `taken` says whether it was still there.
  */
 export const GET: APIRoute = async (context) => {
   const request = await characterRequest(context);
@@ -88,8 +89,15 @@ export const DELETE: APIRoute = async (context) => {
   if (request instanceof Response) return request;
   const characterId = context.params.id ?? '';
   if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, request.locale);
-  const body = await readJsonObject(context.request, ['ids', 'applied'], 8_000);
+  const body = await readJsonObject(context.request, ['ids', 'applied', 'take'], 8_000);
   if (!body.ok) return errorResponse('invalidRequest', 400, request.locale);
+  if ('take' in body.value) {
+    const { take } = body.value;
+    if (Object.keys(body.value).length !== 1 || typeof take !== 'string' || !UUID.test(take)) return errorResponse('invalidRequest', 400, request.locale);
+    const { data, error } = await request.supabase.from('character_play_requests').delete().eq('character_id', characterId).eq('id', take).eq('kind', 'roll').select('id');
+    if (error) return characterWriteError(error, request.locale);
+    return json({ success: true, taken: data.length === 1 });
+  }
   // Pages opened before a release name nothing: they remove what they stored
   const { ids, applied = true } = body.value;
   if (typeof applied !== 'boolean') return errorResponse('invalidRequest', 400, request.locale);

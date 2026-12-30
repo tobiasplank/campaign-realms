@@ -1,6 +1,6 @@
 /**
- * A hint on the other pages of the campaign that the DM shows something (plan
- * 07b): a pill with the way to the table. It loads when the page has nothing
+ * A hint on the other pages of the campaign and on the own character sheet that
+ * the DM shows something (plan 07b, 20261229_plan_picture_albums.md): a pill with the way to the table. It loads when the page has nothing
  * else to do, never asks for the vault, and hidden it stays away until
  * something else is shown.
  */
@@ -76,7 +76,7 @@ export default function TablePill({ lang, userId, campaignId, tableHref }: Props
     <aside className="realm-fight-pill" data-table aria-label={t.label}>
       <Icon name="eye" className="shrink-0 text-accent" />
       <div className="min-w-0" aria-live="polite">
-        <p className="truncate text-sm font-semibold text-fg">{t.text}</p>
+        <p className="text-sm font-semibold leading-snug text-fg">{t.text}</p>
         {shown.line && <p className="truncate text-2xs text-fg-secondary">{shown.line}</p>}
       </div>
       <a className="realm-btn realm-btn--primary realm-btn--sm shrink-0" href={tableHref}>

@@ -3,7 +3,8 @@
  * browser, a small one beside it for lists, each locked with a key of its own.
  * They count into the campaign's pictures like those of the codex.
  */
-import { deleteWikiImage, toWebp, uploadScaledImage, WikiImageError, type ScaledImage } from '../wiki/images';
+import { deleteWikiImage, WikiImageError } from '../wiki/images';
+import { toWebp, uploadScaledImage, type ScaledImage } from '../wiki/imageUpload';
 import { PICTURE_LIMITS, type SceneSight } from './piece';
 
 /** Tried in this order until the file is small enough */

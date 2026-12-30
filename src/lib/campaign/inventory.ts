@@ -121,6 +121,8 @@ export type ItemChange = ({ ref: string; quantity: number } | ({ name: string; q
  * - shop: the owner buys or sells in a shop (phase H); always a request that
  *   a DM browser checks against the shop and books
  * - use: the owner uses up consumables
+ * - recover: the owner picks spent ammunition up again: rules items only, at
+ *   most half of what they used up of each since they last did
  * - gift: the owner books coins and items a homebrew grant of the build gives
  *   (phase M6); waits until a DM browser checked it against the approved build
  * - text: the owner writes down, renames or recounts text items: names only,
@@ -134,7 +136,7 @@ export type ItemChange = ({ ref: string; quantity: number } | ({ name: string; q
  *   that comes, the text item that goes, and what is paid; nothing at all for
  *   a no. Counts once per request (`answerIdOf`) and only as a whole
  */
-export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use', 'gift', 'text', 'replace', 'ask', 'answer'] as const;
+export const CHANGE_KINDS = ['exchange', 'deposit', 'withdrawal', 'leader', 'trade', 'condition', 'shop', 'use', 'gift', 'text', 'replace', 'ask', 'answer', 'recover'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** Coins and items of one side of a transfer */
@@ -335,6 +337,7 @@ export function parseInventoryChange(value: unknown): InventoryChange | null {
   if (!purse || (Object.keys(purse).length === 0 && list.length === 0 && kind !== 'answer' && !paperOrder && !(kind === 'trade' && value.offers !== undefined))) return null;
   if (kind === 'exchange' && (list.length > 0 || 'partyId' in holder)) return null;
   if (kind === 'use' && 'partyId' in holder) return null;
+  if (kind === 'recover' && ('partyId' in holder || value.transfer !== undefined || Object.keys(purse).length > 0 || !list.every((item) => 'ref' in item && item.quantity > 0))) return null;
   if (kind === 'text' && ('partyId' in holder || Object.keys(purse).length > 0 || !list.every((item) => 'name' in item && item.condition === undefined))) return null;
   if (kind === 'replace' && !(Object.keys(purse).length === 0 && isExchangeOfOne(list))) return null;
   let transfer: Record<string, TransferLine> | undefined;
@@ -607,6 +610,9 @@ export function changeAllowed(change: InventoryChange, author: ChangeAuthor, boo
     case 'use':
       // Consumables used up: items only, every count a loss
       return author === 'owner' && !party && !change.transfer && Object.keys(change.coins).length === 0 && change.items.length > 0 && onlyLosses(change);
+    case 'recover':
+      // The parser already holds it to rules items that come; `applyInventoryChanges` knows how many may
+      return author === 'owner' && !party;
     case 'text':
       // The parser already holds it to names without coins or stages; losses count only while they are held (`strict`)
       return author === 'owner' && !party && !change.transfer && change.items.length > 0;
@@ -676,6 +682,27 @@ function covered(coins: Purse, lines: ReadonlyMap<string, HeldItem>, change: Inv
   return [...after.values()].every((quantity) => quantity >= 0);
 }
 
+function piecesByRef({ items }: InventoryChange): Map<string, number> {
+  const pieces = new Map<string, number>();
+  for (const item of items) if ('ref' in item) pieces.set(item.ref, (pieces.get(item.ref) ?? 0) + item.quantity);
+  return pieces;
+}
+
+/**
+ * What a member finds again: at most half of what they used up of each item
+ * (SRD, Ammunition). More than that is cut, never dropped as a whole: a shot
+ * taken back afterwards must not take the found pieces with it.
+ */
+function foundAgain(usedUp: ReadonlyMap<string, number>, change: InventoryChange): ItemChange[] {
+  const room = new Map([...piecesByRef(change).keys()].map((ref) => [ref, Math.floor((usedUp.get(ref) ?? 0) / 2)]));
+  return change.items.flatMap((item) => {
+    if (!('ref' in item)) return [];
+    const quantity = Math.min(item.quantity, room.get(item.ref) ?? 0);
+    room.set(item.ref, (room.get(item.ref) ?? 0) - quantity);
+    return quantity > 0 ? [{ ...item, quantity }] : [];
+  });
+}
+
 /** Whether holdings (from `applyInventoryChanges` with the same default stage) cover everything a change takes */
 export function holdingsCover(holdings: Holdings, change: InventoryChange, defaultCondition: string | null = null): boolean {
   const lines = new Map(holdings.items.map((item) => [itemKey(item), item]));
@@ -703,8 +730,9 @@ function takeByName(lines: Map<string, HeldItem>, taken: ItemChange & { name: st
  * character. Changes with the same `countingId` count once. Coins and quantities
  * never drop below zero; a line at zero goes. A `strict` change that takes
  * more than the holder holds at that point, or brings more different text
- * items than allowed, is skipped as a whole; `skipped` collects their
- * counting ids.
+ * items than allowed, is skipped as a whole; one that picks up more than half
+ * of what was used up counts with that half, and is skipped when that is
+ * nothing. `skipped` collects their counting ids.
  *
  * `defaultCondition`: with item conditions on, the stage of lines without
  * one (starting equipment, entries from before phase L); lines then carry
@@ -727,6 +755,8 @@ export function applyInventoryChanges(
   }
   let coins: Purse = copperToCoins(base.coins, book);
   const seen = new Set<string>();
+  // What members used up and may pick up in part. Any item counts: whoever says what they use up could as well not say it
+  const usedUp = new Map<string, number>();
   for (const change of changes) {
     const id = countingId(change);
     if (seen.has(id)) continue;
@@ -737,15 +767,18 @@ export function applyInventoryChanges(
       const taken = takeFromPurse(coins, copperToCoins(-legacy, book), book);
       coins = taken ? addPurses(coins, taken) : Object.fromEntries(Object.entries(coins).filter(([key]) => !key.startsWith(`${STANDARD_CURRENCY}:`)));
     }
-    if (change.strict && (!covered(coins, lines, change, defaultCondition) || tooManyTexts(lines, change, defaultCondition))) {
+    const items = change.kind === 'recover' ? foundAgain(usedUp, change) : change.items;
+    if ((change.strict && (!covered(coins, lines, change, defaultCondition) || tooManyTexts(lines, change, defaultCondition))) || (change.kind === 'recover' && items.length === 0)) {
       skipped?.add(id);
       // Taking an exchange back has a fixed id; it may be tried again once the item is there
       if (change.kind === 'replace') seen.delete(id);
       continue;
     }
     skipped?.delete(id);
+    if (change.kind === 'use') for (const [ref, count] of piecesByRef(change)) usedUp.set(ref, (usedUp.get(ref) ?? 0) - count);
+    if (change.kind === 'recover') for (const item of items) if ('ref' in item) usedUp.delete(item.ref);
     coins = addClamped(coins, change.coins);
-    for (const raw of change.items) {
+    for (const raw of items) {
       const item = withCondition(raw);
       // A DM who types a name takes from the items of that name, whatever their details
       if (!change.strict && 'name' in item && item.quantity < 0 && !textMark(item)) {

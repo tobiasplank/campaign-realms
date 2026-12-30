@@ -1,0 +1,5 @@
+{
+  "parts": { "character-sheet": "minor", "inventory": "minor", "players": "patch", "logs": "patch", "assistant": "patch" },
+  "summary": "See how much ammunition is left on the weapon cards, let each attack from the sheet take one, with undo, and keep the log open when it holds events of a newer release",
+  "note": "20261230-arrows-and-asked-rolls"
+}

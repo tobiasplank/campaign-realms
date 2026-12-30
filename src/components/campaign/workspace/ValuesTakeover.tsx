@@ -10,12 +10,9 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../../lib/campaign/keys';
-import { fetchOwnCharacter } from '../../../lib/characters/client';
-import type { CharacterRecord } from '../../../lib/characters/wire';
 import type { Identity } from '../../../lib/crypto/identity';
-import { loadCharacterSheets, type DerivedSheet } from '../../../lib/encounters/initiative';
-import { loadWizardSources } from '../../../lib/srd/wizardSources';
 import CharacterLink from '../../encounters/CharacterLink';
+import { loadLinkedCharacter, type LinkedCharacter } from './linkedCharacter';
 
 /** Nothing left to do for this long: a fight being loaded may still have something to book */
 const QUIET_MS = 4_000;
@@ -32,24 +29,9 @@ interface ValuesTakeoverProps {
   onDone: () => void;
 }
 
-interface Linked {
-  record: CharacterRecord;
-  derived: DerivedSheet;
-}
-
-/** The character with its limits; null where nothing can be written now. A sheet with a part missing would cut what is spent to wrong limits */
-async function load({ characterId, campaignId, identity, keys }: ValuesTakeoverProps): Promise<Linked | null> {
-  const [record, sources] = await Promise.all([fetchOwnCharacter(characterId), loadWizardSources()]);
-  if (!record || record.campaignId !== campaignId || record.rekeyRequired || !record.sections.state) return null;
-  let complete = true;
-  const sheets = await loadCharacterSheets({ campaignId, keys, identity, sources, own: [record], shared: [], onGap: () => (complete = false) });
-  const derived = sheets.get(characterId);
-  return derived && complete ? { record, derived } : null;
-}
-
 export default function ValuesTakeover(props: ValuesTakeoverProps) {
   const { campaignId, identity, lang, fights } = props;
-  const [linked, setLinked] = useState<Linked | null>(null);
+  const [linked, setLinked] = useState<LinkedCharacter | null>(null);
   const first = useRef(props);
   const quiet = useRef<number | null>(null);
   const over = useRef(false);
@@ -60,7 +42,7 @@ export default function ValuesTakeover(props: ValuesTakeoverProps) {
   }, []);
   useEffect(() => {
     let active = true;
-    load(first.current)
+    loadLinkedCharacter(first.current)
       .then((result) => active && (result ? setLinked(result) : finish()))
       .catch((err: unknown) => {
         console.error('[play] Loading the character for changes of a DM role failed:', err);

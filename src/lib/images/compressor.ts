@@ -4,12 +4,12 @@
  * using Browser Canvas / OffscreenCanvas API before upload.
  */
 import type { ImageCrop } from './crop';
+import { encodePicture } from './encode';
 
 export interface CompressionOptions {
   maxWidth?: number;
   maxHeight?: number;
   quality?: number;
-  targetFormat?: 'image/webp' | 'image/jpeg';
 }
 
 export interface CompressedImageResult {
@@ -33,7 +33,6 @@ export const CAMPAIGN_THUMBNAIL_PRESET: CompressionOptions = {
   maxWidth: 1280,
   maxHeight: 720,
   quality: 0.82,
-  targetFormat: 'image/webp',
 };
 
 /** Standard preset for character avatars and player tokens (1:1 square, max 512x512, quality 0.82) */
@@ -41,7 +40,6 @@ export const CHARACTER_AVATAR_PRESET: CompressionOptions = {
   maxWidth: 512,
   maxHeight: 512,
   quality: 0.82,
-  targetFormat: 'image/webp',
 };
 
 /** High-resolution preset for battlemaps, dungeon maps and world maps (max 2560x1440, quality 0.82) */
@@ -49,7 +47,6 @@ export const MAP_HIGH_RES_PRESET: CompressionOptions = {
   maxWidth: 2560,
   maxHeight: 1440,
   quality: 0.82,
-  targetFormat: 'image/webp',
 };
 
 /** Lightweight preview preset for quick list items and grid thumbnails (16:9, max 400x225, quality 0.80) */
@@ -57,7 +54,6 @@ export const PREVIEW_THUMBNAIL_PRESET: CompressionOptions = {
   maxWidth: 400,
   maxHeight: 225,
   quality: 0.80,
-  targetFormat: 'image/webp',
 };
 
 /**
@@ -97,7 +93,6 @@ async function renderCanvasToBlob(
   sourceImage: CanvasImageSource,
   width: number,
   height: number,
-  targetFormat: 'image/webp' | 'image/jpeg',
   quality: number,
   /** Part of the source to draw (default: all of it) */
   source?: { x: number; y: number; width: number; height: number }
@@ -106,57 +101,28 @@ async function renderCanvasToBlob(
     source
       ? ctx.drawImage(sourceImage, source.x, source.y, source.width, source.height, 0, 0, width, height)
       : ctx.drawImage(sourceImage, 0, 0, width, height);
-  let blob: Blob | null = null;
 
-  // 1. OffscreenCanvas preferred for non-blocking rendering
+  // OffscreenCanvas preferred for non-blocking rendering
   if (typeof OffscreenCanvas !== 'undefined') {
     try {
       const offscreen = new OffscreenCanvas(width, height);
       const ctx = offscreen.getContext('2d');
       if (ctx) {
         draw(ctx);
-        try {
-          blob = await offscreen.convertToBlob({ type: targetFormat, quality });
-        } catch {
-          // Fallback to JPEG if WebP is not supported by offscreen implementation
-          blob = await offscreen.convertToBlob({ type: 'image/jpeg', quality: Math.min(quality, 0.82) });
-        }
+        return await encodePicture(offscreen, quality);
       }
     } catch {
-      // OffscreenCanvas failed or disabled, fall through to DOM canvas
+      // Refused, fall through to the DOM canvas
     }
   }
 
-  // 2. Fallback to DOM canvas if OffscreenCanvas didn't produce a blob
-  if (!blob && typeof document !== 'undefined') {
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('DOM Canvas 2D context unavailable.');
-    draw(ctx);
-
-    blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob(
-        (b) => {
-          if (b) {
-            resolve(b);
-          } else {
-            // Fallback to JPEG
-            canvas.toBlob((fallbackBlob) => resolve(fallbackBlob), 'image/jpeg', quality);
-          }
-        },
-        targetFormat,
-        quality
-      );
-    });
-  }
-
-  if (!blob) {
-    throw new Error('Image compression could not produce an output blob.');
-  }
-
-  return blob;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('DOM Canvas 2D context unavailable.');
+  draw(ctx);
+  return encodePicture(canvas, quality);
 }
 
 /**
@@ -209,13 +175,12 @@ export async function compressImageToWebP(
     maxWidth = 1280,
     maxHeight = 720,
     quality = 0.82,
-    targetFormat = 'image/webp',
   } = options;
 
   const { sourceImage, originalWidth, originalHeight } = await loadSourceImage(file);
   const { width, height } = calculateTargetDimensions(originalWidth, originalHeight, maxWidth, maxHeight);
 
-  const blob = await renderCanvasToBlob(sourceImage, width, height, targetFormat, quality);
+  const blob = await renderCanvasToBlob(sourceImage, width, height, quality);
 
   // Derive new filename with .webp or .jpg extension
   const extension = blob.type === 'image/webp' ? '.webp' : '.jpg';
@@ -253,7 +218,7 @@ export async function compressSquareToWebP(file: File, size: number, quality = 0
   const { sourceImage, originalWidth, originalHeight } = await loadSourceImage(file);
   const side = Math.min(originalWidth, originalHeight);
   const target = Math.min(size, side);
-  const blob = await renderCanvasToBlob(sourceImage, target, target, 'image/webp', quality, {
+  const blob = await renderCanvasToBlob(sourceImage, target, target, quality, {
     x: Math.round((originalWidth - side) / 2),
     y: Math.round((originalHeight - side) / 2),
     width: side,
@@ -271,7 +236,7 @@ export async function compressCropToWebP(file: File, crop: ImageCrop, maxWidth: 
   const { sourceImage, originalWidth, originalHeight } = await loadSourceImage(file);
   const source = { x: crop.x * originalWidth, y: crop.y * originalHeight, width: crop.width * originalWidth, height: crop.height * originalHeight };
   const { width, height } = calculateTargetDimensions(Math.round(source.width), Math.round(source.height), maxWidth, maxWidth);
-  const blob = await renderCanvasToBlob(sourceImage, width, height, 'image/webp', quality, source);
+  const blob = await renderCanvasToBlob(sourceImage, width, height, quality, source);
   return new File([blob], `crop.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, { type: blob.type, lastModified: Date.now() });
 }
 
@@ -301,7 +266,6 @@ export async function compressWithDualVariants(
     sourceImage,
     fullDim.width,
     fullDim.height,
-    mainOptions.targetFormat ?? 'image/webp',
     mainOptions.quality ?? 0.82
   );
   const fullExt = fullBlob.type === 'image/webp' ? '.webp' : '.jpg';
@@ -332,7 +296,6 @@ export async function compressWithDualVariants(
     sourceImage,
     thumbDim.width,
     thumbDim.height,
-    thumbnailOptions.targetFormat ?? 'image/webp',
     thumbnailOptions.quality ?? 0.80
   );
   const thumbExt = thumbBlob.type === 'image/webp' ? '.webp' : '.jpg';
