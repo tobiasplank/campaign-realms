@@ -206,7 +206,7 @@
   flex: 1 1 9rem;
 }
 
-.realm-count-rows .realm-picture-rows__name {
+:is(.realm-count-rows, .realm-stage) .realm-picture-rows__name {
   hyphens: auto;
 }
 
@@ -425,9 +425,12 @@
   width: 5.75rem;
 }
 
+/* Room for two lines below every picture, so the pictures stand on one line */
 .realm-fight-strip__entry > button {
   position: relative;
   display: grid;
+  grid-template-rows: auto minmax(2.75rem, auto);
+  align-items: start;
   justify-items: center;
   gap: 0.125rem;
   width: 100%;
@@ -481,17 +484,23 @@
   position: relative;
   min-width: 3.25rem;
   max-width: 100%;
-  padding-bottom: 0.5rem;
   text-align: center;
   overflow: clip;
-  overflow-clip-margin: 1.25rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-clip-margin: 0.125rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.15;
+  hyphens: auto;
+  overflow-wrap: anywhere;
   font-size: var(--text-2xs);
   color: var(--realm-ink);
 }
 
+
 .realm-fight-strip__entry[aria-current='true'] .realm-fight-strip__name {
+  padding-bottom: 0.5rem;
+  overflow-clip-margin: 1.25rem;
   font-weight: 700;
 }
 
@@ -500,6 +509,17 @@
 .realm-fight-strip__name,
 :is(.realm-fight-head__ways, .realm-fight-head__everyone, .realm-fight-head__quit, .realm-encounters__ways) > .realm-btn:not(.realm-btn--primary) {
   text-shadow: 0 0 2px var(--realm-ground), 0 0 5px var(--realm-ground), 0 0 9px var(--realm-ground), 0 0 14px var(--realm-ground), 0 0 20px var(--realm-ground);
+}
+
+/* The fight begins where the mark of the header does */
+@media (min-width: 68.75rem) {
+  .realm-stage {
+    padding-inline-start: 2rem;
+  }
+
+  .realm-fight-head {
+    margin-top: 4.5rem;
+  }
 }
 
 @media (min-width: 64rem) {
@@ -517,10 +537,6 @@
   .realm-fight-strip__entry[aria-current='true'] .realm-fight-strip__picture {
     width: 3.75rem;
     height: 3.75rem;
-  }
-
-  .realm-fight-strip__name {
-    padding-bottom: 0.375rem;
   }
 
   .realm-own-values__more,
@@ -923,6 +939,47 @@
   bottom: 0.75rem;
 }
 
+/* A quiet ground across the page, so that rows run out below the buttons instead of showing between them */
+@media (max-width: 39.99rem) {
+  .realm-turn-bar::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -1.5rem -0.75rem -0.75rem calc(-0.75rem - var(--realm-turn-lead, 0%));
+    background: linear-gradient(transparent, var(--realm-ground) 1.25rem);
+    pointer-events: none;
+  }
+}
+
+/* What takes the action and what ends the turn stay in view below a long list of targets */
+.realm-target-go[data-ready],
+.realm-turn-foot {
+  position: sticky;
+  z-index: 2;
+  bottom: 0.75rem;
+  isolation: isolate;
+}
+
+.realm-stage:has(.realm-turn-foot) .realm-target-go {
+  bottom: 4.25rem;
+}
+
+.realm-target-go {
+  z-index: 3;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.realm-target-go[data-ready]::before,
+.realm-turn-foot::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1.25rem 0 -0.75rem;
+  background: linear-gradient(transparent, var(--realm-ground) 1rem);
+  pointer-events: none;
+}
+
 .realm-stage:has(:is([data-fight-step='target'], [data-damage-due], .realm-fight-decided)) .realm-turn-bar {
   display: none;
 }
@@ -966,6 +1023,30 @@
   flex-direction: column;
   gap: 0.375rem;
   padding: 0.75rem;
+}
+
+.realm-fight-number {
+  font-family: var(--realm-font-numeric);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--realm-ink);
+}
+
+.realm-fight-die {
+  font-family: var(--realm-font-numeric);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.realm-fight-die[data-dropped='true'] {
+  text-decoration: line-through;
+  color: var(--realm-ink-dim);
+}
+
+.realm-fight-die[data-crit='true'] {
+  color: var(--realm-lamp);
 }
 
 .realm-action-verdict {

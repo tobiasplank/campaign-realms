@@ -52,8 +52,9 @@
   inset: 0;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--realm-ground) 72%, transparent) 0,
-    color-mix(in srgb, var(--realm-ground) 8%, transparent) 24%,
+    color-mix(in srgb, var(--realm-ground) 86%, transparent) 0,
+    color-mix(in srgb, var(--realm-ground) 74%, transparent) 4.5rem,
+    color-mix(in srgb, var(--realm-ground) 8%, transparent) 10rem,
     color-mix(in srgb, var(--realm-ground) 8%, transparent) 46%,
     color-mix(in srgb, var(--realm-ground) 72%, transparent) 74%,
     var(--realm-ground) 97%
@@ -96,7 +97,9 @@
   position: absolute;
   z-index: 1;
   top: 0.75rem;
-  right: -0.5rem;
+  right: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--realm-ground) 78%, transparent);
 }
 
 .realm-encounter-summary__head {

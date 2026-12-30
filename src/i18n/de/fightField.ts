@@ -23,7 +23,7 @@ export const texts: typeof english = {
     second: { waits: "Nach einem Angriff mit einer anderen leichten Waffe", used: "In diesem Zug schon genutzt" },
     opportunity: { when: "Wenn jemand von dir weggeht", others: "Gelegenheitsangriff mit einer anderen Waffe" },
     acts: { ownTurn: "Geht nur in deinem Zug", oneOf: "Eine davon, sofort", next: "Mit deiner nächsten Aktion", nextOf: "Mit der nächsten Aktion" },
-    aim: { who: "Auf wen?", each: "Auf wen? Jedes Ziel ein Wurf", step: "Angriff {step} von {count}" },
+    aim: { who: "Auf wen?", each: "Auf wen? Jedes Ziel ein Wurf", others: "Andere Ziele ({count})", fewer: "Nur Gegner zeigen", step: "Angriff {step} von {count}" },
     note: {
       keep: "Für deinen Zug vormerken",
       ready: "Jetzt vorbereitet einsetzen",

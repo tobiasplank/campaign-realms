@@ -12,8 +12,18 @@
     --realm-bottom-search-width: 40%;
   }
 
+  /* Its ground lies below the search */
   .realm-turn-bar {
+    z-index: 28;
+    /* Its share of the line, seen from the button */
+    --realm-turn-lead: 78.6%;
+
     margin-inline-start: 44%;
+  }
+
+  /* First the damage of the hit, then anything else */
+  .realm-stage:has([data-damage-due]) .realm-bottom-search {
+    display: none;
   }
 
   .realm-field-tabs svg {

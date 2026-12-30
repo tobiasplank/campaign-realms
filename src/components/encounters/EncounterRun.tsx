@@ -350,8 +350,8 @@ export default function EncounterRun(props: EncounterRunProps) {
     </>
   );
 
-  const endTurn = (bar: boolean) => (
-    <Button variant={bar || isDm ? 'primary' : undefined} fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
+  const endTurn = (primary: boolean) => (
+    <Button variant={primary ? 'primary' : undefined} fullWidth busy={busy === 'turn'} disabled={!fight.course || busy !== null} onClick={advance}>
       {!state.turn ? t.startFight : t.endTurn}
     </Button>
   );
@@ -372,10 +372,10 @@ export default function EncounterRun(props: EncounterRunProps) {
           split: wide && !isDm,
           shownEconomy: isDm ? (current?.pid ?? null) : wide ? (headed?.pid ?? null) : 'own',
           idle: now(turnLines),
-          foot: wide && !isDm && fight.mayEnd ? endTurn(false) : undefined,
+          foot: wide && fight.mayEnd ? endTurn : undefined,
         })}
       {hiddenToggle}
-      {wide && isDm && fight.mayEnd && endTurn(false)}
+      {wide && !fights && fight.mayEnd && endTurn(true)}
       {!wide && fight.mayEnd && <div className="realm-turn-bar">{endTurn(true)}</div>}
     </div>
   );

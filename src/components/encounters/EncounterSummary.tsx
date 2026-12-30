@@ -79,7 +79,9 @@ export default function EncounterSummary({ dictionary, lang, state, endedAt, por
 
   const name = summary.title || dictionary.encounters.run.untitled;
   const rounds = formatMessage(summary.rounds === 1 ? dictionary.encounters.card.rounds.one : dictionary.encounters.card.rounds.many, { count: number.format(summary.rounds) });
-  const time = times.format(new Date(endedAt));
+  const ended = new Date(endedAt);
+  /** The day is enough here; it never breaks between number and month */
+  const time = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', ...(ended.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).format(ended).replaceAll(' ', '\u00a0');
   const picture = (combatant: Combatant) => <CombatantAvatar combatant={combatant} portraits={portraits} size="sm" plain className="realm-fight-portrait" />;
   /** On their feet with how much is left, where that is known and not all */
   const outcomeText = ({ combatant, outcome }: SummaryCharacter) => {

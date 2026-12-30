@@ -21,7 +21,7 @@ export const texts = {
     second: { waits: "After an attack with another light weapon", used: "Already used this turn" },
     opportunity: { when: "When someone walks away from you", others: "Opportunity Attack with another weapon" },
     acts: { ownTurn: "Only on your turn", oneOf: "One of these, right away", next: "With your next action", nextOf: "With the next action" },
-    aim: { who: "At whom?", each: "At whom? One roll for each", step: "Attack {step} of {count}" },
+    aim: { who: "At whom?", each: "At whom? One roll for each", others: "Other targets ({count})", fewer: "Show opponents only", step: "Attack {step} of {count}" },
     note: {
       keep: "Keep for your turn",
       ready: "Use it now as a readied action",

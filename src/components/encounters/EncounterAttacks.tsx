@@ -780,6 +780,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   /** Beside the list stands what is aimed at; before anything is typed or outside the own turn, what the fight shows */
   const beside = step === 'rolls' ? results : step === 'target' || (!offTurn && choice.from !== 'custom') ? aiming : idle;
 
+  /** Ends the turn; what is being aimed or a damage roll that waits comes first */
+  const footer = foot && <div className="realm-turn-foot">{foot(isDm && step !== 'target' && openDamage.length === 0)}</div>;
+
   return (
     <div className="realm-action-panel" data-fight-step={step} data-damage-due={openDamage.length > 0 || undefined} role="group" aria-label={t.title}>
       {actors.length > 1 && !(isDm && actor.pid === state.turn) && <SelectField label={t.attacker} value={actorPid} options={actors.map((item) => ({ value: item.pid, label: item.name }))} onChange={setActorPid} className="max-w-sm" />}
@@ -816,7 +819,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
             {damageDue}
             {beside}
             {happenedButton}
-            {foot}
+            {footer}
           </div>
         </div>
       ) : (
@@ -832,7 +835,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           </div>
           {/* Acting with somebody else is rare: the choice stands below while the turn's own combatant acts */}
           {isDm && actors.length > 1 && actor.pid === state.turn && <SelectField label={t.attacker} value={actorPid} options={actors.map((item) => ({ value: item.pid, label: item.name }))} onChange={setActorPid} className="max-w-sm" />}
-          {foot}
+          {footer}
         </>
       )}
       {lookup && derived && <FightSpellDetails spell={lookup} derived={derived} dictionary={dictionary} lang={lang} onClose={() => setLookup(null)} />}

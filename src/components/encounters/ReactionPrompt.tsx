@@ -61,7 +61,7 @@ export default function ReactionPrompt({ dictionary, trigger, say, spells, featu
           </Button>
         ))}
         <Button variant={named ? undefined : 'primary'} fullWidth icon="zap" onClick={() => onChoose()}>
-          {t.other}
+          {named ? t.other : t.react}
         </Button>
         <Button fullWidth onClick={onDismiss}>
           {t.none}

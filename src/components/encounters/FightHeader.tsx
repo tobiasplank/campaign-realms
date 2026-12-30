@@ -62,7 +62,7 @@ export default function FightHeader({ fight, wide, upNextText, decided, correcti
         ? t.notStarted
         : !current
           ? formatMessage(t.round, { round: state.round })
-          : next && next.pid !== current.pid
+          : wide && next && next.pid !== current.pid // A narrow strip shows who comes next
             ? say(words.turnNext, { name: current.pid, next: next.pid }, { round: state.round })
             : say(words.turn, { name: current.pid }, { round: state.round });
 

@@ -113,8 +113,14 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
   useEffect(() => {
     if (asking) question.current?.focus();
   }, [asking]);
-  // Whom an attack is meant for stands first
-  const listed = heals || acting || (kind === 'effect' && !option?.damage) ? pool : [...opponents, ...pool.filter((item) => !opponents.includes(item))];
+  // An attack is meant for opponents who still stand: everyone else waits behind a button, unless nobody is left or one of them is chosen
+  const harms = !heals && !acting && (kind !== 'effect' || !!option?.damage);
+  const likely = harms ? opponents.filter((item) => item.health !== 'defeated') : pool;
+  const others = likely.length > 0 ? pool.filter((item) => !likely.includes(item)) : [];
+  const [everyone, setEveryone] = useState(false);
+  useEffect(() => setEveryone(false), [actor.pid, chosenLabel]);
+  const open = everyone || others.some((item) => targets.includes(item.pid));
+  const listed = open || others.length === 0 ? [...likely, ...pool.filter((item) => !likely.includes(item))] : likely;
   const noteOf = distance && ((item: Combatant) => distance(actor.pid, item.pid, option));
   const take = () => (allies.length > 0 ? setAsking(true) : onAct());
 
@@ -181,9 +187,14 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
             )}
           </div>
           {state.factions.length > 0 ? (
-            <FactionTargets dictionary={dictionary} state={state} actor={actor} pool={pool} chosen={targets} isDm={isDm} portraits={portraits} single={single} onToggle={toggleTarget} noteOf={noteOf} />
+            <FactionTargets dictionary={dictionary} state={state} actor={actor} pool={listed} chosen={targets} isDm={isDm} portraits={portraits} single={single} onToggle={toggleTarget} noteOf={noteOf} />
           ) : (
             <TargetPicker dictionary={dictionary} pool={listed} chosen={targets} isDm={isDm} portraits={portraits} label={field.aim.who} single={single} onToggle={toggleTarget} noteOf={noteOf} />
+          )}
+          {others.length > 0 && !others.some((item) => targets.includes(item.pid)) && (
+            <Button size="sm" icon={open ? 'chevron-up' : 'chevron-down'} aria-expanded={open} onClick={() => setEveryone(!open)}>
+              {open ? field.aim.fewer : formatMessage(field.aim.others, { count: others.length })}
+            </Button>
           )}
         </div>
       )}
@@ -206,6 +217,7 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
         </Alert>
         </div>
       ) : (
+        <>
         <div className="space-y-3">
           {kind === 'attack' && !acting && (
             <SegmentedControl
@@ -221,6 +233,8 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
             />
           )}
           {extra}
+        </div>
+        <div className="realm-target-go" data-ready={!needsTargets || targets.length > 0 || undefined}>
           {waiting?.onKeep && (
             <Button variant="primary" fullWidth icon="hourglass" disabled={(!acting && !option) || spent} onClick={waiting.onKeep}>
               {field.note.keep}
@@ -240,6 +254,7 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
           {needsTargets && targets.length === 0 && !waiting?.onKeep && <p className="text-center text-2xs text-fg-secondary">{t.chooseTarget}</p>}
           {waiting?.ready && <p className="text-center text-2xs text-fg-secondary">{field.note.readyHint}</p>}
         </div>
+        </>
       )}
     </>
   );
