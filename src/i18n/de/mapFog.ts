@@ -56,7 +56,6 @@ export const texts: typeof english = {
       asPlayers: "So sehen es die Spieler",
       asDm: "Weiter aufdecken und zudecken",
       nothingYet: "{name} sieht von dieser Karte noch nichts, auch nicht ihren Titel.",
-      everyoneChoose: "Wähle eine Gruppe, um die Karte wie ihre Spieler zu sehen.",
     },
     form: {
       onTitle: "Nebel auf die Karte legen",

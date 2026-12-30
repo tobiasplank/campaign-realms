@@ -9,6 +9,7 @@ import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Checkbox from '../../base/Checkbox';
 import Icon, { type IconName } from '../../base/Icon';
+import HeadPicture from '../../base/HeadPicture';
 import ProgressBar from '../../base/ProgressBar';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
@@ -23,6 +24,8 @@ import type { DrawingSettings } from '../../../lib/maps/drawing/settings';
 import { openTextures } from '../../../lib/maps/drawing/textures';
 import { doorsIntoSecret, heldBack, hiddenWithSecret, placesHeldBack, reachingIntoSecret, type HeldPart } from '../../../lib/maps/drawing/visible';
 import type { MapMarks } from '../../../lib/maps/marks';
+import { drawSheet, SHEET_RIM, type SheetPictures } from '../../../lib/maps/view/draw';
+import { sheetPictures } from '../../../lib/maps/view/sheet';
 import { MapUploadError } from '../../../lib/maps/upload';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
@@ -47,6 +50,8 @@ interface FinishPageProps {
 }
 
 const PREVIEW = { width: 1200, height: 640 } as const;
+/** Parchment around it, in pixels of the canvas, as around the maps of the overview */
+const RIM = 22;
 /** Materials arrive one by one, and a large drawing takes a second to paint: they wait for each other this long */
 const GATHER_MS = 150;
 
@@ -59,9 +64,18 @@ function Preview({ settings: { width, height, ground }, parts, label }: { settin
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
     if (!context) return;
+    let closed = false;
+    let sheet: SheetPictures | null = null;
     const paint = () => {
       context.reset();
-      paintDrawing(context, scene, { x: 0, y: 0, scale }, textures.get);
+      const map = { x: RIM, y: RIM, width: Math.round(scene.width * scale), height: Math.round(scene.height * scale) };
+      context.save();
+      context.beginPath();
+      context.rect(map.x, map.y, map.width, map.height);
+      context.clip();
+      paintDrawing(context, scene, { x: -RIM / scale, y: -RIM / scale, scale }, textures.get);
+      context.restore();
+      if (sheet) drawSheet(context, sheet, scene, { x: -RIM / scale, y: -RIM / scale, scale, width: map.width + 2 * RIM, height: map.height + 2 * RIM, rim: RIM / SHEET_RIM }, 1);
     };
     let gathering: ReturnType<typeof setTimeout> | undefined;
     const arrived = () => {
@@ -70,12 +84,22 @@ function Preview({ settings: { width, height, ground }, parts, label }: { settin
     };
     const textures = openTextures(arrived, () => undefined);
     paint();
+    // Without the parchment the picture stands alone
+    sheetPictures().then(
+      (pictures) => {
+        if (closed) return;
+        sheet = pictures;
+        arrived();
+      },
+      () => console.error('[maps] Loading the parchment failed'),
+    );
     return () => {
+      closed = true;
       clearTimeout(gathering);
       textures.close();
     };
   }, [scene, scale]);
-  return <canvas ref={canvas} role="img" aria-label={label} width={Math.round(scene.width * scale)} height={Math.round(scene.height * scale)} className="realm-draw-finish__picture realm-painted-picture" />;
+  return <canvas ref={canvas} role="img" aria-label={label} width={Math.round(scene.width * scale) + 2 * RIM} height={Math.round(scene.height * scale) + 2 * RIM} className="realm-draw-finish__picture" />;
 }
 
 /** Something to look at once more: what it is, what it means for players, and the way there */
@@ -83,11 +107,11 @@ function Look({ icon, title, text, children }: { icon: IconName; title: string; 
   return (
     <li className="realm-draw-finish__row">
       <Icon name={icon} />
-      <span className="min-w-0 flex-1 basis-44">
+      <div className="min-w-0 flex-1">
         <strong className="block wrap-anywhere">{title}</strong>
         <small className="block text-xs text-fg-secondary">{text}</small>
-      </span>
-      <span className="flex flex-wrap items-center gap-x-2">{children}</span>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">{children}</div>
+      </div>
     </li>
   );
 }
@@ -187,7 +211,8 @@ export default function FinishPage({ lang, access, source, drawing, graph, setti
         onClose();
       }}
     >
-      <header>
+      <HeadPicture id="place-map-table" />
+      <header className="realm-on-picture">
         <h2 ref={heading} tabIndex={-1} className="font-serif text-4xl font-medium text-heading outline-none">
           {t.title}
         </h2>
@@ -195,7 +220,7 @@ export default function FinishPage({ lang, access, source, drawing, graph, setti
       </header>
       <div className="realm-draw-finish__columns">
         <section className="min-w-0 space-y-3">
-          <h3 className="font-serif text-2xl font-medium text-heading">{t.preview}</h3>
+          <h3 className="realm-on-picture font-serif text-2xl font-medium text-heading">{t.preview}</h3>
           <Preview settings={settings} parts={parts} label={t.preview} />
           {seenPlaces > 0 && <p className="text-sm text-fg-secondary">{t.withPlaces}</p>}
         </section>
@@ -212,7 +237,7 @@ export default function FinishPage({ lang, access, source, drawing, graph, setti
           )}
           {!busy && notes.length + held.length > 0 && (
             <section className="space-y-3">
-              <h3 className="font-serif text-2xl font-medium text-heading">{t.secrets}</h3>
+              <h3 className="realm-on-picture font-serif text-2xl font-medium text-heading">{t.secrets}</h3>
               <ul className="realm-surface realm-list-rule px-4">
                 {notes.map(({ note, icon, part, title: said, text }) => (
                   <Look key={`${note}-${part.id}`} icon={icon} title={formatMessage(said, { name: nameOf(part) })} text={text}>

@@ -76,7 +76,7 @@ export default function FightBar({ lang, access, isDm, fight, loaded, stale, onC
       </ol>
       <div className="realm-fight-bar__foot">
         <div className="realm-fight-bar__now" aria-live="polite">
-          {round > 0 && <p className="text-xs text-fg-secondary">{formatMessage(encounters.run.round, { round })}</p>}
+          {round > 0 && <p className="realm-fight-bar__round text-xs text-fg-secondary">{formatMessage(encounters.run.round, { round })}</p>}
           <p className="text-sm font-semibold text-fg">{course === 'partly' ? encounters.run.partly.head : course === 'pursuit' ? encounters.pursuit.title : course === 'closing' ? encounters.pill.closing : !current ? encounters.run.notStarted : current.own && !isDm ? encounters.pill.ownTurn : formatMessage(t.turnOf, { name: nameOf(current) })}</p>
           {stale && fight.mayEnd && <p className="text-xs text-warning">{encounters.staleLocked}</p>}
           {movement !== null && <p className="text-xs text-fg-secondary">{formatMessage(t.movement, { distance: formatMeasure(movement, 'foot') })}</p>}

@@ -2,6 +2,7 @@
 export const texts = {
   mapFigures: {
     title: "Figures",
+    you: "You",
     close: "Close",
     unknown: "Unknown",
     onMap: "On the map",
@@ -67,6 +68,8 @@ export const texts = {
       npc: "Open NPC",
     },
     fight: {
+      head: "Fight",
+      headRound: "Fight, round {round}",
       bar: "Running fight",
       turnOf: "{name} is acting",
       movement: "Movement {distance}",

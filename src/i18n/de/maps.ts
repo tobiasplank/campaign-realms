@@ -50,6 +50,7 @@ export const texts: typeof english = {
         measure: "Messen",
         fog: "Nebel",
         map: "Karte",
+        menu: "Werkzeuge der Karte",
         own: "Deine Figur ziehst du selbst.",
       },
       thisMap: "Diese Karte",

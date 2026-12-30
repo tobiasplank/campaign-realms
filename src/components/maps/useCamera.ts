@@ -40,6 +40,8 @@ export interface MapControls {
   cover: (below: number) => void;
   /** The point of the map under a point of the window; without one the middle of the view. Beside the map it is null, unless `beside` asks for it too. */
   pointAt: (at?: { clientX: number; clientY: number }, beside?: boolean) => Point | null;
+  /** Tells every picture of the screen what it shows, at once if there was one; returns how to stop */
+  watch: (listen: (view: MapView) => void) => () => void;
 }
 
 interface Room {
@@ -99,6 +101,8 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
   const move = useRef<((change: (view: MapView) => MapView, glide: boolean) => void) | null>(null);
   const find = useRef<MapControls['pointAt']>(() => null);
   const now = useRef(field);
+  const shown = useRef<MapView | null>(null);
+  const watching = useRef(new Set<(view: MapView) => void>());
   const inFog = useRef(false);
   inFog.current = Boolean(field.fog);
   /** Runs with the field as it was before */
@@ -145,6 +149,8 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
         setPercent(Math.round(scale * 100));
       }
       surface.draw({ view, target: glide?.to ?? view, ratio: ratio(), zoomed });
+      shown.current = view;
+      for (const listen of watching.current) listen(view);
     };
     const change = (next: (view: MapView) => MapView, smooth: boolean) => {
       const to = next(glide?.to ?? view);
@@ -328,6 +334,11 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       follow: (from, to) => move.current?.((view) => follow(now.current.size, view, from, to), false),
       cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
       pointAt: (at, beside) => find.current(at, beside),
+      watch: (listen) => {
+        watching.current.add(listen);
+        if (shown.current) listen(shown.current);
+        return () => watching.current.delete(listen);
+      },
     };
   }, []);
   return { controls, percent };

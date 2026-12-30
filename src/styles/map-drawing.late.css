@@ -245,6 +245,7 @@
 
 /* "Done": what players will see, and what to look at once more (FinishPage.tsx) */
 .realm-draw-finish {
+  isolation: isolate;
   gap: 1.75rem;
   padding-top: calc(var(--realm-head-height) + 1rem);
   overflow-y: auto;
@@ -269,10 +270,9 @@
 
 .realm-draw-finish__row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.875rem;
-  padding-block: 0.5rem;
+  align-items: flex-start;
+  gap: 0.875rem;
+  padding-block: 0.75rem 0.25rem;
 }
 
 .realm-draw-finish__row > svg {

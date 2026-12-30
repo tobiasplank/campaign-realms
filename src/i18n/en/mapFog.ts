@@ -54,7 +54,6 @@ export const texts = {
       asPlayers: "As the players see it",
       asDm: "Back to the tools",
       nothingYet: "{name} sees nothing of this map yet, not even its title.",
-      everyoneChoose: "Choose one party to see the map as its players do.",
     },
     form: {
       onTitle: "Put fog on the map",

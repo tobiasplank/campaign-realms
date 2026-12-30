@@ -12,9 +12,14 @@
   max-width: 34rem;
 }
 
-/* Legible upon the painting of the page */
+/* The leaf of a field lets the painting of the page through: here one torn piece carries it, legible */
+.realm-maps-head .realm-search {
+  background: color-mix(in srgb, var(--realm-bg-panel) 92%, transparent);
+  clip-path: var(--realm-cut-panel);
+}
+
 .realm-maps-head .realm-input {
-  background-color: color-mix(in srgb, var(--realm-bg-panel) 90%, transparent);
+  border-image: none;
 }
 
 .realm-map-cards {
@@ -99,19 +104,6 @@
   .realm-map-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
-  }
-
-  /* No room beside a title half as wide: the menu lies on the picture's corner */
-  .realm-map-card__menu {
-    top: 0.25rem;
-    right: 0.25rem;
-    bottom: auto;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--realm-ground) 78%, transparent);
-  }
-
-  .realm-map-card:has(.realm-map-card__menu) :is(.realm-map-card__title, .realm-map-card__title + *) {
-    margin-right: 0;
   }
 }
 

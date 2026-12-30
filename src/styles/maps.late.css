@@ -206,6 +206,11 @@
   min-width: 0;
 }
 
+/* Only on phones in a fight, see below */
+.realm-map-head__menu {
+  display: none;
+}
+
 .realm-map-head__title {
   min-width: 0;
   overflow: hidden;
@@ -303,6 +308,17 @@
   gap: 1rem;
   padding: 0 0.25rem 1rem;
   outline: none;
+}
+
+/* Beside the map its end is soft: more follows below */
+@media (min-width: 40rem) {
+  .realm-map-side {
+    mask: linear-gradient(#000 calc(100% - 2.5rem), transparent);
+  }
+
+  .realm-map-side > .realm-map-sheet {
+    padding-bottom: 2.5rem;
+  }
 }
 
 .realm-map-row {
@@ -1001,7 +1017,8 @@
   max-width: 10rem;
   padding: 0.0625rem 0.4375rem;
   overflow: hidden;
-  transform: translateX(-50%);
+  /* `--shift` keeps it whole at the edge of the screen (FigureLayer.tsx) */
+  transform: translateX(calc(-50% + var(--shift, 0px)));
   border-radius: 0.375rem;
   background: var(--realm-figure-ground);
   color: var(--realm-map-name);
@@ -1012,6 +1029,16 @@
   white-space: nowrap;
   /* It may cover the figure below, which then takes the click */
   pointer-events: none;
+}
+
+.realm-figure[data-name-above] > .realm-figure__name {
+  top: auto;
+  bottom: calc(100% + max(4px, 9cqw));
+}
+
+/* It would cover another figure or its name */
+.realm-figure[data-crowded]:not(:hover, :focus-visible, [data-going]) > .realm-figure__name {
+  clip-path: inset(50%);
 }
 
 /* The word for its kind stands in only when its name stays away, not while it loads */
@@ -1271,14 +1298,28 @@ body:has(.realm-fight-bar) .realm-live[data-fight] {
 
   .realm-fight-bar__order {
     top: 4.25rem;
+    /* No wider than who fights */
+    right: auto;
+    max-width: calc(100% - 1rem);
     padding: 0.5rem 0.875rem;
     /* Its own ground: a patch behind it would scroll away */
     background: var(--realm-bg-panel);
     clip-path: var(--realm-cut-panel);
   }
 
+  /* The tools stand in the menu of the head, which also names the round */
+  .realm-map-page:has(.realm-fight-bar) .realm-map-tools,
+  .realm-fight-bar__round {
+    display: none;
+  }
+
+  .realm-map-page:has(.realm-fight-bar) .realm-map-head__menu {
+    display: block;
+    flex-shrink: 0;
+  }
+
   .realm-fight-bar__foot {
-    bottom: 4.5rem;
+    bottom: 0.375rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1315,7 +1356,7 @@ body:has(.realm-fight-bar) .realm-live[data-fight] {
   }
 
   .realm-map:has(.realm-fight-bar) .realm-map-corner {
-    bottom: 12rem;
+    bottom: 7.75rem;
   }
 
   .realm-map:has(.realm-fight-bar) .realm-map__compass,

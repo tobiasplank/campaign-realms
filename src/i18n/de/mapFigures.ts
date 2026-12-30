@@ -4,6 +4,7 @@ import type { texts as english } from '../en/mapFigures';
 export const texts: typeof english = {
   mapFigures: {
     title: "Figuren",
+    you: "Du",
     close: "Schließen",
     unknown: "Unbekannt",
     onMap: "Auf der Karte",
@@ -69,6 +70,8 @@ export const texts: typeof english = {
       npc: "NPC öffnen",
     },
     fight: {
+      head: "Kampf",
+      headRound: "Kampf, Runde {round}",
       bar: "Laufender Kampf",
       turnOf: "{name} ist am Zug",
       movement: "Bewegung {distance}",

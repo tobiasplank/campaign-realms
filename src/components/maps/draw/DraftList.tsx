@@ -32,7 +32,7 @@ export default function DraftList({ lang, campaignId, drafts, onOpen, onDeleted 
   };
   return (
     <section className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+      <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 className="font-serif text-xl font-medium text-heading">{t.title}</h2>
         <p className="text-xs text-fg-secondary">{t.text}</p>
       </div>

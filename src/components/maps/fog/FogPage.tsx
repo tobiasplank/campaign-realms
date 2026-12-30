@@ -8,7 +8,6 @@ import ActionMenu from '../../base/ActionMenu';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
-import OptionCard from '../../base/OptionCard';
 import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
 import { usePartyData } from '../../campaign/workspace/usePartyData';
@@ -204,6 +203,8 @@ export function Fog({ userId, publicId, lang, access, item, open, graph, places,
   const radius = (width * scale.pixels) / 2;
   const [tools, setTools] = useState(true);
   const [asPlayers, setAsPlayers] = useState(false);
+  /** Whose view shows while the tools mean all of them */
+  const [viewer, setViewer] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'settings' | 'lift' | null>(null);
   const state = keeper.state();
   const saving = useDelayedFlag(state === 'saving');
@@ -286,7 +287,7 @@ export function Fog({ userId, publicId, lang, access, item, open, graph, places,
 
   // The stored view, opened as its players open it
   const [seen, setSeen] = useState<SeenMap | 'nothing' | null>(null);
-  const viewed = asPlayers && target !== ALL ? target : null;
+  const viewed = !asPlayers ? null : target !== ALL ? target : (choice.find(({ key }) => key === viewer) ?? choice[0])?.key ?? null;
   const settled = state === 'saving' ? null : version;
   useEffect(() => {
     if (viewed === null) return setSeen(null);
@@ -325,13 +326,15 @@ export function Fog({ userId, publicId, lang, access, item, open, graph, places,
 
   const wide = useWide();
   const everyoneText = everyone.every((key) => key.startsWith('p:')) ? t.tools.everyone : t.tools.everybody;
-  const targets = [...choice.map(({ key, name }) => ({ value: key, label: name })), ...(everyone.length > 1 || choice.length === 0 ? [{ value: ALL, label: everyoneText }] : [])];
+  const targets = [...choice.map(({ key, name }) => ({ value: key, label: name })), ...(!looking && (everyone.length > 1 || choice.length === 0) ? [{ value: ALL, label: everyoneText }] : [])];
+  // Looking at one group doesn't change whom the tools mean when they mean all
+  const pick = looking && target === ALL ? setViewer : setPicked;
   const undoing = { disabled: groups.missing || !keeper.canUndo(), onClick: () => undo.current() };
   const settings = { id: 'settings', label: t.page.settings, icon: 'type' as const, disabled: groups.missing, onSelect: () => setDialog('settings') };
   const lift = { id: 'lift', label: t.page.lift, icon: 'eye' as const, tone: 'danger' as const, disabled: groups.missing || state === 'saving', onSelect: () => setDialog('lift') };
   const ready = !looking && usable;
-  const players = target !== ALL && (
-    <Button variant={wide ? 'primary' : 'ghost'} icon={looking ? 'arrow-left' : 'eye'} fullWidth={wide} onClick={() => setAsPlayers(!asPlayers)}>
+  const players = choice.length > 0 && (
+    <Button variant={wide ? 'primary' : 'ghost'} icon={looking ? undefined : 'eye'} fullWidth={wide} onClick={() => setAsPlayers(!asPlayers)}>
       {looking ? t.tools.asDm : t.tools.asPlayers}
     </Button>
   );
@@ -341,15 +344,22 @@ export function Fog({ userId, publicId, lang, access, item, open, graph, places,
         (wide && targets.length <= CARDS_MAX ? (
           <div className="space-y-2">
             <h3 className="font-serif text-xl font-medium text-heading">{t.tools.for}</h3>
-            <div role="radiogroup" aria-label={t.tools.for} className="grid gap-2">
+            <div role="radiogroup" aria-label={t.tools.for} className="realm-surface realm-list-rule px-4">
               {targets.map(({ value, label }) => (
-                <OptionCard key={value} title={label} description={value === ALL ? t.tools.several : undefined} checked={target === value} onSelect={() => setPicked(value)} />
+                <label key={value} className="realm-map-choice">
+                  <input type="radio" name="fog-group" className="sr-only" checked={(viewed ?? target) === value} onChange={() => pick(value)} />
+                  <span className="realm-map-choice__circle" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-serif text-lg font-semibold text-heading wrap-anywhere">{label}</span>
+                    {value === ALL && <span className="block text-xs text-fg-secondary">{t.tools.several}</span>}
+                  </span>
+                </label>
               ))}
             </div>
           </div>
         ) : (
           <div className="flex items-end gap-2">
-            <SelectField className="min-w-0 flex-1" label={t.tools.for} value={target} onChange={setPicked} options={targets} />
+            <SelectField className="min-w-0 flex-1" label={t.tools.for} value={viewed ?? target} onChange={pick} options={targets} />
             {!wide && (
               <Button variant="ghost" aria-expanded={tools} aria-label={tools ? t.page.closePanel : t.page.openPanel} title={tools ? t.page.closePanel : t.page.openPanel} onClick={() => setTools(!tools)}>
                 <Icon name={tools ? 'chevron-down' : 'chevron-up'} />
@@ -396,7 +406,7 @@ export function Fog({ userId, publicId, lang, access, item, open, graph, places,
         </>
       )}
       {wide ? (
-        everyone.length > 0 && (players || <p className="text-sm text-fg-secondary">{t.tools.everyoneChoose}</p>)
+        players
       ) : (
         <div className="flex items-center justify-between gap-2">
           <Button variant="ghost" aria-label={t.page.undo} title={t.page.undo} {...undoing}>
@@ -423,7 +433,7 @@ export function Fog({ userId, publicId, lang, access, item, open, graph, places,
 
   const notes = (state === 'failed' || locked.length > 0 || (looking && seen === 'nothing')) && (
     <div className="realm-map__notes">
-      {looking && seen === 'nothing' && <Alert tone="info">{formatMessage(t.tools.nothingYet, { name: nameOf(target) })}</Alert>}
+      {looking && seen === 'nothing' && <Alert tone="info">{formatMessage(t.tools.nothingYet, { name: nameOf(viewed) })}</Alert>}
       {locked.length > 0 && <Alert tone="warning">{formatMessage(t.page.locked, { name: new Intl.ListFormat(lang, { type: 'conjunction' }).format(locked.map(nameOf)) })}</Alert>}
       {state === 'failed' && (
         <Alert tone={unsaved ? 'danger' : 'warning'}>

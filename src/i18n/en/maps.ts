@@ -50,6 +50,7 @@ export const texts = {
         measure: "Measure",
         fog: "Fog",
         map: "Map",
+        menu: "Map tools",
         own: "You move your own figure.",
       },
       thisMap: "This map",
