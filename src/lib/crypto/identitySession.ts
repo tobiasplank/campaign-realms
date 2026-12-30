@@ -14,7 +14,7 @@
  * Where the member does not stay signed in (staySignedIn.ts), the browser may
  * belong to somebody else: the stored keys are then sealed a second time, with
  * a secret only the open tabs hold. When the last one closes, nothing opens
- * them any more. A new tab asks the others for it.
+ * them any more. A new tab asks the others for it (tabSecret.ts).
  *
  * Without IndexedDB (private mode, blocked storage) the identity stays in
  * memory for the current page only; the unlock step says so (`keepsIdentity`).
@@ -28,6 +28,7 @@ import { announceAccountChange } from './accountChange';
 import { announceSessionEnd, pageAccount as shownAccount, staysSignedIn } from './sessionEnd';
 import { cryptoMemoryStore } from './memoryStore';
 import { notifyIdentityUnlocked } from '../realtime/events';
+import { IDENTITY_CHANNEL, readTabSecret, TAB_SECRET_KEY } from './tabSecret';
 import type { AesEncryptedPayload, HybridPrivateKeys, HybridPublicKeys } from './types';
 
 const DB_NAME = 'campaign-realms';
@@ -36,8 +37,6 @@ const DB_KEY = 'identity';
 const RECORD_KEY = 'identity-record';
 /** Former per-tab storage (sessionStorage), read once and moved */
 const LEGACY_STORAGE_KEY = 'campaign-realms.identity';
-const CHANNEL_NAME = 'campaign-realms.identity';
-const TAB_SECRET_KEY = 'campaign-realms.tab-secret';
 /** How long a new tab waits for the others */
 const ASK_TABS_MS = 400;
 
@@ -117,14 +116,6 @@ function readLegacyRecord(): Omit<StoredIdentity, 'unlockedAt' | 'lastActiveAt'>
 // The secret of the open tabs
 // ---------------------------------------------------------------------------
 
-function readTabSecret(): string | null {
-  try {
-    return sessionStorage.getItem(TAB_SECRET_KEY);
-  } catch {
-    return null;
-  }
-}
-
 const tabKey = (secret: string) => crypto.subtle.importKey('raw', toBufferSource(base64ToBytes(secret)), 'AES-GCM', false, ['encrypt', 'decrypt']);
 
 /** Seals the keys once more, unless the member stays signed in */
@@ -148,7 +139,7 @@ async function openWith(secret: string, sealed: AesEncryptedPayload): Promise<Ae
 function askTabs(sealed: AesEncryptedPayload): Promise<AesEncryptedPayload | null> {
   if (typeof BroadcastChannel === 'undefined') return Promise.resolve(null);
   return new Promise((resolve) => {
-    const asking = new BroadcastChannel(CHANNEL_NAME);
+    const asking = new BroadcastChannel(IDENTITY_CHANNEL);
     const finish = (payload: AesEncryptedPayload | null) => {
       clearTimeout(timer);
       asking.close();
@@ -199,14 +190,9 @@ function broadcast(message: ChannelMessage): void {
 
 function ensureChannel(): BroadcastChannel | null {
   if (channel || typeof BroadcastChannel === 'undefined') return channel;
-  channel = new BroadcastChannel(CHANNEL_NAME);
+  channel = new BroadcastChannel(IDENTITY_CHANNEL);
   channel.onmessage = (event: MessageEvent<ChannelMessage>) => {
     const message = event.data;
-    if (message?.type === 'ask') {
-      const secret = readTabSecret();
-      if (secret) broadcast({ type: 'secret', secret });
-      return;
-    }
     if (message?.type === 'unlocked' && pageAccount !== null && message.userId !== pageAccount) {
       // All tabs share one sign-in, which is the other account's now
       announceAccountChange(true);
