@@ -29,13 +29,15 @@
   content: "";
   position: absolute;
   inset: -1px;
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--realm-ground) 62%, transparent),
-    transparent 24%,
-    color-mix(in srgb, var(--realm-ground) 24%, transparent) 42%,
-    color-mix(in srgb, var(--realm-ground) 72%, transparent) 54%,
-    color-mix(in srgb, var(--realm-ground) 86%, transparent) 72%,
-    var(--realm-ground) 98%);
+  background:
+    radial-gradient(ellipse 22rem 5.5rem at 5rem 2rem, color-mix(in srgb, var(--realm-ground) 80%, transparent) 45%, transparent),
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--realm-ground) 62%, transparent),
+      transparent 26%,
+      color-mix(in srgb, var(--realm-ground) 32%, transparent) 42%,
+      color-mix(in srgb, var(--realm-ground) 80%, transparent) 53%,
+      color-mix(in srgb, var(--realm-ground) 88%, transparent) 72%,
+      var(--realm-ground) 98%);
 }
 
 .realm-auth__head {
