@@ -11,7 +11,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { showToast, showUndoToast } from '../../../lib/ui/toast';
 import type { InventoryLedgerView } from '../useInventoryLedger';
 
-type AmmoTexts = TranslationDictionary['characters']['play']['ammo'];
+type AmmoTexts = TranslationDictionary['ammunition']['ammo'];
 
 export interface Ammo {
   /** What the weapon's `ammunition` names */
@@ -45,7 +45,7 @@ interface Shot {
   storedWith: { changes: InventoryLedgerView['changes'] | undefined } | null;
 }
 
-export function useShots(carried: readonly InventoryEntry[], ledger: Pick<InventoryLedgerView, 'use' | 'undo' | 'changes'> | null, play: TranslationDictionary['characters']['play']): Shots {
+export function useShots(carried: readonly InventoryEntry[], ledger: Pick<InventoryLedgerView, 'use' | 'undo' | 'changes'> | null, words: TranslationDictionary['ammunition']): Shots {
   const changes = ledger?.changes;
   const newest = useRef(changes);
   newest.current = changes;
@@ -59,8 +59,8 @@ export function useShots(carried: readonly InventoryEntry[], ledger: Pick<Invent
     // Outside a campaign the inventory is part of the sheet and nothing at the table changes it
     if (!ledger || !line) return;
     const rest = left(ammo.ref) - 1;
-    const words = wordsFor(play.ammo, ammo.slug);
-    const message = formatMessage(rest > 0 ? words.used : words.usedLast, { ammo: ammo.name, count: rest });
+    const kind = wordsFor(words.ammo, ammo.slug);
+    const message = formatMessage(rest > 0 ? kind.used : kind.usedLast, { ammo: ammo.name, count: rest });
     const shot: Shot = { ref: ammo.ref, storedWith: null };
     setFired((now) => [...now.filter(({ storedWith }) => storedWith === null || storedWith.changes === changes), shot]);
     ledger.use([{ ref: ammo.ref, quantity: 1, ...(line.condition ? { condition: line.condition } : {}) }]).then(
@@ -72,7 +72,7 @@ export function useShots(carried: readonly InventoryEntry[], ledger: Pick<Invent
       (err: unknown) => {
         console.error('[inventory] Taking ammunition failed:', err);
         setFired((now) => now.filter((other) => other !== shot));
-        showToast(play.ammoFailed, 'danger');
+        showToast(words.ammoFailed, 'danger');
       },
     );
   };
