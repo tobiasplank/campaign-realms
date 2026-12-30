@@ -399,6 +399,50 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   pointer-events: auto;
 }
 
+/* A list and what is open of it side by side (world, journal); narrow: one or the other */
+.realm-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 2rem;
+}
+
+@media (max-width: 63.99rem) {
+  .realm-split[data-entry-open="true"] > .realm-split__list,
+  .realm-split[data-entry-open="false"] > .realm-split__entry {
+    display: none;
+  }
+}
+
+/* A few filters in one row of the narrow column */
+.realm-split__list .realm-segmented--filter .realm-segmented__option {
+  padding-inline: 0.5rem;
+}
+
+@media (min-width: 64rem) {
+  .realm-split {
+    grid-template-columns: 21rem minmax(0, 1fr);
+    gap: 4rem;
+  }
+
+  .realm-split__back {
+    display: none;
+  }
+
+  .realm-split__list {
+    position: sticky;
+    top: calc(var(--realm-head-over) + 1rem);
+  }
+
+  .realm-split__scroll {
+    max-height: calc(100dvh - 15rem);
+    /* Room for the outline of a focused row */
+    margin: -0.25rem;
+    padding: 0.25rem;
+    overflow-y: auto;
+  }
+}
+
 /* ==========================================================================
    What is said and rolled at the table (src/components/campaign/workspace/DmWidgetSidebar.astro):
    a column beside the page, folded to a rail; on narrow windows a sheet the
