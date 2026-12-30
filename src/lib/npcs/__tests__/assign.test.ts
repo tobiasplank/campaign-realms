@@ -7,7 +7,7 @@ vi.mock('../../campaign/inventoryStore', () => ({ shareNpcEntries: async () => u
 
 import type { CampaignKeys } from '../../campaign/keys';
 import type { Identity } from '../../crypto/identity';
-import { assignNpc, NpcNotesKept } from '../client';
+import { assignNpc, NpcNotesKept } from '../saving';
 import type { NpcListResponse, NpcRecord } from '../wire';
 
 const record = { id: 'n', campaignId: 'c', ownerId: 'o', sections: {}, settings: { controllerId: 'p', canPlay: false } } as unknown as NpcRecord;

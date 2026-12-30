@@ -39,7 +39,8 @@ import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { isComplete } from '../../../lib/rules/srd521/validate';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterSheetSection, type StoryField } from '../../../lib/rules/srd521/parse';
 import type { SectionHandle } from '../../../lib/characters/client';
-import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSheet } from '../../../lib/npcs/client';
+import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../../../lib/npcs/client';
+import { saveNpcSheet } from '../../../lib/npcs/saving';
 import { parseNpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 

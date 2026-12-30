@@ -42,7 +42,8 @@ import type { SectionHandle } from '../../../lib/characters/client';
 import { localize, type LocalizedText } from '../../../lib/srd/content';
 import type { SrdName } from '../../../lib/srd/load';
 import { validateContentData, type CommonerGmData, type MonsterData } from '../../../lib/srd/schema';
-import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcStatBlock } from '../../../lib/npcs/client';
+import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../../../lib/npcs/client';
+import { saveNpcStatBlock } from '../../../lib/npcs/saving';
 import { npcStatBlockSheet, parseNpcStatBlockSheet, type NpcStatBlockSheet, type StatBlockSource } from '../../../lib/npcs/statBlock';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 
