@@ -520,7 +520,8 @@ body:has([data-chosen-picture]) [data-head-picture]:not([data-chosen-picture] *)
 
 /* Measured from the end of what scrolls, which is above the phone's bar; dense ground, so no half lines shine through */
 .realm-setup-save {
-  --realm-bar-rest: 0.5rem;
+  /* Above the strip of what runs (campaign-head.css) */
+  --realm-bar-rest: calc(0.5rem + var(--realm-live-inset, 0px));
 
   position: sticky;
   z-index: 20;
@@ -541,16 +542,6 @@ body:has([data-chosen-picture]) [data-head-picture]:not([data-chosen-picture] *)
 
 .realm-setup-save > .realm-btn {
   flex: 1;
-}
-
-@media (max-width: 68.74rem) {
-  .realm-workspace:has([data-live] > aside) .realm-setup-save {
-    --realm-bar-rest: 4.625rem;
-  }
-
-  .realm-workspace:has([data-live] > aside + aside) .realm-setup-save {
-    --realm-bar-rest: 8.375rem;
-  }
 }
 
 /* The list of parts and their content start below the motif */
