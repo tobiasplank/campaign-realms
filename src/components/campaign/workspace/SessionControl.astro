@@ -104,6 +104,7 @@ const lines = sessionLines(runningSince === null ? null : { startedAt: runningSi
   import { pageMessages } from '../../../lib/ui/pageMessages';
   import { subscribeRealtime } from '../../../lib/realtime/client';
   import { fetchRunningSession } from '../../../lib/campaign/sessionsClient';
+  import { nextClockChange } from '../../../lib/campaign/sessionTimer';
   import { sessionLines, type SessionTimes } from '../../../lib/campaign/sessionLines';
 
   /** The dialogs behind the buttons: starting and planning ask for the end (SessionStartDialog), ending for a running fight (SessionEndDialog) */
@@ -132,7 +133,11 @@ const lines = sessionLines(runningSince === null ? null : { startedAt: runningSi
       });
       // Plan and place of the session stand on the page while it runs
       document.querySelector('[data-overview]')?.toggleAttribute('data-runs', session !== null);
-      if (session?.plannedEndAt) timer = window.setTimeout(show, 15_000);
+      if (session?.plannedEndAt) {
+        // With the clock in the header, and never late after the tab slept
+        const now = Date.now();
+        timer = window.setTimeout(show, Math.min(15_000, nextClockChange(Date.parse(session.startedAt), now, Date.parse(session.plannedEndAt))));
+      }
     };
     show();
 

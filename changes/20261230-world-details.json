@@ -1,0 +1,4 @@
+{
+  "parts": { "world": "patch", "shops": "patch", "dashboard": "patch", "design-system": "patch" },
+  "summary": "Lead the back button from an entry of the world to its list, name the organization and rank of a person, show shops with their kind and keep the campfire of the overview clear of its title"
+}

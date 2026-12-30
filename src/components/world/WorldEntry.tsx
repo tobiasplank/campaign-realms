@@ -7,6 +7,7 @@
  * A person stands before the picture of the place.
  */
 import { useState, type ReactNode } from 'react';
+import Artwork from '../base/Artwork';
 import Button from '../base/Button';
 import { useConfirmation } from '../base/ConfirmBar';
 import HeadPicture from '../base/HeadPicture';
@@ -26,7 +27,9 @@ import '../../i18n/parts/shops';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { OpenQuest } from '../../lib/quests';
+import type { ArtId } from '../../lib/art';
 import type { OpenShop } from '../../lib/shops';
+import { shopArt } from '../../lib/shops/art';
 import { AREA_PICTURES } from '../../lib/campaign/modules';
 import { formatMessage } from '../../lib/ui/format';
 import { wikiCode } from '../../lib/wiki/graph';
@@ -82,12 +85,12 @@ const words = (name: string, detail: string | undefined) => (
   </>
 );
 
-/** A tile that leads to another page: what it is, drawn as a sign */
-const linkTile = (key: string, href: string, icon: IconName, name: string, detail?: string) => (
+/** A tile that leads to another page: what it is, painted or drawn as a sign */
+const linkTile = (key: string, href: string, sign: IconName | { art: ArtId }, name: string, detail?: string) => (
   <li key={key}>
     <a href={href}>
-      <span className="realm-world-pic realm-world-pic--large" data-sign="other">
-        <Icon name={icon} />
+      <span className="realm-world-pic realm-world-pic--large" data-sign={typeof sign === 'string' ? 'other' : undefined}>
+        {typeof sign === 'string' ? <Icon name={sign} /> : <Artwork id={sign.art} sizes="8rem" className="h-full w-full object-cover" />}
       </span>
       {words(name, detail)}
     </a>
@@ -263,7 +266,7 @@ export default function WorldEntry(props: {
       <Tiles items={inside.person} title={t.filterPersons} all={t.showAll} tile={nodeTile(true)} />
       <Tiles items={inside.group} title={t.filterGroups} all={t.showAll} tile={nodeTile(true)} />
       <Tiles items={inside.place} title={t.placesInside} all={t.showAll} tile={nodeTile(false)} />
-      {shopsHref && <Tiles items={props.shops} title={dictionary.shops.board} all={t.showAll} tile={(shop) => linkTile(shop.id, `${shopsHref}?shop=${shop.id}`, 'store', shop.payload.name, shop.payload.merchant.name || undefined)} />}
+      {shopsHref && <Tiles items={props.shops} title={dictionary.shops.board} all={t.showAll} tile={(shop) => linkTile(shop.id, `${shopsHref}?shop=${shop.id}`, { art: shopArt(shop.payload.type) }, shop.payload.name, dictionary.shops.types[shop.payload.type ?? 'general'])} />}
       {questsHref && <Tiles items={props.board} title={dictionary.quests.board} all={t.showAll} tile={(quest) => linkTile(quest.id, `${questsHref}?quest=${quest.id}`, 'scroll-text', quest.payload.title, quest.payload.summary)} />}
       <Tiles
         items={props.mentionedIn}

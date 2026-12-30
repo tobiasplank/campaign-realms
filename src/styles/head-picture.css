@@ -80,6 +80,12 @@
     object-position: 50% 45%;
   }
 
+  /* The camp by night: its fire burns in the left half, where the title stands. It moves right of it, the wood behind the title fades */
+  .realm-head-picture[data-tall] [data-art-mode="dark"] img {
+    margin-left: 24%;
+    mask: linear-gradient(90deg, transparent, #000 22%);
+  }
+
   /* The menu and the row above the content read upon the veil, down there from 14rem on.
      The title stands left on the calm part, the motif stays clear on the right */
   .realm-head-picture::after {
