@@ -70,7 +70,8 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
 <div id="forgot-texts" data-messages={pageTexts} hidden></div>
 
 <script>
-    import { apiFetch } from '../../lib/api/request';
+  import { apiFetch } from '../../lib/api/request';
+  import { hideAlert, showAlert } from '../../lib/ui/alert';
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
   import type { ChoiceChangeDetail } from '../../lib/ui/choice-group';
@@ -86,20 +87,12 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
   const texts = pageMessages('forgot-texts');
   const form = document.getElementById('forgot-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('forgot-form-submit-btn') as HTMLButtonElement | null;
-  const errorAlert = document.getElementById('forgot-form-error-alert');
-  const errorText = document.getElementById('forgot-form-error-text');
-  const successAlert = document.getElementById('forgot-form-success-alert');
-  const successText = document.getElementById('forgot-form-success-text');
 
-  function showError(key: string) {
-    if (!errorAlert || !errorText) return;
-    errorText.textContent = texts[key] ?? texts.unknownError;
-    errorAlert.classList.remove('hidden');
-  }
+  const showError = (key: string) => showAlert('forgot-form-error-alert', texts[key] ?? texts.unknownError, 'danger');
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
-    errorAlert?.classList.add('hidden');
+    hideAlert('forgot-form-error-alert');
     if (submitBtn) submitBtn.disabled = true;
     const email = new FormData(form).get('email')?.toString() ?? '';
     try {
@@ -116,10 +109,7 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
         return;
       }
       form.classList.add('hidden');
-      if (successAlert && successText) {
-        successText.textContent = texts.sent;
-        successAlert.classList.remove('hidden');
-      }
+      showAlert('forgot-form-success-alert', texts.sent, 'success');
     } catch {
       showError('serverError');
       if (submitBtn) submitBtn.disabled = false;
