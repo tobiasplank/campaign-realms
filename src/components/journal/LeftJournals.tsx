@@ -101,23 +101,23 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
 
   const now = new Date();
   return (
-    <ul className="space-y-3">
+    <ul className="grid gap-4">
       {journals.map((journal) => {
         const isOpen = open?.campaignId === journal.campaignId;
         return (
-          <li key={journal.campaignId} className="rounded-lg border border-line bg-surface p-4 space-y-3">
+          <li key={journal.campaignId} className="realm-surface grid gap-3 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-serif text-heading truncate">{journal.title}</p>
+                <p className="font-serif text-xl font-semibold text-heading [overflow-wrap:anywhere]">{journal.title}</p>
                 <p className="text-xs text-fg-muted">
                   {formatMessage(t.meta, { entries: journal.entries, date: dateFormat.format(readableUntil(journal.leftAt)), days: daysLeft(journal.leftAt, now) })}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" icon={isOpen ? 'chevron-up' : 'book-open'} busy={busy === journal.campaignId && !isOpen} onClick={() => void toggle(journal.campaignId)}>
+                <Button size="sm" variant="ghost" icon={isOpen ? 'chevron-up' : 'book-open'} busy={busy === journal.campaignId && !isOpen} onClick={() => void toggle(journal.campaignId)}>
                   {isOpen ? t.close : t.read}
                 </Button>
-                <Button size="sm" variant="secondary" icon="download" disabled={busy !== null} onClick={() => void exportJournal(journal)}>
+                <Button size="sm" variant="ghost" icon="download" disabled={busy !== null} onClick={() => void exportJournal(journal)}>
                   {t.export}
                 </Button>
                 <ConfirmButton variant="danger" icon="trash" confirmLabel={t.deleteConfirm} disabled={busy !== null} onConfirm={() => remove(journal.campaignId)}>
@@ -126,13 +126,13 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
               </div>
             </div>
             {isOpen && (
-              <div className="space-y-4 border-t border-line-subtle pt-3">
+              <div className="grid gap-4 pt-3">
                 {open.unreadable > 0 && <p className="text-xs text-warning">{formatMessage(dictionary.journal.unreadable, { count: open.unreadable })}</p>}
                 {open.entries.length === 0 && <p className="text-sm text-fg-muted">{t.noEntries}</p>}
                 {[...open.entries].reverse().map((entry) => (
                   <article key={entry.id} className="space-y-1">
                     <h4 className="font-serif text-heading">{entry.payload.title || dictionary.journal.export.untitled}</h4>
-                    <p className="text-2xs text-fg-faint">{dateFormat.format(new Date(entry.createdAt))}</p>
+                    <p className="text-2xs text-fg-muted">{dateFormat.format(new Date(entry.createdAt))}</p>
                     {entry.payload.text && <p className="text-sm text-fg-secondary whitespace-pre-wrap">{plainText(entry.payload.text, placeholder)}</p>}
                   </article>
                 ))}

@@ -192,7 +192,6 @@ export const texts: typeof english = {
     saveFailed: "Der Kalender konnte nicht gespeichert werden.",
     namesRequired: "Jeder Monat und jeder Wochentag braucht einen Namen.",
     invalid: "Der Kalender ist ungültig. Prüfe die Tage und das Datum.",
-    useCurrent: "Aktuelles Datum übernehmen",
     formats: {
       withWeekday: "{weekday}, {day}. {month} {year}",
       withoutWeekday: "{day}. {month} {year}",

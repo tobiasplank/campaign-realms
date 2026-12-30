@@ -10,8 +10,10 @@
 import type { ReactNode } from 'react';
 
 interface PictureRowProps {
+  /** Marks the row, so the page can find it again (`data-row`) */
+  id?: string;
   /** A PortraitImage or another picture with the class `realm-picture-rows__picture` */
-  picture: ReactNode;
+  picture?: ReactNode;
   name: ReactNode;
   detail?: ReactNode;
   /** Before the picture, e.g. the place in the order of turns */
@@ -23,7 +25,7 @@ interface PictureRowProps {
   current?: boolean;
 }
 
-export default function PictureRow({ picture, name, detail, lead, end, href, onOpen, current }: PictureRowProps) {
+export default function PictureRow({ id, picture, name, detail, lead, end, href, onOpen, current }: PictureRowProps) {
   const words = (
     <>
       {picture}
@@ -34,7 +36,7 @@ export default function PictureRow({ picture, name, detail, lead, end, href, onO
     </>
   );
   return (
-    <li aria-current={current ? 'true' : undefined}>
+    <li data-row={id} aria-current={current ? 'true' : undefined}>
       {lead !== undefined && <span className="realm-picture-rows__lead">{lead}</span>}
       {href !== undefined ? (
         <a href={href} className="realm-picture-rows__link" onClick={onOpen}>{words}</a>
