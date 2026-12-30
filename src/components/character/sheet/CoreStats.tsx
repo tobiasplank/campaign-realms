@@ -13,6 +13,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/items';
+import '../../../i18n/parts/sheetInfo';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
@@ -75,7 +76,7 @@ export function ArmorValue({ sheet, labels, dictionary }: Pick<CoreStatsProps, '
                 <li key={part}>{part}</li>
               ))}
             </ul>
-            <p className="text-sm text-fg-secondary">{dictionary.characters.info.stats.ac}</p>
+            <p className="text-sm text-fg-secondary">{dictionary.sheetInfo.stats.ac}</p>
             {!sheet.creature && <p className="text-xs text-fg-muted">{t.armorClassHint}</p>}
           </div>
         )}
@@ -110,7 +111,7 @@ export default function CoreStats({ sheet, labels, dictionary, roller, speed }: 
     proficiency: t.proficiency,
     passive: t.passivePerception,
   };
-  const info = dictionary.characters.info;
+  const info = dictionary.sheetInfo;
   const reduced = speed !== undefined && speed !== sheet.speed;
   const stat = (key: Detail, icon: IconName, value: string, short: string, roll?: () => void) => {
     const shown = (

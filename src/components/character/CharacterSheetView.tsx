@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/characters';
+import '../../i18n/parts/sheetInfo';
 import { hasSpells } from '../../lib/rules/srd521/featureSpells';
 import { ABILITIES, SKILLS, type Ability, type Skill } from '../../lib/srd/schema';
 import type { RulesContent } from '../../lib/rules/srd521/content';
@@ -127,7 +128,7 @@ export function AbilityGrid({
           </>
         );
         const info = onInfo && dictionary && (
-          <InfoDot label={formatMessage(dictionary.characters.info.details, { name: formatMessage(dictionary.characters.info.checkTitle, { ability: labels.ability(ability) }) })} onClick={() => onInfo(ability)} />
+          <InfoDot label={formatMessage(dictionary.sheetInfo.details, { name: formatMessage(dictionary.sheetInfo.checkTitle, { ability: labels.ability(ability) }) })} onClick={() => onInfo(ability)} />
         );
         const host = (tile: ReactNode) =>
           info ? (

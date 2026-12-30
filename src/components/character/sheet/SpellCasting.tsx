@@ -10,6 +10,7 @@ import { useId, useState, type ReactNode } from 'react';
 import Button from '../../base/Button';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/spellbook';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { spellAt, withModifier } from '../../../lib/rules/srd521/spellFacts';
 import { castableNow, mainChoice, type CastChoice, type CastingStats, type SheetCast, type SpellbookEntry } from '../../../lib/play/spellbook';
@@ -51,7 +52,7 @@ interface SpellCastingProps {
 }
 
 export default function SpellCasting({ entry, content, labels, dictionary, locale, characterLevel, stats, choices, optionText, roller, onCast, onDone, favorite, onFavorite, onUnprepare, onPrepare, prepareBlocked, repair }: SpellCastingProps) {
-  const t = dictionary.characters.spellbook;
+  const t = dictionary.spellbook;
   const play = dictionary.characters.play;
   const heading = useId();
   const facts = factsOf(content, entry.ref);

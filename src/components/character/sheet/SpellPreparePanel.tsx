@@ -14,6 +14,8 @@ import SrdAvatar from '../../base/SrdAvatar';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/spellbook';
+import '../../../i18n/parts/sheetInfo';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { ChoiceSlot } from '../../../lib/rules/srd521/types';
 import { entryImage } from '../../../lib/srd/entryImage';
@@ -59,7 +61,7 @@ interface SpellPreparePanelProps {
 const DOTS_MAX = 12;
 
 export default function SpellPreparePanel({ slots, active, onActive, onPrepare, onUnprepare, onDetails, always, favorites, onClose, content, labels, dictionary, locale, draft }: SpellPreparePanelProps) {
-  const t = dictionary.characters.spellbook;
+  const t = dictionary.spellbook;
   const [filter, setFilter] = useState<SpellFilter>(emptySpellFilter());
   const current = slots.find((entry) => entry.slot.id === active) ?? slots[0];
   const name = (ref: string) => labels.entry('spell', ref);
@@ -106,7 +108,7 @@ export default function SpellPreparePanel({ slots, active, onActive, onPrepare, 
             {inner}
           </button>
         )}
-        <InfoDot label={formatMessage(dictionary.characters.info.details, { name: name(ref) })} onClick={() => onDetails(ref)} />
+        <InfoDot label={formatMessage(dictionary.sheetInfo.details, { name: name(ref) })} onClick={() => onDetails(ref)} />
       </li>
     );
   };

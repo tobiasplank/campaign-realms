@@ -14,6 +14,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/sheetInfo';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { RulesLabels } from '../labels';
@@ -67,7 +68,7 @@ export default function PersonaFacts({ build, content, story, labels, dictionary
               <dt className="text-2xs text-fg-muted">{term}</dt>
               <dd className="text-sm font-semibold text-fg">
                 {opens ? (
-                  <button type="button" className="realm-cover__open" aria-haspopup="dialog" aria-label={formatMessage(dictionary.characters.info.details, { name: value })} onClick={() => setOpen(true)}>
+                  <button type="button" className="realm-cover__open" aria-haspopup="dialog" aria-label={formatMessage(dictionary.sheetInfo.details, { name: value })} onClick={() => setOpen(true)}>
                     <span className="font-semibold">{value}</span>
                   </button>
                 ) : (

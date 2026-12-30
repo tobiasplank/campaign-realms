@@ -9,6 +9,7 @@ import Button from '../../base/Button';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/spellbook';
 import { SPELL_SCHOOLS } from '../../../lib/srd/schema';
 import { formatMessage } from '../../../lib/ui/format';
 import { SPELL_FLAGS, SPELL_SORTS, emptySpellFilter, filterActive, type SpellFilter, type SpellFlag } from './spellFilters';
@@ -23,7 +24,7 @@ interface SpellFilterBarProps {
 }
 
 export default function SpellFilterBar({ filter, onChange, dictionary, levels, flags = SPELL_FLAGS }: SpellFilterBarProps) {
-  const t = dictionary.characters.spellbook;
+  const t = dictionary.spellbook;
   const f = t.filters;
   const more = useId();
   const [open, setOpen] = useState(false);

@@ -15,6 +15,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/sheetInfo';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../../lib/rules/srd521/types';
 import { featureDescription, featureName, type RulesLabels } from '../labels';
@@ -113,7 +114,7 @@ export default function FeaturesTab({ sheet, content, labels, dictionary }: Feat
     })
     .filter(shown);
 
-  const detailsLabel = (name: string) => formatMessage(dictionary.characters.info.details, { name });
+  const detailsLabel = (name: string) => formatMessage(dictionary.sheetInfo.details, { name });
   const known = trainingRows(sheet, labels, dictionary).filter(([kind, , values]) => values.length > 0 && visible(searchId.training(kind)));
   const empty = classFeatures.length + speciesTraits.length + feats.length + known.length === 0;
 

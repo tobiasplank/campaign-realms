@@ -19,6 +19,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/restChoices';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/openChoices';
+import '../../../i18n/parts/spellbook';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setFavoriteSpell, setRestChoice, setSpentPact, setSpentSlots, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
@@ -113,7 +114,7 @@ function useWide(rem: number) {
 }
 
 export default function SpellbookTab({ sheet, build = null, content, labels, dictionary, lang, roller, play, onSummon, spellbookEdit, restOnly = null }: SpellbookTabProps) {
-  const t = dictionary.characters.spellbook;
+  const t = dictionary.spellbook;
   const r = dictionary.restChoices.onlyAfterRest;
   const p = dictionary.characters.play;
   const shows = useSearchModule();

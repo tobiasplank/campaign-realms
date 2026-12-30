@@ -14,6 +14,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
+import '../../../i18n/parts/sheetInfo';
 import { later } from '../../base/Later';
 import { ABILITIES, SKILLS, type Ability, type MonsterDetail, type Skill } from '../../../lib/srd/schema';
 import type { CharacterPlayState } from '../../../lib/play/state';
@@ -131,7 +132,7 @@ function ValueRow({ name, note, alias, value, trained, trainedLabel, about, onAb
 }
 
 function SavingThrows({ sheet, labels, dictionary, roller, onDetail }: ListProps) {
-  const info = dictionary.characters.info;
+  const info = dictionary.sheetInfo;
   const play = dictionary.characters.play;
   const visible = useSearchFilter();
   const shown = ABILITIES.filter((ability) => visible(searchId.save(ability)));
@@ -177,7 +178,7 @@ function SkillRow({ skill, sheet, labels, dictionary, roller, showAbility, end, 
       value={labels.modifier(value.bonus)}
       trained={value.proficient}
       trainedLabel={dictionary.characters.sheet.proficient}
-      about={formatMessage(dictionary.characters.info.details, { name: labels.skill(skill) })}
+      about={formatMessage(dictionary.sheetInfo.details, { name: labels.skill(skill) })}
       onAbout={() => onDetail({ kind: 'skill', skill })}
       roll={
         roller &&
@@ -212,7 +213,7 @@ function Skills({ sheet, labels, dictionary, roller, lang, userId, onDetail }: L
 
   return (
     <section>
-      <Title about={formatMessage(dictionary.characters.info.details, { name: t.skills })} onAbout={() => onDetail({ kind: 'skills' })} marks={t.trained}>
+      <Title about={formatMessage(dictionary.sheetInfo.details, { name: t.skills })} onAbout={() => onDetail({ kind: 'skills' })} marks={t.trained}>
         {t.skills}
       </Title>
       {order === 'alpha' ? (
@@ -326,7 +327,7 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
   const [defenses, weaknesses] = [lines(['resistances', 'immunities']), lines(['vulnerabilities'])];
   const [detail, setDetail] = useState<Detail | null>(null);
   const close = useCallback(() => setDetail(null), []);
-  const about = (name: string) => formatMessage(dictionary.characters.info.details, { name });
+  const about = (name: string) => formatMessage(dictionary.sheetInfo.details, { name });
   const list = { sheet, labels, dictionary, roller, onDetail: setDetail };
   return (
     <>
@@ -413,7 +414,7 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
 }
 
 function detailTitle(detail: Detail, labels: RulesLabels, dictionary: TranslationDictionary): string {
-  const info = dictionary.characters.info;
+  const info = dictionary.sheetInfo;
   const t = dictionary.characters.sheet;
   if (detail.kind === 'check') return formatMessage(info.checkTitle, { ability: labels.ability(detail.ability) });
   if (detail.kind === 'save') return formatMessage(info.saveTitle, { ability: labels.ability(detail.ability) });
@@ -425,7 +426,7 @@ function detailTitle(detail: Detail, labels: RulesLabels, dictionary: Translatio
 
 /** Values first, then what the value is for, then how the roll works */
 function DetailBody({ detail, sheet, labels, dictionary }: { detail: Detail; sheet: CharacterSheet; labels: RulesLabels; dictionary: TranslationDictionary }) {
-  const info = dictionary.characters.info;
+  const info = dictionary.sheetInfo;
   const t = dictionary.characters.sheet;
   const facts = (rows: [string, string][]) => (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">

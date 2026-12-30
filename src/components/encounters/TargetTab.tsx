@@ -18,6 +18,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightField';
 import '../../i18n/parts/terms';
+import '../../i18n/parts/sheetInfo';
 import type { SpellAction } from '../../lib/encounters/spellActions';
 import { actionKind, type AttackMode, type AttackOption } from '../../lib/encounters/events';
 import { opposes, relationBetween, type Combatant, type EncounterState } from '../../lib/encounters/state';
@@ -121,7 +122,7 @@ export default function TargetTab({ dictionary, state, isDm, portraits, busy, ac
           <span className="font-serif text-base font-semibold text-heading">{chosenLabel}</span>
           {option && <span className="text-xs text-fg-secondary">{summary(option)}</span>}
           {spell && (
-            <button type="button" className="realm-details-link" aria-haspopup="dialog" aria-label={formatMessage(dictionary.characters.info.details, { name: spell.name })} onClick={() => onSpellDetails(spell)}>
+            <button type="button" className="realm-details-link" aria-haspopup="dialog" aria-label={formatMessage(dictionary.sheetInfo.details, { name: spell.name })} onClick={() => onSpellDetails(spell)}>
               {dictionary.ui.details}
             </button>
           )}

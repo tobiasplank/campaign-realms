@@ -1,6 +1,7 @@
 /** What a spell does in short form, for its card, its details and the filters: area, damage or healing, what a level adds */
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
+import '../../../i18n/parts/spellbook';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { withModifier, type SpellAtLevel, type SpellFacts } from '../../../lib/rules/srd521/spellFacts';
@@ -9,7 +10,7 @@ import { localDice } from '../../../lib/play/dice';
 import { factsOfSpell } from '../../content/valueFacts';
 import { formatMeasure } from '../../../lib/ui/units';
 
-type Labels = TranslationDictionary['characters']['spellbook'];
+type Labels = TranslationDictionary['spellbook'];
 
 /** Facts of a spell from its stored facts, its English text or what the server read from it (cached per reference, which names the revision) */
 const factsCache = new Map<string, SpellFacts>();
@@ -35,7 +36,7 @@ export function areaText(area: SpellFacts['area'], t: Labels, locale: string): s
 
 /** Damage or healing in short form: "8d6 Fire", "2d8 + 3 HP" */
 export function effectText(at: SpellAtLevel, facts: SpellFacts, dictionary: TranslationDictionary, healMod: number): string | null {
-  const t = dictionary.characters.spellbook.card;
+  const t = dictionary.spellbook.card;
   const rolls = dictionary.characters.rolls;
   const types = dictionary.vocabulary.damageTypes;
   if (at.damage.length > 0) return at.damage.map((entry) => [localDice(withModifier(entry, healMod), rolls), entry.type ? types[entry.type] : null].filter(Boolean).join(' ')).join(' + ');

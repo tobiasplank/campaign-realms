@@ -14,6 +14,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
+import '../../../i18n/parts/sheetInfo';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { setEquipped, spentUses, type CharacterPlayState, type PlayLimits, type PlayResource } from '../../../lib/play/state';
@@ -51,7 +52,7 @@ const heading = 'realm-sheet-title';
 
 export default function ActionsTab({ sheet, content, labels, dictionary, roller, play, attacks = true, inventory }: ActionsTabProps) {
   const t = dictionary.characters.sheet;
-  const info = dictionary.characters.info;
+  const info = dictionary.sheetInfo;
   const [detail, setDetail] = useState<{ kind: 'action'; action: StandardAction } | { kind: 'use'; use: PlayResource } | null>(null);
   const close = useCallback(() => setDetail(null), []);
   const visible = useSearchFilter();

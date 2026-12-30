@@ -32,6 +32,7 @@ import '../../../i18n/parts/characters';
 import '../../../i18n/parts/content';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/vocabulary';
+import '../../../i18n/parts/sheetInfo';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { UNARMED_STRIKE, weaponAttacks, type WeaponAttack } from '../../../lib/play/attacks';
@@ -278,7 +279,7 @@ function WeaponCard({
         </span>
         <div className="min-w-0 flex-1">
           {/* The whole row opens the details; hands and rolls stay usable (.realm-cover__keep) */}
-          <button type="button" className="realm-cover__open" aria-haspopup="dialog" aria-label={formatMessage(dictionary.characters.info.details, { name })} onClick={onDetails}>
+          <button type="button" className="realm-cover__open" aria-haspopup="dialog" aria-label={formatMessage(dictionary.sheetInfo.details, { name })} onClick={onDetails}>
             <span className="font-serif text-lg leading-tight font-semibold text-heading">{title}</span>
           </button>
           <SearchAlias id={searchId.attack(attack.ref)} />
@@ -375,7 +376,7 @@ function AmmoRow({ ammo, left, image, texts }: { ammo: Ammo; left: number; image
 
 /** Rules of a weapon: values, properties with their rules, mastery and the item text */
 function WeaponDetails({ attack, sheet, content, labels, dictionary }: { attack: WeaponAttack; sheet: CharacterSheet; content: RulesContent; labels: RulesLabels; dictionary: TranslationDictionary }) {
-  const info = dictionary.characters.info;
+  const info = dictionary.sheetInfo;
   const w = info.weapon;
   const vocabulary = dictionary.vocabulary;
   const rolls = dictionary.characters.rolls;

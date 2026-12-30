@@ -8,6 +8,7 @@ import Icon from '../../base/Icon';
 import SrdAvatar from '../../base/SrdAvatar';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/spellbook';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { spellAt } from '../../../lib/rules/srd521/spellFacts';
 import { castableNow, type CastChoice, type CastingStats, type SpellbookEntry } from '../../../lib/play/spellbook';
@@ -42,7 +43,7 @@ interface SpellRowProps {
 }
 
 export function SpellRow({ entry, content, labels, dictionary, locale, characterLevel, stats, choices, free, itemName, favorite, current, onDetails }: SpellRowProps) {
-  const t = dictionary.characters.spellbook;
+  const t = dictionary.spellbook;
   const spell = content.get('spell', entry.ref);
   if (!spell) return null;
   const { data } = spell;
