@@ -118,7 +118,7 @@
 
 .realm-faction-tone:focus-visible,
 .realm-faction-symbol:focus-visible {
-  outline: 2px solid var(--realm-focus-ring);
+  outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 5px;
 }
 

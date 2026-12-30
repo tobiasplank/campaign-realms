@@ -100,7 +100,7 @@
     --realm-bg-card-hero: var(--realm-bg-card);
     --realm-bg-field: color-mix(in srgb, var(--realm-tint) 11%, var(--realm-ground));
     /* Panels that lie over the page: menus, dialogs, drawers */
-    --realm-bg-panel: color-mix(in srgb, var(--realm-tint) 5%, var(--realm-ground));
+    --realm-bg-panel: color-mix(in srgb, var(--realm-well) 35%, var(--realm-ground));
     /* Menus and lists over the page: lighter than the cards behind them, with a fine edge */
     --realm-bg-raised: color-mix(in srgb, var(--realm-tint) 13%, var(--realm-ground));
     --realm-raised-edge: color-mix(in srgb, var(--realm-ink) 45%, transparent);
