@@ -23,6 +23,8 @@ export interface WorkProps {
   campaignId: string;
   isDm: boolean;
   modules: CampaignModules;
+  /** Has dice in the header: whoever plays or leads, not a guest who looks on */
+  dice: boolean;
   /** Players enter experience points themselves (campaign rule) */
   playersEnterXp?: boolean;
   /** The page doesn't count itself what waits for DM roles */
@@ -37,14 +39,14 @@ export interface WorkProps {
   ownCharacters?: readonly { id: string; publicId: string; waits: boolean; changes: boolean; rolls: boolean }[];
 }
 
-export default function WorkspaceWork({ lang, userId, campaignId, isDm, modules, playersEnterXp, counts, fightHref, tableHref, ownDocuments, ownCharacters }: WorkProps) {
+export default function WorkspaceWork({ lang, userId, campaignId, isDm, modules, dice, playersEnterXp, counts, fightHref, tableHref, ownDocuments, ownCharacters }: WorkProps) {
   const own = { lang, userId, campaignId };
   return (
     <>
       {isDm && <DmWork {...own} modules={modules} playersEnterXp={playersEnterXp} counts={counts} />}
       <ChestKeys userId={userId} campaignId={campaignId} isDm={isDm} />
       {ownCharacters && ownCharacters.length > 0 && <OwnCharacters {...own} characters={ownCharacters} fights={modules.encounters} />}
-      <Dice userId={userId} lang={lang} general />
+      {dice && <Dice userId={userId} lang={lang} general />}
       {ownCharacters && ownCharacters.length > 0 && <MenuNames userId={userId} campaignId={campaignId} />}
       {fightHref && <FightPill {...own} fightHref={fightHref} />}
       {tableHref && !isDm && <TablePill {...own} tableHref={tableHref} />}

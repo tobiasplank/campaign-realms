@@ -157,17 +157,14 @@ export default function CockpitPlan({ userId, campaignId, planningHref, labels, 
   }
 
   return (
-    <div className="space-y-2 border-b border-line-subtle p-3">
+    <div className="space-y-2 px-4 pb-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-fg-secondary">
-          <Icon name="list-checks" />
-          <span className="truncate">{labels.title}</span>
-        </span>
-        <a className="realm-details-link shrink-0 text-2xs" href={folderHref}>
+        <h3 className="realm-sidebar__part">{labels.title}</h3>
+        <a className="realm-btn realm-btn--ghost realm-btn--sm" href={folderHref}>
           {labels.open}
         </a>
       </div>
-      <p className="truncate font-serif text-sm font-semibold text-heading">{folder.payload.title}</p>
+      <p className="text-fg-secondary">{folder.payload.title}</p>
       {list}
     </div>
   );

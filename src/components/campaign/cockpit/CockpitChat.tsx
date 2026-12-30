@@ -21,7 +21,9 @@ import RollEntry from '../streams/RollEntry';
 import EncounterLineItem from '../streams/EncounterLineItem';
 import OlderLines, { useLatest } from '../streams/OlderLines';
 import { streamView } from '../../../lib/campaign/streamState';
+import TableFace from '../streams/TableFace';
 import { useCampaignStreams } from './useCampaignStreams';
+import { useTablePeople } from './useTablePeople';
 import { OPEN_COCKPIT_EVENT, cockpitTabOf, type CockpitTab } from '../../../lib/ui/cockpit';
 import '../../../styles/campaign.css';
 
@@ -54,6 +56,9 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
   const [sending, setSending] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const { limit, more, restart } = useLatest();
+  /** The lines were in view once: a folded column loads no pictures */
+  const [seen, setSeen] = useState(false);
+  const people = useTablePeople(campaignId, identity, seen);
   /** Whether the newest message is in view; reading older ones isn't interrupted by new ones */
   const [atEnd, setAtEnd] = useState(true);
   const followsEnd = useRef(true);
@@ -126,6 +131,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
     if (!loaded || !element) return;
     let height = element.clientHeight;
     const observer = new ResizeObserver(() => {
+      if (element.clientHeight > 0) setSeen(true);
       if (height === 0 && element.clientHeight > 0) element.scrollTop = element.scrollHeight;
       height = element.clientHeight;
     });
@@ -173,22 +179,22 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
   const empty = tab === 'encounter' ? t.emptyEncounter : tab === 'roll' ? t.emptyRolls : tab === 'chat' ? t.emptyChat : t.emptyAll;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       {asks && identity && rollMessages !== null && <AskRolls dictionary={dictionary} lang={lang} campaignId={campaignId} userId={userId} identity={identity} rolls={rollMessages} />}
       <SegmentedControl options={tabs} value={tab} onChange={chooseTab} label={t.tabsLabel} className="realm-segmented--fill" />
 
       {identity && !loading && missing.map((stream) => (
-        <p key={stream.tab} className="text-2xs text-danger">
+        <p key={stream.tab} className="text-danger">
           {stream.failed}
         </p>
       ))}
       <div className="min-h-0 flex-1 overflow-hidden">
-        {!identity && <p className="text-2xs text-fg-muted">{t.locked}</p>}
+        {!identity && <p className="text-fg-secondary">{t.locked}</p>}
         {identity && loading && <Icon name="loader" className="animate-spin text-accent" />}
         {loaded && (
           <ol
             ref={list}
-            className="h-full space-y-2 overflow-y-auto pr-1"
+            className="h-full overflow-y-auto pr-1"
             // Older lines added while reading back are no news
             aria-live={atEnd ? 'polite' : 'off'}
             aria-label={t.streamLabel}
@@ -200,7 +206,7 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
             }}
           >
             {total > shown.length && <OlderLines key={tab} label={t.older} onMore={showOlder} />}
-            {shown.length === 0 && missing.length === 0 && <li className="text-2xs text-fg-muted">{empty}</li>}
+            {shown.length === 0 && missing.length === 0 && <li className="text-fg-secondary">{empty}</li>}
             {shown.map((item, index) => [
               days[index] && (
                 <li key={`day-${item.id}`}>
@@ -209,21 +215,21 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
               ),
               item.kind === 'encounter' ? (
                 <li key={item.id}>
-                  <EncounterLineItem line={item.line} combatants={encounterCombatants} time={time} roundLabel={t.encounter.roundDivider} />
+                  <EncounterLineItem line={item.line} combatants={encounterCombatants} time={time} roundLabel={t.encounter.roundDivider} faces={people.faces} />
                 </li>
               ) : item.kind === 'chat' ? (
-                <li key={item.id} className={`rounded-lg border px-2.5 py-1.5 ${item.chat.senderId === userId ? 'border-line-accent bg-surface-hover' : 'border-line-subtle bg-surface'}`}>
-                  <p className="flex items-baseline justify-between gap-2 text-2xs">
-                    <span className="truncate font-semibold text-fg-secondary">{item.chat.senderName || t.someone}</span>
-                    <time className="shrink-0 text-fg-faint" dateTime={item.at}>
-                      {time.format(new Date(item.at))}
-                    </time>
-                  </p>
-                  <p className="whitespace-pre-wrap break-words text-xs text-fg">{item.chat.text}</p>
+                <li key={item.id} className="realm-line">
+                  <TableFace people={people} senderId={item.chat.senderId} className="realm-line__face" />
+                  <div className="realm-line__text">
+                    <p>
+                      <strong>{item.chat.senderName || t.someone}</strong> <time dateTime={item.at}>{time.format(new Date(item.at))}</time>
+                    </p>
+                    <p className="whitespace-pre-wrap">{item.chat.text}</p>
+                  </div>
                 </li>
               ) : (
                 <li key={item.id}>
-                  <RollEntry roll={item.roll} dictionary={dictionary} time={time} someone={t.someone} />
+                  <RollEntry roll={item.roll} dictionary={dictionary} time={time} someone={t.someone} people={people} />
                 </li>
               ),
             ])}
@@ -232,22 +238,10 @@ export default function CockpitChat({ lang, userId, campaignId, encounters, asks
       </div>
 
       {canWrite && identity && (
-        <form className="flex items-center gap-1.5" onSubmit={(event) => void send(event)}>
-          <input
-            type="text"
-            value={draft}
-            maxLength={CHAT_TEXT_MAX}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder={t.placeholder}
-            aria-label={t.placeholder}
-            className="realm-input realm-input--compact min-w-0 flex-1"
-          />
-          <button
-            type="submit"
-            disabled={sending || !draft.trim()}
-            className="shrink-0 rounded-lg border border-line-accent bg-brand/20 px-3 py-1.5 text-xs font-semibold text-accent transition-colors hover:bg-brand/30 disabled:opacity-50"
-          >
-            {t.send}
+        <form className="realm-send" onSubmit={(event) => void send(event)}>
+          <input type="text" value={draft} maxLength={CHAT_TEXT_MAX} onChange={(event) => setDraft(event.target.value)} placeholder={t.placeholder} aria-label={t.placeholder} className="realm-input" />
+          <button type="submit" disabled={sending || !draft.trim()} title={t.send} aria-label={t.send} className="realm-btn realm-btn--icon">
+            <Icon name="send" />
           </button>
         </form>
       )}

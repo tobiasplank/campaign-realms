@@ -45,10 +45,6 @@ const notesLabels = {
   locked: tr('notesLocked'),
   loading: tr('notesLoading'),
   empty: tr('notesEmpty'),
-  target: tr('notesTarget'),
-  sessionTarget: tr('notesSessionTarget'),
-  dayTarget: tr('notesDayTarget'),
-  openJournal: tr('notesOpenJournal'),
   migrated: tr('notesMigrated'),
   sessionTitle: tr('notesSessionTitle'),
   dayTitle: tr('notesDayTitle'),
@@ -122,30 +118,28 @@ const notesLabels = {
 
     <!-- Whereabouts of parties and characters, set inline (quest boards and shops by place) -->
     {isDm && whereabouts && userId && campaignId && (
-      <div class="px-3 pt-3" data-cockpit-view="chat" data-cockpit-today>
+      <div class="px-4 pt-2" data-cockpit-view="chat" data-cockpit-today>
         <CockpitWhereabouts client:only="react" userId={userId} campaignId={campaignId} lang={locale} />
       </div>
     )}
 
     <!-- Chat, dice stream and encounter events (phase P5a) -->
-    <div class="flex-1 flex flex-col min-h-[320px] p-3" data-cockpit-chat data-cockpit-view="chat">
+    <div class="flex-1 flex flex-col min-h-[320px] px-4 py-2" data-cockpit-chat data-cockpit-view="chat">
       {campaignId && userId ? (
         <CockpitChat client:only="react" lang={locale} userId={userId} campaignId={campaignId} encounters={encounters} asks={isDm} />
       ) : (
-        <p class="text-2xs text-fg-muted">{tr('chatUnavailable')}</p>
+        <p class="text-fg-secondary">{tr('chatUnavailable')}</p>
       )}
     </div>
 
     <!-- Notes (journal module): encrypted for the member only -->
     {journal && campaignId && userId && (
-      <div class="p-3 flex-1 min-h-0 flex flex-col" data-cockpit-view="notes">
-        <div class="flex items-center mb-2">
-          <span class="flex items-center gap-1.5 text-xs font-bold text-fg-secondary">
-            <Icon name="notebook" />
-            {isDm ? t('campaignWorkspace.sidebar.quickNotes') : t('campaignWorkspace.sidebar.quickNotesPlayer')}
-          </span>
+      <div class="px-4 pb-4 max-sm:flex-1 min-h-0 flex flex-col" data-cockpit-view="notes">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="realm-sidebar__part">{t('campaignWorkspace.sidebar.quickNotes')}</h3>
+          {journalHref && <a href={journalHref} class="realm-btn realm-btn--ghost realm-btn--sm">{tr('notesOpenJournal')}</a>}
         </div>
-        <CockpitNotes client:only="react" userId={userId} campaignId={campaignId} lang={locale} journalHref={journalHref} labels={notesLabels} />
+        <CockpitNotes client:only="react" userId={userId} campaignId={campaignId} lang={locale} labels={notesLabels} />
       </div>
     )}
   </div>

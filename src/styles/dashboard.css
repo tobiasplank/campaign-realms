@@ -432,7 +432,9 @@
   }
 
   .realm-group__member {
-    display: block;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0;
     max-width: 11rem;
   }
 
@@ -441,26 +443,38 @@
     aspect-ratio: 1 / 1.14;
   }
 
-  /* The menu lies upon the picture, on a dab of the ground */
+  /* The menu stands beside the name, whose first line leaves it room */
+  .realm-group:not([data-vitals]) :is(.realm-group__menu, .realm-group__text) {
+    grid-area: 2 / 1;
+  }
+
   .realm-group:not([data-vitals]) .realm-group__menu {
-    top: 0.125rem;
-    right: 0.125rem;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--realm-ground) 72%, transparent);
+    position: relative;
+    inset: auto;
+    justify-self: end;
+    height: 2.75rem;
+    margin: -0.625rem -0.875rem 0 0;
   }
 
   .realm-group:not([data-vitals]) .realm-group__name {
     padding-right: 0;
   }
 
+  .realm-group:not([data-vitals]) .realm-group__member:has(.realm-group__menu) .realm-group__name::before {
+    content: "";
+    float: right;
+    width: 1.125rem;
+    height: 1.15em;
+  }
+
   /* While a session runs the hit points matter most: small pictures, bars beside them */
   .realm-group[data-vitals] {
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
   }
 
   .realm-group[data-vitals] .realm-group__member {
-    display: grid;
     grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0 0.75rem;
     max-width: none;
   }
 

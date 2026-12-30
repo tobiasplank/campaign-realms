@@ -500,8 +500,7 @@ export const texts = {
         rolls: "Rolls only",
       },
       send: "Send",
-      quickNotes: "Dungeon Master notes",
-      quickNotesPlayer: "Adventurer notes",
+      quickNotes: "Your notes",
     },
     moduleStatus: {
       active: "Active",

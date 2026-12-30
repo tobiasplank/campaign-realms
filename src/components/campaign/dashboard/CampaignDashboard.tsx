@@ -57,7 +57,7 @@ import { loadAdvancementRequests, loadLedger, type OpenLedger } from '../../../l
 import { countsAtOnce, type CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { LevelUnknownError } from '../../../lib/campaign/trustedEntries';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
-import { setOverviewPeople } from '../../../lib/campaign/overviewPeople';
+import { avatarsOf, facesOf, setOverviewPeople } from '../../../lib/campaign/overviewPeople';
 import { dayTime } from '../../../lib/ui/dayTime';
 import { formatMessage } from '../../../lib/ui/format';
 import { needsYou, onNeedsYou } from '../../../lib/ui/needsYou';
@@ -437,15 +437,9 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         : null,
     [attention, stillApproved, waiting, presence, members, records, isDm],
   );
-  const faces = useMemo(
-    () =>
-      records.flatMap((record) => {
-        const card = cards.get(record.id);
-        return card ? [{ ownerId: record.owner.id, name: card.name, portrait: card.portrait, art: card.art }] : [];
-      }),
-    [records, cards],
-  );
-  useEffect(() => setOverviewPeople({ readiness, faces, showReasons: setReasons }), [readiness, faces]);
+  const faces = useMemo(() => facesOf(records, cards), [records, cards]);
+  const avatars = useMemo(() => avatarsOf(members), [members]);
+  useEffect(() => setOverviewPeople({ readiness, faces, avatars, showReasons: setReasons }), [readiness, faces, avatars]);
 
   const characterName = (id: string) => cards.get(id)?.name ?? logT.unknownCharacter;
   const partyName = (id: string) => {

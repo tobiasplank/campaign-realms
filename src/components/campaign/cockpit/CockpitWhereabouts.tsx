@@ -58,7 +58,7 @@ export default function CockpitWhereabouts({ userId, campaignId, lang, page = fa
 
   const content = (
     <>
-      {access.kind === 'locked' && <p className={page ? 'px-4 py-3 text-fg-muted' : 'text-xs text-fg-muted'}>{t.locked}</p>}
+      {access.kind === 'locked' && <p className={page ? 'px-4 py-3 text-fg-muted' : 'text-fg-secondary'}>{t.locked}</p>}
       {access.kind === 'failed' && <Alert tone="danger">{t.loadFailed}</Alert>}
       {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} rows={page} />}
     </>
@@ -68,17 +68,17 @@ export default function CockpitWhereabouts({ userId, campaignId, lang, page = fa
     <div className="space-y-2">
       <button
         type="button"
-        className="realm-surface flex w-full items-center gap-2 rounded-lg border border-line-subtle px-3 py-2 text-left text-xs font-medium text-fg-secondary transition hover:border-line-gold hover:text-fg"
+        className="realm-surface flex w-full min-h-11 items-center gap-2 px-3 text-left"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
       >
-        <Icon name="map-pin" className="text-gold" />
+        <Icon name="map-pin" className="text-fg-secondary" />
         <span className="flex-1">{dictionary.dmWorkspace.sidebar.places}</span>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} />
       </button>
       {open && (
-        <div id={panelId} className="rounded-lg border border-line-subtle bg-surface-sunken p-3">
+        <div id={panelId} className="px-1">
           {content}
         </div>
       )}

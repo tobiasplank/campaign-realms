@@ -307,8 +307,10 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
   // Players who have no character here, or none that is finished, are still missing; a filter asks for characters
   const shown = new Set(rows.map((row) => row.id));
   const without = props.isDm && !members ? (readiness ?? []).filter((line) => !line.character || !shown.has(line.character.id)) : [];
-  const ready = readiness?.filter((line) => line.ready).length ?? 0;
-  const note = !props.isDm || !readiness?.length ? undefined : ready === readiness.length ? t.readiness.allReady : formatMessage(t.readiness.count, { ready, total: readiness.length });
+  // Counted is who stands here: a character set inactive waits for nobody
+  const counted = (readiness ?? []).filter((line) => !line.character || !isCharacterInactive(roster, line.character.id));
+  const ready = counted.filter((line) => line.ready).length;
+  const note = !props.isDm || counted.length === 0 ? undefined : ready === counted.length ? t.readiness.allReady : formatMessage(t.readiness.count, { ready, total: counted.length });
 
   const describe = (row: Row) => {
     if (!row.card) return undefined;
@@ -360,7 +362,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
         hrefLabel={`${nameOf(row)}: ${dictionary.characters.card.open}`}
         line={describe(row)}
         vital={running ? vitals.get(row.id) : undefined}
-        owner={line && row.ownerName && !row.reserve ? `${row.ownerName}, ${seen(line)}` : owner}
+        owner={line && owner && !row.reserve ? `${owner}, ${seen(line)}` : owner}
         online={line && !row.reserve ? line.online === true : undefined}
         {...(line?.character?.id === row.id ? why(line, row.ownerName ?? nameOf(row)) : {})}
         extra={extra(row)}

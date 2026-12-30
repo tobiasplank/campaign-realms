@@ -94,12 +94,12 @@ export function isOnline(seenAt: string | undefined, now: number): boolean {
   return Number.isFinite(at) && now - at <= ONLINE_WINDOW_MS;
 }
 
-/** One line per player (role `player`; DM roles and guests don't need a character), in member order */
+/** One line per player, and per DM role with a finished character of their own in play (others need none), in member order */
 export function sessionReadiness(input: ReadinessInput): PlayerReadiness[] {
   // The reader is seen right now: the latest time is the server's clock at the moment of the answer, whatever this device's says and however old the answer is
   const now = Math.max(0, ...[...(input.presence?.values() ?? [])].map((at) => Date.parse(at) || 0));
   return input.members
-    .filter((member) => member.role === 'player')
+    .filter((member) => member.role === 'player' || input.records.some((record) => record.owner.id === member.id && !record.reserve && record.status === 'complete'))
     .map((member) => {
       const characters = input.records
         .filter((record) => record.owner.id === member.id && !record.reserve)

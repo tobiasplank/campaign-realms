@@ -8,12 +8,11 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import Icon from '../../base/Icon';
 import { PlaceholderRows } from '../../base/Placeholder';
-import PortraitImage from '../../character/PortraitImage';
 import OverviewZone from '../dashboard/OverviewZone';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
 import type { ChatEntry } from '../../../lib/campaign/chat';
-import { faceOf, noOverviewPeople, onOverviewPeople, overviewPeople, type OverviewFace } from '../../../lib/campaign/overviewPeople';
+import { noOverviewPeople, onOverviewPeople, overviewPeople } from '../../../lib/campaign/overviewPeople';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';
 import { streamView } from '../../../lib/campaign/streamState';
 import type { EventLine } from '../../../lib/encounters/describe';
@@ -21,6 +20,7 @@ import { openCockpit } from '../../../lib/ui/cockpit';
 import { formatMessage } from '../../../lib/ui/format';
 import { useCampaignStreams } from '../cockpit/useCampaignStreams';
 import { rollView } from './rollLine';
+import TableFace from './TableFace';
 import '../../../styles/dashboard.css';
 
 interface CampaignStreamsProps {
@@ -35,16 +35,10 @@ const LINES_SHOWN = 3;
 
 type Line = { id: string; at: string } & ({ chat: ChatEntry } | { roll: StreamRoll } | { fight: EventLine });
 
-function Row({ face, name, text, result }: { face: OverviewFace | null | 'fight'; name: string | null; text: ReactNode; result?: string | null }) {
+function Row({ picture, name, text, result }: { picture: ReactNode; name: string | null; text: ReactNode; result?: string | null }) {
   return (
     <li>
-      {face === 'fight' ? (
-        <span className="flex size-11 shrink-0 items-center justify-center text-fg-secondary">
-          <Icon name="area-encounters" size="1.5rem" />
-        </span>
-      ) : (
-        <PortraitImage portrait={face?.portrait ?? null} art={face?.art} alt="" className="realm-picture-rows__picture" />
-      )}
+      {picture}
       <span className="min-w-0 flex-1">
         {name && <span className="block truncate font-bold text-fg">{name}</span>}
         <span className="line-clamp-2 break-words text-fg">{text}</span>
@@ -58,7 +52,7 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignStreams;
   const c = dictionary.cockpitChat;
-  const { faces } = useSyncExternalStore(onOverviewPeople, overviewPeople, noOverviewPeople);
+  const people = useSyncExternalStore(onOverviewPeople, overviewPeople, noOverviewPeople);
   const { locked, chat, rolls, encounter } = useCampaignStreams(campaignId, userId, encounters, dictionary);
   if (locked) return null;
 
@@ -76,17 +70,20 @@ export default function CampaignStreams({ lang, userId, campaignId, encounters }
   ];
   const latest = lines.sort((a, b) => b.at.localeCompare(a.at)).slice(0, LINES_SHOWN);
 
+  const face = (senderId: string, characterName?: string) => <TableFace people={people} senderId={senderId} characterName={characterName} className="realm-picture-rows__picture" />;
+  const fight = (
+    <span className="flex size-11 shrink-0 items-center justify-center text-fg-secondary">
+      <Icon name="area-encounters" size="1.5rem" />
+    </span>
+  );
   const row = (line: Line) => {
-    if ('fight' in line) return <Row key={line.id} face="fight" name={null} text={line.fight.text} result={line.fight.badge?.value} />;
-    if ('chat' in line) {
-      const face = faceOf(faces, line.chat.senderId);
-      return <Row key={line.id} face={face} name={line.chat.senderName || c.someone} text={formatMessage(t.said, { text: line.chat.text })} />;
-    }
+    if ('fight' in line) return <Row key={line.id} picture={fight} name={null} text={line.fight.text} result={line.fight.badge?.value} />;
+    if ('chat' in line) return <Row key={line.id} picture={face(line.chat.senderId)} name={line.chat.senderName || c.someone} text={formatMessage(t.said, { text: line.chat.text })} />;
     const view = rollView(line.roll, dictionary);
     return (
       <Row
         key={line.id}
-        face={faceOf(faces, line.roll.senderId, line.roll.characterName)}
+        picture={face(line.roll.senderId, line.roll.characterName)}
         name={line.roll.characterName || line.roll.senderName || c.someone}
         text={
           <>

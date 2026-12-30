@@ -1722,10 +1722,6 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-@keyframes realm-nat20 {
-  0% { box-shadow: 0 0 0 0 transparent; }
-  25% { border-color: var(--color-gold); box-shadow: 0 0 1.4rem 0.2rem color-mix(in srgb, var(--color-gold) 45%, transparent); }
-}
 
 /* Painted strokes reach past their buttons; at the page edge they must not
    widen the page (clip, unlike hidden, keeps sticky elements working). Both

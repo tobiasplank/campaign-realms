@@ -135,6 +135,7 @@ export const PARTS = {
       'src/lib/campaign/closedOffers.ts',
       'src/lib/campaign/dashboard.ts',
       'src/lib/campaign/overviewPeople.ts',
+      'src/lib/campaign/shortName.ts',
       'src/lib/campaign/sessionLines.ts',
       'src/lib/campaign/offers.ts',
       'src/lib/campaign/offersServer.ts',

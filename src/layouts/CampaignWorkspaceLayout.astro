@@ -21,7 +21,7 @@ import StorageNotice from '../components/campaign/workspace/StorageNotice.astro'
 import KeyNotice from '../components/campaign/workspace/KeyNotice';
 import WorkspaceParts from '../components/campaign/workspace/WorkspaceParts';
 import type { RunningSession } from '../lib/campaign/sessionTimer';
-import { canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
+import { canBringCharacters, canManageCampaign, hasCampaignRight, isCampaignDm } from '../lib/rbac';
 import { campaignKeysUrl, campaignPath } from '../lib/campaign/invites';
 import { loadRunningSession } from '../lib/campaign/runningSession';
 import { countPlayerAttention } from '../lib/campaign/players';
@@ -157,6 +157,7 @@ const menu = { categories, isDm, current, counts: { characters: playersAttention
         campaignId={campaign.id}
         isDm={isDm}
         modules={modules}
+        dice={canBringCharacters(userRole)}
         playersEnterXp={playersEnterXp}
         counts={!countsItself}
         fightHref={publicId && modules.encounters && current !== 'encounters' ? `${campaignPath(publicId)}/fight` : undefined}
