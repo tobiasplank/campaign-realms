@@ -75,6 +75,12 @@ export const texts: typeof english = {
       hitPoints: "{current} von {max} TP",
       classLevel: "{class}, Stufe {level}",
     },
+    today: {
+      plan: { title: "Plan für heute", open: "Zur Planung", played: "Gespielt", failed: "Der Plan konnte nicht gespeichert werden.", empty: "Dieser Ordner hat keine Einträge." },
+      where: "Wo seid ihr?",
+      when: "Welcher Tag ist es?",
+      advance: "Zeit vorrücken",
+    },
     attention: {
       heading: "Braucht dich",
       partyRequest: "{character} möchte {party} beitreten.",

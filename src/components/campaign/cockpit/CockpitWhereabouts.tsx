@@ -22,15 +22,17 @@ interface CockpitWhereaboutsProps {
   userId: string;
   campaignId: string;
   lang: Locale;
+  /** On the campaign's overview: open from the start, without a box of its own */
+  page?: boolean;
 }
 
 type Access = { kind: 'idle' } | { kind: 'locked' } | { kind: 'failed' } | { kind: 'ready'; identity: Identity };
 
-export default function CockpitWhereabouts({ userId, campaignId, lang }: CockpitWhereaboutsProps) {
+export default function CockpitWhereabouts({ userId, campaignId, lang, page = false }: CockpitWhereaboutsProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.world.whereabouts;
   const panelId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(page);
   const [access, setAccess] = useState<Access>({ kind: 'idle' });
 
   const unlock = useCallback(async () => {
@@ -54,6 +56,14 @@ export default function CockpitWhereabouts({ userId, campaignId, lang }: Cockpit
     return onIdentityUnlocked(() => void unlock());
   }, [open, access.kind, unlock]);
 
+  const content = (
+    <>
+      {access.kind === 'locked' && <p className="text-xs text-fg-muted">{t.locked}</p>}
+      {access.kind === 'failed' && <Alert tone="danger">{t.loadFailed}</Alert>}
+      {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} />}
+    </>
+  );
+  if (page) return content;
   return (
     <div className="space-y-2">
       <button
@@ -69,9 +79,7 @@ export default function CockpitWhereabouts({ userId, campaignId, lang }: Cockpit
       </button>
       {open && (
         <div id={panelId} className="rounded-lg border border-line-subtle bg-surface-sunken p-3">
-          {access.kind === 'locked' && <p className="text-xs text-fg-muted">{t.locked}</p>}
-          {access.kind === 'failed' && <Alert tone="danger">{t.loadFailed}</Alert>}
-          {access.kind === 'ready' && <Panel campaignId={campaignId} lang={lang} dictionary={dictionary} identity={access.identity} />}
+          {content}
         </div>
       )}
     </div>

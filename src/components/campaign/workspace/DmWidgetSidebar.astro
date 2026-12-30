@@ -109,7 +109,7 @@ const notesLabels = {
   <div class="realm-sidebar__content flex-1 flex flex-col overflow-y-auto">
     <!-- Planning folder of the running session (phase P, DM roles) -->
     {isDm && planningHref && campaignId && userId && (
-      <div data-cockpit-view="chat">
+      <div data-cockpit-view="chat" data-cockpit-today>
       <CockpitPlan
         client:only="react"
         userId={userId}
@@ -122,7 +122,7 @@ const notesLabels = {
 
     <!-- Whereabouts of parties and characters, set inline (quest boards and shops by place) -->
     {isDm && whereabouts && userId && campaignId && (
-      <div class="px-3 pt-3" data-cockpit-view="chat">
+      <div class="px-3 pt-3" data-cockpit-view="chat" data-cockpit-today>
         <CockpitWhereabouts client:only="react" userId={userId} campaignId={campaignId} lang={locale} />
       </div>
     )}

@@ -33,7 +33,7 @@ import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
 import type { CampaignArea } from '../lib/campaign/modules';
 import { loadLedParties } from '../lib/campaign/ledParties';
-import { areaPath, menuCategories, PLAYER_AREAS } from '../lib/campaign/navigation';
+import { areaPath, menuCategories } from '../lib/campaign/navigation';
 import type { UnitSystem } from '../lib/ui/units';
 import { logApiError } from '../lib/api/errors';
 import { countsAtOnce, parseCharacterRules } from '../lib/campaign/rules';
@@ -55,6 +55,8 @@ interface Props {
   pageTitle?: string;
   /** Area pages start with the column "At the table" folded */
   sidebarCollapsed?: boolean;
+  /** The page tells the menu itself what waits at "Group" (overview, player management) */
+  countsItself?: boolean;
 }
 
 const {
@@ -65,6 +67,7 @@ const {
   current,
   pageTitle,
   sidebarCollapsed = false,
+  countsItself = false,
 } = Astro.props;
 
 const campaignTitle = campaign.title || t('campaignWorkspace.topBar.untitledCampaign');
@@ -155,7 +158,7 @@ const menu = { categories, isDm, current, counts: { characters: playersAttention
         isDm={isDm}
         modules={modules}
         playersEnterXp={playersEnterXp}
-        counts={current !== 'overview' && !(current && PLAYER_AREAS.includes(current))}
+        counts={!countsItself}
         fightHref={publicId && modules.encounters && current !== 'encounters' ? `${campaignPath(publicId)}/fight` : undefined}
         tableHref={publicId && modules.presentation && current !== 'table' ? areaPath(publicId, 'table') : undefined}
         ownDocuments={ownDocuments}

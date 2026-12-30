@@ -214,7 +214,7 @@ export default function WhereaboutsEditor(props: WhereaboutsEditorProps) {
         </div>
       ))}
       {!props.compact && <p className="rounded-lg bg-surface-sunken p-3 text-xs text-fg-secondary">{t.note}</p>}
-      <Button variant="primary" size={props.compact ? 'sm' : 'md'} icon="save" onClick={() => void save()} disabled={!dirty || busy} busy={busy}>
+      <Button variant={props.compact ? 'ghost' : 'primary'} size={props.compact ? 'sm' : 'md'} icon="save" onClick={() => void save()} disabled={!dirty || busy} busy={busy}>
         {t.save}
       </Button>
     </div>

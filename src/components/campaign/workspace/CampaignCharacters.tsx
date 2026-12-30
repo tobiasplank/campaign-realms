@@ -12,7 +12,7 @@
  * the member's keys are unlocked.
  */
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
+import ActionMenu from '../../base/ActionMenu';
 import { later } from '../../base/Later';
 import { KeptArea, PlaceholderBar } from '../../base/Placeholder';
 import UserAvatar from '../../base/UserAvatar';

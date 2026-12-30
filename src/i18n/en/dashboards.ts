@@ -73,6 +73,12 @@ export const texts = {
       hitPoints: "{current} of {max} HP",
       classLevel: "{class}, level {level}",
     },
+    today: {
+      plan: { title: "Plan for today", open: "Open planning", played: "Played", failed: "The plan couldn't be saved.", empty: "This folder has no entries." },
+      where: "Where are you?",
+      when: "What day is it?",
+      advance: "Advance time",
+    },
     attention: {
       heading: "Needs you",
       partyRequest: "{character} asks to join {party}.",

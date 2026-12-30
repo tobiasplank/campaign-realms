@@ -50,7 +50,7 @@ const main =
     ? { href: characterPath(own.publicId), label: b('sheet') }
     : own?.kind === 'draft'
       ? { href: characterEditPath(own.publicId), label: b('finish') }
-      : own && { href: `${NEW_CHARACTER_PATH}?campaign=${own.campaignPublicId}`, label: b('create') };
+      : own?.kind === 'none' && { href: `${NEW_CHARACTER_PATH}?campaign=${own.campaignPublicId}`, label: b('create') };
 const note = guest ? b('guest') : own?.kind === 'none' ? b('newcomer') : own?.kind === 'draft' ? b('draft') : null;
 const dialogId = 'campaign-about';
 /** The part of the cover chosen in the settings stays in the middle */
@@ -68,7 +68,7 @@ const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.rou
     canControl={isDm}
     fightHref={fightHref}
     encountersHref={encountersHref}
-    main={main}
+    main={main || undefined}
   >
     {userId && <WorldLine slot="world" client:only="react" lang={locale} userId={userId} campaignId={campaignId} />}
     {note && <p slot="note">{note}</p>}

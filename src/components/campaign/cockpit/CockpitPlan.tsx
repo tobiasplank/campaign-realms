@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Checkbox from '../../base/Checkbox';
 import Icon from '../../base/Icon';
+import OverviewZone from '../dashboard/OverviewZone';
 import { loadIdentityState, type Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { ContentRequestError } from '../../../lib/campaignContent/client';
@@ -22,11 +23,13 @@ interface CockpitPlanProps {
   campaignId: string;
   planningHref: string;
   labels: { title: string; open: string; played: string; failed: string; empty: string };
+  /** On the campaign's overview: a zone of the page */
+  page?: boolean;
 }
 
 const LIVE_TABLES = ['campaign_content', 'campaign_sessions'] as const;
 
-export default function CockpitPlan({ userId, campaignId, planningHref, labels }: CockpitPlanProps) {
+export default function CockpitPlan({ userId, campaignId, planningHref, labels, page = false }: CockpitPlanProps) {
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [keys, setKeys] = useState<CampaignKeys | null>(null);
   const [folder, setFolder] = useState<OpenPlanFolder | null>(null);
@@ -93,6 +96,57 @@ export default function CockpitPlan({ userId, campaignId, planningHref, labels }
 
   if (!folder) return null;
 
+  const list =
+    entries.length === 0 ? (
+      <p className="text-2xs text-fg-muted">{labels.empty}</p>
+    ) : (
+      <ul className={page ? 'space-y-2' : 'max-h-80 space-y-2 overflow-y-auto'}>
+        {entries.map((entry) => {
+          const headings = planHeadings(entry.payload.doc);
+          return (
+            <li key={entry.id} className="space-y-1">
+              <Checkbox
+                checked={entry.payload.played}
+                onChange={(played) => void update(entry.id, (payload) => ({ ...payload, played }))}
+                label={entry.payload.title}
+                description={entry.payload.played ? labels.played : undefined}
+              />
+              {headings.length > 0 && !entry.payload.played && (
+                <ul className="space-y-1 pl-6">
+                  {headings.map((heading) => (
+                    <li key={heading.id}>
+                      <Checkbox
+                        checked={entry.payload.done.includes(heading.id)}
+                        onChange={(done) =>
+                          void update(entry.id, (payload) => ({ ...payload, done: done ? [...new Set([...payload.done, heading.id])] : payload.done.filter((item) => item !== heading.id) }))
+                        }
+                        label={heading.text}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  if (page) {
+    return (
+      <OverviewZone
+        title={labels.title}
+        note={folder.payload.title}
+        actions={
+          <a className="realm-btn realm-btn--ghost realm-btn--sm" href={`${planningHref}?folder=${folder.id}`}>
+            {labels.open}
+          </a>
+        }
+      >
+        <div className="realm-surface p-4">{list}</div>
+      </OverviewZone>
+    );
+  }
+
   return (
     <div className="space-y-2 border-b border-line-subtle p-3">
       <div className="flex items-center justify-between gap-2">
@@ -105,40 +159,7 @@ export default function CockpitPlan({ userId, campaignId, planningHref, labels }
         </a>
       </div>
       <p className="truncate font-serif text-sm font-semibold text-heading">{folder.payload.title}</p>
-      {entries.length === 0 ? (
-        <p className="text-2xs text-fg-muted">{labels.empty}</p>
-      ) : (
-        <ul className="max-h-80 space-y-2 overflow-y-auto">
-          {entries.map((entry) => {
-            const headings = planHeadings(entry.payload.doc);
-            return (
-              <li key={entry.id} className="space-y-1">
-                <Checkbox
-                  checked={entry.payload.played}
-                  onChange={(played) => void update(entry.id, (payload) => ({ ...payload, played }))}
-                  label={entry.payload.title}
-                  description={entry.payload.played ? labels.played : undefined}
-                />
-                {headings.length > 0 && !entry.payload.played && (
-                  <ul className="space-y-1 pl-6">
-                    {headings.map((heading) => (
-                      <li key={heading.id}>
-                        <Checkbox
-                          checked={entry.payload.done.includes(heading.id)}
-                          onChange={(done) =>
-                            void update(entry.id, (payload) => ({ ...payload, done: done ? [...new Set([...payload.done, heading.id])] : payload.done.filter((item) => item !== heading.id) }))
-                          }
-                          label={heading.text}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {list}
     </div>
   );
 }
