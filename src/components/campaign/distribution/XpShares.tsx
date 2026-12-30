@@ -77,7 +77,7 @@ function XpShare({ recipient, card, before, amount, field, t, lang }: XpSharePro
   const signed = real.toLocaleString(lang, { signDisplay: 'exceptZero' });
   const after = before === null ? null : clampXp(before + amount);
   const change = before !== null && after !== null && card ? xpChange(before, after, card.level) : null;
-  const tone = amount < 0 ? 'text-danger' : 'text-gold';
+  const tone = amount < 0 ? 'realm-loss' : 'realm-gain';
   const total = after === null ? '' : formatMessage(t.xpAmount, { xp: number(after) });
   const reached = change !== null && change.reached !== null ? formatMessage(t.xpBar.reached, { level: change.reached }) : null;
   const way =

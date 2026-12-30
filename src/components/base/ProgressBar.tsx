@@ -2,7 +2,7 @@
  * ProgressBar: thin bar with a label above it (left) and an optional value
  * on the right, for React islands. Colors come from the --realm-progress-*
  * tokens in global.css; a full bar glows in the accent color. With `before`
- * it shows a change: what comes on top in gold, what goes away hatched.
+ * it shows a change: what comes on top in green, what goes away in red.
  */
 import type { CSSProperties, ReactNode } from 'react';
 
