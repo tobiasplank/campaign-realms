@@ -58,8 +58,8 @@
     background: linear-gradient(
       180deg,
       color-mix(in srgb, var(--realm-head-veil) 68%, transparent) 0,
-      color-mix(in srgb, var(--realm-head-veil) 8%, transparent) 20%,
-      color-mix(in srgb, var(--realm-head-veil) 50%, transparent) 38%,
+      color-mix(in srgb, var(--realm-head-veil) 16%, transparent) 16%,
+      color-mix(in srgb, var(--realm-head-veil) 54%, transparent) 28%,
       color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 52%,
       color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 66%,
       var(--realm-head-veil) 97%
