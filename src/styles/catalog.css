@@ -208,12 +208,12 @@
     gap: 3.5rem;
   }
 
-  .realm-catalog__list {
+  .realm-catalog .realm-catalog__list {
     padding-inline: 0;
     border-image: none;
   }
 
-  .realm-catalog__list > *::before,
+  .realm-catalog .realm-catalog__list > *::before,
   .realm-catalog__go {
     display: none;
   }

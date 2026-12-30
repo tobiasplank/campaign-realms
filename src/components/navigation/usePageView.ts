@@ -6,7 +6,8 @@
  * would tell the server what is open ([SEC-1]). `PictureLayout.astro` draws
  * the title.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { pagePlace } from '../../lib/ui/pagePlace';
 import { isObject } from '../../lib/validate';
 
 const MARK = 'pageView';
@@ -15,8 +16,12 @@ const isMarked = (): boolean => {
   return isObject(state) && state[MARK] === true;
 };
 
-/** `view` null: the page itself */
-export function usePageView(view: { title: string; intro: string } | null, onClose: () => void): void {
+/**
+ * `view` null: the page itself. Returns what a row calls when it is tapped, so
+ * the page is back at that place once the view closes.
+ */
+export function usePageView(view: { title: string; intro: string } | null, onClose: () => void): () => void {
+  const [place] = useState(() => pagePlace({ y: () => window.scrollY, to: (top) => window.scrollTo({ top }) }));
   const close = useRef(onClose);
   close.current = onClose;
   const open = view !== null;
@@ -30,7 +35,6 @@ export function usePageView(view: { title: string; intro: string } | null, onClo
 
   useEffect(() => {
     if (!open) return;
-    const before = window.scrollY;
     const state: unknown = window.history.state;
     if (!isMarked()) window.history.pushState({ ...(isObject(state) ? state : {}), [MARK]: true }, '');
     window.scrollTo({ top: 0 });
@@ -47,9 +51,9 @@ export function usePageView(view: { title: string; intro: string } | null, onClo
       window.removeEventListener('popstate', onBack);
       // Closed otherwise (a wider window): the step in the history goes with it
       if (isMarked()) window.history.back();
-      window.requestAnimationFrame(() => window.scrollTo({ top: before }));
+      window.requestAnimationFrame(place.back);
     };
-  }, [open]);
+  }, [open, place]);
 
   useEffect(() => {
     const heading = document.querySelector<HTMLElement>('[data-page-title]');
@@ -65,4 +69,6 @@ export function usePageView(view: { title: string; intro: string } | null, onClo
       heading.removeAttribute('tabindex');
     };
   }, [open, title, intro]);
+
+  return place.leave;
 }

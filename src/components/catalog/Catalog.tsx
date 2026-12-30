@@ -188,7 +188,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
 
   // The first entry stands open beside the list, so the room there says something
   const openGroup = filtered.find((group) => group.lineageId === open) ?? (beside ? filtered[0] : undefined);
-  usePageView(openGroup && !beside ? { title: groupName(openGroup, lang), intro: groupFacts(openGroup, dictionary) } : null, () => {
+  const leavePage = usePageView(openGroup && !beside ? { title: groupName(openGroup, lang), intro: groupFacts(openGroup, dictionary) } : null, () => {
     focusBack.current = open;
     setOpen(null);
   });
@@ -321,7 +321,10 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
                 <ul className="realm-surface realm-list-rule realm-catalog__list">
                   {shown.map((group) => (
                     <li key={group.lineageId}>
-                      <button type="button" className="realm-catalog__row" aria-current={beside && group === openGroup ? 'true' : undefined} onClick={() => setOpen(group.lineageId)}
+                      <button type="button" className="realm-catalog__row" aria-current={beside && group === openGroup ? 'true' : undefined} onClick={() => {
+                          leavePage();
+                          setOpen(group.lineageId);
+                        }}
                         ref={(row) => {
                           if (!row || focusBack.current !== group.lineageId) return;
                           focusBack.current = null;

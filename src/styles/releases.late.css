@@ -17,11 +17,18 @@
 /* The picture leaves room for the words below it */
 .realm-whats-new__slide img {
   max-height: 38dvh;
-  object-fit: cover;
+}
+
+/* Paintings stay whole */
+.realm-whats-new__slide picture img {
+  width: auto;
+  max-width: 100%;
+  margin-inline: auto;
 }
 
 /* Screenshots say most at their top */
 .realm-whats-new__slide .realm-note-picture > img {
+  object-fit: cover;
   object-position: top;
 }
 
