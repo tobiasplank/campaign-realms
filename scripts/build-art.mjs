@@ -38,7 +38,7 @@ const KINDS = {
   square: { w: 1, h: 1, widths: [256, 512], main: 512 },
   event: { w: 16, h: 9, widths: [960, 1600, 2720], main: 1600 },
 };
-const PHONE_WIDTHS = [640, 1280];
+const PHONE_WIDTHS = [640, 880, 1280];
 const WEBP_MAX = 2000;
 
 const CATALOG = new Map(ART_CATALOG);
