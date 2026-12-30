@@ -1,5 +1,6 @@
-/** The queue beside the table (plan 07b, DM roles): what is to be shown, in its order; a click shows it */
-import ActionMenu from '../base/ActionMenu';
+/** The pictures beside the table (plans 07b and 20261229_plan_picture_albums.md, DM roles): the queue or an album, in its order; a click shows one */
+import { useEffect, useRef } from 'react';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/presentation';
 import { titleOf } from '../../lib/presentation/albums';
@@ -13,13 +14,23 @@ interface Props {
   pictures: readonly OpenPicture[];
   shownId: string | null;
   actions: TableActions;
+  menu: (picture: OpenPicture, index: number) => ActionMenuItem[];
   t: TranslationDictionary['presentation'];
 }
 
-export default function QueueList({ pictures, shownId, actions, t }: Props) {
-  if (pictures.length === 0) return <p className="text-xs text-fg-muted">{t.queueEmpty}</p>;
+export default function PictureList({ pictures, shownId, actions, menu, t }: Props) {
+  const list = useRef<HTMLOListElement>(null);
+  // Only the list scrolls to what is shown, never the page
+  useEffect(() => {
+    const box = list.current;
+    const row = box?.querySelector<HTMLElement>('[data-shown]');
+    if (!box || !row) return;
+    const [outer, inner] = [box.getBoundingClientRect(), row.getBoundingClientRect()];
+    if (inner.top < outer.top) box.scrollTop -= outer.top - inner.top;
+    else if (inner.bottom > outer.bottom) box.scrollTop += inner.bottom - outer.bottom;
+  }, [shownId]);
   return (
-    <ol className="space-y-1">
+    <ol ref={list} className="realm-table-list space-y-1">
       {pictures.map((picture, index) => {
         const name = titleOf(picture.payload) ?? t.unnamed;
         const shown = picture.id === shownId;
@@ -30,19 +41,11 @@ export default function QueueList({ pictures, shownId, actions, t }: Props) {
                 <ParchmentPicture image={picture.payload.preview} fit="fill" rim={3} />
               </span>
               <span className="min-w-0">
-                <span className="line-clamp-2 wrap-anywhere text-sm text-fg">{name}</span>
+                <span className="realm-table-row__name line-clamp-2 text-sm text-fg">{name}</span>
                 <span className="block text-2xs text-fg-muted">{shown ? t.kindShown : t.kind}</span>
               </span>
             </button>
-            <ActionMenu
-              label={formatMessage(t.actionsFor, { line: name })}
-              busy={actions.busy === picture.id}
-              items={[
-                { id: 'up', label: t.up, icon: 'arrow-up', disabled: index === 0, onSelect: () => void actions.move(picture, -1) },
-                { id: 'down', label: t.down, icon: 'arrow-down', disabled: index === pictures.length - 1, onSelect: () => void actions.move(picture, 1) },
-                { id: 'unqueue', label: t.unqueue, icon: 'close', onSelect: () => void actions.unqueue(picture) },
-              ]}
-            />
+            <ActionMenu label={formatMessage(t.actionsFor, { line: name })} busy={actions.busy === picture.id} items={menu(picture, index)} />
           </li>
         );
       })}

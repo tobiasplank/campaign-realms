@@ -152,4 +152,20 @@ describe('deleting several pictures', () => {
     expect(gone.mock.calls.flat()).toEqual([id(1), id(2)]);
     expect(removed).toHaveBeenCalledTimes(2);
   });
+
+  it('goes on when the albums can not be opened, and stops when they could not be stored', async () => {
+    const albums = { v: 1, albums: [{ id: id(9), name: 'Mill', items: [id(1)] }] };
+    const answers = (last: unknown) => {
+      fetched.mockImplementation(async ([kind]: string[]) => (kind === 'picture_albums' ? [{}] : []));
+      opened.mockResolvedValue(last);
+    };
+    const one = [{ id: id(1), payload: files as never }];
+    answers({ ok: false, reason: 'locked' });
+    await deletePictures(context, one);
+    expect(gone.mock.calls.flat()).toEqual([id(1)]);
+    answers({ ok: true, value: { kind: 'picture_albums', payload: albums }, handle: {} });
+    saved.mockRejectedValue(new ContentRequestError(403, ''));
+    await expect(deletePictures(context, one)).rejects.toThrow();
+    expect(gone).toHaveBeenCalledTimes(1);
+  });
 });
