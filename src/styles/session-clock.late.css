@@ -19,6 +19,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
+  /* As the room kept for it (SessionRoom.tsx) */
+  height: 2.625rem;
   padding: 0.25rem 0.75rem;
   border-bottom: 1px solid var(--realm-border-subtle);
   background: var(--realm-bg-canvas);

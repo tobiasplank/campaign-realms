@@ -7,9 +7,10 @@
 import { later } from '../../base/Later';
 import type { Locale } from '../../../i18n';
 import type { RunningSession } from '../../../lib/campaign/sessionTimer';
+import SessionRoom from './SessionRoom';
 import { useRunningSession } from './useRunningSession';
 
-const SessionBar = later(() => import('./SessionBar'));
+const SessionBar = later(() => import('./SessionBar'), { placeholder: SessionRoom });
 
 interface SessionTimerProps {
   lang: Locale;

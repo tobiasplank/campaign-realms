@@ -4,6 +4,8 @@
  */
 import WizardLayout from '../../../layouts/WizardLayout.astro';
 import CharacterPage from '../../../components/character/CharacterPage';
+import SessionFold from '../../../components/campaign/workspace/SessionFold.astro';
+import SessionRoom from '../../../components/campaign/workspace/SessionRoom';
 import SheetClock from '../../../components/campaign/workspace/SheetClock';
 import { characterPage, loadApprovals, loadOwnCharacters } from '../../../lib/characters/server';
 import { CHARACTER_SECTIONS } from '../../../lib/crypto/characterSections';
@@ -60,6 +62,13 @@ const campaign =
 ---
 
 <WizardLayout title={`${t('dashboard.charactersHeading')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaignRow?.module_settings)}>
-  {record.campaignId && <SheetClock slot="clock" client:only="react" lang={locale} campaignId={record.campaignId} initial={runningSession} />}
+  {record.campaignId && (
+    <Fragment slot="clock">
+      <SessionFold />
+      <SheetClock client:only="react" lang={locale} campaignId={record.campaignId} initial={runningSession}>
+        {runningSession && <SessionRoom slot="fallback" />}
+      </SheetClock>
+    </Fragment>
+  )}
   <CharacterPage client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={record} campaign={campaign} approvals={approvals.get(record.id) ?? []} />
 </WizardLayout>
