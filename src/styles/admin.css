@@ -135,7 +135,7 @@
 
 @media (min-width: 64rem) {
   .realm-admin {
-    grid-template-columns: 11.5rem minmax(0, 1fr);
+    grid-template-columns: clamp(11.5rem, 17vw, 14.5rem) minmax(0, 1fr);
     gap: 0.75rem 2.5rem;
   }
 
@@ -167,6 +167,12 @@
   .realm-admin__action > .realm-btn--primary {
     width: auto;
     max-width: none;
+  }
+
+  /* Words upon the painting get the ground of the page behind them */
+  .realm-admin__action > .realm-btn:is(:disabled, :not(.realm-btn--primary)) {
+    border-radius: 0.75rem;
+    background-color: color-mix(in srgb, var(--realm-ground) 78%, transparent);
   }
 
   /* What narrows a list stands where other views have their button */

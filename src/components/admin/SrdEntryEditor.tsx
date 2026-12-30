@@ -25,12 +25,12 @@ import { showFailure, showToast } from '../../lib/ui/toast';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { srdImageUrl } from '../../lib/assets';
 import { compressImageToWebP } from '../../lib/images/compressor';
-import { localize, type ContentKind, type LocalizedText, type SrdLocalizedText } from '../../lib/srd/content';
+import { localize, type ContentKind, type SrdLocalizedText } from '../../lib/srd/content';
 import { validateContentData, problemFields } from '../../lib/srd/schema';
 import { isObject } from '../../lib/validate';
 import { ServerMessageError, serverMessageOf } from '../../lib/ui/serverMessage';
 import { mergeEditedData, parseSrdImage, parseSrdOverride, SRD_IMAGE_CREDIT_MAX, SRD_IMAGE_USES, type SrdImage, type SrdOverride } from '../../lib/srd/overrides';
-import { KIND_ICONS, paintedUrl, type IndexData } from '../../lib/admin/srdIndex';
+import { changedTexts, EDIT_LANGUAGES, KIND_ICONS, paintedUrl, textsOf, type EditLanguage, type IndexData } from '../../lib/admin/srdIndex';
 import '../../styles/admin.css';
 import AdminPlace from './AdminPlace';
 import { useUnsaved } from './useUnsaved';
@@ -39,9 +39,6 @@ const ImageCropEditor = later(() => import('../base/ImageCropEditor'), { spinner
 
 type Dictionary = ReturnType<typeof getTranslations>;
 
-/** Languages admins edit; English is the SRD's reference language */
-const EDIT_LANGUAGES = ['en', 'de'] as const;
-type EditLanguage = (typeof EDIT_LANGUAGES)[number];
 const IMAGE_PRESET = { maxWidth: 1024, maxHeight: 1024, quality: 0.85 };
 
 interface Original {
@@ -63,16 +60,6 @@ function parseEntry(body: unknown): Loaded | null {
   if (!isText(name) || !isText(description) || !isObject(data)) return null;
   const parsedOverride = override === null || override === undefined ? null : parseSrdOverride(override);
   return { original: { name, description, data }, override: parsedOverride };
-}
-
-/** Texts per edit language: the original with the override's languages */
-const textsOf = (original: SrdLocalizedText, override: LocalizedText | null): Record<EditLanguage, string> =>
-  Object.fromEntries(EDIT_LANGUAGES.map((language) => [language, override?.[language]?.trim() ? override[language] : (original[language] ?? '')])) as Record<EditLanguage, string>;
-
-/** The languages that differ from the original; null when none does */
-function changedTexts(texts: Record<EditLanguage, string>, original: SrdLocalizedText): LocalizedText | null {
-  const changed = Object.fromEntries(EDIT_LANGUAGES.filter((language) => texts[language].trim() && texts[language] !== (original[language] ?? '')).map((language) => [language, texts[language]]));
-  return Object.keys(changed).length > 0 ? (changed as LocalizedText) : null;
 }
 
 interface EditorProps {
@@ -364,13 +351,15 @@ export default function SrdEntryEditor({ kind, slug, category, lang, dictionary,
             />
           </>
         ) : (
-          <button type="button" className="realm-surface realm-surface--link flex w-full cursor-pointer items-center gap-4 px-4 py-3 text-left" onClick={() => openForm(data, language)}>
-            <Icon name="pencil" className="shrink-0 text-lg text-fg-secondary" />
-            <span className="min-w-0 flex-1 text-xs">
-              <strong className="block text-sm">{t.mechanics.edit}</strong>
-              {t.mechanics.hint}
+          <button type="button" className="realm-surface realm-surface--link w-full cursor-pointer px-4 py-3 text-left" onClick={() => openForm(data, language)}>
+            <span className="flex items-center gap-4">
+              <Icon name="pencil" className="shrink-0 text-lg text-fg-secondary" />
+              <span className="min-w-0 flex-1 text-xs">
+                <strong className="block text-sm">{t.mechanics.edit}</strong>
+                {t.mechanics.hint}
+              </span>
+              <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
             </span>
-            <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
           </button>
         )}
         {wizardKind && (draftDirty || JSON.stringify(data) !== JSON.stringify(original.data)) && (

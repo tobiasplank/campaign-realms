@@ -5,7 +5,7 @@
  */
 import type { IconName } from '../../components/base/Icon';
 import type { SrdIndexEntry } from '../campaignContent/resolve';
-import { CONTENT_KINDS, type ContentKind } from '../srd/content';
+import { CONTENT_KINDS, type ContentKind, type LocalizedText, type SrdLocalizedText } from '../srd/content';
 import type { SrdName } from '../srd/load';
 import { parseSrdImage, type SrdImage } from '../srd/overrides';
 import { isObject } from '../validate';
@@ -73,4 +73,18 @@ export function parseIndex(body: unknown): IndexData | null {
   }
   // Entries and languages come from the server's own loaders (already narrowed there)
   return { entries: entries as SrdIndexEntry[], languages: languages as SrdName[], overrides: map, painted: versions };
+}
+
+/** Languages admins edit; English is the SRD's reference language */
+export const EDIT_LANGUAGES = ['en', 'de'] as const;
+export type EditLanguage = (typeof EDIT_LANGUAGES)[number];
+
+/** Texts per edit language: the original with the override's languages */
+export const textsOf = (original: SrdLocalizedText, override: LocalizedText | null): Record<EditLanguage, string> =>
+  Object.fromEntries(EDIT_LANGUAGES.map((language) => [language, override?.[language]?.trim() ? override[language] : (original[language] ?? '')])) as Record<EditLanguage, string>;
+
+/** The languages that differ from the original, null when none does. English always goes along, a stored text never lacks it (`private.is_localized_text`) */
+export function changedTexts(texts: Record<EditLanguage, string>, original: SrdLocalizedText): LocalizedText | null {
+  const changed = Object.fromEntries(EDIT_LANGUAGES.filter((language) => texts[language].trim() && texts[language] !== (original[language] ?? '')).map((language) => [language, texts[language]]));
+  return Object.keys(changed).length > 0 ? { en: original.en, ...changed } : null;
 }

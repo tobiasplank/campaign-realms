@@ -92,7 +92,7 @@ export default function AdminCampaigns({ campaigns, total, seatLimit, lang }: { 
               const storage = megabytes.format(campaign.storageBytes / (1024 * 1024));
               const isNormal = !campaign.isSuspended && !campaign.isArchived;
               return (
-                <div role="row" key={campaign.id}>
+                <div role="row" key={campaign.id} data-admin-row={campaign.id}>
                   <div role="cell">
                     <strong className="font-serif text-lg leading-tight font-medium">{campaign.title}</strong>
                   </div>

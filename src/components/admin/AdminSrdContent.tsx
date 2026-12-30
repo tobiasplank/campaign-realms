@@ -140,7 +140,7 @@ export default function AdminSrdContent({ lang }: { lang: Locale }) {
 
   const list = (
     <div className="min-w-0 space-y-3">
-      <div className="grid gap-3 lg:grid-cols-2 lg:items-end">
+      <div className="grid gap-3">
         <SelectField
           label={t.kind}
           value={kind}

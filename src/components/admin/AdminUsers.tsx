@@ -96,7 +96,7 @@ export default function AdminUsers({ users, total, currentUserId, lang }: { user
           </div>
           <div role="rowgroup" className="realm-surface realm-list-rule px-4">
             {list.visible.map((user) => (
-              <div role="row" key={user.id}>
+              <div role="row" key={user.id} data-admin-row={user.id}>
                 <div role="cell" className="flex items-center gap-3">
                   <UserAvatar src={user.avatarUrl} name={nameOf(user)} size="md" />
                   <span className="min-w-0">

@@ -13,6 +13,13 @@ import { postAdmin } from './adminFetch';
 
 const TYPING_MS = 300;
 
+/** A button that had the focus was switched off or replaced by its action: its row goes on with it */
+function keepFocus(id: string): void {
+  if (document.activeElement !== document.body) return;
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>(`[data-admin-row="${id}"] button`)];
+  buttons.filter((button) => button.offsetParent).at(-1)?.focus({ preventScroll: true });
+}
+
 interface AdminRowsOptions<T extends { id: string }> {
   rows: T[];
   /** All there are; null when unknown */
@@ -74,6 +81,7 @@ export function useAdminRows<T extends { id: string }>({ rows, total, url, rowsP
       return false;
     } finally {
       setBusyId(null);
+      window.setTimeout(() => keepFocus(id));
     }
   };
 

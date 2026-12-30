@@ -25,7 +25,7 @@ export default function AdminPlace({ title, sub, closeLabel, onClose, children }
   }, []);
   return (
     <div className="realm-admin__place">
-      <div className="mb-4 flex min-h-26 items-start justify-between gap-3 lg:hidden">
+      <div className="mb-4 flex min-h-40 items-start justify-between gap-3 lg:hidden">
         <div className="realm-on-picture min-w-0">
           <h2 ref={head} tabIndex={-1} className="font-serif text-3xl leading-tight break-words text-heading outline-none">
             {title}
