@@ -402,10 +402,13 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
       },
     };
 
+    /** Who we were for the others before the page was left */
+    let before: ReturnType<typeof awareness.getLocalState> = null;
     const leave = () => {
       if (left) return;
       left = true;
       flush();
+      before = awareness.getLocalState();
       removeAwarenessStates(awareness, [doc.clientID], 'local');
       if (awarenessTimer !== undefined) {
         window.clearTimeout(awarenessTimer);
@@ -414,14 +417,28 @@ export function usePlanLive({ campaignId, entryId, revision, keys, user }: Optio
       const bye: LivePacket = { entry: entryId.toLowerCase(), type: 'bye', session, v: dm.version, iv: '', data: '' };
       void outbox.idle().then(() => post(bye, true)).catch(() => undefined);
     };
-    window.addEventListener('pagehide', leave);
+    // The browser may keep a page that was left; without HTTP/2 its stream would take one of six connections to us
+    const onHide = () => {
+      leave();
+      connected = false;
+      source?.close();
+    };
+    const onShow = () => {
+      if (closed || !left) return;
+      left = false;
+      if (before) awareness.setLocalState(before);
+      if (key) connect();
+    };
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('pageshow', onShow);
 
     return () => {
       leave();
       closed = true;
       outbox.stop();
       sessionRef.current = alone;
-      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('pageshow', onShow);
       window.removeEventListener('focus', wake);
       document.removeEventListener('visibilitychange', onVisible);
       window.clearTimeout(syncTimer);

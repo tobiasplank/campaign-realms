@@ -1,6 +1,9 @@
 {
   "parts": {
-    "presentation": "minor"
+    "presentation": "minor",
+    "content": "patch",
+    "design-system": "patch"
   },
-  "summary": "Sort pictures into albums, add up to 50 at once, name and search them, show a picture only once and see what uses the room for pictures"
+  "summary": "Sort pictures into albums, add up to 50 at once, name and search them, show a picture only once and see what uses the room for pictures",
+  "note": "20261230-picture-albums"
 }

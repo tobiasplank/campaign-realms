@@ -1,0 +1,28 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "presentation",
+  "title": {
+    "en": "Albums for your pictures",
+    "de": "Alben für deine Bilder"
+  },
+  "points": [
+    {
+      "en": "Under “Pictures” you can now sort your pictures into albums. Only DM roles see the albums.",
+      "de": "Unter „Bilder“ kannst du deine Bilder jetzt in Alben ordnen. Die Alben sehen nur DM-Rollen."
+    },
+    {
+      "en": "You can add up to 50 pictures at once, give them names and search for them.",
+      "de": "Du kannst bis zu 50 Bilder auf einmal hinzufügen, ihnen Namen geben und danach suchen."
+    },
+    {
+      "en": "With “Show only once” nobody can look at a picture again after you take it off the table.",
+      "de": "Mit „Nur einmal zeigen“ kann sich niemand das Bild noch einmal ansehen, sobald du es vom Tisch nimmst."
+    },
+    {
+      "en": "The page also shows how much of the room for pictures your campaign has used.",
+      "de": "Auf der Seite siehst du auch, wie viel Platz für Bilder deine Kampagne schon belegt."
+    }
+  ],
+  "art": "banner-forest"
+}

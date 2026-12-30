@@ -1,5 +1,6 @@
 {
   "parts": { "maps": "minor", "dashboard": "patch", "accounts": "none" },
   "summary": "Give every campaign 100 MB for maps; one that holds more keeps everything and only takes no new ones. DM roles read from 80 percent on how full it is",
-  "reason": "Only comments of the storage helpers name maps now"
+  "reason": "Only comments of the storage helpers name maps now",
+  "note": "20261230-room-for-maps"
 }

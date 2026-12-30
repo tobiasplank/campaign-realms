@@ -1,0 +1,4 @@
+{
+  "parts": { "realtime": "patch", "planning": "patch" },
+  "summary": "Pages open again after several quick changes of page: a page that was left gives its live connections up and catches up when it is shown again"
+}
