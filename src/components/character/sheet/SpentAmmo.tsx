@@ -19,12 +19,12 @@ interface SpentAmmoProps {
   /** The ammunition of the character's weapons, each once */
   ammo: readonly Ammo[];
   ledger: Pick<InventoryLedgerView, 'changes' | 'undo'> & { recover: NonNullable<InventoryLedgerView['recover']> };
-  texts: TranslationDictionary['ammunition'];
+  t: TranslationDictionary['ammunition'];
   /** Stage of pieces picked up, with item conditions on */
   conditionOf: (ref: string) => string | undefined;
 }
 
-export default function SpentAmmo({ ammo, ledger, texts, conditionOf }: SpentAmmoProps) {
+export default function SpentAmmo({ ammo, ledger, t, conditionOf }: SpentAmmoProps) {
   const { closed, close } = useClosedNotices();
   const [busy, setBusy] = useState(false);
   if (closed === null) return null;
@@ -35,7 +35,7 @@ export default function SpentAmmo({ ammo, ledger, texts, conditionOf }: SpentAmm
   if (spent.length === 0) return null;
 
   const collect = async ({ slug, name, ref, found }: (typeof spent)[number]) => {
-    const words = wordsFor(texts.ammo, slug);
+    const words = wordsFor(t.ammo, slug);
     const condition = conditionOf(ref);
     setBusy(true);
     try {
@@ -45,7 +45,7 @@ export default function SpentAmmo({ ammo, ledger, texts, conditionOf }: SpentAmm
       else showToast(message);
     } catch (err) {
       console.error('[inventory] Picking up ammunition failed:', err);
-      showToast(texts.ammoCollectFailed, 'danger');
+      showToast(t.ammoCollectFailed, 'danger');
     } finally {
       setBusy(false);
     }
@@ -54,19 +54,19 @@ export default function SpentAmmo({ ammo, ledger, texts, conditionOf }: SpentAmm
   return (
     <ul className="mb-3 space-y-2">
       {spent.map((entry) => {
-        const words = wordsFor(texts.ammo, entry.slug);
+        const words = wordsFor(t.ammo, entry.slug);
         return (
           <li key={entry.ref} className="realm-surface flex flex-wrap items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1 basis-56">
               <p className="text-sm font-semibold text-fg">{formatMessage(words.shot, { ammo: entry.name, count: entry.shots })}</p>
-              <p className="text-2xs text-fg-muted">{texts.ammoHalf}</p>
+              <p className="text-2xs text-fg-muted">{t.ammoHalf}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" disabled={busy} onClick={() => void collect(entry)}>
                 {formatMessage(entry.found === 1 ? words.collectOne : words.collect, { count: entry.found })}
               </Button>
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => close([entry.last])}>
-                {texts.ammoLeave}
+                {t.ammoLeave}
               </Button>
             </div>
           </li>

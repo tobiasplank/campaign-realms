@@ -44,7 +44,7 @@ export default function SessionBar({ lang, isDm, session }: SessionBarProps) {
     <div className="shrink-0">
       <SessionClock key={session.id} lang={lang} session={session} />
       {isDm && overdue && plannedEndAt && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-danger-line bg-danger-surface px-4 py-2 text-xs text-danger" role="status">
+        <div data-workspace-notice className="flex flex-wrap items-center gap-3 border-b border-danger-line bg-danger-surface px-4 py-2 text-xs text-danger" role="status">
           <Icon name="clock" />
           <span className="font-semibold">{formatMessage(t.overdue, { time: new Intl.DateTimeFormat(lang, { timeStyle: 'short' }).format(new Date(plannedEndAt)) })}</span>
           <div className="ml-auto flex flex-wrap gap-2">

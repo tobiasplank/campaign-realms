@@ -7,9 +7,11 @@ import TextField from '../base/TextField';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/presentation';
-import '../../styles/table.css';
 import { ALBUM_LIMITS, type Album } from '../../lib/presentation/albums';
 import { formatMessage } from '../../lib/ui/format';
+
+/** A row to press, an album or no album */
+const CHOICE = 'flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm break-words text-fg hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-line-strong focus-visible:outline-none';
 
 interface Props {
   lang: Locale;
@@ -35,7 +37,7 @@ export default function AlbumDialog({ lang, onClose, onName, album, moving, full
               .filter((entry) => entry.id !== moving.from)
               .map((entry) => (
                 <li key={entry.id}>
-                  <button type="button" className="realm-album-choice" onClick={() => moving.onMove(entry.id)}>
+                  <button type="button" className={CHOICE} onClick={() => moving.onMove(entry.id)}>
                     <Icon name="folder" className="shrink-0 text-gold" />
                     {entry.name}
                   </button>
@@ -43,7 +45,7 @@ export default function AlbumDialog({ lang, onClose, onName, album, moving, full
               ))}
             {moving.from !== null && (
               <li>
-                <button type="button" className="realm-album-choice" onClick={() => moving.onMove(null)}>
+                <button type="button" className={CHOICE} onClick={() => moving.onMove(null)}>
                   <Icon name="image" className="shrink-0 text-fg-muted" />
                   {t.loose}
                 </button>

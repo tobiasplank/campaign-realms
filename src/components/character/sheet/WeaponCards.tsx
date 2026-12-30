@@ -119,7 +119,7 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
     <section>
       <h3 className={heading}>{play.attacks}</h3>
       {ledger && recover && !fight && (
-        <SpentAmmo ammo={spentKinds} ledger={{ changes: counted, undo: ledger.undo, recover }} texts={dictionary.ammunition} conditionOf={(ref) => carried.find((line) => line.item === ref)?.condition} />
+        <SpentAmmo ammo={spentKinds} ledger={{ changes: counted, undo: ledger.undo, recover }} t={dictionary.ammunition} conditionOf={(ref) => carried.find((line) => line.item === ref)?.condition} />
       )}
       <ul className="realm-surface realm-list-rule px-3">
         {attacks.map((attack) => (
