@@ -566,12 +566,10 @@ export const texts = {
       featureUsesLeft: "{left} uses left",
       opportunityName: "Opportunity Attack: {weapon}",
       standardActions: "Standard actions",
-      reactionModeHint: "Not your turn: your Reactions. A readied action also uses your Reaction.",
-      readied: "Readied action",
       takeAction: "Take action",
       actLine: { other: "{name}: {action}", name: "You: {action}" },
       actLineTarget: { other: "{name}: {action} for {target}", name: "You: {action} for {target}" },
-      tabs: { label: "Steps of an action", actions: "Actions", spells: "Spellbook", target: "Target", rolls: "Rolls", toTarget: "Choose a target", noRolls: "Nothing rolled this turn yet." },
+      tabs: { toTarget: "Choose a target", noRolls: "Nothing rolled this turn yet." },
       spentUse: "Used up",
       economy: {
         label: "What {name} used this turn",
@@ -595,8 +593,6 @@ export const texts = {
       mode: "Roll mode",
       actions: "Actions",
       spells: "Spells",
-      slotsFree: "{left} of {max} slots free",
-      pactFree: "Pact Magic: {left} of {max} slots free",
       noSlots: "No spell slot left",
       castBlocked: {
         short: "Cast on the player's device",
@@ -625,7 +621,6 @@ export const texts = {
         dm: "This spell names no attack, saving throw, damage or healing, so the fight rolls nothing for it. Enter its numbers with the spell in the campaign content.",
       },
       targetsOptional: "Targets (optional)",
-      freeCast: "no spell slot",
       sneak: {
         label: "{name}: +{dice} damage",
         advantage: "Counts because of the Advantage. Once per turn and only on a hit.",

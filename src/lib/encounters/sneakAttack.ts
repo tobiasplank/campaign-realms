@@ -15,7 +15,7 @@ import { clip } from '../validate';
 import { reachOn } from './chaseTurn';
 import { ATTACK_NAME_MAX, type AttackMode, type AttackOption } from './events';
 import { INCAPACITATING } from './fold';
-import { sheetWeaponName } from './npcCombat';
+import { sheetWeaponName } from './weaponNames';
 import { relationBetween, type Combatant, type EncounterState } from './state';
 
 /** `sneakOf` (play/sneakAttack.ts) with its name in the page's language */
