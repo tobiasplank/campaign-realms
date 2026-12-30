@@ -1,73 +1,146 @@
 ---
 /**
- * Landing page with the sign-in and registration links.
+ * Start page (redesign, stage 1): what the application is, a look at its
+ * parts, the roadmap and the ways to sign in and to register. Its samples are
+ * drawn from texts and pictures, no part of the application runs here.
  */
 import Layout from '../layouts/Layout.astro';
-import Heading from '../components/base/Heading.astro';
-import Link from '../components/base/Link.astro';
 import AppNavbar from '../components/base/AppNavbar.astro';
+import Heading from '../components/base/Heading.astro';
 import Icon from '../components/base/Icon.astro';
+import Link from '../components/base/Link.astro';
 import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
-const { t } = Astro.locals;
-
-const user = Astro.locals.user;
+import Backdrop from '../components/home/Backdrop.astro';
+import Feature from '../components/home/Feature.astro';
+import Roadmap from '../components/home/Roadmap.astro';
+import RoleList from '../components/home/RoleList.astro';
+import SampleFight from '../components/home/SampleFight.astro';
+import SampleMap from '../components/home/SampleMap.astro';
+import SamplePapers from '../components/home/SamplePapers.astro';
+import SampleSheet from '../components/home/SampleSheet.astro';
+import SampleWorld from '../components/home/SampleWorld.astro';
+import chest from '../components/home/pictures/item-chest.webp?url';
+import '../styles/home.css';
+const { t, user } = Astro.locals;
 ---
 
 <Layout title={`${t('home.title')} | ${t('home.tagline')}`}>
-  <div class="min-h-screen flex flex-col justify-between relative overflow-hidden">
+  <meta slot="head" name="description" content={t('home.shared')} />
+  <div class="realm-home">
+    <Backdrop dark="auth-tower" light="auth-gate" shade="hero" first />
     <AppNavbar>
+      <nav slot="badge" class="realm-home-anchors" aria-label={t('home.pageNav')}>
+        <Link href="#features" variant="nav">{t('home.featuresLink')}</Link>
+        <Link href="#roadmap" variant="nav">{t('home.roadLink')}</Link>
+      </nav>
       {user ? (
-        <ProfileDropdown user={user} />
+        <>
+          <Link href="/dashboard" variant="primary" size="sm">{t('home.continue')}</Link>
+          <ProfileDropdown user={user} />
+        </>
       ) : (
         <>
-          <Link href="/login" variant="nav">{t('nav.login')}</Link>
-          <Link href="/register" variant="primary" size="sm">{t('nav.register')}</Link>
+          <Link href="/login">{t('nav.login')}</Link>
+          <Link href="/register">{t('nav.register')}</Link>
         </>
       )}
     </AppNavbar>
 
-    <!-- Hero Section -->
-    <main class="flex-1 flex flex-col justify-center items-center text-center px-4 sm:px-6 lg:px-8 py-20 relative z-10 max-w-4xl mx-auto space-y-10">
-      <div class="flex flex-col items-center">
-        <Heading tagName="h1" tagSize="display" animated={true} class="mb-8 sm:mb-12">
-          {t('home.title')}
-        </Heading>
-        <p class="text-lg sm:text-xl text-fg-muted max-w-2xl mx-auto font-sans leading-relaxed">
-          {t('home.tagline')}
+    <main class="realm-home-main">
+      <section class="realm-home-hero realm-on-picture">
+        <Heading tagName="h1" tagSize="display" class="realm-home-title">{t('home.tagline')}</Heading>
+        <p class="realm-home-lead">{t('home.intro')}</p>
+        <p class="realm-home-ways">
+          <Link href="#features">{t('home.seeFeatures')} <Icon name="chevron-down" /></Link>
+          <Link href="#roadmap">{t('home.seeRoad')} <Icon name="chevron-down" /></Link>
         </p>
+      </section>
+
+      <section id="features" class="realm-home-part" data-look="sheet">
+        <Feature
+          heading={t('home.character.heading')}
+          text={t('home.character.text')}
+          points={[t('home.character.points.guided'), t('home.character.points.together'), t('home.character.points.levels')]}
+        />
+        <SampleSheet />
+      </section>
+
+      <section class="realm-home-part" data-look="map">
+        <Feature
+          heading={t('home.maps.heading')}
+          text={t('home.maps.text')}
+          points={[t('home.maps.points.measure'), t('home.maps.points.places'), t('home.maps.points.fights')]}
+        />
+        <SampleMap />
+      </section>
+
+      <section class="realm-home-part" data-look="fight">
+        <Backdrop dark="banner-swamp" shade="fight" />
+        <Feature
+          class="realm-on-picture"
+          heading={t('home.fights.heading')}
+          text={t('home.fights.text')}
+          points={[t('home.fights.points.prepare'), t('home.fights.points.pursuits'), t('home.fights.points.pause')]}
+        />
+        <SampleFight />
+      </section>
+
+      <div class="realm-home-pair">
+        <section>
+          <Feature heading={t('home.papers.heading')} text={t('home.papers.text')} />
+          <SamplePapers />
+        </section>
+        <section>
+          <Feature heading={t('home.world.heading')} text={t('home.world.text')} class="mb-6" />
+          <SampleWorld />
+        </section>
       </div>
 
-      <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-        {user ? (
-          <Link
-            href="/dashboard"
-            variant="primary"
-            size="lg"
-          >
-            {t('home.ctaDashboard')}
-            <Icon name="arrow-right" />
-          </Link>
-        ) : (
-          <>
-            <Link
-              href="/register"
-              variant="primary"
-              size="lg"
-              class="w-full sm:w-auto"
-            >
-              {t('home.ctaRegister')}
-            </Link>
-            <Link
-              href="/login"
-              variant="secondary"
-              size="lg"
-              class="w-full sm:w-auto"
-            >
-              {t('home.ctaLogin')}
-            </Link>
-          </>
-        )}
-      </div>
+      <section class="realm-home-pair">
+        <RoleList
+          heading={t('home.dms.heading')}
+          entries={[
+            { icon: 'swords', text: t('home.dms.prepare') },
+            { icon: 'scroll-text', text: t('home.dms.handOut') },
+            { icon: 'eye', text: t('home.dms.visibility') },
+            { icon: 'book-open', text: t('home.dms.notes') },
+          ]}
+        />
+        <RoleList
+          heading={t('home.players.heading')}
+          entries={[
+            { icon: 'dices', text: t('home.players.roll') },
+            { icon: 'backpack', text: t('home.players.trade') },
+            { icon: 'scroll-text', text: t('home.players.journal') },
+            { icon: 'message-square', text: t('home.players.chat') },
+          ]}
+        />
+      </section>
+
+      <section class="realm-home-privacy">
+        <img src={chest} width="150" height="150" alt="" loading="lazy" decoding="async" />
+        <div>
+          <Heading tagName="h2">{t('home.privacy.heading')}</Heading>
+          <p class="realm-home-text">{t('home.privacy.text')}</p>
+        </div>
+      </section>
+
+      <section id="roadmap" class="realm-home-road">
+        <Feature heading={t('home.road.heading')} text={t('home.road.text')} class="mb-6" />
+        <Roadmap />
+      </section>
+
+      {!user && (
+        <section class="realm-home-join">
+          <Backdrop dark="auth-camp" light="banner-road" shade="join" />
+          <Heading tagName="h2" class="realm-home-heading realm-on-picture">{t('home.join.heading')}</Heading>
+          <p class="realm-home-text realm-on-picture">{t('home.join.text')}</p>
+          <p class="realm-home-join__ways">
+            <Link href="/register" variant="primary" class="max-sm:w-full max-w-80">{t('nav.register')}</Link>
+            <Link href="/login" class="realm-on-picture">{t('nav.login')}</Link>
+          </p>
+        </section>
+      )}
     </main>
   </div>
 </Layout>

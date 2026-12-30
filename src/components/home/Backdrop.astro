@@ -1,0 +1,31 @@
+---
+/**
+ * A painting behind a part of the start page (redesign, stage 1) that fades
+ * into the ground: one picture, or one for each mode, of which only the shown
+ * one is loaded. Decorative.
+ */
+import { artFor, artSrcSet, artUrl, type ArtId } from '../../lib/art';
+
+interface Props {
+  dark: ArtId;
+  /** The painting of the light mode; the same one when left out */
+  light?: ArtId;
+  /** Which shading lies over it (home.css) */
+  shade: 'hero' | 'fight' | 'join';
+  /** The first picture of the page */
+  first?: boolean;
+}
+
+const { dark, light, shade, first = false } = Astro.props;
+const pictures = light ? [{ id: dark, mode: 'dark' }, { id: light, mode: 'light' }] : [{ id: dark, mode: undefined }];
+---
+
+<div class="realm-home-backdrop" data-shade={shade} aria-hidden="true">
+  {pictures.map(({ id, mode }) => artFor(id) && (
+    <picture class="realm-art" data-art-mode={mode}>
+      <source type="image/avif" srcset={artSrcSet(id, 'avif')} sizes="(max-width: 48rem) 230vw, 100vw" />
+      <source type="image/webp" srcset={artSrcSet(id, 'webp')} sizes="(max-width: 48rem) 230vw, 100vw" />
+      <img src={artUrl(id)} alt="" loading="lazy" decoding="async" fetchpriority={first ? 'high' : undefined} />
+    </picture>
+  ))}
+</div>

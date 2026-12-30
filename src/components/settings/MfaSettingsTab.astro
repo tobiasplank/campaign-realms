@@ -6,6 +6,7 @@ import Alert from '../base/Alert.astro';
 import IconBadge from '../base/IconBadge.astro';
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
+import CodeField from '../base/CodeField.astro';
 import Input from '../base/Input.astro';
 import Button from '../base/Button.astro';
 import Tag from '../base/Tag.astro';
@@ -26,7 +27,7 @@ const { user, class: className } = Astro.props;
 const isMfaActive = Boolean(user?.mfaEnabled);
 
 const clientStrings = Object.fromEntries(
-  ["mfaEnrollError", "mfaInvalidCode", "mfaCodeFormatError", "mfaEnabledMessage", "mfaDisabledMessage", "mfaDisableError", "copiedKey", "networkError"].map((key) => [key, t(`settings.account.${key}`)])
+  ["mfaEnrollError", "mfaInvalidCode", "mfaCodeFormatError", "mfaEnabledMessage", "mfaDisabledMessage", "mfaDisableError", "copiedKey", "copyFailed", "networkError"].map((key) => [key, t(`settings.account.${key}`)])
 );
 ---
 
@@ -160,7 +161,7 @@ const clientStrings = Object.fromEntries(
 
           <!-- Secret Key Manual Entry -->
           <div class="space-y-2 flex-1 w-full">
-            <label class="text-2xs font-sans font-semibold text-fg-muted uppercase tracking-wider block">
+            <label for="mfa-secret-text" class="text-2xs font-sans font-semibold text-fg-muted uppercase tracking-wider block">
               {t('settings.account.manualKeyLabel')}
             </label>
             <div class="flex items-center gap-2">
@@ -196,16 +197,7 @@ const clientStrings = Object.fromEntries(
         </div>
 
         <div>
-          <Input
-            id="mfa-verification-code"
-            name="code"
-            type="text"
-            label={t('settings.account.totpCodeLabel')}
-            placeholder={t('settings.account.totpCodePlaceholder')}
-            maxlength={6}
-            required
-            class="tracking-widest font-mono text-lg text-center"
-          />
+          <CodeField id="mfa-verification-code" shape="app" label={t('settings.account.totpCodeLabel')} required />
         </div>
 
         <div class="flex items-center justify-between gap-3 pt-2">
@@ -242,6 +234,8 @@ const clientStrings = Object.fromEntries(
   import { hideAlert as hideAlertBox, showAlert as showAlertBox } from '../../lib/ui/alert';
   import { showToast } from '../../lib/ui/toast';
   import { readAnswer } from '../../lib/api/client';
+  import { codeFile } from '../../lib/ui/codeFile';
+
   function setupMfaSettings() {
     const container = document.querySelector('[data-mfa-settings-container]');
     if (!container) return;
@@ -284,6 +278,13 @@ const clientStrings = Object.fromEntries(
       showAlertBox(alertBox as HTMLElement | null, message, isError ? 'danger' : 'success');
     const hideAlert = () => hideAlertBox(alertBox as HTMLElement | null);
 
+    /** A remembered device has to show a code of its own first; the code page comes back here */
+    const goForCode = (code: string | undefined): boolean => {
+      if (code !== 'mfaRequired') return false;
+      window.location.href = `/login/mfa?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      return true;
+    };
+
     // 1. Start MFA Enrollment
     startEnrollBtn?.addEventListener('click', async () => {
       hideAlert();
@@ -305,11 +306,13 @@ const clientStrings = Object.fromEntries(
         if (res.ok && data.flag('success') && factorId) {
           currentFactorId = factorId;
           if (qrImage) qrImage.src = data.text('qrCode') ?? '';
-          if (secretText) secretText.value = data.text('secret') ?? '';
+          // In groups of four, easier to type by hand
+          if (secretText) secretText.value = data.text('secret')?.match(/.{1,4}/g)?.join(' ') ?? '';
+          verifyForm?.reset();
 
           inactiveView?.classList.add('hidden');
           wizardView?.classList.remove('hidden');
-        } else {
+        } else if (!goForCode(data.text('code'))) {
           showAlert(data.text('error') ?? msg.mfaEnrollError);
         }
       } catch (err) {
@@ -326,11 +329,14 @@ const clientStrings = Object.fromEntries(
     copySecretBtn?.addEventListener('click', async () => {
       if (!secretText?.value) return;
       try {
-        await navigator.clipboard.writeText(secretText.value);
+        // The spaces only help reading
+        await navigator.clipboard.writeText(secretText.value.replaceAll(' ', ''));
         showToast(msg.copiedKey);
       } catch (err) {
-        // Clipboard unavailable: the key stays visible to copy by hand
+        // Clipboard unavailable: the key is marked to copy by hand
         console.error('[mfa] Copying the key failed:', err);
+        secretText.select();
+        showToast(msg.copyFailed, 'warning');
       }
     });
 
@@ -347,14 +353,6 @@ const clientStrings = Object.fromEntries(
       e.preventDefault();
       hideAlert();
 
-      const codeInput = verifyForm.querySelector('#mfa-verification-code') as HTMLInputElement | null;
-      const code = codeInput?.value.trim();
-
-      if (!code || code.length !== 6) {
-        showAlert(msg.mfaCodeFormatError);
-        return;
-      }
-
       const btnText = confirmVerifyBtn?.querySelector('.btn-text');
       const btnLoading = confirmVerifyBtn?.querySelector('.btn-loading');
 
@@ -363,17 +361,9 @@ const clientStrings = Object.fromEntries(
       btnLoading?.classList.remove('hidden');
 
       try {
-        const res = await apiFetch('/api/auth/mfa/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            factorId: currentFactorId,
-            code,
-          }),
-        });
-
-        const data = await readAnswer(res);
-        if (res.ok && data.flag('success')) {
+        const { verifyApp } = await codeFile(() => import('./verifyApp'));
+        const answer = await verifyApp(currentFactorId, msg);
+        if (answer.on) {
           // Switch to active view
           wizardView?.classList.add('hidden');
           inactiveView?.classList.add('hidden');
@@ -388,7 +378,7 @@ const clientStrings = Object.fromEntries(
           );
 
           // Show recovery codes dialog if recovery codes returned
-          const recoveryCodes = data.texts('recoveryCodes');
+          const { recoveryCodes } = answer;
           if (recoveryCodes) {
             window.dispatchEvent(
               new CustomEvent('open-recovery-codes-modal', {
@@ -399,7 +389,7 @@ const clientStrings = Object.fromEntries(
             showAlert(msg.mfaEnabledMessage, false);
           }
         } else {
-          showAlert(data.text('error') ?? msg.mfaInvalidCode);
+          showAlert(answer.problem);
         }
       } catch (err) {
         console.error('[mfa] The request failed:', err);
@@ -457,7 +447,7 @@ const clientStrings = Object.fromEntries(
           );
 
           showAlert(msg.mfaDisabledMessage, false);
-        } else {
+        } else if (!goForCode(data.text('code'))) {
           showAlert(data.text('error') ?? msg.mfaDisableError);
         }
       } catch (err) {

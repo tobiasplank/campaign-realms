@@ -278,7 +278,7 @@ export default function AdminReports({ lang }: { lang: Locale }) {
       <div {...tabPanelProps('reports', view, true)} className="space-y-3 outline-none">
         {view === 'bug' && versions.length > 1 && (
           <SelectField
-            className="realm-admin__search realm-admin__search--labelled"
+            className="realm-admin__search"
             label={t.version}
             value={shownVersion}
             onChange={setVersion}

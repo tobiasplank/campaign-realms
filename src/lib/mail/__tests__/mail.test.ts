@@ -1,7 +1,15 @@
 // Mails the application sends itself (plan documentation/20261221_plan_next_stage/03_roles.md, phase 3)
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LOCALES } from '../../../i18n';
+import { isStaticPath } from '../../staticPaths';
 import { AUTH_MAIL_NAMES, authTemplate } from '../authTemplates';
 import { crownRequestMail, mailLocale, type CrownMailData } from '../crownRequest';
+import { contrast } from '../../themeColors';
+import { MAIL_COLORS } from '../layout';
+import { ATTACHED_SEAL, HOSTED_SEAL, MAIL_SEAL_PATH } from '../seal';
+import { MAIL_SEAL } from '../seal.generated';
+import { signInCodeMail } from '../signInCode';
 import { mailRequest, sendMail, type MailConfig } from '../send';
 
 const data: CrownMailData = {
@@ -63,6 +71,16 @@ describe('sending', () => {
     expect(mailRequest(mail, { apiKey: 'key', from: '', inbox: null })).toBeNull();
   });
 
+  it('brings the seal along, so our own mails load nothing', () => {
+    expect(mail.html.match(/<img src="[^"]*"/g)).toEqual([`<img src="${ATTACHED_SEAL}"`]);
+    const sent = JSON.parse(String(mailRequest(mail, resend)?.init.body)) as { attachments: { content: string; content_id: string }[] };
+    expect(sent.attachments.map((part) => `cid:${part.content_id}`)).toEqual([ATTACHED_SEAL]);
+    // The hosted one is the same picture and needs no sign-in
+    expect(sent.attachments[0].content).toBe(MAIL_SEAL);
+    expect(readFileSync(`public${MAIL_SEAL_PATH}`).toString('base64')).toBe(MAIL_SEAL);
+    expect(isStaticPath(MAIL_SEAL_PATH)).toBe(true);
+  });
+
   it('says whether the mail was accepted and logs no address or text', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await sendMail(mail, resend, async () => new Response('{}', { status: 200 }))).toBe(true);
@@ -74,15 +92,42 @@ describe('sending', () => {
   });
 });
 
+describe('mailDocument', () => {
+  it.each([0, 1])('keeps every text readable on its ground (light 0, dark 1: %i)', (mode) => {
+    const color = (name: keyof typeof MAIL_COLORS) => MAIL_COLORS[name][mode];
+    for (const ground of ['ground', 'card'] as const) for (const text of ['ink', 'soft', 'action'] as const) expect(contrast(color(text), color(ground)), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(color('ink'), color('code'))).toBeGreaterThanOrEqual(7);
+  });
+
+  it('gives every light color its dark one, where the program knows dark mails', () => {
+    const { html } = crownRequestMail(data);
+    expect(html).toContain('<meta name="color-scheme" content="light dark">');
+    const style = html.slice(html.indexOf('<style>'), html.indexOf('</style>'));
+    for (const name of new Set([...html.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(' ')))) expect(style).toContain(`.${name}{`);
+  });
+
+  it('makes the code the one thing that stands out: the way to a new password is a text link', () => {
+    const { html } = signInCodeMail({ to: 'a@example.test', locale: 'de', origin: 'https://realm.example.test', at: new Date('2026-12-30T01:50:00Z'), device: 'Firefox auf Linux', code: 'K7RM2QXD', confirms: false });
+    expect(html).toContain('>K7RM-2QXD</p>');
+    expect(html.match(/<a /g)).toHaveLength(1);
+    expect(html).not.toContain('Falls der Button');
+    expect(crownRequestMail(data).html.match(/<a /g)).toHaveLength(2);
+  });
+});
+
 describe('authTemplate', () => {
   it.each(AUTH_MAIL_NAMES)('is what supabase/templates/%s.html holds (pnpm mails)', async (name) => {
     await expect(authTemplate(name)).toMatchFileSnapshot(`../../../../supabase/templates/${name}.html`);
   });
 
-  it('keeps the placeholders of the sign-in service and loads nothing from outside', () => {
+  it('keeps the placeholders of the sign-in service and loads nothing but the seal, from our own domain and the same for everyone', () => {
     const html = authTemplate('email_change');
     expect(html).toContain('href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email_change"');
     expect(html).toContain('{{ .NewEmail }}');
-    for (const name of AUTH_MAIL_NAMES) expect(authTemplate(name)).not.toMatch(/<img|<link|url\(|https?:/);
+    for (const name of AUTH_MAIL_NAMES) {
+      const template = authTemplate(name);
+      expect(template.match(/<img src="[^"]*"/g)).toEqual(Array(LOCALES.length).fill('<img src="https://campaign-realms.eu/mail-seal.png"'));
+      expect(template.replaceAll(HOSTED_SEAL, '')).not.toMatch(/<link|url\(|https?:/);
+    }
   });
 });

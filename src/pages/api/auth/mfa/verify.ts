@@ -4,6 +4,8 @@
  */
 import type { APIRoute } from 'astro';
 import { createSupabaseServerClient, createSupabaseServiceClient } from '../../../../lib/supabase';
+import { confirmSession } from '../../../../lib/auth/confirmedSessions';
+import { forgetTrust } from '../../../../lib/auth/trustedDevices';
 import { updateProfileAsServer } from '../../../../lib/auth/profileFlags';
 import { generateRecoveryCodes, hashRecoveryCode } from '../../../../lib/mfa/recoveryCodes';
 import { sendSecurityMail } from '../../../../lib/mail/security';
@@ -93,10 +95,17 @@ export const POST: APIRoute = async (context) => {
     const { error: insertCodesError } = await dbClient.from('user_recovery_codes').insert(hashedCodes);
     if (insertCodesError) return enrollFailed('Storing recovery codes failed', insertCodesError);
 
+    // Devices remembered with mail codes have not shown the app
+    if (!(await forgetTrust(currentUser.id))) return enrollFailed('Forgetting the remembered devices failed', null);
+
     // 3. Mark mfa_enabled = true in profiles and user metadata
     if (!(await updateProfileAsServer(serviceClient, currentUser.id, { mfa_enabled: true }))) {
       return enrollFailed('Marking the profile failed', null);
     }
+
+    // Still confirmed when the app is taken off again
+    const { data: opened } = await supabase.auth.getSession();
+    await confirmSession(serviceClient, currentUser.id, opened.session?.access_token, 'app');
 
     const { error: metadataError } = await supabase.auth.updateUser({ data: { mfa_enabled: true } });
     if (metadataError) logApiError('mfa', 'Saving the account metadata failed', metadataError);

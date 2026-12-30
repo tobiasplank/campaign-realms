@@ -7,7 +7,8 @@
 import { SRD_LICENSE_HREF } from '../content/SrdNotice';
 import { ownVersion } from '../../lib/versions/current';
 import { versionLabel } from '../../lib/versions/display';
-const { t } = Astro.locals;
+import LanguageSwitch from './LanguageSwitch.astro';
+const { t, user } = Astro.locals;
 
 interface Props {
   variant?: 'bar' | 'plain';
@@ -29,6 +30,7 @@ const { variant = 'bar', class: className } = Astro.props;
     <a href="/privacy">{t('footer.privacy')}</a>
     <a href={SRD_LICENSE_HREF}>{t('footer.srdLicense')}</a>
   </nav>
+  {!user && <LanguageSwitch />}
   <p>{t('footer.version', { brand: t('nav.brand'), version: versionLabel(ownVersion(), t) })}</p>
   <p>{t('footer.copyright', { year: new Date().getFullYear(), brand: t('nav.brand') })}</p>
 </footer>

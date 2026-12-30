@@ -5,7 +5,7 @@ const admin: AdminCheckInput = {
   userId: 'u1',
   hasServiceClient: true,
   flags: { isAdmin: true, isBanned: false, mfaEnabled: true },
-  assurance: { current: 'aal2', next: 'aal2' },
+  assurance: { current: 'aal2', next: 'aal2', confirmed: null },
 };
 
 describe('adminDenial', () => {
@@ -28,11 +28,11 @@ describe('adminDenial', () => {
   });
 
   it('needs a set-up second factor', () => {
-    expect(adminDenial({ ...admin, assurance: { current: 'aal1', next: 'aal1' } })).toBe('mfaSetupRequired');
+    expect(adminDenial({ ...admin, assurance: { current: 'aal1', next: 'aal1', confirmed: null } })).toBe('mfaSetupRequired');
     expect(adminDenial({ ...admin, assurance: null })).toBe('mfaSetupRequired');
   });
 
   it('needs the second factor confirmed in this session', () => {
-    expect(adminDenial({ ...admin, assurance: { current: 'aal1', next: 'aal2' } })).toBe('mfaRequired');
+    expect(adminDenial({ ...admin, assurance: { current: 'aal1', next: 'aal2', confirmed: null } })).toBe('mfaRequired');
   });
 });

@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "design-system": "minor",
+    "accounts": "patch",
+    "content": "patch"
+  },
+  "summary": "Give the pages outside a campaign one header upon a painting, and mails a light and a dark look"
+}

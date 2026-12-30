@@ -63,7 +63,7 @@ async function namesFor(db: Db, rows: readonly Row[], locale: Locale): Promise<A
 async function noteTitles(db: Db, ids: readonly string[], locale: Locale): Promise<Map<string, string>> {
   const titles = new Map<string, string>();
   for (const id of ids) {
-    const title = (RELEASE_PROPOSALS.get(id) ?? ONLINE_NOTES.get(id)?.content)?.title[locale];
+    const title = RELEASE_PROPOSALS.get(id)?.title[locale] ?? ONLINE_NOTES.get(id)?.slides[0]?.title[locale];
     if (title) titles.set(id, title);
   }
   for (const chunk of idChunks(ids)) {

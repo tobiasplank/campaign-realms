@@ -1,15 +1,20 @@
 /**
- * POST /api/auth/login: password sign-in by email or user name on the cookie
- * session; answers dictionary codes the login page translates.
+ * POST /api/auth/login: password sign-in by email or user name. The browser
+ * gets its session at once only on a remembered device; otherwise it waits
+ * for the second factor (lib/auth/signInAttempt.ts, mfa/challenge.ts). Answers
+ * dictionary codes the login page translates. The assistant names itself as
+ * `client` and sends the secret it keeps as `device`.
  */
 import type { APIRoute } from 'astro';
-import { createSupabaseServiceClient } from '../../../lib/supabase';
+import { createSupabaseAnonClient, createSupabaseServiceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
 import { readTextFields, safeRedirectPath } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { readProfileFlags } from '../../../lib/auth/profileFlags';
 import { DEVICE_COOKIE, noteSignIn } from '../../../lib/auth/devices';
 import { takeGuess, visitorOf } from '../../../lib/auth/guessLimit';
+import { MFA_CHALLENGE_PATH } from '../../../lib/auth/mfaGate';
+import { continueSignIn, PROBLEM_STATUS } from '../../../lib/auth/signInAttempt';
 import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { errorCode } from '../../../lib/api/errors';
 
@@ -19,7 +24,7 @@ const notNow = (error: 'tryLater' | 'rateLimited') => new Response(JSON.stringif
 export const POST: APIRoute = async (context) => {
   const { request, locals } = context;
   try {
-    const fields = await readTextFields(request, ['identifier', 'password', 'redirect']);
+    const fields = await readTextFields(request, ['identifier', 'password', 'redirect', 'client', 'device']);
     if (!fields) {
       return new Response(
         JSON.stringify({ error: 'missingFields' }),
@@ -87,8 +92,13 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    // Authenticate with Supabase Auth
-    const { data, error } = await locals.supabase.auth.signInWithPassword({
+    // On a client that keeps nothing: the browser gets a session only with the second factor
+    const passwordClient = createSupabaseAnonClient();
+    if (!passwordClient) {
+      guess.unchecked();
+      return new Response(JSON.stringify({ error: 'serverError' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+    }
+    const { data, error } = await passwordClient.auth.signInWithPassword({
       email: emailToUse,
       password,
     });
@@ -97,7 +107,7 @@ export const POST: APIRoute = async (context) => {
     if (!error || error.code === 'email_not_confirmed') guess.right();
     else if (isUnclear(error)) guess.unchecked();
 
-    if (error || !data.user) {
+    if (error || !data.user || !data.session) {
       // Only reported after a correct password, so it reveals nothing new
       if (error?.code === 'email_not_confirmed') {
         return new Response(JSON.stringify({ error: 'emailNotConfirmed', email: emailToUse }), {
@@ -124,7 +134,7 @@ export const POST: APIRoute = async (context) => {
     // profile row (with its checked username) is made by handle_new_user.
     const flags = await readProfileFlags(serviceClient, data.user.id);
     if (!flags) {
-      await locals.supabase.auth.signOut({ scope: 'local' });
+      await passwordClient.auth.signOut({ scope: 'local' });
       return new Response(
         JSON.stringify({ error: 'serverError' }),
         { status: 503, headers: { 'Content-Type': 'application/json' } }
@@ -136,7 +146,7 @@ export const POST: APIRoute = async (context) => {
 
     // Check if user is banned
     if (isBanned) {
-      await locals.supabase.auth.signOut();
+      await passwordClient.auth.signOut();
       return new Response(
         JSON.stringify({
           error: 'userBanned',
@@ -147,7 +157,7 @@ export const POST: APIRoute = async (context) => {
 
     // Check if auth is disabled for non-admins
     if (!settings.auth_enabled && !isAdmin) {
-      await locals.supabase.auth.signOut({ scope: 'local' });
+      await passwordClient.auth.signOut({ scope: 'local' });
       return new Response(
         JSON.stringify({
           error: 'authDisabled',
@@ -156,30 +166,31 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
-    // The factors come with the answer of the sign-in service
-    if (flags.mfaEnabled || data.user.factors?.some((factor) => factor.status === 'verified')) {
+    const next = afterLoginPath(safeRedirectPath(redirectTarget));
+    const signIn = await continueSignIn(context, data.user, data.session, fields.client === 'assistant' ? fields.device : null);
+    if (signIn.step === 'refused') {
+      return new Response(JSON.stringify({ error: signIn.problem }), { status: PROBLEM_STATUS[signIn.problem], headers: { 'Content-Type': 'application/json' } });
+    }
+    if (signIn.step === 'code') {
       return new Response(
         JSON.stringify({
           success: true,
           mfaRequired: true,
-          redirect: `/login/mfa?redirect=${encodeURIComponent(afterLoginPath(safeRedirectPath(redirectTarget)))}`,
-          user: {
-            id: data.user.id,
-            email: data.user.email,
-            username: finalUsername,
-          },
+          codeFrom: signIn.factor,
+          redirect: `${MFA_CHALLENGE_PATH}?redirect=${encodeURIComponent(next)}`,
+          // Neither address nor name before the second factor is shown
+          user: { id: data.user.id },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
-    // With a second factor the sign-in is complete only after mfa/challenge.ts
     await noteSignIn(context, data.user);
     return new Response(
       JSON.stringify({
         success: true,
         // Next step: unlock the vault for this browser (skippable)
-        redirect: afterLoginPath(safeRedirectPath(redirectTarget)),
+        redirect: next,
         user: {
           id: data.user.id,
           email: data.user.email,

@@ -12,7 +12,7 @@ export function coreTools(context: ToolContext): Tool[] {
   return [
     {
       name: 'connect',
-      title: 'Connect to CampaignRealms',
+      title: 'Connect to Campaign Realms',
       description: 'Shows whether the assistant is signed in and unlocked. If not, returns a link to a local sign-in page; show it to the user, who signs in there (never ask for passwords in the chat), then call this tool again.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       readOnly: true,

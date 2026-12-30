@@ -1,0 +1,22 @@
+---
+/** A poster and a letter for the start page (redesign, stage 1), invented like the papers of the quests module */
+import { deckle } from '../../lib/home/road';
+import bandit from '../../data/srd-pictures/monster/bandit-captain.wide.avif?url';
+import seal from '../../styles/paint/seal.webp?url';
+const { t } = Astro.locals;
+---
+
+<div class="realm-home-papers">
+  <div class="realm-home-paper" data-kind="wanted" style={`--deckle:${deckle(5, 34, 40, 4)}`}>
+    <b class="text-3xl">{t('home.papers.wanted')}</b>
+    <img class="realm-painted-picture" src={bandit} width="569" height="320" alt="" loading="lazy" decoding="async" />
+    <b class="text-2xl">{t('home.papers.wantedName')}</b>
+    <p>{t('home.papers.wantedText')}<br />{t('home.papers.wantedReward')}</p>
+  </div>
+  <div class="realm-home-paper" data-kind="letter" style={`--deckle:${deckle(9, 34, 38, 4)}`}>
+    <p>{t('home.papers.letterTo')}</p>
+    <p>{t('home.papers.letterText')}</p>
+    <p><i>T.</i></p>
+    <img src={seal} width="66" height="66" alt="" loading="lazy" decoding="async" />
+  </div>
+</div>

@@ -7,18 +7,6 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 1rem;
-  width: 100%;
-  max-width: 90rem;
-  margin-inline: auto;
-  padding: 1.25rem 1rem calc(2.5rem + var(--realm-bottom-inset, 0px));
-}
-
-.realm-admin__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 6.5rem;
 }
 
 /* Without a tab in the address phones show the list of sections, wide screens the overview */
@@ -28,9 +16,44 @@
 }
 
 /* A place inside a section (a new link, one entry) brings its own title on phones */
-.realm-admin:has(.realm-admin__place) > .realm-admin__head,
 .realm-admin:has(.realm-admin__place) > .realm-admin__body > .realm-admin__tabs {
   display: none;
+}
+
+@media (max-width: 63.99rem) {
+  main:has(.realm-admin__place) > header {
+    display: none;
+  }
+
+  main:has(.realm-admin__place) {
+    padding-top: 1.25rem;
+  }
+
+  main:has(> .realm-admin) > header {
+    min-height: 7.5rem;
+  }
+
+  /* Phones name the section large and the admin area below it */
+  main:has(> .realm-admin:not([data-list])) > header > :first-child {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+
+  main:has(> .realm-admin:not([data-list])) > header h1 {
+    margin-top: 0.375rem;
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  main:has(> .realm-admin:not([data-list])) > header p {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 2.1875rem;
+    font-weight: 500;
+    line-height: 1.08;
+  }
 }
 
 /* The one painted button of a view: at the end on phones, at the title's height on wide screens */
@@ -103,14 +126,6 @@
   .realm-admin {
     grid-template-columns: 11.5rem minmax(0, 1fr);
     gap: 0.75rem 2.5rem;
-    padding: 1.75rem 2rem 3rem;
-  }
-
-  .realm-admin__head,
-  .realm-admin:has(.realm-admin__place) > .realm-admin__head {
-    display: flex;
-    grid-column: 1 / -1;
-    min-height: 5.25rem;
   }
 
   .realm-admin__nav {
@@ -131,8 +146,8 @@
 
   .realm-admin__action {
     position: absolute;
-    top: 2.25rem;
-    right: 2.75rem;
+    right: 0.75rem;
+    bottom: calc(100% + 1.75rem);
     flex-direction: row-reverse;
     gap: 1.25rem;
     margin: 0;
@@ -146,14 +161,10 @@
   /* What narrows a list stands where other views have their button */
   .realm-admin__search {
     position: absolute;
-    top: 2.25rem;
-    right: 2rem;
+    right: 0;
+    bottom: calc(100% + 1.75rem);
     width: 17rem;
     margin: 0;
-  }
-
-  .realm-admin__search--labelled {
-    top: 1rem;
   }
 
   .realm-admin-table [role="row"] {

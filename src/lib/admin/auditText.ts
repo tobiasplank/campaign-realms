@@ -42,6 +42,7 @@ const ACTIONS = [
   'user_banned', 'user_unbanned', 'admin_promoted', 'admin_demoted', 'campaign_suspended', 'campaign_unsuspended', 'update_system_settings', 'update_plan_limits',
   'registration_invite.create', 'registration_invite.revoke', 'release_note.publish', 'release_note.draft', 'release_note.image_upload', 'release_note.remove',
   'srd.override', 'srd.reset', 'srd.image_upload', 'feedback.completed', 'bug_report.completed',
+  'mail_code_pause_started', 'mail_code_pause_ended', 'mail_code_pause_expired',
 ] as const;
 
 const SRD_PARTS = ['name', 'description', 'data', 'image'] as const;

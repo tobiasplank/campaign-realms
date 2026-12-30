@@ -4,6 +4,7 @@
    the phone's bar and sheet CampaignMenu.astro. From 68.75rem on the
    categories stand in the header; below, the bar at the bottom takes over,
    and --realm-bottom-inset keeps content, toasts and fixed buttons above it.
+   The pages outside a campaign use the same header (last part).
    ========================================================================== */
 .realm-workspace {
   --realm-head-height: 5.25rem;
@@ -632,6 +633,125 @@
 .realm-menu__face {
   width: 2.125rem;
   height: 2.125rem;
+}
+
+/* --- Pages outside a campaign (PictureLayout.astro, PageHeader.astro) ------- */
+/* The page itself scrolls and takes the header along; its edges follow the content */
+.realm-page {
+  --realm-head-height: 5.25rem;
+  --realm-page-edge: max(1.25rem, (100% - 84rem) / 2);
+}
+
+.realm-page .realm-head {
+  display: none;
+}
+
+.realm-page:has([data-head-picture]) .realm-head::before {
+  display: none;
+}
+
+.realm-page__main {
+  padding: 0 var(--realm-page-edge) 4rem;
+}
+
+.realm-page__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem 0.5rem;
+  min-height: 11rem;
+  padding-block: 1.25rem 1.5rem;
+}
+
+.realm-page__title h1 {
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: clamp(2.1875rem, 1.6rem + 2.4vw, 3.375rem);
+  font-weight: 500;
+  line-height: 1.08;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+.realm-page__title p {
+  margin-top: 0.375rem;
+  color: var(--realm-ink);
+}
+
+.realm-page__close {
+  flex-shrink: 0;
+  margin: -0.25rem -0.625rem 0 0;
+}
+
+.realm-page__tools {
+  width: 100%;
+  margin-top: auto;
+}
+
+/* Fields upon the painting: the ground lies under them, so what they say stays readable */
+.realm-page__tools .realm-input {
+  border-radius: 0.75rem;
+  background-color: color-mix(in srgb, var(--realm-ground) 78%, transparent);
+}
+
+.realm-page__tools .realm-field-label {
+  color: var(--realm-ink);
+}
+
+/* The painting is the page: on phones it stays clear, and the words stand below it */
+.realm-page[data-stage] .realm-page__title {
+  min-height: 19rem;
+}
+
+@media (min-width: 50rem) {
+  .realm-page {
+    --realm-page-edge: max(2rem, (100% - 84rem) / 2);
+  }
+
+  .realm-page .realm-head {
+    display: flex;
+    padding-inline: var(--realm-page-edge);
+  }
+
+  .realm-page .realm-head :is(.realm-head__nav, .realm-head__account) {
+    display: flex;
+  }
+
+  .realm-page .realm-head__brand {
+    margin-right: 1.125rem;
+  }
+
+  .realm-page .realm-head__name {
+    display: inline;
+  }
+
+  .realm-page .realm-head__now {
+    flex: 1;
+  }
+
+  .realm-page__title,
+  .realm-page[data-stage] .realm-page__title {
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+    min-height: 0;
+    padding-block: 1rem 2rem;
+  }
+
+  .realm-page__close {
+    display: none;
+  }
+
+  .realm-page__tools {
+    width: auto;
+    margin-top: 0;
+  }
+}
+
+@media (min-width: 80rem) {
+  .realm-page {
+    --realm-page-edge: max(3rem, (100% - 84rem) / 2);
+  }
 }
 
 @media (forced-colors: active) {

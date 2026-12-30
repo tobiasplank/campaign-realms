@@ -1,0 +1,100 @@
+---
+/**
+ * Base primitive ([ARCH-3]): a code in single places with its dash already
+ * there, over one real input (src/lib/ui/codeField.ts). `shape` says which
+ * code; with `recovery` the member may switch from the app's code to a
+ * recovery code. Scripts read it with `readCodeField(id)`. Islands: CodeField.tsx.
+ */
+import '../../styles/code-field.css';
+import { CODE_GROUPS, type CodeShape } from '../../lib/ui/codeShapes';
+
+interface Props {
+  id: string;
+  /** In a form sent by the browser; without the dash */
+  name?: string;
+  label: string;
+  shape: CodeShape;
+  /** Recovery codes count here, too */
+  recovery?: boolean;
+  /** Kinds a script may ask for later (`setCodeShape`) */
+  alsoShapes?: readonly CodeShape[];
+  hint?: string;
+  required?: boolean;
+  autofocus?: boolean;
+}
+
+const { id, name, label, shape, recovery = false, alsoShapes = [], hint, required = false, autofocus = false } = Astro.props;
+const { t } = Astro.locals;
+const shapes = [...new Set<CodeShape>([shape, ...(recovery ? (['app', 'recovery'] as const) : []), ...alsoShapes])];
+---
+
+<div
+  class="space-y-1.5 w-full"
+  data-code-field
+  data-shape={shape}
+  data-paste-empty={t('auth.codeField.pasteEmpty')}
+  data-paste-failed={t('auth.codeField.pasteFailed')}
+>
+  <div class="flex items-center justify-between gap-3">
+    <label for={id} class="block text-xs font-semibold text-fg-secondary tracking-wider uppercase font-sans">
+      <span data-code-for={shapes.filter((item) => item !== 'recovery' || !recovery).join(' ')} hidden={recovery && shape === 'recovery'}>{label}</span>
+      {recovery && <span data-code-for="recovery" hidden={shape !== 'recovery'}>{t('auth.mfaChallenge.recoveryLabel')}</span>}
+      {required && <span class="realm-text-accent ml-0.5" title={t('ui.required')}>*</span>}
+    </label>
+    <button type="button" class="realm-code-paste" data-code-paste hidden>{t('auth.codeField.paste')}</button>
+  </div>
+  <div class="realm-code">
+    <input
+      type="text"
+      id={id}
+      name={name}
+      class="realm-code__input"
+      data-code-input
+      required={required}
+      autofocus={autofocus}
+      autocomplete={shape === 'invite' ? 'off' : 'one-time-code'}
+      inputmode={shape === 'app' ? 'numeric' : 'text'}
+      autocapitalize="characters"
+      autocorrect="off"
+      spellcheck="false"
+      aria-describedby={hint ? `${id}-hint` : undefined}
+    />
+    {shapes.map((item) => (
+      <span class="realm-code__places" data-code-places={item} data-code-for={item} hidden={item !== shape} aria-hidden="true">
+        {CODE_GROUPS[item].map((size, group) => (
+          <>
+            {group > 0 && <span class="realm-code__dash">-</span>}
+            {Array.from({ length: size }, () => <span class="realm-code__place" data-code-place />)}
+          </>
+        ))}
+      </span>
+    ))}
+  </div>
+  {hint && <p id={`${id}-hint`} class="text-2xs text-fg-faint font-sans leading-tight">{hint}</p>}
+  {recovery && (
+    <button type="button" class="realm-code-switch" data-code-switch data-code-for="app recovery" hidden={shape !== 'app' && shape !== 'recovery'}>
+      <span data-code-for="app" hidden={shape === 'recovery'}>{t('auth.mfaChallenge.useRecoveryPrompt')}</span>
+      <span data-code-for="recovery" hidden={shape !== 'recovery'}>{t('auth.mfaChallenge.useTotpPrompt')}</span>
+    </button>
+  )}
+</div>
+
+<script>
+  import { codeFile } from '../../lib/ui/codeFile';
+
+  // The settings stand in every page, so what a field needs comes once it is seen
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting || !(target instanceof HTMLElement)) continue;
+      seen.unobserve(target);
+      codeFile(() => import('../../lib/ui/codeField'))
+        .then(({ wireCodeField }) => wireCodeField(target))
+        .catch((err: unknown) => {
+          console.error('[code] Loading the field failed:', err);
+          // Without its places the input is an ordinary one
+          target.dataset.codePlain = '';
+        });
+    }
+  });
+  for (const field of document.querySelectorAll('[data-code-field]:not([data-code-island])')) seen.observe(field);
+</script>

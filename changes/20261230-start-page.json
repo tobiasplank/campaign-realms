@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "minor", "accounts": "patch" },
+  "summary": "Show on the start page what the application does and where it is heading, in both languages, and give shared links a picture"
+}

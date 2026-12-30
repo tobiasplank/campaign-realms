@@ -15,19 +15,18 @@ import AdminSrdContent from '../components/admin/AdminSrdContent';
 import AdminSystem from '../components/admin/AdminSystem';
 import AdminUsers from '../components/admin/AdminUsers';
 import AdminVersions from '../components/admin/AdminVersions.astro';
+import MailCodePause from '../components/admin/MailCodePause.astro';
 import RegistrationInvites from '../components/admin/RegistrationInvites';
 import Alert from '../components/base/Alert.astro';
-import AppNavbar from '../components/base/AppNavbar.astro';
-import HeadPicture from '../components/base/HeadPicture';
 import Icon from '../components/base/Icon.astro';
-import ProfileDropdown from '../components/navigation/ProfileDropdown.astro';
-import Layout from '../layouts/Layout.astro';
+import PictureLayout from '../layouts/PictureLayout.astro';
 import { ADMIN_AREAS, adminAreaOf, adminPath, adminTabOf } from '../lib/admin/areas';
 import { loadAuditPage } from '../lib/admin/auditServer';
 import { loadAdminCampaigns, loadAdminUsers } from '../lib/admin/lists';
 import { countRows, loadAdminOverview } from '../lib/admin/overview';
 import { logApiError } from '../lib/api/errors';
 import { adminRequest } from '../lib/auth/admin';
+import { mailCodesPausedUntil } from '../lib/auth/mailPause';
 import { MFA_CHALLENGE_PATH, MFA_SETUP_PATH } from '../lib/auth/mfaGate';
 import { getSystemSettings } from '../lib/settings';
 import { formLimits } from '../lib/storage/planLimits';
@@ -53,7 +52,7 @@ const tab = asked ?? 'metrics';
 const area = adminAreaOf(tab);
 const areaName = t(`admin.areas.${area.id}.name`);
 
-const [settings, planLimits, overview, users, userCount, campaigns, campaignCount, audit] = await Promise.all([
+const [settings, planLimits, overview, users, userCount, campaigns, campaignCount, audit, mailPause] = await Promise.all([
   getSystemSettings(db, true),
   loadPlanLimits(),
   tab === 'metrics' ? loadAdminOverview(db) : null,
@@ -62,6 +61,7 @@ const [settings, planLimits, overview, users, userCount, campaigns, campaignCoun
   tab === 'campaigns' ? loadAdminCampaigns(db) : null,
   tab === 'campaigns' ? countRows(db.from('campaigns').select('id', { count: 'exact', head: true })) : null,
   tab === 'audit' ? loadAuditPage(db, { filter: 'all', before: null }, t, locale) : null,
+  tab === 'system' ? mailCodesPausedUntil(db) : null,
 ]);
 
 async function loadPlanLimits() {
@@ -71,83 +71,63 @@ async function loadPlanLimits() {
 }
 ---
 
-<Layout title={`${asked ? t('admin.pageTitle', { area: areaName }) : t('admin.title')} | ${t('nav.brand')}`}>
-  <div class="relative isolate flex min-h-screen flex-col">
-    <HeadPicture id={area.art} />
-    <AppNavbar brandHref="/dashboard">
-      <ProfileDropdown user={user} />
-    </AppNavbar>
+{/* The heading names the area as a whole, the line below it the section; phones show the section large (admin.css) */}
+<PictureLayout title={t('admin.title')} intro={asked ? areaName : t('admin.onlyAdmins')} picture={area.art} current="admin" closeHref={asked ? '/admin' : '/dashboard'}>
+  <div class="realm-admin" data-list={asked ? undefined : ''}>
+    <nav class="realm-admin__nav" aria-label={t('admin.sections')}>
+      <ul>
+        {ADMIN_AREAS.map((entry) => (
+          <li>
+            <a href={adminPath(entry.tabs[0])} class="flex min-h-11 items-center gap-3 text-xs hover:text-accent" aria-current={entry.id === area.id ? 'page' : undefined}>
+              <Icon name={entry.icon} class="shrink-0 text-lg" />
+              <span class:list={['py-1.5', entry.id === area.id && 'realm-chosen font-bold']}>{t(`admin.areas.${entry.id}.name`)}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
 
-    <main class="realm-admin flex-1" data-list={asked ? undefined : ''}>
-      <header class="realm-admin__head">
-        <div class="realm-on-picture min-w-0">
-          <h1 class="font-serif text-3xl leading-tight text-heading lg:text-5xl">
-            {asked ? <><span class="lg:hidden">{areaName}</span><span class="hidden lg:inline">{t('admin.title')}</span></> : t('admin.title')}
-          </h1>
-          <p class="text-sm">
-            <span class="lg:hidden">{asked ? t('admin.title') : t('admin.onlyAdmins')}</span>
-            <span class="hidden lg:inline">{areaName}</span>
-          </p>
-        </div>
-        <a href={asked ? '/admin' : '/dashboard'} class="realm-btn realm-btn--icon -mr-2 shrink-0 lg:hidden" aria-label={t(asked ? 'admin.closeArea' : 'admin.close')}>
-          <Icon name="close" />
-        </a>
-      </header>
-
-      <nav class="realm-admin__nav" aria-label={t('admin.sections')}>
-        <ul>
+    {!asked && (
+      <nav class="realm-admin__areas" aria-label={t('admin.sections')}>
+        <ul class="realm-surface realm-list-rule px-4">
           {ADMIN_AREAS.map((entry) => (
             <li>
-              <a href={adminPath(entry.tabs[0])} class="flex min-h-11 items-center gap-3 text-xs hover:text-accent" aria-current={entry.id === area.id ? 'page' : undefined}>
-                <Icon name={entry.icon} class="shrink-0 text-lg" />
-                <span class:list={['py-1.5', entry.id === area.id && 'realm-chosen font-bold']}>{t(`admin.areas.${entry.id}.name`)}</span>
+              <a href={adminPath(entry.tabs[0])} class="flex items-center justify-between gap-3 py-3">
+                <span class="min-w-0">
+                  <strong class="block text-sm">{t(`admin.areas.${entry.id}.name`)}</strong>
+                  <span class="text-xs text-fg-secondary">{t(`admin.areas.${entry.id}.hint`)}</span>
+                </span>
+                <Icon name="chevron-right" class="shrink-0 text-fg-secondary" />
               </a>
             </li>
           ))}
         </ul>
       </nav>
+    )}
 
-      {!asked && (
-        <nav class="realm-admin__areas" aria-label={t('admin.sections')}>
-          <ul class="realm-surface realm-list-rule px-4">
-            {ADMIN_AREAS.map((entry) => (
-              <li>
-                <a href={adminPath(entry.tabs[0])} class="flex items-center justify-between gap-3 py-3">
-                  <span class="min-w-0">
-                    <strong class="block text-sm">{t(`admin.areas.${entry.id}.name`)}</strong>
-                    <span class="text-xs text-fg-secondary">{t(`admin.areas.${entry.id}.hint`)}</span>
-                  </span>
-                  <Icon name="chevron-right" class="shrink-0 text-fg-secondary" />
-                </a>
-              </li>
-            ))}
-          </ul>
+    <div class="realm-admin__body min-w-0">
+      {area.tabs.length > 1 && (
+        <nav class="realm-tabs realm-admin__tabs mb-2" aria-label={t('admin.tabsLabel', { area: areaName })}>
+          {area.tabs.map((entry) => (
+            <a href={adminPath(entry)} class:list={['realm-tab', entry === tab && 'realm-chosen font-bold text-fg']} aria-current={entry === tab ? 'page' : undefined}>
+              {t(`admin.tabs.${entry}`)}
+            </a>
+          ))}
         </nav>
       )}
 
-      <div class="realm-admin__body min-w-0">
-        {area.tabs.length > 1 && (
-          <nav class="realm-tabs realm-admin__tabs mb-2" aria-label={t('admin.tabsLabel', { area: areaName })}>
-            {area.tabs.map((entry) => (
-              <a href={adminPath(entry)} class:list={['realm-tab', entry === tab && 'realm-chosen font-bold text-fg']} aria-current={entry === tab ? 'page' : undefined}>
-                {t(`admin.tabs.${entry}`)}
-              </a>
-            ))}
-          </nav>
-        )}
-
-        {overview && <AdminOverview overview={overview} settings={settings} seatLimit={planLimits?.max_campaign_seats ?? null} />}
-        {tab === 'users' && (users ? <AdminUsers client:load users={users} total={userCount} currentUserId={user.id} lang={locale} /> : <Alert tone="danger">{t('api.admin.loadFailed')}</Alert>)}
-        {tab === 'invites' && <RegistrationInvites client:load lang={locale} registrationOpen={settings.registration_open} />}
-        {tab === 'campaigns' && (campaigns ? <AdminCampaigns client:load campaigns={campaigns} total={campaignCount} seatLimit={planLimits?.max_campaign_seats ?? 0} lang={locale} /> : <Alert tone="danger">{t('api.admin.loadFailed')}</Alert>)}
-        {tab === 'reports' && <AdminReports client:load lang={locale} />}
-        {tab === 'srd' && <AdminSrdContent client:load lang={locale} />}
-        {tab === 'releases' && <AdminReleaseNotes client:load lang={locale} />}
-        {tab === 'versions' && <AdminVersions />}
-        {tab === 'system' && <AdminSystem client:load settings={settings} message={settings.maintenance_message ?? ''} lang={locale} />}
-        {tab === 'limits' && (planLimits ? <AdminLimits client:load limits={formLimits(planLimits)} lang={locale} /> : <Alert tone="danger">{t('admin.limitsSection.unavailable')}</Alert>)}
-        {tab === 'audit' && <AdminAudit client:load first={audit} lang={locale} />}
-      </div>
-    </main>
+      {overview && <AdminOverview overview={overview} settings={settings} seatLimit={planLimits?.max_campaign_seats ?? null} />}
+      {tab === 'users' && (users ? <AdminUsers client:load users={users} total={userCount} currentUserId={user.id} lang={locale} /> : <Alert tone="danger">{t('api.admin.loadFailed')}</Alert>)}
+      {tab === 'invites' && <RegistrationInvites client:load lang={locale} registrationOpen={settings.registration_open} />}
+      {tab === 'campaigns' && (campaigns ? <AdminCampaigns client:load campaigns={campaigns} total={campaignCount} seatLimit={planLimits?.max_campaign_seats ?? 0} lang={locale} /> : <Alert tone="danger">{t('api.admin.loadFailed')}</Alert>)}
+      {tab === 'reports' && <AdminReports client:load lang={locale} />}
+      {tab === 'srd' && <AdminSrdContent client:load lang={locale} />}
+      {tab === 'releases' && <AdminReleaseNotes client:load lang={locale} />}
+      {tab === 'versions' && <AdminVersions />}
+      {tab === 'system' && <AdminSystem client:load settings={settings} message={settings.maintenance_message ?? ''} lang={locale} />}
+      {tab === 'system' && <MailCodePause until={mailPause} />}
+      {tab === 'limits' && (planLimits ? <AdminLimits client:load limits={formLimits(planLimits)} lang={locale} /> : <Alert tone="danger">{t('admin.limitsSection.unavailable')}</Alert>)}
+      {tab === 'audit' && <AdminAudit client:load first={audit} lang={locale} />}
+    </div>
   </div>
-</Layout>
+</PictureLayout>

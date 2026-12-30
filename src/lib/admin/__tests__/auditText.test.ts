@@ -9,7 +9,7 @@ const said = (action: string, metadata: unknown) => auditText({ action, metadata
 
 describe('text of a log entry', () => {
   it('names the account and the reason', () => {
-    expect(said('user_banned', { target_username: 'rurik', reason: 'Spam' })).toEqual({ action: 'Account suspended', target: '@rurik', details: 'Reason: Spam' });
+    expect(said('user_banned', { target_username: 'rurik', reason: 'Spam' })).toEqual({ action: 'Account banned', target: '@rurik', details: 'Reason: Spam' });
     expect(said('campaign_suspended', { campaign_title: 'Salt', reason: 'Spam' })).toMatchObject({ target: 'Salt', details: 'Reason: Spam' });
   });
 

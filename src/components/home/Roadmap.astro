@@ -1,0 +1,85 @@
+---
+/**
+ * The roadmap of the start page (redesign, stage 1): a way upon parchment.
+ * Wide screens draw it as one winding way (src/lib/home/road.ts), narrow ones
+ * as a list with the way beside it. Steps: src/lib/home/roadmap.ts.
+ */
+import Artwork from '../base/Artwork';
+import BrandSeal from '../base/BrandSeal.astro';
+import Heading from '../base/Heading.astro';
+import { deckle, HERE, roadPlan, type Point } from '../../lib/home/road';
+import { ROAD_DONE, ROAD_NOW, ROAD_PLANNED, type RoadItemPicture } from '../../lib/home/roadmap';
+import longsword from './pictures/item-longsword.webp?url';
+import lantern from './pictures/item-hooded-lantern.webp?url';
+import book from './pictures/item-book.webp?url';
+import tent from './pictures/item-tent.webp?url';
+import backpack from './pictures/item-backpack.webp?url';
+import cartographer from './pictures/item-cartographers-tools.webp?url';
+const { t, locale } = Astro.locals;
+
+const PICTURES: Record<RoadItemPicture, string> = {
+  longsword,
+  'hooded-lantern': lantern,
+  book,
+  tent,
+  backpack,
+  'cartographers-tools': cartographer,
+};
+const plan = roadPlan(ROAD_DONE.length, ROAD_NOW.length, ROAD_PLANNED.length);
+const at = (point: Point | undefined) => (point ? `--x:${point[0]}%;--y:${point[1]}%` : undefined);
+const day = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const months = [...new Set(ROAD_DONE.map(({ date }) => month.format(new Date(date))))];
+---
+
+<div class="realm-road" style={`--deckle:${deckle(7, 70, 60, 5)}`}>
+  <svg class="realm-road__way" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <path data-walked d={plan.walked}></path>
+    <path d={plan.ahead}></path>
+  </svg>
+
+  <Heading tagName="h3" class="realm-road__heading" data-part="done">{t('home.road.done')} <small>{months.join(' · ')}</small></Heading>
+  <ol data-part="done">
+    {ROAD_DONE.map(({ id, date }, i) => (
+      <li style={at(plan.donePoints[i])}>
+        <time datetime={date}>{day.format(new Date(date))}</time>
+        <b>{t(`home.road.steps.${id}.title`)}</b>
+      </li>
+    ))}
+  </ol>
+
+  <p class="realm-road__here" style={at(HERE)}>
+    <b>{t('home.road.here')}</b>
+    <BrandSeal size={60} />
+  </p>
+
+  <Heading tagName="h3" class="realm-road__heading" data-part="now">{t('home.road.now')}</Heading>
+  <ol data-part="now">
+    {ROAD_NOW.map(({ id, picture }, i) => (
+      <li style={at(plan.nowPoints[i])}>
+        <img src={PICTURES[picture]} width="104" height="104" alt="" loading="lazy" decoding="async" />
+        <div>
+          <b>{t(`home.road.steps.${id}.title`)}</b>
+          <small>{t(`home.road.steps.${id}.text`)}</small>
+        </div>
+      </li>
+    ))}
+  </ol>
+
+  <Heading tagName="h3" class="realm-road__heading" data-part="planned">{t('home.road.planned')}</Heading>
+  <ol data-part="planned">
+    {ROAD_PLANNED.map(({ id }, i) => (
+      <li style={at(plan.plannedPoints[i])}>
+        {id === 'colors' ? (
+          <span class="realm-road__colors" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        ) : (
+          <Artwork id="auth-tavern" sizes="16rem" className="realm-painted-picture realm-road__picture" />
+        )}
+        <div>
+          <b>{t(`home.road.steps.${id}.title`)}</b>
+          <small>{t(`home.road.steps.${id}.text`)}</small>
+        </div>
+      </li>
+    ))}
+  </ol>
+</div>
