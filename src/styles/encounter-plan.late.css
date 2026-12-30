@@ -97,15 +97,6 @@
 }
 
 /* Number and menu go below a long name on phones */
-.realm-count-rows > * {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
-
-.realm-count-rows .realm-picture-rows__link {
-  flex: 1 1 9rem;
-}
-
 .realm-participant__end {
   display: flex;
   flex-wrap: wrap;

@@ -28,6 +28,7 @@ import { matchesKind, searchWorld, worldPath, worldRef, type WorldGraph } from '
 import type { PartyData } from '../campaign/workspace/usePartyData';
 import FactionBadge from './FactionBadge';
 import '../../styles/play.css';
+import '../../styles/fight.css';
 
 export interface FactionPickerProps {
   dictionary: TranslationDictionary;

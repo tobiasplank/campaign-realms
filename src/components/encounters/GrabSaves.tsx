@@ -59,7 +59,6 @@ export default function GrabSaves({ fight }: { fight: Fight }) {
       <Dialog
         open
         title={asked(open)}
-        icon="handshake"
         closeLabel={dictionary.ui.close}
         onClose={() => setShown(null)}
         footer={

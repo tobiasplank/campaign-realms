@@ -18,11 +18,13 @@ import { formatMeasure } from '../../lib/ui/units';
 import Alert from '../base/Alert';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
+import Dialog from '../base/Dialog';
 import NumberStepper from '../base/NumberStepper';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
 import '../../styles/fight.css';
 
+const ROWS = 'realm-surface realm-list-rule realm-picture-rows realm-count-rows';
 /** Feet a press moves someone, and the room behind the last one */
 const STEP = 5;
 const ROOM = 60;
@@ -32,7 +34,7 @@ const AHEAD = 30;
 
 type Change = Omit<PlaceEntry, 'pid'>;
 
-export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClose: () => void }) {
+export default function PursuitPlaces({ fight, onAdd, onClose }: { fight: Fight; onAdd: () => void; onClose: () => void }) {
   const { dictionary, lang, state, portraits, busy, send, pcChase, pursuitRules, campaignId, keys, nameOf } = fight;
   const t = dictionary.chase.places;
   const [changes, setChanges] = useState<ReadonlyMap<string, Change>>(new Map());
@@ -149,68 +151,81 @@ export default function PursuitPlaces({ fight, onClose }: { fight: Fight; onClos
     />
   );
   const row = (item: Combatant, text: string | null, controls: ReactNode) => (
-    <li key={item.pid} className="realm-start-row">
-      <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain />
-      <span className="min-w-28 flex-1 break-words">
-        <strong className="text-fg">{item.name}</strong>
-        {text && <span className="block text-2xs text-fg-secondary">{text}</span>}
+    <li key={item.pid}>
+      <span className="realm-picture-rows__link">
+        <CombatantAvatar combatant={item} portraits={portraits} size="sm" plain className="realm-fight-portrait" />
+        <span className="min-w-0 flex-1">
+          <span className="realm-picture-rows__name">{item.name}</span>
+          {text && <span className="realm-picture-rows__detail">{text}</span>}
+        </span>
       </span>
-      <span className="flex items-center gap-2">{controls}</span>
+      <span className="ms-auto flex items-center gap-2">{controls}</span>
     </li>
   );
 
   return (
-    <section className="rounded-xl border border-line-subtle bg-surface space-y-4 p-4" aria-labelledby="pursuit-places">
-      <h3 id="pursuit-places" className="font-serif text-lg font-semibold text-heading">
-        {t.title}
-      </h3>
-      <ul className="space-y-2">
-        {onTrack.map((item) =>
-          row(
-            item,
-            standing(item.pid),
-            <>
-              {fateNow(item.pid) === null && stepper(item, placeNow(item.pid), (at) => change(item.pid, { at }))}
-              <ActionMenu label={formatMessage(t.actions, { name: item.name })} items={menu(item)} />
-            </>,
-          ),
+    <Dialog
+      open
+      size="lg"
+      title={t.title}
+      description={t.hint}
+      closeLabel={dictionary.ui.close}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{t.cancel}</Button>
+          <Button variant="primary" busy={saving} disabled={busy !== null || missing !== null || (changes.size === 0 && joining.size === 0)} onClick={() => void apply()}>
+            {t.apply}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <ul className={ROWS}>
+          {onTrack.map((item) =>
+            row(
+              item,
+              standing(item.pid),
+              <>
+                {fateNow(item.pid) === null && stepper(item, placeNow(item.pid), (at) => change(item.pid, { at }))}
+                <ActionMenu label={formatMessage(t.actions, { name: item.name })} items={menu(item)} />
+              </>,
+            ),
+          )}
+        </ul>
+        {off.length > 0 && (
+          <section className="space-y-2" aria-labelledby="pursuit-off">
+            <h3 id="pursuit-off" className="realm-fight-heading">
+              {t.notOn}
+            </h3>
+            <ul className={ROWS}>
+              {off.map((item) => {
+                const entry = joining.get(item.pid);
+                return row(
+                  item,
+                  entry ? (entry.role === null ? standing(item.pid) : entry.role === 'quarry' ? t.toQuarry : t.toPursuer) : null,
+                  <>
+                    {entry && stepper(item, entry.at, (at) => setJoining((all) => new Map(all).set(item.pid, { ...entry, at })))}
+                    <ActionMenu
+                      label={formatMessage(t.actions, { name: item.name })}
+                      trigger={entry ? undefined : { icon: 'plus', text: t.join, className: 'realm-btn' }}
+                      items={[
+                        { id: 'quarry', label: t.toQuarry, icon: 'footprints', selected: entry?.role === 'quarry', onSelect: () => join(item.pid, 'quarry') },
+                        { id: 'pursuer', label: t.toPursuer, icon: 'footprints', selected: entry?.role === 'pursuer', onSelect: () => join(item.pid, 'pursuer') },
+                        { id: 'wayside', label: t.toWayside, icon: 'map-pin', selected: entry?.role === null, onSelect: () => join(item.pid, null) },
+                      ]}
+                    />
+                  </>,
+                );
+              })}
+            </ul>
+          </section>
         )}
-      </ul>
-      {off.length > 0 && (
-        <div className="space-y-2">
-          <h4 className="font-serif text-xs text-fg-secondary">{t.notOn}</h4>
-          <ul className="space-y-2">
-            {off.map((item) => {
-              const entry = joining.get(item.pid);
-              return row(
-                item,
-                entry ? (entry.role === null ? standing(item.pid) : entry.role === 'quarry' ? t.toQuarry : t.toPursuer) : null,
-                <>
-                  {entry && stepper(item, entry.at, (at) => setJoining((all) => new Map(all).set(item.pid, { ...entry, at })))}
-                  <ActionMenu
-                    label={formatMessage(t.actions, { name: item.name })}
-                    items={[
-                      { id: 'quarry', label: t.toQuarry, icon: 'footprints', selected: entry?.role === 'quarry', onSelect: () => join(item.pid, 'quarry') },
-                      { id: 'pursuer', label: t.toPursuer, icon: 'footprints', selected: entry?.role === 'pursuer', onSelect: () => join(item.pid, 'pursuer') },
-                      { id: 'wayside', label: t.toWayside, icon: 'map-pin', selected: entry?.role === null, onSelect: () => join(item.pid, null) },
-                    ]}
-                  />
-                </>,
-              );
-            })}
-          </ul>
-        </div>
-      )}
-      <p className="text-xs text-fg-muted">{t.hint}</p>
-      {missing && <Alert tone="warning">{missing}</Alert>}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="primary" icon="check" busy={saving} disabled={busy !== null || missing !== null || (changes.size === 0 && joining.size === 0)} onClick={() => void apply()}>
-          {t.apply}
+        <Button icon="plus" onClick={onAdd}>
+          {t.someoneNew}
         </Button>
-        <Button variant="ghost" onClick={onClose}>
-          {t.cancel}
-        </Button>
+        {missing && <Alert tone="warning">{missing}</Alert>}
       </div>
-    </section>
+    </Dialog>
   );
 }

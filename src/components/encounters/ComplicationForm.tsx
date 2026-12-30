@@ -14,11 +14,11 @@ import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
+import Dialog from '../base/Dialog';
 import NumberStepper from '../base/NumberStepper';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
-import SceneHead from './SceneHead';
 import WayFields from './WayFields';
 
 /** Feet per press of the loss */
@@ -58,24 +58,38 @@ export default function ComplicationForm({ dictionary, lang, entry, words, dc, o
     });
 
   return (
-    <section className="rounded-xl border border-line-subtle bg-surface space-y-4 p-4" aria-labelledby="complication-form">
-      <SceneHead id="complication-form" icon="pencil" title={words ? t.form.title : t.form.own} note={t.form.thisRound} />
+    <Dialog
+      open
+      title={words ? t.form.title : t.form.own}
+      description={t.form.thisRound}
+      closeLabel={dictionary.ui.close}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{t.form.cancel}</Button>
+          <Button variant="primary" disabled={own === ''} onClick={apply}>
+            {t.form.apply}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
       <TextField label={t.form.text} value={text} onChange={setText} maxLength={COMPLICATION_TEXT_MAX} required />
       <div className="space-y-1.5">
-        <p className="text-sm font-medium text-fg">{t.affects}</p>
+        <p className="realm-field-label">{t.affects}</p>
         <SegmentedControl label={t.affects} value={affects} options={AFFECTED.map((value) => ({ value, label: t.form.sides[value] }))} onChange={setAffects} />
       </div>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-fg">{t.ways}</legend>
+        <legend className="realm-field-label">{t.ways}</legend>
         {ways.map((way, index) => (
           <div key={index} className="flex flex-wrap items-end gap-2">
             <WayFields dictionary={dictionary} way={way} onChange={(next) => setWays(ways.map((other, at) => (at === index ? next : other)))} />
-            <Button size="sm" variant="ghost" icon="close" className="mb-1" aria-label={t.form.removeWay} onClick={() => setWays(ways.filter((_, at) => at !== index))} />
+            <Button icon="close" className="realm-btn--icon" aria-label={t.form.removeWay} onClick={() => setWays(ways.filter((_, at) => at !== index))} />
           </div>
         ))}
         {ways.length === 0 && <p className="text-xs text-fg-muted">{t.form.noWays}</p>}
         {ways.length < WAYS_MAX && (
-          <Button size="sm" variant="ghost" icon="plus" onClick={() => setWays([...ways, { skill: 'acrobatics', dc }])}>
+          <Button icon="plus" onClick={() => setWays([...ways, { skill: 'acrobatics', dc }])}>
             {t.form.addWay}
           </Button>
         )}
@@ -83,7 +97,7 @@ export default function ComplicationForm({ dictionary, lang, entry, words, dc, o
       {ways.length > 0 && (
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <div className="space-y-1.5">
-            <p className="text-sm font-medium text-fg">{t.fails}</p>
+            <p className="realm-field-label">{t.fails}</p>
             <NumberStepper className="min-h-[2.875rem]" value={loss} min={0} max={LOSS_MAX} step={LOSS_STEP} onChange={setLoss} label={t.fails} decreaseLabel={t.form.less} increaseLabel={t.form.more} format={(value) => formatMeasure(value, 'foot', lang)} />
           </div>
           <SelectField
@@ -96,14 +110,7 @@ export default function ComplicationForm({ dictionary, lang, entry, words, dc, o
         </div>
       )}
       <Checkbox checked={veil} onChange={setVeil} label={formatMessage(t.form.veil, { hidden: dictionary.chase.closing.hidden })} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="primary" icon="check" disabled={own === ''} onClick={apply}>
-          {t.form.apply}
-        </Button>
-        <Button variant="ghost" onClick={onClose}>
-          {t.form.cancel}
-        </Button>
       </div>
-    </section>
+    </Dialog>
   );
 }

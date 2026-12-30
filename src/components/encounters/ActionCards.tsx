@@ -11,6 +11,7 @@ import SrdAvatar from '../base/SrdAvatar';
 import Icon, { type IconName } from '../base/Icon';
 import { ACT_ICONS } from './logSymbols';
 import type { SrdImage } from '../../lib/srd/overrides';
+import { chooseByArrow } from '../../lib/ui/choice-group';
 import '../../styles/fight.css';
 
 export interface CardMark {
@@ -30,6 +31,8 @@ interface ActionCardProps {
   /** Its values, or why it can't be taken */
   detail: string | null;
   pressed: boolean;
+  /** One of a `radiogroup`: a circle at the end shows the choice */
+  radio?: boolean;
   disabled: boolean;
   /** Why it can't be taken right now: the row stays readable, in grey */
   reason?: string;
@@ -59,10 +62,16 @@ const Symbol = ({ icon }: { icon: IconName }) => (
 );
 
 /** Symbol, name and values of an action */
-export function ActionCard({ icon, picture, pictureKind = 'spell', label, when, detail, pressed, disabled, reason, marks = [], onClick, info }: ActionCardProps) {
+export function ActionCard({ icon, picture, pictureKind = 'spell', label, when, detail, pressed, radio = false, disabled, reason, marks = [], onClick, info }: ActionCardProps) {
   return (
     <div className="realm-fight-row" data-off={disabled || undefined}>
-      <button type="button" className="realm-picture-rows__link" aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+      <button
+        type="button"
+        className={`realm-picture-rows__link ${radio ? 'realm-fight-target' : ''}`}
+        {...(radio ? { role: 'radio', 'aria-checked': pressed, onKeyDown: chooseByArrow } : { 'aria-pressed': pressed })}
+        disabled={disabled}
+        onClick={onClick}
+      >
         {picture ? <SrdAvatar kind={pictureKind} image={picture} size="md" shape="square" fallback={icon} className="realm-picture-rows__picture" /> : <Symbol icon={icon} />}
         <span className="min-w-0 flex-1">
           <span className="realm-picture-rows__name">{label}</span>
@@ -71,7 +80,7 @@ export function ActionCard({ icon, picture, pictureKind = 'spell', label, when, 
           {when && <span className="realm-picture-rows__detail">{when}</span>}
           <Marks marks={marks} />
         </span>
-        {pressed && <Icon name="check-circle" className="shrink-0 text-xl text-gold" />}
+        {radio ? <span className="realm-fight-mark" aria-hidden="true" /> : pressed && <Icon name="check-circle" className="shrink-0 text-xl text-gold" />}
       </button>
       {info && <Button variant="ghost" className="realm-btn--icon" icon="info" aria-label={info.label} title={info.label} aria-haspopup="dialog" onClick={info.onOpen} />}
     </div>

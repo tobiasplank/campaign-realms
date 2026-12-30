@@ -72,12 +72,11 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
       <Dialog
         open
         title={say(t.title, { name: item.pid })}
-        icon="eye-off"
         closeLabel={dictionary.ui.close}
         onClose={close}
         footer={
           outcome ? (
-            <Button variant="secondary" onClick={close}>
+            <Button variant="primary" onClick={close}>
               {dictionary.ui.close}
             </Button>
           ) : (
@@ -94,7 +93,7 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
           </div>
           {outcome && entry.slip ? (
             <>
-              <p className="font-serif text-2xl font-semibold text-heading">{t.results[outcome]}</p>
+              <p className="realm-fight-heading realm-fight-heading--action">{t.results[outcome]}</p>
               <p className="text-sm text-fg-secondary">{formatMessage(t.total, { total: entry.slip.total })}</p>
             </>
           ) : (
@@ -106,7 +105,7 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
               <div className="flex justify-center">
                 <SegmentedControl label={t.mode} value={chosen} options={MODES.map((value) => ({ value, label: dictionary.chase.closing.modes[value] }))} onChange={setMode} />
               </div>
-              {chosen !== entry.mode && <p className="text-xs text-warning">{t.other}</p>}
+              {chosen !== entry.mode && <p className="text-sm text-warning">{t.other}</p>}
             </>
           )}
         </div>
@@ -118,12 +117,12 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
     <>
       {window()}
       {waiting.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="realm-surface realm-list-rule">
           {waiting.map(({ pid }) => (
-            <li key={pid} className="flex flex-wrap items-center gap-3 rounded-lg border border-line-gold bg-surface-sunken p-3">
+            <li key={pid} className="realm-chase-now">
               <Icon name="eye-off" className="shrink-0 text-gold" />
-              <p className="min-w-40 flex-1 text-sm text-fg">{say(t.title, { name: pid })}</p>
-              <Button size="sm" variant="primary" icon="dices" onClick={() => setShown(pid)}>
+              <p>{say(t.title, { name: pid })}</p>
+              <Button icon="dices" onClick={() => setShown(pid)}>
                 {t.open}
               </Button>
             </li>

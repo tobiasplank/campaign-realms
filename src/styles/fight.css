@@ -180,39 +180,14 @@
   }
 }
 
-/* A combatant with its choices in the windows that start a fight or pursuit */
-.realm-start-row {
-  display: flex;
+/* Rows whose choice or count goes below the name where both don't fit */
+.realm-count-rows > * {
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.6rem;
-  border: 1px solid var(--realm-border-subtle);
-  border-radius: 0.7rem;
-  background: var(--realm-bg-sunken);
+  row-gap: 0;
 }
 
-@media (min-width: 40rem) {
-  .realm-start-row__distance {
-    width: 9.5rem;
-  }
-}
-
-/* Three choices of equal width in one line on phones */
-@media (max-width: 39.99rem) {
-  .realm-start-row__choice {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
-  }
-
-  .realm-start-row__choice > * {
-    padding-inline: 0.25rem;
-  }
-}
-
-.realm-start-row__distance:empty {
-  min-width: 0;
+.realm-count-rows .realm-picture-rows__link {
+  flex: 1 1 9rem;
 }
 
 /* --- The running fight (redesign, stage 7) ---------------------------------
@@ -993,11 +968,4 @@
   40% {
     filter: drop-shadow(0 0 10px var(--realm-lamp));
   }
-}
-
-/* How a pursuit ended, one column for each group: the end screen shows it without the rest of chase.late.css */
-.realm-chase-ends {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
 }

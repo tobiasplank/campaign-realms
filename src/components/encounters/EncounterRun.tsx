@@ -413,7 +413,7 @@ export default function EncounterRun(props: EncounterRunProps) {
           fight={fight}
           panel={attackPanel}
           asked={preset?.key ?? null}
-          log={logCount(state) > 0 ? fightLog : <p className="text-xs text-fg-muted">{dictionary.encounters.stage.noActions}</p>}
+          onLog={logCount(state) > 0 ? () => setOver('log') : null}
           prompts={
             <>
               {dialogs}
@@ -430,6 +430,9 @@ export default function EncounterRun(props: EncounterRunProps) {
           onPause={() => setPausing(true)}
           onSelect={setDetail}
         />
+        <DetailDrawer open={over === 'log'} title={t.head.happened} onClose={() => setOver(null)} closeLabel={dictionary.ui.close}>
+          {over === 'log' && fightLog}
+        </DetailDrawer>
         {drawer}
       </>
     );

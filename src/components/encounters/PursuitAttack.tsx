@@ -20,6 +20,7 @@ import { grabEvent } from '../../lib/encounters/grabbing';
 import { BESIDE_FEET } from '../../lib/encounters/pursuitTrack';
 import type { EncounterState } from '../../lib/encounters/state';
 import type { Say } from '../../lib/ui/address';
+import { chooseByArrow } from '../../lib/ui/choice-group';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure, unbroken } from '../../lib/ui/units';
 import { clip } from '../../lib/validate';
@@ -52,7 +53,7 @@ interface PursuitAttackProps {
   onSend: (events: OutgoingEvent[]) => Promise<boolean>;
   onBack: () => void;
   say: Say;
-  /** Shows the button that acts: in the panel, and in the bar on phones */
+  /** Shows the button that acts */
   action: (props: { label: string; icon: 'swords' | 'handshake' | 'swap'; disabled: boolean; onClick: () => void }) => ReactNode;
 }
 
@@ -132,7 +133,7 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
   const possible = all.filter(({ reason }) => reason === null);
   const impossible = all.filter(({ reason }) => reason !== null);
   const cardOf = ({ key, icon, label, detail, reason }: (typeof all)[number]) => (
-    <ActionCard key={key} icon={icon} label={label} detail={reason === null ? detail : null} pressed={choice === key} disabled={reason !== null} reason={reason ?? undefined} onClick={() => choose(key)} />
+    <ActionCard key={key} radio icon={icon} label={label} detail={reason === null ? detail : null} pressed={choice === key} disabled={reason !== null} reason={reason ?? undefined} onClick={() => choose(key)} />
   );
 
   return (
@@ -144,7 +145,7 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
             {formatMessage(t.offList, { list: new Intl.ListFormat(lang, { type: 'conjunction' }).format(impossible.map(({ label, reason }) => formatMessage(t.offItem, { attack: label, reason: reason ?? '' }))) })}
           </span>
         )}
-        <Button size="sm" icon="arrow-left" onClick={onBack}>
+        <Button icon="arrow-left" onClick={onBack}>
           {t.back}
         </Button>
         <h4 id="pursuit-attack-title" className="realm-fight-heading">{turn.heldBy.length > 0 || turn.ran ? t.titleHeld : t.title}</h4>
@@ -152,7 +153,7 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
           <p className="text-sm text-fg-secondary">{t.none}</p>
         ) : (
           <>
-            {possible.length > 0 ? <div className={ACTION_LIST}>{possible.map(cardOf)}</div> : <p className="text-sm text-fg-secondary">{t.noneNow}</p>}
+            {possible.length > 0 ? <div className={ACTION_LIST} role="radiogroup" aria-labelledby="pursuit-attack-title">{possible.map(cardOf)}</div> : <p className="text-sm text-fg-secondary">{t.noneNow}</p>}
             {picked !== null && !strike && possible.length > 0 && <Alert tone="warning">{t.pickAgain}</Alert>}
           </>
         )}
@@ -160,7 +161,7 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
       {targets.length > 0 && (
         <div className="space-y-2">
           <h4 className="realm-fight-heading">{t.target}</h4>
-          <div className={ACTION_LIST} role="group" aria-label={t.target}>
+          <div className={ACTION_LIST} role="radiogroup" aria-label={t.target}>
             {targets.map((entry) => {
               const { pid, reached } = entry;
               const free = inReach(entry);
@@ -168,14 +169,16 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
               const chosen = target?.pid === pid;
               return (
                 who && (
-                  <button key={pid} type="button" className="realm-picture-rows__link realm-fight-target" aria-pressed={chosen} disabled={!free} onClick={() => { setAimed(pid); setWanted(null); }}>
+                  <div key={pid}>
+                  <button type="button" className="realm-picture-rows__link realm-fight-target" role="radio" aria-checked={chosen} disabled={!free} onKeyDown={chooseByArrow} onClick={() => { setAimed(pid); setWanted(null); }}>
                     <CombatantAvatar combatant={who} portraits={portraits} size="sm" className="realm-fight-portrait" />
                     <span className="min-w-0 flex-1">
                       <span className="realm-picture-rows__name">{who.name}</span>
                       <span className={`realm-picture-rows__detail ${free ? '' : 'text-warning'}`}>{`${formatMessage(t.away, { distance: feet(reached.feet) })}, ${noteOf(entry)}`}</span>
                     </span>
-                    {chosen && <Icon name="check-circle" className="shrink-0 text-xl text-gold" />}
+                    <span className="realm-fight-mark" aria-hidden="true" />
                   </button>
+                  </div>
                 )
               );
             })}
@@ -225,7 +228,7 @@ export default function PursuitAttack({ dictionary, lang, state, turn, options, 
           <h4 id="pursuit-attack-off" className="realm-fight-heading">
             {t.notNow}
           </h4>
-          <div className={ACTION_LIST}>{impossible.map(cardOf)}</div>
+          <div className={ACTION_LIST} role="radiogroup" aria-labelledby="pursuit-attack-off">{impossible.map(cardOf)}</div>
         </section>
       )}
     </>

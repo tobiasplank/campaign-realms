@@ -1,104 +1,59 @@
-/* The pursuit on its distance track (plan 20261221/05, phase 4): house rule, PursuitView.tsx and its parts.
-   PursuitView brings it for all of them, so only a page that shows a pursuit loads it. */
+/* The pursuit on its distance track (plan 20261221/05, phase 4; redesign, stage 7): house rule, PursuitView.tsx and
+   its parts. PursuitView brings it for all of them, so only a page that shows a pursuit loads it. */
 .realm-chase {
   display: grid;
-  gap: 0.75rem;
   grid-template-columns: minmax(0, 1fr);
-  max-width: 82rem;
-  margin-inline: auto;
+  gap: 1.5rem;
 }
 
-/* Turn order as chips; on phones one row that scrolls */
-.realm-chase-order {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+@media (min-width: 40rem) {
+  .realm-chase {
+    padding-bottom: 4.5rem;
+  }
 }
 
-.realm-chase-order__entry {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.25rem 0.7rem 0.25rem 0.4rem;
-  border: 1px solid var(--realm-border-subtle);
-  border-radius: 0.6rem;
-  background: none;
-  color: var(--realm-text-secondary);
+/* No search shares its line here */
+.realm-chase .realm-turn-bar {
+  margin-inline-start: 0;
 }
 
-.realm-chase-order__entry:hover {
-  background: var(--realm-bg-card-hover);
-}
+/* The surroundings begin at the top of the page, over the painting of all fights, and end below the ground they run
+   on. Not positioned against the track: like HeadPicture they lie behind the whole page */
+/* As much ground over the painting as names and dots need on the brightest and darkest of them */
+.realm-chase-art {
+  --realm-chase-veil: 67%;
 
-.realm-chase-order__entry:focus-visible {
-  outline: none;
-  box-shadow: var(--realm-focus-ring);
-}
-
-.realm-chase-order__entry[data-done='true'] .realm-chase-order__face {
-  opacity: 0.55;
-}
-
-.realm-chase-order__entry[data-current='true'] {
-  border-color: var(--realm-border-accent-strong);
-  background: var(--realm-bg-card-hover);
-  color: var(--realm-text-primary);
-  font-weight: 600;
-}
-
-.realm-chase-track {
-  position: relative;
-  overflow: hidden;
-  padding: 1rem 0.75rem 0.4rem;
-}
-
-.realm-chase-track__art,
-.realm-chase-track__art img {
   position: absolute;
-  inset: 0;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: calc(var(--realm-chase-ground) + 20rem);
+  overflow: hidden;
+  background: var(--realm-ground);
+  pointer-events: none;
+}
+
+:root[data-mode='light'] .realm-chase-art {
+  --realm-chase-veil: 73%;
+}
+
+.realm-chase-art img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  pointer-events: none;
+  object-position: 50% 60%;
 }
 
-/* The landscape stays visible: only the foot with the distances lies on the surface, and the texts of the figures
-   carry a tight glow of it around their letters. It moves with them, so they keep 4.5:1 wherever a figure stands */
-.realm-chase-track {
-  --realm-chase-shade: color-mix(in srgb, var(--realm-bg-card) 97%, transparent);
-}
-
-.realm-chase-track__art ~ * .realm-chase-figure__text {
-  --glow: var(--realm-bg-card);
-  text-shadow: 0 0 2px var(--glow), 0 0 2px var(--glow), 0 0 2px var(--glow), 0 0 2px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow), 0 0 3px var(--glow), 0 0 4px var(--glow), 0 0 4px var(--glow), 0 0 5px var(--glow), 0 0 6px var(--glow), 0 0 8px var(--glow), 0 0 12px var(--glow);
-}
-
-.realm-chase-track__art ~ * .realm-chase-breath i {
-  box-shadow: 0 0 3px 1px var(--realm-bg-card);
-}
-
-.realm-chase-track__art {
-  opacity: 0.25;
-}
-
-/* On parchment less of a picture makes it lighter, so it is darkened itself */
-:root[data-mode='light'] .realm-chase-track__art {
-  opacity: 0.7;
-  filter: brightness(0.58);
-}
-
-/* Painted darker than the others, so the dark surface may take less of them */
-:root:not([data-mode='light']) .realm-chase-track__art[data-surroundings='market'],
-:root:not([data-mode='light']) .realm-chase-track__art[data-surroundings='caves'] {
-  opacity: 0.33;
-}
-
-.realm-chase-track__foot {
+.realm-chase-art::after {
+  content: '';
   position: absolute;
-  inset: auto 0 0;
-  height: 6.25rem;
-  background: linear-gradient(to top, var(--realm-chase-shade) 58%, transparent);
-  pointer-events: none;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--realm-ground) calc(var(--realm-chase-veil) + 8%), transparent) 0,
+    color-mix(in srgb, var(--realm-ground) var(--realm-chase-veil), transparent) 30%,
+    color-mix(in srgb, var(--realm-ground) calc(var(--realm-chase-veil) + 4%), transparent) 70%,
+    var(--realm-ground) 98%
+  );
 }
 
 .realm-chase-figure {
@@ -106,11 +61,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.12rem;
-  padding: 0;
-  border: 0;
-  border-radius: 0.5rem;
-  background: none;
+  gap: 0.25rem;
   transform: translateX(-50%);
   transition: left 0.6s ease;
   text-align: center;
@@ -118,43 +69,33 @@
   cursor: pointer;
 }
 
-.realm-chase-figure:focus-visible {
-  outline: none;
-  box-shadow: var(--realm-focus-ring);
-}
-
 .realm-chase-figure__text {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.12rem;
   max-width: 100%;
-  margin-top: 0.3rem;
+  font-size: var(--text-2xs);
+  color: var(--realm-ink);
 }
 
-/* The padding leaves room for the glow, which the cut would end at the letters */
 .realm-chase-figure__name {
   display: -webkit-box;
-  max-width: calc(100% + 1rem);
-  margin: -0.35rem -0.5rem -0.2rem;
-  padding: 0.35rem 0.5rem 0.2rem;
+  max-width: 100%;
   overflow: hidden;
-  color: var(--realm-text-primary);
-  font-weight: 600;
+  font-weight: 700;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 
-.realm-chase-figure[data-role='quarry'] .realm-chase-figure__name {
-  color: var(--realm-text-accent);
+[aria-current='step'] > .realm-chase-figure .realm-chase-figure__name {
+  text-decoration: underline 2px var(--realm-lamp);
+  text-underline-offset: 0.25em;
 }
 
-.realm-chase-figure[data-front='true'] .realm-chase-figure__face {
-  border-radius: 0.55rem;
-  outline: 3px solid var(--realm-border-gold);
-  outline-offset: 2px;
+.realm-chase-figure:hover .realm-chase-figure__name {
+  color: var(--realm-action);
 }
 
 .realm-chase-figure__count {
@@ -162,97 +103,174 @@
   top: -0.6rem;
   right: -0.9rem;
   padding: 0 0.35rem;
-  border: 1px solid var(--realm-border-default);
   border-radius: 99px;
-  background: var(--realm-bg-canvas);
-  color: var(--realm-text-primary);
+  background: var(--realm-forest-deep);
+  color: var(--btn-primary-color);
   font-size: var(--text-2xs);
 }
 
+/* Free sprints: golden dots, used ones an empty ring */
 .realm-chase-breath {
   display: inline-flex;
-  gap: 3px;
+  gap: 0.25rem;
   align-items: center;
-  height: 0.9rem;
+  height: 1rem;
 }
 
 .realm-chase-breath i {
-  width: 0.6rem;
-  height: 0.6rem;
-  border: 1.5px solid var(--realm-text-accent);
-  border-radius: 99px;
-  background: var(--realm-text-accent);
+  width: 0.6875rem;
+  height: 0.6875rem;
+  border: 1.5px solid var(--realm-lamp);
+  border-radius: 50%;
+  background: var(--realm-lamp);
 }
 
 .realm-chase-breath i[data-used='true'] {
-  border-color: var(--realm-text-muted);
-  background: transparent;
+  border-color: var(--realm-ink);
+  background: none;
+}
+
+.realm-chase-ground {
+  position: absolute;
+  inset-inline: 0;
+  height: 0.4375rem;
+  background: var(--realm-ink);
+  mask: var(--realm-stroke-bar);
 }
 
 .realm-chase-hiding {
   position: absolute;
   top: 0;
-  left: 0;
-  border-right: 2px dashed var(--realm-text-gold);
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--realm-border-gold) 12%, transparent));
+  border-left: 2px dashed var(--realm-lamp);
 }
 
-.realm-chase-status > div {
+:is(.realm-chase-hiding__name, .realm-chase-direction) {
+  position: absolute;
+  white-space: nowrap;
+  font-size: var(--text-2xs);
+}
+
+.realm-chase-hiding__name {
+  font-weight: 700;
+  color: var(--realm-lamp);
+}
+
+.realm-chase-direction {
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--realm-ink-soft);
+}
+
+.realm-chase-columns {
   display: grid;
-  gap: 0.5rem;
-  grid-template-columns: 7rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem 2.5rem;
+  align-items: start;
 }
 
-/* Phones: the action and "End turn" side by side in the bar at the bottom; the panel's own button stays away */
-.realm-chase-bar__buttons {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.realm-chase-bar__note {
-  padding: 0.25rem 0.35rem 0.6rem;
-}
-
-.realm-chase-bar__note:empty {
-  display: none;
-}
-
-.realm-chase-bar__inner {
-  padding: 0.5rem;
-  border: 1px solid var(--realm-border-default);
-  border-radius: 0.9rem;
-  background: var(--realm-bg-canvas);
-}
-
-.realm-chase-bar__inner .realm-btn {
-  flex: 1 1 auto;
+.realm-chase-columns > * {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
   min-width: 0;
-  padding-inline: 0.6rem;
 }
 
-/* Two whole labels beside each other leave no room for the icons */
-.realm-chase-bar__inner .realm-btn svg {
+.realm-chase-columns > :empty {
   display: none;
 }
 
-@media (max-width: 39.99rem) {
-  .realm-btn.realm-chase-twin {
+@media (min-width: 64rem) {
+  .realm-chase-columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .realm-chase-columns[data-three] {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* Two ways to act beside each other */
+@media (min-width: 48rem) {
+  .realm-chase-choices:has(> :nth-child(2)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .realm-chase-choices > :nth-child(2)::before {
     display: none;
   }
+}
 
-  .realm-chase-order {
-    flex-wrap: nowrap;
-    padding-bottom: 0.25rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
+.realm-chase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+}
 
-  .realm-chase-order__entry {
-    flex-shrink: 0;
-    white-space: nowrap;
-  }
+.realm-chase-actions--links {
+  column-gap: 1.125rem;
+}
 
-  .realm-chase-status > [data-empty='true'] {
-    display: none;
+.realm-chase-means {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+}
+
+/* One thing to do or to know at once, golden ground */
+.realm-chase-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+  padding: 0.625rem 0.875rem;
+}
+
+.realm-chase-now > p {
+  flex: 1 1 10rem;
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+/* In the window its title already asks */
+dialog .realm-chase-hurdle__title {
+  display: none;
+}
+
+.realm-chase-value {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.375rem 0.75rem;
+  font-size: var(--text-2xs);
+  text-align: start;
+  cursor: pointer;
+}
+
+.realm-chase-value > b {
+  flex: 1;
+  min-width: 0;
+  text-align: end;
+}
+
+.realm-chase-caught {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 2rem;
+  align-items: center;
+}
+
+@media (min-width: 48rem) {
+  .realm-chase-caught:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
   }
 }
