@@ -2,5 +2,5 @@
   "parts": {
     "design-system": "patch"
   },
-  "summary": "Rows with a picture, tabs with their symbol above the word, and a painted button whose ends keep their size when it is long; surfaces without seams at 125 and 150 percent, and a visible keyboard focus where it was missing"
+  "summary": "Rows with a picture, tabs with symbols above the words, long painted buttons with whole ends, surfaces without seams and a visible keyboard focus"
 }

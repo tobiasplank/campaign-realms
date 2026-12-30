@@ -20,11 +20,11 @@
 }
 
 /* Green words reach onto the bright part of the painting: a soft patch of the ground behind them */
-.realm-overview__head .realm-btn--ghost {
+.realm-overview__head [class*="btn--ghost"] {
   isolation: isolate;
 }
 
-.realm-overview__head .realm-btn--ghost::before {
+.realm-overview__head [class*="btn--ghost"]::before {
   content: "";
   position: absolute;
   inset: 0 -0.5rem;
