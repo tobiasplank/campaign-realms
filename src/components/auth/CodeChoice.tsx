@@ -116,8 +116,8 @@ export default function CodeChoice({ labels, codeLabels, shared, appOnly, next }
         <img src={key.qrCode} alt={shared.qrAlt} width={192} height={192} className="mx-auto h-48 w-48 rounded-lg bg-qr p-2" />
         <div className="rounded-lg bg-surface-sunken px-4 py-3">
           <p className="text-xs text-fg-muted">{labels.keyLabel}</p>
-          <div className="flex items-center justify-between gap-3">
-            <code className="min-w-0 break-words font-mono text-sm text-fg select-all">{groupedKey(key.secret)}</code>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <code className="min-w-0 basis-44 grow break-words font-mono text-sm text-fg select-all">{groupedKey(key.secret)}</code>
             {/* The spaces only help reading */}
             <Button variant="ghost" size="sm" icon="copy" className="shrink-0" onClick={() => void copy(key.secret, shared.keyCopied)}>
               {labels.copyKey}
