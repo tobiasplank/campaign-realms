@@ -380,6 +380,11 @@
   mask: var(--realm-picture-edge);
 }
 
+/* Always there, as on phones: the row has no other sign that it opens */
+.realm-weapon-card .realm-info-dot--marker {
+  opacity: 1;
+}
+
 /* The condition as a stroke below the picture, from red over yellow to green */
 .realm-weapon-card__wear {
   display: block;
@@ -593,6 +598,10 @@
   border-radius: 0;
 }
 
+.realm-sheet-head__backdrop {
+  display: none;
+}
+
 .realm-sheet-head__change {
   position: absolute;
   right: 1.25rem;
@@ -787,6 +796,16 @@
     background: var(--realm-ground);
   }
 
+  /* What scrolls away fades below the tabs instead of standing cut in half */
+  .realm-sheet-bar[data-stuck]::after {
+    content: "";
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 1rem;
+    background: linear-gradient(var(--realm-ground), transparent);
+    pointer-events: none;
+  }
+
   /* The island above a checkpoint keeps that place */
   :root:has(.realm-checkpoint-island) .realm-sheet-bar {
     position: static;
@@ -855,13 +874,37 @@
     max-width: none;
     height: min(21rem, 100vw);
     margin: 0 calc(50% - 50vw) -6.5rem;
-    mask: linear-gradient(#000 45%, transparent 97%);
+    mask: linear-gradient(#000 52%, transparent 97%);
   }
 
-  /* As tall as its frame, also where that is taller than the phone is wide */
+  /* The whole square, as wide as it is tall; its sides run into the backdrop */
   .realm-sheet-head__image {
+    position: relative;
+    width: auto;
     height: 100%;
-    aspect-ratio: auto;
+    margin-inline: auto;
+    background: none;
+    mask:
+      linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent),
+      linear-gradient(transparent, #000 14%);
+    mask-composite: intersect;
+  }
+
+  .realm-sheet-head__backdrop {
+    display: block;
+    position: absolute;
+    inset: -1.5rem;
+    overflow: hidden;
+    filter: blur(1.75rem);
+  }
+
+  .realm-sheet-head__backdrop .realm-sheet-head__image {
+    width: 100%;
+    mask: none;
+  }
+
+  .realm-sheet-head__backdrop :is(.realm-sheet-head__change, svg) {
+    display: none;
   }
 
   /* The navbar scrolls away: name, values and tabs are what stays */
@@ -879,8 +922,9 @@
   }
 
   body:has([data-head-picture]) .realm-sheet-head__picture {
-    height: calc(min(21rem, 100vw) + 2rem);
+    height: calc(min(21rem, 100vw) + 3.5rem);
     margin-top: calc(-1 * (var(--realm-sheet-over) + 1.5rem));
+    padding-top: 3.25rem;
   }
 
   /* The way back is an arrow beside the logo, upon the portrait where the logo has a bar of its own */
@@ -962,7 +1006,7 @@
 
     body:has([data-head-picture]) & .realm-sheet-head__picture,
     .realm-sheet-head__picture {
-      height: 14rem;
+      height: 16rem;
       margin-bottom: -5rem;
     }
 
@@ -998,7 +1042,12 @@
 
   .realm-sheet-head__actions > a:not(.realm-btn--primary) {
     gap: 0.25rem;
-    padding-inline: 0.3125rem;
+    padding-inline: 0.25rem;
+    font-size: var(--text-xs);
+  }
+
+  .realm-sheet-head__actions {
+    gap: 0;
   }
 
   /* In line with the name above it */

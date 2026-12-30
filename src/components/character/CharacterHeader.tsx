@@ -60,6 +60,10 @@ export function CharacterHeader({
   return (
     <header className="realm-sheet-head">
       <div className="realm-sheet-head__picture" {...drop}>
+        {/* Phones: the whole portrait stands below the bar, its colors fill what is left around it */}
+        <div className="realm-sheet-head__backdrop" aria-hidden="true">
+          {portrait}
+        </div>
         {portrait}
       </div>
       <div className="realm-sheet-head__identity">

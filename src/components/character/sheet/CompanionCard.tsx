@@ -24,7 +24,7 @@ import '../../../i18n/parts/sheetInfo';
 import '../../../i18n/parts/vocabulary';
 import { localDice } from '../../../lib/play/dice';
 import { activeConditions } from '../../../lib/play/conditions';
-import { abilityModifier, companionHp, creatureAttack, creatureMaxHp, setCompanionCondition, setCompanionNotes, COMPANION_PLAY_LIMITS, type CompanionPlay, type CreatureAttack } from '../../../lib/play/companions';
+import { abilityModifier, companionHp, creatureAttack, creatureMaxHp, hitEffect, setCompanionCondition, setCompanionNotes, COMPANION_PLAY_LIMITS, type CompanionPlay, type CreatureAttack } from '../../../lib/play/companions';
 import { companionPool, type HitPointChange } from '../../../lib/play/hitPointPool';
 import { companionPlay, setCompanionPlay, type CharacterPlayState } from '../../../lib/play/state';
 import type { Summon } from '../../../lib/play/summons';
@@ -332,6 +332,7 @@ function Attacks({ attacks, image, roller, dictionary }: { attacks: readonly Nam
         {attacks.map((attack) => {
           const crit = critical === attack.name;
           const damage = attack.damage && localDice(attack.damage, rolls);
+          const effect = hitEffect(attack.text);
           return (
             <li key={attack.name} className="realm-weapon-card realm-cover">
               <div className="flex items-start gap-3">
@@ -343,6 +344,7 @@ function Attacks({ attacks, image, roller, dictionary }: { attacks: readonly Nam
                     <span className="font-serif text-lg leading-tight font-semibold text-heading">{attack.name}</span>
                   </button>
                   <p className="text-2xs text-fg-secondary">{facts(attack)}</p>
+                  {effect && <p className="line-clamp-2 text-2xs text-fg-secondary">{effect}</p>}
                 </div>
                 <InfoMarker className="mt-1" />
               </div>
