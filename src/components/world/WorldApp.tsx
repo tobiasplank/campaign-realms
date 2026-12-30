@@ -78,6 +78,8 @@ type Dictionary = TranslationDictionary;
 /** The family tree or the folders; the choice stays on this device */
 type WorldView = 'tree' | 'folders';
 const VIEW_KEY = 'realm.world.view';
+/** Marks the step of the browser's history an open entry stands for */
+const INSIDE = 'realmWorldInside';
 
 function firstView(): WorldView {
   try {
@@ -234,6 +236,36 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     if (openGone) back();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the entry goes; `back` is new with every render
   }, [openGone]);
+
+  // The back button leads from an entry, a form or the whereabouts to where they were opened, not out of the world
+  const inside = selected !== null || editing !== null || placing;
+  const close = useRef(() => {});
+  const formOver = useRef(false);
+  formOver.current = selected !== null && editing !== null;
+  close.current = () => {
+    setPlacing(false);
+    back();
+  };
+  useEffect(() => {
+    if (!inside) return;
+    window.history.pushState({ ...window.history.state, [INSIDE]: true }, '');
+    let left = false;
+    const onBack = () => {
+      if (formOver.current) {
+        // A form over an entry closes first
+        window.history.pushState({ ...window.history.state, [INSIDE]: true }, '');
+        return setEditing(null);
+      }
+      left = true;
+      close.current();
+    };
+    window.addEventListener('popstate', onBack);
+    return () => {
+      window.removeEventListener('popstate', onBack);
+      // Closed on the page: the step taken for it goes as well, unless a link already leads elsewhere
+      if (!left && window.history.state?.[INSIDE]) window.history.back();
+    };
+  }, [inside]);
 
   // On its way before the first entry is chosen: the page scrolls to one that is there
   const anyEntry = !!graph && graph.nodes.length > 0;
@@ -420,7 +452,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
         ) : (
           <WorldTree tree={tree} graph={graph} folders={folders} articles={articles} dictionary={dictionary} found={found} last={last} onOpen={openFromTree} tools={tools} aside={aside} beside={loose.length > 0 || takeOver !== null} />
         )}
-        {graph && tree.length === 0 && <p className="text-fg-secondary">{t.nothingFound}</p>}
+        {graph && tree.length === 0 && <p className="text-fg-secondary">{t.noneOfKind}</p>}
         {newEntry('realm-module-new lg:hidden')}
       </div>
     );
@@ -437,7 +469,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           ) : (
             <div className="realm-world-scroll grid gap-8">
               {query.trim() ? <WorldResults {...entries} results={results} graph={graph} /> : <WorldFolders {...entries} tree={tree} folders={folders} />}
-              {(query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-fg-secondary">{t.nothingFound}</p>}
+              {(query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-fg-secondary">{query.trim() ? t.nothingFound : t.noneOfKind}</p>}
               {!query.trim() && aside}
               {props.isDm && (
                 <div className="flex flex-wrap gap-x-4">
