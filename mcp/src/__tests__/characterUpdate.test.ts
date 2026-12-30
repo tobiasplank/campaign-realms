@@ -27,7 +27,7 @@ function loaded(over: Partial<LoadedCharacter> = {}): LoadedCharacter {
   return {
     id: 'c1', publicId: 'p1', own: null, ownerId: 'u1', status: 'complete', campaign: null,
     card: { version: 1, name: 'Brom', portrait: null, classLabel: 'Fighter', speciesLabel: 'Human', level: 1 },
-    section: { version: 1, build, notes: '' }, story, play: emptyPlayState(), playKey: { key: new Uint8Array(32), keyVersion: 1 },
+    section: { version: 1, build, notes: '' }, story, play: emptyPlayState(), sheetRevision: 1, playKey: { key: new Uint8Array(32), keyVersion: 1 },
     sheet, content: srd, labels: labels[0], ledger: null, holdings: null, rules: null, standing: null, approval: null, proposal: null, missing: [], storyHidden: false, ...over,
   };
 }

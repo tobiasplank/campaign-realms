@@ -13,7 +13,7 @@ import type { EncounterResult } from '../../lib/encounters/events';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
 import { rewardXp } from '../../lib/encounters/reward';
 import type { EncounterState } from '../../lib/encounters/state';
-import { storeLootPrefill, type LootFight } from '../../lib/items/lootPrefill';
+import type { LootFight } from '../../lib/items/lootPrefill';
 import type { MonsterData } from '../../lib/srd/schema';
 import { codeFile } from '../../lib/ui/codeFile';
 import type { OpenEncountersProps } from './encounterPages';
@@ -56,10 +56,11 @@ export function useFightLoot({ campaignId, campaignBase, identity, sources: rule
   const prepareLoot = useCallback(
     async (state: EncounterState, fight: LootFight, result?: EncounterResult) => {
       if (!keys) return;
-      const sources = sourcesOf(defeatedOf(state));
-      // With the items comes the code that works the loot out
-      const [{ fightLoot }, items, creatures] = await Promise.all([codeFile(() => import('./lootItems')), loadItems(), defeatedCreatures(sources, keys)]);
-      storeLootPrefill(campaignId, await fightLoot({ campaignId, keys, identity, sources: rules, dictionary, state, defeated: defeatedOf(state), items, creatures, fight, result }));
+      const defeated = defeatedOf(state);
+      const sources = sourcesOf(defeated);
+      // With the items comes the code that works the loot out (lootHandoff.ts)
+      const [{ handOverLoot }, items, creatures] = await Promise.all([codeFile(() => import('./lootItems')), loadItems(), defeatedCreatures(sources, keys)]);
+      await handOverLoot({ campaignId, keys, identity, sources: rules, dictionary, state, fight, result, defeated, creatures, items });
       window.location.assign(`${campaignBase}/players/distribute?loot=1`);
     },
     [keys, campaignId, campaignBase, identity, rules, dictionary, loadItems, defeatedCreatures],

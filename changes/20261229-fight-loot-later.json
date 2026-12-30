@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch" },
+  "summary": "The code that reads the characters' sheets, starts a fight, adds someone to it and hands its loot over loads on its own, and the page says so when it can't be loaded"
+}

@@ -57,15 +57,14 @@ import {
   CharacterApiError,
   createCharacter,
   createCheckpoint,
-  newSectionHandle,
   openOwnSection,
   saveSectionWithLog,
   setCharacterStatus,
-  type SectionHandle,
   type SectionValues,
   setCharacterReserve,
   deletePortrait,
 } from '../../../lib/characters/client';
+import { saveDraft, type StoredDraft } from '../../../lib/characters/ownSave';
 import { replacedPictures } from '../../../lib/characters/replacedPictures';
 import { withCurrentRefs, type ContentSource, type RulesContent } from '../../../lib/rules/srd521/content';
 import { collectReferences, relinkFormerRefs } from '../../../lib/rules/srd521/references';
@@ -85,7 +84,6 @@ import { resolveBuild, type ResolvedBuild } from '../../../lib/rules/srd521/choi
 import { isComplete, validateCharacterBuild } from '../../../lib/rules/srd521/validate';
 import { createEmptyBuild } from '../../../lib/rules/srd521/index';
 import { isEmptyProfile, parseCharacterProfile, parseCharacterSheet, SECTION_VERSION, STORY_FIELDS, type StoryField } from '../../../lib/rules/srd521/parse';
-import type { CharacterSectionName } from '../../../lib/crypto/characterSections';
 
 /** Only for a character whose keys changed; it brings the handover of its inventory */
 const RekeyNotice = later(() => import('../RekeyNotice'), { spinner: true });
@@ -169,13 +167,8 @@ export function toSections(draft: CharacterDraft, labels: RulesLabels, resolved:
 
 type SaveState = { kind: 'idle' | 'pending' | 'saving' | 'saved' } | { kind: 'failed'; message: string };
 
-export interface Stored {
-  id: string;
+export interface Stored extends StoredDraft {
   publicId: string;
-  keyVersion: number;
-  handles: Partial<Record<CharacterSectionName, SectionHandle>>;
-  /** JSON of the last saved value per section, to skip unchanged sections */
-  saved: Partial<Record<CharacterSectionName, string>>;
 }
 
 /** True when the build names campaign content (class, background, species or any pick) */
@@ -323,7 +316,7 @@ export function Editor({
       if (editing && stored.current) await createCheckpoint(stored.current.id, 'before_change');
       if (!stored.current) {
         const created = await createCharacter(reserve && campaign?.dm ? campaign.id : undefined);
-        stored.current = { ...created, handles: {}, saved: {} };
+        stored.current = { ...created, handles: {}, saved: {}, from: {} };
         // The template only seeds a new character; the edit page doesn't need it.
         const search = new URLSearchParams(window.location.search);
         search.delete('premade');
@@ -332,21 +325,12 @@ export function Editor({
         noteCampaign();
       }
       const target = stored.current;
-      const sections = toSections(draft, labels, resolveBuild(draft.build, content), content);
-      for (const section of ['sheet', 'card', 'story'] as const) {
-        const value = sections[section];
-        if (!value) continue;
-        const json = JSON.stringify(value);
-        if (target.saved[section] === json) continue;
-        const handle = target.handles[section] ?? newSectionHandle(target.keyVersion);
-        const previous = target.saved[section];
-        const saved = await saveSectionWithLog(target.id, section, value as SectionValues[typeof section], handle, identity, !editing);
-        target.handles[section] = saved.handle;
-        target.saved[section] = json;
+      const sections = await saveDraft(target, toSections(draft, labels, resolveBuild(draft.build, content), content), identity, editing, async (section, value, handle, previous) => {
+        const saved = await saveSectionWithLog(target.id, section, value, handle, identity, !editing);
         // A character in a campaign: the log entry gets the changes and the rule check
         const rules = assignedRules ?? campaign?.rules;
-        if (section === 'sheet' && saved.logId && campaignId && rules) {
-          const after = value as SectionValues['sheet'];
+        const after = section === 'sheet' ? parseCharacterSheet(value) : null;
+        if (after && saved.logId && campaignId && rules) {
           await reportSheetSave({
             campaignId,
             logId: saved.logId,
@@ -361,7 +345,8 @@ export function Editor({
             conform: toConformRules(rules, false),
           });
         }
-      }
+        return saved.handle;
+      });
       if (sections.card) {
         storedPortrait.current = sections.card.portrait?.path ?? null;
         pictures.stored(storedPortrait.current);
@@ -369,7 +354,7 @@ export function Editor({
       savedSnapshot.current = snapshot;
       setSaveState({ kind: JSON.stringify(latest.current) === snapshot ? 'saved' : 'pending' });
     } catch (err) {
-      const message = err instanceof CharacterApiError ? err.message : dictionary.characters.errors.saveFailed;
+      const message = err instanceof CharacterApiError ? (err.status === 409 ? dictionary.characters.errors.revisionConflict : err.message) : dictionary.characters.errors.saveFailed;
       // A conflict means another tab wrote newer revisions; stop instead of overwriting.
       if (err instanceof CharacterApiError && err.status === 409) blocked.current = true;
       failure.current = new CharacterApiError(err instanceof CharacterApiError ? err.status : 500, message);
@@ -673,7 +658,7 @@ async function openRecord(record: CharacterRecord, identity: Identity): Promise<
   if ((!card.ok && card.reason === 'damaged') || (!sheet.ok && sheet.reason === 'damaged') || (!story.ok && story.reason === 'damaged')) {
     return null;
   }
-  const stored: Stored = { id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {} };
+  const stored: Stored = { id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {}, from: {} };
   if (sheet.ok) {
     stored.handles.sheet = sheet.handle;
     stored.saved.sheet = JSON.stringify(sheet.value);
@@ -686,6 +671,7 @@ async function openRecord(record: CharacterRecord, identity: Identity): Promise<
     stored.handles.story = story.handle;
     stored.saved.story = JSON.stringify(story.value);
   }
+  stored.from = { ...stored.saved };
   return { draft: draftOf(card.ok ? card.value : null, sheet.ok ? sheet.value : null, story.ok ? story.value : null), stored };
 }
 
@@ -854,7 +840,7 @@ function CharacterWizard({ userId, ...props }: CharacterWizardProps) {
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <EditGate record={props.record} identity={identity} lang={props.lang}>
+        <EditGate record={props.record} identity={identity} lang={props.lang} edits>
           {campaignId ? (
             <CampaignBody {...props} identity={identity} dictionary={dictionary} campaignId={campaignId} />
           ) : (

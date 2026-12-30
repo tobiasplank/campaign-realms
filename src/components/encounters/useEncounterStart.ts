@@ -5,34 +5,31 @@
  * fresh, builds the events and sends them only when all of them are ready and
  * checked.
  */
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/encounters';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import { findMonster, StatBlocksError } from '../../lib/companions/creatures';
-import { encounterErrorText, encounterErrorTone, type OutgoingEvent } from '../../lib/encounters/client';
+import { encounterErrorText, encounterErrorTone } from '../../lib/encounters/client';
 import { appendEvents, EventCheckError, IncompleteStartError, launchEncounter } from '../../lib/encounters/sending';
-import { concealOpponents } from '../../lib/encounters/conceal';
 import { difficultyOf, partyBudget, type Difficulty } from '../../lib/encounters/difficulty';
-import { COMBATANTS_MAX, initChunks, joinChunks, PLACE_MAX, statsChunks, type CombatantImage } from '../../lib/encounters/events';
+import { COMBATANTS_MAX, type CombatantImage } from '../../lib/encounters/events';
 import { loadCombatantImages, loadCreatureTypes, loadNpcPortraits } from '../../lib/encounters/images';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
 import { isFightStale, reloadedFight } from '../../lib/encounters/liveFight';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { loadOpponentFacts, NO_GEAR } from '../../lib/encounters/opponents';
-import { placeSurroundings } from '../../lib/encounters/placeSurroundings';
-import { campOf, participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
+import { participantKey, type EncounterPayload, type EncounterSide, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { factsKey, opponentGroups, opponentsXp } from '../../lib/encounters/reward';
-import { savePreparedEncounter, type CombatStats, type EncounterSources, type OpenEncounter, type SourceOption } from '../../lib/encounters/sources';
+import { markPlayed, type CombatStats, type EncounterSources, type OpenEncounter, type SourceOption } from '../../lib/encounters/sources';
 import type { useRunningFight } from '../../lib/encounters/useRunningFight';
 import type { MonsterData } from '../../lib/srd/schema';
 import { codeFile, CodeFileError } from '../../lib/ui/codeFile';
 import { formatMessage } from '../../lib/ui/format';
 import { queueToast, showLastingToast, showToast } from '../../lib/ui/toast';
 import { reloadPage } from '../../lib/ui/unsavedText';
-import { clip } from '../../lib/validate';
-import { parseWorldRef } from '../../lib/world';
+import { whenIdle } from '../../lib/ui/whenIdle';
 import type { usePartyData } from '../campaign/workspace/usePartyData';
 import type { useWorldGraph } from '../world/useWorldGraph';
 import { fightHref, type OpenEncountersProps } from './encounterPages';
@@ -59,7 +56,7 @@ interface StartContext {
 /** Only a start needs these, so the page opens without them */
 const launching = () => codeFile(() => import('../../lib/encounters/launch'));
 const npcCode = () => codeFile(() => import('./npcGear'));
-const sorting = () => codeFile(() => import('../../lib/encounters/factionLaunch'));
+const arranging = () => codeFile(() => import('../../lib/encounters/launchEvents'));
 
 export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants: { options, names, levelsOf }, setBusy, onStarted }: StartContext) {
   const { identity, dictionary } = props;
@@ -67,6 +64,8 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   /** Someone is being added; the ref also stops a second click before the next render */
   const sending = useRef(false);
   const [adding, setAdding] = useState(false);
+  // There before the click, also in a page that stays open over a release; a failure is told on the click
+  useEffect(() => whenIdle(() => void Promise.all([launching(), arranging()]).catch(() => undefined)), []);
 
   /** NPC values are read fresh from their sheets on every start, so wounds carry over */
   const npcStatsFor = async (participants: readonly PreparedParticipant[]): Promise<Map<string, CombatStats>> => {
@@ -111,9 +110,10 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
   );
   const creatures = useMemo(() => new Map<string, Partial<MonsterData>>(options.creature.flatMap((option) => (option.statBlock ? [[option.ref, option.statBlock.data] as const] : []))), [options.creature]);
 
-  /** The sheets with what everyone carries, for initiative; a failure starts the fight without them */
+  /** The sheets with what everyone carries, for initiative; a failure starts the fight without them, but never one of our own files: loading the page brings it back */
   const completeSheets = () =>
     loadSheets().catch((err: unknown) => {
+      if (err instanceof CodeFileError) throw err;
       console.error('[encounters] Reading the sheets failed:', err);
       return sheets;
     });
@@ -163,9 +163,9 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     if (!keys) return;
     setBusy(true);
     try {
-      const [{ buildLaunch, rewardPlan }, { launchFactions, withoutSides }, npcStats, images, complete, difficulty] = await Promise.all([
+      const [{ buildLaunch, rewardPlan }, { launchEvents }, npcStats, images, complete, difficulty] = await Promise.all([
         launching(),
-        sorting(),
+        arranging(),
         npcStatsFor(payload.participants),
         imagesFor(payload.participants),
         completeSheets(),
@@ -178,44 +178,19 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
       const built = await buildLaunch(payload.participants, launchContext(surprised, npcStats, images, complete));
       // Hidden opponents join without name and picture (G7); with the kind shown players see their creature type
       const kinds = payload.hideOpponents && payload.hideKind ? await loadCreatureTypes(payload.participants, creatureType) : null;
-      // Members of a hidden faction are hidden too, and join without their side (plan 20261221/05)
-      const factions = launchFactions(payload.pursuit ? { participants: [] } : payload, built, t.sides);
-      const hides = (item: { pid: string; side: EncounterSide }) => factions.secret.has(item.pid) || (payload.hideOpponents === true && !payload.pursuit && campOf(item.side) === 'foe');
-      const concealed = concealOpponents(built.combatants, built.stats, kinds ? (source) => kinds.get(source) ?? null : undefined, hides);
-      const launch = { ...built, combatants: withoutSides(concealed.combatants, factions.secret), stats: concealed.stats };
       // All events are ready and checked before the encounter exists, so a failure leaves no empty one behind
-      const events: OutgoingEvent[] = [{ scope: 'all', event: { t: 'start', title: payload.name } }];
-      for (const combatants of joinChunks(launch.combatants)) events.push({ scope: 'all', event: { t: 'join', combatants } });
-      for (const entries of statsChunks(launch.stats)) events.push({ scope: 'gm', event: { t: 'stats', entries } });
-      events.push(...factions.events);
-      if (payload.dmNotes) events.push({ scope: 'gm', event: { t: 'notes', text: payload.dmNotes } });
-      // The lobby: description, place and presentation for every member; a place hidden from players stays out
-      const locationId = payload.location ? parseWorldRef(payload.location) : null;
-      const node = locationId ? graph?.byId.get(locationId) : undefined;
-      const place = node && node.visibility === 'party' ? clip(node.payload.title, PLACE_MAX) : undefined;
-      if (payload.description || place || difficulty)
-        events.push({ scope: 'all', event: { t: 'brief', ...(payload.description ? { description: payload.description } : {}), ...(place ? { place } : {}), ...(difficulty ? { difficulty } : {}) } });
-      if (payload.slides?.length) events.push({ scope: 'all', event: { t: 'story', slides: payload.slides } });
-      // Planned loot and XP stay with the DM until the fight is won
-      events.push({ scope: 'gm', event: { t: 'reward', ...rewardPlan(payload, launch.groups, props.lootMode) } });
-      for (const rolls of initChunks(launch.initiatives)) events.push({ scope: 'all', event: { t: 'inits', rolls } });
-      // The kind of place stays with the DM roles: even that would say something about a hidden one
-      const ground = placeSurroundings(graph, locationId);
-      if (ground) events.push({ scope: 'gm', event: { t: 'ground', surroundings: ground } });
-      // The lobby's pursuit set-up opens with what was prepared (plan 20261221/05, phase 4)
-      if (payload.pursuit) {
-        const { quarry, distance, surroundings } = payload.pursuit;
-        events.push({ scope: 'gm', event: { t: 'planned', quarry, ...(distance !== undefined ? { distance } : {}), ...(surroundings ? { surroundings } : {}) } });
-      }
+      const events = launchEvents({ payload, built, kinds, sideNames: t.sides, graph, difficulty, reward: rewardPlan(payload, built.groups, props.lootMode) });
       await launchEncounter(props.campaignId, keys, events);
       queueToast(t.started);
       onStarted();
       // The list sorts and filters by when a prepared encounter was last played
       const stored = preparedId ? prepared?.find((item) => item.id === preparedId) : undefined;
       if (stored) {
-        await savePreparedEncounter(props.campaignId, { ...stored.payload, playedAt: new Date().toISOString() }, stored, keys, identity).catch((err: unknown) =>
-          console.error('[encounters] Marking the encounter as played failed:', err),
-        );
+        await markPlayed(props.campaignId, stored, new Date().toISOString(), keys, identity).catch((err: unknown) => {
+          console.error('[encounters] Marking the encounter as played failed:', err);
+          // The fight runs; its page says why the encounter still stands among the prepared ones
+          queueToast(t.markPlayedFailed, 'warning');
+        });
       }
       window.location.assign(fightHref(props.campaignBase));
     } catch (err) {
@@ -241,21 +216,13 @@ export function useEncounterStart(props: OpenEncountersProps, { keys, prepared, 
     sending.current = true;
     setAdding(true);
     try {
-      const [{ buildLaunch }, npcStats, images, complete] = await Promise.all([launching(), npcStatsFor([participant]), imagesFor([participant]), completeSheets(), fillGearOf([participant])]);
+      const [{ buildLaunch }, { joiningEvents }, npcStats, images, complete] = await Promise.all([launching(), arranging(), npcStatsFor([participant]), imagesFor([participant]), completeSheets(), fillGearOf([participant])]);
       const launch = await buildLaunch([participant], launchContext('none', npcStats, images, complete), present);
       if (launch.combatants.length === 0) {
         showToast(t.alreadyIn);
         return;
       }
-      // Monsters of the same kind are numbered on
-      const same = state.combatants.filter((item) => item.name === launch.combatants[0].name || item.name.startsWith(`${launch.combatants[0].name} `)).length;
-      if (launch.combatants.length === 1 && launch.combatants[0].kind !== 'pc' && same > 0) launch.combatants[0].name = `${launch.combatants[0].name} ${same + 1}`;
-      const events: OutgoingEvent[] = joinChunks(launch.combatants).map((combatants) => ({ scope: 'all', event: { t: 'join', combatants } }));
-      for (const entries of statsChunks(launch.stats)) events.push({ scope: 'gm', event: { t: 'stats', entries } });
-      // In a fight with factions they join the first one of their side that everyone knows
-      const faction = state.factions.find((item) => !item.hidden && item.side === participant.side);
-      if (faction) events.push({ scope: 'all', event: { t: 'belong', faction: faction.id, pids: launch.combatants.map((item) => item.pid) } });
-      for (const rolls of initChunks(launch.initiatives)) events.push({ scope: 'all', event: { t: 'inits', rolls } });
+      const events = joiningEvents(launch, participant.side, state);
       await appendEvents(props.campaignId, encounter.id, keys, events, state.combatants.length);
       showToast(formatMessage(t.joined, { name: label || option.name }));
       if (props.view === 'list' && fromLink) window.location.assign(fightHref(props.campaignBase));

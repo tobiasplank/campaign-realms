@@ -117,7 +117,7 @@ describe('wear and repair attempts in the play state', () => {
   });
 
   it('frees repair attempts at rests', () => {
-    const limits = playLimits(deriveCharacterSheet(fighterBuild(), srd), srd);
+    const limits = playLimits(deriveCharacterSheet(fighterBuild(), srd), srd, null);
     const state = addRepair(addRepair(emptyPlayState(), 'tool:srd:item:dagger|worn', 'short'), 'spell:srd:item:dagger|worn', 'long');
     expect(parsePlayState(state)).toEqual(state);
     expect(shortRest(state, limits).repairs).toEqual({ 'spell:srd:item:dagger|worn': 'long' });

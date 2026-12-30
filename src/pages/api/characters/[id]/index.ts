@@ -1,16 +1,40 @@
 /**
- * PATCH/DELETE /api/characters/<id>: changes a character's status or deletes
- * it with its portrait.
+ * /api/characters/<id>: GET tells the owner's open page which revisions,
+ * keys and campaign the character has now, without content; PATCH changes the
+ * status, DELETE deletes it with its portrait.
  */
 import type { APIRoute } from 'astro';
 import { json, readJsonObject } from '../../../../lib/http';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { deleteMedia } from '../../../../lib/storage/media';
-import { toCharacterStatus } from '../../../../lib/characters/wire';
+import { logApiError } from '../../../../lib/api/errors';
+import { toCharacterStatus, type CharacterHead } from '../../../../lib/characters/wire';
 import { characterRequest, characterWriteError, errorResponse, UUID } from '../../../../lib/characters/server';
 
 const MAX_BODY_BYTES = 4096;
 const PORTRAIT_BUCKET = 'character-avatars';
+
+/** Owners only: others may read some of it, but for them the character is not their own (404) */
+export const GET: APIRoute = async (context) => {
+  const request = await characterRequest(context);
+  if (request instanceof Response) return request;
+  const { supabase, userId, locale } = request;
+
+  const characterId = context.params.id ?? '';
+  if (!UUID.test(characterId)) return errorResponse('invalidRequest', 400, locale);
+  const [character, sections] = await Promise.all([
+    supabase.from('characters').select('key_version, campaign_id, rekey_required, kind').eq('id', characterId).eq('owner_id', userId).maybeSingle(),
+    supabase.from('character_sections').select('section, revision').eq('character_id', characterId).in('section', ['card', 'sheet', 'story']),
+  ]);
+  if (character.error || sections.error) {
+    logApiError('characters', 'Reading the revisions failed', character.error ?? sections.error);
+    return errorResponse('loadFailed', 500, locale);
+  }
+  if (!character.data) return errorResponse('notFound', 404, locale);
+  const { key_version: keyVersion, campaign_id: campaignId, rekey_required: rekeyRequired, kind } = character.data;
+  const revision = (section: string) => sections.data.find((row) => row.section === section)?.revision ?? 0;
+  return json({ success: true, character: { keyVersion, campaignId, rekeyRequired, card: revision('card'), sheet: revision('sheet'), story: revision('story'), npc: kind === 'npc' } satisfies CharacterHead });
+};
 
 /**
  * Changes the status (`draft` / `complete`). Completing needs the `card`

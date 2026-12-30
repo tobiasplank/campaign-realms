@@ -81,7 +81,7 @@ function NpcEditor({ loaded, lang, campaignId, campaignPublicId, identity, dicti
   const { record, content } = loaded;
   const n = dictionary.npcs;
   const doneHref = npcPath(campaignPublicId, record.publicId);
-  const initialStored = useMemo((): Stored => ({ id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {} }), [record]);
+  const initialStored = useMemo((): Stored => ({ id: record.id, publicId: record.publicId, keyVersion: record.keyVersion, handles: {}, saved: {}, from: {} }), [record]);
   // After a sheet that could not be stored the card already is
   const card = useRef(loaded.card);
 

@@ -12,7 +12,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
-import { closeProposal, fetchProposal, openProposalAsDm, saveProposal, type OpenProposal } from '../../lib/characters/proposals';
+import { closeProposal, fetchProposal, markAnswersSeen, openProposalAsDm, saveProposal, type OpenProposal } from '../../lib/characters/proposals';
 import type { ProposalStatus } from '../../lib/characters/proposalWire';
 import type { Identity } from '../../lib/crypto/identity';
 import type { RulesContent } from '../../lib/rules/srd521/content';
@@ -48,7 +48,12 @@ export default function ProposalView({ campaignId, characterId, status, revision
     let active = true;
     Promise.all([ensureCampaignKeys(campaignId, identity), fetchProposal(campaignId, characterId)])
       .then(([keys, response]) => openProposalAsDm(response, ctx, keys))
-      .then((opened) => active && setState(opened ? { kind: 'open', opened } : { kind: 'unreadable' }))
+      .then((opened) => {
+        if (!active) return;
+        setState(opened ? { kind: 'open', opened } : { kind: 'unreadable' });
+        // Without this mark the answers only go on waiting under "Needs you"
+        if (opened?.status === 'answered' && opened.answers) markAnswersSeen(ctx, opened.revision).catch((err) => console.warn('[proposals] Marking the answers as seen failed:', err));
+      })
       .catch((err) => {
         console.error('[proposals] Opening the proposal failed:', err);
         if (active) setState({ kind: 'unreadable' });

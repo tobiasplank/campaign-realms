@@ -67,6 +67,15 @@ export const texts: typeof english = {
     },
     masteries: { cleave: "Spalten", graze: "Streifen", nick: "Einkerben", push: "Stoßen", sap: "Schwächen", slow: "Verlangsamen", topple: "Umstoßen", vex: "Plagen" },
     ammunition: { arrows: "Pfeile", bolts: "Bolzen", "firearm-bullets": "Feuerwaffenkugeln", needles: "Nadeln", "sling-bullets": "Schleuderkugeln" },
+    values: {
+      damage: "Schaden",
+      healing: "Heilung",
+      withModifier: "{dice} + Modifikator des Zauberattributs",
+      versatile: "Mit zwei Händen",
+      range: "Reichweite",
+      rangeValue: "{normal} / {long}",
+      melee: "Nahkampf",
+    },
     rarities: { common: "Gewöhnlich", uncommon: "Ungewöhnlich", rare: "Selten", "very-rare": "Sehr selten", legendary: "Legendär", artifact: "Artefakt" },
   },
   statBlock: {

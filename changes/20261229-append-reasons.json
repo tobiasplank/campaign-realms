@@ -1,0 +1,5 @@
+{
+  "parts": { "assistant": "patch", "planning": "none" },
+  "summary": "The assistant says what stopped an addition to a planning entry and what helps, and stores several additions one after another",
+  "reason": "The planning's live route only names in the server's log why it could not answer"
+}

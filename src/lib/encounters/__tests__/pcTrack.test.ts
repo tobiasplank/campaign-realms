@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parsePublicEvent, type DmEvent, type EncounterEvent, type PublicEvent } from '../events';
-import { bookEncounterChanges, pcHitPoints } from '../pcSync';
+import { bookEncounterChanges } from '../pcSync';
+import { pcHitPoints } from '../pcTrack';
 import { reactionTriggers } from '../reactions';
 import { deriveState, type Combatant } from '../state';
 import { summarize } from '../summary';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { characterIssues, isOnline, ONLINE_WINDOW_MS, sessionReadiness, type ReadinessRecord } from '../readiness';
+import { characterIssues, isOnline, ONLINE_WINDOW_MS, presenceOf, sessionReadiness, type ReadinessRecord } from '../readiness';
 
 const now = Date.parse('2026-12-16T20:00:00Z');
 const record = (id: string, owner: string, extra: Partial<ReadinessRecord> = {}): ReadinessRecord => ({
@@ -32,6 +32,20 @@ describe('isOnline', () => {
   });
 });
 
+describe('presenceOf', () => {
+  const at = (ago: number) => new Date(now - ago).toISOString();
+  it('takes the later of heartbeat and open page, for members only, and the reader as here now', () => {
+    const seen = presenceOf({
+      members: ['dm', 'dm', 'heartbeat', 'sheet', 'never'],
+      visits: [{ userId: 'dm', seenAt: at(9000) }, { userId: 'heartbeat', seenAt: at(1000) }, { userId: 'sheet', seenAt: at(8000) }, { userId: 'gone', seenAt: at(0) }],
+      pages: new Map([['heartbeat', now - 5000], ['sheet', now - 2000], ['gone', now]]),
+      reader: 'dm',
+      now,
+    });
+    expect(seen).toEqual([{ userId: 'dm', seenAt: at(0) }, { userId: 'heartbeat', seenAt: at(1000) }, { userId: 'sheet', seenAt: at(2000) }]);
+  });
+});
+
 describe('sessionReadiness', () => {
   const members = [
     { id: 'dm', role: 'owner' as const },
@@ -49,9 +63,9 @@ describe('sessionReadiness', () => {
       presence: new Map([
         ['a', new Date(now - 1000).toISOString()],
         ['b', new Date(now - 1000).toISOString()],
+        ['dm', new Date(now).toISOString()],
       ]),
       dmView: true,
-      now,
     });
     expect(lines.map((line) => line.userId)).toEqual(['a', 'b', 'c']);
     expect(lines[0]).toEqual({ userId: 'a', character: { id: 'a2', issues: [] }, online: true, lastSeen: new Date(now - 1000).toISOString(), ready: true });
@@ -59,10 +73,16 @@ describe('sessionReadiness', () => {
     expect(lines[2]).toEqual({ userId: 'c', character: null, online: false, lastSeen: null, ready: false });
   });
 
+  it('measures who is online by the answer, not by the clock of the device', () => {
+    const online = (ago: number) =>
+      sessionReadiness({ members: [{ id: 'a', role: 'player' }], records: [], unapproved: new Set(), dmView: true, presence: new Map([['dm', '2020-01-01T12:10:00Z'], ['a', new Date(Date.parse('2020-01-01T12:10:00Z') - ago).toISOString()]]) })[0].online;
+    expect([online(0), online(60_000), online(180_000)]).toEqual([true, true, false]);
+  });
+
   it('is ready without presence on a player\'s own line and never counts reserve characters', () => {
-    const [line] = sessionReadiness({ members: [{ id: 'a', role: 'player' }], records: [record('a1', 'a')], unapproved: new Set(), presence: null, dmView: false, now });
+    const [line] = sessionReadiness({ members: [{ id: 'a', role: 'player' }], records: [record('a1', 'a')], unapproved: new Set(), presence: null, dmView: false });
     expect(line).toMatchObject({ online: null, ready: true });
-    const [empty] = sessionReadiness({ members: [{ id: 'a', role: 'player' }], records: [record('a1', 'a', { reserve: true })], unapproved: new Set(), presence: null, dmView: false, now });
+    const [empty] = sessionReadiness({ members: [{ id: 'a', role: 'player' }], records: [record('a1', 'a', { reserve: true })], unapproved: new Set(), presence: null, dmView: false });
     expect(empty.character).toBeNull();
   });
 });

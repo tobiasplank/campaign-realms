@@ -16,7 +16,7 @@ import type { AttackOption, CombatantImage, EncounterResult } from '../../lib/en
 import type { BodyOf } from '../../lib/encounters/escape';
 import type { FeatureAction } from '../../lib/encounters/features';
 import type { DerivedSheet } from '../../lib/encounters/initiative';
-import { stateOf } from '../../lib/encounters/openedFights';
+import { shownState } from '../../lib/encounters/shownHitPoints';
 import { fightReader } from '../../lib/encounters/reader';
 import type { ChaseValues } from '../../lib/encounters/pursuit';
 import type { PursuitRules } from '../../lib/encounters/pursuitRules';
@@ -99,7 +99,7 @@ export function useFightState(props: EncounterRunProps) {
   const pcSpells = useSheetSpells(props.pcSheets, props.ownPlay, props.lang);
   const { dictionary, userId, isDm, keys, initiativeMods, ownPlay, loaded } = props;
   const t = dictionary.encounters.run;
-  const full = useMemo(() => stateOf(loaded), [loaded]);
+  const full = useMemo(() => shownState(loaded), [loaded]);
   /** Players see hidden opponents only as unknown, or with their creature type (G7, phase 8) */
   const state = useMemo(() => (isDm ? full : playerView(full, (type) => (type ? t.unknownKinds[type] : t.unknownCreature))), [full, isDm, t]);
   const next = nextTurn(full);

@@ -84,7 +84,7 @@ interface CharacterRow {
   problems: { list: Problem[]; messages: string[] } | null;
 }
 
-const LIVE_TABLES = ['characters', 'character_approvals', 'character_key_grants', 'campaign_content', 'campaign_party_members', 'campaign_members', 'campaigns'] as const;
+const LIVE_TABLES = ['characters', 'character_edits', 'character_approvals', 'character_key_grants', 'campaign_content', 'campaign_party_members', 'campaign_members', 'campaigns'] as const;
 const NO_ROWS: CharacterRow[] = [];
 
 async function openRows(

@@ -45,7 +45,7 @@ export default function NpcBuildSheet({
   if (!sheet) return null;
   const values = valuesLine(build, content, labels, dictionary);
   return (
-    <PlaySession lang={lang} keyVersion={keyVersion} writable store={store} rebase={rebase} heard={opened.state?.handle.revision ?? null} userId={userId} opened={opened} sheet={sheet} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
+    <PlaySession lang={lang} keyVersion={keyVersion} writable store={store} rebase={rebase} heard={opened.state?.handle.revision ?? null} userId={userId} opened={opened} sheet={sheet} sheetRevision={null} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
       {(session) => (
         <>
           {top(session.play.saving)}

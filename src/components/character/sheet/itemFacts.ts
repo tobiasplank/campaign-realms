@@ -15,6 +15,8 @@ import { handednessOf } from '../../../lib/play/equipment';
 import { formatMessage } from '../../../lib/ui/format';
 import { formatMeasure } from '../../../lib/ui/units';
 import { formatPurse } from '../../campaign/currency/labels';
+import type { WeaponAttack } from '../../../lib/play/attacks';
+import { weaponFacts } from '../../content/valueFacts';
 import type { RulesLabels } from '../labels';
 
 interface FactsOptions {
@@ -24,18 +26,21 @@ interface FactsOptions {
   condition?: string | null;
   /** Durability per stage (house rule) */
   durability?: number | null;
+  /** Weapons a character holds: its attack with it, so the damage carries its modifiers */
+  attack?: WeaponAttack;
   labels: RulesLabels;
   book: CurrencyBook;
   dictionary: TranslationDictionary;
   lang: string;
 }
 
-export function itemFacts(rules: NonNullable<Parameters<typeof itemUse>[0]>, { held, condition, durability, labels, book, dictionary, lang }: FactsOptions): [string, string][] {
+export function itemFacts(rules: NonNullable<Parameters<typeof itemUse>[0]>, { held, condition, durability, attack, labels, book, dictionary, lang }: FactsOptions): [string, string][] {
   const e = dictionary.characters.equipment;
   const use = itemUse(rules);
   const facts: [string, string][] = [[e.facts.kind, e.kinds[use.category ?? 'gear']]];
   const handed = handednessOf(rules);
   if (handed) facts.push([e.facts.grip, e.handed[handed]]);
+  if (rules.data.weapon) facts.push(...weaponFacts(rules.data.weapon, dictionary, lang, attack));
   if (use.slots?.length) facts.push([e.facts.slots, [...new Set(use.slots.map((slot) => e.slots[slot]))].join(', ')]);
   if (use.consume) facts.push([e.facts.use, e.verbs[use.consume.verb] + (use.consume.heal ? ` · ${formatMessage(e.heals, { dice: localDice(use.consume.heal, dictionary.characters.rolls) })}` : '')]);
   if (use.light) facts.push([e.facts.light, use.light.fuel ? formatMessage(e.facts.burns, { hours: use.light.hours, fuel: labels.entry('item', use.light.fuel) }) : formatMessage(e.facts.hours, { hours: use.light.hours })]);

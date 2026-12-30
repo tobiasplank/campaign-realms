@@ -28,6 +28,7 @@ const EVERY_LOAD = [
   'campaign/workspace/useDmAutomat.ts',
   'campaign/workspace/usePartyData.ts',
   'character/CampaignRulesGate.tsx',
+  'character/CharacterReview.tsx',
   'character/useInventoryLedger.ts',
   'character/useRepairOffers.ts',
   'codex/CodexApp.tsx',
@@ -60,8 +61,6 @@ const ONE_STEP = [
   'character/PlayerCharacterEditor.tsx',
   'character/ProposalView.tsx',
   'character/CharacterPage.tsx',
-  // The record comes with the page and opens with the keys of that moment
-  'character/CharacterReview.tsx',
   'character/ConvertToNpcDialog.tsx',
   'character/HandoverDialog.tsx',
   'character/RekeyNotice.tsx',

@@ -57,6 +57,7 @@ async function readEntries(kind: ContentKind): Promise<Map<string, SrdEntryRespo
       data: source.data,
       ...(source.modified ? { modified: true as const } : {}),
       ...(image ? { image } : {}),
+      ...(source.textFacts !== undefined ? { textFacts: source.textFacts } : {}),
     });
   }
   return entries;

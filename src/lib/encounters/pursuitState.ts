@@ -8,7 +8,12 @@ import type { ChaseOffEvent, RunnerFate } from './events';
 import type { ChaseEnd, Combatant, EncounterState, TrackPursuit, TrackRunner, TrackState } from './stateTypes';
 
 /** Whether a combatant can still move (pursuits): not defeated, dying or dead */
-export const canMove = (item: Combatant) => (item.kind === 'pc' ? !(item.pc && (item.pc.dying || item.pc.dead)) : item.health !== 'defeated');
+export const canMove = (item: Combatant) => {
+  if (item.kind !== 'pc') return item.health !== 'defeated';
+  // Every reader applies the events by the report, so views ask by it, too
+  const pc = item.booked === undefined ? item.pc : item.booked;
+  return !(pc && (pc.dying || pc.dead));
+};
 
 /** A combatant's part in the pursuit: fleeing, pursuing or none (neutral, down, no pursuit) */
 export function pursuitSide(state: EncounterState, item: Combatant): 'quarry' | 'pursuer' | null {
