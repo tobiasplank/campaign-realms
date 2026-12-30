@@ -100,6 +100,11 @@
   color: var(--realm-action-hover);
 }
 
+/* Open: the word stays ink and the arrow turns; green is for what acts */
+.realm-head__item[aria-expanded="true"] {
+  color: var(--realm-ink);
+}
+
 .realm-head__item.realm-chosen {
   font-weight: 700;
 }
@@ -252,8 +257,24 @@
   min-width: 0;
 }
 
-.realm-head__account {
-  min-width: 0;
+/* Full width, so that the script can tell when they no longer fit (fitHeader, src/lib/ui/campaignMenu.ts) */
+.realm-head__nav,
+.realm-head__now > * {
+  flex-shrink: 0;
+}
+
+/* Where the room runs out: first the free margin right of the page, then the time of day, the name beside the seal and the long words */
+.realm-workspace .realm-head[data-tight~="edge"] {
+  padding-right: 1.5rem;
+}
+
+.realm-head[data-tight~="name"] .realm-head__name,
+.realm-head[data-tight~="live"] .realm-live__long {
+  display: none;
+}
+
+.realm-head[data-tight~="live"] .realm-live__short {
+  display: inline;
 }
 
 .realm-head__account > .realm-head__item {
@@ -280,6 +301,20 @@
   }
 }
 
+.realm-head[data-tight~="account"] .realm-head__account > .realm-head__item {
+  max-width: 7rem;
+}
+
+.realm-head[data-tight~="dense"] .realm-head__brand {
+  margin-right: 0.25rem;
+}
+
+.realm-head[data-tight~="dense"] .realm-head__item {
+  gap: 0.25rem;
+  padding-inline: 0.375rem;
+}
+
+
 /* Low windows (laptops, the running fight): the header gives room to the page */
 @media (min-width: 68.75rem) and (max-height: 50rem) {
   .realm-workspace {
@@ -299,11 +334,17 @@
   width: min(100% - 1.5rem, 32rem);
   min-height: 3.375rem;
   padding-inline: 1rem 0.25rem;
-  border: 1px solid transparent;
-  border-image: var(--realm-leaf-strong) 24 fill / 24px / 0 round;
-  background: color-mix(in srgb, var(--realm-lamp) 14%, var(--realm-ground));
-  background-clip: content-box;
+  isolation: isolate;
   transform: translateX(-50%);
+}
+
+.realm-live::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--realm-lamp) 24%, var(--realm-ground));
+  clip-path: var(--realm-cut-panel);
 }
 
 .realm-live__link {
@@ -337,9 +378,11 @@
     width: auto;
     min-height: 0;
     padding: 0;
-    border: 0;
-    background: none;
     transform: none;
+  }
+
+  [data-live] .realm-live::before {
+    content: none;
   }
 
   [data-live] .realm-live__link {
@@ -351,16 +394,6 @@
 
   [data-live] :is(.realm-live__go, .realm-live__hide) {
     display: none;
-  }
-}
-
-@media (min-width: 68.75rem) and (max-width: 80rem) {
-  [data-live] .realm-live__long {
-    display: none;
-  }
-
-  [data-live] .realm-live__short {
-    display: inline;
   }
 }
 
@@ -481,6 +514,10 @@
 
 /* The narrowest phones: three, so that every word stands whole */
 @media (max-width: 21.99rem) {
+  .realm-menu .realm-menu__areas {
+    padding-left: 0.5rem;
+  }
+
   #realm-foot-quick > :nth-child(n + 4) {
     display: none;
   }
@@ -642,7 +679,6 @@
 
   .realm-live {
     border: 1px solid CanvasText;
-    border-image: none;
     background: Canvas;
   }
 

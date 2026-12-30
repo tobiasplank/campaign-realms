@@ -363,6 +363,13 @@ svg.realm-crown * {
   overflow-wrap: anywhere;
 }
 
+/* A button below the text pushes nothing up into the motif: the title starts where it does without one */
+@media (max-width: 799.98px) {
+  .realm-module-header:has(> :nth-child(2)) {
+    margin-top: 8rem;
+  }
+}
+
 @media (min-width: 800px) {
   .realm-module-header {
     min-height: 9rem;
@@ -394,6 +401,28 @@ svg.realm-crown * {
 @media (min-width: 68.75rem) {
   .realm-workspace:has([data-head-picture]) .realm-sidebar {
     padding-top: var(--realm-head-height);
+  }
+
+  /* Folded it lies upon the page, so the painting reaches the window's edge */
+  .realm-workspace:has([data-head-picture]) .realm-sidebar[data-collapsed="true"] {
+    position: absolute;
+    inset: 0 0 0 auto;
+    pointer-events: none;
+  }
+
+  .realm-workspace .realm-sidebar[data-collapsed="true"] > * {
+    pointer-events: auto;
+  }
+
+  /* A soft veil behind its name, which would get lost in the trees */
+  .realm-workspace:has([data-head-picture]) .realm-sidebar[data-collapsed="true"] .realm-sidebar__rail {
+    background: radial-gradient(3rem 9rem at 100% 4rem, color-mix(in srgb, var(--realm-ground) 90%, transparent) 45%, transparent) no-repeat;
+    text-shadow: 0 0 0.5rem var(--realm-ground);
+    color: var(--realm-ink);
+  }
+
+  .realm-workspace:has(.realm-sidebar[data-collapsed="true"]) [data-workspace-main] > :has([data-head-picture]) {
+    padding-right: 3rem;
   }
 }
 

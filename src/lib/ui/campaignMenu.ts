@@ -65,11 +65,32 @@ function followPage(): void {
   });
 }
 
+/** What the header gives up when its contents no longer fit, in this order */
+const TIGHT_STEPS = ['edge', 'clock', 'name', 'live', 'account', 'dense', 'time'] as const;
+
+/** Clock, fight, picture and counts come and go: the header gives up words before it lets anything overlap */
+function fitHeader(head: HTMLElement): void {
+  const now = head.querySelector<HTMLElement>('[data-head-now]');
+  if (!now) return;
+  const wide = window.matchMedia(WIDE_WORKSPACE);
+  const fit = () => {
+    head.removeAttribute('data-tight');
+    if (!wide.matches) return;
+    const gap = parseFloat(getComputedStyle(now).columnGap) || 0;
+    const needs = () => [...now.children].reduce((sum, item) => sum + item.getBoundingClientRect().width + gap, -gap);
+    for (let step = 1; step <= TIGHT_STEPS.length && needs() > now.clientWidth; step++) head.setAttribute('data-tight', TIGHT_STEPS.slice(0, step).join(' '));
+  };
+  // The same contents always give the same steps, so its own changes settle at once
+  const watch = new ResizeObserver(fit);
+  for (const item of [head, ...head.children, ...now.children]) watch.observe(item);
+}
+
 /** The panels of the header: one open at a time; a click beside, Escape and leaving with the keyboard close them */
 export function startCampaignHeader(): void {
   const head = document.querySelector<HTMLElement>('[data-campaign-head]');
   if (!head) return;
   followPage();
+  fitHeader(head);
   const toggles = [...head.querySelectorAll<HTMLButtonElement>('[data-menu-toggle]')];
   const panelOf = (toggle: HTMLButtonElement) => document.getElementById(toggle.getAttribute('aria-controls') ?? '');
   const opened = () => toggles.find((toggle) => toggle.getAttribute('aria-expanded') === 'true');
