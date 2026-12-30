@@ -30,6 +30,7 @@ import { texts as sheetSearch } from './de/sheetSearch';
 import { texts as sheetSearchWords } from './de/sheetSearchWords';
 import { texts as levelUpMoment } from './de/levelUpMoment';
 import { texts as restChoices } from './de/restChoices';
+import { texts as rests } from './de/rests';
 import { texts as wearers } from './de/wearers';
 import { texts as handover } from './de/handover';
 import { texts as supplies } from './de/supplies';
@@ -99,6 +100,7 @@ export const de: TranslationDictionary = {
   ...sheetSearchWords,
   ...levelUpMoment,
   ...restChoices,
+  ...rests,
   ...wearers,
   ...handover,
   ...supplies,

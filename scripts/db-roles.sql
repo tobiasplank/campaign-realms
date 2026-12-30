@@ -7,7 +7,7 @@
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
 -- became of a play request; and edits of DM roles on characters of players; and what they allow on a sheet; and answers to proposals; and the loot of fights; and rows
--- that follow what a member can open; and the second factor. Works on accounts and campaigns of its own and rolls
+-- that follow what a member can open; and the second factor; and rests of the group. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -3785,5 +3785,107 @@ begin
   raise notice 'Editors, acceptances, storage and files are listed for whoever can open them.';
 end;
 $opens$;
+
+-- The group rests together (20261230120000): DM roles lead it, each player answers for their own characters, an answer
+-- counts for the terms it was given to, and a started rest waits for everyone it is for
+do $rests$
+declare
+  v_camp uuid;
+  v_char uuid;
+  v_other uuid;
+  v_npc uuid;
+  v_rest uuid := gen_random_uuid();
+  v_second uuid := gen_random_uuid();
+  v_iv text := repeat('00', 12);
+  v_sealed text := repeat('00', 1024);
+  v_open text;
+  v_place text;
+  v_name text;
+begin
+  insert into t_users (name) values ('reowner'), ('redm'), ('replayer'), ('reother'), ('restranger');
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || name), now() - interval '100 days', now()
+  from t_users where name in ('reowner', 'redm', 'replayer', 'reother', 'restranger');
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('reowner'), 'Rests test') returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('reowner'), 'owner'), (v_camp, pg_temp.uid('redm'), 'dm'),
+    (v_camp, pg_temp.uid('replayer'), 'player'), (v_camp, pg_temp.uid('reother'), 'player');
+  insert into public.characters (owner_id, status) values (pg_temp.uid('replayer'), 'complete') returning id into v_char;
+  insert into public.characters (owner_id, status) values (pg_temp.uid('reother'), 'complete') returning id into v_other;
+  insert into public.characters (owner_id, status) values (pg_temp.uid('redm'), 'complete') returning id into v_npc;
+  set local session_replication_role = replica;
+  update public.characters set campaign_id = v_camp where id in (v_char, v_other);
+  update public.characters set campaign_id = v_camp, kind = 'npc' where id = v_npc;
+  set local session_replication_role = origin;
+
+  v_open := format('select public.open_campaign_rest(%L, %%L, 1, decode(%L, ''hex''), decode(%L, ''hex''))', v_camp, v_iv, v_sealed);
+  -- %1$L is the character, %2$L the place, %3$s the terms
+  v_place := format('select public.place_rest_character(%L, %%1$L, %%2$L, %%3$s)', v_rest);
+
+  foreach v_name in array array['replayer', 'restranger'] loop
+    perform pg_temp.expect(v_name || ' opens no rest', pg_temp.try_as(v_name, format(v_open, v_rest)), '42501');
+  end loop;
+  perform pg_temp.expect('a DM opens a rest', pg_temp.try_as('redm', format(v_open, v_rest)), 'ok');
+  perform pg_temp.expect('one at a time', pg_temp.try_as('reowner', format(v_open, v_second)), '40001 rest_changed');
+  perform pg_temp.expect('members read it', pg_temp.try_as('replayer', 'select 1 from public.campaign_rests'), 'ok');
+  perform pg_temp.expect('nobody else does', pg_temp.try_as('restranger', 'select 1 from public.campaign_rests'), 'nothing');
+  perform pg_temp.expect('nobody writes past the functions', pg_temp.try_as('redm', 'update public.campaign_rests set terms = 9'), '42501');
+  perform pg_temp.expect('nor the characters', pg_temp.try_as('replayer', 'delete from public.campaign_rest_characters'), '42501');
+
+  perform pg_temp.expect('a player joins', pg_temp.try_as('replayer', format(v_place, v_char, 'waiting', 1)), 'ok');
+  perform pg_temp.expect('and is ready', pg_temp.try_as('replayer', format(v_place, v_char, 'ready', 1)), 'ok');
+  perform pg_temp.expect('not for somebody else', pg_temp.try_as('replayer', format(v_place, v_other, 'ready', 1)), '42501');
+  perform pg_temp.expect('no DM says so either', pg_temp.try_as('redm', format(v_place, v_char, 'ready', 1)), '42501');
+  perform pg_temp.expect('a player takes nobody along', pg_temp.try_as('replayer', format(v_place, v_other, 'added', 1)), '42501');
+  perform pg_temp.expect('a stranger does nothing', pg_temp.try_as('restranger', format(v_place, v_char, 'ready', 1)), '42501');
+  perform pg_temp.expect('NPCs are not on the list', pg_temp.try_as('redm', format(v_place, v_npc, 'added', 1)), '42501');
+  perform pg_temp.expect('a DM takes somebody along', pg_temp.try_as('redm', format(v_place, v_other, 'added', 1)), 'ok');
+  perform pg_temp.expect('or leaves them out', pg_temp.try_as('redm', format(v_place, v_other, 'out', 1)), 'ok');
+  perform pg_temp.expect('which stands', pg_temp.try_as('reother', format(v_place, v_other, 'waiting', 1)), '40001 rest_left_out');
+  perform pg_temp.expect('until a DM changes it', pg_temp.try_as('redm', format(v_place, v_other, 'added', 1)), 'ok');
+
+  perform pg_temp.expect('no player changes the length', pg_temp.try_as('replayer', format('select public.revise_campaign_rest(%L, 1, true, 1, decode(%L, ''hex''), decode(%L, ''hex''))', v_rest, v_iv, v_sealed)), '42501');
+  perform pg_temp.expect('a longer one', pg_temp.try_as('redm', format('select public.revise_campaign_rest(%L, 1, false, 1, decode(%L, ''hex''), decode(%L, ''hex''))', v_rest, v_iv, v_sealed)), 'ok');
+  perform pg_temp.expect('leaves them ready', (select state from public.campaign_rest_characters where character_id = v_char), 'ready');
+  perform pg_temp.expect('not from an old state', pg_temp.try_as('reowner', format('select public.revise_campaign_rest(%L, 1, true, 1, decode(%L, ''hex''), decode(%L, ''hex''))', v_rest, v_iv, v_sealed)), '40001 rest_changed');
+  perform pg_temp.expect('a Long Rest instead of a Short one', pg_temp.try_as('redm', format('select public.revise_campaign_rest(%L, 2, true, 1, decode(%L, ''hex''), decode(%L, ''hex''))', v_rest, v_iv, v_sealed)), 'ok');
+  perform pg_temp.expect('takes it back', (select string_agg(state, ' ' order by state) from public.campaign_rest_characters where rest_id = v_rest), 'added waiting');
+  perform pg_temp.expect('an answer to the former one is refused', pg_temp.try_as('replayer', format(v_place, v_char, 'ready', 1)), '40001 rest_changed');
+
+  perform pg_temp.expect('nothing to take over yet', pg_temp.try_as('replayer', format('select public.take_campaign_rests(%L, array[%L]::uuid[])', v_char, v_rest)), 'ok');
+  perform pg_temp.expect('as nobody rested', (select count(taken_at)::text from public.campaign_rest_characters where rest_id = v_rest), '0');
+  perform pg_temp.expect('no player starts it', pg_temp.try_as('replayer', format('select public.start_campaign_rest(%L, 3)', v_rest)), '42501');
+  perform pg_temp.expect('a DM starts it', pg_temp.try_as('redm', format('select public.start_campaign_rest(%L, 3)', v_rest)), 'ok');
+  perform pg_temp.expect('once', pg_temp.try_as('redm', format('select public.start_campaign_rest(%L, 3)', v_rest)), '40001 rest_changed');
+  perform pg_temp.expect('it is not called off any more', pg_temp.try_as('redm', format('select public.cancel_campaign_rest(%L)', v_rest)), '40001 rest_changed');
+  perform pg_temp.expect('nobody joins later', pg_temp.try_as('replayer', format(v_place, v_char, 'waiting', 2)), '40001 rest_changed');
+  perform pg_temp.expect('nobody takes it over for another', pg_temp.try_as('reother', format('select public.take_campaign_rests(%L, array[%L]::uuid[])', v_char, v_rest)), '42501');
+  perform pg_temp.expect('the owner does', pg_temp.try_as('replayer', format('select public.take_campaign_rests(%L, array[%L]::uuid[])', v_char, v_rest)), 'ok');
+  perform pg_temp.expect('for their character alone', (select count(taken_at)::text from public.campaign_rest_characters where rest_id = v_rest), '1');
+
+  update public.campaign_rests set started_at = started_at - interval '1 hour' where id = v_rest;
+  perform private.purge_campaign_rests();
+  perform pg_temp.expect('it waits for the other', (select count(*)::text from public.campaign_rests where id = v_rest), '1');
+  update public.characters set kind = 'npc' where id = v_other;
+  perform private.purge_campaign_rests();
+  perform pg_temp.expect('then it goes', (select count(*)::text from public.campaign_rests where id = v_rest), '0');
+
+  perform pg_temp.expect('the next one opens', pg_temp.try_as('reowner', format(v_open, v_second)), 'ok');
+  perform pg_temp.expect('and is called off', pg_temp.try_as('redm', format('select public.cancel_campaign_rest(%L)', v_second)), 'ok');
+  perform pg_temp.expect('without a trace', (select count(*)::text from public.campaign_rests where campaign_id = v_camp), '0');
+
+  -- The hourly job keeps what is not yet 30 days old at its next run
+  insert into public.campaign_rests (id, campaign_id, status, key_version, iv, ciphertext, started_at)
+  values (v_second, v_camp, 'started', 1, decode(v_iv, 'hex'), decode(v_sealed, 'hex'), now() - interval '30 days' + interval '61 minutes');
+  insert into public.campaign_rest_characters (rest_id, character_id, campaign_id, state) values (v_second, v_char, v_camp, 'ready');
+  perform private.purge_campaign_rests();
+  perform pg_temp.expect('one nobody took over waits', (select count(*)::text from public.campaign_rests where id = v_second), '1');
+  update public.campaign_rests set started_at = started_at - interval '2 minutes' where id = v_second;
+  perform private.purge_campaign_rests();
+  perform pg_temp.expect('at most 30 days', (select count(*)::text from public.campaign_rests where id = v_second), '0');
+  perform pg_temp.expect('and taking it over late changes nothing', pg_temp.try_as('replayer', format('select public.take_campaign_rests(%L, array[%L]::uuid[])', v_char, v_second)), 'ok');
+end;
+$rests$;
 
 rollback;

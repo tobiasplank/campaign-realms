@@ -76,6 +76,8 @@ Verteilt die Spielleitung die Beute oder die Erfahrungspunkte eines beendeten Ka
 
 Ändert die Spielleitung etwas am Bogen deines Charakters, merken wir uns danach etwa zwei Tage lang, ob die Änderung übernommen oder verworfen wurde, von wem sie kam, zu welchem Charakter und welcher Kampagne sie gehört und wann das war. So zählt sie auch bei einer abgebrochenen Verbindung nur einmal. Was geändert wurde, können wir nicht lesen. Erlaubt die Spielleitung eine Abweichung auf deinem Charakterbogen, sehen wir, zu welchem Charakter das gehört, wer es wann erlaubt hat und welches Mitglied es lesen kann. Was erlaubt wurde, können wir nicht lesen.
 
+Rastet eine Gruppe gemeinsam, sehen wir, in welcher Kampagne und wann das ist, wer von der Spielleitung die Rast vorbereitet hat, welche Charaktere dabei sind, ob sie bereit waren und wann sie die Rast übernommen haben. So zählt eine Rast für jeden Charakter nur einmal, auch wenn jemand erst später dazukommt. Wie lange die Rast im Spiel dauert und was sie den Charakteren bringt, können wir nicht lesen. Wir löschen diese Angaben, kurz nachdem alle Charaktere die Rast übernommen haben, spätestens nach 30 Tagen. Eine Rast, die nie begonnen hat, löschen wir nach etwa zwei Tagen.
+
 Bei Karten mit Nebel sehen wir außerdem, zu welcher Karte und zu welcher Gruppe oder welchem Charakter eine Ansicht gehört, welche verschlüsselten Bilddateien sie gerade verwendet und wer sie zuletzt wann geändert hat. Was darauf zu sehen oder aufgedeckt ist, sehen wir nicht.
 
 Bei Figuren auf Karten sehen wir, auf welcher Karte es sie gibt, wer von der Spielleitung sie zuletzt wann geändert hat und wann ein Spieler die Figur welches Charakters zuletzt versetzt hat. Wo die Figuren stehen und wen sie darstellen, sehen wir sonst nicht.

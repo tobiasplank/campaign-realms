@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'new-password', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'table', 'table.late', 'words'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'inventory.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'encounter-plan.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'rest.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'new-password', 'legal', 'admin', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'table', 'table.late', 'words'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -83,6 +83,16 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/character/sheet/PaperDoll.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'], inside: ['components/character/sheet/PacksPanel.tsx', 'components/character/sheet/SlotDialog.tsx', 'components/character/sheet/ConsumablesDialog.tsx'] },
   'components/character/sheet/SlotDialog.tsx': { area: 'inventory.late', by: [], inside: ['components/character/sheet/PaperDoll.tsx'] },
   'components/character/sheet/WaitingRequests.tsx': { area: 'inventory.late', by: ['components/character/sheet/InventoryTab.tsx'] },
+  // The rest of the group stands in one window, which loads its styles with itself
+  'components/rests/RestPreparing.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/RestPassing.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/RestRecovery.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/RestRoster.tsx': { area: 'rest.late', by: ['components/rests/RestWindow.tsx'] },
+  'components/rests/TimeQuestion.tsx': { area: 'rest.late', by: ['components/rests/GameTime.tsx', 'components/rests/RestWindow.tsx'], inside: ['components/rests/RestPreparing.tsx'] },
+  'components/rests/DayBar.tsx': { area: 'rest.late', by: ['components/rests/GameTime.tsx'], inside: ['components/rests/RestPreparing.tsx'] },
+  'components/rests/RestList.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPreparing.tsx', 'components/rests/RestRoster.tsx'] },
+  'components/rests/RestSetting.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPreparing.tsx'] },
+  'components/rests/HitPointRise.tsx': { area: 'rest.late', by: [], inside: ['components/rests/RestPassing.tsx', 'components/rests/RestRecovery.tsx'] },
   'components/world/WorldBranch.tsx': { area: 'world-tree.late', by: ['components/world/WorldTree.tsx'] },
   // The character sheet shows documents that load later
   'components/codex/Veil.tsx': {

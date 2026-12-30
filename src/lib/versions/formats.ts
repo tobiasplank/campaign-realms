@@ -27,7 +27,7 @@ import type { PartyPayload, PartyPicture } from '../campaign/party';
 import type { CastRepair, RollMessage, RollOccasion } from '../campaign/rollStream';
 import type { PaperLook } from '../campaign/paperLook';
 import type { CharacterOptionRule, EntryKind, EntryPayload, NotePayload, RulesetManifest } from '../campaignContent/payload';
-import type { CalendarPayload } from '../calendar/index';
+import type { CalendarMonth, CalendarPayload, LongRestEnd } from '../calendar/index';
 import type { CatalogIndex } from '../catalog/model';
 import type { CharacterEdit, EditedBuild } from '../characters/edits';
 import type { CharacterSectionName } from '../crypto/characterSections';
@@ -68,7 +68,9 @@ import type { WornItem } from '../play/equipment';
 import type { OwnChange } from '../play/encounterTrack';
 import type { Pack } from '../play/packs';
 import type { PlayRequestBody, RollAsk } from '../play/requests';
-import type { CharacterPlayState, EncounterMarker, RestWindow } from '../play/state';
+import type { CharacterPlayState, EncounterMarker, GroupRest, RestWindow } from '../play/state';
+import type { RestGains } from '../rests/gains';
+import type { RestPlan } from '../rests/plan';
 import type { ScenePicturePayload, StagePiece } from '../presentation/piece';
 import type { Album, AlbumsPayload } from '../presentation/albums';
 import type { Allowance, SheetAllowance } from '../characters/allowances';
@@ -141,7 +143,7 @@ interface OptionalFields {
   world: OptionalKeys<WorldNodePayload>;
   world_secret: OptionalKeys<WorldSecretPayload | WorldLinksPayload | HiddenWhereaboutsPayload>;
   whereabouts: OptionalKeys<WhereaboutsPayload>;
-  calendar: OptionalKeys<CalendarPayload>;
+  calendar: OptionalKeys<CalendarPayload> | Inside<'longRest', LongRestEnd> | Inside<'months[]', CalendarMonth>;
   plan_folder: OptionalKeys<PlanFolderPayload>;
   plan_entry: OptionalKeys<PlanEntryPayload>;
   map: OptionalKeys<MapPayload> | Inside<'fog', MapFog> | Inside<'grid', MapGridSettings> | Inside<'links[]', MapLink> | Inside<'places[]', MapPlace>;
@@ -186,6 +188,7 @@ interface OptionalFields {
     | Inside<'companions.*', CompanionPlay>
     | Inside<'encounter', EncounterMarker>
     | Inside<'restWindow', RestWindow>
+    | Inside<'groupRest', GroupRest>
     | Inside<'encounter.track.own[]', OwnChange>
     | Inside<'equipped.*', WornItem>
     | Inside<'packs.*', Pack>;
@@ -197,6 +200,8 @@ interface OptionalFields {
   character_edit: OptionalKeys<CharacterEdit> | Inside<'build.value', EditedBuild> | Inside<'story', NonNullable<CharacterEdit['story']>>;
   advancement_request: OptionalKeys<AdvancementRequest>;
   play_request: OptionalKeys<PlayRequestBody> | Inside<'roll', RollAsk> | Inside<'result', HandedOver> | Inside<'result.effects[]', OwnEffect>;
+  rest_plan: OptionalKeys<RestPlan>;
+  rest_gains: OptionalKeys<RestGains>;
   repair_offer: OptionalKeys<RepairOfferBody> | Inside<'cast', NonNullable<RepairOfferBody['cast']>>;
   repair_answer: OptionalKeys<RepairAnswerBody>;
 
@@ -331,7 +336,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   // `trackers` was the list of the player's own counters until they were removed. Pages from before 2026-12-29 refuse
   // keys they don't know but still read and drop this one, so it now carries what the damage was counted on (`DamageOn`).
   // Once a release with `minClient` shuts those pages out, a key with a name of its own can take over
-  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261229-edits-live' }, optional: { trackers: true, restWindow: true, 'restWindow.before': true, fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
+  character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261230-shared-rest' }, optional: { trackers: true, groupRest: true, 'groupRest.dice': true, restWindow: true, 'restWindow.before': true, fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
   npc_secret: { part: 'players', file: 'src/lib/npcs/secret.ts', writes: 1, reads: [1], changed: { entry: '20261229-npc-fields' }, optional: { base: true, 'base.print': true } },
   npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), changed: { entry: '20261230-npc-weapons' }, optional: { assigned: true, 'statBlock.sections.*.entries[].use': true, 'statBlock.sections.*.entries[].item': true, 'statBlock.sections.*.entries[].crumbles': true } },
   npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), changed: { entry: '20261229-npc-fields' }, optional: { fights: true, notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true, attuned: true, wear: true, repairs: true, equipped: true, packs: true, liquids: true, stowedFuel: true, doses: true } },
@@ -343,6 +348,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
     optional: { build: true, notes: true, name: true, profile: true, story: true, 'build.value.references': true, 'story.appearance': true, 'story.personality': true, 'story.ideals': true, 'story.bonds': true, 'story.flaws': true, 'story.backstory': true, 'story.secrets': true },
   },
   advancement_request: { ...v1('character-sheet', 'src/lib/campaign/advancements.ts', '0.8.0-alpha'), changed: { entry: '20261228-enter-experience' }, optional: { level: true } },
+  rest_plan: { part: 'character-sheet', file: 'src/lib/rests/plan.ts', writes: 1, reads: [1], changed: { entry: '20261230-shared-rest' }, optional: { party: true } },
+  rest_gains: { part: 'character-sheet', file: 'src/lib/rests/gains.ts', writes: 1, reads: [1], changed: { entry: '20261230-shared-rest' }, optional: { trance: true, down: true } },
   play_request: { part: 'character-sheet', file: 'src/lib/play/requests.ts', writes: null, reads: [], changed: { entry: '20261230-ask-for-rolls' }, optional: { merge: true, fight: true, result: true, 'result.edit': true, 'result.effects[].chased': true, 'result.effects[].temp': true, 'result.effects[].deathSaves': true, 'result.effects[].voided': true, 'result.effects[].attack': true, 'roll.critical': true, 'roll.percent': true, 'roll.ability': true, 'roll.skill': true, 'roll.then': true } },
   repair_offer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.20.0-alpha'), optional: { cast: true, 'cast.ref': true } },
   repair_answer: { ...v1('inventory', 'src/lib/items/repairOffers.ts', '0.19.0-alpha'), optional: { item: true, line: true } },
@@ -359,7 +366,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   world: { ...v1('world', 'src/lib/world/node.ts', '0.29.0-alpha'), changed: { entry: '20261225-world-tree-data' }, optional: { ai: true, image: true, memberOf: true } },
   world_secret: { ...v1('world', 'src/lib/world/links.ts', ''), changed: { entry: '20261225-hidden-whereabouts' }, optional: { parentId: true, wikiId: true } },
   whereabouts: { ...v1('world', 'src/lib/world/whereabouts.ts', '0.30.0-alpha'), changed: { entry: '20261225-hidden-whereabouts' }, optional: { apart: true } },
-  calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), optional: {} },
+  calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), changed: { entry: '20261230-shared-rest' }, optional: { time: true, clockOnly: true, longRest: true, 'longRest.party': true, 'months[].outsideWeek': true } },
   plan_folder: { ...v1('planning', 'src/lib/planning/entry.ts', '0.14.0-alpha'), optional: {} },
   plan_entry: { ...v1('planning', 'src/lib/planning/entry.ts', '0.29.0-alpha'), changed: { entry: '20261223-planning-tables' }, optional: { ai: true } },
 

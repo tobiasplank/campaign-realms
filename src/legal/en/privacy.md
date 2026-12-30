@@ -76,6 +76,8 @@ When the game master hands out the loot or the Experience Points of an ended fig
 
 When the game master changes something on your character's sheet, we remember for about two days afterwards whether the change was applied or discarded, who made it, which character and which campaign it belongs to, and when that was. This way it counts only once, even if the connection breaks. We cannot read what was changed. When the game master allows a deviation on your character sheet, we see which character it belongs to, who allowed it and when, and which member can read it. We cannot read what was allowed.
 
+When a group rests together, we see in which campaign and when this happens, which game master prepared the rest, which characters take part, whether they were ready, and when they took the rest over. This way a rest counts only once for each character, even if someone joins later. We cannot read how long the rest lasts in the game or what it brings the characters. We delete this information shortly after all characters have taken the rest over, after 30 days at the latest. A rest that never began is deleted after about two days.
+
 For maps with fog, we also see which map and which party or character a view belongs to, which encrypted image files it currently uses, and who last changed it and when. We cannot see what it shows or what has been uncovered.
 
 For figures on maps, we see which maps have them, who of the game masters last changed them and when, and when a player last moved the figure of which character. Apart from that, we cannot see where figures stand or whom they represent.

@@ -42,7 +42,7 @@ export default function ValuesTakeover(props: ValuesTakeoverProps) {
   }, []);
   useEffect(() => {
     let active = true;
-    loadLinkedCharacter(first.current)
+    loadLinkedCharacter({ ...first.current, fresh: true })
       .then((result) => active && (result ? setLinked(result) : finish()))
       .catch((err: unknown) => {
         console.error('[play] Loading the character for changes of a DM role failed:', err);

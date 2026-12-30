@@ -1984,6 +1984,109 @@ export type Database = {
           },
         ]
       }
+      campaign_rest_characters: {
+        Row: {
+          campaign_id: string
+          character_id: string
+          ciphertext: string | null
+          iv: string | null
+          key_version: number | null
+          rest_id: string
+          state: string
+          taken_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          character_id: string
+          ciphertext?: string | null
+          iv?: string | null
+          key_version?: number | null
+          rest_id: string
+          state: string
+          taken_at?: string | null
+        }
+        Update: {
+          campaign_id?: string
+          character_id?: string
+          ciphertext?: string | null
+          iv?: string | null
+          key_version?: number | null
+          rest_id?: string
+          state?: string
+          taken_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_rest_characters_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_rest_characters_character_id_fkey"
+            columns: ["character_id"]
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaign_rest_characters_rest_id_fkey"
+            columns: ["rest_id"]
+            referencedRelation: "campaign_rests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      campaign_rests: {
+        Row: {
+          campaign_id: string
+          ciphertext: string
+          created_at: string
+          created_by: string | null
+          id: string
+          iv: string
+          key_version: number
+          revision: number
+          started_at: string | null
+          status: string
+          terms: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          ciphertext: string
+          created_at?: string
+          created_by?: string | null
+          id: string
+          iv: string
+          key_version: number
+          revision?: number
+          started_at?: string | null
+          status?: string
+          terms?: number
+        }
+        Update: {
+          campaign_id?: string
+          ciphertext?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          iv?: string
+          key_version?: number
+          revision?: number
+          started_at?: string | null
+          status?: string
+          terms?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaign_rests_campaign_id_fkey"
+            columns: ["campaign_id"]
+            referencedRelation: "campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       campaign_sessions: {
         Row: {
           backfilled: boolean
@@ -4159,6 +4262,7 @@ export type Database = {
         Args: { p_bucket_id: string; p_object_path: string; p_user_id: string }
         Returns: boolean
       }
+      cancel_campaign_rest: { Args: { p_rest_id: string }; Returns: undefined }
       cancel_character_trade: {
         Args: { p_trade_id: string }
         Returns: undefined
@@ -4522,6 +4626,16 @@ export type Database = {
           seq: number
         }[]
       }
+      open_campaign_rest: {
+        Args: {
+          p_campaign_id: string
+          p_ciphertext: string
+          p_iv: string
+          p_key_version: number
+          p_rest_id: string
+        }
+        Returns: undefined
+      }
       open_character_trade: {
         Args: {
           p_campaign_id: string
@@ -4584,6 +4698,18 @@ export type Database = {
           old_email: string
           user_id: string
         }[]
+      }
+      place_rest_character: {
+        Args: {
+          p_character_id: string
+          p_ciphertext?: string
+          p_iv?: string
+          p_key_version?: number
+          p_rest_id: string
+          p_state: string
+          p_terms: number
+        }
+        Returns: undefined
       }
       play_request_outcomes: {
         Args: { p_character_id: string; p_ids: string[] }
@@ -4724,6 +4850,17 @@ export type Database = {
         Returns: number
       }
       resume_encounter: { Args: { p_encounter_id: string }; Returns: undefined }
+      revise_campaign_rest: {
+        Args: {
+          p_ciphertext: string
+          p_iv: string
+          p_key_version: number
+          p_new_terms: boolean
+          p_rest_id: string
+          p_revision: number
+        }
+        Returns: undefined
+      }
       revise_character_trade: {
         Args: {
           p_distribution_id: string
@@ -4891,6 +5028,10 @@ export type Database = {
         Args: { p_campaign_id: string; p_encounter_id: string }
         Returns: boolean
       }
+      start_campaign_rest: {
+        Args: { p_rest_id: string; p_revision: number }
+        Returns: string
+      }
       start_crown_request: {
         Args: { p_mailed: boolean; p_request_id: string }
         Returns: boolean
@@ -4918,6 +5059,10 @@ export type Database = {
       }
       take_back_view_files: {
         Args: { p_campaign_id: string; p_paths: string[] }
+        Returns: undefined
+      }
+      take_campaign_rests: {
+        Args: { p_character_id: string; p_rest_ids: string[] }
         Returns: undefined
       }
       take_sign_in_try: {

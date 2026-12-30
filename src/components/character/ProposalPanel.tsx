@@ -117,6 +117,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
 
   /** Loads overlap: an answer that was asked for later is never replaced by an older one */
   const turns = useRef({ asked: 0, shown: 0 });
+  const stands = useRef(false);
   const load = useCallback(async () => {
     const turn = ++turns.current.asked;
     try {
@@ -126,6 +127,7 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
       if (turn < turns.current.shown) return;
       turns.current.shown = turn;
       setOpened(next);
+      stands.current = next !== null;
       onPoints(new Set((next?.proposal.items ?? []).flatMap((item) => (item.key ? [item.key] : []))));
       if (next) setAnswers((held) => keptAnswers(next.proposal.items, held, next.answers?.answers ?? []));
       // Sent, perhaps from another device. One the DM took back may return, and what was begun with it
@@ -133,7 +135,8 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     } catch (err) {
       // What stands here stays, with the answers begun
       console.error('[proposals] Loading the proposal failed:', err);
-      onPoints(new Set());
+      // Its points stand there as well; only without it the sheet has to show them
+      if (!stands.current) onPoints(new Set());
     }
   }, [campaignId, characterId, ctx, identity, onPoints]);
 
