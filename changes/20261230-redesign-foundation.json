@@ -6,6 +6,7 @@
     "dashboard": "patch",
     "players": "patch",
     "content": "patch",
+    "srd-content": "patch",
     "character-sheet": "patch",
     "character-wizard": "patch",
     "assistant": "patch",
