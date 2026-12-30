@@ -26,7 +26,7 @@ interface LiftDialogProps {
 
 export default function LiftDialog({ lang, access, open, options, onClose, onLifted }: LiftDialogProps) {
   const dictionary = getTranslations(lang);
-  const { mapFog: { form: t }, maps: { audience: who } } = dictionary;
+  const { mapFog: { form: t }, maps: { seen: who } } = dictionary;
   const [shownTo, setShownTo] = useState<MapAudience['shownTo']>('gm');
   const [audience, setAudience] = useState(DM_ONLY);
   const [busy, setBusy] = useState(false);
