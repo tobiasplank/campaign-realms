@@ -20,6 +20,7 @@ import Icon from '../base/Icon';
 import { LoadingNote, PlaceholderRows } from '../base/Placeholder';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/admin';
+import '../../i18n/parts/imageUpload';
 import '../../i18n/parts/base';
 import { formatMessage } from '../../lib/ui/format';
 import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';

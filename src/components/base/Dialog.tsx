@@ -72,8 +72,8 @@ export default function Dialog({ open, title, description, onClose, closeLabel, 
               <Icon name="close" />
             </button>
           </header>
-          <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-          {footer && <footer className="flex flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">{footer}</footer>}
+          <div className="flex-1 overflow-y-auto px-5 pt-4 pb-6">{children}</div>
+          {footer && <footer className="realm-dialog__foot flex flex-wrap items-center justify-end gap-2 px-5 pt-2 pb-4">{footer}</footer>}
         </div>
       )}
     </dialog>

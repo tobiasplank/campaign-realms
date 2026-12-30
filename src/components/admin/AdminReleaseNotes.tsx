@@ -25,6 +25,7 @@ import NoteView from '../releases/NoteView';
 import { getTranslations, translate, type Locale } from '../../i18n';
 import '../../i18n/parts/admin';
 import '../../i18n/parts/base';
+import '../../i18n/parts/imageUpload';
 import '../../i18n/parts/versions';
 import { fetchWire } from '../../lib/api/client';
 import { apiFetch } from '../../lib/api/request';

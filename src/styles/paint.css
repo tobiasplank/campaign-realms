@@ -1072,6 +1072,20 @@ textarea.realm-input {
   overscroll-behavior: contain;
 }
 
+/* What scrolls fades out above the buttons; no mask, as it would cut off menus that open there */
+.realm-dialog__foot {
+  position: relative;
+}
+
+.realm-dialog__foot::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 1.5rem;
+  background: linear-gradient(to top, var(--realm-bg-panel), transparent);
+  pointer-events: none;
+}
+
 .realm-dialog--sm {
   width: min(100% - 1.5rem, 32rem);
 }

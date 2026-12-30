@@ -22,7 +22,6 @@ function ring(points: number, distance: (angle: number) => number): string {
 }
 
 const WAX = ring(48, (angle) => 43.5 + 1.8 * Math.sin(3 * angle + 1) + 1.5 * Math.sin(5 * angle + 0.4) + 0.9 * Math.sin(8 * angle + 2));
-const WAVES = ring(96, (angle) => 44 + 2.4 * Math.cos(12 * angle));
 const BOOK = 'M47.5 90C38 81 24 79 8 83V59C24 56 38 58 47.5 67ZM52.5 90C62 81 76 79 92 83V59C76 56 62 58 52.5 67Z';
 /** The doors are part of the outlines, so the wax shows through them */
 const CASTLE = `M24 54V30h6v6h5v-6h5v12h3V14h4.5v6h5v-6H57V42h3V30h5v6h5v-6h6V54C66 52 57 54 50 61C43 54 34 52 24 54ZM46 51V41a4 4 0 0 1 8 0V51Z${BOOK}`;
@@ -51,14 +50,17 @@ export const SEAL: readonly SealPart[] = [
 
 /** The same for very small sizes, such as browser tabs: one tower, no raised edges */
 export const SMALL_SEAL: readonly SealPart[] = [
-  { d: WAVES, tone: 'wax' },
-  { d: TOWER, tone: 'mark', transform: 'translate(16 13) scale(.68)' },
+  { d: WAX, tone: 'wax', transform: 'translate(-4 -4) scale(1.08)' },
+  { d: TOWER, tone: 'mark', transform: 'translate(15 11) scale(.7)' },
 ];
 
 /** The parts as SVG text for places without components; `colors` are values of our own, never input */
 export const sealBody = (parts: readonly SealPart[], colors: Readonly<Record<SealTone, string>>): string =>
   parts.map(({ d, tone, transform }) => `<path fill="${colors[tone]}" fill-rule="evenodd"${transform ? ` transform="${transform}"` : ''} d="${d}"/>`).join('');
 
-/** Address of the symbol in the browser's tab; one file per theme, as no page style reaches it. Own colors show the default one */
+/** The small seal as a file of its own */
+export const smallSeal = (colors: Readonly<Record<SealTone, string>>): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${SEAL_VIEW_BOX}">${sealBody(SMALL_SEAL, colors)}</svg>`;
+
+/** Address of the symbol in the browser's tab; one file per theme, as no page style reaches it. Own colors: `ownTabIcon` (colors.ts) */
 export const TAB_ICON_PREFIX = '/tab-icon-';
-export const tabIconPath = (theme: string): string => `${TAB_ICON_PREFIX}${theme === 'own' ? 'warm-coal' : theme}.svg`;
+export const tabIconPath = (theme: string): string => `${TAB_ICON_PREFIX}${theme}.svg`;
