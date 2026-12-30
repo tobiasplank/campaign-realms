@@ -4,6 +4,7 @@
  * vault password is never asked for anywhere else (FB-1).
  */
 import '../../styles/auth.css';
+import '../../styles/words.css';
 import { useEffect, useState, type SubmitEvent, type ReactNode } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';

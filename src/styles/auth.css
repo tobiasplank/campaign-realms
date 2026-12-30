@@ -25,9 +25,10 @@
   pointer-events: none;
 }
 
+/* It ends before the veil does, or a hair of it shows below on screens with broken pixels */
 .realm-auth__scene .realm-art {
   position: absolute;
-  inset: 0;
+  inset: 0 0 2px;
 }
 
 /* The veil of the ground: a pixel past the edges, or a hair of the painting shows there */
