@@ -1,7 +1,7 @@
 /** What the three sheets of an NPC's page have in common: with a stat block, with class levels and without values */
 import type { ReactNode } from 'react';
 import type { RulesLabels } from '../../character/labels';
-import type { SheetPersona } from '../../character/sheet/PersonaTab';
+import type { SheetPersona } from '../../character/sheet/PersonaStory';
 import type { InventoryLedgerView } from '../../character/useInventoryLedger';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { Locale } from '../../../i18n';

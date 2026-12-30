@@ -743,7 +743,7 @@ function Review({
             userId={identity.userId}
             companions={companions}
             inventory={playable ? inventory : null}
-            hiddenTabs={isDm ? undefined : OTHER_MEMBER_HIDDEN_TABS}
+            hiddenParts={isDm ? undefined : OTHER_MEMBER_HIDDEN_PARTS}
             companionAction={assign || undefined}
           />
         </div>
@@ -778,7 +778,7 @@ function Review({
 }
 
 /** Other members see the character's rolls, actions, spells, features and companions */
-const OTHER_MEMBER_HIDDEN_TABS = ['persona', 'inventory'] as const;
+const OTHER_MEMBER_HIDDEN_PARTS = ['persona', 'inventory'] as const;
 
 /** The message about a character handed over to its reader */
 const RECEIVED_TOPIC = 'character-received';

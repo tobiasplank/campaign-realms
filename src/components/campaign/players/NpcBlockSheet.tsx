@@ -225,7 +225,7 @@ export default function NpcBlockSheet({
         }
         inventory={inventory}
         portrait={portrait}
-        hiddenTabs={HIDDEN}
+        hiddenParts={HIDDEN}
         persona={persona}
         creature={{
           entries,

@@ -3,9 +3,10 @@
  * cards (the sheet's deep tiles) with where they come from and the start of
  * their text; a click on a card opens the rules text in the detail drawer.
  * Below, proficiencies and training (armor, weapons, weapon masteries,
- * tools, languages).
+ * tools, languages). The person of the character stands around it in the same
+ * tab (PersonaFacts.tsx, PersonaStory.tsx).
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 import DetailDrawer from '../../base/DetailDrawer';
 import RulesText from '../../base/RulesText';
 import { AiStageTag } from '../../campaign/assistant/AiTag';
@@ -20,7 +21,7 @@ import { featureDescription, featureName, type RulesLabels } from '../labels';
 import { formatMessage } from '../../../lib/ui/format';
 import { InfoMarker } from './InfoDot';
 import SearchAlias from './SearchAlias';
-import { searchId, useSearchFilter } from './searchContext';
+import { searchId, SheetSearchContext, useSearchFilter } from './searchContext';
 import { trainingRows } from './trainingRows';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
@@ -89,6 +90,7 @@ export default function FeaturesTab({ sheet, content, labels, dictionary }: Feat
   const close = useCallback(() => setDetail(null), []);
 
   const visible = useSearchFilter();
+  const { result } = useContext(SheetSearchContext);
   const sourceOf = (feature: DerivedFeature) => {
     const kind = feature.source === 'species' ? 'species' : feature.source === 'subclass' ? 'subclass' : feature.source === 'feat' ? 'feat' : 'class';
     const name = labels.entry(kind, feature.ref);
@@ -117,7 +119,7 @@ export default function FeaturesTab({ sheet, content, labels, dictionary }: Feat
 
   return (
     <div className="space-y-6">
-      {empty && <p className="text-xs text-fg-muted">{t.noFeatures}</p>}
+      {empty && !result.active && <p className="text-xs text-fg-muted">{t.noFeatures}</p>}
       <EntryList title={t.classFeatures} entries={classFeatures} onDetails={setDetail} detailsLabel={detailsLabel} />
       <EntryList title={t.speciesTraits} entries={speciesTraits} onDetails={setDetail} detailsLabel={detailsLabel} />
       <EntryList title={t.feats} entries={feats} onDetails={setDetail} detailsLabel={detailsLabel} />

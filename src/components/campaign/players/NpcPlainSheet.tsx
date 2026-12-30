@@ -1,10 +1,11 @@
 /** An NPC without values, or for members who don't play its sheet: what it carries and its story */
-import CharacterSheetTabs, { SHEET_TABS, type SheetTab } from '../../character/sheet/CharacterSheetTabs';
+import CharacterSheetTabs from '../../character/sheet/CharacterSheetTabs';
+import { SHEET_PARTS, type SheetPart } from '../../../lib/characters/sheetTabs';
 import { NO_VALUES } from '../../../lib/npcs/blockSheet';
 import type { NpcSheetProps } from './npcSheet';
 
-const WITHOUT_VALUES: readonly SheetTab[] = SHEET_TABS.filter((tab) => tab !== 'inventory' && tab !== 'persona');
-const STORY_ONLY: readonly SheetTab[] = SHEET_TABS.filter((tab) => tab !== 'persona');
+const WITHOUT_VALUES: readonly SheetPart[] = SHEET_PARTS.filter((part) => part !== 'inventory' && part !== 'persona');
+const STORY_ONLY: readonly SheetPart[] = SHEET_PARTS.filter((part) => part !== 'persona');
 
 /** `carried`: the reader may see what the NPC carries */
 export default function NpcPlainSheet({ carried, userId, lang, dictionary, content, labels, inventory, story, persona, portrait, top, head }: NpcSheetProps & { carried: boolean }) {
@@ -25,7 +26,7 @@ export default function NpcPlainSheet({ carried, userId, lang, dictionary, conte
         inventory={inventory}
         portrait={portrait}
         persona={persona}
-        hiddenTabs={carried ? WITHOUT_VALUES : STORY_ONLY}
+        hiddenParts={carried ? WITHOUT_VALUES : STORY_ONLY}
         start="persona"
       />
     </>

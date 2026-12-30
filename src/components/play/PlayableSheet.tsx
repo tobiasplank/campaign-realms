@@ -12,7 +12,7 @@ import { RepairOffersContext, useRepairLink, useRepairOffers } from '../characte
 import { castOptions, castWith, itemSpellGrants, optionFor, spellbookEntries, type CastWay } from '../../lib/play/spellbook';
 import Alert from '../base/Alert';
 import CharacterSheetTabs from '../character/sheet/CharacterSheetTabs';
-import type { SheetPersona } from '../character/sheet/PersonaTab';
+import type { SheetPersona } from '../character/sheet/PersonaStory';
 import CoreStats from '../character/sheet/CoreStats';
 import type { InventoryLedgerView } from '../character/useInventoryLedger';
 import type { RulesLabels } from '../character/labels';
