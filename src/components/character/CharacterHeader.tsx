@@ -126,7 +126,7 @@ export function OwnerActions({
 }) {
   const t = dictionary.characters.card;
   const confirmation = useConfirmation(dictionary.ui.cancel);
-  if (lockedReason) return <p className="realm-sheet-head__whole text-xs text-fg-muted">{lockedReason}</p>;
+  if (lockedReason) return <p className="realm-sheet-head__whole text-xs text-fg-secondary">{lockedReason}</p>;
   const menu: ActionMenuItem[] = [
     ...(onDuplicate ? [{ id: 'duplicate', label: t.duplicate, icon: 'files' as const, disabled: damaged, onSelect: onDuplicate }] : []),
     ...(onDelete

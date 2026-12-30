@@ -17,7 +17,7 @@ import type { RulesContent } from '../../lib/rules/srd521/content';
 import { applyChange, type BuildChange, type ProfilePatch, type ProposalItem } from '../../lib/rules/srd521/proposals';
 import { TRAINING_KINDS, type CharacterBuild, type CharacterSheet, type TrainingListKind } from '../../lib/rules/srd521/types';
 import { formatMessage } from '../../lib/ui/format';
-import { trainingKindLabel, trainingLabel, type RulesLabels } from './labels';
+import { companionLabel, trainingKindLabel, trainingLabel, type RulesLabels } from './labels';
 import { PROFILE_ORDER, type ProfileFactKey } from './sheet/profileFacts';
 
 export interface Difference {
@@ -108,7 +108,7 @@ export function describeChange(change: BuildChange, resolved: readonly ResolvedB
     case 'field':
       return labels.entry(change.field, change.to);
     case 'companion':
-      return formatMessage(t.companion, { name: change.name, creature: creatureName(change.creature) });
+      return formatMessage(t.companion, { companion: companionLabel(change.name, creatureName(change.creature)) });
     case 'remove':
       return formatMessage(t.remove, { names: picks(change.slotId, change.picks) });
     case 'pick': {

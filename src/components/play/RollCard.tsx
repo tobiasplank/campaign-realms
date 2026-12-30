@@ -16,7 +16,7 @@ import { localDice } from '../../lib/play/dice';
 import type { RollEntry } from '../../lib/play/rollLog';
 import { joinRolls, openRollList, registerRollCard, type ShownRoll } from '../../lib/play/rollCard';
 import { formatMessage } from '../../lib/ui/format';
-import { PLACE_TOASTS } from '../../lib/ui/toast';
+import { dismissRollToasts, PLACE_TOASTS } from '../../lib/ui/toast';
 import { rollDetail } from './useRoller';
 import '../../styles/play.css';
 
@@ -35,7 +35,11 @@ export default function RollCard({ dictionary }: { dictionary: TranslationDictio
     setShown([]);
     setHeld(false);
   }, []);
-  useEffect(() => registerRollCard((roll) => setShown((before) => joinRolls(before, roll))), []);
+  useEffect(() => registerRollCard((roll) => {
+    // An attack rolled in a window stood there as a message; its damage now is the news
+    dismissRollToasts();
+    setShown((before) => joinRolls(before, roll));
+  }), []);
   useEffect(() => {
     if (shown.length === 0 || held) return;
     const timer = window.setTimeout(close, STAY_MS);

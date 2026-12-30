@@ -24,7 +24,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { approvalText } from './CampaignSharing';
 import type { RulesLabels } from './labels';
 import RulePoints from './RulePoints';
-import { trainingKindLabel, trainingLabel } from './labels';
+import { companionLabel, trainingKindLabel, trainingLabel } from './labels';
 
 const SRD_REF = /^srd:([a-z-]+):/;
 
@@ -119,8 +119,8 @@ function ChangeList({
         return [fields.notes, { text: '' }];
       case 'companion': {
         const creature = creatureName(change.creature);
-        if (change.before === null) return [fields.companion, { text: formatMessage(t.added, { values: `${change.after} (${creature})` }) }];
-        if (change.after === null) return [fields.companion, { text: formatMessage(t.removed, { values: `${change.before} (${creature})` }) }];
+        if (change.before === null) return [fields.companion, { text: formatMessage(t.added, { values: companionLabel(change.after ?? '', creature) }) }];
+        if (change.after === null) return [fields.companion, { text: formatMessage(t.removed, { values: companionLabel(change.before, creature) }) }];
         return [`${fields.companion} (${creature})`, pair(change.before, change.after)];
       }
     }
@@ -208,7 +208,7 @@ export default function ReviewWindow({ approval, changes, resolved, content, lab
             {needsApproval.length > 0 && <Alert>{formatMessage(t.needsApproval, { names: needsApproval.map((entry) => labels.text(entry.name)).join(', ') })}</Alert>}
             {waits && waits.companions.length > 0 && (
               <Alert icon="paw-print">
-                {formatMessage(t.newCompanions, { names: waits.companions.map((companion) => `${companion.name} (${creatureName(companion.creature)})`).join(', ') })}
+                {formatMessage(t.newCompanions, { names: waits.companions.map((companion) => companionLabel(companion.name, creatureName(companion.creature))).join(', ') })}
               </Alert>
             )}
             {waits?.renew && <Alert tone="warning">{dictionary.characters.approval.renewHint}</Alert>}

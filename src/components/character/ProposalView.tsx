@@ -66,6 +66,8 @@ export default function ProposalView({ campaignId, characterId, status, revision
   const opened = state.kind === 'open' ? state.opened : null;
   const steps = useMemo(() => (opened ? proposalSteps(build, opened.proposal.items) : []), [opened, build]);
   const creatureName = useCreatureNames(steps.some(({ item }) => item.change.kind === 'companion'), lang);
+  // Answers to a former proposal say nothing about this one
+  const answeredBefore = opened?.staleAnswers?.answers.some(({ id }) => opened.proposal.items.some((item) => item.id === id)) ?? false;
   const answers = new Map((opened?.answers?.answers ?? []).map((answer) => [answer.id, answer]));
 
   // Only a draft someone began and left can still be sent as it is
@@ -103,7 +105,7 @@ export default function ProposalView({ campaignId, characterId, status, revision
     <div className="space-y-4">
       {state.kind === 'loading' && <Icon name="loader" className="animate-spin text-accent" />}
       {state.kind === 'unreadable' && <Alert tone="warning">{t.unreadable}</Alert>}
-      {opened?.staleAnswers && <Alert tone="info">{t.stale}</Alert>}
+      {answeredBefore && <Alert>{t.stale}</Alert>}
       {opened?.proposal.message && <p className="font-serif text-lg leading-snug text-fg italic whitespace-pre-line">{opened.proposal.message}</p>}
       <ol className="realm-surface realm-list-rule px-4">
         {steps.map((step) => {

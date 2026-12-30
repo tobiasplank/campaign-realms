@@ -713,6 +713,10 @@
   margin-inline: -0.625rem;
 }
 
+.realm-sheet-head__actions > p {
+  padding-inline: 0.625rem;
+}
+
 .realm-sheet-head__actions > .realm-btn--primary {
   margin: 0.5rem 0.75rem;
 }

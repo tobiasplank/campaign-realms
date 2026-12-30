@@ -115,7 +115,7 @@ export const texts: typeof english = {
     changeNow: "Jetzt ändern",
     changeAfterAll: "Doch ändern",
     difference: "{label}: vorher {before}, nachher {after}",
-    companion: "Begleiter: {name} ({creature})",
+    companion: "Begleiter: {companion}",
     levelTo: "Stufe {level}",
     replace: "{from} wird zu {to}",
     remove: "Entfernen: {names}",

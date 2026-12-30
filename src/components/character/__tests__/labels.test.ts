@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRulesLabels } from '../labels';
+import { companionLabel, createRulesLabels } from '../labels';
 import { srd } from '../../../lib/rules/srd521/__tests__/fixtures';
 import { loadTranslations } from '../../../i18n';
 import type { CharacterReferences } from '../../../lib/rules/srd521/references';
@@ -20,5 +20,12 @@ describe('names of campaign content', () => {
     const unknown = createRulesLabels(await loadTranslations('en'), 'en', srd).entry('background', `campaign:${ID}@3`);
     expect(unknown).not.toContain(ID);
     expect(unknown).not.toBe('');
+  });
+});
+
+describe('names of companions', () => {
+  it('says the creature once', () => {
+    expect(companionLabel('Bruno', 'Mastiff')).toBe('Bruno (Mastiff)');
+    expect(companionLabel('Owl', 'Owl')).toBe('Owl');
   });
 });

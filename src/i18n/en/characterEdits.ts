@@ -116,7 +116,7 @@ export const texts = {
     changeNow: "Change now",
     changeAfterAll: "Change it after all",
     difference: "{label}: {before} before, {after} after",
-    companion: "Companion: {name} ({creature})",
+    companion: "Companion: {companion}",
     levelTo: "Level {level}",
     replace: "{from} becomes {to}",
     remove: "Remove: {names}",

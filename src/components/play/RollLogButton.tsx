@@ -20,6 +20,7 @@ import '../../i18n/parts/characters';
 import type { TranslationDictionary } from '../../i18n/en';
 import { useDicePlace } from './dicePlace';
 import { registerRollList } from '../../lib/play/rollCard';
+import { PLACE_TOASTS } from '../../lib/ui/toast';
 import type { RollEntry } from '../../lib/play/rollLog';
 import '../../styles/play.css';
 import '../../styles/campaign.css';
@@ -70,7 +71,9 @@ export default function RollLogButton({ userId, lang, dictionary: given, onRoll,
   useEffect(() => (taken ? undefined : registerRollList(() => setOpen('front'))), [taken]);
   // The button of the card that had the focus is gone
   useEffect(() => {
-    if (open === 'front') front.current?.focus();
+    if (open !== 'front') return;
+    front.current?.focus();
+    window.dispatchEvent(new Event(PLACE_TOASTS));
   }, [open]);
 
   if (taken) return null;
@@ -92,7 +95,7 @@ export default function RollLogButton({ userId, lang, dictionary: given, onRoll,
   const atFront =
     open === 'front' &&
     createPortal(
-      <div ref={front} className="realm-dice__front" data-roll-list tabIndex={-1}>
+      <div ref={front} className="realm-dice__front" data-roll-list data-keep-clear tabIndex={-1}>
         {panel}
       </div>,
       document.body,

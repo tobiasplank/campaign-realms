@@ -21,6 +21,13 @@ describe('toastPlace', () => {
     expect(toastPlace(page, null, [], () => 52).top).toBe(776);
   });
 
+  it('goes further up on a page only for what must stay readable', () => {
+    const page = box(0, 0, 390, 844);
+    const high = box(8, 400, 374, 440, 10);
+    expect(toastPlace(page, null, [high], () => 140).top).toBeGreaterThan(460);
+    expect(toastPlace(page, null, [{ ...high, clear: true }], () => 140).top + 140).toBeLessThanOrEqual(394);
+  });
+
   it('covers a field rather than a button', () => {
     const low = box(0, 0, 360, 140);
     expect(toastPlace(low, low, [box(16, 20, 200, 30), box(16, 90, 100, 30, 10)], () => 60).top).toBeLessThan(30);

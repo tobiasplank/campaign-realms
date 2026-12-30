@@ -53,7 +53,7 @@ function takenBy(host: HTMLElement, root: HTMLElement, area: Box, page: boolean)
       right = Math.min(right, clip.right);
       bottom = Math.min(bottom, clip.bottom);
     }
-    if (right > left && bottom > top && (stays || !moves)) taken.push({ left, top, right, bottom, weight: control.matches(FIELDS) && control !== document.activeElement ? 1 : BUTTON_WEIGHT });
+    if (right > left && bottom > top && (stays || !moves)) taken.push({ left, top, right, bottom, weight: control.matches(FIELDS) && control !== document.activeElement ? 1 : BUTTON_WEIGHT, ...(control.matches(KEEP_CLEAR) ? { clear: true as const } : {}) });
   }
   return taken;
 }
