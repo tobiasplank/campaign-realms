@@ -57,7 +57,7 @@ export default function SpentAmmo({ ammo, ledger, t, conditionOf }: SpentAmmoPro
         const words = wordsFor(t.ammo, entry.slug);
         return (
           <li key={entry.ref} className="realm-tile flex flex-wrap items-center gap-3 p-3">
-            <div className="min-w-0 flex-1 basis-56">
+            <div className="min-w-0 flex-1 basis-60">
               <p className="text-sm font-semibold text-fg">{formatMessage(words.shot, { ammo: entry.name, count: entry.shots })}</p>
               <p className="text-2xs text-fg-muted">{t.ammoHalf}</p>
             </div>
