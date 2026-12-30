@@ -57,7 +57,7 @@ export const texts = {
         openExtension: { title: "Open the file", text: "Claude Desktop asks whether to install the extension. Confirm it." },
         node: { title: "Install Node.js", text: "You need version 22 or newer. If your system offers an older one, take the one from nodejs.org." },
         fetch: { title: "Download the assistant", text: "The last command checks the file and answers \"OK\"." },
-        save: { title: "Download the assistant", text: "Save the file in a folder where it can stay.", button: "Download the assistant" },
+        save: { title: "Download the assistant", text: "Save the file in a folder where it can stay.", button: "Download" },
         add: { title: "Add it to Claude Code", text: "You do this only once." },
         addPath: { title: "Add it to Claude Code", text: "Put in the full path of your file. You do this only once." },
         config: { title: "Enter it in your client", text: "Add this entry to your client's MCP configuration, with the full path of your file." },

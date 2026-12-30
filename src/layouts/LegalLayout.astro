@@ -23,7 +23,7 @@ const locale = Astro.locals.locale || 'en';
 const updatedLabel = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(updated));
 ---
 
-<PictureLayout title={title} intro={t('legal.updated', { date: updatedLabel })} picture="banner-forest">
+<PictureLayout title={title} tabTitle={title.replaceAll('\u00AD', '')} intro={t('legal.updated', { date: updatedLabel })} picture="banner-forest">
   <div class:list={[{ 'realm-legal-page': headings.length > 0 }]}>
     {headings.length > 0 && (
       <>

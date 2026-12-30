@@ -203,16 +203,14 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
   }
   if (status === 'failed' || !index) {
     return (
-      <Alert
-        tone="danger"
-        title={t.loadFailedTitle}
-        action={
-          <Button variant="ghost" onClick={() => void load()}>
+      <Alert tone="danger" title={t.loadFailedTitle}>
+        {t.loadFailed}
+        {/* Below the words: beside them a phone leaves three narrow lines */}
+        <span className="mt-1 block">
+          <Button variant="ghost" className="-ml-3" onClick={() => void load()}>
             {t.retry}
           </Button>
-        }
-      >
-        {t.loadFailed}
+        </span>
       </Alert>
     );
   }

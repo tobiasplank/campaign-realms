@@ -10,6 +10,8 @@
 }
 
 .realm-legal :is(h2, h3) {
+  hyphens: auto;
+  hyphenate-limit-chars: 14 6 5;
   font-family: var(--font-serif);
   font-weight: 500;
   line-height: 1.2;

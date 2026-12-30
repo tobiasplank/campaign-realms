@@ -59,7 +59,7 @@ export const texts: typeof english = {
         openExtension: { title: "Datei öffnen", text: "Claude Desktop fragt, ob es die Erweiterung installieren soll. Bestätige das." },
         node: { title: "Node.js installieren", text: "Du brauchst Version 22 oder neuer. Bietet dein System nur eine ältere an, nimm die von nodejs.org." },
         fetch: { title: "Assistenten herunterladen", text: "Der letzte Befehl prüft die Datei und antwortet mit „OK“." },
-        save: { title: "Assistenten herunterladen", text: "Speichere die Datei in einem Ordner, in dem sie bleiben kann.", button: "Assistenten herunterladen" },
+        save: { title: "Assistenten herunterladen", text: "Speichere die Datei in einem Ordner, in dem sie bleiben kann.", button: "Herunterladen" },
         add: { title: "Zu Claude Code hinzufügen", text: "Das brauchst du nur einmal." },
         addPath: { title: "Zu Claude Code hinzufügen", text: "Setze den vollständigen Pfad deiner Datei ein. Das brauchst du nur einmal." },
         config: { title: "In deinem Client eintragen", text: "Füge diesen Eintrag in die MCP-Konfiguration deines Clients ein, mit dem vollständigen Pfad deiner Datei." },

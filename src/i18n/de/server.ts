@@ -26,7 +26,7 @@ export const texts: typeof english = {
   },
   legal: {
     imprintTitle: "Impressum",
-    privacyTitle: "Datenschutzerklärung",
+    privacyTitle: "Datenschutz\u00ADerklärung",
     imprintOperator: "Angaben gemäß § 5 DDG",
     imprintVersion: "Version",
     imprintEditorial: "Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV",
