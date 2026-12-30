@@ -447,6 +447,7 @@ export const texts: typeof english = {
       replace: "Textgegenstand ersetzt",
       ask: "Anfrage um einen Gegenstand",
       answer: "Anfrage erfüllt",
+      recover: "Munition eingesammelt",
       leader: "Vom Anführer verteilt",
       trade: "Geschenk oder Tausch zwischen Charakteren",
       condition: "Gegenstandszustand (Abnutzung oder Reparatur)",

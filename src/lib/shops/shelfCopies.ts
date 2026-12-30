@@ -5,6 +5,7 @@
  * its shop change, and refuses it from a page that is out of date
  * (`public.save_shop_paper`). Loaded only for shops with papers.
  */
+import { pictureBlob } from '../images/pictureBlob';
 import { fetchWire } from '../api/client';
 import { campaignChanged } from '../api/shared';
 import { looseObject } from '../api/wire';
@@ -49,7 +50,7 @@ export async function readShelfCopy(campaignId: string, paperId: string, keys: C
   if (!copy || !('inside' in copy)) return null;
   const { outside, inside, picture } = copy;
   const data = picture && (await openCopy(campaignId, picture.id, keys, identity));
-  const url = data && 'data' in data ? URL.createObjectURL(new Blob([base64ToBytes(data.data).slice().buffer], { type: 'image/webp' })) : null;
+  const url = data && 'data' in data ? URL.createObjectURL(pictureBlob(base64ToBytes(data.data))) : null;
   return { id: paperId, outside, inside, picture: picture && url ? { url, ink: picture.ink } : null };
 }
 
@@ -84,7 +85,7 @@ async function pictureData(image: { path: string; key: string }): Promise<string
   let small = blob;
   for (const step of SMALLER) {
     if (small.size <= PICTURE_BYTES_MAX) break;
-    const made = await compressImageToWebP(new File([blob], 'picture.webp', { type: 'image/webp' }), { ...step, targetFormat: 'image/webp' });
+    const made = await compressImageToWebP(new File([blob], 'picture', { type: blob.type }), step);
     URL.revokeObjectURL(made.previewUrl);
     small = made.blob;
   }

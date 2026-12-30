@@ -17,14 +17,16 @@ describe('pictures of scenes', () => {
   it('reads a picture with and without its words', () => {
     expect(parseScenePicture({ ...picture })).toEqual(picture);
     expect(parseScenePicture({ v: 1, image: file(10), preview: file(11) })).toEqual({ v: 1, image: file(10), preview: file(11) });
+    expect(parseScenePicture({ ...picture, name: 'Mill', once: true })).toEqual({ ...picture, name: 'Mill', once: true });
   });
 
   it('refuses unknown fields, long words and broken files', () => {
-    const wrong = [{ title: 'x' }, { line: 'x'.repeat(PICTURE_LIMITS.line + 1) }, { line: '' }, { note: 'x'.repeat(PICTURE_LIMITS.note + 1) }, { preview: undefined }, { image: { ...file(10), alt: 'x' } }, { image: { ...file(10), path: 'x' } }];
+    const wrong = [{ title: 'x' }, { line: 'x'.repeat(PICTURE_LIMITS.line + 1) }, { line: '' }, { name: '' }, { name: 'x'.repeat(PICTURE_LIMITS.name + 1) }, { once: false }, { note: 'x'.repeat(PICTURE_LIMITS.note + 1) }, { preview: undefined }, { image: { ...file(10), alt: 'x' } }, { image: { ...file(10), path: 'x' } }];
     for (const change of wrong) expect(parseScenePicture({ ...picture, ...change })).toBeNull();
   });
 
-  it('never puts the note on the table', () => {
+  it('never puts name or note on the table', () => {
+    expect(pieceOf(id(1), { ...picture, name: 'Druid in disguise', once: true }, NOW)).toEqual(piece(1));
     expect(JSON.stringify(piece(1))).not.toContain('druid');
     expect(parseStagePiece({ ...piece(1), note: 'x' })).toBeNull();
     expect(parseStagePiece({ ...piece(1), at: 'today' })).toBeNull();
@@ -54,6 +56,15 @@ describe('the table', () => {
     const alone = show(EMPTY_STAGE, piece(1), null, NOW);
     expect(shownToday(alone, null, later(11))).toHaveLength(1);
     expect(shownToday(alone, null, later(13))).toEqual([]);
+  });
+
+  it('keeps nothing of a picture that is shown only once', () => {
+    const before = show(show(EMPTY_STAGE, piece(1), SESSION, NOW), piece(2), SESSION, NOW);
+    const once = show(before, piece(1), SESSION, NOW, true);
+    expect(once.shown?.id).toBe(id(1));
+    expect(once.today.map((entry) => entry.id)).toEqual([id(2)]);
+    expect(isOnStage(clearTable(once), id(1))).toBe(false);
+    expect(isOnStage(show(once, piece(3), SESSION, NOW), id(1))).toBe(false);
   });
 
   it('never grows past its limit', () => {

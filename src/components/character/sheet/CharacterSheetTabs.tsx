@@ -316,7 +316,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
             <>
               {toolbar && ROLL_TABS.has(active) && <div className="pt-4">{toolbar}</div>}
               {available.includes('abilities') && panel('abilities', <AbilitiesTab sheet={sheet} labels={labels} dictionary={dictionary} lang={lang} userId={userId} roller={roller} />)}
-              {available.includes('actions') && panel('actions', creature ? creature.actions : <ActionsTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} />)}
+              {available.includes('actions') && panel('actions', creature ? creature.actions : <ActionsTab sheet={sheet} content={content} labels={labels} dictionary={dictionary} roller={roller} play={play} inventory={inventory} />)}
               {available.includes('spells') && panel('spells', <SpellbookTab
                     sheet={sheet}
                     build={build}

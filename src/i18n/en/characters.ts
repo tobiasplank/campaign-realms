@@ -788,8 +788,6 @@ export const texts = {
       hands: { none: "Put away", main: "Main hand", off: "Off hand", both: "Both hands" },
       handed: { one: "One-handed", two: "Two-handed", versatile: "Versatile" },
       holdToAttack: "Hold it in a hand to attack.",
-      noAmmo: "No {ammo} left.",
-      ammoLeft: "{ammo}: {count} left",
       rollAttack: "Roll attack {bonus}",
       inFight: "In the fight: choose a target",
       inFightHint: "Your character is in the running fight: attacks and spells are rolled there, so the table sees them in the fight log.",

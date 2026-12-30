@@ -6,6 +6,7 @@
 import { apiFetch } from '../api/request';
 import { base64ToBytes } from '../crypto/encoding';
 import { decryptPortrait } from '../crypto/keyWrap';
+import { pictureBlob } from '../images/pictureBlob';
 import type { PortraitRef } from '../rules/srd521/portrait';
 import { WIKI_IMAGE_LIMITS } from '../wiki/imagePayload';
 
@@ -24,7 +25,7 @@ export const portraitSource = ({ path, shared }: PortraitFile): { url: string; b
     : { url: `/api/assets/${PORTRAIT_BUCKET}/${path}`, bytes: MAX_PORTRAIT_BYTES, edge: MAX_PORTRAIT_EDGE };
 
 /**
- * Downloads and decrypts a portrait; returns a WebP blob, or null when the
+ * Downloads and decrypts a portrait; returns the picture, or null when the
  * file is missing, damaged or not a reasonable image.
  */
 export async function loadPortrait(portrait: PortraitFile): Promise<Blob | null> {
@@ -35,7 +36,7 @@ export async function loadPortrait(portrait: PortraitFile): Promise<Blob | null>
     const encrypted = new Uint8Array(await response.arrayBuffer());
     if (encrypted.length > source.bytes + 64) return null;
     const bytes = await decryptPortrait(encrypted, base64ToBytes(portrait.key));
-    const blob = new Blob([bytes.slice().buffer], { type: 'image/webp' });
+    const blob = pictureBlob(bytes);
     const bitmap = await createImageBitmap(blob);
     const fits = bitmap.width <= source.edge && bitmap.height <= source.edge;
     bitmap.close();

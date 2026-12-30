@@ -21,6 +21,7 @@ import { assumedEquipped, wornFromLines } from '../../../lib/play/equipment';
 import { ClassResources, rechargeLabel } from '../../play/PlayPanel';
 import { localDice } from '../../../lib/play/dice';
 import type { Roller } from '../../play/useRoller';
+import type { InventoryLedgerView } from '../useInventoryLedger';
 import WeaponCards from './WeaponCards';
 import { featureDescription, type RulesLabels } from '../labels';
 import SearchAlias from './SearchAlias';
@@ -42,11 +43,13 @@ interface ActionsTabProps {
   play?: { state: CharacterPlayState; limits: PlayLimits; onChange: (next: CharacterPlayState) => void };
   /** False in an encounter's turn view (G2, S2): the encounter's panel attacks and takes the standard actions there, the rest of the tab stays the sheet's */
   attacks?: boolean;
+  /** The campaign's inventory: shots take their ammunition from it */
+  inventory?: InventoryLedgerView | null;
 }
 
 const heading = 'font-serif font-bold text-heading mb-2';
 
-export default function ActionsTab({ sheet, content, labels, dictionary, roller, play, attacks = true }: ActionsTabProps) {
+export default function ActionsTab({ sheet, content, labels, dictionary, roller, play, attacks = true, inventory }: ActionsTabProps) {
   const t = dictionary.characters.sheet;
   const info = dictionary.characters.info;
   const [detail, setDetail] = useState<{ kind: 'action'; action: StandardAction } | { kind: 'use'; use: PlayResource } | null>(null);
@@ -80,6 +83,7 @@ export default function ActionsTab({ sheet, content, labels, dictionary, roller,
           dictionary={dictionary}
           roller={roller}
           heading={heading}
+          ledger={inventory}
           wield={play ? { equipped: play.state.equipped ? wornFromLines(play.state.equipped, sheet.carried ?? sheet.equipment.items, (sheet.itemConditions?.stages.length ?? 0) > 0) : assumedEquipped(sheet), onChange: (equipped) => play.onChange(setEquipped(play.state, equipped)) } : undefined}
         />}
 

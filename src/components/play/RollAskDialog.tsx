@@ -1,58 +1,53 @@
 /**
  * A roll a DM role asked for (play requests): the player sees which roll,
  * picks advantage or disadvantage and rolls it with their own roller, or
- * declines. Several asks wait in order. A roll asked with a follow-up
- * (`then: 'heal'`) applies it here, in the owner's browser.
+ * declines. Closing puts it aside (AskedRolls.tsx): it may have opened under
+ * a click that meant something else. Several asks wait in order.
  */
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/asks';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
+import type { RollAsk } from '../../lib/play/requests';
 import { formatMessage } from '../../lib/ui/format';
 import { RollModeSwitch } from './PlayPanel';
 import type { Roller } from './useRoller';
-import type { AskedRoll } from './usePlayRequests';
 import '../../styles/play.css';
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : String(value));
 
 interface RollAskDialogProps {
-  asks: AskedRoll[];
+  roll: RollAsk;
+  /** How many wait behind this one */
+  more: number;
+  /** Whose roll it is, where the member has more than one character */
+  character: string | null;
   roller: Roller;
-  onDone: (id: string) => void;
-  /** Heals the character after a roll asked with `then: 'heal'` (a potion a DM role used) */
-  onHeal: (amount: number) => void;
+  busy: boolean;
+  onRoll: () => void;
+  onDecline: () => void;
+  onClose: () => void;
   dictionary: TranslationDictionary;
 }
 
-export default function RollAskDialog({ asks, roller, onDone, onHeal, dictionary }: RollAskDialogProps) {
+export default function RollAskDialog({ roll, more, character, roller, busy, onRoll, onDecline, onClose, dictionary }: RollAskDialogProps) {
   const t = dictionary.characters.play.requests;
-  const ask = asks[0];
-  if (!ask) return null;
-  const { roll } = ask;
   const value = roll.type === 'd20' ? `d20 ${signed(roll.modifier)}` : roll.formula;
-  const rollNow = () => {
-    if (roll.type === 'd20') roller.d20(roll.kind, roll.label, roll.modifier, roll.ability);
-    else {
-      const entry = roller.formula(roll.kind, roll.label, roll.formula, { ...(roll.critical ? { critical: true } : {}), ...(roll.percent !== undefined ? { percent: roll.percent } : {}) });
-      if (entry && roll.then === 'heal') onHeal(entry.total);
-    }
-    onDone(ask.id);
-  };
   return (
     <Dialog
       open
-      title={t.rollTitle}
-      description={asks.length > 1 ? formatMessage(t.more, { count: asks.length - 1 }) : undefined}
-      onClose={() => onDone(ask.id)}
+      title={character ? formatMessage(dictionary.asks.rollTitleFor, { character }) : t.rollTitle}
+      description={more > 0 ? formatMessage(t.more, { count: more }) : undefined}
+      onClose={onClose}
       closeLabel={dictionary.ui.close}
       footer={
         <>
-          <Button variant="ghost" size="sm" onClick={() => onDone(ask.id)}>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={onDecline}>
             {t.decline}
           </Button>
-          <Button variant="primary" size="sm" icon="dices" onClick={rollNow}>
+          <Button variant="primary" size="sm" icon="dices" disabled={busy} onClick={onRoll}>
             {t.roll}
           </Button>
         </>
@@ -64,7 +59,7 @@ export default function RollAskDialog({ asks, roller, onDone, onHeal, dictionary
           <span className="font-semibold text-heading">{roll.label}</span>
           <span className="font-mono text-lg font-bold text-fg">{value}</span>
         </div>
-        {roll.type === 'd20' && <RollModeSwitch roller={roller} dictionary={dictionary} />}
+        {roll.type === 'd20' && <RollModeSwitch roller={roller} dictionary={dictionary} plain />}
       </div>
     </Dialog>
   );
