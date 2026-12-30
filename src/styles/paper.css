@@ -111,7 +111,6 @@
   --color-warning-surface: rgba(138, 90, 0, 0.1);
   --color-warning-line: rgba(138, 90, 0, 0.5);
   --realm-border-control: rgba(74, 53, 25, 0.75);
-  --realm-focus-ring: #6e2a10;
   --realm-dropdown-bg: transparent;
   position: relative;
   display: flex;
