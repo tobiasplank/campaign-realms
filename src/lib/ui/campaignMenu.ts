@@ -66,19 +66,33 @@ function followPage(): void {
 }
 
 /** What the header gives up when its contents no longer fit, in this order */
-const TIGHT_STEPS = ['edge', 'clock', 'name', 'live', 'account', 'dense', 'time'] as const;
+const TIGHT_STEPS = ['clock', 'name', 'live', 'account', 'dense', 'time'] as const;
 
 /** Clock, fight, picture and counts come and go: the header gives up words before it lets anything overlap */
 function fitHeader(head: HTMLElement): void {
   const now = head.querySelector<HTMLElement>('[data-head-now]');
   if (!now) return;
   const wide = window.matchMedia(WIDE_WORKSPACE);
+  /** How many pixels are missing; 0 or less when everything stands in one line */
+  const missing = () => {
+    const gap = parseFloat(getComputedStyle(now).columnGap) || 0;
+    return [...now.children].reduce((sum, item) => sum + item.getBoundingClientRect().width + gap, -gap) - now.clientWidth;
+  };
+  /** Grows evenly to both sides, or as far as there is room when that is not enough */
+  const grows = () => {
+    head.style.setProperty('--realm-head-grow', '0px');
+    const short = missing();
+    if (short <= 0) return true;
+    return [short / 2 + 1, short + 1, window.innerWidth].some((grow) => {
+      head.style.setProperty('--realm-head-grow', `${Math.ceil(grow)}px`);
+      return missing() <= 0;
+    });
+  };
   const fit = () => {
     head.removeAttribute('data-tight');
+    head.style.removeProperty('--realm-head-grow');
     if (!wide.matches) return;
-    const gap = parseFloat(getComputedStyle(now).columnGap) || 0;
-    const needs = () => [...now.children].reduce((sum, item) => sum + item.getBoundingClientRect().width + gap, -gap);
-    for (let step = 1; step <= TIGHT_STEPS.length && needs() > now.clientWidth; step++) head.setAttribute('data-tight', TIGHT_STEPS.slice(0, step).join(' '));
+    for (let step = 1; !grows() && step <= TIGHT_STEPS.length; step++) head.setAttribute('data-tight', TIGHT_STEPS.slice(0, step).join(' '));
   };
   // The same contents always give the same steps, so its own changes settle at once
   const watch = new ResizeObserver(fit);
