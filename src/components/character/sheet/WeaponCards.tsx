@@ -4,8 +4,8 @@
  *   chooses the hands (main, off or both, as the weapon allows: One-handed,
  *   Two-handed such as bows and crossbows, or Versatile) or puts it away.
  * - "Roll attack", then "Roll damage" (critical after a natural 20).
- * - Weapons with the Ammunition property need their ammunition in the
- *   inventory; the card shows how much is left.
+ * - Weapons with the Ammunition property show how much is left; each attack
+ *   takes a piece (useShots.ts). Without any they still shoot, after a hint.
  * - With item conditions, a ring around the icon shows the condition; a
  *   broken weapon is greyed out and can't be held.
  * - A small "i" at the top right opens the weapon's rules (properties,
@@ -36,6 +36,10 @@ import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import { localDice } from '../../../lib/play/dice';
 import { weaponFacts } from '../../content/valueFacts';
+import Tag from '../../base/Tag';
+import { ammoLevel } from '../../../lib/play/ammunition';
+import type { InventoryLedgerView } from '../useInventoryLedger';
+import { ammoText, useShots, type Ammo } from './useShots';
 import type { RulesLabels } from '../labels';
 import { useItemCareContext } from '../useItemCare';
 import ConditionRing from './ConditionRing';
@@ -59,9 +63,11 @@ interface WeaponCardsProps {
   heading: string;
   /** Worn items and their setter; without it weapons need not be held */
   wield?: { equipped: Equipped; onChange: (next: Equipped) => void };
+  /** The campaign's inventory, which shots take their ammunition from; null while there is none */
+  ledger?: InventoryLedgerView | null;
 }
 
-export default function WeaponCards({ sheet, content, labels, dictionary, roller, heading, wield }: WeaponCardsProps) {
+export default function WeaponCards({ sheet, content, labels, dictionary, roller, heading, wield, ledger = null }: WeaponCardsProps) {
   const play = dictionary.characters.play;
   const visible = useSearchFilter();
   const care = useItemCareContext();
@@ -70,6 +76,13 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
   const carried = sheet.carried ?? sheet.equipment.items;
   const heldOf = (ref: string, condition?: string) =>
     carried.filter((line) => line.item === ref && (condition === undefined || (line.condition ?? null) === (condition ?? null))).reduce((sum, line) => sum + line.quantity, 0);
+  const shots = useShots(carried, ledger, play);
+  const ammoOf = (ref: string): Ammo | null => {
+    const weapon = ref === UNARMED_STRIKE ? undefined : itemOf(ref)?.data.weapon;
+    const slug = weapon?.properties.includes('ammunition') ? weapon.ammunition : undefined;
+    const ammo = slug && content.resolve('item', slug);
+    return slug && ammo ? { slug, ref: ammo, name: labels.entry('item', ammo) } : null;
+  };
   const attacks = weaponAttacks(sheet, content).filter((attack) => visible(searchId.attack(attack.ref)));
   const [detail, setDetail] = useState<WeaponAttack | null>(null);
   const close = useCallback(() => setDetail(null), []);
@@ -89,8 +102,8 @@ export default function WeaponCards({ sheet, content, labels, dictionary, roller
             wield={wield}
             itemOf={itemOf}
             held={attack.ref === UNARMED_STRIKE ? 1 : Math.max(1, heldOf(attack.ref, attack.condition))}
-            ammoRef={(slug) => content.resolve('item', slug)}
-            ammoHeld={(ref) => heldOf(ref)}
+            ammo={ammoOf(attack.ref)}
+            shots={shots}
             stageLabel={(id) => {
               const stage = stages.find((entry) => entry.id === id);
               return stage ? stageName(stage, dictionary.itemConditions.stages) : null;
@@ -117,8 +130,8 @@ function WeaponCard({
   wield,
   itemOf,
   held,
-  ammoRef,
-  ammoHeld,
+  ammo,
+  shots,
   stageLabel,
   level,
   durability,
@@ -132,9 +145,9 @@ function WeaponCard({
   wield?: WeaponCardsProps['wield'];
   itemOf: (ref: string) => ItemLike;
   held: number;
-  /** The ammunition item a weapon's `ammunition` names, as the campaign's content resolves it */
-  ammoRef: (slug: string) => string | null;
-  ammoHeld: (ref: string) => number;
+  /** The ammunition the weapon needs, as the campaign's content resolves it */
+  ammo: Ammo | null;
+  shots: ReturnType<typeof useShots>;
   stageLabel: (id: string) => string | null;
   level: ReturnType<typeof conditionLevel>;
   durability: { left: number; total: number } | null;
@@ -175,13 +188,11 @@ function WeaponCard({
     wield.onChange(equipped);
   };
 
-  // Ammunition: one piece per attack must be there
-  const ammo = weapon?.properties.includes('ammunition') && weapon.ammunition ? ammoRef(weapon.ammunition) : null;
-  const ammoLeft = ammo ? ammoHeld(ammo) : null;
-  const ammoName = ammo ? labels.entry('item', ammo) : null;
+  const ammoLeft = ammo ? shots.left(ammo.ref) : null;
+  const ammoState = ammoLeft === null ? null : ammoLevel(ammoLeft);
 
   const mustHold = !!wield && !unarmed;
-  const blocked = attack.unusable ? conditionTexts.unusable : mustHold && hands === 'none' ? play.holdToAttack : ammoLeft === 0 ? formatMessage(play.noAmmo, { ammo: ammoName ?? '' }) : null;
+  const blocked = attack.unusable ? conditionTexts.unusable : mustHold && hands === 'none' ? play.holdToAttack : null;
   const twoHanded = hands === 'both' && handed === 'versatile' && attack.versatile;
   const damage = twoHanded ? attack.versatile! : attack.damage;
   const damageType = dictionary.vocabulary.damageTypes[attack.damageType];
@@ -193,6 +204,7 @@ function WeaponCard({
     if (!entry) return;
     setRolled({ total: entry.total, critical: entry.natural === 'critical' });
     onUsed(entry.natural === 'fumble');
+    if (ammo) shots.fire(ammo);
   };
   const rollDamage = () => {
     if (!roller || !rolled) return;
@@ -222,8 +234,11 @@ function WeaponCard({
           )}
           {attack.conditionBonus && !attack.unusable && <p className="text-2xs text-accent">{formatMessage(conditionTexts.damageRaised, { bonus: attack.conditionBonus, stage: stage ?? '' })}</p>}
           {durability && <p className="text-2xs text-fg-faint">{formatMessage(dictionary.characters.equipment.durabilityText, durability)}</p>}
-          {ammoName && ammoLeft !== null && (
-            <p className={`text-2xs ${ammoLeft === 0 ? 'text-danger' : 'text-fg-faint'}`}>{formatMessage(play.ammoLeft, { ammo: ammoName, count: ammoLeft })}</p>
+          {ammo && ammoLeft !== null && (
+            <Tag variant={ammoState === 'none' ? 'danger' : ammoState === 'low' ? 'gold' : 'neutral'} className="mt-1">
+              {ammoState === 'none' && <Icon name="warning" />}
+              {ammoText(play.ammo, ammo, ammoLeft)}
+            </Tag>
           )}
         </div>
         <InfoMarker className="realm-info-dot--slide -mr-1 -mt-0.5 [--slide-gap:0.75rem]" />
@@ -248,7 +263,7 @@ function WeaponCard({
       ) : roller && (
         <div className="realm-cover__keep flex flex-wrap items-center gap-2">
           <Button size="sm" variant="secondary" icon="dices" disabled={!!blocked} onClick={rollAttack}>
-            {formatMessage(play.rollAttack, { bonus: labels.modifier(attack.attackBonus) })}
+            {formatMessage(ammoState === 'none' ? play.shootAnyway : play.rollAttack, { bonus: labels.modifier(attack.attackBonus) })}
           </Button>
           <Button size="sm" variant={rolled?.critical ? 'primary' : 'secondary'} icon="swords" disabled={!rolled} onClick={rollDamage}>
             {formatMessage(rolled?.critical ? play.rollCritical : play.rollDamage, { dice: localDice(damage, rolls) })}
@@ -257,7 +272,7 @@ function WeaponCard({
           {rolled && <span className="text-2xs text-fg-muted">{formatMessage(play.rolledAttack, { total: rolled.total })}</span>}
         </div>
       )}
-      {blocked && <p className="text-2xs text-fg-muted">{blocked}</p>}
+      {blocked ? <p className="text-2xs text-fg-muted">{blocked}</p> : ammoState === 'none' && roller && !fight && <p className="text-2xs text-fg-muted">{play.noAmmo}</p>}
     </li>
   );
 }

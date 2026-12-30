@@ -434,6 +434,7 @@ export const texts = {
       replace: "Text item replaced",
       ask: "Request for an item",
       answer: "Request fulfilled",
+      recover: "Ammunition picked up",
       leader: "Handed out by the leader",
       trade: "Gift or trade between characters",
       condition: "Item condition (wear or repair)",
