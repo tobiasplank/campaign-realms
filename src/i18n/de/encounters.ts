@@ -315,7 +315,6 @@ export const texts: typeof english = {
       runningHint: "Der Kampf läuft weiter, während du hier Encounters vorbereitest. Ein weiteres startet erst, wenn er beendet ist.",
       join: "Zum Kampf",
       noneRunning: "Gerade läuft kein Kampf.",
-      toList: "Zu den Encounters",
       noActions: "Noch keine Aktionen.",
       showPanel: "{name} einblenden",
       hidePanel: "{name} ausblenden",

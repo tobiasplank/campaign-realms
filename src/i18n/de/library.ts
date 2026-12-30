@@ -216,6 +216,7 @@ export const texts: typeof english = {
     errors: {
       encounterRunning: "In dieser Kampagne läuft schon ein Encounter.",
       encounterPaused: "Der Kampf ist pausiert. Es ändert sich nichts, bis der DM ihn fortsetzt.",
+      encounterCharacterGone: "Jemand aus der Auswahl ist kein Spielercharakter dieser Kampagne mehr. Lade die Seite neu.",
       encounterNotRunning: "Dieser Kampf läuft nicht mehr. Lade die Seite neu.",
       encounterNotPaused: "Dieser Kampf ist nicht mehr pausiert. Lade die Seite neu.",
       encounterPausedLimit: "In dieser Kampagne sind schon zehn Kämpfe pausiert. Beende zuerst einen davon.",
@@ -251,7 +252,6 @@ export const texts: typeof english = {
     pageTitle: "Katalog",
     heading: "Mein Katalog",
     intro: "Alles, was du in deinen Kampagnen erstellt hast, nach Herkunft gruppiert: derselbe Inhalt in mehreren Kampagnen, deine Varianten von SRD-Einträgen und worin sie sich unterscheiden. Inhalte, die deine DMs für deine Charaktere freigeschaltet haben, stehen schreibgeschützt dabei. Der Katalog ist Ende-zu-Ende-verschlüsselt.",
-    back: "Zurück zum Dashboard",
     loading: "Dein Katalog wird geöffnet...",
     syncing: "Deine Kampagnen werden auf Änderungen geprüft...",
     loadFailed: "Der Katalog konnte nicht geladen werden.",

@@ -1,0 +1,14 @@
+{
+  "parts": {
+    "encounters": "patch",
+    "dashboard": "patch",
+    "players": "patch",
+    "content": "patch",
+    "character-wizard": "patch",
+    "accounts": "patch",
+    "design-system": "patch",
+    "assistant": "patch"
+  },
+  "summary": "Put the back link of every page at its top left, leading to where the visitor came from",
+  "note": "20261230-sheet-on-phones"
+}

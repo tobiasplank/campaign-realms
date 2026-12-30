@@ -1,0 +1,4 @@
+{
+  "parts": { "encounters": "patch", "content": "patch" },
+  "summary": "Keep outdated pages from bringing a former player character into a fight"
+}

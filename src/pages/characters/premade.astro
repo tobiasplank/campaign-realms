@@ -3,7 +3,9 @@
  * Gallery of premade character templates.
  */
 import WizardLayout from '../../layouts/WizardLayout.astro';
+import BackLink from '../../components/base/BackLink.astro';
 import PremadeGallery from '../../components/character/PremadeGallery';
+import { campaignWelcomePath } from '../../lib/campaign/invites';
 import { characterPage, loadWizardCampaign } from '../../lib/characters/server';
 import { loadPremades } from '../../lib/premade/server';
 import { SOURCE_PARTS } from '../../lib/srd/rulesFiles';
@@ -23,11 +25,14 @@ const [rulesFiles, premades, campaign] = await Promise.all([
 ---
 
 <WizardLayout title={`${t('premade.title')} | ${t('nav.brand')}`}>
-  <PremadeGallery
-    client:only="react"
-    lang={locale}
-    rulesFiles={rulesFiles}
-    premades={premades}
-    campaign={campaign ? { publicId: campaign.publicId, title: campaign.title } : null}
-  />
+  <div class="space-y-4">
+    <BackLink fallback={campaign ? campaignWelcomePath(campaign.publicId) : '/dashboard'} fallbackName={campaign?.title} />
+    <PremadeGallery
+      client:only="react"
+      lang={locale}
+      rulesFiles={rulesFiles}
+      premades={premades}
+      campaign={campaign ? { publicId: campaign.publicId, title: campaign.title } : null}
+    />
+  </div>
 </WizardLayout>

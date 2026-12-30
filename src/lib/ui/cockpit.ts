@@ -23,3 +23,18 @@ export function cockpitTabOf(event: Event): CockpitTab | null {
   const detail: unknown = event.detail;
   return isObject(detail) ? (COCKPIT_TABS.find((candidate) => candidate === detail.tab) ?? null) : null;
 }
+
+/**
+ * On phones the open cockpit lies over the page. Says so now and after every
+ * change, for hints that must not stand unseen below it; returns the end of
+ * watching.
+ */
+export function watchCockpitCover(onChange: (covers: boolean) => void): () => void {
+  const sidebar = document.getElementById('dm-workspace-sidebar');
+  const tell = () => onChange(sidebar?.dataset.mobileOpen === 'true');
+  tell();
+  if (!sidebar) return () => {};
+  const observer = new MutationObserver(tell);
+  observer.observe(sidebar, { attributeFilter: ['data-mobile-open'] });
+  return () => observer.disconnect();
+}

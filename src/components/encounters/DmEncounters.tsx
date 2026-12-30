@@ -34,7 +34,7 @@ import { fightParam, parseFightParam } from '../../lib/world/secret';
 import type { LootFight } from '../../lib/items/lootPrefill';
 import { usePartyData } from '../campaign/workspace/usePartyData';
 import { useWorldGraph } from '../world/useWorldGraph';
-import { ENCOUNTER_PARAM, fightHref, historyHref, listHref, type OpenEncountersProps } from './encounterPages';
+import { ENCOUNTER_PARAM, fightHref, historyHref, type OpenEncountersProps } from './encounterPages';
 import { EncounterList, EncounterRun, EncounterSummary, PausedFights } from './laterViews';
 import { addEndMark, readMarks } from './endMarks';
 import LoadFailed from './LoadFailed';
@@ -340,7 +340,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         <div className="space-y-6">
           {summary}
           {pausedFights}
-          {running.loaded.paused.length === 0 && <NoFight t={t} href={listHref(props.campaignBase)} />}
+          {running.loaded.paused.length === 0 && <NoFight t={t} />}
         </div>
       );
     const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} portraits={portraits} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;

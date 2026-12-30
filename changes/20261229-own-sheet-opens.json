@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "patch", "design-system": "patch" },
+  "summary": "Open the own character sheet at once from every link in the campaign"
+}

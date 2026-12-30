@@ -21,7 +21,7 @@ import { featureName, type RulesLabels } from './labels';
 import SearchAlias from './sheet/SearchAlias';
 import InfoDot from './sheet/InfoDot';
 import { searchId, useSearchFilter } from './sheet/searchContext';
-import { trainingRows } from './sheet/searchIndex';
+import { trainingRows } from './sheet/trainingRows';
 import { formatMeasure } from '../../lib/ui/units';
 import '../../styles/play.css';
 import '../../styles/sheet.css';

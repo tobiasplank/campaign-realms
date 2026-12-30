@@ -21,7 +21,6 @@ import { deriveCharacterSheet } from '../../lib/rules/srd521/derive';
 import { STORY_FIELDS } from '../../lib/rules/srd521/parse';
 import type { PremadeCharacter } from '../../lib/premade/premade';
 import { NEW_CHARACTER_PATH } from '../../lib/characters/paths';
-import { campaignWelcomePath } from '../../lib/campaign/invites';
 
 interface PremadeGalleryProps {
   lang: Locale;
@@ -67,10 +66,6 @@ function PremadeGallery({ lang, sources, premades, campaign }: PremadeGalleryPro
 
   return (
     <div className="space-y-6">
-      <a href={campaign ? campaignWelcomePath(campaign.publicId) : '/dashboard'} className="inline-flex items-center gap-1.5 text-xs text-fg-muted hover:text-fg">
-        <Icon name="arrow-left" />
-        {campaign ? t.backCampaign : t.back}
-      </a>
       <header className="space-y-2">
         <h1 className="font-serif text-2xl font-bold text-heading">{t.title}</h1>
         <p className="text-sm text-fg-secondary">{t.text}</p>

@@ -16,7 +16,12 @@ import { texts as vocabulary } from './de/vocabulary';
 import { texts as characterEdits } from './de/characterEdits';
 import { texts as characterWizard } from './de/characterWizard';
 import { texts as checkpoints } from './de/checkpoints';
+import { texts as sheetSearch } from './de/sheetSearch';
+import { texts as sheetSearchWords } from './de/sheetSearchWords';
+import { texts as levelUpMoment } from './de/levelUpMoment';
 import { texts as restChoices } from './de/restChoices';
+import { texts as handover } from './de/handover';
+import { texts as supplies } from './de/supplies';
 import { texts as toNpc } from './de/toNpc';
 import { texts as advancing } from './de/advancing';
 import { texts as items } from './de/items';
@@ -64,7 +69,12 @@ export const de: TranslationDictionary = {
   ...characterEdits,
   ...characterWizard,
   ...checkpoints,
+  ...sheetSearch,
+  ...sheetSearchWords,
+  ...levelUpMoment,
   ...restChoices,
+  ...handover,
+  ...supplies,
   ...toNpc,
   ...advancing,
   ...items,

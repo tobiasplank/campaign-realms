@@ -61,7 +61,6 @@ export const texts = {
     locked: "Not readable",
     combat: { none: "No combat", build: "Class levels", statblock: "Stat block" },
     columns: { name: "Name", role: "Role", assigned: "Assigned", parties: "Parties", state: "Visibility", actions: "Actions" },
-    back: "Back to the NPCs",
     notFound: "This NPC doesn't exist or is hidden from you.",
     tabs: { label: "NPC sections", profile: "Profile", sheet: "Combat sheet", inventory: "Inventory" },
     combatLabel: "How the NPC fights",

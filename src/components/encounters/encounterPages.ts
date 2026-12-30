@@ -62,7 +62,6 @@ export type OpenEncountersProps = EncountersAppProps & {
 export const ENCOUNTER_PARAM = 'encounter';
 
 export const fightHref = (base: string) => `${base}/fight`;
-export const listHref = (base: string) => `${base}/encounters`;
 export const historyHref = (base: string) => `${base}/encounters/history`;
 /** The distribution with the loot the page before left for it */
 export const lootHref = (base: string) => `${base}/players/distribute?loot=1`;

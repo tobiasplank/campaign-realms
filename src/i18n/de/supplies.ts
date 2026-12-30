@@ -1,0 +1,42 @@
+/** German texts of the load, the supplies and the packs on a sheet (see ../de.ts). */
+import type { texts as english } from '../en/supplies';
+
+export const texts: typeof english = {
+  needs: {
+    heading: "Traglast und Vorräte",
+    ofCapacity: "von {capacity} Traglast",
+    unburdened: "Unbelastet",
+    ofNeed: "{amount} von {need}",
+    foodToday: "Essen heute",
+    waterToday: "Wasser heute",
+    setHint: "Ziehen, klicken oder mit den Pfeiltasten setzen",
+    weight: "Gewicht",
+    weightText: "Getragen: {weight} von {capacity}",
+    overloaded: "Überladen: nur noch schleifen, Bewegung 1,5 m",
+    fasting: "{days} Tage ohne Essen",
+    foodSave: "Mangelernährung: Konstitutionsrettungswurf",
+    thirsty: "Zu wenig Wasser.",
+    hungry: "Zu wenig Essen: Der Konstitutionsrettungswurf ist misslungen.",
+    starving: "Zu lange ohne Essen.",
+    restNewDay: "Lange Rast beendet. Ein neuer Tag beginnt: Essen und Wasser zählen von vorn.",
+    restExhausted: "Lange Rast beendet. Der Tag hat {levels} Erschöpfungsstufe(n) gebracht, die diese Rast nicht entfernt. {notes}",
+    dayHint: "Essen und Wasser zählen bis zur nächsten Langen Rast, die den Tag beendet.",
+    refused: "Damit würdest du deine Tragkraft von {capacity} überschreiten.",
+  },
+  packs: {
+    search: "Behälter durchsuchen",
+    noMatches: "In deinen Behältern passt nichts dazu.",
+    heading: "Behälter",
+    hint: "Ziehe Gegenstandskarten in einen Behälter; zurück auf die Gegenstandsliste ziehen packt sie aus. Am Besitz ändert das nichts.",
+    nameLabel: "Name des Behälters",
+    weight: "{weight} / {capacity}",
+    tooHeavy: "zu schwer",
+    carriedBy: "Getragen von",
+    carriedByName: "Getragen von {name}",
+    you: "Dir",
+    rename: "{name} umbenennen",
+    empty: "Leer: Gegenstände hierher ziehen.",
+    takeOut: "{item} herausnehmen",
+    unpackHere: "Hier ablegen zum Auspacken",
+  },
+};

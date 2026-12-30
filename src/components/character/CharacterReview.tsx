@@ -1,5 +1,6 @@
 /**
- * Review of a character by members of its campaign
+ * Review of a character by members of its campaign; its owner is sent to
+ * their own page by the server
  * (/campaigns/<id>/characters/<id>, plan section 6.5).
  *
  * The browser opens the sections through the campaign grants, checks the
@@ -42,12 +43,14 @@ import '../../i18n/parts/identity';
 import '../../i18n/parts/players';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
-import { queueToast, showToast } from '../../lib/ui/toast';
+import { watchCockpitCover } from '../../lib/ui/cockpit';
+import { dismissToast, queueToast, showLastingToast, showToast } from '../../lib/ui/toast';
+import { hasTypedText } from '../../lib/ui/unsavedText';
 import type { Identity } from '../../lib/crypto/identity';
 import type { ContentKind } from '../../lib/srd/content';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { campaignPath } from '../../lib/campaign/invites';
-import { campaignCharacterEditPath, characterCheckpointsPath, characterEditPath, characterPath } from '../../lib/characters/paths';
+import { campaignCharacterEditPath, characterPath } from '../../lib/characters/paths';
 import { CharacterApiError, releaseCharacter, type OpenResult } from '../../lib/characters/client';
 import {
   approvalDiff,
@@ -87,8 +90,6 @@ interface CharacterReviewProps {
   campaignPublicId: string;
   modules: CampaignModules;
   isDm: boolean;
-  /** Another DM role exists, so the owner may not approve their own character */
-  otherDmExists: boolean;
   /** The owner is a DM role: their characters need no approval */
   ownerIsDm: boolean;
   /** The campaign's rules for characters (plan section 6.5) */
@@ -242,7 +243,6 @@ function Review({
   lang,
   campaignPublicId,
   isDm,
-  otherDmExists,
   ownerIsDm,
   rules,
   outcomes,
@@ -379,10 +379,8 @@ function Review({
   const card = opened.card.ok ? opened.card.value : null;
   const name = card?.name ?? dictionary.characters.card.unnamed;
   const story = opened.story.ok ? opened.story.value : null;
-  const ownCharacter = record.owner.id === identity.userId;
-  const selfBlocked = ownCharacter && otherDmExists;
   const approved = opened.approval?.kind === 'approved';
-  const canApprove = isDm && !ownerIsDm && record.status === 'complete' && opened.sheet.ok && !approved && !selfBlocked;
+  const canApprove = isDm && !ownerIsDm && record.status === 'complete' && opened.sheet.ok && !approved;
 
   const approve = async () => {
     if (!opened.sheet.ok) return;
@@ -430,39 +428,26 @@ function Review({
           className="justify-center"
           busy={busy}
           disabled={!canApprove || busy}
-          title={selfBlocked ? t.selfApprovalBlocked : record.status !== 'complete' ? t.notComplete : approved ? t.alreadyApproved : undefined}
+          title={record.status !== 'complete' ? t.notComplete : approved ? t.alreadyApproved : undefined}
           onClick={() => void approve()}
         >
           {busy ? t.approving : issues.length > 0 ? t.approveWithIssues : t.approve}
         </Button>
       )}
       {/* The same button and wizard as the player's */}
-      {!ownCharacter && record.status === 'complete' && !record.handoverPending && (
+      {record.status === 'complete' && !record.handoverPending && (
         <OwnerActions dictionary={dictionary} complete editHref={campaignCharacterEditPath(campaignPublicId, record.publicId)} />
       )}
-      {ownCharacter ? (
-        <Button variant="ghost" size="sm" icon="log-out" className="justify-center" disabled title={t.releaseOwn}>
-          {t.release}
-        </Button>
-      ) : (
-        <ConfirmButton variant="ghost" size="sm" icon="log-out" className="justify-center" confirmLabel={t.releaseConfirm} busy={busy} disabled={busy} onConfirm={release}>
-          {t.release}
-        </ConfirmButton>
-      )}
-    </>
-  ) : ownCharacter ? (
-    // The owner opens their own page for everything else (play, duplicate, delete)
-    <>
-      <a className="realm-btn realm-btn--primary realm-btn--sm col-span-2 justify-center" href={characterPath(record.publicId)}>
-        <Icon name="user" />
-        {t.openOwn}
-      </a>
-      <OwnerActions dictionary={dictionary} complete={record.status === 'complete'} editHref={characterEditPath(record.publicId)} checkpointsHref={characterCheckpointsPath(record.publicId)} />
+      {/* Handed over while this page stays open: the owner removes it on the dashboard */}
+      <ConfirmButton variant="ghost" size="sm" icon="log-out" className="justify-center" confirmLabel={t.releaseConfirm} busy={busy} disabled={busy || record.owner.id === identity.userId} onConfirm={release}>
+        {t.release}
+      </ConfirmButton>
+      {record.owner.id === identity.userId && <p className="text-2xs text-fg-muted">{t.releaseOwn}</p>}
     </>
   ) : (
     <OwnerActions dictionary={dictionary} complete={record.status === 'complete'} lockedReason={formatMessage(t.ownerOnly, { name: record.owner.name })} />
   );
-  const showAssign = isDm && !ownCharacter && record.status === 'complete';
+  const showAssign = isDm && record.status === 'complete';
   const assign = showAssign && (
     <>
       <Button variant="secondary" size="sm" icon="paw-print" onClick={() => setAssigning(true)}>
@@ -497,8 +482,8 @@ function Review({
         subtitle={card ? [card.speciesLabel, card.classLabel, formatMessage(dictionary.characters.card.level, { level: card.level })].filter(Boolean).join(' · ') : null}
         actions={actions}
         aside={
-          isDm && (selfBlocked || record.status !== 'complete') ? (
-            <span className="text-2xs text-fg-muted">{selfBlocked && !ownerIsDm ? t.selfApprovalBlocked : t.notComplete}</span>
+          isDm && record.status !== 'complete' ? (
+            <span className="text-2xs text-fg-muted">{t.notComplete}</span>
           ) : undefined
         }
       >
@@ -538,7 +523,7 @@ function Review({
         <Alert tone="danger">{dictionary.characters.card.damaged}</Alert>
       )}
 
-      {isDm && !ownCharacter && <EditWaiting campaignId={record.campaignId} characterId={record.id} ownerName={ownerName} userId={identity.userId} t={dictionary.characterEdits} />}
+      {isDm && <EditWaiting campaignId={record.campaignId} characterId={record.id} ownerName={ownerName} userId={identity.userId} t={dictionary.characterEdits} />}
       {isDm && (
         <ProposalNotice campaignId={record.campaignId} characterId={record.id} identity={identity} build={sheetValue?.build ?? null} content={content} labels={labels} dictionary={dictionary} lang={lang} />
       )}
@@ -710,15 +695,44 @@ function Review({
 /** Other members see the character's rolls, actions, spells, features and companions */
 const OTHER_MEMBER_HIDDEN_TABS = ['persona', 'inventory'] as const;
 
+/** The message about a character handed over to its reader */
+const RECEIVED_TOPIC = 'character-received';
+
 function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterReviewProps) {
   const dictionary = getTranslations(lang);
   const { record, outcomes, confirmed, failed, open, reload } = useReviewRecord(initialProps.record, initialProps.isDm);
   const props = { ...initialProps, record };
+  // Handed over to this member while they looked at it: their own page takes it over, at once unless they have typed something here
+  const received = record.owner.id === userId;
+  const [stays, setStays] = useState(false);
+  useEffect(() => {
+    if (!received) return;
+    if (hasTypedText()) setStays(true);
+    else window.location.replace(characterPath(record.publicId) + window.location.hash);
+  }, [received, record.publicId]);
+  // The open cockpit of a phone, where the text may stand, would cover the hint
+  const { received: hint, openOwn } = dictionary.characters.review;
+  useEffect(() => {
+    if (!stays) return;
+    const open = { label: openOwn, run: () => window.location.assign(characterPath(record.publicId)) };
+    return watchCockpitCover((covers) => (covers ? showLastingToast(hint, open, 'info', RECEIVED_TOPIC) : dismissToast(RECEIVED_TOPIC)));
+  }, [stays, hint, openOwn, record.publicId]);
   // Other members don't see what a character carries
   const { campaignPublicId, isDm, modules } = initialProps;
   const papers = useMemo(() => (isDm && record.campaignId ? { id: record.campaignId, publicId: campaignPublicId, modules } : null), [isDm, record.campaignId, campaignPublicId, modules]);
 
   return (
+    <>
+    {stays && (
+      <Alert tone="info" className="mb-4">
+        <span className="flex flex-wrap items-center justify-between gap-3">
+          <span>{hint}</span>
+          <a className="realm-btn realm-btn--primary realm-btn--sm" href={characterPath(record.publicId)}>
+            {openOwn}
+          </a>
+        </span>
+      </Alert>
+    )}
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <CampaignRulesGate sources={sources} campaignId={props.record.campaignId} characterId={props.record.id} identity={identity} dictionary={dictionary}>
@@ -730,6 +744,7 @@ function CharacterReview({ lang, userId, sources, ...initialProps }: CharacterRe
         </CampaignRulesGate>
       )}
     </IdentityGate>
+    </>
   );
 }
 

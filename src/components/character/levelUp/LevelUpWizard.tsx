@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Artwork from '../../base/Artwork';
 import DetailDrawer from '../../base/DetailDrawer';
+import BackLink from '../../base/BackLink';
 import Icon from '../../base/Icon';
 import NumberStepper from '../../base/NumberStepper';
 import OptionCard from '../../base/OptionCard';
@@ -43,6 +44,8 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/advancing';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/characters';
+import '../../../i18n/parts/checkpoints';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/identity';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -228,11 +231,8 @@ function Editor({
   if (available === 0) {
     return (
       <div className="max-w-xl mx-auto my-10 space-y-4">
+        <BackLink labels={dictionary.ui} fallback={characterPath(record.publicId)} fallbackName={dictionary.checkpoints.character} />
         <Alert tone="info">{t.unavailable}</Alert>
-        <a className="realm-btn realm-btn--secondary realm-btn--sm" href={characterPath(record.publicId)}>
-          <Icon name="arrow-left" />
-          {t.backToCharacter}
-        </a>
       </div>
     );
   }
