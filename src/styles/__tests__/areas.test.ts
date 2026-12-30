@@ -9,7 +9,7 @@ import { join, posix, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(import.meta.dirname, '../..');
-const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'new-password', 'legal', 'admin', 'settings', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'table', 'table.late', 'words'] as const;
+const AREAS = ['play', 'sheet', 'sheet-phone', 'spellbook.late', 'fight', 'fight.late', 'fight-field.late', 'lobby.late', 'bottom-search', 'chase.late', 'campaign', 'dashboard', 'session-clock.late', 'increase.late', 'writing', 'collab.late', 'releases', 'releases.late', 'catalog', 'assistant', 'factions', 'maps', 'maps.late', 'map-drawing.late', 'map-fog.late', 'banners', 'auth', 'new-password', 'legal', 'admin', 'settings', 'settings-look', 'world', 'world.late', 'world-tree.late', 'campaign-head', 'wizard', 'table', 'table.late', 'words'] as const;
 
 /** Shown only by components that bring the styles, so that a page doesn't carry them for a part that loads later */
 const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | readonly (typeof AREAS)[number][]; by: readonly string[]; /** Parts that stand only inside those of `by` */ inside?: readonly string[] }>> = {
@@ -17,6 +17,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/character/sheet/SpellCards.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
   'components/character/sheet/SpellPreparePanel.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
   'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/WhatsNewDialog.tsx'], inside: ['components/releases/NoteView.tsx'] },
+  'components/feedback/reportParts.tsx': { area: 'releases', by: ['components/feedback/BugDialog.tsx', 'components/feedback/FeedbackDialog.tsx'] },
   'components/releases/NotePicture.tsx': { area: 'releases', by: ['components/releases/NoteCard.tsx', 'components/releases/NoteViewer.tsx', 'components/releases/WhatsNewDialog.tsx'], inside: ['components/releases/NoteRow.tsx'] },
   'components/releases/NoteRow.tsx': { area: 'releases', by: ['components/releases/WhatsNewDialog.tsx', 'pages/versions.astro'] },
   'components/releases/NoteView.tsx': { area: 'releases', by: ['components/admin/AdminReleaseNotes.tsx', 'components/releases/NoteViewer.tsx', 'components/releases/WhatsNewDialog.tsx'] },

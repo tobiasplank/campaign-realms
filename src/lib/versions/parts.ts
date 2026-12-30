@@ -454,6 +454,7 @@ export const PARTS = {
       'src/layouts/SettingsLayout.astro',
       'src/pages/settings/',
       'src/styles/settings.css',
+      'src/styles/settings-look.css',
       'src/layouts/LegalLayout.astro',
       'src/styles/admin.css',
       'src/styles/auth.css',

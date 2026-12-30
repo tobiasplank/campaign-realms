@@ -4,7 +4,7 @@
  * numbers say which of the three colors each part takes.
  */
 import type { CSSProperties } from 'react';
-import '../../styles/settings.css';
+import '../../styles/settings-look.css';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/settings';
 import { artSrcSet, artUrl } from '../../lib/art';

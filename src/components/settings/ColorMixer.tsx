@@ -4,7 +4,7 @@
  * by day. Nothing changes until "Apply"; every tone stays readable, because
  * the rest is computed from the three (src/lib/themeColors.ts).
  */
-import '../../styles/settings.css';
+import '../../styles/settings-look.css';
 import { useEffect, useId, useState, type CSSProperties } from 'react';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
