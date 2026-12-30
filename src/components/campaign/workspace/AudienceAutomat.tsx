@@ -3,7 +3,7 @@
  * (phase 10b and P4, audit WP-15): unlocked character options, wiki entries,
  * quests, shops, maps, secret passages and the places on maps are re-encrypted when a character joins
  * or leaves a party or a scope changes, and links of the world register to
- * what players can't read stay out of their sight. Mounted on every campaign page of
+ * what players can't read stay out of their sight; so are notes of DM roles in the story of an NPC. Mounted on every campaign page of
  * DM roles, so party changes made anywhere are followed at once.
  * Renders nothing (a map that can't be followed is told by a toast); runs once the vault is unlocked in this tab, on start and
  * on every change signal (`useDmAutomat`). Most runs find nothing to do: they
@@ -137,6 +137,16 @@ export default function AudienceAutomat({ userId, campaignId, modules }: Audienc
       figures.stop();
     };
   }, [maps, fogs, figures]);
+  useDmAutomat(
+    userId,
+    campaignId,
+    ['campaign_npcs'],
+    async (keys, identity) => {
+      // Its own file: most campaigns have no NPC whose story waits
+      if (keys.keys.dm) await (await import('../../../lib/npcs/secretStore')).settleNpcStories(campaignId, keys, identity);
+    },
+    { throttleMs: 1500 },
+  );
   /** Runs one step that hides links; says so while it is still at it after a few seconds, and what is left at the end */
   const [hide] = useState(() =>
     hidingWatch<Where>({

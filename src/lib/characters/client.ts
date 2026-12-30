@@ -28,7 +28,7 @@ import type { CampaignKeys } from '../campaign/keys';
 import { LIMITS, parseCharacterCard, parseCharacterSheet, parseCharacterStory } from '../rules/srd521/parse';
 import type { CharacterCardSection, CharacterSheetSection, CharacterStorySection } from '../rules/srd521/parse';
 import type { Identity } from '../crypto/identity';
-import { PORTRAIT_BUCKET } from './portrait';
+import { MAX_PORTRAIT_EDGE, PORTRAIT_BUCKET, portraitSource, type PortraitFile } from './portrait';
 import { parsePlayState, type CharacterPlayState } from '../play/state';
 import { reducePlayState } from '../play/detach';
 import { buildRefs, isFormerRef, reduceReferences } from '../rules/srd521/references';
@@ -408,13 +408,16 @@ export async function deletePortrait(path: string): Promise<void> {
   await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${path}`, { method: 'DELETE', keepalive: true }).catch(() => undefined);
 }
 
-/** Downloads, decrypts and re-encrypts a portrait under a new key (duplicates) */
-export async function copyPortrait(portrait: { path: string; key: string }, campaignId?: string): Promise<{ path: string; key: string } | null> {
+/** Downloads, decrypts and re-encrypts a portrait under a new key (duplicates); the copy of a shared picture is a file of its own */
+export async function copyPortrait(portrait: PortraitFile, campaignId?: string): Promise<{ path: string; key: string } | null> {
   try {
-    const response = await apiFetch(`/api/assets/${PORTRAIT_BUCKET}/${portrait.path}`);
+    const response = await apiFetch(portraitSource(portrait).url);
     if (!response.ok) return null;
     const bytes = await decryptPortrait(new Uint8Array(await response.arrayBuffer()), base64ToBytes(portrait.key));
-    return await uploadPortrait(pictureBlob(bytes), campaignId);
+    const picture = pictureBlob(bytes);
+    // Pictures of the campaign may be larger than portraits
+    const webp = portrait.shared ? (await (await import('../wiki/imageUpload')).toWebp(picture, MAX_PORTRAIT_EDGE)).blob : picture;
+    return await uploadPortrait(webp, campaignId);
   } catch {
     return null;
   }

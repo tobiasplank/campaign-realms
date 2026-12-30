@@ -679,6 +679,7 @@ export type Database = {
           distributed_at: string
           distribution_id: string
           encounter_id: string
+          skipped: boolean
         }
         ComputedFields: never
         Insert: {
@@ -686,12 +687,14 @@ export type Database = {
           distributed_at?: string
           distribution_id: string
           encounter_id: string
+          skipped?: boolean
         }
         Update: {
           campaign_id?: string
           distributed_at?: string
           distribution_id?: string
           encounter_id?: string
+          skipped?: boolean
         }
         Relationships: [
           {
@@ -1740,6 +1743,7 @@ export type Database = {
           controller_id: string | null
           created_at: string
           revealed: boolean
+          story_checked: boolean
           updated_at: string
         }
         ComputedFields: never
@@ -1751,6 +1755,7 @@ export type Database = {
           controller_id?: string | null
           created_at?: string
           revealed?: boolean
+          story_checked?: boolean
           updated_at?: string
         }
         Update: {
@@ -1761,6 +1766,7 @@ export type Database = {
           controller_id?: string | null
           created_at?: string
           revealed?: boolean
+          story_checked?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -4037,6 +4043,10 @@ export type Database = {
         Args: { p_bucket_id: string; p_object_path: string }
         Returns: undefined
       }
+      confirm_npc_story: {
+        Args: { p_character_id: string; p_revision: number }
+        Returns: undefined
+      }
       convert_character_to_npc: {
         Args: {
           p_absent?: Json
@@ -4679,6 +4689,10 @@ export type Database = {
       share_party_inventory: {
         Args: { p_campaign_id: string; p_party_id: string; p_rows: Json }
         Returns: number
+      }
+      skip_encounter_loot: {
+        Args: { p_campaign_id: string; p_encounter_id: string }
+        Returns: boolean
       }
       start_crown_request: {
         Args: { p_mailed: boolean; p_request_id: string }

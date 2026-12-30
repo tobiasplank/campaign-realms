@@ -16,7 +16,7 @@ import StatBlock from '../../content/StatBlock';
 import ConditionsBar from '../../play/ConditionsBar';
 import { AmountField, HitPointPill, RollModeSwitch, TempHitPointPill, Uses } from '../../play/PlayPanel';
 import { showSheetConflict } from '../../play/ownPlayState';
-import { usePlayState, type PlayStateWriter } from '../../play/usePlayState';
+import { usePlayState, type PlayStateRebase, type PlayStateWriter } from '../../play/usePlayState';
 import { useRoller } from '../../play/useRoller';
 import RollButton from '../../character/sheet/RollButton';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -42,6 +42,7 @@ import {
   legendaryLimits,
   limitedEntries,
   limitIn,
+  normalizeStatBlockPlay,
   setUsed,
   usesOf,
   restStatBlock,
@@ -73,18 +74,31 @@ export interface NpcStatBlockPlayProps {
   keyVersion: number;
   writable: boolean;
   store: PlayStateWriter<PlayState>;
+  /** How changes go on top of what another member stored */
+  rebase: PlayStateRebase<PlayState>;
   userId: string;
   dictionary: TranslationDictionary;
   lang: string;
 }
 
-export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDamaged, keyVersion, writable, store, userId, dictionary, lang }: NpcStatBlockPlayProps) {
+export default function NpcStatBlockPlay({ name, sheet, state: opened, stateDamaged, keyVersion, writable, store, rebase, userId, dictionary, lang }: NpcStatBlockPlayProps) {
   const t = dictionary.characters.companions;
   const p = dictionary.characters.play;
   const s = dictionary.npcs.statBlock;
   const data = sheet.statBlock;
   const enabled = writable && !stateDamaged;
-  const play = usePlayState<PlayState>({ keyVersion, initial: opened?.value ?? emptyStatBlockPlay(), handle: opened?.handle ?? null, enabled, store, onConflict: (own) => showSheetConflict(dictionary, own) });
+  const normalize = useCallback((play: PlayState) => normalizeStatBlockPlay(play, data), [data]);
+  const play = usePlayState<PlayState>({
+    keyVersion,
+    initial: opened?.value ?? emptyStatBlockPlay(),
+    handle: opened?.handle ?? null,
+    normalize,
+    enabled,
+    store,
+    rebase,
+    heard: opened?.handle.revision ?? null,
+    onConflict: (own) => showSheetConflict(dictionary, own),
+  });
   const state = play.state;
   const update = play.update;
   const [amount, setAmount] = useState('');

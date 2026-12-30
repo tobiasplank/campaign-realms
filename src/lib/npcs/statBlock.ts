@@ -9,12 +9,15 @@
  * points, conditions, notes) and adds the legendary counters: Legendary
  * Action uses (regained at the start of the creature's turn) and Legendary
  * Resistance (per day). Their limits are read from the stat block text.
+ *
+ * What an NPC was given (`assigned`) and what it wears and carries
+ * belong to plan 20261229_plan_npc_like_characters.md, section 8.
  */
 import { parseLocalizedText, type LocalizedText } from '../srd/content';
 import { MONSTER_SECTIONS, parseContentData, type MonsterData, type MonsterEntry, type MonsterSection } from '../srd/schema';
-import { parseBookedFights, parseEncounterMarker, type BookedFight } from '../play/state';
-import { creatureAttack, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
-import { isObject } from '../validate';
+import { parseBookedFights, parseCarriedPlay, parseEncounterMarker, type BookedFight, type CarriedPlay } from '../play/state';
+import { creatureAttack, creatureMaxHp, parseCompanionPlay, restCompanion, type CompanionPlay, type CreatureAttack } from '../play/companions';
+import { hasOnly, isObject, isUuid } from '../validate';
 
 export const NPC_STATBLOCK_VERSION = 1;
 export const STATBLOCK_SOURCES = ['new', 'srd', 'creature', 'commoner', 'npc'] as const;
@@ -31,9 +34,14 @@ export interface NpcStatBlockSheet {
   statBlock: MonsterData;
   /** Where the stat block was copied from */
   source: StatBlockSource;
+  /**
+   * Random id of the moment these values were given to the NPC; absent on older sheets. What they were copied from
+   * stands beside the same id in the note of DM roles (`NpcBase`, secret.ts): whoever leads the NPC reads this sheet
+   */
+  assigned?: string;
 }
 
-export interface NpcStatBlockPlay extends CompanionPlay {
+export interface NpcStatBlockPlay extends CompanionPlay, CarriedPlay {
   version: typeof NPC_STATBLOCK_VERSION;
   kind: 'statblock';
   /** Legendary Action uses spent this round; absent when none */
@@ -42,7 +50,7 @@ export interface NpcStatBlockPlay extends CompanionPlay {
   legendaryResistances?: number;
   /** The creature fights in its lair (higher legendary limits); absent otherwise */
   inLair?: true;
-  /** Spent uses of limited entries (Recharge, X/Day) by `limitedEntries` key; absent when none */
+  /** Spent uses of limited entries (Recharge, X/Day) by `limitedEntries` key, and of items by `item:<item reference>`; absent when none */
   used?: Record<string, number>;
   /** The last event of a running encounter booked into this state, so each change counts once */
   encounter?: { id: string; seq: number };
@@ -51,25 +59,40 @@ export interface NpcStatBlockPlay extends CompanionPlay {
 }
 
 /** Most limited entries tracked, and the longest key */
-const USED_LIMITS = { entries: 64, key: 160 } as const;
+export const USED_LIMITS = { entries: 64, key: 160, item: 100 } as const;
 
 const isCount = (value: unknown, max: number): value is number => Number.isInteger(value) && (value as number) >= 1 && (value as number) <= max;
 
-export function npcStatBlockSheet(name: LocalizedText, statBlock: MonsterData, source: StatBlockSource): NpcStatBlockSheet {
-  return { version: NPC_STATBLOCK_VERSION, kind: 'statblock', name, statBlock, source };
+export function npcStatBlockSheet(name: LocalizedText, statBlock: MonsterData, source: StatBlockSource, assigned?: string): NpcStatBlockSheet {
+  return { version: NPC_STATBLOCK_VERSION, kind: 'statblock', name, statBlock, source, ...(assigned ? { assigned } : {}) };
 }
 
 /** Strict parser of the sealed stat block; the stat block passes the content schema */
 export function parseNpcStatBlockSheet(value: unknown): NpcStatBlockSheet | null {
   if (!isObject(value)) return null;
-  const keys = Object.keys(value);
-  if (keys.length !== 5 || !['version', 'kind', 'name', 'statBlock', 'source'].every((key) => Object.hasOwn(value, key))) return null;
+  const required = ['version', 'kind', 'name', 'statBlock', 'source'];
+  if (!hasOnly(value, [...required, 'assigned']) || !required.every((key) => Object.hasOwn(value, key))) return null;
   if (value.version !== NPC_STATBLOCK_VERSION || value.kind !== 'statblock') return null;
   const source = STATBLOCK_SOURCES.find((entry) => entry === value.source);
   const name = parseLocalizedText(value.name);
   const statBlock = parseContentData('monster', value.statBlock);
   if (!source || !name || !statBlock) return null;
-  return npcStatBlockSheet(name, statBlock, source);
+  if (value.assigned !== undefined && !isUuid(value.assigned)) return null;
+  return npcStatBlockSheet(name, statBlock, source, value.assigned);
+}
+
+/** No more spent than the stat block has, also after two members spent the last use at the same moment */
+export function normalizeStatBlockPlay(play: NpcStatBlockPlay, data: MonsterData): NpcStatBlockPlay {
+  const { actions, resistances } = legendaryLimits(data);
+  const most = (limit: LegendaryLimit | null) => Math.max(limit?.uses ?? 0, limit?.lair ?? 0);
+  const next: NpcStatBlockPlay = { ...play, damage: Math.min(play.damage, creatureMaxHp(data)) };
+  if (play.legendaryActions && actions) next.legendaryActions = Math.min(play.legendaryActions, most(actions));
+  if (play.legendaryResistances && resistances) next.legendaryResistances = Math.min(play.legendaryResistances, most(resistances));
+  if (play.used) {
+    const uses = new Map(limitedEntries(data).map((entry) => [entry.key, usesOf(entry.limit)]));
+    next.used = Object.fromEntries(Object.entries(play.used).map(([key, spent]) => [key, Math.min(spent, uses.get(key) ?? spent)]));
+  }
+  return compact(next);
 }
 
 export const emptyStatBlockPlay = (): NpcStatBlockPlay => ({ version: NPC_STATBLOCK_VERSION, kind: 'statblock', damage: 0, tempHp: 0, tempMax: 0 });
@@ -77,14 +100,15 @@ export const emptyStatBlockPlay = (): NpcStatBlockPlay => ({ version: NPC_STATBL
 /** Strict parser of the stat block play state */
 export function parseNpcStatBlockPlay(value: unknown): NpcStatBlockPlay | null {
   if (!isObject(value) || value.version !== NPC_STATBLOCK_VERSION || value.kind !== 'statblock') return null;
-  const { version: _version, kind: _kind, legendaryActions, legendaryResistances, inLair, used, encounter, fights, ...rest } = value;
+  const { version: _version, kind: _kind, legendaryActions, legendaryResistances, inLair, used, encounter, fights, attuned, wear, repairs, equipped, packs, liquids, stowedFuel, doses, ...rest } = value;
   const companion = parseCompanionPlay(rest);
-  if (!companion) return null;
+  const carried = parseCarriedPlay({ attuned, wear, repairs, equipped, packs, liquids, stowedFuel, doses });
+  if (!companion || !carried) return null;
   if (used !== undefined) {
     if (!isObject(used)) return null;
     const entries = Object.entries(used);
     if (entries.length === 0 || entries.length > USED_LIMITS.entries) return null;
-    if (!entries.every(([key, count]) => key.length > 0 && key.length <= USED_LIMITS.key && isCount(count, LEGENDARY_LIMIT))) return null;
+    if (!entries.every(([key, count]) => key.length > 0 && key.length <= USED_LIMITS.key && isCount(count, key.startsWith('item:') ? USED_LIMITS.item : LEGENDARY_LIMIT))) return null;
   }
   if (legendaryActions !== undefined && !isCount(legendaryActions, LEGENDARY_LIMIT)) return null;
   if (legendaryResistances !== undefined && !isCount(legendaryResistances, LEGENDARY_LIMIT)) return null;
@@ -93,7 +117,7 @@ export function parseNpcStatBlockPlay(value: unknown): NpcStatBlockPlay | null {
   if (marker === null) return null;
   const others = fights === undefined ? undefined : parseBookedFights(fights);
   if (others === null) return null;
-  return compact({ ...emptyStatBlockPlay(), ...companion, legendaryActions, legendaryResistances, inLair, used: used as Record<string, number> | undefined, encounter: marker, fights: others } as NpcStatBlockPlay);
+  return compact({ ...emptyStatBlockPlay(), ...companion, ...carried, legendaryActions, legendaryResistances, inLair, used: used as Record<string, number> | undefined, encounter: marker, fights: others } as NpcStatBlockPlay);
 }
 
 /** Drops counters at 0 and undefined fields, so the stored JSON stays minimal */

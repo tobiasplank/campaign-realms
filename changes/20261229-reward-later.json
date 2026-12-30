@@ -1,0 +1,6 @@
+{
+  "parts": { "encounters": "minor", "inventory": "patch", "accounts": "patch", "content": "none", "design-system": "none" },
+  "summary": "Hand out the reward of a past fight later or skip it, and ask in a dialog before a distribution is cancelled",
+  "note": "20261230-reward-later",
+  "reason": "The shared wizard only gains an optional question before Cancel, and the shared error texts one for fights"
+}

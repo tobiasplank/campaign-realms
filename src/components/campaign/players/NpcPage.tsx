@@ -3,7 +3,7 @@
  * inventory. DM roles edit name, role and story and set what the NPC
  * carries through the distribution wizard; the assigned member reads both.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { later } from '../../base/Later';
 import { withRules } from '../../base/withRules';
 import Alert from '../../base/Alert';
@@ -20,6 +20,7 @@ import { useInventoryLedger } from '../../character/useInventoryLedger';
 import { useCampaignSheet } from '../../character/useCampaignSheet';
 import { PlaySession, PlayableSheet, type PlayOpened } from '../../play/PlayableSheet';
 import type { PlayStateWriter } from '../../play/usePlayState';
+import { npcRebase } from './npcPlayState';
 import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, type RulesContent } from '../../../lib/rules/srd521/content';
@@ -38,10 +39,12 @@ import type { Holdings } from '../../../lib/campaign/inventory';
 import { fetchInventory, holdingsOf, openInventory } from '../../../lib/campaign/inventoryStore';
 import { textBoardPath } from '../../../lib/campaign/invites';
 import { campaignPlayersPath } from '../../../lib/campaign/paths';
-import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat } from '../../../lib/npcs/client';
+import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../../../lib/npcs/client';
+import { saveNpcSection, setNpcCombat } from '../../../lib/npcs/saving';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import type { NpcCombat, NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
-import type { SectionHandle } from '../../../lib/characters/client';
+import { NPC_SECRET_MAX, withSheetText } from '../../../lib/npcs/secret';
+import { CharacterApiError, type SectionHandle } from '../../../lib/characters/client';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterSheetSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
 import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
@@ -76,6 +79,8 @@ interface Loaded {
   keys: CampaignKeys;
   card: { value: CharacterCardSection; handle: SectionHandle } | null;
   story: { value: CharacterStorySection; handle: SectionHandle } | null;
+  /** What only DM roles note; null for the assigned member and while it can't be read */
+  secret: string | null;
   sheet: { value: CharacterSheetSection; handle: SectionHandle } | null;
   state: { value: CharacterPlayState; handle: SectionHandle } | null;
   stateDamaged: boolean;
@@ -112,12 +117,15 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
   useEffect(() => {
     let active = true;
     (async (): Promise<Loaded | null> => {
-      const [list, keys] = await Promise.all([fetchNpcs(campaignId), ensureCampaignKeys(campaignId, identity)]);
+      const secrets = isDm ? await import('../../../lib/npcs/secretStore') : null;
+      const [list, keys] = secrets
+        ? await ensureCampaignKeys(campaignId, identity).then(async (keys) => [await secrets.fetchSettledNpcs(campaignId, props.npcPublicId, keys, identity), keys] as const)
+        : await Promise.all([fetchNpcs(campaignId), ensureCampaignKeys(campaignId, identity)]);
       const record = list.records.find((entry) => entry.publicId === props.npcPublicId);
       if (!record) return null;
       // The sheet and play state hold class levels or a stat block, as the combat kind says
       const statBlockKind = record.settings.combat === 'statblock';
-      const [card, story, sheet, playState, blockSheet, blockState, response, { book }, context, conditions] = await Promise.all([
+      const [card, story, sheet, playState, blockSheet, blockState, response, { book }, context, conditions, note] = await Promise.all([
         openNpcSection(record, 'card', list, keys, identity),
         openNpcSection(record, 'story', list, keys, identity),
         statBlockKind ? null : openNpcSection(record, 'sheet', list, keys, identity),
@@ -130,6 +138,10 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
         loadConditionSettings(campaignId, keys, identity)
           .then((loaded) => loaded.settings)
           .catch(() => null),
+        secrets?.loadNpcSecret(campaignId, record.id, keys, identity).catch((err: unknown) => {
+          console.error('[npc] Opening the note failed:', err instanceof Error ? err.name : 'unknown');
+          return null;
+        }) ?? null,
       ]);
       const content = createRulesContent(
         // NPCs are DM content: every campaign option counts as unlocked, as for commoners
@@ -143,6 +155,8 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
         keys,
         card: card.ok ? { value: card.value, handle: card.handle } : null,
         story: story.ok ? { value: story.value, handle: story.handle } : null,
+        // A text that could not be moved yet stands in the story
+        secret: note === null ? null : withSheetText(note, story.ok ? story.value.fields.secrets : ''),
         sheet: sheet?.ok ? { value: sheet.value, handle: sheet.handle } : null,
         state: playState?.ok ? { value: playState.value, handle: playState.handle } : null,
         stateDamaged: playState ? !playState.ok && playState.reason === 'damaged' : false,
@@ -210,7 +224,7 @@ function Inner(props: NpcPageProps & { identity: Identity; dictionary: Translati
       <div {...tabPanelProps(TAB_PREFIX, 'profile', activeTab === 'profile')}>
         {activeTab === 'profile' &&
           (isDm ? (
-            <ProfileForm key={`${card.handle.revision}-${loaded.story?.handle.revision ?? 0}`} loaded={loaded} campaignId={campaignId} identity={identity} dictionary={dictionary} onSaved={reload} />
+            <ProfileForm loaded={loaded} campaignId={campaignId} identity={identity} dictionary={dictionary} onSaved={reload} />
           ) : (
             <ProfileView story={loaded.story?.value ?? null} dictionary={dictionary} />
           ))}
@@ -271,6 +285,14 @@ function ProfileView({ story, dictionary }: { story: CharacterStorySection | nul
   );
 }
 
+const storyTexts = (loaded: Pick<Loaded, 'story'>) => Object.fromEntries(STORY_INPUTS.map((field) => [field, loaded.story?.value.fields[field] ?? ''])) as Record<(typeof STORY_INPUTS)[number], string>;
+
+/**
+ * Card, story and notes are saved one by one. Each remembers what it was
+ * typed over (`base`): a part without changes follows what others save, one
+ * with changes stays as typed, and saving it is refused when others were
+ * faster.
+ */
 function ProfileForm({
   loaded,
   campaignId,
@@ -285,34 +307,59 @@ function ProfileForm({
   onSaved: () => void;
 }) {
   const t = dictionary.npcs;
-  const card = loaded.card!;
+  const [base, setBase] = useState<Pick<Loaded, 'card' | 'story' | 'secret'>>(loaded);
+  const card = base.card!;
   const [name, setName] = useState(card.value.name);
   const [role, setRole] = useState(card.value.classLabel);
-  const [story, setStory] = useState<Record<StoryInput, string>>(
-    () => Object.fromEntries(STORY_FIELDS.map((field) => [field, loaded.story?.value.fields[field] ?? ''])) as Record<StoryInput, string>,
-  );
+  const [story, setStory] = useState<Record<StoryInput, string>>(() => ({ ...storyTexts(loaded), secrets: loaded.secret ?? '' }));
   // Secrets come only with a player character that became an NPC (FB-18)
-  const inputs: readonly StoryInput[] = loaded.story?.value.fields.secrets ? STORY_FIELDS : STORY_INPUTS;
+  const inputs: readonly StoryInput[] = base.secret ? STORY_FIELDS : STORY_INPUTS;
   const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState(false);
 
   const cardChanged = name.trim() !== card.value.name || role.trim() !== card.value.classLabel;
-  const storyChanged = inputs.some((field) => story[field].trim() !== (loaded.story?.value.fields[field] ?? ''));
+  const secretChanged = base.secret !== null && story.secrets.trim() !== base.secret.trim();
+  const storyChanged = STORY_INPUTS.some((field) => story[field].trim() !== (base.story?.value.fields[field] ?? ''));
+
+  useEffect(() => {
+    if (busy) return;
+    setBase((before) => ({ card: cardChanged ? before.card : loaded.card, story: storyChanged ? before.story : loaded.story, secret: secretChanged ? before.secret : loaded.secret }));
+    if (!cardChanged) {
+      setName(loaded.card!.value.name);
+      setRole(loaded.card!.value.classLabel);
+    }
+    setStory((typed) => ({ ...typed, ...(storyChanged ? {} : storyTexts(loaded)), ...(secretChanged ? {} : { secrets: loaded.secret ?? '' }) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only what was loaded anew is taken over, never while somebody types
+  }, [loaded]);
 
   const save = async () => {
     setBusy(true);
+    setConflict(false);
     try {
-      if (cardChanged) {
-        await saveNpcSection(campaignId, loaded.record.id, 'card', { ...card.value, name: name.trim(), classLabel: role.trim() }, card.handle, loaded.keys, identity);
+      if (secretChanged) {
+        const text = story.secrets.trim();
+        const { saveNpcSecret } = await import('../../../lib/npcs/secretStore');
+        await saveNpcSecret(campaignId, loaded.record.id, { shown: base.secret ?? '', text, fromSheet: base.story?.value.fields.secrets }, loaded.keys, identity);
+        setBase((before) => ({ ...before, secret: text }));
       }
-      if (storyChanged && loaded.story) {
-        const fields = Object.fromEntries(STORY_FIELDS.map((field) => [field, story[field].trim()])) as CharacterStorySection['fields'];
-        await saveNpcSection(campaignId, loaded.record.id, 'story', { ...loaded.story.value, version: SECTION_VERSION, fields }, loaded.story.handle, loaded.keys, identity);
+      if (cardChanged) {
+        const value = { ...card.value, name: name.trim(), classLabel: role.trim() };
+        const handle = await saveNpcSection(campaignId, loaded.record.id, 'card', value, card.handle, loaded.keys, identity);
+        setBase((before) => ({ ...before, card: { value, handle } }));
+      }
+      if (storyChanged && base.story) {
+        // The secrets field stays as it is: only secretStore.ts empties it, once its text is stored elsewhere
+        const fields = { ...base.story.value.fields, ...Object.fromEntries(STORY_INPUTS.map((field) => [field, story[field].trim()])) };
+        const value: CharacterStorySection = { ...base.story.value, version: SECTION_VERSION, fields };
+        const handle = await saveNpcSection(campaignId, loaded.record.id, 'story', value, base.story.handle, loaded.keys, identity);
+        setBase((before) => ({ ...before, story: { value, handle } }));
       }
       showToast(t.profileSaved);
       onSaved();
     } catch (err) {
       console.error('[npc] Saving failed:', err);
-      showToast(t.failedAction, 'danger');
+      if ((err instanceof Error && err.name === 'NpcSecretChanged') || (err instanceof CharacterApiError && err.status === 409)) setConflict(true);
+      else showToast(t.failedAction, 'danger');
     } finally {
       setBusy(false);
     }
@@ -332,10 +379,17 @@ function ProfileForm({
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {inputs.map((field) => (
-          <TextField key={field} label={t[field]} value={story[field]} onChange={(value) => setStory({ ...story, [field]: value })} rows={field === 'backstory' ? 6 : 3} maxLength={4000} />
+          <TextField key={field} label={t[field]} value={story[field]} onChange={(value) => setStory({ ...story, [field]: value })} rows={field === 'backstory' ? 6 : 3} maxLength={field === 'secrets' ? NPC_SECRET_MAX : 4000} />
         ))}
+        {base.secret === null && (
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-fg-secondary">{t.secrets}</p>
+            <p className="text-sm text-fg-muted">{t.locked}</p>
+          </div>
+        )}
       </div>
-      <Button type="submit" variant="primary" icon="check" busy={busy} disabled={!name.trim() || (!cardChanged && !storyChanged)}>
+      {conflict && <Alert tone="warning">{t.changedMeanwhile}</Alert>}
+      <Button type="submit" variant="primary" icon="check" busy={busy} disabled={!name.trim() || (!cardChanged && !storyChanged && !secretChanged)}>
         {t.saveProfile}
       </Button>
     </form>
@@ -382,6 +436,10 @@ function NpcSheetTab({
     (value, handle) => saveNpcSection(campaignId, record.id, 'state', value, handle, loaded.keys, identity),
     [campaignId, record.id, loaded.keys, identity],
   );
+  // What another member stored (a rest, damage a fight booked) goes under the changes made here
+  const newest = useRef(loaded);
+  newest.current = loaded;
+  const rebase = useMemo(() => npcRebase(() => newest.current, identity), [identity]);
   const statBlockHref = `${campaignPlayersPath(campaignPublicId)}/npcs/${record.publicId}/statblock`;
 
   const chooseCombat = async (combat: NpcCombat) => {
@@ -398,7 +456,8 @@ function NpcSheetTab({
   };
 
   const combat = record.settings.combat;
-  const opened: PlayOpened = { sheet: loaded.sheet?.value ?? null, story: loaded.story?.value ?? null, state: loaded.state, stateDamaged: loaded.stateDamaged };
+  const story = loaded.story && { ...loaded.story.value, fields: { ...loaded.story.value.fields, secrets: loaded.secret ?? '' } };
+  const opened: PlayOpened = { sheet: loaded.sheet?.value ?? null, story, state: loaded.state, stateDamaged: loaded.stateDamaged };
   const name = loaded.card?.value.name || t.unnamed;
 
   return (
@@ -445,13 +504,14 @@ function NpcSheetTab({
           keyVersion={record.keyVersion}
           writable
           store={storeStatBlock}
+          rebase={rebase.statBlock}
           userId={identity.userId}
           dictionary={dictionary}
           lang={lang}
         />
       )}
       {combat === 'build' && loaded.sheet && sheet && (
-        <PlaySession lang={lang} keyVersion={record.keyVersion} writable store={store} userId={identity.userId} opened={opened} sheet={sheet} sheetRevision={null} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
+        <PlaySession lang={lang} keyVersion={record.keyVersion} writable store={store} rebase={rebase.build} heard={loaded.state?.handle.revision ?? null} userId={identity.userId} opened={opened} sheet={sheet} sheetRevision={null} content={content} dictionary={dictionary} name={name} dropOwnXp={false}>
           {(session) => <PlayableSheet session={session} opened={opened} content={content} labels={labels} dictionary={dictionary} lang={lang} userId={identity.userId} inventory={inventory} />}
         </PlaySession>
       )}

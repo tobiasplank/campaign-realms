@@ -6,7 +6,7 @@
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
--- became of a play request; and edits of DM roles on characters of players; and answers to proposals. Works on accounts and campaigns of its own and rolls
+-- became of a play request; and edits of DM roles on characters of players; and answers to proposals; and the loot of fights. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -461,6 +461,7 @@ begin
   set local session_replication_role = origin;
   perform pg_temp.expect('the conversion', pg_temp.try_as('dm', v_absent), 'ok');
   perform pg_temp.expect('the old fight stays as it was', (select e::text from public.campaign_encounters e where e.id = v_old), v_before);
+  perform pg_temp.expect('its story waits for a DM', (select n.story_checked::text from public.campaign_npcs n where n.character_id = v_char), 'false');
   perform pg_temp.expect('an NPC with class levels, hidden', (select c.kind || ' ' || n.combat || ' ' || n.revealed from public.characters c join public.campaign_npcs n on n.character_id = c.id where c.id = v_char), 'npc build false');
   perform pg_temp.expect('keys only for the DM key', (select string_agg(distinct g.recipient_kind || g.key_version, ',') || count(*) from public.character_key_grants g where g.character_id = v_char), 'campaign_gm24');
   perform pg_temp.expect('sealed by the DM', (select count(*)::text from public.character_sections s where s.character_id = v_char and s.signed_by = pg_temp.uid('dm') and s.key_version = 2), '4');
@@ -1743,6 +1744,58 @@ begin
   perform pg_temp.expect('the DM key and the campaign key', (select string_agg(g.recipient_kind, ',' order by g.recipient_kind) from public.character_key_grants g where g.character_id = v_npc), 'campaign,campaign_gm');
   delete from public.campaigns where id = v_camp;
   raise notice 'Sections come with their keys.';
+end
+$test$;
+
+-- Notes of DM roles about an NPC, and the story of a character that became one (20261230095000)
+do $test$
+declare
+  v_camp uuid;
+  v_npc uuid;
+  v_made uuid;
+  v_note text := $q$insert into public.campaign_content (id, campaign_id, author_id, kind, visibility, key_version, revision, iv, ciphertext, signature)
+    values (gen_random_uuid(), %L, %L, 'npc_secret', %L, 1, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01')$q$;
+  v_read text;
+  v_section text;
+begin
+  insert into public.campaigns (owner_id, title, campaign_key_version, campaign_key_check, dm_key_version, dm_key_check, dm_public_key_x25519, dm_public_key_mlkem)
+  values (pg_temp.uid('dm'), 'NPC notes test', 1, decode(repeat('00', 32), 'hex'), 1, decode(repeat('00', 32), 'hex'), repeat('A', 43) || '=', repeat('A', 1579) || '=')
+  returning id into v_camp;
+  insert into public.campaign_members (campaign_id, user_id, role) values (v_camp, pg_temp.uid('dm'), 'dm'), (v_camp, pg_temp.uid('player'), 'player') on conflict do nothing;
+
+  begin
+    execute format(v_note, v_camp, pg_temp.uid('dm'), 'party');
+    raise exception 'Notes about an NPC are stored for the whole party';
+  exception when check_violation then null;
+  end;
+  execute format(v_note, v_camp, pg_temp.uid('dm'), 'gm');
+  v_read := format($q$select id from public.campaign_content where campaign_id = %L and kind = 'npc_secret'$q$, v_camp);
+  perform pg_temp.expect('a DM reads the notes', pg_temp.try_as('dm', v_read), 'ok');
+  perform pg_temp.expect('a player looks for the notes', pg_temp.try_as('player', v_read), 'nothing');
+
+  insert into public.characters (owner_id, campaign_id, kind) values (pg_temp.uid('dm'), v_camp, 'npc') returning id into v_made;
+  insert into public.characters (owner_id, campaign_id, kind, key_version) values (pg_temp.uid('dm'), v_camp, 'npc', 2) returning id into v_npc;
+  insert into public.campaign_npcs (character_id, campaign_id, controller_id) values (v_made, v_camp, pg_temp.uid('player')), (v_npc, v_camp, pg_temp.uid('player'));
+  perform pg_temp.expect('only the converted one waits', (select string_agg(n.story_checked::text, ' ' order by n.story_checked) from public.campaign_npcs n where n.campaign_id = v_camp), 'false true');
+  foreach v_section in array array['card', 'story'] loop
+    insert into public.character_sections (character_id, owner_id, section, key_version, revision, iv, ciphertext, owner_signature)
+    select c.id, c.owner_id, v_section, c.key_version, 1, decode(repeat('00', 12), 'hex'), decode(repeat('00', 1024), 'hex'), '\x01' from public.characters c where c.id in (v_made, v_npc);
+    insert into public.character_key_grants (character_id, owner_id, section, key_version, recipient_kind, recipient_id, wrapped_key)
+    select c.id, c.owner_id, v_section, c.key_version, 'controller', pg_temp.uid('player'), decode(repeat('11', 1181), 'hex') from public.characters c where c.id in (v_made, v_npc);
+  end loop;
+
+  v_read := 'select revision from public.character_sections where character_id = %L and section = %L';
+  perform pg_temp.expect('the story of an NPC made as one', pg_temp.try_as('player', format(v_read, v_made, 'story')), 'ok');
+  perform pg_temp.expect('the card of the converted one', pg_temp.try_as('player', format(v_read, v_npc, 'card')), 'ok');
+  perform pg_temp.expect('its story waits', pg_temp.try_as('player', format(v_read, v_npc, 'story')), 'nothing');
+  perform pg_temp.expect('not for a DM', pg_temp.try_as('dm', format(v_read, v_npc, 'story')), 'ok');
+  perform pg_temp.expect('the member confirms it', pg_temp.try_as('player', format('select public.confirm_npc_story(%L, 1)', v_npc)), '42501');
+  perform pg_temp.expect('another revision', pg_temp.try_as('dm', format('select public.confirm_npc_story(%L, 2)', v_npc)), '40001');
+  perform pg_temp.expect('still waiting', pg_temp.try_as('player', format(v_read, v_npc, 'story')), 'nothing');
+  perform pg_temp.expect('a DM confirms it', pg_temp.try_as('dm', format('select public.confirm_npc_story(%L, 1)', v_npc)), 'ok');
+  perform pg_temp.expect('the member reads it', pg_temp.try_as('player', format(v_read, v_npc, 'story')), 'ok');
+  delete from public.campaigns where id = v_camp;
+  raise notice 'Notes about an NPC stay with DM roles.';
 end
 $test$;
 
@@ -3221,5 +3274,58 @@ begin
   raise notice 'Answers to proposals wait until a DM role has opened them.';
 end;
 $answers$;
+
+-- The loot of an ended fight is handed out or skipped (20261230090000), and handing out always wins. What two devices
+-- do at the same moment stands in scripts/db-once.sh
+do $loot$
+declare
+  v_camp uuid;
+  v_far uuid;
+  v_fight uuid;
+  v_running uuid;
+  v_first uuid := gen_random_uuid();
+  v_second uuid := gen_random_uuid();
+  v_skip text;
+  v_hand text := 'select 1 where public.distribute_encounter_loot(%L, %L, %L, %L, ''[]'')';
+  v_row text;
+  v_name text;
+begin
+  insert into t_users (name) values ('lootowner'), ('lootdm'), ('lootplayer'), ('lootguest'), ('lootfar');
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || name), now() - interval '100 days', now()
+  from t_users where name like 'loot%';
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('lootowner'), 'Loot test') returning id into v_camp;
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('lootfar'), 'Far loot test') returning id into v_far;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('lootowner'), 'owner'), (v_camp, pg_temp.uid('lootdm'), 'dm'), (v_camp, pg_temp.uid('lootplayer'), 'player'),
+    (v_camp, pg_temp.uid('lootguest'), 'guest'), (v_far, pg_temp.uid('lootfar'), 'owner');
+  insert into public.campaign_encounters (campaign_id, status, started_by, ended_at) values (v_camp, 'ended', pg_temp.uid('lootdm'), now()) returning id into v_fight;
+  insert into public.campaign_encounters (campaign_id, status, started_by) values (v_camp, 'running', pg_temp.uid('lootdm')) returning id into v_running;
+  v_skip := format('select 1 where public.skip_encounter_loot(%L, %L)', v_camp, v_fight);
+  v_row := format('select (skipped)::text || (distribution_id = %L)::text || (distribution_id = %L)::text from public.campaign_encounter_loot where encounter_id = %L', v_first, v_second, v_fight);
+
+  foreach v_name in array array['lootplayer', 'lootguest', 'lootfar', 'stranger'] loop
+    perform pg_temp.expect(v_name || ' skips nothing', pg_temp.try_as(v_name, v_skip), '42501');
+  end loop;
+  perform pg_temp.expect('a fight of another campaign', pg_temp.try_as('lootfar', format('select public.skip_encounter_loot(%L, %L)', v_far, v_fight)), 'P0002 encounter_not_found');
+  perform pg_temp.expect('a running fight', pg_temp.try_as('lootdm', format('select public.skip_encounter_loot(%L, %L)', v_camp, v_running)), 'P0002 encounter_not_found');
+  perform pg_temp.expect('a DM role skips', pg_temp.try_as('lootdm', v_skip), 'ok');
+  perform pg_temp.expect('a second time changes nothing', pg_temp.try_as('lootowner', v_skip), 'nothing');
+  execute v_row into v_name;
+  perform pg_temp.expect('it says skipped', v_name, 'truefalsefalse');
+  perform pg_temp.expect('nobody else reads it', pg_temp.try_as('lootplayer', 'select 1 from public.campaign_encounter_loot'), 'nothing');
+  perform pg_temp.expect('nobody writes it past the functions', pg_temp.try_as('lootdm', format('update public.campaign_encounter_loot set skipped = false where encounter_id = %L', v_fight)), '42501');
+  perform pg_temp.expect('handed out after all', pg_temp.try_as('lootowner', format(v_hand, v_camp, v_fight, v_first, null)), 'ok');
+  execute v_row into v_name;
+  perform pg_temp.expect('it is no longer skipped', v_name, 'falsetruefalse');
+  perform pg_temp.expect('handed out, so nobody skips it', pg_temp.try_as('lootdm', v_skip), '40001 loot_distributed');
+  perform pg_temp.expect('nor hands it out again unknowing', pg_temp.try_as('lootdm', format(v_hand, v_camp, v_fight, v_second, null)), '40001 loot_distributed');
+  execute v_row into v_name;
+  perform pg_temp.expect('the first one stays', v_name, 'falsetruefalse');
+  perform pg_temp.expect('more on purpose', pg_temp.try_as('lootdm', format(v_hand, v_camp, v_fight, v_second, v_first)), 'ok');
+  raise notice 'The loot of a fight is handed out once or skipped, and handing out wins.';
+end;
+$loot$;
 
 rollback;

@@ -57,6 +57,7 @@ import type { Figure, SeenFigure } from '../maps/figures/figure';
 import type { BoardHead } from '../maps/figures/head';
 import type { MapViewPayload, ViewFile, ViewHead } from '../maps/fog/view';
 import type { StampedSettings } from '../maps/drawing/settings';
+import type { NpcBase, NpcSecretPayload } from '../npcs/secret';
 import type { MapFog, MapGridSettings, MapLink, MapPayload, MapPlace, MapSecretPayload } from '../maps/map';
 import type { CockpitNotesPayload, JournalCommentPayload, JournalEntryPayload, JournalPrivatePayload } from '../journal/entry';
 import type { NpcStatBlockPlay, NpcStatBlockSheet } from '../npcs/statBlock';
@@ -79,7 +80,7 @@ import type { NoteContent } from '../releases/notes';
 import type { ShopOrder } from '../shops/order';
 import type { ShelfCopyPicture, ShelfCopyText } from '../shops/shelfCopy';
 import type { RepairRecord, ShopEvent, ShopPayload, ShopSecretPayload, StockLine, TradeLine } from '../shops/shop';
-import type { CommonerData, ContentDataByKind, ItemUse } from '../srd/schema';
+import type { CommonerData, ContentDataByKind, ItemUse, MonsterEntry } from '../srd/schema';
 import type { TextFragmentPayload } from '../textFragments/fragment';
 import type { WikiCommentPayload } from '../wiki/comments';
 import type { WikiLinks, WikiOriginRef, WikiPayload } from '../wiki/entry';
@@ -112,8 +113,8 @@ interface OptionalFields {
   spell: EntryFields<'spell'>;
   item: EntryFields<'item'> | Inside<'data.use', ItemUse>;
   language: EntryFields<'language'>;
-  creature: EntryFields<'creature'>;
-  commoner: EntryFields<'commoner'>;
+  creature: EntryFields<'creature'> | Inside<'data.sections.*.entries[]', MonsterEntry>;
+  commoner: EntryFields<'commoner'> | Inside<'data.statBlock.sections.*.entries[]', MonsterEntry>;
   note: OptionalKeys<NotePayload>;
   party: OptionalKeys<PartyPayload> | Inside<'picture', PartyPicture>;
   ruleset: OptionalKeys<RulesetManifest> | Inside<'characterOptions.*', CharacterOptionRule>;
@@ -182,7 +183,8 @@ interface OptionalFields {
     | Inside<'encounter.track.own[]', OwnChange>
     | Inside<'equipped.*', WornItem>
     | Inside<'packs.*', Pack>;
-  npc_sheet: OptionalKeys<NpcStatBlockSheet>;
+  npc_secret: OptionalKeys<NpcSecretPayload> | Inside<'base', NpcBase>;
+  npc_sheet: OptionalKeys<NpcStatBlockSheet> | Inside<'statBlock.sections.*.entries[]', MonsterEntry>;
   npc_play: OptionalKeys<NpcStatBlockPlay>;
   character_proposal: OptionalKeys<DmProposal> | Inside<'items[]', ProposalItem> | Inside<'items[].change', BuildChange>;
   proposal_answers: OptionalKeys<PlayerAnswers>;
@@ -257,8 +259,8 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   spell: { ...ENTRY, optional: { ai: true, source: true, 'data.material': true, 'data.repair': true, 'data.facts': true } },
   item: { ...ENTRY, optional: { ai: true, source: true, 'data.edition': true, 'data.armor': true, 'data.use': true, 'data.cost': true, 'data.weight': true, 'data.groups': true, 'data.weapon': true, 'data.tool': true, 'data.base': true, 'data.bonus': true, 'data.contents': true, 'data.bundle': true, 'data.durability': true, 'data.repairs': true, 'data.spells': true, 'data.spellSaveDc': true, 'data.charges': true, 'data.magic': true, 'data.use.category': true, 'data.use.slots': true, 'data.use.consume': true, 'data.use.light': true, 'data.use.fuelFor': true, 'data.use.container': true, 'data.use.nourish': true, 'data.use.liquid': true, 'data.use.length': true } },
   language: { ...ENTRY, optional: { ai: true, source: true, 'data.roll': true, 'data.dialects': true, 'data.script': true } },
-  creature: { ...ENTRY, optional: { ai: true, source: true, 'data.edition': true, 'data.swarmOf': true, 'data.defenses': true, 'data.languages': true, 'data.gear': true, 'data.xpLair': true } },
-  commoner: { ...ENTRY, optional: { ai: true, source: true, 'data.role': true, 'data.appearance': true, 'data.motives': true, 'data.secrets': true, 'data.statBlock': true, 'data.build': true } },
+  creature: { ...ENTRY, changed: { entry: '20261229-npc-fields' }, optional: { ai: true, source: true, 'data.edition': true, 'data.swarmOf': true, 'data.defenses': true, 'data.languages': true, 'data.gear': true, 'data.xpLair': true, 'data.sections.*.entries[].item': true, 'data.sections.*.entries[].crumbles': true } },
+  commoner: { ...ENTRY, changed: { entry: '20261229-npc-fields' }, optional: { ai: true, source: true, 'data.role': true, 'data.appearance': true, 'data.motives': true, 'data.secrets': true, 'data.statBlock': true, 'data.build': true, 'data.statBlock.sections.*.entries[].item': true, 'data.statBlock.sections.*.entries[].crumbles': true } },
 
   // Notes, parties and campaign settings
   note: { ...v1('content', 'src/lib/campaignContent/payload.ts', '0.4.0-alpha'), optional: {} },
@@ -314,15 +316,16 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   stage_queue: { part: 'presentation', file: 'src/lib/presentation/stage.ts', writes: 1, reads: [1], changed: { entry: '20261227-table' }, optional: {} },
 
   // Characters: sections, NPC stat blocks and what Dungeon Masters and players send each other
-  character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), optional: { art: true, 'portrait.crop': true, 'portrait.cropTall': true } },
+  character_card: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.30.0-alpha'), changed: { entry: '20261229-npc-fields' }, optional: { art: true, ai: true, 'portrait.crop': true, 'portrait.cropTall': true, 'portrait.shared': true } },
   character_sheet: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-gaps' }, optional: { references: true, companions: true, 'build.training': true, 'build.multiclass': true, 'build.levelOrder': true, 'build.abilities.rolls': true, 'build.abilities.final': true } },
   character_story: { ...v1('rules-engine', 'src/lib/rules/srd521/parse.ts', '0.17.0-alpha'), optional: { profile: true } },
   // `trackers` was the list of the player's own counters until they were removed. Pages from before 2026-12-29 refuse
   // keys they don't know but still read and drop this one, so it now carries what the damage was counted on (`DamageOn`).
   // Once a release with `minClient` shuts those pages out, a key with a name of its own can take over
   character_state: { ...v1('character-sheet', 'src/lib/play/state.ts', '0.27.0-alpha'), changed: { entry: '20261229-edits-live' }, optional: { trackers: true, fights: true, repairs: true, xp: true, wear: true, notes: true, companions: true, tempMax: true, conditions: true, exhaustion: true, chased: true, turnNote: true, summons: true, restChoices: true, favoriteSpells: true, attuned: true, encounter: true, equipped: true, packs: true, sustenance: true, liquids: true, stowedFuel: true, doses: true, 'companions.*.notes': true, 'companions.*.conditions': true, 'encounter.track': true, 'encounter.track.own[].damage': true, 'encounter.track.own[].exhaustion': true, 'encounter.track.own[].chased': true, 'encounter.track.own[].temp': true, 'encounter.track.own[].saves': true, 'encounter.track.own[].on': true, 'encounter.track.own[].off': true, 'equipped.*.condition': true, 'equipped.*.grip': true, 'equipped.*.fuel': true, 'packs.*.name': true, 'packs.*.companion': true } },
-  npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), optional: {} },
-  npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), changed: { entry: '20261222-pause-fights' }, optional: { fights: true, notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true } },
+  npc_secret: { part: 'players', file: 'src/lib/npcs/secret.ts', writes: 1, reads: [1], changed: { entry: '20261229-npc-fields' }, optional: { base: true, 'base.print': true } },
+  npc_sheet: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.26.0-alpha'), changed: { entry: '20261229-npc-fields' }, optional: { assigned: true, 'statBlock.sections.*.entries[].item': true, 'statBlock.sections.*.entries[].crumbles': true } },
+  npc_play: { ...v1('players', 'src/lib/npcs/statBlock.ts', '0.24.0-alpha'), changed: { entry: '20261229-npc-fields' }, optional: { fights: true, notes: true, conditions: true, encounter: true, legendaryActions: true, legendaryResistances: true, inLair: true, used: true, attuned: true, wear: true, repairs: true, equipped: true, packs: true, liquids: true, stowedFuel: true, doses: true } },
   character_proposal: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.9.0-alpha'), changed: { entry: '20261222-assistant-gaps' }, optional: { 'items[].key': true, 'items[].change.reset': true } },
   proposal_answers: { ...v1('rules-engine', 'src/lib/rules/srd521/proposals.ts', '0.5.0-alpha'), optional: {} },
   character_edit: {

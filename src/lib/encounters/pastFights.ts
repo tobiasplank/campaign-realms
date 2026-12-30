@@ -102,10 +102,17 @@ export interface PastFight {
   tracked: boolean;
 }
 
-/** The campaign's ended fights, newest first; `unconfirmed` (DM roles): those somebody hasn't taken over yet */
-export async function loadPastFights(campaignId: string): Promise<{ fights: PastFight[]; unconfirmed: string[] }> {
-  const { fights, unconfirmed } = await request(campaignId, undefined, looseObject({ fights: arr(obj({ id: str, startedAt: str, endedAt: str, tracked: bool })), unconfirmed: arr(str) }), '?history=1');
-  return { fights, unconfirmed };
+/** When the loot of a past fight was handed out last, or skipped */
+export interface PastLoot {
+  id: string;
+  at: string;
+  skipped: boolean;
+}
+
+/** The campaign's ended fights, newest first; for DM roles also those somebody hasn't taken over yet (`unconfirmed`) and whose loot is settled (`loot`) */
+export async function loadPastFights(campaignId: string): Promise<{ fights: PastFight[]; unconfirmed: string[]; loot: PastLoot[] }> {
+  const { fights, unconfirmed, loot } = await request(campaignId, undefined, looseObject({ fights: arr(obj({ id: str, startedAt: str, endedAt: str, tracked: bool })), unconfirmed: arr(str), loot: arr(obj({ id: str, at: str, skipped: bool })) }), '?history=1');
+  return { fights, unconfirmed, loot };
 }
 
 export interface FightBookings {
@@ -125,6 +132,11 @@ export const loadBookings = (campaignId: string, encounterId: string): Promise<F
 export async function handOverResult(campaignId: string, encounterId: string, characterId: string, sealed: PlayRequestEnvelope): Promise<void> {
   const { id, keyVersion, iv, ciphertext } = sealed;
   await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'handover', encounterId, characterId, requestId: id, keyVersion, iv, ciphertext }) }, done);
+}
+
+/** DM roles: nobody hands out the loot of this ended fight any more; refused once someone did. It can still be handed out later */
+export async function skipFightLoot(campaignId: string, encounterId: string): Promise<void> {
+  await request(campaignId, { method: 'POST', body: JSON.stringify({ action: 'skipLoot', encounterId }) }, done);
 }
 
 /** DM roles: removes an ended fight and its report; false while somebody hasn't taken over the result */

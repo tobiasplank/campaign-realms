@@ -93,6 +93,11 @@ describe('section parsers', () => {
     expect(parseCharacterCard({ ...card, portrait: { ...card.portrait, path: 'https://evil.example/p.bin' } })).toBeNull();
     expect(parseCharacterCard({ ...card, portrait: { ...card.portrait, key: 'short' } })).toBeNull();
     expect(parseCharacterCard({ ...card, level: 0 })).toBeNull();
+    // NPCs: a picture of the campaign, and the assistant's mark
+    const shared = { ...card, portrait: { ...card.portrait, shared: true }, ai: 'assisted' };
+    expect(parseCharacterCard(clone(shared))).toEqual(shared);
+    expect(parseCharacterCard({ ...card, portrait: { ...card.portrait, shared: false } })).toBeNull();
+    expect(parseCharacterCard({ ...card, ai: 'magic' })).toBeNull();
     // Plan 20261220 phase 8: an optional painted species portrait; cards without one still parse
     expect(parseCharacterCard({ ...card, art: 'species-dwarf-2' })).toEqual({ ...card, art: 'species-dwarf-2' });
     expect(parseCharacterCard({ ...card, art: 'species-half-orc' })).toEqual({ ...card, art: 'species-half-orc' });

@@ -83,6 +83,9 @@ export type PlayStateWriter<T = CharacterPlayState> = (value: T, handle: Section
 /** Puts what was changed here on top of what another device stored (`catchUp`, src/lib/play/rebase.ts); null when only loading the page helps */
 export type PlayStateRebase<T> = (local: LocalChanges<T>) => Promise<CaughtUp<T> | 'current' | null>;
 
+/** The section as the page last heard of it, when it follows the server by signals: a newer revision than its own means someone else stored */
+export type HeardRevision = number | null;
+
 const keep = <T,>(value: T) => value;
 
 /** The server answered and stored nothing; after any other failure it may have */
@@ -138,6 +141,7 @@ export function usePlayState<T = CharacterPlayState>({
   channel,
   parse,
   rebase,
+  heard = null,
   onConflict,
 }: {
   /** Key version for a new section */
@@ -159,6 +163,8 @@ export function usePlayState<T = CharacterPlayState>({
   parse?: (value: unknown) => T | null;
   /** Without it every save another device was faster with is a conflict */
   rebase?: PlayStateRebase<T>;
+  /** With `rebase`: the revision the page last loaded; a newer one than this page holds is taken over at once */
+  heard?: HeardRevision;
   /** Nothing is stored here any more; also called for every change after that. `own`: something the member changed here is lost */
   onConflict?: (own: boolean) => void;
 }): PlayStateStore<T> {
@@ -356,6 +362,8 @@ export function usePlayState<T = CharacterPlayState>({
     [enabled, normalized, schedule],
   );
 
+  const heardRef = useRef(heard);
+  heardRef.current = heard;
   const fit = useCallback(
     (change: (now: T) => T) => {
       if (conflict.current) return;
@@ -374,7 +382,7 @@ export function usePlayState<T = CharacterPlayState>({
   /** The member is back: whether another device stored meanwhile. False when the server was not reached */
   const look = useRef<() => Promise<boolean>>(async () => true);
   look.current = async () => {
-    if (!enabled || conflict.current || !rebaseRef.current || handle.current.revision === 0) return true;
+    if (!enabled || conflict.current || !rebaseRef.current || (handle.current.revision === 0 && !heardRef.current)) return true;
     if (running.current || looking.current) {
       lookAgain.current = true;
       return true;
@@ -391,8 +399,10 @@ export function usePlayState<T = CharacterPlayState>({
     }
     looking.current = true;
     try {
-      await catchUp(true);
-      return true;
+      const behind = () => heardRef.current !== null && heardRef.current > handle.current.revision;
+      // Someone may store again while the newest state loads
+      for (let round = 0; round < CONFLICT_TRIES && (await catchUp(true)) && behind(); round++);
+      return !behind();
     } catch (err) {
       console.error('[play] Looking for a newer play state failed:', err);
       return false;
@@ -423,6 +433,12 @@ export function usePlayState<T = CharacterPlayState>({
       watching.end();
     };
   }, [follows]);
+
+  // Someone else stored while the page is open: the same way, once nobody types here. What was stored here meanwhile is
+  // compared again when it is done
+  useEffect(() => {
+    if (follows && settled && heard !== null && heard > handle.current.revision) watch.current?.ask();
+  }, [follows, settled, heard]);
 
   // Pages of the same play state follow each other; one of them stores (S2)
   const scheduleRef = useRef(schedule);

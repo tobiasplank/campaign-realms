@@ -190,6 +190,13 @@ export const texts: typeof english = {
     },
   },
   distribution: {
+    cancel: {
+      title: "Verteilen abbrechen?",
+      lost: "Was du hier eingetragen hast, geht verloren. Niemand bekommt etwas.",
+      fight: "Die Belohnung des Kampfes bleibt erhalten: Du kannst sie später bei den vergangenen Kämpfen verteilen oder überspringen.",
+      stay: "Weiter verteilen",
+      leave: "Verteilen abbrechen",
+    },
     xpShort: "EP",
     xpChange: "{before} auf {after} ({amount})",
     xpAmount: "{xp} EP",

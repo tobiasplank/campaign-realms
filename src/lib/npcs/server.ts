@@ -35,7 +35,7 @@ export async function loadCampaignNpcs(
   supabase: ServerClient,
   campaignId: string,
   userId: string,
-  options: { publicId?: string } = {},
+  options: { publicId?: string; uncheckedOnly?: boolean } = {},
 ): Promise<NpcListResponse> {
   let query = supabase
     .from('characters')
@@ -44,6 +44,7 @@ export async function loadCampaignNpcs(
     .eq('kind', 'npc')
     .order('created_at', { ascending: true });
   if (options.publicId) query = query.eq('public_id', options.publicId);
+  if (options.uncheckedOnly) query = query.eq('npc.story_checked', false);
 
   const [{ data: characters, error }, { data: members }, { data: campaign }] = await Promise.all([
     query,

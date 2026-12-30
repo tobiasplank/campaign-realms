@@ -188,6 +188,13 @@ export const texts = {
     },
   },
   distribution: {
+    cancel: {
+      title: "Stop handing out?",
+      lost: "What you entered here is lost. Nobody gets anything.",
+      fight: "The reward of the fight is kept: you can hand it out or skip it later from the past fights.",
+      stay: "Keep going",
+      leave: "Stop handing out",
+    },
     xpShort: "XP",
     xpChange: "{before} to {after} ({amount})",
     xpAmount: "{xp} XP",
