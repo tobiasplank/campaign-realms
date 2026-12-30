@@ -493,6 +493,7 @@ export const PARTS = {
       'src/layouts/',
       'src/lib/appearance.ts',
       'src/lib/art/',
+      'src/lib/brand/',
       'src/lib/icons/',
       'src/lib/images/',
       'src/lib/themeColors.ts',

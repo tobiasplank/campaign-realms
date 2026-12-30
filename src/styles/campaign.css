@@ -387,7 +387,6 @@ svg.realm-crown * {
   border: 1px solid var(--realm-status-warning-border);
   background-color: var(--realm-status-warning-bg);
   color: var(--realm-status-warning-text);
-  font-family: var(--realm-font-family-system);
   font-size: var(--text-2xs);
   font-weight: 600;
   line-height: 1.375rem;
@@ -1294,6 +1293,22 @@ svg.realm-crown * {
 .realm-stream-badge[data-tone='miss'] {
   color: var(--color-fg-muted);
   font-weight: 600;
+}
+
+/* From here on the campaign's title lies on its picture (CampaignBanner.astro): the picture sinks
+   into the ground, dark or like parchment, so the title reads in both modes */
+.realm-banner-title {
+  text-shadow: none;
+}
+
+@container (min-width: 36rem) {
+  .realm-banner-title {
+    text-shadow: 0 0 18px var(--realm-ground), 0 0 7px var(--realm-ground);
+  }
+
+  .realm-banner-shade {
+    background: linear-gradient(to top, color-mix(in srgb, var(--realm-ground) 90%, transparent), color-mix(in srgb, var(--realm-ground) 74%, transparent) 55%, color-mix(in srgb, var(--realm-ground) 25%, transparent));
+  }
 }
 
 /* A campaign without a cover shows a painted banner in the cover's place (CampaignCard, welcome page, invite) */

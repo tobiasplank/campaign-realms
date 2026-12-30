@@ -31,6 +31,9 @@ describe('partialAppearance', () => {
   it('keeps only valid settings and maps legacy values', () => {
     expect(partialAppearance({ theme: 'crimson-dungeon', reducedMotion: 'true', colorMode: 'neon' })).toEqual({ theme: 'amethyst-sanctum', reducedMotion: true });
     expect(partialAppearance('dark')).toEqual({});
+    expect(partialAppearance({ headingFont: 'inter' })).toEqual({ fonts: 'plain' });
+    expect(partialAppearance({ headingFont: 'inter', fonts: 'book' })).toEqual({ fonts: 'book' });
+    expect(partialAppearance({ headingFont: 'cinzel' })).toEqual({});
   });
 });
 
@@ -48,5 +51,6 @@ describe('resolveAppearance', () => {
     expect(appearance.theme).toBe('ancient-gold');
     // Settings the account never stored still come from the device
     expect(appearance.density).toBe('compact');
+    expect(resolveAppearance(cookieJar({ 'realm-font': 'inter' })).fonts).toBe('plain');
   });
 });

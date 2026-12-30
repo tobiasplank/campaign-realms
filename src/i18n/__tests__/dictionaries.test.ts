@@ -54,6 +54,7 @@ const sharedText = (text: string) =>
   !/[a-z]/.test(text) ||
   text
     .replace(/\{\w+\}/g, ' ')
+    .replace('Campaign Realms', ' ')
     .toLowerCase()
     .split(/[^a-zäöüß]+/)
     .filter((word) => word.length > 0)
