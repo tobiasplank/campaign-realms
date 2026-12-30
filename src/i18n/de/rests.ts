@@ -12,7 +12,7 @@ export const texts: typeof english = {
     noTimeYet: "Noch keine Uhrzeit",
     intoNextDay: "Die Rast reicht in den nächsten Tag",
     nextDay: "Nächster Tag",
-    clock: "{time} Uhr",
+    clock: "{time}\u00a0Uhr",
     now: "Jetzt {time}",
     changeNow: "Uhrzeit im Spiel ändern, jetzt {time} Uhr",
     until: "bis {time}",

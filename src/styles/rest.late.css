@@ -63,7 +63,8 @@
 /* --- The day --------------------------------------------------------------- */
 .realm-day {
   position: relative;
-  overflow: hidden;
+  /* The day beside this one stays out of sight, the button above the picture does not */
+  overflow-x: clip;
 }
 
 .realm-day__track {
