@@ -3017,6 +3017,11 @@ begin
   perform pg_temp.expect('other keys', pg_temp.store(v_user, v_signing || jsonb_build_object('ed25519', repeat('B', 43) || '='), jsonb_build_array(pg_temp.vault('password_argon2id', v_vault, v_salt))), '23505 identity_exists');
   perform pg_temp.expect('all stored', pg_temp.vaults_of(v_user), 'truetrue 2');
 
+  perform pg_temp.expect('a member reads the own vaults', pg_temp.try_as('vaults', 'select 1 from public.user_key_vaults'), 'ok');
+  perform pg_temp.expect('a member writes a vault', pg_temp.try_as('vaults', format('insert into public.user_key_vaults (user_id, vault_type, encrypted_private_key, kdf_salt) values (%L, ''password_argon2id'', %L, %L)', v_user, v_vault, v_salt)), '42501');
+  perform pg_temp.expect('a member changes a vault', pg_temp.try_as('vaults', format('update public.user_key_vaults set encrypted_private_key = %L where user_id = %L', v_vault, v_user)), '42501');
+  perform pg_temp.expect('a member deletes a vault', pg_temp.try_as('vaults', format('delete from public.user_key_vaults where user_id = %L', v_user)), '42501');
+
   -- Replacing a vault asks for the second factor (20261230116000)
   create function pg_temp.store_unconfirmed(p_user uuid, p_keys jsonb, p_vaults jsonb, p_used text default null) returns text language plpgsql as $f$
   declare v text; v_detail text;
@@ -3559,10 +3564,12 @@ begin
   delete from auth.sessions where user_id = v_user;
   delete from public.confirmed_sessions;
   perform pg_temp.expect('nobody notes a use', pg_temp.try_as('player', format('select public.note_sign_in_use(%L, %L)', v_user, v_session)), '42501');
-  for v_step in 1..8 loop
+  -- As if the notes began 60 days ago
+  create or replace function private.sign_ins_noted_since() returns timestamptz language sql immutable set search_path = '' as $f$ select now() - interval '60 days' $f$;
+  for v_step in 1..10 loop
     insert into auth.sessions (id, user_id, aal, created_at, refreshed_at) values (
-      ('0190a000-0000-7000-8000-00000000000' || v_step)::uuid, v_user, case when v_step in (7, 8) then 'aal2' else 'aal1' end::auth.aal_level, now() - interval '90 days',
-      (now() - case v_step when 8 then interval '31 days' else interval '1 day' end) at time zone 'utc');
+      ('0190a000-0000-7000-8000-00000000000' || to_hex(v_step))::uuid, v_user, case when v_step in (7, 8) then 'aal2' else 'aal1' end::auth.aal_level, now() - case v_step when 6 then interval '2 days' else interval '90 days' end,
+      (now() - case when v_step in (8, 10) then interval '31 days' else interval '1 day' end) at time zone 'utc');
   end loop;
   insert into public.confirmed_sessions (session_id, user_id, method, stays, used_at)
   select ('0190a000-0000-7000-8000-00000000000' || v.n)::uuid, v_user, 'mail', v.stays, now() - v.unused
@@ -3572,8 +3579,8 @@ begin
   perform public.note_sign_in_use(v_other, '0190a000-0000-7000-8000-000000000005', pg_temp.dig('c'));
   perform pg_temp.expect('a use counts once a day, never for one that is over', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where used_at = now()), '13');
   perform private.end_unused_sign_ins();
-  -- 6 never showed a second factor; 7 and 8 have an app and no note
-  perform pg_temp.expect('the unused ones end', (select string_agg(right(id::text, 1), '' order by id) from auth.sessions where user_id = v_user), '1357');
+  -- 6 never showed a second factor; 7 and 8 have an app and no note, 9 and 10 are from before the notes
+  perform pg_temp.expect('the unused ones end', (select string_agg(right(id::text, 1), '' order by id) from auth.sessions where user_id = v_user), '13579');
   perform private.purge_account_devices();
   perform pg_temp.expect('devices with the use, for one account only', (select string_agg(left(device_hash, 1) || (user_id = v_user) || (last_seen_at = now()), ',' order by user_id = v_user) from public.account_devices where user_id in (v_user, v_other)), 'afalsefalse,atruetrue');
   delete from auth.sessions where user_id = v_user;

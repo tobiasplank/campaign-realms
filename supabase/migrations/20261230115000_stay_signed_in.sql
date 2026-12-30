@@ -34,9 +34,18 @@ as $$
   where d.user_id = p_user_id and d.device_hash = p_device_hash and d.last_seen_at < now() - interval '1 day';
 $$;
 
+-- When this migration ran: sign-ins from before may have no note, and nobody is
+-- signed out because of that
+do $$
+begin
+  execute format('create or replace function private.sign_ins_noted_since() returns timestamptz language sql immutable set search_path = '''' as %L', format('select %L::timestamptz', now()));
+end;
+$$;
+
 -- The guard refuses a sign-in the moment it is over; this ends it at the
--- sign-in service as well, with those that never showed a second factor. The
--- tables belong to that service and may change with it, so what goes wrong
+-- sign-in service as well. Without a note, one from before this migration and
+-- one with an app's code end after 30 days without use, a later one never
+-- showed a second factor and ends after a day. The tables belong to that service and may change with it, so what goes wrong
 -- here is told and stops nothing else.
 create or replace function private.end_unused_sign_ins()
 returns void
@@ -50,7 +59,7 @@ begin
     and case
       when exists (select 1 from public.confirmed_sessions c where c.session_id = s.id)
         then exists (select 1 from public.confirmed_sessions c where c.session_id = s.id and private.sign_in_ends(c.stays, c.used_at) <= now())
-      when s.aal::text = 'aal2' then coalesce(s.refreshed_at at time zone 'utc', s.created_at) < now() - interval '720 hours'
+      when s.aal::text = 'aal2' or s.created_at < private.sign_ins_noted_since() then coalesce(s.refreshed_at at time zone 'utc', s.created_at) < now() - interval '720 hours'
       else true
     end;
 exception when others then
@@ -68,6 +77,7 @@ as $$
 $$;
 
 revoke all on function private.sign_in_ends(boolean, timestamptz) from public, anon, authenticated;
+revoke all on function private.sign_ins_noted_since() from public, anon, authenticated;
 revoke all on function private.end_unused_sign_ins() from public, anon, authenticated;
 revoke all on function public.note_sign_in_use(uuid, uuid, text) from public, anon, authenticated;
 grant execute on function public.note_sign_in_use(uuid, uuid, text) to service_role;
