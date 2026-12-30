@@ -3,7 +3,7 @@
  *
  * Markup contract:
  *   <div data-choice-group="theme" role="radiogroup">
- *     <button data-choice-value="deep-forest" role="radio" aria-checked="true">…</button>
+ *     <button data-choice-value="warm-coal" role="radio" aria-checked="true">…</button>
  *   </div>
  *
  * Clicking an option marks it checked and dispatches a bubbling

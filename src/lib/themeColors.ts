@@ -98,13 +98,30 @@ function paper(lightness: number, chroma: number, hue: number): string {
   return toHex(lightness, Math.hypot(x, y), Math.atan2(y, x));
 }
 
-/** Base and accent of the built-in themes; the accent has a darker one for the light mode */
+/** The two colors of a theme, and what a built-in one may set apart from them in the dark */
+export interface ThemeSeed {
+  base: string;
+  accent: string;
+  /** The accent of the light mode, darker */
+  accentLight: string;
+  /** Tints ground, wells, quiet text and edges in the dark instead of `base`, which then only acts */
+  ground?: string;
+  /** Script of what acts in the dark, chosen by hand */
+  action?: string;
+  /** The painted button in both modes, darkened until its script reads */
+  button?: string;
+  /** A switch that is on, in both modes */
+  switchOn?: string;
+}
+
+/** The built-in themes, the default one first (it also stands in `:root` without a theme) */
 export const THEME_SEEDS = {
-  'deep-forest': { base: '#3f6b3a', accent: '#e2b55c', accentLight: '#8a5a12' },
+  'warm-coal': { base: '#3f6b3a', accent: '#e2b55c', accentLight: '#8a5a12', ground: '#6e5a45', action: '#b0c99b' },
+  'green-forest': { base: '#3f6b3a', accent: '#e2b55c', accentLight: '#8a5a12' },
   'ancient-gold': { base: '#7a5a1e', accent: '#e2b55c', accentLight: '#8a5a12' },
   'midnight-realm': { base: '#2c4f86', accent: '#b4cbf2', accentLight: '#3f5f96' },
   'amethyst-sanctum': { base: '#5f3d8c', accent: '#e6c27a', accentLight: '#8a5a12' },
-} as const;
+} as const satisfies Record<string, ThemeSeed>;
 
 /** Share of a status color in the ground of its hints (`--realm-status-*-bg` in global.css) */
 export const HINT_SHARE = 0.12;
@@ -140,15 +157,17 @@ export type ThemeMode = 'dark' | 'light';
 
 /**
  * `base` tints ground, surfaces and everything that acts; `accent` is the gold
- * of what is chosen. Both as `#rrggbb` (`parseHexColor`).
+ * of what is chosen. Both as `#rrggbb` (`parseHexColor`). `apart`: a ground
+ * that is not the tone of what acts (`ThemeSeed`).
  */
-export function themeColors(base: string, accent: string, mode: ThemeMode): ThemeColors {
+export function themeColors(base: string, accent: string, mode: ThemeMode, apart: Partial<Omit<ThemeSeed, 'base' | 'accent' | 'accentLight'>> = {}): ThemeColors {
   const [, bC, bH] = toLch(base);
+  const [, gC, gH] = toLch(apart.ground ?? base);
   const [aL, aC, aH] = toLch(accent);
   const dark = mode === 'dark';
   const step = dark ? 0.01 : -0.01;
-  const ground = dark ? toHex(0.18, Math.min(bC * 0.26, 0.026), bH) : paper(0.95, Math.min(bC, 0.1) * 0.09, bH);
-  const well = dark ? toHex(0.26, Math.min(bC * 0.34, 0.034), bH) : paper(0.905, Math.min(bC, 0.1) * 0.14, bH);
+  const ground = dark ? toHex(0.18, Math.min(gC * 0.26, 0.026), gH) : paper(0.95, Math.min(gC, 0.1) * 0.09, gH);
+  const well = dark ? toHex(0.26, Math.min(gC * 0.34, 0.034), gH) : paper(0.905, Math.min(gC, 0.1) * 0.14, gH);
   const tint = dark ? '#fff8e8' : '#302412';
   /** Where text stands: the page, wells, panels and a surface under the pointer (global.css) */
   const surfaces = [ground, well, dark ? mixHex(tint, ground, 0.05) : mixHex('#fffaf0', ground, 0.45), mixHex(tint, ground, 0.13)];
@@ -178,26 +197,29 @@ export function themeColors(base: string, accent: string, mode: ThemeMode): Them
   const act = (hue: number): string => on([dark ? 0.795 : 0.438, actC, hue], 5.5);
   /** What acts must look neither chosen (gold) nor like deleting (red): its hue gives way until it does not */
   const actH = clearHue(bH, (hue) => distance(act(hue), lamp) >= 0.06 && distance(act(hue), danger) >= 0.075);
-  const paint = (lightness: number): string => readable([lightness, Math.min(bC, 0.11), bH], -0.01, [BUTTON_INK], 6.5);
+  const paint = (lightness: number, tone = base): string => {
+    const [, chroma, hue] = toLch(tone);
+    return readable([lightness, Math.min(chroma, 0.11), hue], -0.01, [BUTTON_INK], 6.5);
+  };
 
   return {
     ground,
     well,
-    ink: dark ? on([0.94, 0.022, aH], 9) : on([0.25, Math.min(bC * 0.4, 0.04), bH], 9),
-    'ink-soft': dark ? on([0.82, 0.02, bH], 6.5) : on([0.4, Math.min(bC * 0.5, 0.045), bH], 6.5),
-    'ink-dim': dark ? on([0.72, 0.024, bH], 4.9) : on([0.47, Math.min(bC * 0.5, 0.045), bH], 4.9),
+    ink: dark ? on([0.94, 0.022, aH], 9) : on([0.25, Math.min(gC * 0.4, 0.04), gH], 9),
+    'ink-soft': dark ? on([0.82, 0.02, gH], 6.5) : on([0.4, Math.min(gC * 0.5, 0.045), gH], 6.5),
+    'ink-dim': dark ? on([0.72, 0.024, gH], 4.9) : on([0.47, Math.min(gC * 0.5, 0.045), gH], 4.9),
     lamp,
-    action: act(actH),
-    'action-hover': on([dark ? 0.87 : 0.36, actC, actH], 5.5),
-    edge: on([dark ? 0.6 : 0.58, Math.min(bC * 0.95, 0.1), bH], 3.2),
-    patch: dark ? toHex(0.345, Math.min(bC * 0.62, 0.075), bH) : paper(0.855, Math.min(bC * 0.38, 0.046), bH),
-    button: paint(0.42),
-    'button-hover': paint(0.366),
-    'button-pressed': paint(0.333),
+    action: apart.action ? on(toLch(apart.action), 5.5) : act(actH),
+    'action-hover': apart.action ? on([0.87, toLch(apart.action)[1], toLch(apart.action)[2]], 5.5) : on([dark ? 0.87 : 0.36, actC, actH], 5.5),
+    edge: on([dark ? 0.6 : 0.58, Math.min(gC * 0.95, 0.1), gH], 3.2),
+    patch: dark ? toHex(0.345, Math.min(gC * 0.62, 0.075), gH) : paper(0.855, Math.min(gC * 0.38, 0.046), gH),
+    button: paint(0.42, apart.button),
+    'button-hover': paint(0.366, apart.button),
+    'button-pressed': paint(0.333, apart.button),
     'button-ink': BUTTON_INK,
-    'switch-on': paint(0.475),
+    'switch-on': paint(0.475, apart.switchOn),
     // Its light knob must stand out from it as it does from the page
-    'switch-off': on([dark ? 0.5 : 0.62, Math.min(bC * 0.3, 0.03), bH], 3.1),
+    'switch-off': on([dark ? 0.5 : 0.62, Math.min(gC * 0.3, 0.03), gH], 3.1),
     danger,
     warning,
     success,
@@ -217,6 +239,10 @@ export function themeColors(base: string, accent: string, mode: ThemeMode): Them
     'gold-shimmer': toHex(0.94, Math.min(aC * 0.4, 0.05), aH),
   };
 }
+
+/** A built-in theme in one mode; ground and script of the dark don't reach the light one */
+export const seedColors = (seed: ThemeSeed, mode: ThemeMode): ThemeColors =>
+  mode === 'light' ? themeColors(seed.base, seed.accentLight, mode, { button: seed.button, switchOn: seed.switchOn }) : themeColors(seed.base, seed.accent, mode, seed);
 
 /** The colors as custom properties of global.css (`--realm-ground`, ...) */
 export const themeDeclarations = (colors: ThemeColors): string => THEME_COLOR_NAMES.map((name) => `--realm-${name}:${colors[name]}`).join(';');

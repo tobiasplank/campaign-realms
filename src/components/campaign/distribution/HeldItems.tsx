@@ -39,7 +39,7 @@ import { useSrdPictures } from '../../../lib/srd/useSrdPicture';
 import { compareLabels } from '../../../lib/ui/collate';
 import { formatMessage } from '../../../lib/ui/format';
 import { formatMeasure } from '../../../lib/ui/units';
-import type { ItemTexts } from './shared';
+import type { ItemTexts } from './itemTexts';
 import { isTooLarge } from '../../../lib/campaign/inventoryStore';
 
 export { styles };
