@@ -14,6 +14,7 @@ import { useOwnRoller } from '../play/useOwnRoller';
 import type { LinkedCharacter } from '../campaign/workspace/linkedCharacter';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
+import '../../i18n/parts/rollStream';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/rests';
 import { restOfLength } from '../../lib/calendar/time';
@@ -165,7 +166,7 @@ function HitDice({ lang, userId, play, linked, name, onDone }: RestRecoveryProps
       <div className="realm-rest-dice">
         {dice.flatMap(({ die, count, left }) =>
           Array.from({ length: count }, (_, index) => (
-            <button key={`${die}-${index}`} type="button" className="realm-surface realm-rest-die font-serif" disabled={index >= left || !canRoll} aria-label={formatMessage(dictionary.characters.play.hitDieLabel, { die: localDice(`d${die}`, labels) })} onClick={() => take(die)}>
+            <button key={`${die}-${index}`} type="button" className="realm-surface realm-rest-hit-die font-serif" disabled={index >= left || !canRoll} aria-label={formatMessage(dictionary.characters.play.hitDieLabel, { die: localDice(`d${die}`, labels) })} onClick={() => take(die)}>
               {localDice(`d${die}`, labels)}
             </button>
           )),

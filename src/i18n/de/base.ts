@@ -117,11 +117,11 @@ export const texts: typeof english = {
     feedbackSent: "Danke für deine Rückmeldung.",
     admin: {
       view: "Anzeigen",
-      feedback: "Feedback",
+      feedback: "Rückmeldungen",
       bugs: "Fehler",
       loading: "Meldungen werden geladen...",
       loadFailed: "Die Meldungen konnten nicht geladen werden.",
-      noFeedback: "Kein Feedback.",
+      noFeedback: "Keine Rückmeldungen.",
       allVersions: "Alle Versionen",
       version: "Version",
       noBugs: "Keine Fehlermeldungen.",

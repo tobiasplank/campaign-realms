@@ -64,7 +64,7 @@ export const texts: typeof english = {
     visibilityParty: "Alle Mitglieder",
     visibilityGm: "Nur DMs",
     failed: "Der Ort konnte nicht angelegt werden.",
-    forbidden: "Nur DM-Rollen dürfen Orte anlegen.",
+    forbidden: "Nur DMs dürfen Orte anlegen.",
     close: "Schließen",
     noSummary: "Noch keine Beschreibung.",
     page: {

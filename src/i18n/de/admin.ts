@@ -13,7 +13,7 @@ export const texts: typeof english = {
     areas: {
       overview: { name: "Überblick", hint: "Konten, Kampagnen, Speicher und Status" },
       people: { name: "Konten und Kampagnen", hint: "Nutzer, Registrierungslinks, Kampagnen" },
-      reports: { name: "Meldungen", hint: "Feedback und Fehler" },
+      reports: { name: "Meldungen", hint: "Rückmeldungen und Fehler" },
       rules: { name: "Regelinhalte", hint: "SRD-Einträge für alle Kampagnen" },
       news: { name: "Neuigkeiten", hint: "Versionsnotizen und Versionen" },
       system: { name: "System", hint: "Betrieb, Limits, Protokoll" },
@@ -334,7 +334,7 @@ export const texts: typeof english = {
         srd_override: "SRD-Eintrag geändert",
         srd_reset: "SRD-Eintrag zurückgesetzt",
         srd_image_upload: "Bild eines SRD-Eintrags hochgeladen",
-        feedback_completed: "Feedback abgeschlossen",
+        feedback_completed: "Rückmeldung abgeschlossen",
         bug_report_completed: "Fehlermeldung abgeschlossen",
         mail_code_pause_started: "Codes per E-Mail ausgesetzt",
         mail_code_pause_ended: "Codes per E-Mail wieder eingeschaltet",

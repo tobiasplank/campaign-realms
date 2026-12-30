@@ -907,7 +907,7 @@ export const texts: typeof english = {
       deviceOnly: "Nur auf diesem Gerät gespeichert.",
       inFight: "Würfe von hier landen auch im Kampfprotokoll.",
       notSent: "Dieser Wurf bleibt auf deinem Gerät: Das Kampfprotokoll nimmt nur einfache Würfelformeln an.",
-      hiddenRoll: "Verdeckter Wurf (nur DM)",
+      hiddenRoll: "Verdeckter Wurf (nur DMs)",
       addDie: "{die} hinzufügen",
       dieCount: "{count} × {die}, noch einen hinzufügen",
       clearTray: "Würfel leeren",

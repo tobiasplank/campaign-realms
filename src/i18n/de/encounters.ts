@@ -706,7 +706,7 @@ export const texts: typeof english = {
         mine: "Meine",
         hp: "Schaden und Heilung",
         open: "Offen",
-        hidden: "Nur DM",
+        hidden: "Nur DMs",
         hiddenRoll: "Verdeckt",
         dm: "DM",
         beforeTurns: "Vor dem ersten Zug",
