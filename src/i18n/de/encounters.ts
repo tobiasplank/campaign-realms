@@ -636,7 +636,7 @@ export const texts: typeof english = {
       lastTarget: "Letztes Ziel: {name}",
       unread: {
         player: "Dieser Zauber nennt weder Angriff noch Rettungswurf, Schaden oder Heilung. Im Kampf wird deshalb nichts gewürfelt. Der DM kann die Werte beim Zauber eintragen.",
-        dm: "Dieser Zauber nennt weder Angriff noch Rettungswurf, Schaden oder Heilung. Im Kampf wird deshalb nichts gewürfelt. Trage die Werte in den Kampagneninhalten beim Zauber ein.",
+        dm: "Dieser Zauber nennt weder Angriff noch Rettungswurf, Schaden oder Heilung. Im Kampf wird deshalb nichts gewürfelt. Trage die Werte unter „Inhalte“ beim Zauber ein.",
       },
       targetsOptional: "Ziele (freiwillig)",
       sneak: {

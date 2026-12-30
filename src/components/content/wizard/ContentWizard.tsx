@@ -23,7 +23,7 @@ import { keepAiMark, type AiStage } from '../../../lib/campaignContent/aiMark';
 import Alert from '../../base/Alert';
 import BackLink from '../../base/BackLink';
 import Button from '../../base/Button';
-import Checkbox from '../../base/Checkbox';
+import ChoiceRows from '../../base/ChoiceRows';
 import Icon from '../../base/Icon';
 import SegmentedControl from '../../base/SegmentedControl';
 import TextField from '../../base/TextField';
@@ -58,6 +58,7 @@ import {
   type FeatChoice,
 } from './OptionFields';
 import WearerFields from './WearerFields';
+import { FieldPart, RowSurface } from './FormParts';
 import TemplatePicker, { fetchSrdTemplate, type SrdTemplate } from './TemplatePicker';
 import { gearChoices, gearProblemText, StartingEquipmentFields, ToolProficiencyFields } from './GearFields';
 import type { GiftChoices } from './GrantEditor';
@@ -124,6 +125,12 @@ import { parseContentData, problemFields } from '../../../lib/srd/schema';
 export type WizardMode = { type: 'new'; template: string | null; variant: boolean } | { type: 'edit' };
 
 const AffectedCharacters = later(() => import('./AffectedCharacters'));
+
+/** Fields stay readable on wide screens */
+const FIELDS_WIDTH = 'max-w-4xl space-y-6';
+
+/** What a commoner fights with */
+type CommonerValues = 'none' | 'statBlock' | 'classLevels';
 
 interface ContentWizardProps {
   lang: Locale;
@@ -361,6 +368,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const [notice, setNotice] = useState<WizardNotice | null>(null);
   const [done, setDone] = useState(false);
   const stored = useRef<Stored | null>(session.stored);
+  /** Combat values of a commoner that gave way to another choice */
+  const dropped = useRef<{ statBlock?: CreatureForm; template?: string | null; build?: ContentDraft['commoner']['build'] }>({});
   const initialJson = useMemo(() => JSON.stringify(session.initial), [session.initial]);
   const isNew = props.mode.type === 'new';
   const templateKind = templateKindOf(kind);
@@ -397,7 +406,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   const setCommoner = setForm('commoner');
   const [useBuild] = useState<typeof useCommonerBuild | typeof useNoBuild>(() => session.useBuild ?? useNoBuild);
   const commonerBuild = useBuild({ data, setBuild: (build) => setCommoner({ build }), library, lang, dictionary });
-  const [requestedStep, setRequestedStep] = useState<{ key: string; nonce: number } | null>(() =>
+  const [requestedStep] = useState<{ key: string; nonce: number } | null>(() =>
     session.resumeStep ? { key: session.resumeStep, nonce: Date.now() } : null,
   );
   const refs = useMemo(() => statBlockChoices(props.srd, props.srdLanguages, library, lang), [props.srd, props.srdLanguages, library, lang]);
@@ -516,7 +525,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   // -------------------------------------------------------------------------
 
   const sourceFields = () => (
-    <div className="space-y-3">
+    <FieldPart title={t.source.label}>
       <SegmentedControl<ContentDraft['source']['kind']>
         label={t.source.label}
         value={data.source.kind}
@@ -526,14 +535,13 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       {data.source.kind !== 'none' && (
         <TextField label={t.source.text} hint={data.source.kind === 'book' ? t.source.bookHint : t.source.ownHint} value={data.source.text} maxLength={SOURCE_TEXT_MAX} onChange={(text) => update({ source: { ...data.source, text } })} />
       )}
-    </div>
+    </FieldPart>
   );
 
   const nameAndDescription = (descriptionLabel = t.fields.description) => (
     <>
       <TextField label={t.fields.name} value={data.name} onChange={(value) => update({ name: value })} required maxLength={200} />
       <TextField label={descriptionLabel} value={data.description} onChange={(description) => update({ description })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
-      {sourceFields()}
     </>
   );
 
@@ -542,21 +550,18 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     return (
       <div className="space-y-4">
         {unlockable && (
-          <div className="space-y-2 rounded-xl border border-line-subtle p-4">
+          <div className="space-y-2">
             <UnlockScopeFields value={rule} onChange={setRule} targets={targets} locale={lang} labels={dictionary.contentManager.unlockScope} />
-            <p className="text-2xs text-fg-faint">{rule ? t.fields.unlockVisibility : t.fields.unlockOff}</p>
+            <p className="text-2xs text-fg-muted">{rule ? t.fields.unlockVisibility : t.fields.unlockOff}</p>
           </div>
         )}
         {!(unlockable && rule) && (
-            <div className="space-y-1.5">
-              <SegmentedControl<CampaignContentVisibility>
-                label={t.fields.visibility}
-                value={data.visibility}
-                onChange={(visibility) => update({ visibility })}
-                options={options.map((value) => ({ value, label: dictionary.contentManager.visibility[value] }))}
-              />
-              <p className="text-2xs text-fg-faint">{t.fields.visibilityHint}</p>
-            </div>
+          <ChoiceRows<CampaignContentVisibility>
+            label={t.fields.visibility}
+            value={data.visibility}
+            onChange={(visibility) => update({ visibility })}
+            options={options.map((value) => ({ value, label: dictionary.contentManager.visibility[value], detail: t.fields.visibilityHints[value] }))}
+          />
         )}
       </div>
     );
@@ -572,21 +577,25 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
     render: () => (
       <div className="space-y-5">
         {header(t.steps.basics)}
-        {nameAndDescription()}
-        {visibilityField()}
-        {fields}
+        <div className={FIELDS_WIDTH}>
+          {nameAndDescription()}
+          {visibilityField()}
+          {sourceFields()}
+          {fields}
+        </div>
       </div>
     ),
   });
 
-  const step = (key: string, label: string, body: React.ReactNode, validate?: (draft: ContentDraft) => string | null, description?: string): WizardStep<ContentDraft> => ({
+  /** `wide`: a list with its open entry beside it takes the whole width */
+  const step = (key: string, label: string, body: React.ReactNode, validate?: (draft: ContentDraft) => string | null, description?: string, wide = false): WizardStep<ContentDraft> => ({
     key,
     label,
     ...(validate ? { validate } : {}),
     render: () => (
       <div className="space-y-5">
         {header(label, description)}
-        {body}
+        <div className={wide ? 'space-y-5' : FIELDS_WIDTH}>{body}</div>
       </div>
     ),
   });
@@ -610,19 +619,11 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       'template',
       t.steps.template,
       <>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            size="sm"
-            variant={data.template === null ? 'primary' : 'secondary'}
-            icon="plus"
-            onClick={() => setData((current) => ({ ...blankDraft(kind, lang), visibility: current.visibility, name: props.prefillName ?? '' }))}
-          >
-            {creature ? t.template.blank : t.template.blankEntry}
-          </Button>
-          {data.template && <span className="text-xs text-fg-muted">{formatMessage(t.template.selected, { name: data.name })}</span>}
-        </div>
         <TemplatePicker
+          blank={{
+            label: creature ? t.template.blank : t.template.blankEntry,
+            onPick: () => setData((current) => ({ ...blankDraft(kind, lang), visibility: current.visibility, name: props.prefillName ?? '' })),
+          }}
           entries={srdOf(templateKind)}
           selected={data.template}
           locale={lang}
@@ -633,8 +634,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           }
         />
         {data.template && (
-          <div className="space-y-2 rounded-xl border border-line-subtle realm-surface p-4">
-            <Checkbox
+          <div className="realm-surface space-y-2 p-4">
+            <Toggle
               checked={data.variant}
               onChange={(variant) => update({ variant })}
               label={t.template.variant}
@@ -669,13 +670,16 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         render: () => (
           <div className="space-y-5">
             {header(t.steps.basics)}
+            <div className={FIELDS_WIDTH}>
             {withEntryFields && (
               <>
                 {nameAndDescription()}
                 {visibilityField()}
+                {sourceFields()}
               </>
             )}
             <CreatureTypeFields {...fields} />
+            </div>
           </div>
         ),
       },
@@ -726,6 +730,20 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
 
   if (kind === 'commoner') {
     const statBlock = data.commoner.statBlock;
+    const values: CommonerValues = data.commoner.build ? 'classLevels' : statBlock ? 'statBlock' : 'none';
+    // What was entered for another choice waits until the wizard ends, so trying one out loses nothing
+    const chooseValues = (next: CommonerValues) => {
+      dropped.current = { ...dropped.current, ...(statBlock ? { statBlock, template: data.template } : {}), ...(data.commoner.build ? { build: data.commoner.build } : {}) };
+      const before = dropped.current;
+      update({
+        template: next === 'statBlock' ? (before.template ?? null) : null,
+        commoner: {
+          ...data.commoner,
+          statBlock: next === 'statBlock' ? (before.statBlock ?? syncCreature(blankCreature(lang), lang, refs.names)) : null,
+          build: next === 'classLevels' ? (before.build ?? commonerBuild?.empty() ?? null) : null,
+        },
+      });
+    };
     steps.push(
       {
         key: 'profile',
@@ -734,11 +752,15 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         render: () => (
           <div className="space-y-5">
             {header(t.steps.profile, t.commoner.intro)}
+            <div className={FIELDS_WIDTH}>
             <TextField label={t.fields.name} value={data.name} onChange={(value) => update({ name: value })} required maxLength={200} />
             <TextField label={t.commoner.role} value={data.commoner.role} onChange={(role) => setCommoner({ role })} hint={t.commoner.roleHint} maxLength={200} />
             <TextField label={t.commoner.appearance} value={data.commoner.appearance} onChange={(appearance) => setCommoner({ appearance })} rows={3} maxLength={4000} />
             <TextField label={t.commoner.publicDescription} value={data.description} onChange={(description) => update({ description })} hint={t.fields.descriptionHint} rows={6} maxLength={20000} />
-            <Toggle checked={data.commoner.revealed} onChange={(revealed) => setCommoner({ revealed })} label={t.commoner.revealed} description={t.commoner.revealedHint} />
+            <RowSurface>
+              <Toggle checked={data.commoner.revealed} onChange={(revealed) => setCommoner({ revealed })} label={t.commoner.revealed} description={t.commoner.revealedHint} />
+            </RowSurface>
+            </div>
           </div>
         ),
       },
@@ -756,47 +778,18 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           'statBlock',
           t.steps.combat,
           <>
-            <section className="space-y-2 rounded-lg border border-line-subtle bg-surface-sunken p-4">
-              <h3 className="text-sm font-semibold text-heading">{t.commoner.classLevels}</h3>
-              <p className="text-xs text-fg-muted">{t.commoner.classLevelsHint}</p>
-              {data.commoner.build ? (
-                <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => setCommoner({ build: null })}>
-                  {t.commoner.removeClassLevels}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  icon="plus"
-                  onClick={() => {
-                    update({ template: null, commoner: { ...data.commoner, statBlock: null, build: commonerBuild?.empty() ?? null } });
-                    setRequestedStep({ key: 'commoner-class', nonce: Date.now() });
-                  }}
-                >
-                  {t.commoner.useClassLevels}
-                </Button>
-              )}
-              {commonerBuild?.status}
-            </section>
-            {!data.commoner.build && (
-            <>
-            <div className="flex flex-wrap gap-3">
-              {statBlock ? (
-                <Button type="button" size="sm" variant="danger" icon="trash" onClick={() => update({ template: null, commoner: { ...data.commoner, statBlock: null } })}>
-                  {t.commoner.removeStatBlock}
-                </Button>
-              ) : (
-                <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => {
-                    setCommoner({ statBlock: syncCreature(blankCreature(lang), lang, refs.names) });
-                    setRequestedStep({ key: 'statBlock-basics', nonce: Date.now() });
-                  }}>
-                  {t.commoner.blankStatBlock}
-                </Button>
-              )}
-            </div>
-            <h3 className="text-sm font-semibold text-heading">{t.commoner.fromTemplate}</h3>
+            <ChoiceRows<CommonerValues>
+              label={t.steps.combat}
+              hideLabel
+              value={values}
+              onChange={chooseValues}
+              options={(['none', 'statBlock', 'classLevels'] as const).map((value) => ({ value, label: t.commoner.values[value], detail: t.commoner.valuesHints[value] }))}
+            />
+            {commonerBuild?.status}
+            {statBlock && (
+            <FieldPart title={t.commoner.fromTemplate}>
             <TemplatePicker
+              blank={{ label: t.template.blank, onPick: () => update({ template: null, commoner: { ...data.commoner, statBlock: syncCreature(blankCreature(lang), lang, refs.names) } }) }}
               entries={monsters}
               selected={data.template}
               locale={lang}
@@ -807,7 +800,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
                 if (monster) setData((current) => ({ ...current, template: picked.slug, commoner: { ...current.commoner, statBlock: creatureFromMonster(monster, lang, refs.names) } }));
               }}
             />
-            </>
+            </FieldPart>
             )}
           </>,
           undefined,
@@ -874,6 +867,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         t.steps.features,
         <FeatureListFields features={data.class.features} onChange={(features) => setClass({ features })} levelMode={{ type: 'multi' }} grantLang={lang} counters={counterChoices(data.class.kept.counters, lang)} dictionary={dictionary} />,
         (draft) => featureProblem(draft.class.features, dictionary) ?? featureGrantProblem(draft.class.features, lang, dictionary),
+        undefined,
+        true,
       ),
     );
   }
@@ -897,6 +892,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
           dictionary={dictionary}
         />,
         (draft) => featureProblem(draft.subclass.features, dictionary, subclassLevels ?? undefined) ?? featureGrantProblem(draft.subclass.features, lang, dictionary),
+        undefined,
+        true,
       ),
     );
   }
@@ -910,6 +907,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         t.steps.traits,
         <FeatureListFields features={data.species.traits} onChange={(traits) => setSpecies({ traits })} levelMode={{ type: 'single' }} grantLang={lang} traitOptions gifts={gifts} dictionary={dictionary} />,
         (draft) => featureProblem(draft.species.traits, dictionary) ?? featureGrantProblem(draft.species.traits, lang, dictionary),
+        undefined,
+        true,
       ),
     );
   }
@@ -941,6 +940,8 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
         t.steps.benefits,
         <FeatureListFields features={data.feat.benefits} onChange={(benefits) => setFeat({ benefits })} levelMode={{ type: 'none' }} grantLang={lang} gifts={gifts} dictionary={dictionary} />,
         (draft) => featureProblem(draft.feat.benefits, dictionary) ?? featureGrantProblem(draft.feat.benefits, lang, dictionary),
+        undefined,
+        true,
       ),
     );
   }
@@ -1066,6 +1067,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
   return (
     <Wizard<ContentDraft>
       title={title}
+      subject={data.name.trim() || undefined}
       subtitle={formatMessage(t.subtitle, { language: languageName })}
       steps={steps}
       data={data}
@@ -1079,7 +1081,7 @@ function Editor({ props, identity, session, dictionary }: EditorProps) {
       isDirty={!done && !leaveTo && JSON.stringify(data) !== initialJson}
       notice={notice}
       aside={aside}
-      navFooterNote={<p className="text-2xs text-fg-faint">{t.navNote}</p>}
+      navFooterNote={<p className="text-2xs text-fg-muted">{t.navNote}</p>}
       requestedStep={requestedStep}
     />
   );

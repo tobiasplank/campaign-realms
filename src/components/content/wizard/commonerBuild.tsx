@@ -140,7 +140,7 @@ export function useCommonerBuild({
         <span className="block text-2xs text-fg-muted">
           {[labels.text(steps.resolved.species?.name), labels.classes(steps.resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))), formatMessage(dictionary.characterWizard.preview.level, { level: current.build.level })]
             .filter(Boolean)
-            .join(' · ')}
+            .join(', ')}
         </span>
         <CommonerSheet brief sheet={steps.sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>

@@ -3,12 +3,11 @@
  * src/lib/campaignContent/drafts.ts).
  */
 import Checkbox from '../../base/Checkbox';
+import ChoiceRows from '../../base/ChoiceRows';
 import NumberField from '../../base/NumberField';
-import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
 import TextField from '../../base/TextField';
 import Button from '../../base/Button';
-import Tag from '../../base/Tag';
 import Toggle from '../../base/Toggle';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
@@ -28,7 +27,6 @@ import {
   type SpellRepair,
   WEAPON_MASTERIES,
   WEAPON_PROPERTIES,
-  type WeaponProperty,
 } from '../../../lib/srd/schema';
 import { AMMUNITION_SLUGS, averageOfDice, ITEM_FORM_KINDS, ITEM_USE_KINDS,
   ITEM_LIGHT_FUELS, itemTakesWeaponBonus, spellFactsProblem, withItemBase, type ItemForm, type SpellForm } from '../../../lib/campaignContent/drafts';
@@ -38,10 +36,12 @@ import { showToast } from '../../../lib/ui/toast';
 import { compareLabels } from '../../../lib/ui/collate';
 import { localize } from '../../../lib/srd/content';
 import type { SrdIndexEntry } from '../../../lib/campaignContent/resolve';
-import { CONSUME_VERBS, COUNTER_RECHARGES, CURABLE_CONDITIONS, ITEM_SLOTS, MATERIAL_GRADES, isRegain, type ItemSlot } from '../../../lib/srd/schema';
+import { CONSUME_VERBS, COUNTER_RECHARGES, CURABLE_CONDITIONS, ITEM_SLOTS, MATERIAL_GRADES, isRegain } from '../../../lib/srd/schema';
 import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import { MATERIAL_POINTS } from '../../../lib/items/materials';
 import type { ClassChoice } from './OptionFields';
+import CheckboxGroup from './CheckboxGroup';
+import { BoxRow, FieldPart, FoldRows, RowSurface, Segments } from './FormParts';
 import SpellFactsFields from './SpellFactsFields';
 import { REPAIR_MATERIALS } from '../../../lib/rules/srd521/repair';
 
@@ -58,11 +58,17 @@ export function SpellBasicsFields({ form, onChange, dictionary, classes }: Spell
   const rules = dictionary.rules;
   // Campaign classes are stored by reference; any revision names the same class
   const isListed = (value: string) => form.classes.some((other) => refKey(other) === refKey(value));
-  const toggleClass = (value: string, on: boolean) =>
-    onChange({ classes: on ? [...form.classes, value] : form.classes.filter((other) => refKey(other) !== refKey(value)) });
+  // A class the list doesn't offer (any more) stays on the spell
+  const setClasses = (values: string[]) =>
+    onChange({
+      classes: [
+        ...form.classes.filter((other) => values.some((value) => refKey(value) === refKey(other)) || !classes.some((entry) => refKey(entry.value) === refKey(other))),
+        ...values.filter((value) => !isListed(value)),
+      ],
+    });
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-4">
         <SelectField
           label={t.level}
           value={String(form.level)}
@@ -76,15 +82,7 @@ export function SpellBasicsFields({ form, onChange, dictionary, classes }: Spell
           onChange={(school) => onChange({ school })}
         />
       </div>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-fg">{t.classes}</legend>
-        <p className="text-2xs text-fg-faint">{t.classesHint}</p>
-        <div className="grid gap-2 sm:grid-cols-3">
-          {classes.map((entry) => (
-            <Checkbox key={entry.value} checked={isListed(entry.value)} onChange={(on) => toggleClass(entry.value, on)} label={entry.label} />
-          ))}
-        </div>
-      </fieldset>
+      <CheckboxGroup legend={t.classes} hint={t.classesHint} values={classes.map((entry) => entry.value).filter(isListed)} options={classes} onChange={setClasses} />
     </div>
   );
 }
@@ -92,8 +90,6 @@ export function SpellBasicsFields({ form, onChange, dictionary, classes }: Spell
 /** `text`: the campaign spell's own description, which the numbers are read from while none are entered */
 export function SpellMechanicsFields({ form, text, onChange, dictionary, itemConditions }: SpellFieldsProps & { itemConditions: boolean; text?: string }) {
   const t = dictionary.contentWizard.spell;
-  const toggleComponent = (component: (typeof SPELL_COMPONENTS)[number], on: boolean) =>
-    onChange({ components: on ? [...form.components, component] : form.components.filter((other) => other !== component) });
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -101,18 +97,11 @@ export function SpellMechanicsFields({ form, text, onChange, dictionary, itemCon
         <TextField label={t.range} value={form.range} onChange={(range) => onChange({ range })} hint={t.rangeHint} required maxLength={200} />
         <TextField label={t.duration} value={form.duration} onChange={(duration) => onChange({ duration })} hint={t.durationHint} required maxLength={200} />
       </div>
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Checkbox checked={form.ritual} onChange={(ritual) => onChange({ ritual })} label={t.ritual} />
-        <Checkbox checked={form.concentration} onChange={(concentration) => onChange({ concentration })} label={t.concentration} />
-      </div>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-fg">{t.components}</legend>
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          {SPELL_COMPONENTS.map((component) => (
-            <Checkbox key={component} checked={form.components.includes(component)} onChange={(on) => toggleComponent(component, on)} label={t.componentNames[component]} />
-          ))}
-        </div>
-      </fieldset>
+      <RowSurface>
+        <BoxRow checked={form.ritual} onChange={(ritual) => onChange({ ritual })} label={t.ritual} />
+        <BoxRow checked={form.concentration} onChange={(concentration) => onChange({ concentration })} label={t.concentration} />
+      </RowSurface>
+      <CheckboxGroup legend={t.components} values={form.components} options={SPELL_COMPONENTS.map((value) => ({ value, label: t.componentNames[value] }))} onChange={(components) => onChange({ components })} />
       {form.components.includes('M') && (
         <TextField label={t.material} value={form.material} onChange={(material) => onChange({ material })} hint={t.materialHint} required maxLength={400} />
       )}
@@ -128,23 +117,14 @@ function SpellRepairFields({ form, onChange, dictionary }: SpellFieldsProps) {
   const repair = form.repair;
   const set = (patch: Partial<SpellRepair>) => repair && onChange({ repair: { ...repair, ...patch } });
   return (
-    <fieldset className="space-y-3 border-t border-line-subtle pt-4">
-      <legend className="sr-only">{t.title}</legend>
-      <div className="flex flex-wrap items-center gap-2">
-        <Toggle checked={repair !== null} onChange={(on) => onChange({ repair: on ? { stages: 1, aboveDefault: false, broken: false } : null })} label={t.title} />
-        <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
-      </div>
-      <p className="text-2xs text-fg-faint">{t.hint}</p>
-      {repair && (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <NumberField label={t.stages} value={repair.stages} min={1} max={SPELL_REPAIR_STAGES_MAX} onChange={(stages) => stages !== null && set({ stages })} />
-          <div className="space-y-2">
-            <Checkbox checked={repair.aboveDefault} onChange={(aboveDefault) => set({ aboveDefault })} label={t.aboveDefault} />
-            <Checkbox checked={repair.broken} onChange={(broken) => set({ broken })} label={t.broken} />
-          </div>
-        </div>
-      )}
-    </fieldset>
+    <FieldPart title={t.title} hint={t.hint} tag={dictionary.ui.houseRule}>
+      <RowSurface>
+        <Toggle checked={repair !== null} onChange={(on) => onChange({ repair: on ? { stages: 1, aboveDefault: false, broken: false } : null })} label={t.toggle} />
+        {repair && <BoxRow checked={repair.aboveDefault} onChange={(aboveDefault) => set({ aboveDefault })} label={t.aboveDefault} />}
+        {repair && <BoxRow checked={repair.broken} onChange={(broken) => set({ broken })} label={t.broken} />}
+      </RowSurface>
+      {repair && <NumberField className="sm:w-1/2" label={t.stages} value={repair.stages} min={1} max={SPELL_REPAIR_STAGES_MAX} onChange={(stages) => stages !== null && set({ stages })} />}
+    </FieldPart>
   );
 }
 
@@ -175,29 +155,51 @@ interface ItemFieldsProps {
 export function ItemBasicsFields({ form, onChange, dictionary, spells = [], bases = [], lang = 'en' }: ItemFieldsProps & { spells?: readonly ComboboxOption[]; bases?: readonly ItemBaseOption[]; lang?: string }) {
   const t = dictionary.contentWizard.item;
   const vocabulary = dictionary.vocabulary;
+  const bonuses = (
+    [
+      [t.bonusWeapon, itemTakesWeaponBonus(form) ? form.bonusWeapon : 0],
+      [t.bonusArmorClass, form.bonusArmorClass],
+      [t.bonusSaves, form.bonusSaves],
+      [t.bonusSpellAttack, form.bonusSpellAttack],
+      [t.bonusSpellDc, form.bonusSpellDc],
+    ] as const
+  )
+    .filter(([, value]) => value > 0)
+    .map(([label, value]) => `${label} +${value}`)
+    .concat(form.unarmoredBase > 0 ? [`${t.unarmoredBase} ${form.unarmoredBase}`] : []);
   return (
     <div className="space-y-5">
-      <SegmentedControl
+      <Segments
         label={t.itemKind}
         value={form.itemKind}
         onChange={(itemKind) => onChange({ itemKind })}
         options={ITEM_FORM_KINDS.map((kind) => ({ value: kind, label: t.itemKinds[kind] }))}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 items-end gap-4">
         <NumberField label={t.cost} value={form.costGp} min={0} max={10000000} step={0.01} optional onChange={(costGp) => onChange({ costGp })} />
         <NumberField label={t.weight} value={form.weight} min={0} max={100000} step={0.01} optional onChange={(weight) => onChange({ weight })} />
       </div>
-      {form.itemKind === 'gear' && <ItemUseFields form={form} onChange={onChange} dictionary={dictionary} />}
-      <Toggle checked={form.magic} onChange={(magic) => onChange({ magic })} label={t.magic} />
+      {form.itemKind === 'gear' && <ItemUseFields form={form} onChange={onChange} dictionary={dictionary} lang={lang} />}
+      <FieldPart title={t.magicTitle}>
+      <RowSurface>
+        <Toggle checked={form.magic} onChange={(magic) => onChange({ magic })} label={t.magic} />
+        {form.magic && <Toggle checked={form.attunement} onChange={(attunement) => onChange({ attunement })} label={t.attunement} />}
+      </RowSurface>
       {form.magic && (
-        <div className="space-y-4 rounded-xl border border-line-subtle realm-surface p-4">
+        <div className="space-y-4">
           <SelectField label={t.rarity} value={form.rarity} options={ITEM_RARITIES.map((rarity) => ({ value: rarity, label: vocabulary.rarities[rarity] }))} onChange={(rarity) => onChange({ rarity })} />
-          <Checkbox checked={form.attunement} onChange={(attunement) => onChange({ attunement })} label={t.attunement} />
           {form.attunement && (
             <TextField label={t.attunementNote} value={form.attunementNote} onChange={(attunementNote) => onChange({ attunementNote })} hint={t.attunementNoteHint} maxLength={200} />
           )}
           {/* Here, not in the properties: "Weapon, +2" starts as gear until its base gives it weapon data */}
           <ItemBaseField form={form} onChange={onChange} dictionary={dictionary} bases={bases} lang={lang} />
+          <FoldRows
+            rows={[
+              {
+                key: 'bonuses',
+                title: t.bonuses,
+                detail: bonuses.join(', ') || undefined,
+                content: (
           <div className="grid gap-4 sm:grid-cols-2">
             {itemTakesWeaponBonus(form) && (
               <NumberField label={t.bonusWeapon} hint={t.bonusWeaponHint} value={form.bonusWeapon || null} min={1} max={5} optional onChange={(bonus) => onChange({ bonusWeapon: bonus ?? 0 })} />
@@ -209,9 +211,14 @@ export function ItemBasicsFields({ form, onChange, dictionary, spells = [], base
             <NumberField label={t.bonusSpellAttack} value={form.bonusSpellAttack || null} min={1} max={5} optional onChange={(bonus) => onChange({ bonusSpellAttack: bonus ?? 0 })} />
             <NumberField label={t.bonusSpellDc} value={form.bonusSpellDc || null} min={1} max={5} optional onChange={(bonus) => onChange({ bonusSpellDc: bonus ?? 0 })} />
           </div>
+                ),
+              },
+            ]}
+          />
           <ItemSpellFields form={form} onChange={onChange} dictionary={dictionary} spells={spells} />
         </div>
       )}
+      </FieldPart>
     </div>
   );
 }
@@ -281,11 +288,10 @@ export function ItemPropertiesFields({ form, onChange, dictionary }: ItemFieldsP
   const armor = form.armor;
   const setWeapon = (patch: Partial<ItemForm['weapon']>) => onChange({ weapon: { ...weapon, ...patch } });
   const setArmor = (patch: Partial<ItemForm['armor']>) => onChange({ armor: { ...armor, ...patch } });
-  const toggleProperty = (property: WeaponProperty, on: boolean) =>
-    setWeapon({ properties: on ? WEAPON_PROPERTIES.filter((other) => other === property || weapon.properties.includes(other)) : weapon.properties.filter((other) => other !== property) });
 
   if (form.itemKind === 'armor') {
     return (
+      <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField label={t.armorTraining} value={armor.training} options={ARMOR_TRAINING.map((training) => ({ value: training, label: rules.armorTraining[training] }))} onChange={(training) => setArmor({ training })} />
         <NumberField label={t.baseArmorClass} value={armor.baseArmorClass} min={0} max={30} onChange={(value) => value !== null && setArmor({ baseArmorClass: value })} />
@@ -296,8 +302,11 @@ export function ItemPropertiesFields({ form, onChange, dictionary }: ItemFieldsP
           onChange={(dexterity) => setArmor({ dexterity })}
         />
         <NumberField label={t.strength} value={armor.strength} min={1} max={30} optional onChange={(strength) => setArmor({ strength })} />
-        <Checkbox className="sm:col-span-2" checked={armor.stealthDisadvantage} onChange={(stealthDisadvantage) => setArmor({ stealthDisadvantage })} label={t.stealthDisadvantage} />
-        <DurabilityFields form={form} onChange={onChange} dictionary={dictionary} />
+      </div>
+      <RowSurface>
+        <BoxRow checked={armor.stealthDisadvantage} onChange={(stealthDisadvantage) => setArmor({ stealthDisadvantage })} label={t.stealthDisadvantage} />
+      </RowSurface>
+      <DurabilityFields form={form} onChange={onChange} dictionary={dictionary} />
       </div>
     );
   }
@@ -305,7 +314,7 @@ export function ItemPropertiesFields({ form, onChange, dictionary }: ItemFieldsP
   const hasRange = weapon.properties.includes('thrown') || weapon.properties.includes('ammunition');
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-4">
         <SelectField
           label={t.weaponCategory}
           value={weapon.category}
@@ -326,14 +335,12 @@ export function ItemPropertiesFields({ form, onChange, dictionary }: ItemFieldsP
           onChange={(damageType) => setWeapon({ damageType })}
         />
       </div>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-fg">{t.properties}</legend>
-        <div className="grid gap-2 grid-cols-2 sm:grid-cols-3">
-          {WEAPON_PROPERTIES.map((property) => (
-            <Checkbox key={property} checked={weapon.properties.includes(property)} onChange={(on) => toggleProperty(property, on)} label={vocabulary.weaponProperties[property]} />
-          ))}
-        </div>
-      </fieldset>
+      <CheckboxGroup
+        legend={t.properties}
+        values={weapon.properties}
+        options={WEAPON_PROPERTIES.map((value) => ({ value, label: vocabulary.weaponProperties[value] }))}
+        onChange={(properties) => setWeapon({ properties })}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
         {weapon.properties.includes('versatile') && <TextField label={t.versatileDice} value={weapon.versatileDice} onChange={(versatileDice) => setWeapon({ versatileDice })} maxLength={20} />}
         {hasRange && (
@@ -353,22 +360,21 @@ export function ItemPropertiesFields({ form, onChange, dictionary }: ItemFieldsP
         <SelectField label={t.mastery} value={weapon.mastery} options={WEAPON_MASTERIES.map((mastery) => ({ value: mastery, label: vocabulary.masteries[mastery] }))} onChange={(mastery) => setWeapon({ mastery })} />
       </div>
       <TextField label={t.note} value={weapon.note} onChange={(note) => setWeapon({ note })} rows={2} maxLength={400} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <DurabilityFields form={form} onChange={onChange} dictionary={dictionary} />
-      </div>
+      <DurabilityFields form={form} onChange={onChange} dictionary={dictionary} />
     </div>
   );
 }
 
 /** How gear is used on the character sheet: nothing (roleplay), used up, worn or held, or a container */
-function ItemUseFields({ form, onChange, dictionary }: ItemFieldsProps) {
+function ItemUseFields({ form, onChange, dictionary, lang }: ItemFieldsProps & { lang: string }) {
   const t = dictionary.contentWizard.item.use;
   const slots = dictionary.characters.equipment.slots;
   const conditions = dictionary.itemConditions;
-  const toggleSlot = (slot: ItemSlot, on: boolean) => onChange({ useSlots: on ? ITEM_SLOTS.filter((other) => other === slot || form.useSlots.includes(other)) : form.useSlots.filter((other) => other !== slot) });
+  const amount = (value: number) => new Intl.NumberFormat(lang).format(value);
   return (
-    <div className="space-y-4 rounded-xl border border-line-subtle realm-surface p-4">
-      <SelectField label={t.kind} value={form.useKind} hint={t.kinds[form.useKind].hint} options={ITEM_USE_KINDS.map((kind) => ({ value: kind, label: t.kinds[kind].label }))} onChange={(useKind) => onChange({ useKind })} />
+    <>
+    <FieldPart title={t.kind}>
+      <ChoiceRows label={t.kind} hideLabel value={form.useKind} options={ITEM_USE_KINDS.map((kind) => ({ value: kind, label: t.kinds[kind].label, detail: t.kinds[kind].hint }))} onChange={(useKind) => onChange({ useKind })} />
       {form.useKind === 'consume' && (
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField label={t.verb} value={form.useVerb} options={CONSUME_VERBS.map((verb) => ({ value: verb, label: dictionary.characters.equipment.verbs[verb] }))} onChange={(useVerb) => onChange({ useVerb })} />
@@ -397,22 +403,33 @@ function ItemUseFields({ form, onChange, dictionary }: ItemFieldsProps) {
       )}
       {form.useKind === 'vessel' && <NumberField label={t.liquidCapacity} hint={t.liquidCapacityHint} value={form.useLiquidCapacity} min={0.25} max={1000} step={0.25} onChange={(value) => value !== null && onChange({ useLiquidCapacity: value })} />}
       {(form.useKind === 'wear' || form.useKind === 'container' || form.useKind === 'light' || form.useKind === 'vessel' || (form.useKind === 'consume' && form.useVerb === 'throw')) && (
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-fg">{form.useKind === 'wear' ? t.slots : form.useKind === 'light' ? t.lightSlots : form.useKind === 'consume' ? t.thrownSlots : t.containerSlots}</legend>
-          <div className="grid gap-2 grid-cols-2 sm:grid-cols-3">
-            {ITEM_SLOTS.map((slot) => (
-              <Checkbox key={slot} checked={form.useSlots.includes(slot)} onChange={(on) => toggleSlot(slot, on)} label={slots[slot]} />
-            ))}
-          </div>
-        </fieldset>
+        <CheckboxGroup
+          legend={form.useKind === 'wear' ? t.slots : form.useKind === 'light' ? t.lightSlots : form.useKind === 'consume' ? t.thrownSlots : t.containerSlots}
+          values={form.useSlots}
+          options={ITEM_SLOTS.map((value) => ({ value, label: slots[value] }))}
+          onChange={(useSlots) => onChange({ useSlots })}
+        />
       )}
-      <div className="grid gap-4 border-t border-line-subtle pt-4 sm:grid-cols-2">
+      <FoldRows
+        rows={[
+          {
+            key: 'measures',
+            title: form.useKind === 'vessel' ? t.length : t.measures,
+            detail: [form.useKind !== 'vessel' && form.useContains > 0 ? `${t.contains}: ${amount(form.useContains)}` : null, form.useLength > 0 ? `${t.length}: ${amount(form.useLength)}` : null].filter((part) => part !== null).join(', ') || undefined,
+            content: (
+      <div className="grid gap-4 sm:grid-cols-2">
         {form.useKind !== 'vessel' && <NumberField label={t.contains} hint={t.containsHint} value={form.useContains} min={0} max={1000} step={0.25} onChange={(value) => onChange({ useContains: value ?? 0 })} />}
         <NumberField label={t.length} hint={t.lengthHint} value={form.useLength} min={0} max={10000} onChange={(value) => onChange({ useLength: value ?? 0 })} />
       </div>
-      <div className="grid gap-4 border-t border-line-subtle pt-4 sm:grid-cols-3">
+            ),
+          },
+        ]}
+      />
+    </FieldPart>
+    <FieldPart title={conditions.repairsAs} tag={dictionary.ui.houseRule}>
+      <div className="grid gap-4 sm:grid-cols-3">
         <SelectField
-          label={conditions.repairsAs}
+          label={conditions.material}
           hint={conditions.repairsAsHint}
           value={form.repairsMaterial}
           options={(['none', ...REPAIR_MATERIALS] as const).map((value) => ({ value, label: value === 'none' ? conditions.repairsNone : conditions.materials[value] }))}
@@ -430,7 +447,8 @@ function ItemUseFields({ form, onChange, dictionary }: ItemFieldsProps) {
           </>
         )}
       </div>
-    </div>
+    </FieldPart>
+    </>
   );
 }
 
@@ -438,7 +456,8 @@ function ItemUseFields({ form, onChange, dictionary }: ItemFieldsProps) {
 function DurabilityFields({ form, onChange, dictionary }: ItemFieldsProps) {
   const t = dictionary.itemConditions;
   return (
-    <>
+    <FieldPart title={t.wear} tag={dictionary.ui.houseRule}>
+      <div className="grid gap-4 sm:grid-cols-2">
       <NumberField label={t.durability} hint={t.durabilityHint} value={form.durabilityUses} min={1} max={10000} optional disabled={form.indestructible} onChange={(durabilityUses) => onChange({ durabilityUses })} />
       <SelectField
         label={t.material}
@@ -446,8 +465,11 @@ function DurabilityFields({ form, onChange, dictionary }: ItemFieldsProps) {
         options={(['auto', ...REPAIR_MATERIALS] as const).map((value) => ({ value, label: t.materials[value] }))}
         onChange={(material) => onChange({ material })}
       />
-      <Checkbox className="sm:col-span-2" checked={form.indestructible} onChange={(indestructible) => onChange({ indestructible })} label={t.indestructible} />
-    </>
+      </div>
+      <RowSurface>
+        <BoxRow checked={form.indestructible} onChange={(indestructible) => onChange({ indestructible })} label={t.indestructible} />
+      </RowSurface>
+    </FieldPart>
   );
 }
 
@@ -478,7 +500,7 @@ function ItemSpellFields({ form, onChange, dictionary, spells }: ItemFieldsProps
   const setSpell = (index: number, patch: Partial<ItemForm['itemSpells'][number]>) => onChange({ itemSpells: form.itemSpells.map((entry, i) => (i === index ? { ...entry, ...patch } : entry)) });
   const labelOf = (value: string) => spells.find((option) => option.value === value)?.label ?? null;
   return (
-    <div className="space-y-4 border-t border-line-subtle pt-4">
+    <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <NumberField label={t.charges} hint={t.chargesHint} value={form.chargesMax} min={1} max={100} optional onChange={(chargesMax) => onChange({ chargesMax })} />
         {form.chargesMax !== null && (
@@ -511,17 +533,17 @@ function ItemSpellFields({ form, onChange, dictionary, spells }: ItemFieldsProps
         max={20}
       />
       {form.itemSpells.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="realm-surface realm-list-rule">
           {form.itemSpells.map((entry, index) => (
-            <li key={`${entry.spell}-${index}`} className="grid items-end gap-3 rounded-lg border border-line-subtle bg-surface-sunken p-3 sm:grid-cols-3">
-              <p className="text-sm font-semibold text-fg sm:col-span-3">{labelOf(entry.spell) ?? entry.spell}</p>
-              <SegmentedControl
+            <li key={`${entry.spell}-${index}`} className="grid items-end gap-3 p-4 sm:grid-cols-3">
+              <p className="text-sm font-bold text-fg sm:col-span-3">{labelOf(entry.spell) ?? entry.spell}</p>
+              <Segments
                 label={t.mode}
                 value={entry.atWill || form.chargesMax === null ? 'atWill' : 'charges'}
                 onChange={(mode) => setSpell(index, { atWill: mode === 'atWill' })}
                 options={[
                   { value: 'atWill', label: t.atWill },
-                  ...(form.chargesMax !== null ? [{ value: 'charges', label: t.byCharges }] : []),
+                  ...(form.chargesMax !== null ? [{ value: 'charges' as const, label: t.byCharges }] : []),
                 ]}
               />
               {!entry.atWill && form.chargesMax !== null && (

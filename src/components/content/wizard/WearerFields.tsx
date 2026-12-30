@@ -5,10 +5,11 @@
  * for entries they don't know.
  */
 import { useEffect, useMemo, useState } from 'react';
-import Checkbox from '../../base/Checkbox';
 import ComboboxField, { type ComboboxOption } from '../../base/ComboboxField';
 import Toggle from '../../base/Toggle';
 import type { CharacterName } from '../UnlockEditor';
+import CheckboxGroup from './CheckboxGroup';
+import { FieldPart, RowSurface } from './FormParts';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
@@ -84,10 +85,12 @@ export default function WearerFields({ value, onChange, srd, library, excluded, 
   const asks = value !== null && (value.species || value.classes || value.backgrounds || value.sizes);
   const ownNamed = FIELDS.some(([key]) => value?.[key]?.some((entry) => parseContentRef(entry.ref)?.source === 'campaign'));
   return (
-    <div className="space-y-3">
+    <FieldPart title={t.title} tag={dictionary.ui.houseRule}>
+      <RowSurface>
       <Toggle checked={on} onChange={(next) => onChange(next ? {} : null)} label={t.toggle} description={t.toggleHint} />
+      </RowSurface>
       {value && (
-        <div className="realm-surface space-y-4 rounded-xl border border-line-subtle p-4">
+        <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             {FIELDS.map(([key]) => {
               const known = entries[key];
@@ -108,16 +111,9 @@ export default function WearerFields({ value, onChange, srd, library, excluded, 
                 />
               );
             })}
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-fg">{t.sizes}</legend>
-              <div className="flex flex-wrap gap-x-4 gap-y-2">
-                {SIZES.map((size) => (
-                  <Checkbox key={size} checked={sizes.includes(size)} onChange={(add) => set('sizes', SIZES.filter((entry) => (entry === size ? add : sizes.includes(entry))))} label={dictionary.rules.sizes[size]} />
-                ))}
-              </div>
-            </fieldset>
           </div>
-          <div className="border-t border-line-subtle pt-4">
+          <CheckboxGroup legend={t.sizes} values={sizes} options={SIZES.map((size) => ({ value: size, label: dictionary.rules.sizes[size] }))} onChange={(next) => set('sizes', next)} />
+          <div>
             <ComboboxField
               {...words}
               searchLabel={formatMessage(t.search, { field: t.characters })}
@@ -138,6 +134,6 @@ export default function WearerFields({ value, onChange, srd, library, excluded, 
           </div>
         </div>
       )}
-    </div>
+    </FieldPart>
   );
 }
