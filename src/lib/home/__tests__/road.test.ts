@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deckle, HERE, roadPlan, rowPoints, smoothPath } from '../road';
+import { deckle, HERE, listPlan, roadPlan, rowPoints, smoothPath } from '../road';
 import { ROAD_DONE, ROAD_NOW, ROAD_PLANNED } from '../roadmap';
 
 describe('the way of the roadmap', () => {
@@ -26,6 +26,13 @@ describe('the way of the roadmap', () => {
       expect(y).toBeGreaterThan(5);
       expect(y).toBeLessThan(95);
     }
+  });
+
+  it('runs without a break beside the list: through every mark to the seal and on to the end', () => {
+    const plan = listPlan([[17, 40], [31, 110]], [24, 180], [[17, 260], [31, 330]], 400);
+    expect(plan.walked).toMatch(/^M29 16C.* 17 40C.* 31 110C.* 24 180$/);
+    expect(plan.ahead).toMatch(/^M24 180C.* 17 260C.* 31 330C.* 27 376$/);
+    expect(listPlan([], [24, 50], [], 90).walked).toBe('M36 26C34 30 26 46 24 50');
   });
 
   it('lists the released steps by day', () => {

@@ -16,7 +16,8 @@ export const texts = {
     copyright: "© {year} {brand}. All rights reserved.",
     imprint: "Imprint",
     privacy: "Privacy policy",
-    srdLicense: "SRD license",
+    news: "What’s new",
+    srdLicense: "License of the rules content",
     legalNav: "Legal",
   },
   legal: {

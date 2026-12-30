@@ -6,6 +6,8 @@
  */
 import Icon from '../base/Icon.astro';
 import { artUrl } from '../../lib/art';
+import bandit from '../../data/srd-pictures/monster/bandit.avif?url';
+import leader from '../../data/srd-pictures/monster/bandit-captain.avif?url';
 import mapSmall from './pictures/map-840.avif?url';
 import mapLarge from './pictures/map-1680.avif?url';
 import mapSmallWebp from './pictures/map-840.webp?url';
@@ -15,9 +17,9 @@ const { t } = Astro.locals;
 const figures = [
   { x: 24, y: 28, name: t('home.fights.edda'), art: artUrl('species-half-elf'), side: 'party' },
   { x: 33.5, y: 41, name: t('home.fights.marn'), art: artUrl('species-dwarf'), side: 'party' },
-  { x: 47, y: 22, name: t('home.fights.leader'), art: artUrl('species-half-orc'), side: 'foe' },
-  { x: 60.5, y: 45, name: t('home.maps.bandit', { number: 1 }), art: artUrl('monster-humanoid'), side: 'foe' },
-  { x: 58, y: 66, name: t('home.maps.bandit', { number: 2 }), art: artUrl('monster-humanoid'), side: 'foe' },
+  { x: 47, y: 22, name: t('home.fights.leader'), art: leader, side: 'foe' },
+  { x: 60.5, y: 45, name: t('home.maps.bandit', { number: 1 }), art: bandit, side: 'foe' },
+  { x: 58, y: 66, name: t('home.maps.bandit', { number: 2 }), art: bandit, side: 'foe' },
 ];
 ---
 
@@ -32,8 +34,9 @@ const figures = [
       <b>{name}</b>
     </span>
   ))}
-  <span class="realm-home-figure" data-side="place" style="--x:0.735;--y:75%">
+  <span class="realm-home-figure" data-side="place" style="--x:0.7;--y:76%">
     <i><Icon name="map-pin" /></i>
     <b>{t('home.maps.camp')}</b>
   </span>
+  <img class="realm-home-compass" src="/maps/compass.webp" width="88" height="88" alt="" loading="lazy" decoding="async" />
 </div>

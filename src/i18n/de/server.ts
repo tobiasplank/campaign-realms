@@ -18,7 +18,8 @@ export const texts: typeof english = {
     copyright: "© {year} {brand}. Alle Rechte vorbehalten.",
     imprint: "Impressum",
     privacy: "Datenschutz",
-    srdLicense: "SRD-Lizenz",
+    news: "Neuigkeiten",
+    srdLicense: "Lizenz der Regelinhalte",
     legalNav: "Rechtliches",
   },
   legal: {

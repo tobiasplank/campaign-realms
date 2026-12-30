@@ -14,7 +14,7 @@ const { heading, entries } = Astro.props;
 
 <div>
   <Heading tagName="h2" class="mb-3">{heading}</Heading>
-  <ul class="realm-surface realm-list-rule px-4">
+  <ul class="realm-surface realm-list-rule realm-home-roles px-4">
     {entries.map(({ icon, text }) => (
       <li class="realm-home-row">
         <Icon name={icon} class="text-accent shrink-0" />
