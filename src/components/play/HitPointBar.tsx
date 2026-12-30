@@ -46,7 +46,7 @@ export default function HitPointBar({
   const whole = Math.max(1, max, Math.max(hp, start) + temp);
   const share = (value: number) => `${Math.round((Math.max(0, value) / whole) * 1000) / 10}%`;
   return (
-    <div className="realm-hp-bar" data-temp={temp > 0 || undefined} style={{ '--hp': share(Math.min(hp, start)), '--hp-mark': share(Math.max(hp, start)), '--hp-temp': share(temp) } as CSSProperties}>
+    <div className="realm-hp-bar" data-temp={temp > 0 || undefined} style={{ '--hp': share(Math.min(hp, start)), '--hp-mark': share(Math.max(hp, start)), '--hp-temp': share(temp), '--hp-digits': `${hp}${max}`.length } as CSSProperties}>
       <span className="realm-hp-bar__stroke" aria-hidden="true">
         {temp > 0 && <span className="realm-hp-bar__layer realm-hp-bar__layer--temp" />}
         {start !== hp && <span className={`realm-hp-bar__layer realm-hp-bar__layer--${start < hp ? 'gain' : 'loss'}`} />}

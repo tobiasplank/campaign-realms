@@ -41,7 +41,7 @@ export default function FightChecks({ dictionary, userId, pid, name, entries, co
   const labelOf = (entry: CheckEntry) =>
     entry.kind === 'save' ? formatMessage(play.saveLabel, { ability: entry.name }) : entry.kind === 'check' ? formatMessage(play.checkLabel, { ability: entry.name }) : entry.name;
   const roll = (entry: CheckEntry) => {
-    const rolled = roller.d20(entry.kind, labelOf(entry), entry.modifier ?? 0, entry.ability, entry.skill);
+    const rolled = roller.d20(entry.kind, labelOf(entry), entry.modifier ?? 0, entry.ability, entry.skill, { booked: true });
     setLast(rolled);
     if (!rolled) return;
     // The log reads as many dice as the formula names: with two d20s it gets the one that counts, and the mode by name

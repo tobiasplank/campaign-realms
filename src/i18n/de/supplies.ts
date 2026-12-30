@@ -15,8 +15,6 @@ export const texts: typeof english = {
     thirsty: "Zu wenig Wasser.",
     hungry: "Zu wenig Essen: Der Konstitutionsrettungswurf ist misslungen.",
     starving: "Zu lange ohne Essen.",
-    restNewDay: "Lange Rast beendet. Ein neuer Tag beginnt: Essen und Wasser zählen von vorn.",
-    restExhausted: "Lange Rast beendet. Der Tag hat {levels} Erschöpfungsstufe(n) gebracht, die diese Rast nicht entfernt. {notes}",
     dayHint: "Essen und Wasser zählen bis zur nächsten Langen Rast, die den Tag beendet.",
     refused: "Damit würdest du deine Tragkraft von {capacity} überschreiten.",
   },

@@ -13,6 +13,8 @@ import '../../../styles/wizard.css';
 interface WizardHead {
   search: ReactNode;
   messages: ReactNode;
+  /** Small beside the title, on narrow screens */
+  picture?: ReactNode;
   /** A header stands on the page and shows them; the answer takes it back */
   claim: () => () => void;
 }
@@ -44,6 +46,11 @@ export default function WizardStepHeader({ title, description, badge, children }
           </div>
           {description && <p className="mt-1 max-w-2xl hyphens-auto break-words text-sm text-fg">{description}</p>}
         </div>
+        {head?.picture && (
+          <div className="realm-wizard-head__picture" aria-hidden="true">
+            {head.picture}
+          </div>
+        )}
         {children && <div className="shrink-0">{children}</div>}
         {head?.search}
       </div>

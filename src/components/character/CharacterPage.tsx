@@ -30,12 +30,11 @@ import { createRulesLabels } from './labels';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/advancing';
 import '../../i18n/parts/base';
-import '../../i18n/parts/campaign';
+import '../../i18n/parts/rollStream';
 import '../../i18n/parts/characterWizard';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/dashboards';
 import '../../i18n/parts/identity';
-import '../../i18n/parts/players';
 import '../../i18n/parts/advancement';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
@@ -499,13 +498,15 @@ function View({
         </Alert>
       )}
       {needsConform && (
-        <Alert tone="warning">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            <span>{formatMessage(dictionary.conform.notice, { name })}</span>
-            <a className="realm-btn realm-btn--secondary realm-btn--sm" href={characterConformPath(record.publicId)}>
+        <Alert
+          tone="warning"
+          action={
+            <a className="realm-btn realm-btn--secondary" href={characterConformPath(record.publicId)}>
               {dictionary.conform.noticeAction}
             </a>
-          </span>
+          }
+        >
+          {formatMessage(dictionary.conform.notice, { name })}
         </Alert>
       )}
       {spellbookEdit && !needsConform && handled && (

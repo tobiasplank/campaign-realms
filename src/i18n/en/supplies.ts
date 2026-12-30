@@ -13,8 +13,6 @@ export const texts = {
     thirsty: "Too little water.",
     hungry: "Too little food: the Constitution save failed.",
     starving: "Too long without food.",
-    restNewDay: "Long rest finished. A new day begins: food and water start over.",
-    restExhausted: "Long rest finished. The day brought {levels} Exhaustion level(s) that this rest can't remove. {notes}",
     dayHint: "Food and water count until the next Long Rest, which ends the day.",
     refused: "That would exceed your carrying capacity of {capacity}.",
   },

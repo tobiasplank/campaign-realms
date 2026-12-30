@@ -11,6 +11,7 @@ import Button from '../../base/Button';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/spellbook';
+import '../../../i18n/parts/vocabulary';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import { spellAt, timesDice, withModifier, type SpellAtLevel } from '../../../lib/rules/srd521/spellFacts';
 import { castableNow, mainChoice, type CastChoice, type CastingStats, type SheetCast, type SpellbookEntry } from '../../../lib/play/spellbook';
@@ -21,6 +22,7 @@ import { showRollToast } from '../../../lib/ui/toast';
 import { useRollStream } from '../../play/RollStream';
 import { useSheetFight } from '../../play/SheetFight';
 import type { Roller } from '../../play/useRoller';
+import WayList from './WayList';
 import type { RulesLabels } from '../labels';
 import { areaText, effectText, extrasOf, factsOf } from './spellTexts';
 
@@ -79,7 +81,12 @@ export default function SpellCasting({ entry, content, labels, dictionary, local
     if (!roller) return;
     const at = spellAt(facts, entry.level, level, characterLevel);
     if (at.damage.length > 0) {
-      for (const damage of together(at)) roller.formula('damage', formatMessage(critical ? t.card.criticalLabel : t.card.damageLabel, { spell: name }), withModifier(damage, modifier), { critical });
+      const parts = together(at);
+      const of = {};
+      for (const damage of parts) {
+        const group = parts.length > 1 ? { group: { of, part: damage.type ? dictionary.vocabulary.damageTypes[damage.type] : '' } } : {};
+        roller.formula('damage', formatMessage(critical ? t.card.criticalLabel : t.card.damageLabel, { spell: name }), withModifier(damage, modifier), { critical, ...group });
+      }
     } else if (at.heal) {
       roller.formula('dice', formatMessage(t.card.healingLabel, { spell: name }), at.heal.modifier ? `${at.heal.dice} + ${modifier}` : at.heal.dice);
     }
@@ -153,23 +160,18 @@ export default function SpellCasting({ entry, content, labels, dictionary, local
           <h3 id={heading} className="mb-1.5 font-serif text-lg font-semibold text-heading">
             {t.castWithWhat}
           </h3>
-          <div className="realm-surface realm-list-rule px-4" role="radiogroup" aria-labelledby={heading}>
-            {ways.map((way, index) => {
+          <WayList
+            labelledBy={heading}
+            value={chosen ? ways.indexOf(chosen) : -1}
+            onChange={setPicked}
+            ways={ways.map((way, index) => {
               const { label, left } = optionText(way.option);
               const at = spellAt(facts, entry.level, way.option.level, characterLevel);
               // What a higher slot changes stands with it; the spell's own values stand above
               const more = way.option.level > entry.level ? [effectText(at, facts, dictionary, modifier), areaText(at.area, t, locale), ...extrasOf(at, t, locale)].filter(Boolean) : [];
-              return (
-                <label key={`${way.option.kind}-${way.option.level}-${index}`} className="realm-spell-way">
-                  <input type="radio" name={heading} checked={way === chosen} disabled={!way.usable} onChange={() => setPicked(index)} />
-                  <span className="min-w-0">
-                    <span className="block font-serif text-base leading-tight font-semibold">{label}</span>
-                    {(left || more.length > 0) && <span className="block text-2xs text-fg-secondary">{[left, ...more].filter(Boolean).join(' · ')}</span>}
-                  </span>
-                </label>
-              );
+              return { value: index, label, disabled: !way.usable, detail: [left, ...more].filter(Boolean).join(' · ') };
             })}
-          </div>
+          />
         </section>
       )}
       {hit && diceAt(hit.level, hit.critical) && (
@@ -186,7 +188,7 @@ export default function SpellCasting({ entry, content, labels, dictionary, local
         </Button>
       )}
       {hit?.total != null && (
-        <p className="text-center text-xs text-fg-secondary" role="status">
+        <p className="text-center text-xs text-fg-secondary" role="status" data-keep-clear>
           {formatMessage(play.rolledAttack, { total: hit.total })}
         </p>
       )}

@@ -49,19 +49,19 @@ interface ApprovalSummary {
 }
 
 function approvalSummary(state: KnownApproval, labels: TranslationDictionary['characters']['approval'], lang: string): ApprovalSummary {
-  if (state.kind === 'pending') return { icon: 'clock', tone: 'text-warning', short: labels.pendingShort, full: labels.pending };
+  if (state.kind === 'pending') return { icon: 'clock', tone: 'text-gold', short: labels.pendingShort, full: labels.pending };
   const values = {
     name: state.approval.approver.name || labels.unknownApprover,
     date: new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }).format(new Date(state.approval.approvedAt)),
   };
-  if (state.kind === 'changed') return { icon: 'alert-circle', tone: 'text-warning', short: labels.changedShort, full: formatMessage(labels.changed, values) };
-  return { icon: 'check-circle', tone: 'text-success', short: labels.approvedShort, full: state.selfApproved ? labels.selfApproved : formatMessage(labels.approved, values) };
+  if (state.kind === 'changed') return { icon: 'alert-circle', tone: 'text-gold', short: labels.changedShort, full: formatMessage(labels.changed, values) };
+  return { icon: 'check-circle', tone: 'text-gold', short: labels.approvedShort, full: state.selfApproved ? labels.selfApproved : formatMessage(labels.approved, values) };
 }
 
 /** One quiet status line: the short text, the full sentence in the tooltip and for screen readers */
 function ApprovalStatus({ summary, heading, also }: { summary: ApprovalSummary; heading: string; also?: string }) {
   return (
-    <p className="flex items-center gap-1.5 text-2xs text-fg-muted" title={summary.full}>
+    <p className="flex items-center gap-1.5 text-2xs text-fg-secondary" title={summary.full}>
       <Icon name={summary.icon} className={summary.tone} />
       <span aria-hidden="true">{also ? `${summary.short}, ${also}` : summary.short}</span>
       <span className="sr-only">
@@ -71,20 +71,30 @@ function ApprovalStatus({ summary, heading, also }: { summary: ApprovalSummary; 
   );
 }
 
+/** Null while the approvals are not loaded */
+function summaryOf({ state, settled, excused, renew }: Pick<ApprovalNeed, 'state' | 'settled' | 'excused' | 'renew'>, labels: TranslationDictionary['characters']['approval'], lang: string): ApprovalSummary | null {
+  if (settled && state.kind !== 'approved') return { icon: 'check-circle', tone: 'text-gold', ...(excused ? { short: labels.excusedShort, full: labels.excused } : { short: labels.withinRulesShort, full: labels.withinRules }) };
+  if (state.kind === 'unread') return null;
+  if (renew) return { icon: 'alert-circle', tone: 'text-gold', short: labels.renewShort, full: labels.renew };
+  return approvalSummary(state, labels, lang);
+}
+
+/** The same in words, for the note on the page and its window */
+export const approvalText = (need: ApprovalNeed, dictionary: TranslationDictionary, lang: string): { short: string; full: string } =>
+  summaryOf(need.renew ? { ...need, settled: false } : need, dictionary.characters.approval, lang) ?? { short: dictionary.characters.approval.heading, full: dictionary.characters.approval.pending };
+
 /** The approval state of a character; one that breaks no rule waits for nobody */
 export function ApprovalLine({ need: { state, settled, excused, renew }, also, dictionary, lang }: { need: Pick<ApprovalNeed, 'state' | 'settled' | 'excused' | 'renew'>; /** A second thing that is well, in the same line */ also?: string; dictionary: TranslationDictionary; lang: string }) {
   const labels = dictionary.characters.approval;
-  if (settled && state.kind !== 'approved') return <ApprovalStatus summary={{ icon: 'check-circle', tone: 'text-success', ...(excused ? { short: labels.excusedShort, full: labels.excused } : { short: labels.withinRulesShort, full: labels.withinRules }) }} heading={labels.heading} also={also} />;
-  if (state.kind === 'unread') return null;
-  if (renew) return <ApprovalStatus summary={{ icon: 'alert-circle', tone: 'text-warning', short: labels.renewShort, full: labels.renew }} heading={labels.heading} also={also} />;
-  return <ApprovalStatus summary={approvalSummary(state, labels, lang)} heading={labels.heading} also={also} />;
+  const summary = summaryOf({ state, settled, excused, renew }, labels, lang);
+  return summary && <ApprovalStatus summary={summary} heading={labels.heading} also={also} />;
 }
 
 /** Characters of DM roles: a quiet line instead of an approval status */
 export function NoApprovalNeeded({ dictionary }: { dictionary: TranslationDictionary }) {
   return (
-    <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
-      <Icon name="check-circle" className="text-success" />
+    <p className="flex items-center gap-1.5 text-2xs text-fg-secondary">
+      <Icon name="check-circle" className="text-gold" />
       {dictionary.characters.approval.notNeeded}
     </p>
   );
@@ -127,13 +137,10 @@ export default function CampaignSharing({ record, identity, campaign, beforeChan
   ];
 
   return (
-    <section className="p-5 rounded-xl border border-line realm-surface space-y-4">
+    <section className="realm-surface space-y-4 px-5 py-4">
       <div className="space-y-1">
-        <h2 className="flex items-center gap-2 font-serif font-bold text-heading">
-          <Icon name="users" className="text-accent" />
-          {formatMessage(labels.heading, { campaign: campaign.title })}
-        </h2>
-        <p className="text-xs text-fg-muted">{labels.text}</p>
+        <h2 className="font-serif text-xl font-medium text-heading">{formatMessage(labels.heading, { campaign: campaign.title })}</h2>
+        <p className="text-sm text-fg-secondary">{labels.text}</p>
       </div>
       {toggles.map(({ share, ...text }) => {
         const key = shareKey(share);

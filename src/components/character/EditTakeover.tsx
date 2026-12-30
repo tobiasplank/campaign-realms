@@ -13,6 +13,7 @@ import { later } from '../base/Later';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characterEdits';
+import type { EditPart } from '../../lib/characters/edits';
 import type { Identity } from '../../lib/crypto/identity';
 import { putOffEdit } from '../../lib/characters/editLater';
 import { declineEdit, isUnsure, takeOverEdit, type EditDecision, type EditQuestion } from '../../lib/characters/editStore';
@@ -38,6 +39,8 @@ export default function EditTakeover({ characterId, campaignId, identity, lang, 
   const t = dictionary.characterEdits;
   const [question, setQuestion] = useState<EditQuestion | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The parts of the question where the DM role's version counts; null: as it was asked */
+  const [taken, setTaken] = useState<ReadonlySet<EditPart> | null>(null);
   /** What the owner decided so far: a full storage may be asked about after a conflict */
   const decision = useRef<EditDecision | null>(null);
   const latest = useRef({ tell, onDone });
@@ -61,6 +64,7 @@ export default function EditTakeover({ characterId, campaignId, identity, lang, 
         const outcome = await takeOverEdit(characterId, campaignId, identity, decision.current);
         if (outcome.kind === 'ask') {
           setQuestion(outcome);
+          setTaken(null);
           return;
         }
         if (outcome.kind === 'declined') latest.current.tell(t.kept, 'info');
@@ -102,11 +106,14 @@ export default function EditTakeover({ characterId, campaignId, identity, lang, 
     }
   };
   const versions = question.question === 'conflict' || question.question === 'unproven' ? question : null;
-  const choose = (version: 'theirs' | 'mine') => versions && void attempt({ edit, version, parts: versions.parts });
+  // The state before is kept, so the change is chosen from the start; not where nobody can tell any more whose it is
+  const chosen = taken ?? new Set(question.question === 'conflict' ? question.parts : []);
+  const toggle = (part: EditPart, on: boolean) => setTaken(new Set([...chosen].filter((other) => other !== part).concat(on ? [part] : [])));
+  const decide = () => versions && void attempt({ edit, parts: versions.parts, keep: versions.parts.filter((part) => !chosen.has(part)) });
   const text = () => {
     switch (question.question) {
       case 'conflict':
-        return formatMessage(t.conflict, { parts: new Intl.ListFormat(lang, { type: 'conjunction' }).format(question.parts.map((part) => t.parts[part])) });
+        return formatMessage(t.conflict, { name });
       case 'unproven':
         return t.unproven;
       case 'storage':
@@ -120,32 +127,26 @@ export default function EditTakeover({ characterId, campaignId, identity, lang, 
     <Dialog
       open
       size={versions ? 'lg' : 'md'}
-      title={formatMessage(t.title, { name })}
-      icon="pencil"
+      title={versions ? t.decideTitle : question.question === 'storage' ? t.storageTitle : t.unreadableTitle}
       onClose={putOff}
       closeLabel={dictionary.ui.close}
       footer={
         <>
-          <Button variant="ghost" size="sm" disabled={busy} onClick={putOff}>
+          <Button disabled={busy} onClick={putOff}>
             {t.later}
           </Button>
           {versions && (
-            <>
-              <Button variant="secondary" size="sm" disabled={busy} onClick={() => choose('mine')}>
-                {t.keepMine}
-              </Button>
-              <Button variant="primary" size="sm" disabled={busy} onClick={() => choose('theirs')}>
-                {formatMessage(t.takeTheirs, { name })}
-              </Button>
-            </>
+            <Button variant="primary" busy={busy} onClick={decide}>
+              {chosen.size > 0 ? t.take : t.keepMine}
+            </Button>
           )}
           {question.question === 'storage' && (
-            <Button variant="primary" size="sm" disabled={busy} onClick={() => void attempt({ edit, unkept: true })}>
+            <Button variant="primary" disabled={busy} onClick={() => void attempt({ edit, unkept: true })}>
               {t.takeAnyway}
             </Button>
           )}
           {question.question === 'unreadable' && (
-            <Button variant="primary" size="sm" disabled={busy} onClick={() => void drop()}>
+            <Button variant="danger" disabled={busy} onClick={() => void drop()}>
               {t.discard}
             </Button>
           )}
@@ -154,7 +155,8 @@ export default function EditTakeover({ characterId, campaignId, identity, lang, 
     >
       <div className="space-y-4">
         <p className="text-sm text-fg-secondary">{text()}</p>
-        {versions && <EditVersions characterId={characterId} campaignId={campaignId} identity={identity} dictionary={dictionary} lang={lang} author={name} parts={versions.parts} mine={versions.mine} theirs={versions.theirs} />}
+        {versions && <EditVersions characterId={characterId} campaignId={campaignId} identity={identity} dictionary={dictionary} lang={lang} author={name} parts={versions.parts} mine={versions.mine} theirs={versions.theirs} taken={chosen} onTake={toggle} />}
+        {versions && <p className="text-sm text-fg-secondary">{question.question === 'conflict' ? `${t.decideHint} ${t.decideRest}` : t.decideHint}</p>}
       </div>
     </Dialog>
   );

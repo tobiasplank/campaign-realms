@@ -65,7 +65,14 @@ body:has([data-head-picture]) .realm-wizard__aside::before {
   pointer-events: none;
 }
 
-body:has([data-head-picture]) .realm-wizard-head__search {
+body:has([data-head-picture]) .realm-wizard-head__picture .realm-art {
+  width: 4.5rem;
+  aspect-ratio: 1;
+  border: 0;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-wizard-head__search {
   --realm-wizard-ground: color-mix(in srgb, var(--realm-ground) 88%, transparent);
 
   background: var(--realm-wizard-ground);
@@ -171,6 +178,10 @@ body:has([data-head-picture]) .realm-wizard-head__search {
 
 .realm-wizard[data-narrow] .realm-wizard-head {
   margin-bottom: 1.25rem;
+}
+
+.realm-wizard[data-narrow] .realm-wizard-head__words {
+  flex-basis: 11rem;
 }
 
 .realm-wizard[data-narrow] .realm-wizard-head__search {

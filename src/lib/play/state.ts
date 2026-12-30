@@ -771,7 +771,7 @@ export function addChased(state: CharacterPlayState): CharacterPlayState {
 }
 
 /** Exhaustion that a Short Rest leaves */
-const lastingExhaustion = (state: CharacterPlayState): number => (state.exhaustion ?? 0) - (state.chased ?? 0);
+export const lastingExhaustion = (state: CharacterPlayState): number => (state.exhaustion ?? 0) - (state.chased ?? 0);
 
 /** The dead don't rest */
 const withoutChased = (state: CharacterPlayState): CharacterPlayState => (state.chased && !isDead(state) ? compact({ ...state, ...exhaustionField(lastingExhaustion(state)), chased: undefined }) : state);

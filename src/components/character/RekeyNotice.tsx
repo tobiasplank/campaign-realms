@@ -55,8 +55,8 @@ export default function RekeyNotice({
     return failed ? (
       <Alert tone="danger">{handoverLabels.finishFailed}</Alert>
     ) : (
-      <Alert tone="info">{formatMessage(handoverLabels.finishing, { name: record.handoverFrom.name || handoverLabels.someone })}</Alert>
+      <Alert icon="key">{formatMessage(handoverLabels.finishing, { name: record.handoverFrom.name || handoverLabels.someone })}</Alert>
     );
   }
-  return failed ? <Alert tone="danger">{labels.rekeyFailed}</Alert> : <Alert tone="info">{labels.rekeying}</Alert>;
+  return failed ? <Alert tone="danger">{labels.rekeyFailed}</Alert> : <Alert icon="key">{labels.rekeying}</Alert>;
 }

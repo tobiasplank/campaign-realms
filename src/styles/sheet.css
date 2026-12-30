@@ -14,49 +14,37 @@
 
 .realm-portrait-choice {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
   width: 7rem;
-  aspect-ratio: 1;
-  overflow: hidden;
+  aspect-ratio: 8 / 9;
   border-radius: 0.75rem;
-  border: 1px solid var(--realm-border-control);
-  background: var(--realm-bg-sunken);
-  color: var(--realm-text-muted);
+  color: var(--realm-ink-soft);
   cursor: pointer;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .realm-portrait-choice .realm-art {
   width: 100%;
   height: 100%;
+  border: 0;
+  mask: var(--realm-picture-edge);
 }
 
-.realm-portrait-choice:hover {
-  border-color: var(--realm-border-accent-strong);
-}
-
-.realm-portrait-choice:focus-visible {
-  outline: 2px solid var(--realm-border-accent-strong);
+.realm-portrait-choice:is(:focus-visible, [aria-checked="true"]) {
+  outline: 2.5px solid var(--realm-lamp);
   outline-offset: 2px;
 }
 
-.realm-portrait-choice[aria-checked="true"] {
-  border-color: var(--realm-border-gold);
-  box-shadow: 0 0 0 2px var(--realm-border-accent-strong);
+.realm-portrait-choice:focus-visible {
+  outline-style: dashed;
 }
 
 .realm-portrait-choice__mark {
   position: absolute;
-  top: 0.375rem;
-  right: 0.375rem;
+  right: 0.25rem;
+  bottom: 0.25rem;
   padding: 0.125rem;
-  border-radius: 999px;
-  background: var(--realm-bg-card);
-  color: var(--realm-text-accent);
+  border-radius: 50%;
+  background: var(--realm-ground);
+  color: var(--realm-lamp);
 }
 
 @media (max-width: 26rem) {
@@ -134,12 +122,26 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.625rem 0.875rem;
-  border-radius: 1rem;
-  border: 1px solid var(--realm-border-accent);
-  background: color-mix(in srgb, var(--realm-bg-canvas) 86%, transparent);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 12px 32px -12px color-mix(in srgb, var(--realm-bg-canvas) 80%, transparent);
+  padding: 0.5rem 0.75rem;
+  background: var(--realm-ground);
+}
+
+/* A checkpoint in the list, and the picture beside what it kept */
+.realm-point-row {
+  display: flex;
+  width: 100%;
+  min-height: 3.75rem;
+  align-items: center;
+  gap: 0.875rem;
+  padding-block: 0.625rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.realm-point-picture {
+  width: 5rem;
+  height: 5rem;
+  flex-shrink: 0;
 }
 
 .realm-trade-pill__count {
@@ -332,6 +334,53 @@
 
 .realm-item-facts dd {
   color: var(--realm-text-primary);
+}
+
+/* One of a few ways: a round mark before each (WayList.tsx) */
+.realm-way {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.875rem;
+  align-items: center;
+  min-height: 3.25rem;
+  padding-block: 0.375rem;
+  cursor: pointer;
+}
+
+.realm-way:has(:disabled) {
+  color: var(--realm-ink-dim);
+  cursor: not-allowed;
+}
+
+.realm-way input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--realm-ink-soft);
+  border-radius: 50%;
+}
+
+.realm-way input:checked {
+  border-color: var(--realm-lamp);
+}
+
+.realm-way input:checked::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--realm-lamp);
+}
+
+.realm-way input:disabled {
+  opacity: 0.6;
+}
+
+.realm-way input:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: 2px;
 }
 
 /* Items that can't be used (broken): greyed out with diagonal stripes */
@@ -650,6 +699,10 @@
   align-items: center;
   gap: 0.25rem;
   margin-inline: -0.625rem;
+}
+
+.realm-sheet-head__actions > p {
+  padding-inline: 0.625rem;
 }
 
 .realm-sheet-head__actions > .realm-btn--primary {
@@ -1006,8 +1059,21 @@
 
     body:has([data-head-picture]) & .realm-sheet-head__picture,
     .realm-sheet-head__picture {
-      height: 16rem;
+      height: min(50vw + 5.5rem, 19rem);
       margin-bottom: -5rem;
+      padding-top: 0;
+    }
+
+    /* From side to side: the hair may run under the bar, wide pictures move up until the face stands free */
+    .realm-sheet-head__image {
+      width: 100%;
+      height: auto;
+      margin-top: min(0px, (27rem - 100vw) * 0.4);
+      mask: none;
+    }
+
+    .realm-sheet-head__backdrop {
+      display: none;
     }
 
     .realm-sheet-head__menu {
@@ -1205,7 +1271,8 @@
 
 /* The order below the list: words with a stroke, no surface */
 .realm-segmented.realm-sheet-sort {
-  border-image: none;
+  /* Not `border-image: none`: the build writes it as an empty value */
+  border-image-source: none;
 }
 
 /* Senses, defenses, weaknesses: text without a surface */

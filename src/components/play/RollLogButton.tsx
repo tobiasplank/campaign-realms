@@ -6,7 +6,8 @@
  * a campaign. On the fight page (S3) free rolls also go to `onRoll`, which
  * sends them to the fight; DM roles may roll hidden. On campaign pages it
  * stands in the header, on phones in the head of the chat (dicePlace.ts); on
- * other pages it is a round button at the bottom right.
+ * other pages it is a round button at the bottom right. From the card with a roll
+ * the list opens in that card's place, whatever the button's place shows.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -18,6 +19,8 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/characters';
 import type { TranslationDictionary } from '../../i18n/en';
 import { useDicePlace } from './dicePlace';
+import { registerRollList } from '../../lib/play/rollCard';
+import { PLACE_TOASTS } from '../../lib/ui/toast';
 import type { RollEntry } from '../../lib/play/rollLog';
 import '../../styles/play.css';
 import '../../styles/campaign.css';
@@ -40,7 +43,9 @@ interface RollLogButtonProps {
 export default function RollLogButton({ userId, lang, dictionary: given, onRoll, hiddenRolls = false, general = false }: RollLogButtonProps) {
   const dictionary = given ?? getTranslations(lang);
   const t = dictionary.characters.rolls;
-  const [open, setOpen] = useState(false);
+  /** `front`: opened from the card, in its place */
+  const [open, setOpen] = useState<false | 'button' | 'front'>(false);
+  const front = useRef<HTMLDivElement>(null);
   const [formula, setFormula] = useState('');
   const [hidden, setHidden] = useState(false);
   const panelId = useId();
@@ -62,7 +67,16 @@ export default function RollLogButton({ userId, lang, dictionary: given, onRoll,
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (taken || (general && !place)) return null;
+  // The card of a roll leads here
+  useEffect(() => (taken ? undefined : registerRollList(() => setOpen('front'))), [taken]);
+  // The button of the card that had the focus is gone
+  useEffect(() => {
+    if (open !== 'front') return;
+    front.current?.focus();
+    window.dispatchEvent(new Event(PLACE_TOASTS));
+  }, [open]);
+
+  if (taken) return null;
   const panel = open && (
     <RollLogPanel
       id={panelId}
@@ -78,21 +92,37 @@ export default function RollLogButton({ userId, lang, dictionary: given, onRoll,
       hiddenRolls={hiddenRolls}
     />
   );
-  const button = { 'aria-expanded': open, 'aria-controls': open ? panelId : undefined, onClick: () => setOpen((value) => !value) };
-  if (place) {
-    return createPortal(
-      <div className="realm-dice">
-        <button ref={buttonRef} type="button" className="realm-btn realm-btn--icon" aria-label={open ? t.close : t.open} title={t.open} {...button}>
-          <Icon name="dices" />
-        </button>
-        {panel && <div className="realm-dice__panel">{panel}</div>}
+  const atFront =
+    open === 'front' &&
+    createPortal(
+      <div ref={front} className="realm-dice__front" data-roll-list data-keep-clear tabIndex={-1}>
+        {panel}
       </div>,
-      place,
+      document.body,
+    );
+  if (general && !place) return atFront || null;
+  const here = open === 'button' && panel;
+  const button = { 'aria-expanded': open !== false, 'aria-controls': open ? panelId : undefined, onClick: () => setOpen((value) => (value ? false : 'button')) };
+  if (place) {
+    return (
+      <>
+        {atFront}
+        {createPortal(
+          <div className="realm-dice">
+            <button ref={buttonRef} type="button" className="realm-btn realm-btn--icon" aria-label={open ? t.close : t.open} title={t.open} {...button}>
+              <Icon name="dices" />
+            </button>
+            {here && <div className="realm-dice__panel">{here}</div>}
+          </div>,
+          place,
+        )}
+      </>
     );
   }
   return (
     <div className="realm-roll-log-anchor fixed right-5 z-40 flex flex-col items-end gap-3 print:hidden">
-      {panel}
+      {here}
+      {atFront}
       <FloatingActionButton ref={buttonRef} icon={open ? 'close' : 'dices'} label={open ? t.close : t.open} title={t.open} {...button} />
     </div>
   );

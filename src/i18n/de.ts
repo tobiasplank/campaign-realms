@@ -29,6 +29,7 @@ import { texts as checkpoints } from './de/checkpoints';
 import { texts as sheetSearch } from './de/sheetSearch';
 import { texts as sheetSearchWords } from './de/sheetSearchWords';
 import { texts as levelUpMoment } from './de/levelUpMoment';
+import { texts as rest } from './de/rest';
 import { texts as restChoices } from './de/restChoices';
 import { texts as rests } from './de/rests';
 import { texts as wearers } from './de/wearers';
@@ -68,6 +69,9 @@ import { texts as planning } from './de/planning';
 import { texts as logs } from './de/logs';
 import { texts as versions } from './de/versions';
 import { texts as admin } from './de/admin';
+import { texts as rollCard } from './de/rollCard';
+import { texts as valueInfo } from './de/valueInfo';
+import { texts as rollStream } from './de/rollStream';
 import { texts as server } from './de/server';
 import { texts as imageUpload } from './de/imageUpload';
 import { texts as wizardDialogs } from './de/wizardDialogs';
@@ -99,6 +103,7 @@ export const de: TranslationDictionary = {
   ...sheetSearch,
   ...sheetSearchWords,
   ...levelUpMoment,
+  ...rest,
   ...restChoices,
   ...rests,
   ...wearers,
@@ -138,6 +143,9 @@ export const de: TranslationDictionary = {
   ...logs,
   ...versions,
   ...admin,
+  ...rollCard,
+  ...valueInfo,
+  ...rollStream,
   ...server,
   ...imageUpload,
   ...wizardDialogs,

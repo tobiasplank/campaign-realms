@@ -70,6 +70,9 @@ export interface RulesLabels {
   traitOption: (trait: string, option: string) => string;
 }
 
+/** "Bruno (Mastiff)"; just the creature while nobody gave it a name of its own */
+export const companionLabel = (name: string, creature: string): string => (name === creature ? name : `${name} (${creature})`);
+
 const lookup = (table: Record<string, string>, key: string): string => table[key] ?? key;
 
 /**
