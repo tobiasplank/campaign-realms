@@ -1,10 +1,11 @@
 /**
  * The story of an NPC in the features tab, one text per field, each changed in
  * place (plan 20261229_plan_npc_like_characters.md, phase 2). DM roles see
- * every field, others only what is written. What somebody is typing is held by
+ * what is written and add the rest from one menu, others only read. What somebody is typing is held by
  * the page (`StoryEdits`), so it stays while they look at another tab.
  */
 import type { Dispatch, SetStateAction } from 'react';
+import ActionMenu from '../../base/ActionMenu';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
@@ -73,12 +74,27 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
     }
   };
 
+  // Fields without a text wait in one menu instead of a line each
+  const isOpenField = (field: StoryField) => onSave !== null && !edits[field] && textOf(field).trim() === '' && !(field === 'secrets' && secret === null);
+  const missing = fields.filter(isOpenField);
+  const shown = fields.filter((field) => !isOpenField(field));
+
   if (fields.length === 0) return shows('story') ? <p className="text-sm text-fg-muted">{t.noStory}</p> : null;
   return (
     <section>
-      <h3 className="realm-sheet-title">{dictionary.characters.view.storyHeading}</h3>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
+        <h3 className="realm-sheet-title">{dictionary.characters.view.storyHeading}</h3>
+        {missing.length > 0 && (
+          <ActionMenu
+            label={dictionary.npcPage.addField}
+            trigger={{ icon: 'chevron-down', leading: 'plus', className: 'realm-btn realm-btn--ghost realm-btn--sm', text: dictionary.npcPage.addField }}
+            items={missing.map((field) => ({ id: field, label: t[field], hint: field === 'secrets' ? dictionary.npcPage.secretsHint : undefined, onSelect: () => patch(field, { shown: '', text: '' }) }))}
+          />
+        )}
+      </div>
+      {shown.length === 0 && <p className="text-xs text-fg-muted">{dictionary.npcPage.empty}</p>}
       <ul className="space-y-2">
-        {fields.map((field) => {
+        {shown.map((field) => {
           const edit = edits[field];
           const text = textOf(field);
           const label = t[field];
@@ -106,7 +122,7 @@ export default function NpcStory({ story, secret, onSave, edits, setEdits, dicti
                 </form>
               ) : (
                 <>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                       <h4 className="min-w-0 text-xs font-semibold text-fg">{label}</h4>
                       {field === 'secrets' && (

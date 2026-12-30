@@ -3,7 +3,7 @@ import type { texts as english } from '../en/trades';
 
 export const texts: typeof english = {
   trades: {
-    newTradeOrGift: "Handeln oder schenken",
+    newTradeOrGift: "Handeln",
     giftOnlyHint: "Du handelst selbst für diese Seite, deshalb kannst du ihr nur etwas schenken.",
     pill: "Tauschen",
     waitingCount: "{count} warten auf dich",

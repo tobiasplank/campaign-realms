@@ -10,7 +10,7 @@
  */
 import { durabilityOf } from '../../../lib/rules/srd521/durability';
 import { useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import ActionMenu from '../../base/ActionMenu';
+import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Button from '../../base/Button';
 import { later } from '../../base/Later';
 import { uuidV7 } from '../../../lib/crypto/campaignContent';
@@ -55,7 +55,7 @@ import { defaultConditionOf } from '../../../lib/items/carried';
 import type { ItemFilter } from '../../../lib/campaign/offerPicker';
 import { cardKind, cardRarity } from '../../../lib/items/cards';
 import { weaponAttacks } from '../../../lib/play/attacks';
-import { equip, unequip, assumedEquipped, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type DraggedLine, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
+import { equip, unequip, assumedEquipped, bothHands, consumeOf, curesOf, dosesOf, EQUIPMENT_SLOTS, handednessOf, healingOf, isConsumable, refuel, setFuel, wornFromLines, type DraggedLine, type EquipmentSlot, type Equipped, type WornItem } from '../../../lib/play/equipment';
 import { slotFor } from '../../../lib/play/slotFor';
 import { assignPack, containersOf, isContainer, packedCount, packItem, packsNow, packWeight, renamePack, unpackItem, type Packs } from '../../../lib/play/packs';
 import { readDragged, useOfferToPortrait } from '../../play/itemDrag';
@@ -578,7 +578,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         worn={
           equipment
             ? {
-                slot: slot ? e.slots[slot] : null,
+                slot: slot === 'mainHand' && bothHands(worn, itemOf) ? dictionary.characters.play.inBothHands : slot ? e.slots[slot] : null,
                 canEquip: free > 0 && slotFor(item, worn, itemOf) !== null,
                 blocked: wearers.lock(item) !== null || (stages.find((stage) => stage.id === line.condition)?.unusable ?? false),
                 onEquip: () => {
@@ -657,13 +657,14 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
   };
 
   // Below the worn equipment; where nothing is worn (NPCs without values, someone looking only) above the items
-  const ledgerNotes = ledger && (ledger.changes.length > 0 || ledger.unreadable > 0) && (
-    <div className="mt-2">
-      {ledger.changes.length > 0 && <p className="text-2xs text-fg-muted">{formatMessage(t.campaignInventoryChanges, { count: ledger.changes.length })}</p>}
-      {ledger.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
-    </div>
-  );
+  const ledgerNotes = ledger && ledger.unreadable > 0 && <p className="mt-2 text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>;
   const writeDown = () => setTextView({ kind: 'form', line: null, changeId: uuidV7() });
+  /** What can come into the inventory by hand, one menu for players and DM roles */
+  const adding: ActionMenuItem[] = [
+    ...(ledger?.dmChange ? [{ id: 'edit', label: e.dmEdit.open, hint: e.dmEdit.openHint, icon: 'coins' as const, onSelect: () => setDmEditing(true) }] : []),
+    ...(ledger?.writeText ? [{ id: 'text', label: e.textItems.add, hint: ledger.dmChange ? e.textItems.addHintDm : e.textItems.addHint, icon: 'pencil' as const, onSelect: writeDown }] : []),
+    ...(ledger?.askItem ? [{ id: 'ask', label: e.textItems.ask, hint: e.textItems.askHint, icon: 'heart-handshake' as const, onSelect: () => setAsking({ from: null }) }] : []),
+  ];
   const heading = (title: string, actions: ReactNode) => (
     <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
       <h3 className="realm-sheet-title">{title}</h3>
@@ -770,29 +771,13 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
           <section>
             {heading(
               e.itemsHeading,
-              <>
-                {ledger?.askItem ? (
-                  <ActionMenu
-                    label={e.textItems.menu}
-                    trigger={{ icon: 'chevron-down', leading: 'plus', className: 'realm-btn realm-btn--ghost realm-btn--sm', text: e.textItems.menu }}
-                    items={[
-                      ...(ledger.writeText ? [{ id: 'text', label: e.textItems.add, hint: e.textItems.addHint, icon: 'pencil' as const, onSelect: writeDown }] : []),
-                      { id: 'ask', label: e.textItems.ask, hint: e.textItems.askHint, icon: 'heart-handshake' as const, onSelect: () => setAsking({ from: null }) },
-                    ]}
-                  />
-                ) : (
-                  ledger?.writeText && (
-                    <Button variant="ghost" size="sm" icon="plus" aria-haspopup="dialog" onClick={writeDown}>
-                      {e.textItems.add}
-                    </Button>
-                  )
-                )}
-                {ledger?.dmChange && (
-                  <Button variant="ghost" size="sm" icon="pencil" aria-haspopup="dialog" onClick={() => setDmEditing(true)}>
-                    {e.dmEdit.open}
-                  </Button>
-                )}
-              </>,
+              adding.length > 0 && (
+                <ActionMenu
+                  label={e.textItems.menu}
+                  trigger={{ icon: 'chevron-down', leading: 'plus', className: 'realm-btn realm-btn--ghost realm-btn--sm', text: e.textItems.menu }}
+                  items={adding}
+                />
+              ),
             )}
             {!equipment && ledgerNotes}
             {items.length === 0 && requests.length === 0 ? (

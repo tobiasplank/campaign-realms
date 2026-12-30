@@ -1,7 +1,7 @@
 /**
  * Items of the inventory tab (redesign, stage 6): one painted row each with
  * picture, name, what it does and where it is (worn, packed). Words filter by
- * kind, the menu beside them sorts and switches to a short list without
+ * kind (five at most, more kinds stand in the menu), the menu beside them sorts and switches to a short list without
  * pictures. A row opens the item's window and can be dragged onto a slot, a
  * container or the portrait. Long lists show their first rows.
  */
@@ -53,6 +53,7 @@ const VIEW_KEY = 'realm-inventory-view';
 /** Rows shown before "Show all"; a few more than that show at once */
 const FIRST_ROWS = 7;
 const SPARE_ROWS = 2;
+const WORDS_MAX = 5;
 
 interface ItemCardsProps {
   cards: readonly ItemCard[];
@@ -93,6 +94,15 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
   // Only kinds the character holds get a word
   const heldKinds = CARD_KINDS.filter((kind) => cards.some((card) => card.kind === kind));
   const hasMagic = cards.some((card) => card.rarity !== 'mundane');
+  // Five words at most, so they fit beside the menu, the kinds with the most items first; the others stand in the menu beside them
+  const countOf = (kind: CardFacts['kind']) => cards.filter((card) => card.kind === kind).length;
+  const room = WORDS_MAX - 1 - (hasMagic ? 1 : 0);
+  // One chosen in the menu takes the last place as long as it filters
+  const counted = [...heldKinds].sort((a, b) => countOf(b) - countOf(a));
+  const often = counted.findIndex((kind) => kind === query.kind) >= room ? [...counted.slice(0, room - 1), query.kind] : counted.slice(0, room);
+  const wordKinds = heldKinds.length > 1 ? heldKinds.filter((kind) => often.includes(kind)) : [];
+  const menuKinds = heldKinds.length > 1 ? heldKinds.filter((kind) => !often.includes(kind)) : [];
+  const toggleKind = (kind: CardFacts['kind']) => set('kind', query.kind === kind ? 'all' : kind);
   const word = (pressed: boolean, label: string, onClick: () => void, key: string) => (
     <button key={key} type="button" className={`realm-sheet-word${pressed ? ' realm-chosen' : ''}`} aria-pressed={pressed} onClick={onClick}>
       {label}
@@ -109,7 +119,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
             setMagic(false);
           }, 'all')}
           {hasMagic && word(magic, t.chips.magic, () => setMagic((on) => !on), 'magic')}
-          {heldKinds.length > 1 && heldKinds.map((kind) => word(query.kind === kind, t.chips[kind], () => set('kind', query.kind === kind ? 'all' : kind), kind))}
+          {wordKinds.map((kind) => word(query.kind === kind, t.chips[kind], () => toggleKind(kind), kind))}
         </div>
         <ActionMenu
           label={t.order}
@@ -118,6 +128,7 @@ export default function ItemCards({ cards, dictionary, lang, draggable, onDragSt
           items={[
             ...CARD_SORTS.map((sort) => ({ id: sort, label: t.sorts[sort], selected: query.sort === sort, onSelect: () => set('sort', sort) })),
             ...(['cards', 'list'] as const).map((option, index) => ({ id: option, label: t.views[option], selected: view === option, separated: index === 0, onSelect: () => changeView(option) })),
+            ...menuKinds.map((kind, index) => ({ id: `kind-${kind}`, label: t.chips[kind], selected: query.kind === kind, separated: index === 0, onSelect: () => toggleKind(kind) })),
             { id: 'worn', label: t.onlyWorn, selected: query.state === 'worn', separated: true, onSelect: () => set('state', query.state === 'worn' ? 'all' : 'worn') },
           ]}
         />

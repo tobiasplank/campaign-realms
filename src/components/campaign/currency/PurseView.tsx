@@ -11,7 +11,7 @@ import { viewPurse, type CurrencyBook, type Purse } from '../../../lib/campaign/
 import { formatMessage } from '../../../lib/ui/format';
 import CoinIcon from './CoinIcon';
 import { purseTotals } from './CoinPurse';
-import { coinName, currencyName, purseLines } from './labels';
+import { coinMetal, currencyName, purseLines } from './labels';
 import '../../../styles/play.css';
 
 type Labels = TranslationDictionary['currencies'];
@@ -49,7 +49,7 @@ export function ChosenCoins({ choice: { shown, others }, book, labels: t, lang }
               {line.coin?.icon.kind === 'image' ? <CoinIcon icon={line.coin.icon} className="text-2xl" /> : <span className={`realm-coin-disc realm-coin--${line.coin?.icon.kind === 'set' ? line.coin.icon.tone : 'neutral'}`} aria-hidden="true" />}
               <span>
                 <span className="realm-num block text-2xl leading-none text-heading">{line.count.toLocaleString(lang)}</span>
-                <span className="block text-2xs leading-tight text-fg-muted">{line.currency && line.coin ? coinName(line.currency, line.coin, t) : t.unknownCoin}</span>
+                <span className="block text-2xs leading-tight text-fg-muted">{line.currency && line.coin ? coinMetal(line.currency, line.coin, t) : t.unknownCoin}</span>
               </span>
             </li>
           ))}

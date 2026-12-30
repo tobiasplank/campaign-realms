@@ -33,6 +33,7 @@ export const texts: typeof english = {
     pictureSharedHint: "Dieses Bild steht auch an anderen Stellen der Kampagne. Dort bleibt es, wie es ist.",
     writeField: "{field} ändern",
     empty: "Noch nichts geschrieben.",
+    addField: "Ergänzen",
     save: "Speichern",
     saved: "Gespeichert.",
     fieldChanged: "Jemand anderes hat das inzwischen geändert. Dein Text steht noch hier: Kopiere ihn, drücke Abbrechen und ergänze ihn im neuen Text.",

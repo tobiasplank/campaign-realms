@@ -208,7 +208,7 @@ export const texts = {
       gp: { name: "Gold piece", abbr: "GP" },
       pp: { name: "Platinum piece", abbr: "PP" },
     },
-    exchange: "Exchange coins",
+    exchange: "Exchange",
     exchangeFrom: "You give",
     exchangeCount: "Amount",
     exchangeTo: "You get",

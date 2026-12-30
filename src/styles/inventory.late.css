@@ -177,17 +177,25 @@
 }
 
 /* While something is dragged: where it fits lights up, the rest fades */
-:is(.realm-doll__slot, .realm-doll__hand, .realm-doll__portrait, .realm-item-drop)[data-fits="yes"] {
+:is(.realm-doll__slot, .realm-doll__hand, .realm-doll__portrait)[data-fits="yes"] {
   border-radius: 0.5rem;
   outline: 2px solid var(--realm-lamp);
   outline-offset: 2px;
+}
+
+/* A container is a wide row: lamp light without an edge instead of a frame */
+.realm-item-drop[data-fits="yes"] {
+  border-radius: 0.5rem;
+  background-color: color-mix(in srgb, var(--realm-lamp) 8%, transparent);
+  box-shadow: 0 0 0.75rem 0.25rem color-mix(in srgb, var(--realm-lamp) 22%, transparent);
 }
 
 :is(.realm-doll__slot, .realm-doll__hand, .realm-doll__portrait, .realm-item-drop)[data-fits="no"] {
   opacity: 0.45;
 }
 
-[data-fits][data-over] {
+[data-fits][data-over],
+.realm-item-drop[data-fits][data-over] {
   background-color: color-mix(in srgb, var(--realm-lamp) 18%, transparent);
 }
 
@@ -195,7 +203,7 @@
 .realm-item-words {
   display: flex;
   flex: 1;
-  gap: 1.125rem;
+  gap: 0.875rem;
   min-width: 0;
   padding-right: 1.5rem;
   overflow-x: auto;
@@ -255,14 +263,6 @@
   mask: var(--realm-stroke-bar);
 }
 
-/* Half the daily need: below it the SRD consequences apply */
-.realm-fill-slider__half {
-  position: absolute;
-  inset: 0.25rem auto 0.25rem 50%;
-  width: 2px;
-  background: color-mix(in srgb, var(--realm-ink) 45%, transparent);
-}
-
 .realm-fill-slider[data-settable] {
   cursor: ew-resize;
 }
@@ -293,7 +293,8 @@
 }
 
 @media (hover: none) {
-  .realm-fill-slider[data-settable] .realm-fill-slider__thumb {
+  /* An empty one is only its empty stroke: alone at the end the handle looks like a switch */
+  .realm-fill-slider[data-settable]:not([data-empty]) .realm-fill-slider__thumb {
     opacity: 1;
   }
 }

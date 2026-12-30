@@ -2,8 +2,7 @@
  * Load and supplies of the inventory tab, as three painted strokes (redesign,
  * stage 6): the carried weight against the
  * carrying capacity, then food and water of the day against what the character
- * needs (SRD "Malnutrition", "Dehydration") with a mark at half, below which
- * the SRD consequences apply. The day ends with the Long Rest
+ * needs (SRD "Malnutrition", "Dehydration"). The day ends with the Long Rest
  * (`longRestEndingDay`). Food and water are sliders: a click or drag sets the
  * value, arrow keys move it in steps (5 % of the need). Eating and drinking
  * something carried goes through "Use" and the portrait.
@@ -43,7 +42,6 @@ export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, ca
           <FillSlider
             label={t.foodToday}
             tone="food"
-            half
             hint={t.setHint}
             value={food}
             max={foodNeed}
@@ -53,7 +51,6 @@ export default function NeedsBars({ food, foodNeed, water, waterNeed, weight, ca
           <FillSlider
             label={t.waterToday}
             tone="water"
-            half
             hint={t.setHint}
             value={water}
             max={waterNeed}
@@ -126,8 +123,6 @@ interface FillSliderProps {
   onSet?: (value: number) => void;
   /** One color at every level; without it the stroke fades from full to empty */
   tone?: 'load' | 'over' | 'food' | 'water';
-  /** A mark at half */
-  half?: boolean;
   /** How to set it, on hover */
   hint?: string;
 }
@@ -137,7 +132,7 @@ interface FillSliderProps {
  * water in a vessel, fuel in a lamp, load in a pack. With `onSet` it moves
  * in 5 % steps and shows a handle.
  */
-export function FillSlider({ label, value, max, text, onSet, tone, half = false, hint }: FillSliderProps) {
+export function FillSlider({ label, value, max, text, onSet, tone, hint }: FillSliderProps) {
   const { shownValue, percent, dragging, sliderProps } = useFillSlider(value, max, onSet);
   return (
     <div data-tone={tone}>
@@ -149,6 +144,7 @@ export function FillSlider({ label, value, max, text, onSet, tone, half = false,
         className="realm-fill-slider"
         data-settable={onSet ? true : undefined}
         data-dragging={dragging || undefined}
+        data-empty={shownValue <= 0 || undefined}
         style={{ '--need-level': percent } as CSSProperties}
         title={onSet && hint}
         aria-label={label}
@@ -159,7 +155,6 @@ export function FillSlider({ label, value, max, text, onSet, tone, half = false,
         {...sliderProps}
       >
         <span className="realm-fill-slider__track" />
-        {half && <span className="realm-fill-slider__half" aria-hidden="true" />}
         {onSet && <span className="realm-fill-slider__thumb" style={{ left: `${percent}%` }} aria-hidden="true" />}
       </div>
     </div>

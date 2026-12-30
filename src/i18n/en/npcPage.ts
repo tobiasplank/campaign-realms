@@ -30,6 +30,7 @@ export const texts = {
     pictureRemoved: "The picture was removed.",
     pictureSharedHint: "This picture is also shown in other places of the campaign. Those stay as they are.",
     writeField: "Change {field}",
+    addField: "Add",
     empty: "Nothing written yet.",
     save: "Save",
     saved: "Saved.",

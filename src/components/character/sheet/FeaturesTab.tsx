@@ -6,6 +6,7 @@
  * stands around it in the same tab (PersonaFacts.tsx, PersonaStory.tsx).
  */
 import { useCallback, useContext, useState, type ReactNode } from 'react';
+import ArtPicture from '../../base/ArtPicture';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
 import RulesText from '../../base/RulesText';
@@ -16,6 +17,7 @@ import '../../../i18n/parts/aiMark';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/sheetInfo';
+import { entryArt, type ArtId } from '../../../lib/art';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterSheet, DerivedFeature } from '../../../lib/rules/srd521/types';
 import { featureDescription, featureName, type RulesLabels } from '../labels';
@@ -53,11 +55,15 @@ const teaser = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-function EntryList({ title, entries, onDetails, detailsLabel }: { title: string; entries: Entry[]; onDetails: (entry: Entry) => void; detailsLabel: (name: string) => string }) {
+/** The painted class or species before the heading of its list; its features have no pictures of their own */
+function EntryList({ title, art, entries, onDetails, detailsLabel }: { title: string; art?: ArtId | null; entries: Entry[]; onDetails: (entry: Entry) => void; detailsLabel: (name: string) => string }) {
   if (entries.length === 0) return null;
   return (
     <section>
-      <h3 className="realm-sheet-title">{title}</h3>
+      <h3 className={`realm-sheet-title ${art ? 'realm-sheet-title--art' : ''}`}>
+        {art && <ArtPicture id={art} icon="book-open" />}
+        {title}
+      </h3>
       <ul className="realm-surface realm-list-rule px-4 py-1">
         {entries.map((entry) => {
           const inner = (
@@ -132,9 +138,9 @@ export default function FeaturesTab({ sheet, content, labels, dictionary, facts,
           {facts}
           {empty && !result.active && <p className="text-xs text-fg-muted">{t.noFeatures}</p>}
           {classes.map(({ ref, entries }) => (
-            <EntryList key={ref} title={labels.entry('class', ref) || t.classFeatures} entries={entries} onDetails={setDetail} detailsLabel={detailsLabel} />
+            <EntryList key={ref} title={labels.entry('class', ref) || t.classFeatures} art={entryArt('class', ref)} entries={entries} onDetails={setDetail} detailsLabel={detailsLabel} />
           ))}
-          <EntryList title={labels.entry('species', species[0]?.ref) || t.speciesTraits} entries={speciesTraits} onDetails={setDetail} detailsLabel={detailsLabel} />
+          <EntryList title={labels.entry('species', species[0]?.ref) || t.speciesTraits} art={species[0] ? entryArt('species', species[0].ref) : null} entries={speciesTraits} onDetails={setDetail} detailsLabel={detailsLabel} />
         </div>
         <div className="realm-sheet-column">
           <EntryList title={t.feats} entries={feats} onDetails={setDetail} detailsLabel={detailsLabel} />
