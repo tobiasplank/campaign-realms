@@ -44,13 +44,14 @@ export const POST: APIRoute = async (context) => {
 
 /**
  * GET: the caller's characters as the dashboard renders them, for live
- * updates after change signals (phase F3).
+ * updates after change signals (phase F3). `?only=card`: their cards alone.
  */
 export const GET: APIRoute = async (context) => {
   const request = await characterRequest(context);
   if (request instanceof Response) return request;
+  const only = context.url.searchParams.get('only');
   return answerLoad(request.locale, async () => {
-    const records = await loadOwnCharacters(request.supabase, request.userId, { sections: CHARACTER_SECTIONS });
+    const records = await loadOwnCharacters(request.supabase, request.userId, { sections: only === 'card' ? ['card'] : CHARACTER_SECTIONS });
     return json({ success: true, records });
   });
 };

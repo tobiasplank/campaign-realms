@@ -20,6 +20,9 @@ export const BANNERS = ['forest', 'coast', 'mountains', 'city', 'underdark', 'de
 /** Banners with a second painting for the light mode (`banner-<name>-light`); <Artwork> shows the one of the current mode */
 export const LIGHT_BANNERS = ['market'];
 
+/** Header pictures of whole areas (plan 20261230_plan_redesign_foundation.md): a calm left third for the heading, the main motif right of the middle */
+export const PLACES = ['hearth', 'map-table', 'notice-board', 'writing-desk', 'letters', 'library', 'game-table', 'shop', 'easel', 'study', 'observatory'];
+
 /** Id and kind of every slot, in the order of the brief */
 export const ART_CATALOG = [
   ...list('scene', ['auth-tower', 'auth-tavern', 'auth-camp', 'auth-gate']),
@@ -35,8 +38,56 @@ export const ART_CATALOG = [
     ...SPECIES.flatMap((name) => [`species-${name}-2`, `species-${name}-3`]),
     ...MONSTER_TYPES.map((name) => `monster-${name}`),
   ]),
-  ...list('event', ['event-session', 'event-combat', 'event-victory', 'event-defeat', 'event-escape', 'event-caught', 'event-ended', 'event-level-up', 'event-death', 'page-404', 'page-maintenance']),
+  ...list('place', [...PLACES.map((name) => `place-${name}`), 'event-combat']),
+  ...list('event', ['event-session', 'event-victory', 'event-defeat', 'event-escape', 'event-caught', 'event-ended', 'event-level-up', 'event-death', 'page-404', 'page-maintenance']),
 ];
+
+/**
+ * How a picture is cut. `trim`: share of every side that is painted paper
+ * edge and goes, so the picture fills its area. `phone`: the square a phone
+ * loads (HeadPicture.tsx); `x` is where it stands between the left (0) and the
+ * right end (1), as object-position counts, `top` the share left out above
+ * the motif, which would otherwise sit behind the heading.
+ */
+export const ART_FRAMING = {
+  'place-hearth': { phone: { x: 0.65 } },
+  'place-map-table': { phone: { x: 0.7 } },
+  'place-notice-board': { phone: { x: 0.76 } },
+  'place-writing-desk': { phone: { x: 0.75 } },
+  'place-letters': { phone: { x: 0.68 } },
+  'place-library': { phone: { x: 0.65 } },
+  'place-game-table': { phone: { x: 0.74 } },
+  'place-shop': { phone: { x: 0.7 } },
+  'place-easel': { phone: { x: 0.64 } },
+  'place-study': { phone: { x: 0.78 } },
+  'place-observatory': { phone: { x: 0.73 } },
+  'event-combat': { phone: { x: 0.68, top: 0.14 } },
+  'auth-tower': { phone: { x: 0.8 } },
+  'auth-tavern': { phone: { x: 0.45 } },
+  'auth-camp': { phone: { x: 0.5 } },
+  'auth-gate': { phone: { x: 0.35 } },
+  'banner-forest': { phone: { x: 0.7 } },
+  'banner-coast': { phone: { x: 0.8 } },
+  'banner-mountains': { phone: { x: 0.36 } },
+  'banner-city': { phone: { x: 0.77 } },
+  'banner-underdark': { phone: { x: 0.3 } },
+  'banner-desert': { phone: { x: 0.33 } },
+  'banner-ice': { phone: { x: 0.21 } },
+  'banner-village': { phone: { x: 0.12 } },
+  'banner-outpost': { phone: { x: 0.1 } },
+  'banner-indoors': { phone: { x: 0.15 } },
+  'banner-swamp': { phone: { x: 0.5 } },
+  'banner-road': { phone: { x: 0.5 } },
+  'banner-market': { phone: { x: 0.5 } },
+  'banner-market-light': { phone: { x: 0.5 } },
+  'event-victory': { trim: 0.1 },
+  'event-ended': { trim: 0.1 },
+  'event-death': { trim: 0.1 },
+  'event-level-up': { trim: 0.1 },
+  'event-escape': { trim: 0.07 },
+  'event-defeat': { trim: 0.05 },
+  'page-404': { trim: 0.08 },
+};
 
 /** The English words ids are made of */
 export const ART_WORDS = [
@@ -48,6 +99,7 @@ export const ART_WORDS = [
   'monster', ...MONSTER_TYPES,
   'event', 'session', 'combat', 'victory', 'defeat', 'escape', 'caught', 'ended', 'level', 'up', 'death',
   'page', 'maintenance',
+  'place', ...new Set(PLACES.flatMap((name) => name.split('-'))),
 ];
 
 /**
@@ -108,7 +160,7 @@ export const ART_ORIGINS = [
       'Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.',
   },
   {
-    ids: ['event-session', 'event-combat', 'event-victory', 'event-defeat', 'event-escape', 'event-ended', 'event-level-up', 'event-death', 'page-404', 'page-maintenance'],
+    ids: ['event-session', 'event-victory', 'event-defeat', 'event-escape', 'event-ended', 'event-level-up', 'event-death', 'page-404', 'page-maintenance'],
     tool: 'Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, endpoint version 20261208, images API at 2K, loose impressionist plein air study in a muted mid-value palette with edges that fade out for the brush mask, no style reference, scripts/paint-art.mjs)',
     date: '2026-12-21',
     terms:
@@ -118,6 +170,13 @@ export const ART_ORIGINS = [
     ids: ['event-caught'],
     tool: 'Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 2K, loose impressionist plein air study in a muted mid-value palette with edges that fade out for the brush mask, event-escape as style reference, then one edit of the painted picture that corrects the shackles and the background, scripts/paint-art.mjs)',
     date: '2026-12-24',
+    terms:
+      'Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.',
+  },
+  {
+    ids: ['event-combat', ...PLACES.map((name) => `place-${name}`)],
+    tool: 'Google Gemini image model "Nano Banana 3" (model id gemini-nano-banana-3, labelled stable), through OpenRouter (google/gemini-nano-banana-3, images API at 4K, impressionist oil painting in 21:9 with a calm left third, no paper edge; event-combat with its former picture as reference)',
+    date: '2026-12-30',
     terms:
       'Gemini API Additional Terms of Service (effective 2026-03-23, https://aistudio.google.com/docs/terms): Google claims no ownership of generated content and does not restrict its commercial use; the user is responsible for its use. OpenRouter Terms of Service (last updated 2026-08-31, https://openrouter.ai/terms, section 6.1): output rights follow the model terms. Every image carries an invisible SynthID watermark. Checked 2026-12-21.',
   },

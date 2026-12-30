@@ -519,7 +519,7 @@
   color: var(--realm-footer-text);
 }
 
-.realm-footer-links a {
+.realm-footer-links :is(a, button) {
   display: inline-flex;
   align-items: center;
   min-height: 1.5rem;
@@ -529,8 +529,14 @@
   text-decoration-color: var(--realm-border-default);
 }
 
-.realm-footer-links a:hover {
+.realm-footer-links :is(a, button):hover {
   color: var(--realm-text-accent);
+}
+
+.realm-footer-links button[aria-pressed="true"] {
+  font-weight: 700;
+  color: var(--realm-ink);
+  text-decoration: none;
 }
 
 /* ==========================================================================
@@ -1710,6 +1716,11 @@ body {
 
 /* Character wizard: wider than the other wizards, so cards with a class emblem keep their texts on one line */
 .realm-wizard-main--wide {
+  max-width: 100rem;
+}
+
+/* The bar above begins where the page does */
+body:has(.realm-wizard-main--wide) .realm-navbar > div {
   max-width: 100rem;
 }
 

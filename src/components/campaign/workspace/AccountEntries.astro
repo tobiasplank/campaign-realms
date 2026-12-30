@@ -1,0 +1,71 @@
+---
+/**
+ * AccountEntries: the member's own menu, in the campaign header with a line
+ * of explanation (`hints`) and in the phone's menu as its second view. What
+ * the buttons do stands in src/lib/ui/accountActions.ts.
+ */
+import '../../../styles/campaign-head.css';
+import Icon from '../../base/Icon.astro';
+import type { IconName } from '../../../lib/icons/all';
+
+interface Props {
+  isAdmin?: boolean;
+  hints?: boolean;
+}
+
+interface Entry {
+  key: 'admin' | 'campaigns' | 'catalog' | 'news' | 'settings' | 'feedback' | 'signOut';
+  icon: IconName;
+  href?: string;
+  opens?: Record<`data-open-${string}`, true>;
+}
+
+const { isAdmin = false, hints = false } = Astro.props;
+const { t } = Astro.locals;
+const m = (key: string) => t(`campaignWorkspace.account.${key}`);
+/** Unseen "What's new" notes of the signed-in account (middleware count) */
+const unseen = Astro.locals.user?.unseenReleases.length ?? 0;
+
+const campaigns: Entry = { key: 'campaigns', icon: 'layout-grid', href: '/dashboard' };
+const own: Entry[] = isAdmin ? [{ key: 'admin', icon: 'shield-check', href: '/admin' }] : [{ key: 'catalog', icon: 'book-open', href: '/catalog' }];
+const others: Entry[] = [
+  { key: 'news', icon: 'sparkles', opens: { 'data-open-whats-new': true } },
+  { key: 'settings', icon: 'settings', opens: { 'data-open-settings': true } },
+  { key: 'feedback', icon: 'message-square', opens: { 'data-open-feedback': true } },
+];
+// The phone's sheet is reached by the thumb from below: ways out stand last
+const entries = hints ? [campaigns, ...own, ...others] : [...own, ...others, campaigns];
+const entryClass = hints ? 'realm-head__entry' : 'realm-menu__row';
+const titleClass = hints ? 'realm-head__title' : 'realm-menu__name';
+---
+
+<ul>
+  {entries.map(({ key, icon, href, opens }) => {
+    const Tag = href ? 'a' : 'button';
+    return (
+      <li>
+        <Tag {...(href ? { href } : { type: 'button', ...opens })} class={entryClass}>
+          <Icon name={icon} size="1.5625rem" />
+          <span class:list={[{ 'min-w-0 flex-1': hints }]}>
+            <span class={titleClass}>{m(key)}</span>
+            {hints && <span class="realm-head__hint">{m(`${key}Hint`)}</span>}
+          </span>
+          {key === 'news' && unseen > 0 && <span class="realm-menu-count" data-whats-new-dot>{m('newsMark')}</span>}
+        </Tag>
+      </li>
+    );
+  })}
+  <li>
+    <form action="/api/auth/logout" method="POST" class="m-0">
+      <button type="submit" class={entryClass}>
+        <Icon name="log-out" size="1.5625rem" />
+        <span class={titleClass}>{m('signOut')}</span>
+      </button>
+    </form>
+  </li>
+</ul>
+
+<script>
+  import { startAccountActions } from '../../../lib/ui/accountActions';
+  startAccountActions();
+</script>
