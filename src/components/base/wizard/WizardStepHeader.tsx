@@ -39,7 +39,7 @@ export default function WizardStepHeader({ title, description, badge, children }
         <div className="realm-wizard-head__words realm-on-picture">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* Takes the focus when a new step opens on narrow screens (Wizard.tsx) */}
-            <h2 tabIndex={-1} data-step-title className="realm-wizard-head__title">
+            <h2 tabIndex={-1} data-step-title className="realm-wizard-head__title hyphens-auto">
               {title}
             </h2>
             {badge}

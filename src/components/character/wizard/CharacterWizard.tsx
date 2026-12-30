@@ -451,7 +451,7 @@ export function Editor({
     return (
       <div className="space-y-6">
         <WizardStepHeader title={t.summaryStep.title} description={t.summaryStep.text} />
-        <BuildIssues issues={issues} labels={labels} t={t.summaryStep} issueTarget={build.issueTarget} stepLabels={stepLabels} goTo={goTo} missingName={stepOpen('details') ? t.validation.nameRequired : undefined} />
+        <BuildIssues issues={issues} labels={labels} t={t.summaryStep} issueTarget={build.issueTarget} resolved={resolved} stepLabels={stepLabels} goTo={goTo} missingName={stepOpen('details') ? t.validation.nameRequired : undefined} />
         <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>
     );

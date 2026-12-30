@@ -112,6 +112,7 @@ export function useCommonerBuild({
           labels={labels}
           t={dictionary.characterWizard.summaryStep}
           issueTarget={steps.issueTarget}
+          resolved={steps.resolved}
           stepLabels={stepLabelsOf(inner)}
           goTo={goTo}
         />
