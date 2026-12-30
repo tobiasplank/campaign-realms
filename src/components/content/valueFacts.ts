@@ -5,7 +5,7 @@
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/vocabulary';
-import { formatModifier, localDice } from '../../lib/play/dice';
+import { localDice } from '../../lib/play/dice';
 import type { ContentEntry } from '../../lib/rules/srd521/types';
 import { spellAt, spellFacts, withModifier, type SpellDamage, type SpellFacts } from '../../lib/rules/srd521/spellFacts';
 import type { DamageType, ItemData } from '../../lib/srd/schema';
