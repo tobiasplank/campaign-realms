@@ -1,0 +1,132 @@
+---
+/**
+ * Theme, colors, fonts, language and what else changes the look. The options
+ * come from src/lib/appearance.ts; a choice applies at once, is kept in this
+ * browser and goes to the account, which wins on every device
+ * (components/settings/appearancePage.ts; plan 20261215_plan_system_preferences.md).
+ */
+import SettingsLayout from '../../layouts/SettingsLayout.astro';
+import BrandSeal from '../../components/base/BrandSeal.astro';
+import Icon from '../../components/base/Icon.astro';
+import OptionCard from '../../components/base/OptionCard.astro';
+import SegmentedControl from '../../components/base/SegmentedControl.astro';
+import Toggle from '../../components/base/Toggle.astro';
+import { FONT_OPTIONS, resolveAppearance, THEME_OPTIONS } from '../../lib/appearance';
+import { artSrcSet, artUrl } from '../../lib/art';
+import { messagesAttribute } from '../../lib/ui/pageMessages';
+import '../../styles/settings.css';
+const { t, user } = Astro.locals;
+if (!user) return Astro.redirect('/login?redirect=/settings/appearance');
+
+const tr = (key: string) => t(`settings.appearance.${key}`);
+const { appearance: stored, language = 'system' } = user.preferences;
+const appearance = resolveAppearance(Astro.cookies, stored);
+---
+
+<SettingsLayout area="appearance" wide>
+  <div class="contents" data-appearance-settings data-messages={messagesAttribute({ syncFailed: tr('syncFailed'), languageFailed: tr('languageFailed'), themeChanged: tr('themeChanged') })}>
+    <section class="realm-settings__part">
+      <h3 id="theme-title">{tr('theme')}</h3>
+      <div class="realm-theme-cards" role="radiogroup" aria-labelledby="theme-title" data-choice-group="theme">
+        {THEME_OPTIONS.map(({ id, i18nKey, picture, at }) => (
+          <button type="button" role="radio" class="realm-theme-card" aria-checked={id === appearance.theme ? 'true' : 'false'} data-choice-value={id}>
+            <span class="realm-theme-card__picture" data-theme-preview={id} style={`--at:${at}%`} aria-hidden="true">
+              <picture>
+                <source type="image/avif" srcset={artSrcSet(picture, 'avif')} sizes="(min-width: 64rem) 22rem, 60vw" />
+                <img src={artUrl(picture)} srcset={artSrcSet(picture, 'webp')} sizes="(min-width: 64rem) 22rem, 60vw" alt="" loading="lazy" decoding="async" />
+              </picture>
+              <span class="realm-theme-card__signs">
+                <BrandSeal size={36} />
+                <span class="realm-theme-card__button" />
+                <span class="realm-theme-card__accent" />
+              </span>
+            </span>
+            <span class="realm-theme-card__name">{tr(i18nKey)}</span>
+          </button>
+        ))}
+      </div>
+      <a href="/settings/colors" class="realm-btn realm-btn--ghost realm-own-link mt-4 -ml-3" data-own-colors>
+        <Icon name="pencil" />
+        {tr('own')}
+      </a>
+    </section>
+
+    <div class="grid gap-x-12 gap-y-8 lg:grid-cols-2">
+      <div class="space-y-8">
+        <section class="realm-settings__part">
+          <h3>{tr('colorMode')}</h3>
+          <SegmentedControl
+            group="colorMode"
+            label={tr('colorMode')}
+            value={appearance.colorMode}
+            options={[
+              { value: 'dark', label: tr('colorModeDark') },
+              { value: 'light', label: tr('colorModeLight') },
+              { value: 'system', label: tr('colorModeSystem') },
+            ]}
+          />
+        </section>
+        <section class="realm-settings__part">
+          <h3>{tr('language')}</h3>
+          <SegmentedControl
+            group="language"
+            label={tr('language')}
+            value={language}
+            options={[
+              { value: 'system', label: tr('languageSystem') },
+              { value: 'de', label: tr('languageGerman') },
+              { value: 'en', label: tr('languageEnglish') },
+            ]}
+          />
+        </section>
+        <section class="realm-settings__part">
+          <h3>{tr('density')}</h3>
+          <SegmentedControl
+            group="density"
+            label={tr('density')}
+            value={appearance.density}
+            options={[
+              { value: 'comfortable', label: tr('densityComfortable') },
+              { value: 'compact', label: tr('densityCompact') },
+            ]}
+          />
+        </section>
+      </div>
+      <div class="space-y-8">
+        <section class="realm-settings__part">
+          <h3>{tr('fonts')}</h3>
+          <div class="realm-settings-choice realm-surface realm-list-rule" role="radiogroup" aria-label={tr('fonts')} data-choice-group="fonts">
+            {FONT_OPTIONS.map(({ id, i18nKey, familyToken }) => (
+              <OptionCard value={id} title={tr(i18nKey)} checked={id === appearance.fonts} style={`--font-serif:var(${familyToken})`}>
+                <span class="block font-serif text-fg-secondary">{tr('fontSample')}</span>
+              </OptionCard>
+            ))}
+          </div>
+        </section>
+        <section class="realm-settings__part">
+          <h3>{tr('pictures')}</h3>
+          <SegmentedControl
+            group="pictures"
+            label={tr('pictures')}
+            value={appearance.pictures}
+            options={[
+              { value: 'always', label: tr('picturesAlways') },
+              { value: 'device', label: tr('picturesDevice') },
+              { value: 'never', label: tr('picturesNever') },
+            ]}
+          />
+          <p class="mt-2 text-xs text-fg-secondary">{tr('picturesHint')}</p>
+        </section>
+        <div class="realm-surface realm-list-rule px-4">
+          <div class="py-3"><Toggle name="reduced-motion" label={tr('reducedMotion')} description={tr('reducedMotionHint')} checked={appearance.reducedMotion} /></div>
+          <div class="py-3"><Toggle name="menu-order" label={tr('menuOrder')} description={tr('menuOrderHint')} checked={appearance.menuOrder === 'used'} /></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</SettingsLayout>
+
+<script>
+  import { setupAppearanceSettings } from '../../components/settings/appearancePage';
+  setupAppearanceSettings();
+</script>

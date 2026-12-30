@@ -20,11 +20,9 @@ interface Props {
   scene: AuthScene;
   /** Where the arrow of phones leads */
   back?: string;
-  /** See Layout.astro */
-  settingsModal?: boolean;
 }
 
-const { title, scene, back, settingsModal = true } = Astro.props;
+const { title, scene, back } = Astro.props;
 /** Pages with little below the painting show more of it on phones */
 const tall = (['login', 'invite', 'mail'] satisfies AuthScene[]).some((name) => name === scene);
 const { dark: [dark, darkAt], light: [light, lightAt] } = AUTH_SCENES[scene];
@@ -35,7 +33,7 @@ const isQuoted = (id: ArtId): id is ArtId & keyof typeof scenes => Object.hasOwn
 const quotes = [...new Set<ArtId>([dark, light])].filter(isQuoted).map((id) => ({ id, text: scenes[id] }));
 ---
 
-<Layout title={`${title} | ${t('nav.brand')}`} footer={false} settingsModal={settingsModal}>
+<Layout title={`${title} | ${t('nav.brand')}`} footer={false}>
   <div class="realm-auth" data-tall={tall || undefined}>
     <div class="realm-auth__scene" aria-hidden="true">
       <ModePaintings dark={dark} light={light} positions={{ dark: darkAt, light: lightAt }} sizes={{ dark: sizesOf(dark), light: sizesOf(light) }} first />

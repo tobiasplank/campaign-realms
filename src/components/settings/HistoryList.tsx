@@ -5,14 +5,8 @@ import When from './When';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/settings';
 import type { AccountEventKind } from '../../lib/auth/accountEvents';
+import type { HistoryEntry } from '../../lib/auth/historyWords';
 import { dayWords, momentWords } from '../../lib/ui/when';
-
-export interface HistoryEntry {
-  kind: AccountEventKind;
-  at: string;
-  /** Device and country */
-  where: string;
-}
 
 const ICONS: Record<AccountEventKind, IconName> = {
   newDevice: 'user',

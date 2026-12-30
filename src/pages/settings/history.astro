@@ -1,0 +1,20 @@
+---
+/** Everything that changed about the account in the last 180 days (src/lib/auth/accountEvents.ts) */
+import SettingsLayout from '../../layouts/SettingsLayout.astro';
+import HistoryList from '../../components/settings/HistoryList';
+import { getTranslations } from '../../i18n';
+import { readEvents } from '../../lib/auth/accountEvents';
+import { historyEntries } from '../../lib/auth/historyWords';
+import { SECURE_PATH } from '../../lib/ui/settingsWays';
+import '../../styles/settings.css';
+const { t, locale, user } = Astro.locals;
+if (!user) return Astro.redirect('/login?redirect=/settings/history');
+
+const events = await readEvents(user.id, 500);
+const entries = events && historyEntries(events, getTranslations(locale).settings.devices, locale);
+---
+
+<SettingsLayout area="profile" title={t('settings.history.title')} intro={t('settings.history.intro')}>
+  {entries?.length ? <HistoryList client:load lang={locale} entries={entries} now={new Date().toISOString()} full /> : <p class="text-fg-secondary">{t(entries ? 'settings.history.empty' : 'settings.history.loadFailed')}</p>}
+  <p>{t('settings.history.notYou')} <a href={SECURE_PATH} class="realm-btn realm-btn--ghost realm-btn--sm">{t('settings.history.secure')}</a></p>
+</SettingsLayout>

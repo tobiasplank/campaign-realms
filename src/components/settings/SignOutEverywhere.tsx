@@ -4,8 +4,9 @@
  */
 import { useState } from 'react';
 import Button from '../base/Button';
-import ConfirmDialog from '../base/ConfirmDialog';
+import Dialog from '../base/Dialog';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/base';
 import '../../i18n/parts/settings';
 import { apiFetch } from '../../lib/api/request';
 import { ACCOUNT_HEADER } from '../../lib/auth/accountGuard';
@@ -19,10 +20,10 @@ interface SignOutEverywhereProps {
   /** The page to go on with after signing in again */
   back?: string;
   /** The next step of "Secure your account" */
-  variant?: 'danger' | 'primary';
+  next?: boolean;
 }
 
-export default function SignOutEverywhere({ lang, userId, back, variant = 'danger' }: SignOutEverywhereProps) {
+export default function SignOutEverywhere({ lang, userId, back, next = false }: SignOutEverywhereProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.settings.devices;
   const [asking, setAsking] = useState(false);
@@ -47,12 +48,20 @@ export default function SignOutEverywhere({ lang, userId, back, variant = 'dange
 
   return (
     <>
-      <Button variant={variant} icon={variant === 'danger' ? 'log-out' : undefined} onClick={() => setAsking(true)}>
+      <Button variant={next ? 'primary' : 'danger'} icon={next ? undefined : 'log-out'} onClick={() => setAsking(true)}>
         {t.button}
       </Button>
-      <ConfirmDialog open={asking} title={t.question} keepLabel={dictionary.ui.cancel} label={t.button} closeLabel={dictionary.ui.close} busy={busy} onConfirm={() => void signOut()} onClose={() => setAsking(false)}>
-        {t.questionText}
-      </ConfirmDialog>
+      <Dialog open={asking} title={t.question} closeLabel={dictionary.ui.close} size="sm" onClose={() => setAsking(false)}>
+        <p>{t.questionText}</p>
+        <div className="mt-6 flex flex-col items-center gap-1">
+          <Button variant="primary" className="w-full max-w-80" busy={busy} onClick={() => void signOut()}>
+            {t.button}
+          </Button>
+          <Button variant="ghost" onClick={() => setAsking(false)}>
+            {dictionary.ui.cancel}
+          </Button>
+        </div>
+      </Dialog>
     </>
   );
 }

@@ -28,7 +28,6 @@ import { countPlayerAttention } from '../lib/campaign/players';
 import { storageNotice, type StorageNotice as StorageNoticeData } from '../lib/storage/quota';
 import { ownDocumentIds } from '../lib/documents/server';
 import { createSupabaseServerClient } from '../lib/supabase';
-import SettingsModal from '../components/settings/SettingsModal.astro';
 import { DEFAULT_CAMPAIGN_MODULES } from '../lib/campaign/modules';
 import type { Campaign, CampaignRole } from '../types/database.types';
 import type { CampaignArea } from '../lib/campaign/modules';
@@ -185,7 +184,6 @@ const menu = { categories, isDm, current, counts: { characters: playersAttention
     <CampaignMenu {...menu} title={campaignTitle} campaign={publicId} user={user} />
 
     <!-- Account Settings Modal for Profile Dropdown -->
-    {user && <SettingsModal user={user} />}
 
     <!-- Presence: being on any campaign page counts as online for "since your last visit" -->
     {campaign.id && user && <span hidden data-campaign-presence={campaign.id} />}
