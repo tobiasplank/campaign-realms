@@ -36,8 +36,8 @@ interface MapOverviewProps {
   onOpen: (id: string) => void;
   onAdd: () => void;
   onChange: (item: WholeMapItem, what: 'edit' | 'audience') => void;
-  /** Drawings without a finished map, those the search finds */
-  drafts?: ((query: string) => ReactNode) | false | null;
+  /** Drawings without a finished map, those the search finds; `none` where it finds neither */
+  drafts?: ((query: string, none: ReactNode) => ReactNode) | false | null;
 }
 
 /** Below this many maps a search finds nothing the eye doesn't */
@@ -105,6 +105,7 @@ export default function MapOverview({ lang, campaignId, items, graph, isDm, cove
       </li>
     );
   };
+  const none = count > 0 && folders.length === 0 && <p className="text-sm text-fg-secondary">{t.nothingFound}</p>;
   return (
     <div className="space-y-8" hidden={covered}>
       {!covered && (
@@ -116,7 +117,6 @@ export default function MapOverview({ lang, campaignId, items, graph, isDm, cove
           </HeaderPart>
         </>
       )}
-      {count > 0 && folders.length === 0 && <p className="text-sm text-fg-secondary">{t.nothingFound}</p>}
       {wide || folders.every(({ name }) => !name) ? (
         <ul className="realm-map-cards">{folders.flatMap((folder) => folder.maps.map(card))}</ul>
       ) : (
@@ -144,7 +144,7 @@ export default function MapOverview({ lang, campaignId, items, graph, isDm, cove
           );
         })
       )}
-      {drafts && drafts(query)}
+      {drafts ? drafts(query, none) : none}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 /** Drawings without a finished map in the overview of DM roles (plan 20261224_plan_map_drawing.md, section 5). */
+import type { ReactNode } from 'react';
 import ActionMenu from '../../base/ActionMenu';
 import { useConfirmation } from '../../base/ConfirmBar';
 import Icon from '../../base/Icon';
@@ -16,11 +17,13 @@ interface DraftListProps {
   drafts: readonly DraftDrawing[];
   /** What the search of the overview looks for */
   query: string;
+  /** Stands here when the search finds neither a map nor a draft */
+  none: ReactNode;
   onOpen: (id: string) => void;
   onDeleted: () => void;
 }
 
-export default function DraftList({ lang, campaignId, drafts, query, onOpen, onDeleted }: DraftListProps) {
+export default function DraftList({ lang, campaignId, drafts, query, none, onOpen, onDeleted }: DraftListProps) {
   const { drafts: t, setUp } = getTranslations(lang).mapDrawing;
   const { ask, bar } = useConfirmation(setUp.cancel);
   const remove = async (id: string, title: string) => {
@@ -34,7 +37,7 @@ export default function DraftList({ lang, campaignId, drafts, query, onOpen, onD
     onDeleted();
   };
   const found = drafts.filter(({ title }) => hasWords(title ?? t.unread, query, lang));
-  if (found.length === 0) return null;
+  if (found.length === 0) return none;
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
