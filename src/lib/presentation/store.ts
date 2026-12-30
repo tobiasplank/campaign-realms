@@ -243,7 +243,12 @@ export async function deletePictures(context: Opened, pictures: readonly Pick<Op
   const ids = pictures.map(({ id }) => id);
   await changeStage(context, (stage) => ids.reduce(withoutPiece, stage));
   await changeQueue(context, (queue) => ids.reduce(unqueued, queue));
-  await changeAlbums(context, (albums) => withoutPictures(albums, ids));
+  try {
+    await changeAlbums(context, (albums) => withoutPictures(albums, ids));
+  } catch (err) {
+    // Albums this browser can't open keep the ids; who can open them skips ids without a picture
+    if (!(err instanceof StageUnreadableError)) throw err;
+  }
   for (const { id, payload } of pictures) {
     await saveWithRetry(() => deleteCampaignContent(context.campaignId, id));
     await deletePictureFiles(payload);

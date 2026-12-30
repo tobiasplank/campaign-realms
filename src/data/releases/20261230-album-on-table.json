@@ -1,0 +1,20 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "presentation",
+  "title": {
+    "en": "Show a whole album on the table",
+    "de": "Ein ganzes Album auf dem Tisch zeigen"
+  },
+  "points": [
+    {
+      "en": "Open an album under “Pictures” and choose “Show album”. It then lies beside the table, and only you see it there.",
+      "de": "Öffne unter „Bilder“ ein Album und wähle „Album zeigen“. Es liegt dann neben dem Tisch, und dort siehst nur du es."
+    },
+    {
+      "en": "“Next” and “Previous” put one picture after the other on the table for everyone.",
+      "de": "Mit „Nächstes“ und „Vorheriges“ legst du ein Bild nach dem anderen für alle auf den Tisch."
+    }
+  ],
+  "art": "banner-forest"
+}

@@ -65,6 +65,24 @@
       var(--realm-head-veil) 97%
     );
   }
+
+  /* And by day: clear between the name and the title, quiet from the title on (measured with every painting, 5.5:1 and more) */
+  :root[data-mode="light"] .realm-head-picture:not([data-tall]) img {
+    opacity: var(--realm-head-strength, 1);
+  }
+
+  :root[data-mode="light"] .realm-head-picture:not([data-tall])::after {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--realm-head-veil) 66%, transparent) 0,
+      color-mix(in srgb, var(--realm-head-veil) 8%, transparent) 16%,
+      color-mix(in srgb, var(--realm-head-veil) 24%, transparent) 27%,
+      color-mix(in srgb, var(--realm-head-veil) 66%, transparent) 40%,
+      color-mix(in srgb, var(--realm-head-veil) 74%, transparent) 55%,
+      color-mix(in srgb, var(--realm-head-veil) 86%, transparent) 66%,
+      var(--realm-head-veil) 97%
+    );
+  }
 }
 
 @media (min-width: 800px) {
