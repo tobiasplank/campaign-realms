@@ -351,6 +351,7 @@ export const PARTS = {
       'src/components/character/useItemCare.ts',
       'src/components/character/useOneWindow.ts',
       'src/components/character/useRepairOffers.ts',
+      'src/lib/campaign/coinStacks.ts',
       'src/lib/campaign/currency.ts',
       'src/lib/campaign/currencyKinds.ts',
       'src/lib/campaign/currencyStore.ts',
