@@ -1,0 +1,32 @@
+{
+  "audience": "dm",
+  "highlight": true,
+  "area": "players",
+  "title": {
+    "en": "NPCs work like characters",
+    "de": "NPCs funktionieren wie Charaktere"
+  },
+  "points": [
+    {
+      "en": "Every NPC has one page like a character: values, attacks, inventory and story, with a picture you upload there.",
+      "de": "Jeder NPC hat eine Seite wie ein Charakter: Werte, Angriffe, Inventar und Geschichte, dazu ein Bild zum Hochladen."
+    },
+    {
+      "en": "NPCs carry real items. Give one a weapon and it can attack with it.",
+      "de": "NPCs tragen echte Gegenstände. Gibst du einem eine Waffe, kann er damit angreifen."
+    },
+    {
+      "en": "After a fight, what defeated NPCs carried is in the loot. What you hand out leaves their inventory.",
+      "de": "Nach einem Kampf liegt in der Beute, was besiegte NPCs bei sich trugen. Was du verteilst, verlässt ihr Inventar."
+    },
+    {
+      "en": "When you change values, you decide whether they count only for this NPC or for its creature in the campaign content too.",
+      "de": "Änderst du Werte, entscheidest du, ob sie nur für diesen NPC gelten oder auch für seine Vorlage in den Kampagneninhalten."
+    }
+  ],
+  "details": {
+    "en": "You find NPCs under “Players & characters” in the tab “NPCs”. “New NPC” only asks for a name, role and picture, everything else you write on the page of the NPC. If you give it a stat block, it gets the matching weapons and armor. Players see an NPC once you reveal it, and never your notes for DMs. If the creature an NPC came from changes later, its page tells you, shows the differences and takes the new values over if you like.",
+    "de": "NPCs findest du unter „Spieler & Charaktere“ im Reiter „NPCs“. „Neuer NPC“ fragt nur nach Name, Rolle und Bild, alles Weitere schreibst du auf der Seite des NPC. Gibst du ihm einen Werteblock, bekommt er die passenden Waffen und Rüstungen. Spieler sehen einen NPC erst, wenn du ihn aufdeckst, und nie deine Notizen für DMs. Ändert sich später die Vorlage, aus der ein NPC entstanden ist, sagt dir seine Seite Bescheid, zeigt die Unterschiede und übernimmt die neuen Werte, wenn du möchtest."
+  },
+  "art": "empty-characters"
+}
