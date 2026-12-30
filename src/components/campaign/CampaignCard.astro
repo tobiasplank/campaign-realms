@@ -29,6 +29,8 @@ export interface CampaignCardData {
   isGameMaster: boolean;
   /** Every change of a sheet waits for an approval */
   approvesAll: boolean;
+  /** What decides whether a sheet waits (`sheetRulesMark`) */
+  rules: string;
 }
 
 interface Props {

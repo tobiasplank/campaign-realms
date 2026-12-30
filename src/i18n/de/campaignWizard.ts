@@ -37,7 +37,7 @@ export const texts: typeof english = {
       },
       deleteButton: "Kampagne endgültig löschen",
       deletingButton: "Lösche Kampagne...",
-      success: "Kampagne wurde erfolgreich gelöscht. Du wirst zum Dashboard weitergeleitet...",
+      success: "Kampagne wurde erfolgreich gelöscht. Du wirst zur Übersicht weitergeleitet...",
       error: "Fehler beim Löschen der Kampagne.",
       nameMismatch: "Der eingegebene Name stimmt noch nicht exakt mit dem Kampagnennamen überein.",
       onlyOwnerWarning: "Nur der Owner kann diese Kampagne löschen.",

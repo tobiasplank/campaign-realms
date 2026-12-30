@@ -15,6 +15,13 @@ export const DEFAULT_APPROVAL_MODE: ApprovalMode = 'violations';
 /** Settings form and API input; undefined for anything else */
 export const parseApprovalMode = (raw: unknown): ApprovalMode | undefined => APPROVAL_MODES.find((mode) => mode === raw);
 
+/**
+ * What decides besides the sheet itself whether it waits: the mode and the
+ * rules for characters. Compared only with itself, so an answer found out
+ * under other rules counts no longer (attention.ts).
+ */
+export const sheetRulesMark = (characterRules: Json, moduleSettings: Json | null | undefined): string => `${campaignApprovalMode(moduleSettings)} ${JSON.stringify(characterRules)}`;
+
 /** The mode in `module_settings`; campaigns that never chose one have the default */
 export const campaignApprovalMode = (moduleSettings: Json | null | undefined): ApprovalMode =>
   (isObject(moduleSettings) ? parseApprovalMode(moduleSettings.approval) : undefined) ?? DEFAULT_APPROVAL_MODE;

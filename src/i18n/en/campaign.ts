@@ -163,7 +163,7 @@ export const texts = {
       invalidTitle: "Invite not available",
       invalidText: "This invite does not exist, has expired, was revoked or has no uses left. Ask your game master for a new link.",
       enterCode: "Enter a code instead",
-      backToDashboard: "Back to dashboard",
+      backToDashboard: "Back to the overview",
     },
     manage: {
       button: "Invite",

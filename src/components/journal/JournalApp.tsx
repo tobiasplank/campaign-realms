@@ -29,7 +29,7 @@ import Tabs, { tabPanelProps } from '../base/Tabs';
 import AiTag from '../campaign/assistant/AiTag';
 import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
-import { useWide } from '../maps/useWide';
+import { useWide } from '../../lib/ui/useWide';
 import { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory, type VeilScope } from '../mentions/mentions';

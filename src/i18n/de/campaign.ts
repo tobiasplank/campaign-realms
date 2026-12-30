@@ -165,7 +165,7 @@ export const texts: typeof english = {
       invalidTitle: "Einladung nicht verfügbar",
       invalidText: "Diese Einladung existiert nicht, ist abgelaufen, wurde widerrufen oder ist aufgebraucht. Bitte deinen DM um einen neuen Link.",
       enterCode: "Stattdessen Code eingeben",
-      backToDashboard: "Zurück zum Dashboard",
+      backToDashboard: "Zurück zur Übersicht",
     },
     manage: {
       button: "Einladen",

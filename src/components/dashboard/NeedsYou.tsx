@@ -71,8 +71,8 @@ export default function NeedsYou({ lang, userId, items, unjudged, crowns, drafts
     let active = true;
     const add = (found: readonly OpenItem[]) => active && found.length > 0 && setJudged((list) => [...list, ...found]);
     setJudged([]);
-    const open = unjudged.filter(({ campaignId, sheets }) => {
-      const count = knownWaiting(campaignId, sheets);
+    const open = unjudged.filter(({ campaignId, rules, sheets }) => {
+      const count = knownWaiting(campaignId, rules, sheets);
       if (count) add([{ kind: 'approval', campaignId, count }]);
       return count === null;
     });

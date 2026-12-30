@@ -21,7 +21,7 @@ export const texts: typeof english = {
     showPassword: "Passwort anzeigen",
     back: "Zurück",
     backTo: "Zurück zu {page}",
-    backToDashboard: "Zurück zum Dashboard",
+    backToDashboard: "Zurück zur Übersicht",
     clearSearch: "Suche leeren",
     close: "Schließen",
     details: "Details",

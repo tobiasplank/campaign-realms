@@ -1,8 +1,7 @@
 /** English texts of the dashboards of members and campaigns (the typed source, see ../en.ts). */
 export const texts = {
   dashboard: {
-    title: "Dashboard",
-    overview: "Overview",
+    title: "Overview",
     welcomeUser: "Welcome back, {username}",
     firstWelcome: "Good to have you here, {username}",
     firstText: "Did you get an invitation? Then join with its code.",
@@ -210,7 +209,7 @@ export const texts = {
     levelUnknown: "Not added yet: the character's level can't be read right now. Please try again later.",
     answerFailed: "The answer could not be saved. Please try again.",
     unknownParty: "an adventuring party",
-    loadFailed: "The dashboard could not be loaded.",
+    loadFailed: "The overview could not be loaded.",
   },
   campaignWelcome: {
     pageTitle: "Welcome",

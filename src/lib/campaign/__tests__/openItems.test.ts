@@ -20,9 +20,9 @@ describe('counted', () => {
 describe('unjudgedOf', () => {
   it('keeps the sheets of each campaign together', () => {
     const sheet = (characterId: string) => ({ characterId, publicId: `p${characterId}`, at: '2026-12-28T10:00:00Z' });
-    expect(unjudgedOf([{ campaignId: 'a', ...sheet('1') }, { campaignId: 'b', ...sheet('2') }, { campaignId: 'a', ...sheet('3') }])).toEqual([
-      { campaignId: 'a', sheets: [sheet('1'), sheet('3')] },
-      { campaignId: 'b', sheets: [sheet('2')] },
+    expect(unjudgedOf([{ campaignId: 'a', rules: 'x', ...sheet('1') }, { campaignId: 'b', rules: 'y', ...sheet('2') }, { campaignId: 'a', rules: 'x', ...sheet('3') }])).toEqual([
+      { campaignId: 'a', rules: 'x', sheets: [sheet('1'), sheet('3')] },
+      { campaignId: 'b', rules: 'y', sheets: [sheet('2')] },
     ]);
   });
 });

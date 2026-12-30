@@ -19,7 +19,7 @@ export const texts = {
     showPassword: "Show password",
     back: "Back",
     backTo: "Back to {page}",
-    backToDashboard: "Back to the dashboard",
+    backToDashboard: "Back to the overview",
     clearSearch: "Clear search",
     close: "Close",
     details: "Details",

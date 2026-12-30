@@ -15,13 +15,13 @@ import type { OpenItem, UnjudgedSheets } from './openItems';
 import { counted } from './openItems';
 
 /** The item of one campaign, or none; null while the keys are locked */
-export async function judgeSheets(userId: string, { campaignId, sheets }: UnjudgedSheets): Promise<OpenItem[] | null> {
+export async function judgeSheets(userId: string, { campaignId, rules, sheets }: UnjudgedSheets): Promise<OpenItem[] | null> {
   const state = await loadIdentityState(userId);
   if (state.state !== 'unlocked') return null;
   const ids = new Set(sheets.map((sheet) => sheet.characterId));
   const [keys, records] = await Promise.all([ensureCampaignKeys(campaignId, state.identity), fetchCampaignRecords(campaignId)]);
   const settled = await settledCharacters(campaignId, records.filter((record) => ids.has(record.id)), keys, state.identity);
   const waiting = sheets.filter((sheet) => !settled.has(sheet.characterId));
-  rememberWaiting(campaignId, sheets, waiting.length);
+  rememberWaiting(campaignId, rules, sheets, waiting.length);
   return counted('approval', waiting.map(({ at }) => ({ campaignId, at })));
 }

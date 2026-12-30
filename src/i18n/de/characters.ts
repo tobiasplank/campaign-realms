@@ -313,7 +313,7 @@ export const texts: typeof english = {
     live: {
       gone: "Dieser Charakter gehört dir nicht mehr: Er wurde übergeben oder gelöscht.",
       npc: "Dieser Charakter ist jetzt ein NPC der Kampagne. Du findest ihn dort bei den NPCs.",
-      toDashboard: "Zum Dashboard",
+      toDashboard: "Zur Übersicht",
       moved: "Dein Charakter hat die Kampagne gewechselt oder verlassen oder wurde neu verschlüsselt. Lade die Seite neu, um weiterzumachen, und kopiere vorher, was du getippt hast.",
       movedLoaded: "Dein Charakter hat die Kampagne gewechselt oder verlassen oder wurde neu verschlüsselt. Die Seite wurde neu geladen.",
     },
@@ -328,7 +328,7 @@ export const texts: typeof english = {
       finishFailed: "Der Charakter konnte nicht mit deinen Schlüsseln neu verschlüsselt werden. Lade die Seite neu, um es erneut zu versuchen.",
       someone: "Ein DM",
       wizardToggle: "In Reserve für einen späteren Spieler parken",
-      wizardHint: "Zählt nicht zu deinem Charakterlimit. Übergib ihn unter „Spieler & Charaktere“ oder im Kampagnen-Dashboard an einen Spieler, sobald er fertig ist.",
+      wizardHint: "Zählt nicht zu deinem Charakterlimit. Übergib ihn unter „Spieler & Charaktere“ oder in der Übersicht der Kampagne an einen Spieler, sobald er fertig ist.",
       menuHandOver: "An ein Mitglied übergeben",
       menuReserve: "In Reserve verschieben",
       menuUnreserve: "Aus der Reserve nehmen",

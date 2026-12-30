@@ -210,7 +210,8 @@
 
   .realm-catalog .realm-catalog__list {
     padding-inline: 0;
-    border-image: none;
+    /* Not `border-image: none`: the build writes it as an empty value */
+    border-image-source: none;
   }
 
   .realm-catalog .realm-catalog__list > *::before,
