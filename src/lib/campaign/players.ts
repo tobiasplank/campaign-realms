@@ -1,6 +1,6 @@
 /**
  * Player management (plan section 7.11): what the server can tell without
- * decrypting. The ribbon counter adds party requests and completed
+ * decrypting. The menu counter adds party requests and completed
  * characters whose current sheet revision has no approval. The real
  * approval state (signature and hash) is checked in the browser.
  *
@@ -80,7 +80,7 @@ export async function listUnapprovedCharacters(supabase: ServerClient, campaignI
  * Open requests for the menu's badge. Sheets without an approval count only
  * where every change waits for one: which ones break a rule, only a browser
  * with the keys can say, and the dashboard then corrects the badge
- * (`realm:ribbon-badge`).
+ * (`tellCount`).
  */
 export async function countPlayerAttention(supabase: ServerClient, campaignId: string): Promise<number> {
   const [{ count: requests, error: requestsError }, { count: items, error: itemsError }, unapproved] = await Promise.all([

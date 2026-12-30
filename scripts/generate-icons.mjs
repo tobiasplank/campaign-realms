@@ -127,9 +127,9 @@ function fontLicense(pkg) {
  */
 const fontSources = [
   { family: 'Inter', pkgs: ['@fontsource-variable/inter'], authors: 'Rasmus Andersson', url: 'https://github.com/rsms/inter' },
-  { family: 'Cinzel', pkgs: ['@fontsource-variable/cinzel'], authors: 'Natanael Gama', url: 'https://github.com/NDISCOVER/Cinzel' },
   { family: 'EB Garamond', pkgs: ['@fontsource-variable/eb-garamond'], authors: 'Georg Duffner, Octavio Pardo', url: 'https://github.com/octaviopardo/EBGaramond12' },
   { family: 'Alegreya', pkgs: ['@fontsource-variable/alegreya'], authors: 'Juan Pablo del Peral, Huerta Tipográfica', url: 'https://github.com/huertatipografica/Alegreya' },
+  { family: 'Alegreya Sans', pkgs: ['@fontsource/alegreya-sans'], author: 'Juan Pablo del Peral, Huerta Tipográfica', url: 'https://github.com/huertatipografica/Alegreya-Sans' },
   { family: 'IM Fell English and IM Fell English SC', pkgs: ['@fontsource/im-fell-english', '@fontsource/im-fell-english-sc'], author: 'Igino Marini', url: 'https://iginomarini.com/fell/' },
   { family: 'Pirata One', pkgs: ['@fontsource/pirata-one'], authors: 'Rodrigo Fuenzalida, Nicolas Massi' },
   { family: 'Homemade Apple', pkgs: ['@fontsource/homemade-apple'], author: 'Font Diner' },
@@ -317,7 +317,7 @@ const licenses = [
   'origin. No font or icon is loaded from an external service at runtime.',
   '',
   'Rules content is limited to the System Reference Document 5.2.1 and, for a few creatures, 5.1 (CC-BY-4.0).',
-  'CampaignRealms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.',
+  'Campaign Realms is a 5E-compatible tool and is not affiliated with or endorsed by Wizards of the Coast.',
   '',
   '## Fonts',
   '',
@@ -341,7 +341,7 @@ const licenses = [
   '',
   ...objects.flatMap(objectLines),
   '',
-  ...(artSection ? ['## Artwork', '', 'The default pictures in public/art are AI-generated for CampaignRealms; the prompts follow our brief (no official D&D content, no imitation of named artists).', '', artSection, srdPictureSection] : []),
+  ...(artSection ? ['## Artwork', '', 'The default pictures in public/art are AI-generated for Campaign Realms; the prompts follow our brief (no official D&D content, no imitation of named artists).', '', artSection, srdPictureSection] : []),
 ].join('\n');
 writeFileSync(resolve(root, 'THIRD_PARTY_LICENSES.md'), licenses);
 

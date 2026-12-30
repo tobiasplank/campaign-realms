@@ -34,10 +34,11 @@ export function generateRecoveryCodes(count = 8): string[] {
 }
 
 /**
- * Calculates SHA-256 hex hash of a string
+ * SHA-256 digest of a code as it was given out, also when it was typed without its dash or with spaces
  */
 export async function hashRecoveryCode(code: string): Promise<string> {
-  const normalized = code.trim().toUpperCase();
+  const typed = code.replace(/[\s\-\u2010-\u2015]/g, '').toUpperCase();
+  const normalized = `${typed.slice(0, 4)}-${typed.slice(4)}`;
   const encoder = new TextEncoder();
   const data = encoder.encode(normalized);
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);

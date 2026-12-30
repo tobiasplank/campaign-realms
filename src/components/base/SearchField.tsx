@@ -36,7 +36,7 @@ export default function SearchField({ label, value, onChange, placeholder, clear
 
   return (
     <div className={className ? `space-y-1.5 ${className}` : 'space-y-1.5'}>
-      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'text-sm font-medium text-fg'}>
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'realm-field-label'}>
         {label}
       </label>
       <div className="realm-search">
@@ -49,7 +49,7 @@ export default function SearchField({ label, value, onChange, placeholder, clear
           placeholder={placeholder}
           autoComplete="off"
           spellCheck={false}
-          className="realm-input realm-search__input"
+          className="realm-input realm-input--field realm-search__input"
           role={combobox ? 'combobox' : undefined}
           aria-controls={combobox?.listId}
           aria-expanded={combobox ? combobox.expanded : undefined}

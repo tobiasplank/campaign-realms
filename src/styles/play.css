@@ -90,11 +90,11 @@
   }
 
   /* The hint of the table stands above the hexagon, the page ends above both */
-  body:not(.realm-workspace) .realm-fight-pill {
+  body:not(.realm-workspace) .realm-live {
     bottom: calc(5.5rem + var(--realm-bottom-inset));
   }
 
-  body:has(.realm-fight-pill):not(.realm-workspace) {
+  body:has(.realm-live):not(.realm-workspace) {
     padding-bottom: 10rem;
   }
 }
@@ -547,7 +547,7 @@
   border: 1px solid var(--realm-border-accent);
   background: var(--realm-bg-canvas);
   color: var(--realm-text-accent);
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   line-height: 1.125rem;
   text-align: center;
 }
@@ -717,7 +717,7 @@
   padding: 0.25rem 0.75rem;
   border: 1px solid var(--realm-border-subtle);
   border-radius: 999px;
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   color: var(--realm-text-secondary);
   background: var(--realm-bg-sunken);
 }
@@ -780,9 +780,7 @@
 
 /* ==========================================================================
    Fantasy identity foundation (plan 20261219, phase 5 F0): numerals,
-   textured surfaces, dividers and list rules. The frame set on <html>
-   (`data-frame`, from the appearance settings) picks the ornaments;
-   `schlicht` turns them off (flat surface, diamond divider, plain lines).
+   the vitals of the sheet. Surfaces, lines and buttons: paint.css.
    Styleguide: /dev/styleguide (development only).
    ========================================================================== */
 
@@ -791,11 +789,6 @@
 .realm-num {
   font-family: var(--realm-font-numeric);
   font-variant-numeric: lining-nums tabular-nums;
-}
-
-/* Theme texture on small elements: over their own background color */
-:root:not([data-frame="schlicht"]) :is(.realm-capsule, .realm-doll-slot, .realm-save-pill) {
-  background-image: var(--realm-texture);
 }
 
 .realm-vitals {
@@ -1051,7 +1044,7 @@
 }
 
 .realm-potion__max {
-  font-size: 0.8rem;
+  font-size: var(--text-2xs);
   opacity: 0.85;
 }
 
@@ -1082,7 +1075,7 @@
   border-radius: 999px;
   background: var(--color-gold);
   color: #1d1606;
-  font-size: 0.8rem;
+  font-size: var(--text-2xs);
   font-weight: 700;
   box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
 }

@@ -59,7 +59,47 @@
   50% { opacity: 0.45; }
 }
 
-/* Time played, time left and time of day while a session runs: in the middle of the
+/* On campaign pages: one line in the header, a press folds it to its symbol */
+.realm-head-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  color: var(--realm-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.realm-head-clock[data-overdue] {
+  color: var(--realm-danger);
+}
+
+.realm-head-clock:hover {
+  color: var(--realm-action-hover);
+}
+
+.realm-head-clock:focus-visible {
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -2px;
+}
+
+/* No room for it in the header (fitHeader, src/lib/ui/campaignMenu.ts) */
+[data-tight~="clock"] .realm-head-clock__wide,
+[data-tight~="time"] .realm-head-clock > span {
+  display: none;
+}
+
+@media (max-width: 68.74rem) {
+  .realm-head-clock__wide {
+    display: none;
+  }
+}
+
+/* On the sheet of a character: time played, time left and time of day while a session runs: in the middle of the
    header on wide windows, else in a row below it that folds to a tab */
 .realm-session-clock {
   display: inline-flex;
@@ -69,7 +109,7 @@
   border: 1px solid var(--realm-border-subtle);
   border-radius: 999px;
   background: var(--realm-bg-card);
-  font-size: 0.9375rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -90,11 +130,6 @@
     padding-left: 0;
     border-left: 0;
   }
-
-  /* The way back stands beside it already; the title keeps its room */
-  :has(> [data-session-clock]:not(:empty)) [data-crumb] {
-    display: none;
-  }
 }
 
 /* 320px: values and fold button fit side by side */
@@ -102,7 +137,7 @@
   .realm-session-clock {
     gap: 0.5rem;
     padding: 0.25rem 0.5rem;
-    font-size: 0.875rem;
+    font-size: var(--text-2xs);
   }
 
   .realm-session-clock > * + * {
@@ -155,18 +190,17 @@
 }
 
 @media (min-width: 64rem) {
-  [data-session-clock]:not(:empty) {
+  :not(.realm-head__now) > [data-session-clock]:not(:empty) {
     display: flex;
     flex-shrink: 0;
   }
 
-  /* Equal halves on both sides keep it in the middle, the title gives way: in the
-     header itself on campaign pages, in its inner row on the character sheet */
-  :has(> [data-session-clock]:not(:empty)) > :not([data-session-clock]) {
+  /* Equal halves on both sides keep it in the middle, the title gives way */
+  :has(> [data-session-clock]:not(:empty)):not(.realm-head__now) > :not([data-session-clock]) {
     flex: 1 1 0;
   }
 
-  [data-session-clock] + * {
+  :not(.realm-head__now) > [data-session-clock] + * {
     justify-content: flex-end;
   }
 

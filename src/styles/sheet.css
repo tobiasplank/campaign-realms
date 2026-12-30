@@ -40,7 +40,7 @@
 }
 
 .realm-portrait-choice:focus-visible {
-  outline: 2px solid var(--realm-focus-ring);
+  outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: 2px;
 }
 
@@ -209,7 +209,7 @@ button.realm-save-pill:hover {
   border-radius: 9999px;
   background: var(--realm-text-accent);
   color: var(--realm-bg-canvas);
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   line-height: 1.25rem;
   text-align: center;
@@ -341,7 +341,7 @@ button.realm-save-pill:hover {
   /* The padding keeps focus rings of the cards inside the scroll area */
   .realm-inventory-main:has(.realm-doll) .realm-items__scroll {
     overflow-y: auto;
-    margin: 0 -0.25rem var(--realm-frame-inset, 0);
+    margin: 0 -0.25rem;
     padding: 0.25rem 0.5rem 0.25rem 0.25rem;
     scrollbar-width: thin;
     scrollbar-color: var(--realm-border-default) transparent;
@@ -488,7 +488,7 @@ button.realm-save-pill:hover {
   gap: 0.5rem;
   border-radius: inherit;
   color: var(--realm-text-heading);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   opacity: 0;
   transition: opacity 150ms;
@@ -531,7 +531,7 @@ button.realm-save-pill:hover {
 }
 
 .realm-socket__label {
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -542,7 +542,7 @@ button.realm-save-pill:hover {
 .realm-socket__note {
   max-width: 100%;
   overflow: hidden;
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   line-height: 1.25;
   text-align: center;
   color: var(--color-fg);
@@ -781,7 +781,7 @@ button.realm-save-pill:hover {
 
 .realm-item-card__rarity {
   flex-shrink: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   color: var(--realm-rarity);
 }
 
@@ -796,7 +796,7 @@ button.realm-save-pill:hover {
 
 /* The same colors under the name in the details; common as muted text like on its card */
 .realm-rarity-name {
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   color: var(--realm-rarity, var(--realm-text-muted));
 }
@@ -829,7 +829,7 @@ button.realm-save-pill:hover {
   gap: 0.5rem;
   margin-bottom: 0.4rem;
   font-family: var(--realm-font-heading);
-  font-size: 0.95rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   color: var(--color-gold);
 }
@@ -855,13 +855,13 @@ button.realm-save-pill:hover {
   padding: 0.375rem 0.5rem;
   border-radius: 0.5rem;
   background: var(--realm-bg-sunken);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
 }
 
 .realm-pack-list__icon {
   width: 2rem;
   height: 2rem;
-  font-size: 1rem;
+  font-size: var(--text-sm);
 }
 
 .realm-pack-list__main {
@@ -896,7 +896,7 @@ button.realm-pack-list__name:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   color: var(--realm-rarity);
 }
 
@@ -910,7 +910,7 @@ button.realm-pack-list__name:focus-visible {
 
 .realm-pack-list__type,
 .realm-pack-list__amount {
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   color: var(--color-fg-muted);
 }
 
@@ -984,7 +984,7 @@ button.realm-pack-list__name:focus-visible {
   border: 1px dashed var(--realm-border-default);
   border-radius: 0.5rem;
   color: var(--realm-text-faint);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   text-align: center;
 }
 
@@ -996,7 +996,7 @@ button.realm-pack-list__name:focus-visible {
   border: 1px solid var(--realm-border-default);
   border-radius: 999px;
   background: var(--realm-bg-sunken);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   cursor: grab;
 }
 
@@ -1024,7 +1024,7 @@ button.realm-pack-list__name:focus-visible {
 .realm-loose__hint {
   margin-bottom: 0.5rem;
   color: var(--realm-text-gold);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   text-align: center;
 }
 
@@ -1087,7 +1087,7 @@ button.realm-pack-list__name:focus-visible {
   justify-content: space-between;
   gap: 0.5rem;
   margin-top: 0.3rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   color: var(--color-fg-muted);
 }
 
@@ -1147,7 +1147,7 @@ button.realm-pack-list__name:focus-visible {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: 0.375rem 1rem;
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
 }
 
 .realm-item-facts > div {
@@ -1354,7 +1354,7 @@ button.realm-pack-list__name:focus-visible {
   border-inline: 1px solid var(--realm-border-subtle);
   background: var(--realm-bg-sunken);
   color: var(--realm-text-primary);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
   appearance: textfield;
@@ -1584,14 +1584,7 @@ button.realm-pack-list__name:focus-visible {
   box-shadow: inset 3px 0 0 var(--realm-border-gold);
 }
 
-/* Only where the texture carries the look (plan 20261220_plan_session_and_sheet_polish.md, 3.7):
-   medallions, vital capsules, saving throws and equipment slots; tiles and cards stay plain.
-   Medallions take their own tile size, so each shows part of the pattern (3.5). */
-:root:not([data-frame="schlicht"]) .realm-medal__ring {
-  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 70%), var(--realm-texture-medal), var(--realm-bg-sunken);
-}
-
-/* Rarity keeps its gradient on item cards, without the texture */
+/* Rarity gives item cards a soft gradient */
 .realm-item-card:not([data-rarity='mundane']) {
   background-image: linear-gradient(135deg, color-mix(in srgb, var(--realm-rarity) 12%, transparent), transparent 60%);
 }
@@ -1605,12 +1598,12 @@ button.realm-pack-list__name:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
-  padding: 1.5rem 1.25rem calc(1.5rem + var(--realm-frame-foot, 0px));
+  padding: 1.5rem 1.25rem 1.5rem;
 }
 
 @media (min-width: 640px) {
   .realm-sheet-head {
-    padding: 2rem 2.25rem calc(1.5rem + var(--realm-frame-foot, 0px));
+    padding: 2rem 2.25rem 1.5rem;
   }
 }
 
@@ -1718,7 +1711,7 @@ button.realm-medal {
   padding: 0.1rem 0.9rem;
   background: linear-gradient(var(--realm-gold-light, var(--color-gold)), var(--color-gold));
   color: #1d1606;
-  font-size: 0.9rem;
+  font-size: var(--text-2xs);
   font-weight: 700;
   clip-path: polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%, 12% 50%);
 }

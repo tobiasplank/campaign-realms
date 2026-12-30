@@ -17,10 +17,9 @@
 export const ICON_MANIFEST = {
   // ---------------------------------------------------------------------------
   // Emblems (Game Icons): detailed fantasy artwork. Only for large display
-  // sizes (>= 32px: brand badge, empty states, cover placeholders); at text
+  // sizes (>= 32px: empty states, cover placeholders); at text
   // size they lose their detail. Use Lucide symbols for buttons and labels.
   // ---------------------------------------------------------------------------
-  brand: 'game-icons:crossed-swords',
   'emblem-castle': 'game-icons:castle',
   'emblem-map': 'game-icons:treasure-map',
   'emblem-chest': 'game-icons:chest',
@@ -30,7 +29,7 @@ export const ICON_MANIFEST = {
   'emblem-silhouette': 'game-icons:person',
 
   // ---------------------------------------------------------------------------
-  // Module areas (own icons, src/lib/icons/custom.mjs): ribbon, menus and
+  // Module areas (own icons, src/lib/icons/custom.mjs): menu and
   // module headers. Same grid and stroke as Lucide.
   // ---------------------------------------------------------------------------
   'area-overview': 'realm:overview',
@@ -52,6 +51,7 @@ export const ICON_MANIFEST = {
   // Sign-in provider logos (Simple Icons): only on the SSO buttons
   // ---------------------------------------------------------------------------
   'provider-google': 'simple-icons:google',
+  'provider-discord': 'simple-icons:discord',
   'provider-github': 'simple-icons:github',
 
   // ---------------------------------------------------------------------------
@@ -141,6 +141,7 @@ export const ICON_MANIFEST = {
   prone: 'realm:prone',
   package: 'lucide:package',
   settings: 'lucide:settings',
+  compass: 'lucide:compass',
   bell: 'lucide:bell',
   'bell-off': 'lucide:bell-off',
   mail: 'lucide:mail',
@@ -192,6 +193,7 @@ export const ICON_MANIFEST = {
   'hard-drive': 'lucide:hard-drive',
   layers: 'lucide:layers',
   folder: 'lucide:folder',
+  filter: 'lucide:list-filter',
   palette: 'lucide:palette',
   type: 'lucide:type',
   sun: 'lucide:sun',
@@ -250,4 +252,4 @@ export const ICON_MANIFEST = {
 /** Only on the maps page (src/components/maps/) */
 export const MAP_ICONS = ['bring-to-front', 'brush', 'door', 'eraser', 'grid-lines', 'lasso', 'mask', 'pointer', 'prone', 'redo', 'room', 'route', 'ruler', 'send-to-back', 'wall', 'waves'];
 /** Only in what the server renders (.astro), never in an island */
-export const SERVER_ICONS = ['emblem-map', 'emblem-shield', 'layout-dashboard', 'log-in', 'mail-check', 'palette', 'provider-github', 'provider-google'];
+export const SERVER_ICONS = ['compass', 'emblem-map', 'emblem-shield', 'layout-dashboard', 'log-in', 'mail-check', 'palette', 'provider-discord', 'provider-github', 'provider-google'];

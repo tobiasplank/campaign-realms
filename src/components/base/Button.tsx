@@ -1,6 +1,7 @@
 /**
  * Button: React counterpart of Button.astro for interactive islands.
- * Styled by the token-based .realm-btn classes in global.css.
+ * Styled by the token-based .realm-btn classes in
+ * src/styles/paint.css, one `primary` per view.
  */
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import Icon, { type IconName } from './Icon';
@@ -8,8 +9,6 @@ import Icon, { type IconName } from './Icon';
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
-  /** Octagon: the fantasy shape of Button.astro for prominent calls to action */
-  shape?: 'default' | 'octagon';
   icon?: IconName;
   /** `danger-hover`: looks like its variant and turns red only on hover and focus (Delete beside equal actions) */
   tone?: 'danger-hover';
@@ -22,7 +21,6 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export default function Button({
   variant = 'secondary',
   size = 'md',
-  shape = 'default',
   icon,
   tone,
   busy = false,
@@ -33,7 +31,7 @@ export default function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const classes = ['realm-btn', `realm-btn--${variant}`, `realm-btn--${size}`, shape === 'octagon' && 'realm-btn--octagon', tone && `realm-btn--${tone}`, fullWidth && 'w-full', className]
+  const classes = ['realm-btn', `realm-btn--${variant}`, `realm-btn--${size}`, tone && `realm-btn--${tone}`, fullWidth && 'w-full', className]
     .filter(Boolean)
     .join(' ');
 

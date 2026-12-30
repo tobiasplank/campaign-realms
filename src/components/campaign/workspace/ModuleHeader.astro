@@ -1,41 +1,35 @@
 ---
 /**
- * ModuleHeader: head of a campaign area page (players, log, codex, quests …).
- * The area's thematic icon in a medallion, its name (styled like the
- * dashboard's section titles) and a short intro,
- * closed by an ornamental rule. The campaign's title is not repeated here:
- * the navbar already shows it.
+ * ModuleHeader: head of a campaign area page (quests, journal, world …): its
+ * name and one line about it upon the painting of the area. The campaign's
+ * title is not repeated here, the menu marks where one is.
  *
- * Slot: links or actions below the intro (e.g. "Past fights").
+ * Slots: links below the intro (e.g. "Past fights"); `actions` right of it.
  */
-import Heading from '../../base/Heading.astro';
-import Icon from '../../base/Icon.astro';
-import { AREA_EMBLEMS, type RibbonArea } from '../../../lib/campaign/modules';
+import HeadPicture from '../../base/HeadPicture';
+import { AREA_PICTURES, type CampaignArea } from '../../../lib/campaign/modules';
 import '../../../styles/campaign.css';
 
 interface Props {
-  area: RibbonArea;
+  area: CampaignArea;
   title: string;
   intro?: string;
 }
 
 const { area, title, intro } = Astro.props;
+const picture = AREA_PICTURES[area];
 ---
 
-<header class="realm-module-header">
-  <div class="realm-module-header__row">
-    <span class="realm-module-header__emblem" aria-hidden="true">
-      <Icon name={AREA_EMBLEMS[area]} size="1.375rem" />
-    </span>
-    <div class="min-w-0 space-y-1.5">
-      <Heading tagName="h1" tagSize="h3" variant="emerald" class="!mb-0 wrap-anywhere">
-        {title}
-      </Heading>
-      {intro && <p class="max-w-3xl text-sm text-fg-secondary">{intro}</p>}
-      <slot />
+{picture && <HeadPicture id={picture} />}
+<header class="realm-module-header realm-on-picture">
+  <div class="min-w-0 max-w-2xl space-y-2">
+    <h1 class="realm-module-header__title">{title}</h1>
+    {intro && <p class="text-fg">{intro}</p>}
+    <slot />
+  </div>
+  {Astro.slots.has('actions') && (
+    <div class="realm-picture-actions">
+      <slot name="actions" />
     </div>
-  </div>
-  <div class="realm-module-header__rule" aria-hidden="true">
-    <span class="realm-rule__mark"></span>
-  </div>
+  )}
 </header>

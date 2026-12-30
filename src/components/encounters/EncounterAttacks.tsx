@@ -37,7 +37,6 @@ import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightField';
 import '../../i18n/parts/terms';
 import '../../i18n/parts/vocabulary';
-import '../../i18n/parts/sheetSearchWords';
 import { formatMessage } from '../../lib/ui/format';
 import { plainTerm, termText } from '../../lib/terms/terms';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';

@@ -11,8 +11,11 @@ const server = vi.hoisted(() => ({
   error: null as null | { status?: number; code?: string },
   throws: false,
   level: 'aal1' as string | null,
+  by: 'mail' as string | null | undefined,
+  waiting: false,
   kept: vi.fn(),
 }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), readConfirmation: async () => server.by }));
 
 vi.mock('astro:middleware', () => ({ defineMiddleware: (handler: unknown) => handler, sequence: (...handlers: MiddlewareHandler[]) => handlers.at(-1) }));
 vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: false }) }));
@@ -31,6 +34,7 @@ vi.mock('../../supabase', () => ({
         return { data: { user: server.user }, error: server.error };
       },
       // What the stored session says about factors is never asked for
+      getSession: async () => ({ data: { session: null } }),
       mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: server.level, nextLevel: server.level }, error: null }) },
     },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { username: 'mira', public_key_x25519: 'key' }, error: null }) }) }) }),
@@ -47,7 +51,7 @@ async function ask(path: string, headers: Record<string, string> = {}): Promise<
     url,
     request: new Request(url, { headers }),
     locals: {},
-    cookies: { get: () => undefined, set: () => undefined, delete: () => undefined },
+    cookies: { get: () => undefined, has: () => server.waiting, set: () => undefined, delete: () => undefined },
     redirect: (to: string) => new Response(null, { status: 302, headers: { Location: to } }),
   } as unknown as APIContext;
   const response = await onRequest(context, async (to) => new Response(to ? `shows ${String(to)}` : 'page'));
@@ -57,12 +61,32 @@ async function ask(path: string, headers: Record<string, string> = {}): Promise<
   return response.status === 200 ? await response.text() : String(response.status);
 }
 
-beforeEach(() => Object.assign(server, { user: MIRA, error: null, throws: false, level: 'aal1' }));
+beforeEach(() => Object.assign(server, { user: MIRA, error: null, throws: false, level: 'aal1', by: 'mail', waiting: false }));
 
 describe('signed-in members', () => {
-  it('pass without a second factor', async () => {
+  it('pass with a mailed code', async () => {
     expect(await ask('/dashboard')).toBe('page');
     expect(await ask('/api/user/profile')).toBe('page');
+  });
+
+  it('confirm with a mailed code when nothing else says who they are', async () => {
+    server.by = null;
+    expect(await ask('/dashboard')).toBe('to /login/mfa?redirect=%2Fdashboard');
+    expect(await ask('/login/mfa')).toBe('page');
+    for (const path of ['/api/user/profile', '/api/events', '/api/auth/mfa/enroll', '/api/user/password', '/api/crypto/vault', '/api/admin/users']) expect(await ask(path)).toBe('401');
+    for (const path of ['/api/auth/mfa/challenge', '/api/auth/mfa/send', '/api/auth/logout', '/privacy']) expect(await ask(path)).toBe('page');
+    // No mail arrives: the link of an older one and the recovery seed still help
+    for (const path of ['/login/forgot?way=seed', '/api/auth/confirm?type=recovery']) expect(await ask(path)).toBe('page');
+    server.by = 'mail';
+    expect(await ask('/login/mfa')).toBe('to /dashboard');
+    expect(await ask('/login/forgot?way=seed')).toBe('to /dashboard');
+  });
+
+  it('reach the code page before there is a session, only while they wait for a code', async () => {
+    Object.assign(server, { user: null, error: { status: 400, code: 'session_missing' } });
+    expect(await ask('/login/mfa')).toBe('to /login');
+    server.waiting = true;
+    expect(await ask('/login/mfa')).toBe('page');
   });
 
   it('confirm the second factor their account has', async () => {
@@ -84,6 +108,7 @@ describe('while the sign-in can not be checked', () => {
     ['another request renews the same sign-in', { user: null, error: { status: 409 } }],
     ['the question fails', { throws: true }],
     ['the level is missing', { level: null }],
+    ['nobody knows whether it was confirmed', { by: undefined }],
   ])('shows so instead of the page when %s', async (_name, state) => {
     Object.assign(server, state);
     for (const path of ['/dashboard', '/campaigns/abc', '/catalog', '/assistant', '/join/abc', '/admin', '/login/mfa']) expect(await ask(path)).toBe('shows /unavailable');

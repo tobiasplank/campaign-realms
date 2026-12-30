@@ -4,12 +4,19 @@
  * the sign-in service returns for the request, never from the profile, user
  * metadata or the stored session: `next === 'aal2'` means the account has a
  * verified factor. Such accounts need an aal2
- * session for every page and API route except the MFA challenge itself. With
+ * session for every page and API route except the MFA challenge itself, or one
+ * from a remembered device that has shown the app before (never enough for the
+ * admin page, admin.ts). All other accounts need a session the server noted as
+ * confirmed: by a mailed code, a link from a mail or the recovery seed. With
  * the platform setting `mfa_enforced_globally`, accounts without a factor are
  * sent to the MFA setup first.
  */
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { errorCode } from '../api/errors';
+import { createSupabaseServiceClient } from '../supabase';
+import { PASSWORD_FORGOT_PATH } from './passwordReset';
+import { CODE_CHOICE_PATH } from './vaultOnboarding';
+import { readConfirmation, type ConfirmedBy } from './confirmedSessions';
 import type { Database } from '../../types/database.types';
 
 export type AssuranceLevel = 'aal1' | 'aal2';
@@ -18,6 +25,8 @@ export interface SessionAssurance {
   current: AssuranceLevel;
   /** aal2 when the account has a verified factor */
   next: AssuranceLevel;
+  /** How the server saw the second factor of an aal1 session; null when it didn't */
+  confirmed: ConfirmedBy | null;
 }
 
 export type MfaGateResult = 'pass' | 'challenge' | 'setup';
@@ -25,12 +34,23 @@ export type MfaGateResult = 'pass' | 'challenge' | 'setup';
 export const MFA_CHALLENGE_PATH = '/login/mfa';
 export const MFA_SETUP_PATH = '/onboarding/mfa';
 
-/** Reachable with an aal1 session although the account has a factor */
+/** Reachable before the second factor was shown */
 const CHALLENGE_PATHS = new Set([
   MFA_CHALLENGE_PATH,
   '/api/auth/mfa/challenge',
+  '/api/auth/mfa/send',
   '/api/auth/login',
   '/api/auth/logout',
+  // Another way in, which brings its own second factor: a link from a mail, the recovery seed, a provider
+  '/api/auth/confirm',
+  PASSWORD_FORGOT_PATH,
+  '/api/auth/forgot',
+  '/api/auth/seed-reset/challenge',
+  '/api/auth/seed-reset/complete',
+  '/api/auth/signin-sso',
+  '/api/auth/callback',
+  // Before that it changes only this device, never the account (language.ts)
+  '/api/user/language',
   '/imprint',
   '/privacy',
   '/maintenance',
@@ -40,6 +60,8 @@ const CHALLENGE_PATHS = new Set([
 const SETUP_PATHS = new Set([
   ...CHALLENGE_PATHS,
   MFA_SETUP_PATH,
+  // The step of new accounts, which then offers only the app
+  CODE_CHOICE_PATH,
   '/api/auth/mfa/enroll',
   '/api/auth/mfa/verify',
 ]);
@@ -51,16 +73,20 @@ export function hasMfaFactor(assurance: SessionAssurance): boolean {
   return assurance.next === 'aal2' || assurance.current === 'aal2';
 }
 
+/** Whether the session has shown the factor its account has now; one from before the app was set up hasn't */
+export function isConfirmed({ current, next, confirmed }: SessionAssurance): boolean {
+  if (current === 'aal2') return true;
+  return next === 'aal2' ? confirmed === 'app-device' : confirmed !== null;
+}
+
 /**
  * What the request needs before it may continue. `assurance` is null for
  * requests without a session.
  */
 export function mfaGate(pathname: string, assurance: SessionAssurance | null, enforcedGlobally: boolean): MfaGateResult {
   if (!assurance) return 'pass';
-  if (hasMfaFactor(assurance)) {
-    if (assurance.current === 'aal2' || CHALLENGE_PATHS.has(pathname)) return 'pass';
-    return 'challenge';
-  }
+  if (!isConfirmed(assurance)) return CHALLENGE_PATHS.has(pathname) ? 'pass' : 'challenge';
+  if (hasMfaFactor(assurance)) return 'pass';
   if (!enforcedGlobally) return 'pass';
   if (SETUP_PATHS.has(pathname) || SETUP_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return 'pass';
   return 'setup';
@@ -72,16 +98,19 @@ export function mfaGate(pathname: string, assurance: SessionAssurance | null, en
  * the account it returned, never from what the browser keeps beside the token.
  * Null when the level can't be read; the caller then lets nobody through.
  */
-export function sessionAssurance(user: Pick<User, 'factors'>, level: unknown): SessionAssurance | null {
+export function sessionAssurance(user: Pick<User, 'factors'>, level: unknown, confirmed: ConfirmedBy | null = null): SessionAssurance | null {
   if (level !== 'aal1' && level !== 'aal2') return null;
-  return { current: level, next: user.factors?.some((factor) => factor.status === 'verified') ? 'aal2' : level };
+  return { current: level, next: user.factors?.some((factor) => factor.status === 'verified') ? 'aal2' : level, confirmed };
 }
 
-/** The same for the request's session; `user` is the answer of `getUser()` in this request (no network call) */
-export async function readSessionAssurance(supabase: SupabaseClient<Database>, user: Pick<User, 'factors'>): Promise<SessionAssurance | null> {
+/** The same for the request's session; `user` is the answer of `getUser()` in this request. Asks the database only about an aal1 session */
+export async function readSessionAssurance(supabase: SupabaseClient<Database>, user: Pick<User, 'id' | 'factors'>): Promise<SessionAssurance | null> {
   try {
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    return sessionAssurance(user, data?.currentLevel);
+    if (data?.currentLevel !== 'aal1') return sessionAssurance(user, data?.currentLevel);
+    const { data: stored } = await supabase.auth.getSession();
+    const confirmed = await readConfirmation(createSupabaseServiceClient(), user.id, stored.session?.access_token);
+    return confirmed === undefined ? null : sessionAssurance(user, 'aal1', confirmed);
   } catch (err) {
     console.error('[auth] Reading the assurance level failed:', errorCode(err));
     return null;

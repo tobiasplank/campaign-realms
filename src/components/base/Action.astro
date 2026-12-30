@@ -11,8 +11,7 @@ import type { IconName } from '../../lib/icons/all';
 export interface ActionConfig {
   label: string;
   href?: string;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'gold' | 'danger';
-  shape?: 'default' | 'rounded' | 'pill' | 'octagon' | 'hexagon' | 'chamfered';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   size?: 'sm' | 'md' | 'lg';
   icon?: IconName;
 }
@@ -26,7 +25,6 @@ const {
   label,
   href,
   variant = 'primary',
-  shape = 'rounded',
   size = 'md',
   icon,
   class: className,
@@ -35,12 +33,12 @@ const {
 ---
 
 {href ? (
-  <Link href={href} variant={variant === 'danger' ? 'secondary' : variant} shape={shape} size={size} class={className} id={id}>
+  <Link href={href} variant={variant === 'danger' ? 'secondary' : variant} size={size} class={className} id={id}>
     {icon && <Icon name={icon} />}
     <span>{label}</span>
   </Link>
 ) : (
-  <Button type="button" variant={variant} shape={shape} size={size} class={className} id={id}>
+  <Button type="button" variant={variant} size={size} class={className} id={id}>
     {icon && <Icon name={icon} />}
     <span>{label}</span>
   </Button>

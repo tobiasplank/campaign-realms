@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "design-system": "minor",
+    "accounts": "patch",
+    "assistant": "patch"
+  },
+  "summary": "Show the new logo, a wax seal in the color of the chosen theme, on every page and in every mail, and write the name as Campaign Realms everywhere"
+}

@@ -1,0 +1,1002 @@
+/* Start page (redesign, stage 1): only src/pages/index.astro and
+   src/components/home/ use these classes. Paintings fade into the ground, the
+   samples stand on the surfaces of paint.css, papers and the roadmap on
+   parchment with ink of their own (the same in every theme and mode). */
+.realm-home {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  /* Parts of the ground as a veil over the paintings */
+  --veil: var(--realm-ground);
+}
+
+.realm-home > .realm-navbar {
+  background: none;
+  backdrop-filter: none;
+}
+
+.realm-home-main {
+  width: 100%;
+  max-width: 87rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+/* --- Paintings behind --------------------------------------------------- */
+.realm-home-backdrop {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.realm-home-backdrop .realm-art {
+  position: absolute;
+  inset: 0;
+}
+
+/* A pixel past the edges, or a hair of the painting shows there on uneven sizes */
+.realm-home-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+}
+
+.realm-home-backdrop[data-shade="hero"] {
+  top: 0;
+  height: 35rem;
+}
+
+.realm-home-backdrop[data-shade="hero"] img {
+  object-position: 70% 50%;
+}
+
+:root[data-mode="light"] .realm-home-backdrop[data-shade="hero"] img {
+  object-position: 36% 50%;
+}
+
+.realm-home-backdrop[data-shade="hero"]::after {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--veil) 84%, transparent) 2.5rem,
+    color-mix(in srgb, var(--veil) 14%, transparent) 8rem,
+    transparent 34%,
+    color-mix(in srgb, var(--veil) 72%, transparent) 60%,
+    var(--veil) 94%);
+}
+
+.realm-home-backdrop[data-shade="fight"] {
+  top: -4rem;
+  bottom: -4rem;
+}
+
+.realm-home-backdrop[data-shade="fight"]::after {
+  background:
+    linear-gradient(180deg, var(--veil) 1%, color-mix(in srgb, var(--veil) 76%, transparent) 26%, color-mix(in srgb, var(--veil) 76%, transparent) 62%, var(--veil) 99%);
+}
+
+.realm-home-backdrop[data-shade="join"] {
+  top: -3rem;
+  bottom: -2rem;
+}
+
+.realm-home-backdrop[data-shade="join"] .realm-art {
+  bottom: auto;
+  height: 22rem;
+}
+
+.realm-home-backdrop[data-shade="join"] img {
+  object-position: 50% 62%;
+}
+
+.realm-home-backdrop[data-shade="join"]::after {
+  background: linear-gradient(180deg, var(--veil) 1%, color-mix(in srgb, var(--veil) 10%, transparent) 7rem, color-mix(in srgb, var(--veil) 30%, transparent) 12rem, color-mix(in srgb, var(--veil) 86%, transparent) 17rem, var(--veil) 21.5rem);
+}
+
+/* --- Head and words ------------------------------------------------------ */
+.realm-home-anchors {
+  display: none;
+}
+
+.realm-home-hero {
+  padding-top: 13rem;
+}
+
+.realm-home-title {
+  max-width: 13em;
+}
+
+/* Phones: the head shows the emblem alone */
+.realm-home-name {
+  margin-bottom: 0.25rem;
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+@media (min-width: 40rem) {
+  .realm-home-name {
+    display: none;
+  }
+}
+
+.realm-home-lead {
+  max-width: 35rem;
+  margin-top: 0.875rem;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+}
+
+.realm-home-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  max-width: 26rem;
+  margin: 0.75rem -0.75rem 0;
+}
+
+.realm-home .realm-home-heading {
+  font-size: clamp(2.125rem, 1.6rem + 2.1vw, 3.125rem);
+  line-height: 1.05;
+}
+
+.realm-home-text {
+  max-width: 40rem;
+  margin-top: 0.75rem;
+  font-size: 1.1875rem;
+  line-height: 1.45;
+}
+
+.realm-home-points {
+  max-width: 40rem;
+  margin-top: 0.75rem;
+}
+
+.realm-home-points,
+.realm-home-roles {
+  font-size: var(--text-sm);
+}
+
+.realm-home-points > li {
+  min-height: 0;
+  padding: 0.5625rem 0;
+}
+
+.realm-home-part,
+.realm-home-pair,
+.realm-home-privacy,
+.realm-home-road,
+.realm-home-join {
+  position: relative;
+  margin-top: 4.5rem;
+  scroll-margin-top: 1.5rem;
+}
+
+.realm-home-part,
+.realm-home-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.realm-home-pair {
+  gap: 4rem;
+}
+
+.realm-home-pair:has(> div) {
+  gap: 2.5rem;
+}
+
+/* --- Foot: on the painting -------------------------------------------------- */
+.realm-home-foot {
+  position: relative;
+  padding: 2rem 0;
+}
+
+/* --- Rows of the samples -------------------------------------------------- */
+.realm-home-row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.5rem 0;
+  line-height: 1.3;
+}
+
+.realm-home-row :is(img, .realm-art) {
+  width: 4.375rem;
+  height: 3.875rem;
+  flex: none;
+  object-fit: cover;
+}
+
+.realm-home-row small,
+.realm-home-abilities dt {
+  font-size: var(--text-2xs);
+  color: var(--realm-ink-soft);
+}
+
+.realm-home-row--inside {
+  padding-left: 1.75rem;
+}
+
+.realm-home-entry {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: var(--realm-heading-entry);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* --- Character sheet ------------------------------------------------------ */
+.realm-home-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.realm-home-sheet__portrait {
+  height: 19rem;
+}
+
+.realm-home-sheet__portrait img {
+  object-position: 50% 12%;
+}
+
+.realm-home-abilities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0.875rem 0;
+}
+
+.realm-home-abilities > div {
+  padding: 0.75rem 0.5rem;
+  text-align: center;
+}
+
+/* A thin stroke between two values beside each other */
+.realm-home-abilities > div {
+  position: relative;
+}
+
+.realm-home-abilities > div:not(:nth-child(3n + 1))::before {
+  content: "";
+  position: absolute;
+  inset: 0.875rem auto 0.875rem 0;
+  width: 1px;
+  background: linear-gradient(transparent, var(--realm-ink) 25% 75%, transparent);
+  opacity: 0.22;
+}
+
+.realm-home-abilities dd {
+  font-family: var(--font-serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+/* --- Map -------------------------------------------------------------------- */
+.realm-home-map {
+  position: relative;
+  height: min(18rem, 80vw);
+  overflow: hidden;
+  container-type: size;
+}
+
+/* Phones show the middle of the map, larger than it would fit */
+.realm-home-map > picture,
+.realm-home-map > .realm-home-figure {
+  --map-w: max(100cqw, 175cqh);
+  --map-x: calc((100cqw - var(--map-w)) * 0.48);
+}
+
+.realm-home-map > picture > img {
+  position: absolute;
+  left: var(--map-x);
+  top: 0;
+  width: var(--map-w);
+  max-width: none;
+  height: auto;
+}
+
+.realm-home-figure {
+  position: absolute;
+  left: calc(var(--map-x) + var(--map-w) * var(--x));
+  top: var(--y);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  transform: translate(-50%, -1.25rem);
+}
+
+.realm-home-figure :is(img, i) {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 3px solid var(--figure);
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 15%;
+  background: var(--realm-screen-bg);
+  color: var(--realm-screen-text);
+}
+
+.realm-home-figure[data-side="party"] { --figure: var(--realm-forest-sprout); }
+.realm-home-figure[data-side="foe"] { --figure: var(--realm-danger-line); }
+.realm-home-figure[data-side="place"] { --figure: var(--realm-gold-light); }
+
+.realm-home-figure b {
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 0.375rem;
+  font-size: var(--text-2xs);
+  line-height: 1.35;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--realm-screen-bg) 88%, transparent);
+  color: var(--realm-screen-text);
+}
+
+.realm-home-compass {
+  position: absolute;
+  left: 1.25rem;
+  bottom: 1.25rem;
+  width: 4rem;
+  height: 4rem;
+}
+
+/* --- Fight -------------------------------------------------------------------- */
+.realm-home-order {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 0.875rem;
+}
+
+.realm-home-order > li {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: var(--text-2xs);
+}
+
+.realm-home-order > li :is(.realm-art, img) {
+  width: 100%;
+  aspect-ratio: 0.92;
+  object-fit: cover;
+}
+
+.realm-home-order > li[data-turn] {
+  flex: 1.35;
+  font-weight: 700;
+}
+
+.realm-home-order > li[data-turn]::after {
+  content: "";
+  display: block;
+  height: 6px;
+  margin: 1px 0.5rem 0;
+  background: var(--realm-lamp);
+  mask: var(--realm-line-gold);
+}
+
+/* --- Homebrew --------------------------------------------------------------- */
+.realm-home-homebrew {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+.realm-home-wear {
+  padding: 0.25rem 1rem 1rem;
+}
+
+.realm-home-wear li {
+  padding: 0.5rem 0;
+}
+
+.realm-home-wear li > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.realm-home-wear li b {
+  font-weight: 400;
+}
+
+.realm-home-wear li small {
+  font-size: var(--text-2xs);
+  color: var(--realm-ink-soft);
+}
+
+.realm-home-wear li[aria-current] b {
+  font-weight: 700;
+  color: var(--realm-lamp);
+}
+
+/* How much damage is left: a painted stroke that gets shorter */
+.realm-home-wear li > i {
+  display: block;
+  height: 6px;
+  margin-top: 0.25rem;
+  background: linear-gradient(90deg, var(--realm-ink-dim) var(--left), color-mix(in srgb, var(--realm-ink-dim) 22%, transparent) var(--left));
+  mask: var(--realm-line-gold);
+}
+
+.realm-home-wear li[aria-current] > i {
+  background: linear-gradient(90deg, var(--realm-lamp) var(--left), color-mix(in srgb, var(--realm-lamp) 22%, transparent) var(--left));
+}
+
+/* --- From notes into the campaign ------------------------------------------- */
+.realm-home-move {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.realm-home-move > ul {
+  width: 100%;
+}
+
+.realm-home-move__way {
+  font-size: 2rem;
+  color: var(--realm-lamp);
+  rotate: 90deg;
+}
+
+/* --- Papers -------------------------------------------------------------------- */
+.realm-home-paper,
+.realm-road {
+  --ink: #2b1c0d;
+  --ink-soft: #5a4524;
+  --ink-red: #8a2a16;
+  --ink-brown: #4a3216;
+  position: relative;
+  isolation: isolate;
+  color: var(--ink);
+  filter: drop-shadow(0 10px 14px rgb(8 14 6 / 0.42));
+}
+
+/* The sheet itself, its edge cut unevenly (deckle in src/lib/home/road.ts) */
+.realm-home-paper::before,
+.realm-road::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(120deg, rgb(255 250 230 / 0.25), transparent 40%, rgb(110 66 20 / 0.14)),
+    url("./paint/paperl.webp") #e5d3a8;
+  box-shadow: inset 0 0 34px rgb(130 84 30 / 0.26);
+  clip-path: var(--deckle);
+}
+
+.realm-home-papers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.5rem 2rem;
+  padding: 1.75rem 0.5rem 2rem;
+}
+
+.realm-home-paper {
+  width: 17.5rem;
+  max-width: 100%;
+  padding: 1.25rem 1.5rem 1.5rem;
+  line-height: 1.35;
+}
+
+.realm-home-paper b {
+  display: block;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.realm-home-paper[data-kind="wanted"] {
+  text-align: center;
+  transform: rotate(-2.2deg);
+}
+
+.realm-home-paper[data-kind="wanted"] img {
+  width: 100%;
+  height: 9rem;
+  margin: 0.625rem 0;
+  object-fit: cover;
+  filter: sepia(0.35);
+}
+
+.realm-home-paper[data-kind="letter"] {
+  margin-top: 2.5rem;
+  padding-bottom: 2.25rem;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  transform: rotate(2.4deg);
+}
+
+.realm-home-paper[data-kind="notes"] {
+  font-family: var(--font-serif);
+  font-size: 1.1875rem;
+  transform: rotate(-1.8deg);
+}
+
+.realm-home-paper[data-kind="notes"] p {
+  margin-top: 0.625rem;
+}
+
+.realm-home-paper[data-kind="letter"] p + p {
+  margin-top: 0.5rem;
+}
+
+.realm-home-paper[data-kind="letter"] img {
+  position: absolute;
+  right: 1rem;
+  bottom: -1.125rem;
+}
+
+/* --- Privacy and joining ------------------------------------------------------- */
+.realm-home-privacy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.875rem;
+}
+
+.realm-home-privacy > img {
+  display: none;
+  mask: var(--realm-picture-edge);
+}
+
+:root[data-mode="light"] .realm-home-privacy > img {
+  mix-blend-mode: multiply;
+  mask: radial-gradient(closest-side, #000 70%, transparent);
+}
+
+.realm-home-join {
+  padding: 12rem 0 2rem;
+}
+
+.realm-home-join__ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  margin: 1.5rem 0.75rem 0;
+}
+
+/* --- Roadmap: the way beside a list ---------------------------------------------- */
+.realm-road {
+  margin: 0 -0.5rem;
+  padding: 1.5rem 1rem 1.75rem 0.75rem;
+}
+
+.realm-road__way {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+
+.realm-road__way[data-wide] {
+  display: none;
+}
+
+.realm-road__way path {
+  stroke: var(--ink-brown);
+  stroke-width: 4px;
+  stroke-linecap: round;
+  stroke-dasharray: 3px 13px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Strokes for what is behind us, dots for what lies ahead */
+.realm-road__way path[data-walked] {
+  stroke: var(--ink-red);
+  stroke-dasharray: none;
+  opacity: 0.85;
+}
+
+.realm-road .realm-road__heading {
+  padding-left: 3.25rem;
+  color: var(--ink);
+}
+
+.realm-road__heading small {
+  margin-left: 0.375rem;
+  font-family: var(--realm-font-body);
+  font-size: var(--text-2xs);
+  color: var(--ink-soft);
+}
+
+.realm-road b {
+  display: block;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.realm-road :is(time, li small) {
+  display: block;
+  font-size: var(--text-2xs);
+  line-height: 1.25;
+  color: var(--ink-soft);
+}
+
+.realm-road li {
+  --sway: -0.4375rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 4.25rem;
+  padding: 0.5rem 0 0.5rem 3.25rem;
+}
+
+.realm-road li:nth-child(even) {
+  --sway: 0.4375rem;
+}
+
+.realm-road ol[data-part="done"] li {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.125rem;
+}
+
+.realm-road li > img {
+  width: 4.75rem;
+  height: 4.75rem;
+  flex: none;
+  mix-blend-mode: multiply;
+  mask: radial-gradient(closest-side, #000 66%, transparent);
+}
+
+/* A cross where we were, a ring where we are going */
+.realm-road li::after {
+  content: "";
+  position: absolute;
+  left: calc(1.5rem + var(--sway));
+  top: 50%;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 3px solid var(--ink-brown);
+  border-radius: 50%;
+  background: #f3e6c6;
+  transform: translate(-50%, -50%);
+}
+
+.realm-road ol[data-part="done"] li::after {
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(45deg, transparent 43%, var(--ink-red) 43% 57%, transparent 57%),
+    linear-gradient(-45deg, transparent 43%, var(--ink-red) 43% 57%, transparent 57%);
+}
+
+.realm-road__here {
+  position: relative;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin: 0.25rem 0 1.25rem -0.4375rem;
+}
+
+.realm-road ol + .realm-road__heading {
+  margin-top: 1rem;
+}
+
+.realm-road ol[data-part="planned"] li {
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  padding-block: 0.75rem;
+}
+
+/* The ring stands at the name, the picture below */
+.realm-road ol[data-part="planned"] li::after {
+  top: 1.5rem;
+}
+
+.realm-road__picture {
+  width: 100%;
+  max-width: 16rem;
+  height: 7.5rem;
+}
+
+.realm-road__colors {
+  display: flex;
+  flex-direction: column;
+  width: 13.75rem;
+  max-width: 100%;
+}
+
+.realm-road__colors i {
+  height: 1.875rem;
+  background: var(--realm-oil), var(--dab);
+  background-blend-mode: soft-light;
+  mask: var(--realm-stroke);
+}
+
+.realm-road__colors i:nth-child(1) { --dab: #315f30; margin-right: 1rem; }
+.realm-road__colors i:nth-child(2) { --dab: #8a3b2a; margin-left: 1rem; }
+.realm-road__colors i:nth-child(3) { --dab: #2f4f7a; margin-inline: 0.375rem 1.25rem; }
+.realm-road__colors i:nth-child(4) { --dab: #a8752a; margin-inline: 1.375rem 0.5rem; }
+
+/* --- Wider -------------------------------------------------------------------- */
+@media (min-width: 40rem) {
+  .realm-home-join__ways {
+    justify-content: flex-start;
+  }
+
+  .realm-home-sheet {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
+    gap: 2rem;
+    align-items: center;
+  }
+
+  .realm-home-sheet__portrait {
+    height: 26rem;
+  }
+
+  .realm-home-map {
+    height: 30rem;
+  }
+
+  .realm-home-compass {
+    left: auto;
+    right: 1.25rem;
+  }
+
+  .realm-home-ways {
+    justify-content: flex-start;
+    column-gap: 1.5rem;
+  }
+
+  .realm-home-privacy > img {
+    display: block;
+  }
+}
+
+@media (min-width: 48rem) {
+  .realm-home > .realm-navbar > div {
+    max-width: 87rem;
+    padding-inline: 3rem;
+  }
+
+  .realm-home-main {
+    padding: 0 3rem;
+  }
+
+  .realm-home-anchors {
+    display: flex;
+  }
+
+  .realm-home-backdrop[data-shade="hero"] {
+    height: 54rem;
+  }
+
+  .realm-home-backdrop[data-shade="hero"]::after {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--veil) 84%, transparent) 2.5rem, color-mix(in srgb, var(--veil) 16%, transparent) 7.5rem, transparent 45%, color-mix(in srgb, var(--veil) 72%, transparent) 82%, var(--veil) 99%),
+      linear-gradient(90deg, color-mix(in srgb, var(--veil) 90%, transparent) 0, color-mix(in srgb, var(--veil) 80%, transparent) 34%, transparent 66%);
+  }
+
+  .realm-home-backdrop[data-shade="join"] .realm-art {
+    bottom: 0;
+    height: auto;
+  }
+
+  .realm-home-backdrop[data-shade="join"]::after {
+    background:
+      linear-gradient(180deg, var(--veil) 1%, color-mix(in srgb, var(--veil) 22%, transparent) 40%, color-mix(in srgb, var(--veil) 45%, transparent) 70%, color-mix(in srgb, var(--veil) 94%, transparent) 88%, var(--veil)),
+      linear-gradient(90deg, color-mix(in srgb, var(--veil) 88%, transparent), color-mix(in srgb, var(--veil) 78%, transparent) 34%, transparent 66%);
+  }
+
+  .realm-home-hero {
+    padding-top: 8rem;
+    padding-bottom: 6rem;
+  }
+
+  .realm-home-lead {
+    font-size: 1.3125rem;
+  }
+
+  .realm-home-part,
+  .realm-home-pair,
+  .realm-home-privacy,
+  .realm-home-road {
+    margin-top: 7rem;
+  }
+
+  .realm-home-join {
+    margin-top: 5rem;
+    padding: 6rem 0 5rem;
+  }
+}
+
+/* The words lie over the middle of the painting: what it shows moves aside */
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .realm-home-backdrop[data-shade="hero"] img {
+    object-position: 42% 50%;
+  }
+
+  :root[data-mode="light"] .realm-home-backdrop[data-shade="hero"] img {
+    object-position: 20% 50%;
+  }
+
+  .realm-home .realm-home-backdrop[data-shade="hero"]::after {
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--veil) 84%, transparent) 2.5rem, color-mix(in srgb, var(--veil) 16%, transparent) 8rem, transparent 45%, color-mix(in srgb, var(--veil) 72%, transparent) 82%, var(--veil) 99%),
+      linear-gradient(90deg, color-mix(in srgb, var(--veil) 84%, transparent) 2.5rem, color-mix(in srgb, var(--veil) 76%, transparent) 62%, transparent 96%);
+  }
+}
+
+/* Very wide windows cut the painting above and below: the tower keeps its roof */
+@media (min-width: 112rem) {
+  :root:not([data-mode="light"]) .realm-home-backdrop[data-shade="hero"] img {
+    object-position: 70% 12%;
+  }
+}
+
+@media (min-width: 64rem) {
+  .realm-home-part {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 20fr);
+    gap: 4rem;
+    align-items: center;
+  }
+
+  .realm-home-part:is([data-look="sheet"], [data-look="assistant"]) {
+    grid-template-columns: minmax(0, 20fr) minmax(0, 13fr);
+  }
+
+  /* The sample first, its words beside it */
+  .realm-home-part:is([data-look="sheet"], [data-look="assistant"]) > :first-child {
+    order: 1;
+  }
+
+  .realm-home-part[data-look="fight"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    align-items: start;
+  }
+
+  .realm-home-homebrew {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+
+  .realm-home-move {
+    grid-template-columns: 15.5rem auto minmax(0, 1fr);
+  }
+
+  .realm-home-move__way {
+    rotate: none;
+  }
+
+  .realm-home-backdrop[data-shade="fight"]::after {
+    background:
+      linear-gradient(180deg, var(--veil) 1%, color-mix(in srgb, var(--veil) 34%, transparent) 26%, color-mix(in srgb, var(--veil) 40%, transparent) 62%, var(--veil) 99%),
+      linear-gradient(90deg, color-mix(in srgb, var(--veil) 88%, transparent), color-mix(in srgb, var(--veil) 78%, transparent) 34%, color-mix(in srgb, var(--veil) 44%, transparent) 62%);
+  }
+
+  .realm-home-part[data-look="fight"] > :last-child > ul {
+    border-radius: 0.875rem;
+    background: color-mix(in srgb, var(--veil) 80%, transparent) padding-box;
+  }
+
+  .realm-home-pair,
+  .realm-home-pair:has(> div) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5rem;
+  }
+
+  .realm-home-privacy > div {
+    max-width: 47.5rem;
+  }
+}
+
+/* The roadmap as one way over the whole parchment, where six steps fit beside each other */
+@media (min-width: 75rem) {
+  .realm-road {
+    height: 58rem;
+    margin: 0;
+    padding: 0;
+  }
+
+  .realm-road__way[data-wide] {
+    display: block;
+  }
+
+  .realm-road__way[data-narrow] {
+    display: none;
+  }
+
+  .realm-road .realm-road__heading {
+    position: absolute;
+    left: 3.9%;
+    margin: 0;
+    padding: 0;
+    font-size: 2rem;
+  }
+
+  .realm-road__heading[data-part="done"] { top: 5%; }
+  .realm-road__heading[data-part="now"] { top: 31%; }
+  .realm-road__heading[data-part="planned"] { top: 62%; }
+
+  .realm-road li,
+  .realm-road__here {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    display: block;
+    width: 13%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    text-align: center;
+    transform: translateX(-50%);
+  }
+
+  .realm-road ol[data-part] li::after {
+    left: 50%;
+    top: 0;
+  }
+
+  .realm-road ol[data-part="done"] li {
+    padding-top: 1.125rem;
+  }
+
+  .realm-road :is(time, li small) {
+    margin-top: 0.1875rem;
+  }
+
+  .realm-road li > img {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 0.875rem);
+    width: 6.5rem;
+    height: 6.5rem;
+    transform: translateX(-50%);
+  }
+
+  .realm-road ol:not([data-part="done"]) li > div {
+    padding-top: 1rem;
+  }
+
+  .realm-road ol[data-part="planned"] li {
+    width: 24%;
+  }
+
+  .realm-road ol[data-part="planned"] li > :first-child {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 1rem);
+    transform: translateX(-50%);
+  }
+
+  .realm-road ol[data-part="planned"] li b {
+    font-size: 1.625rem;
+  }
+
+  .realm-road__here {
+    width: 9rem;
+    transform: translate(-50%, -4rem);
+  }
+
+  .realm-road__here > img {
+    margin: 0.25rem auto 0;
+  }
+}

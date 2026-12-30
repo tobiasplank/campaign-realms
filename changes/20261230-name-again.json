@@ -1,0 +1,6 @@
+{
+  "parts": {
+    "accounts": "patch"
+  },
+  "summary": "Let someone who registers twice before confirming the address use the same name again"
+}

@@ -20,14 +20,14 @@ const { t } = Astro.locals;
 <SettingsSection title={t('settings.devices.title')} subtitle={t('settings.devices.subtitle')} icon="log-out">
   <div id="sign-out-everywhere" data-account={userId} data-messages={messagesAttribute({ failed: t('settings.devices.failed') })}>
     <div class="flex justify-end" data-devices-start>
-      <Button variant="secondary" size="sm" shape="rounded" data-devices-ask><Icon name="log-out" />{t('settings.devices.button')}</Button>
+      <Button variant="secondary" size="sm" data-devices-ask><Icon name="log-out" />{t('settings.devices.button')}</Button>
     </div>
     <div hidden data-devices-question role="alertdialog" aria-labelledby="sign-out-everywhere-question">
       <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-line bg-danger-surface p-3">
         <p id="sign-out-everywhere-question" class="text-sm text-fg">{t('settings.devices.question')}</p>
         <div class="ml-auto flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" size="sm" shape="rounded" data-devices-cancel>{t('ui.cancel')}</Button>
-          <Button variant="danger" size="sm" shape="rounded" data-devices-confirm>{t('settings.devices.confirm')}</Button>
+          <Button variant="ghost" size="sm" data-devices-cancel>{t('ui.cancel')}</Button>
+          <Button variant="danger" size="sm" data-devices-confirm>{t('settings.devices.confirm')}</Button>
         </div>
       </div>
     </div>

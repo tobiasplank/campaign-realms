@@ -9,7 +9,7 @@
   border: 1px solid var(--realm-border-control);
   border-radius: 0.625rem;
   color: var(--realm-text-primary);
-  font-size: 1rem;
+  font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
   transition: border-color 150ms, background-color 150ms;

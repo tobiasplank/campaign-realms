@@ -51,6 +51,7 @@ import { campaignLogsPath } from '../../../lib/campaign/paths';
 import { DEFAULT_LOG_FILTER, loadLogPage, logReader, logText, type LogEntry, type LogSeverity } from '../../../lib/campaign/logs';
 import type { AttentionCharacter, CampaignAttention } from '../../../lib/campaign/players';
 import { sessionReadiness, type PlayerReadiness } from '../../../lib/campaign/readiness';
+import { dashboardError, dashboardUrl, fetchAttention, tellWaiting } from '../../../lib/campaign/attention';
 import { AlreadyDecidedError } from '../../../lib/campaign/alreadyDecided';
 import { acceptPartyRequest, declinePartyRequest } from '../../../lib/campaign/parties';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
@@ -68,8 +69,8 @@ import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/
 import { useLogNpcNames, useLogTitles } from '../logs/useLogTitles';
 import { useEncounterTitles } from '../../encounters/useEncounterTitles';
 import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
-import { fetchWire, type ErrorFactory } from '../../../lib/api/client';
-import { arr, looseObject, nullable, obj, raw, str, type Parser } from '../../../lib/api/wire';
+import { fetchWire } from '../../../lib/api/client';
+import { arr, looseObject, nullable, raw, str } from '../../../lib/api/wire';
 import '../../../styles/campaign.css';
 import AttentionRow from './AttentionRow';
 import '../../../styles/dashboard.css';
@@ -109,35 +110,6 @@ const SEVERITY_ICON: Record<LogSeverity, { icon: IconName; tone: string }> = {
   info: { icon: 'info', tone: 'text-fg-muted' },
 };
 
-const dashboardError = (what: string): ErrorFactory => (status) => new Error(`${what} request failed (${status})`);
-const dashboardUrl = (campaignId: string) => `/api/campaigns/${campaignId}/dashboard`;
-
-const attentionCharacterWire = obj({ characterId: str, publicId: str, at: str });
-const attentionWire: Parser<CampaignAttention> = obj({
-  partyRequests: arr(obj({ partyId: str, characterId: str, createdAt: str })),
-  itemRequests: arr(obj({ characterId: str, createdAt: str })),
-  unapproved: arr(attentionCharacterWire),
-  proposals: arr(attentionCharacterWire),
-});
-
-interface DashboardState {
-  attention: CampaignAttention;
-  /** DM roles: last heartbeat per member */
-  presence: { userId: string; seenAt: string }[];
-  /** Players: own completed characters without an approval of the current sheet */
-  waiting: AttentionCharacter[];
-}
-
-const dashboardStateWire: Parser<DashboardState> = looseObject({
-  attention: attentionWire,
-  presence: arr(obj({ userId: str, seenAt: str })),
-  waiting: arr(attentionCharacterWire),
-});
-
-function fetchAttention(campaignId: string): Promise<DashboardState> {
-  return fetchWire(dashboardUrl(campaignId), undefined, dashboardStateWire, dashboardError('attention'), { requireSuccess: true });
-}
-
 /** Online markers move on without a reload */
 const READINESS_TICK_MS = 30 * 1000;
 
@@ -154,7 +126,7 @@ async function markLogsRead(campaignId: string, change: { logIds: string[] } | {
 
 function Zone({ icon, title, drawing, count, action, children }: { icon: IconName; title: string; /** Version of the small frame's drawing, so neighbours differ */ drawing: 1 | 2 | 3; count?: number; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="realm-frame realm-frame--standard p-5 space-y-4" data-drawing={drawing}>
+    <section className="realm-frame p-5 space-y-4" data-drawing={drawing}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 font-serif font-bold text-heading">
           <Icon name={icon} className="text-accent" />
@@ -187,7 +159,7 @@ const zoneArea = (campaignPublicId: string, zone: ZoneName) => `campaign:${campa
 /** A zone's frame and heading with grey bars; fills the height the zone had on the last visit */
 function ZonePlaceholder({ icon, title, drawing, children }: { icon: IconName; title: string; drawing: 1 | 2 | 3; children: ReactNode }) {
   return (
-    <section className="realm-frame realm-frame--standard h-full p-5" data-drawing={drawing}>
+    <section className="realm-frame h-full p-5" data-drawing={drawing}>
       <div className="h-full space-y-4 overflow-hidden">
         <h3 className="flex items-center gap-2 font-serif font-bold text-heading">
           <Icon name={icon} className="text-accent" />
@@ -647,8 +619,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
         if (!active) return;
         setStillApproved(held);
         // The server can't judge the sheets for the menu's badge; here they are counted
-        const sheets = attention.unapproved.filter((item) => !held.has(item.characterId)).length;
-        window.dispatchEvent(new CustomEvent('realm:ribbon-badge', { detail: { area: 'players', open: attention.partyRequests.length + attention.itemRequests.length + sheets } }));
+        if (isDm) tellWaiting(campaignId, attention, attention.unapproved.filter((item) => !held.has(item.characterId)).length);
       })
       .catch((err) => {
         console.warn('[dashboard] Checking approvals failed:', err);
@@ -657,7 +628,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
     return () => {
       active = false;
     };
-  }, [attention, waiting, campaignId, identity, records]);
+  }, [attention, waiting, campaignId, identity, records, isDm]);
 
   // Only a browser with the keys can tell answers worth reading from a plain yes, which the latest changes name anyway
   useEffect(() => {

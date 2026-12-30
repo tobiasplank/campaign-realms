@@ -38,7 +38,7 @@ const { campaign } = Astro.props;
 const banner = campaign.thumbnailUrl ? null : (campaign.banner ?? null);
 ---
 
-<Card href={campaignPath(campaign.publicId)} variant="interactive" shape="rounded" padding="none" class="group overflow-hidden flex flex-col">
+<Card href={campaignPath(campaign.publicId)} variant="interactive" padding="none" class="group overflow-hidden flex flex-col">
   <!-- Cover -->
   <div class="relative aspect-[16/9] w-full overflow-hidden bg-surface-sunken flex items-center justify-center border-b border-line-subtle">
     {campaign.thumbnailUrl ? (
@@ -59,7 +59,7 @@ const banner = campaign.thumbnailUrl ? null : (campaign.banner ?? null);
 
     <!-- Opaque, blurred backing keeps the translucent role tag readable on any cover image -->
     <span class="absolute top-3 left-3 z-10 inline-flex rounded-full bg-canvas/85 backdrop-blur-sm shadow-md">
-      <Tag variant={campaign.isGameMaster ? 'gold' : 'primary'} size="sm" shape="pill">
+      <Tag variant={campaign.isGameMaster ? 'gold' : 'primary'}>
         {t(roleNameKey(campaign.role))}
       </Tag>
     </span>

@@ -1,56 +1,57 @@
 ---
 /**
- * Layout of the sign-in, registration and recovery pages: a painted scene on
- * the left (a slim strip on top on small screens), the form on the right.
- * Without a painted scene the page keeps its plain background.
+ * Layout of the sign-in, registration and recovery pages (redesign, stage 2):
+ * a painting for each kind of page that runs out into the ground, the form
+ * upon the ground beside it. On phones the painting is a strip on top and the
+ * form begins on its lower end.
  */
 import Layout from './Layout.astro';
-import Card from '../components/base/Card.astro';
 import BrandLogo from '../components/base/BrandLogo.astro';
-import Artwork from '../components/base/Artwork';
+import Icon from '../components/base/Icon.astro';
+import ModePaintings from '../components/navigation/ModePaintings.astro';
 import SiteFooter from '../components/navigation/SiteFooter.astro';
-import { AUTH_SCENES } from '../lib/art';
+import { getTranslations } from '../i18n';
+import { AUTH_SCENES, type ArtId, type AuthScene } from '../lib/art';
 import '../styles/auth.css';
-const { t } = Astro.locals;
+const { t, locale } = Astro.locals;
 
 interface Props {
-  title?: string;
-  subtitle?: string;
+  title: string;
+  scene: AuthScene;
+  /** Where the arrow of phones leads */
+  back?: string;
   /** See Layout.astro */
   settingsModal?: boolean;
 }
 
-const { title, subtitle, settingsModal = true } = Astro.props;
-const scene = AUTH_SCENES.length > 0 ? AUTH_SCENES[Math.floor(Math.random() * AUTH_SCENES.length)] : null;
+const { title, scene, back, settingsModal = true } = Astro.props;
+/** Pages with little below the painting show more of it on phones */
+const tall = (['login', 'invite', 'mail'] satisfies AuthScene[]).some((name) => name === scene);
+const { dark: [dark, darkAt], light: [light, lightAt] } = AUTH_SCENES[scene];
+/** A phone shows the whole height of the painting, so a wide one is loaded wider than the screen */
+const sizesOf = (id: ArtId) => `(min-width: 64rem) max(82vw, 150vh), max(100vw, ${id.startsWith('banner-') ? 44 : 27}rem)`;
+const { scenes } = getTranslations(locale).auth;
+const isQuoted = (id: ArtId): id is ArtId & keyof typeof scenes => Object.hasOwn(scenes, id);
+const quotes = [...new Set<ArtId>([dark, light])].filter(isQuoted).map((id) => ({ id, text: scenes[id] }));
 ---
 
-<Layout title={title ? `${title} | ${t('nav.brand')}` : t('nav.brand')} footer={false} settingsModal={settingsModal}>
-  <div class="realm-auth">
-    {scene && (
-      <figure class="realm-auth__scene">
-        {/* The scene covers its column at full height, so a 3:2 picture is 150vh wide when the column is narrower */}
-        <Artwork id={scene} tint eager sizes="(min-width: 64rem) max(55vw, 150vh), 100vw" />
-        <figcaption class="realm-auth__caption">{t(`auth.scenes.${scene}`)}</figcaption>
-      </figure>
-    )}
-
+<Layout title={`${title} | ${t('nav.brand')}`} footer={false} settingsModal={settingsModal}>
+  <div class="realm-auth" data-tall={tall || undefined}>
+    <div class="realm-auth__scene" aria-hidden="true">
+      <ModePaintings dark={dark} light={light} positions={{ dark: darkAt, light: lightAt }} sizes={{ dark: sizesOf(dark), light: sizesOf(light) }} first />
+    </div>
+    <header class="realm-auth__head">
+      {back && <a href={back} class="realm-auth__back" aria-label={t('ui.back')}><Icon name="arrow-left" /></a>}
+      <BrandLogo href="/" size="md" />
+    </header>
+    {quotes.map(({ id, text }) => (
+      <p class="realm-auth__quote" data-quote-mode={dark === light ? undefined : id === dark ? 'dark' : 'light'}>{text}</p>
+    ))}
     <div class="realm-auth__side">
-      <header class="mb-8 text-center">
-        <BrandLogo href="/" size="md" class="transition-transform hover:scale-105 duration-200" />
-        {subtitle && (
-          <p class="text-xs text-fg-muted font-sans tracking-wide uppercase mt-1">
-            {subtitle}
-          </p>
-        )}
-      </header>
-
-      <main class="w-full max-w-md">
-        <Card shape="rounded" padding="lg" frame="standard">
-          <slot />
-        </Card>
+      <main class="realm-auth__form">
+        <slot />
       </main>
-
-      <SiteFooter variant="plain" />
+      <SiteFooter variant="plain" class="realm-auth__foot" />
     </div>
   </div>
 </Layout>

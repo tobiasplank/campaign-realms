@@ -8,15 +8,6 @@
   margin-inline: auto;
 }
 
-/* A column of its own for the dice hexagon at the bottom left (campaign.css), so it covers nothing at any
-   scroll position; on phones it sits beside the ribbon island */
-@media (min-width: 40rem) {
-  .realm-chase {
-    max-width: 86.25rem;
-    padding-left: 4.25rem;
-  }
-}
-
 /* Turn order as chips; on phones one row that scrolls */
 .realm-chase-order {
   display: flex;
@@ -175,7 +166,7 @@
   border-radius: 99px;
   background: var(--realm-bg-canvas);
   color: var(--realm-text-primary);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
 }
 
 .realm-chase-breath {

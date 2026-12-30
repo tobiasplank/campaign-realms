@@ -1,248 +1,187 @@
 ---
 /**
- * Second-factor challenge after sign-in: TOTP code or recovery code.
+ * The second factor after the password: the mailed code, the authenticator
+ * app's or a recovery code. What to ask for comes from src/lib/auth/codeStep.ts.
  */
-import Icon from '../../components/base/Icon.astro';
 import AuthLayout from '../../layouts/AuthLayout.astro';
 import Heading from '../../components/base/Heading.astro';
-import Input from '../../components/base/Input.astro';
+import CodeField from '../../components/base/CodeField.astro';
+import Checkbox from '../../components/base/Checkbox.astro';
 import Button from '../../components/base/Button.astro';
+import Link from '../../components/base/Link.astro';
+import Alert from '../../components/base/Alert.astro';
+import { codeStep } from '../../lib/auth/codeStep';
+import { PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
+import { safeRedirectPath } from '../../lib/http';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
+import '../../styles/auth.css';
 const { t } = Astro.locals;
+
+const back = safeRedirectPath(Astro.url.searchParams.get('redirect'));
+const step = await codeStep(Astro, back);
+if (step.leave !== null) return Astro.redirect(step.leave);
+const { factor, email, within, problem } = step;
+const byMail = factor === 'mail';
+
+// The address stands out; the sentence stays one text
+const [beforeAddress, afterAddress = ''] = t('auth.mfaChallenge.mailed', { email: '\0' }).split('\0');
 const pageTexts = messagesAttribute({
-  useTotpPrompt: t('auth.mfaChallenge.useTotpPrompt'),
-  useRecoveryPrompt: t('auth.mfaChallenge.useRecoveryPrompt'),
+  title: t('auth.mfaChallenge.title'),
+  recoveryTitle: t('auth.mfaChallenge.recoveryTitle'),
+  again: t('auth.mfaChallenge.again'),
+  fromApp: t('auth.mfaChallenge.fromApp'),
+  fromRecovery: t('auth.mfaChallenge.fromRecovery'),
   missingFields: t('auth.errors.missingFields'),
-  invalidCredentials: t('auth.errors.invalidCredentials'),
   serverError: t('auth.errors.serverError'),
 });
-
-// Verify user is in partial session
-const user = Astro.locals.user;
-if (!user) {
-  return Astro.redirect('/login');
-}
 ---
 
-<AuthLayout title={t('auth.mfaChallenge.title')} settingsModal={false}>
-  <div class="space-y-6 w-full">
-    <!-- Header matching Form.astro & LoginForm.astro -->
-    <div class="space-y-1 text-center">
-      <Heading tagName="h2" tagSize="h2" variant="default" class="font-bold">
-        {t('auth.mfaChallenge.title')}
-      </Heading>
-      <p class="text-xs text-fg-muted font-sans mt-1">
-        {t('auth.mfaChallenge.subtitle')}
-      </p>
-    </div>
+<AuthLayout title={t('auth.mfaChallenge.title')} scene="code" settingsModal={false} back={within ? back : undefined}>
+  <Heading tagName="h1" id="mfa-challenge-title">{t('auth.mfaChallenge.title')}</Heading>
+  <p id="mfa-challenge-hint" class="realm-auth__lead" hidden={Boolean(problem)}>
+    {byMail ? <>{beforeAddress}<strong class="break-words">{email}</strong>{afterAddress}</> : t('auth.mfaChallenge.fromApp')}
+  </p>
 
-    <!-- Error Alert Container matching Form.astro -->
-    <div
-      id="mfa-challenge-alert"
-      class="hidden p-3.5 rounded-lg bg-danger-surface border border-danger-line text-danger text-xs flex items-start gap-2.5 shadow-md transition-all"
-      role="alert"
-    >
-      <Icon name="warning" class="shrink-0 mt-0.5 text-base" />
-      <span id="mfa-challenge-alert-text" class="leading-relaxed"></span>
-    </div>
+  <Alert id="mfa-challenge-alert" tone="warning" class="mt-4" hidden={!problem}>{problem && t(`auth.errors.${problem}`)}</Alert>
 
-    <!-- Challenge Form Body -->
-    <form id="mfa-challenge-form" class="space-y-4 w-full">
-      <!-- Mode 1: TOTP 6-Digit Code Input -->
-      <div id="totp-input-container" class="space-y-2">
-        <Input
-          id="challenge-totp-code"
-          name="code"
-          type="text"
-          label={t('auth.mfaChallenge.totpLabel')}
-          placeholder={t('auth.mfaChallenge.totpPlaceholder')}
-          maxlength={6}
-          required={true}
-          autocomplete="one-time-code"
-          shape="default"
-          class="tracking-widest font-mono text-xl text-center"
-        />
+  {!problem && (
+    <form id="mfa-challenge-form" class="mt-5" data-factor={factor}>
+      <CodeField
+        id="challenge-code"
+        shape={byMail ? 'mail' : 'app'}
+        label={t(byMail ? 'auth.mfaChallenge.mailLabel' : 'auth.mfaChallenge.appLabel')}
+        recovery={!byMail}
+        required
+        autofocus
+      />
+      <div id="challenge-remember-field" class="mt-4">
+        <Checkbox name="remember" label={t('auth.mfaChallenge.remember')} description={t('auth.mfaChallenge.rememberHint')} />
       </div>
-
-      <!-- Mode 2: Recovery Code Input -->
-      <div id="recovery-input-container" class="space-y-2 hidden">
-        <Input
-          id="challenge-recovery-code"
-          name="recoveryCode"
-          type="text"
-          label={t('auth.mfaChallenge.recoveryLabel')}
-          placeholder={t('auth.mfaChallenge.recoveryPlaceholder')}
-          maxlength={12}
-          shape="default"
-          class="tracking-widest font-mono text-base text-center uppercase"
-        />
-      </div>
-
-      <!-- Mode Toggle Prompts -->
-      <div class="flex items-center justify-end text-xs">
-        <button
-          type="button"
-          id="toggle-challenge-mode-btn"
-          class="text-xs text-[var(--realm-text-accent)] hover:underline cursor-pointer"
-        >
-          {t('auth.mfaChallenge.useRecoveryPrompt')}
-        </button>
-      </div>
-
-      <!-- Submit Button -->
-      <div class="pt-2">
-        <Button
-          type="submit"
-          id="mfa-challenge-submit-btn"
-          variant="primary"
-          shape="octagon"
-          size="md"
-          fullWidth={true}
-          loadingLabel={t('auth.mfaChallenge.loadingButton')}
-        >
-          {t('auth.mfaChallenge.submitButton')}
+      <div class="realm-auth__ways">
+        <Button type="submit" id="mfa-challenge-submit-btn" loadingLabel={t('auth.mfaChallenge.loadingButton')}>
+          {t(within ? 'auth.mfaChallenge.confirmButton' : 'auth.mfaChallenge.submitButton')}
         </Button>
       </div>
+      {byMail && (
+        <>
+          <p class="realm-auth__note">{t('auth.mfaChallenge.notArrived')}</p>
+          <div class="realm-auth__ways !mt-1">
+            <Button variant="ghost" id="mfa-send-again-btn">{t('auth.mfaChallenge.sendAgain')}</Button>
+            <p id="mfa-sent-again" class="text-xs text-success" role="status"></p>
+          </div>
+        </>
+      )}
     </form>
-
-    <!-- Footer Section with Back to Login -->
-    <div class="text-center text-xs text-fg-muted pt-3 border-t border-line-subtle">
-      <form action="/api/auth/logout" method="POST" class="m-0">
-        <button
-          type="submit"
-          class="inline-flex min-h-6 items-center justify-center gap-1.5 text-xs text-fg-muted hover:text-fg-secondary transition-colors"
-        >
-          <Icon name="arrow-left" />
-          <span>{t('auth.mfaChallenge.backToLogin')}</span>
-        </button>
+  )}
+  <div class="realm-auth__ways !mt-0">
+    {!within && (byMail || problem) && <Link href={`${PASSWORD_FORGOT_PATH}?way=seed`}>{t(problem ? 'auth.mfaChallenge.withSeed' : 'auth.mfaChallenge.noMailbox')}</Link>}
+    {within ? (
+      <Link href={back}>{t('auth.mfaChallenge.back')}</Link>
+    ) : (
+      <form action="/api/auth/logout" method="POST">
+        <Button type="submit" variant="ghost">{t('auth.mfaChallenge.backToLogin')}</Button>
       </form>
-    </div>
+    )}
   </div>
 </AuthLayout>
 
 <div id="mfa-texts" data-messages={pageTexts} hidden></div>
 
 <script>
-    import { apiFetch } from '../../lib/api/request';
+  import { apiFetch } from '../../lib/api/request';
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
   import { watchSignOut } from '../../lib/auth/signOutForms';
+  import { readCodeField, refuseCode } from '../../lib/ui/codeField';
+  import { hideAlert, showAlert } from '../../lib/ui/alert';
+  import { setButtonBusy } from '../../lib/ui/button';
 
   watchSignOut();
 
   const texts = pageMessages('mfa-texts');
+  const form = document.getElementById('mfa-challenge-form') as HTMLFormElement | null;
+  const codeInput = document.getElementById('challenge-code') as HTMLInputElement | null;
+  const remember = document.getElementById('remember') as HTMLInputElement | null;
+  const hint = document.getElementById('mfa-challenge-hint');
+  const sendAgain = document.getElementById('mfa-send-again-btn') as HTMLButtonElement | null;
+  const sentAgain = document.getElementById('mfa-sent-again');
+  const submitBtn = document.getElementById('mfa-challenge-submit-btn') as HTMLButtonElement | null;
+  const title = document.getElementById('mfa-challenge-title');
 
-  function setupMfaChallenge() {
-    const form = document.getElementById('mfa-challenge-form') as HTMLFormElement | null;
-    if (!form) return;
+  const warn = (message: string) => showAlert('mfa-challenge-alert', message, 'warning');
+  const clear = () => {
+    hideAlert('mfa-challenge-alert');
+    if (sentAgain) sentAgain.textContent = '';
+  };
 
-    const totpContainer = form.querySelector('#totp-input-container');
-    const totpInput = form.querySelector('#challenge-totp-code') as HTMLInputElement | null;
-    const recoveryContainer = form.querySelector('#recovery-input-container');
-    const recoveryInput = form.querySelector('#challenge-recovery-code') as HTMLInputElement | null;
-    const toggleModeBtn = form.querySelector('#toggle-challenge-mode-btn') as HTMLButtonElement | null;
-    const alertBox = document.getElementById('mfa-challenge-alert');
-    const alertText = document.getElementById('mfa-challenge-alert-text');
-    const submitBtn = document.getElementById('mfa-challenge-submit-btn') as HTMLButtonElement | null;
-    const btnText = submitBtn?.querySelector('.btn-text');
-    const btnLoading = submitBtn?.querySelector('.btn-loading');
+  form?.addEventListener('realm:code-shape', () => {
+    const recovery = readCodeField('challenge-code').shape === 'recovery';
+    clear();
+    // A recovery code turns the app off, so there is nothing to remember
+    document.getElementById('challenge-remember-field')?.classList.toggle('hidden', recovery);
+    if (hint) hint.textContent = recovery ? texts.fromRecovery : texts.fromApp;
+    if (title) title.textContent = recovery ? texts.recoveryTitle : texts.title;
+  });
 
-    let isRecoveryMode = false;
+  /** Shows why it didn't work; when no code helps any more, only the way back is left */
+  const refuse = (message: string | undefined, over: boolean) => {
+    warn(message ?? texts.serverError);
+    if (!over) return;
+    form?.setAttribute('hidden', '');
+    hint?.setAttribute('hidden', '');
+  };
 
-    function showAlert(msg: string) {
-      if (alertBox && alertText) {
-        alertText.textContent = msg;
-        alertBox.classList.remove('hidden');
-      }
+  sendAgain?.addEventListener('click', async () => {
+    clear();
+    sendAgain.disabled = true;
+    try {
+      const data = await readAnswer(await apiFetch('/api/auth/mfa/send', { method: 'POST' }));
+      if (data.flag('success')) {
+        if (sentAgain) sentAgain.textContent = data.text('message') ?? '';
+        codeInput?.focus();
+      } else refuse(data.text('error'), data.flag('restart'));
+    } catch (err) {
+      console.error('[auth] Asking for another code failed:', err);
+      warn(texts.serverError);
+    } finally {
+      sendAgain.disabled = false;
     }
+  });
 
-    function hideAlert() {
-      if (alertBox) {
-        alertBox.classList.add('hidden');
-      }
-    }
-
-    // Toggle between TOTP app code and emergency recovery code
-    toggleModeBtn?.addEventListener('click', () => {
-      isRecoveryMode = !isRecoveryMode;
-
-      if (isRecoveryMode) {
-        totpContainer?.classList.add('hidden');
-        if (totpInput) totpInput.required = false;
-
-        recoveryContainer?.classList.remove('hidden');
-        if (recoveryInput) {
-          recoveryInput.required = true;
-          recoveryInput.focus();
-        }
-
-        toggleModeBtn.textContent = texts.useTotpPrompt;
-      } else {
-        recoveryContainer?.classList.add('hidden');
-        if (recoveryInput) recoveryInput.required = false;
-
-        totpContainer?.classList.remove('hidden');
-        if (totpInput) {
-          totpInput.required = true;
-          totpInput.focus();
-        }
-
-        toggleModeBtn.textContent = texts.useRecoveryPrompt;
-      }
-
-      hideAlert();
-    });
-
-    // Form submit
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      hideAlert();
-
-      const code = isRecoveryMode ? recoveryInput?.value.trim() : totpInput?.value.trim();
-
-      if (!code) {
-        showAlert(texts.missingFields);
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    clear();
+    const { code, shape } = readCodeField('challenge-code');
+    const recovery = shape === 'recovery';
+    if (!code) return refuseCode('challenge-code', texts.missingFields);
+    setButtonBusy(submitBtn, true);
+    try {
+      const response = await apiFetch('/api/auth/mfa/challenge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code,
+          type: recovery ? 'recovery' : 'totp',
+          redirect: new URLSearchParams(window.location.search).get('redirect'),
+          ...(remember?.checked && !recovery ? { remember: 'yes' } : {}),
+        }),
+      });
+      const data = await readAnswer(response);
+      if (response.ok && data.flag('success')) {
+        window.location.href = data.text('redirect') ?? '/dashboard';
         return;
       }
-
-      if (submitBtn) submitBtn.disabled = true;
-      btnText?.classList.add('hidden');
-      btnLoading?.classList.remove('hidden');
-      btnLoading?.classList.add('flex');
-
-      try {
-        const res = await apiFetch('/api/auth/mfa/challenge', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            code,
-            type: isRecoveryMode ? 'recovery' : 'totp',
-            redirect: new URLSearchParams(window.location.search).get('redirect'),
-          }),
-        });
-
-        const data = await readAnswer(res);
-
-        if (res.ok && data.flag('success')) {
-          window.location.href = data.text('redirect') ?? '/dashboard';
-        } else {
-          showAlert(data.text('error') ?? texts.invalidCredentials);
-        }
-      } catch (err) {
-        console.error('[auth] The second factor request failed:', err);
-        showAlert(texts.serverError);
-      } finally {
-        if (submitBtn) submitBtn.disabled = false;
-        btnText?.classList.remove('hidden');
-        btnLoading?.classList.add('hidden');
-        btnLoading?.classList.remove('flex');
-      }
-    });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupMfaChallenge);
-  } else {
-    setupMfaChallenge();
-  }
+      setButtonBusy(submitBtn, false);
+      const reason = data.text('error');
+      if (response.status !== 400 || !reason || data.flag('restart')) return refuse(reason, data.flag('restart'));
+      // The code is wrong and another try is left
+      refuseCode('challenge-code', reason);
+      const label = submitBtn?.querySelector('.btn-text');
+      if (label) label.textContent = texts.again;
+    } catch (err) {
+      console.error('[auth] The second factor request failed:', err);
+      warn(texts.serverError);
+      setButtonBusy(submitBtn, false);
+    }
+  });
 </script>

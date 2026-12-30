@@ -38,6 +38,7 @@ const OUTCOMES: [string, Outcome][] = [
   ['an account', refused(422, 'user_already_exists', 'User already registered')],
   ['an account, named by its address', refused(422, 'email_exists')],
   ['a mail a moment ago', refused(429, 'over_email_send_rate_limit', 'For security purposes, you can only request this after 40 seconds.')],
+  ['a mail that could not go out', refused(500, 'unexpected_failure', 'Error sending confirmation email')],
 ];
 
 describe.each([

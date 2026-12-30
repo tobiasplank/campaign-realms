@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { RibbonArea } from '../modules';
+import type { CampaignArea } from '../modules';
 import { countOpening, parseMenuUse, reorder, type MenuUse } from '../menuUse';
 
-const ORDER: RibbonArea[] = ['overview', 'encounters', 'codex', 'journal', 'logs'];
-const open = (use: MenuUse, area: RibbonArea, times: number, key = 'abc:dm') => {
+const ORDER: CampaignArea[] = ['overview', 'encounters', 'codex', 'journal', 'logs'];
+const open = (use: MenuUse, area: CampaignArea, times: number, key = 'abc:dm') => {
   let result = use;
   for (let index = 0; index < times; index += 1) result = countOpening(result, key, area, ORDER);
   return result;
@@ -59,10 +59,10 @@ describe('stored counts', () => {
     expect(parseMenuUse(JSON.stringify(use), 'me')).toEqual(use);
   });
 
-  it('counts areas that became tabs of one entry for that entry', () => {
-    const before = { owner: 'me', campaigns: { 'abc:dm': { counts: { quests: 4, maps: 2, documents: 1, logs: 3 }, next: ['overview', 'maps', 'logs', 'quests', 'documents'] } } };
+  it('goes on with what earlier menus counted', () => {
+    const before = { owner: 'me', campaigns: { 'abc:dm': { counts: { players: 4, materials: 2, documents: 1 }, next: ['overview', 'materials', 'players', 'documents'] } } };
     const read = parseMenuUse(JSON.stringify(before), 'me');
-    expect(read.campaigns['abc:dm']).toEqual({ counts: { materials: 7, logs: 3 }, next: ['overview', 'materials', 'logs'] });
+    expect(read.campaigns['abc:dm']).toEqual({ counts: { characters: 4, documents: 1 }, next: ['overview', 'characters', 'documents'] });
     expect(parseMenuUse(JSON.stringify(read), 'me')).toEqual(read);
   });
 

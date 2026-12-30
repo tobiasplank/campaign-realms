@@ -52,7 +52,7 @@
 .realm-folder-fold {
   border: 1px solid var(--realm-border-control);
   background: var(--realm-bg-canvas);
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
 }
 
 .realm-folder-fold:hover {

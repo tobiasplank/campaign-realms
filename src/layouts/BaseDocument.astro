@@ -11,24 +11,29 @@
  *   avoids a flash when the cookie is older than the latest local change.
  * - `data-mode` resolves 'system' with the OS color scheme; without one
  *   it stays dark (plan 20261215_plan_system_preferences.md).
- * - Loads only the frame drawings in force, each from its own stylesheet
- *   (src/lib/frameFiles.ts); the head script adds another one when the
- *   device's choice differs or a member picks it.
+ * - Shows the seal in the tab in the wax of the theme (src/lib/brand/seal.ts).
+ * - The theme `own` gets its colors in a style of the page, computed from
+ *   the member's three colors (src/lib/themeColors.ts).
+ * - A shared link shows the same picture and words for every page
+ *   (public/share-<language>.jpg), so it never names a campaign or a member.
  * - Asks for the heading font and the page's first data
  *   (`Astro.locals.early`, src/lib/api/early.ts) before anything else.
  */
 import '@fontsource-variable/inter';
-import '@fontsource-variable/cinzel';
 import '@fontsource-variable/eb-garamond';
-import '@fontsource-variable/alegreya';
+import '@fontsource/alegreya-sans/400.css';
+import '@fontsource/alegreya-sans/500.css';
+import '@fontsource/alegreya-sans/700.css';
+import '@fontsource/alegreya-sans/400-italic.css';
 import '../styles/global.css';
-import alegreyaFont from '@fontsource-variable/alegreya/files/alegreya-latin-wght-normal.woff2?url';
-import cinzelFont from '@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2?url';
+import textFont from '@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2?url';
 import garamondFont from '@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2?url';
 import interFont from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
-import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, DEFAULT_FRAMES, DEFAULT_SMALL_FRAMES, FRAME_SETS, LARGE_FRAMES, SMALL_FRAMES, appearanceToAttributes, resolveAppearance, type AppearanceKey, type HeadingFontSetting } from '../lib/appearance';
-import { FRAME_FILES, frameFilesFor } from '../lib/frameFiles';
+import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, LEGACY_THEMES, THEMES, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
+import { ownThemeCss, themeColors } from '../lib/themeColors';
+import { ownTabIcon } from '../lib/brand/colors';
 import { CLIENT_HEADER } from '../lib/versions/client';
+import { TAB_ICON_PREFIX, tabIconPath } from '../lib/brand/seal';
 import { ownVersion } from '../lib/versions/current';
 import type { Locale } from '../i18n';
 import type { UnitSystem } from '../lib/ui/units';
@@ -47,6 +52,7 @@ interface Props {
 }
 
 const { title, lang = Astro.locals.locale || 'en', htmlClass, bodyClass, units } = Astro.props;
+const { t } = Astro.locals;
 const stored = Astro.locals.user?.preferences.appearance ?? {};
 const appearance = resolveAppearance(Astro.cookies, stored);
 const appearanceAttributes = appearanceToAttributes(appearance);
@@ -56,17 +62,15 @@ const appearanceFields = (Object.entries(APPEARANCE_FIELDS) as [AppearanceKey, {
   stored: stored[key] === undefined ? null : String(stored[key]),
 }));
 const cookieMaxAge = APPEARANCE_COOKIE_MAX_AGE;
-const defaultFrames = DEFAULT_FRAMES;
-const frameSets = FRAME_SETS;
-const defaultSmallFrames = DEFAULT_SMALL_FRAMES;
-const smallFrames = SMALL_FRAMES;
-const largeFrames = LARGE_FRAMES;
-const frameFiles = FRAME_FILES;
-const shownFrames = frameFilesFor(appearanceAttributes);
-// The page's largest text is mostly a heading, so its font doesn't wait for the stylesheets
-const headingFonts: Record<HeadingFontSetting, string | null> = { alegreya: alegreyaFont, cinzel: cinzelFont, garamond: garamondFont, inter: interFont, serif: null };
-const headingFont = headingFonts[appearance.headingFont];
+// Headings and text wait for no stylesheet: their fonts are asked for first
+const firstFonts = appearance.fonts === 'plain' ? [interFont] : [garamondFont, textFont];
+const own = appearance.theme === 'own' ? { ground: appearance.ownBase, main: appearance.ownMain, accent: appearance.ownAccent } : null;
+const ownColors = own && ownThemeCss(own);
+const tabIcon = own ? ownTabIcon(themeColors(own, 'dark').seal) : tabIconPath(appearance.theme);
 const early = Astro.locals.early ?? [];
+const tabIconPrefix = TAB_ICON_PREFIX;
+const tabIconThemes = THEMES.filter((theme) => theme !== 'own');
+const legacyThemes = LEGACY_THEMES;
 const pageVersion = ownVersion();
 const clientHeader = CLIENT_HEADER;
 ---
@@ -76,11 +80,21 @@ const clientHeader = CLIENT_HEADER;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href={tabIcon} data-tab-icon />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/app.webmanifest" />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
-    {headingFont && <link rel="preload" as="font" type="font/woff2" href={headingFont} crossorigin />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={t('nav.brand')} />
+    <meta property="og:title" content={`${t('nav.brand')} · ${t('home.tagline')}`} />
+    <meta property="og:description" content={t('home.shared')} />
+    <meta property="og:image" content={new URL(`/share-${lang}.jpg`, Astro.url.origin).href} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    {firstFonts.map((href) => <link rel="preload" as="font" type="font/woff2" href={href} crossorigin />)}
     {early.length > 0 && (
       <script is:inline define:vars={{ early, pageVersion, clientHeader }}>
         // What the page asks for first, before its scripts are here (src/lib/api/early.ts)
@@ -94,10 +108,8 @@ const clientHeader = CLIENT_HEADER;
         }
       </script>
     )}
-    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, defaultFrames, frameSets, defaultSmallFrames, smallFrames, largeFrames, frameFiles, shownFrames }}>
+    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, legacyThemes, tabIconPrefix, tabIconThemes }}>
       try {
-        // Heading font values stored by earlier versions
-        const legacyHeadingFonts = { sans: 'inter' };
         for (const field of appearanceFields) {
           if (field.stored !== null) {
             // The account decides; this device keeps it for visits signed out
@@ -106,13 +118,9 @@ const clientHeader = CLIENT_HEADER;
             continue;
           }
           let value = localStorage.getItem(field.storageKey);
-          if (field.attribute === 'data-heading-font' && legacyHeadingFonts[value]) {
-            value = legacyHeadingFonts[value];
-          }
-          if (field.attribute === 'data-body-font' && value === 'garamond') value = 'system';
-          // The red theme was replaced by the violet one
-          if (field.attribute === 'data-theme' && value === 'crimson-dungeon') {
-            value = 'amethyst-sanctum';
+          // Themes of earlier versions (LEGACY_THEMES)
+          if (field.attribute === 'data-theme' && value && Object.hasOwn(legacyThemes, value)) {
+            value = legacyThemes[value];
             localStorage.setItem(field.storageKey, value);
           }
           if (value) document.documentElement.setAttribute(field.attribute, value);
@@ -134,55 +142,24 @@ const clientHeader = CLIENT_HEADER;
       } catch {
         // Old browsers without matchMedia listeners: the dark mode set by the server stays
       }
-      // Resolved frame set: the one chosen for the active theme, else the theme's default;
-      // the drawing of cards and lists likewise, by default the one of the frame set,
-      // and the large frame, by default the drawing of the cards
+      // The symbol in the browser's tab has the color of the theme
       try {
         const root = document.documentElement;
-        const resolveFrame = () => {
+        const link = document.querySelector('[data-tab-icon]');
+        const paintTab = () => {
           const theme = root.getAttribute('data-theme');
-          const chosen = (attribute, known, fallback) => {
-            let value = fallback;
-            for (const pair of (root.getAttribute(attribute) || '').split('|')) {
-              const [pairTheme, choice] = pair.split(':');
-              if (pairTheme === theme && known.includes(choice)) value = choice;
-            }
-            return value;
-          };
-          const show = (attribute, value) => {
-            if (root.getAttribute(attribute) !== value) root.setAttribute(attribute, value);
-          };
-          const frame = chosen('data-frames', frameSets, defaultFrames[theme] || 'schlicht');
-          show('data-frame', frame);
-          const small = chosen('data-small-frames', smallFrames, defaultSmallFrames[frame]);
-          show('data-small-frame', small);
-          const large = chosen('data-large-frames', largeFrames, small);
-          show('data-large-frame', large);
-          // As frameFilesFor in src/lib/frameFiles.ts
-          load('small-' + small);
-          load(large === 'classic' ? 'large-classic-' + frame : 'large-' + large);
-          load('set-' + frame);
+          // Own colors have no file: the server and the settings write their symbol (ownTabIcon, src/lib/brand/colors.ts)
+          if (theme === 'own') return;
+          const href = tabIconPrefix + (tabIconThemes.includes(theme) ? theme : tabIconThemes[0]) + '.svg';
+          if (link.getAttribute('href') !== href) link.setAttribute('href', href);
         };
-        // The drawings the server did not expect; until one is there the frame is a plain line
-        const loaded = new Set(shownFrames);
-        const load = (name) => {
-          if (!frameFiles[name] || loaded.has(name)) return;
-          loaded.add(name);
-          const link = document.createElement('link');
-          link.rel = 'stylesheet';
-          link.setAttribute('blocking', 'render');
-          link.href = frameFiles[name];
-          document.head.append(link);
-        };
-        // The previews in the appearance settings show every drawing
-        document.addEventListener('realm:all-frames', () => Object.keys(frameFiles).forEach(load));
-        resolveFrame();
-        new MutationObserver(resolveFrame).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-frames', 'data-small-frames', 'data-large-frames'] });
+        paintTab();
+        new MutationObserver(paintTab).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
       } catch {
-        // The frame set rendered by the server stays
+        // The symbol the server chose stays
       }
     </script>
-    {shownFrames.map((name) => <link rel="stylesheet" href={frameFiles[name]} />)}
+    {ownColors && <style is:inline id="realm-own-theme" set:html={ownColors} />}
     <slot name="head" />
   </head>
   <body class={bodyClass}>

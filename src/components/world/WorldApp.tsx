@@ -10,17 +10,14 @@ import Alert from '../base/Alert';
 import Button from '../base/Button';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
-import SelectField from '../base/SelectField';
 import Tabs, { tabPanelProps } from '../base/Tabs';
-import TextField from '../base/TextField';
 import IdentityGate from '../identity/IdentityGate';
-import WhereaboutsEditor from './WhereaboutsEditor';
 import type { MentionSource } from './WorldEntry';
 import WorldFolders, { useFolders, WorldResults } from './WorldFolders';
-import WorldPicker from './WorldPicker';
 import { useWorldGraph } from './useWorldGraph';
+import type { Editing } from './NodeForm';
 import type { Articles } from './WorldPicture';
-import { PersonLinkFields, usePersonLinks, type PersonLinkData } from './PersonLinks';
+import { usePersonLinks } from './PersonLinks';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
@@ -32,7 +29,6 @@ import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import { useCampaignKeys } from '../campaign/workspace/useCampaignKeys';
-import { ContentRequestError } from '../../lib/campaignContent/client';
 import { formatMessage } from '../../lib/ui/format';
 import { scrollBehavior } from '../../lib/ui/motion';
 import { whenIdle } from '../../lib/ui/whenIdle';
@@ -44,19 +40,19 @@ import { loadPartyJournal } from '../../lib/journal/store';
 import { mentionsOf } from '../../lib/mentions';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { WikiPayload } from '../../lib/wiki/entry';
-import { deleteWorldNode, descendantIds, importWorldNodes, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldTree, type WorldGraph, type WorldKind, type WorldNode, type WikiSource } from '../../lib/world';
-import { WORLD_LIMITS, WORLD_PERSON_TYPES, WORLD_TYPES, type WorldType } from '../../lib/world/node';
-import { NO_PERSON_LINKS, personLinksToSave, type PersonLinkValue } from '../../lib/world/secret';
+import { deleteWorldNode, descendantIds, importWorldNodes, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldTree, type WorldKind, type WikiSource } from '../../lib/world';
+import { NO_PERSON_LINKS } from '../../lib/world/secret';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import '../../styles/world.css';
+import { tellArea } from '../../lib/ui/campaignEvents';
 
 // Loaded when they are shown (fix plan S8)
+const WhereaboutsEditor = later(() => import('./WhereaboutsEditor'), { spinner: true });
 const WorldEntry = later(() => import('./WorldEntry'), { spinner: true });
+const NodeForm = later(() => import('./NodeForm'), { spinner: true, failed: (props) => props.onCancel() });
 const WorldTree = later(() => import('./WorldTree'), { spinner: true, className: 'min-h-64' });
 const WorldFound = later(() => import('./WorldFound'), { ahead: true });
 const CalendarPanel = later(() => import('../calendar/CalendarPanel'), { spinner: true });
-
-const isPersonType = (type: WorldType): boolean => (WORLD_PERSON_TYPES as readonly string[]).includes(type);
 
 interface WorldAppProps {
   lang: Locale;
@@ -92,8 +88,6 @@ function firstView(): WorldView {
   return window.matchMedia('(min-width: 40rem)').matches ? 'tree' : 'folders';
 }
 
-type Editing = { mode: 'new'; parentId: string | null } | { mode: 'edit'; node: WorldNode };
-
 export default function WorldApp(props: WorldAppProps) {
   const dictionary = getTranslations(props.lang);
   return (
@@ -123,7 +117,12 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const kind: WorldKind = view === 'tree' ? 'any' : filter;
   const [wiki, setWiki] = useState<(WikiSource & { payload: WikiPayload })[] | null>(null);
   const [importing, setImporting] = useState(false);
-  const [tab, setTab] = useState<'register' | 'calendar' | 'whereabouts'>(() => (props.isDm && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'whereabouts' ? 'whereabouts' : 'register'));
+  const [tab, setTab] = useState<'register' | 'calendar' | 'whereabouts'>(() => {
+    const asked = new URLSearchParams(window.location.search).get('view');
+    return asked === 'calendar' || (props.isDm && asked === 'whereabouts') ? asked : 'register';
+  });
+  // The calendar is an entry of the menu of its own
+  useEffect(() => tellArea(tab === 'calendar' ? 'calendar' : 'world'), [tab]);
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const graph = world.graph;
   /** Someone else may delete or hide it meanwhile */
@@ -524,98 +523,5 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
       )}
       </section>
     </div>
-  );
-}
-
-type NodeFormInput = { title: string; type: WorldType; parentId: string | null; summary: string; wikiId: string | null; visibility: 'party' | 'gm' };
-
-function NodeForm(props: {
-  editing: Editing;
-  graph: WorldGraph;
-  wiki: WikiSource[] | null;
-  links: PersonLinkData | null;
-  dictionary: Dictionary;
-  lang: Locale;
-  onCancel: () => void;
-  /** `personLinks`: what `personLinksToSave` says; null leaves the stored links alone */
-  onSave: (input: NodeFormInput, previous: WorldNode | null, personLinks: PersonLinkValue | null) => Promise<void>;
-}) {
-  const { dictionary, graph } = props;
-  const t = dictionary.world.page;
-  const labels = dictionary.world;
-  const previous = props.editing.mode === 'edit' ? props.editing.node : null;
-  const [title, setTitle] = useState(previous?.payload.title ?? '');
-  const [type, setType] = useState<WorldType>(previous?.payload.type ?? 'city');
-  const [parentId, setParentId] = useState<string | null>(previous ? previous.payload.parentId : props.editing.mode === 'new' ? props.editing.parentId : null);
-  const [summary, setSummary] = useState(previous?.payload.summary ?? '');
-  const [wikiId, setWikiId] = useState<string>(previous?.payload.wikiId ?? '');
-  const [visibility, setVisibility] = useState<'party' | 'gm'>(previous && previous.visibility !== 'party' ? 'gm' : 'party');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // The links may load after the form opened: until someone picks, the form follows what is stored
-  const storedLinks = props.links ? ((previous && props.links.secrets.get(previous.id)?.payload) ?? null) : undefined;
-  const [editedLinks, setEditedLinks] = useState<PersonLinkValue | null>(null);
-
-  const wikiOptions = useMemo(() => {
-    const collator = new Intl.Collator(props.lang, { sensitivity: 'base', numeric: true });
-    const options = (props.wiki ?? [])
-      .filter((item) => item.id === wikiId || !graph.byWikiId.has(item.id) || graph.byWikiId.get(item.id)?.id === previous?.id)
-      .sort((a, b) => collator.compare(a.payload.title, b.payload.title))
-      .map((item) => ({ value: item.id, label: item.payload.title }));
-    // A linked article the reader can't open (or without the codex) keeps its value
-    if (wikiId && !options.some((option) => option.value === wikiId)) options.unshift({ value: wikiId, label: t.wikiHidden });
-    return [{ value: '', label: t.wikiNone }, ...options];
-  }, [props.wiki, props.lang, graph, wikiId, previous?.id, t.wikiHidden, t.wikiNone]);
-
-  const submit = async () => {
-    if (!title.trim()) return setError(labels.titleRequired);
-    if (previous && parentId && (parentId === previous.id || descendantIds(graph, previous.id).has(parentId))) return setError(t.parentLoop);
-    setBusy(true);
-    setError(null);
-    try {
-      await props.onSave({ title, type, parentId, summary, wikiId: wikiId || null, visibility }, previous, personLinksToSave(storedLinks, editedLinks, isPersonType(type)));
-    } catch (err) {
-      console.error('[world] Saving a node failed:', err);
-      setError(err instanceof ContentRequestError && err.status === 403 ? labels.forbidden : t.saveFailed);
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      className="space-y-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      <h2 className="font-serif text-xl font-bold text-heading">{previous ? t.editTitle : t.newTitle}</h2>
-      {error && <Alert tone="danger">{error}</Alert>}
-      <TextField label={labels.title} value={title} onChange={setTitle} maxLength={WORLD_LIMITS.title} required />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label={labels.type} value={type} options={WORLD_TYPES.map((value) => ({ value, label: dictionary.codex.types[value] }))} onChange={setType} />
-        <SelectField
-          label={labels.visibility}
-          value={visibility}
-          options={[
-            { value: 'party', label: labels.visibilityParty },
-            { value: 'gm', label: labels.visibilityGm },
-          ]}
-          onChange={setVisibility}
-        />
-      </div>
-      <WorldPicker label={labels.parent} graph={graph} value={parentId} onChange={setParentId} kind="any" labels={{ ...labels, none: t.topLevel }} types={dictionary.codex.types} />
-      <TextField label={t.summary} value={summary} onChange={setSummary} rows={4} maxLength={WORLD_LIMITS.summary} showCounter />
-      {(props.wiki || wikiId) && <SelectField label={t.wiki} value={wikiId} options={wikiOptions} onChange={setWikiId} hint={t.wikiHint} />}
-      {props.links && isPersonType(type) && <PersonLinkFields labels={dictionary.world.combat} data={props.links} value={editedLinks ?? storedLinks ?? NO_PERSON_LINKS} onChange={setEditedLinks} />}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" icon="save" busy={busy}>
-          {t.save}
-        </Button>
-        <Button type="button" variant="ghost" onClick={props.onCancel} disabled={busy}>
-          {labels.cancel}
-        </Button>
-      </div>
-    </form>
   );
 }

@@ -60,7 +60,7 @@ export const texts: typeof english = {
       hardToCatch: "Bei {distance} Abstand wird {quarry} nur in etwa {caught} von 10 Verfolgungen gefasst.",
       sidesMissing: "Wähle mindestens eine Figur, die flieht, und eine, die verfolgt.",
       exhaustionFailed: "Die Erschöpfung der Charaktere konnte nicht gelesen werden. Sie zählt hier als 0.",
-      houseRule: "Hausregel: Das SRD hat keine Regeln für Verfolgungen. Alle Zahlen änderst du in den Kampagneneinstellungen.",
+      houseRule: "Homebrew: Das SRD hat keine Regeln für Verfolgungen. Alle Zahlen änderst du in den Kampagneneinstellungen.",
       start: "Verfolgung beginnen",
     },
   },

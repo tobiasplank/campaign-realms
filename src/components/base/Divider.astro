@@ -1,119 +1,23 @@
 ---
 /**
- * Base primitive ([ARCH-3]): horizontal or vertical rule with optional
- * centered text or icon and gold accent.
+ * Base primitive ([ARCH-3]): painted line, horizontal with an optional word
+ * in the middle (as OrnamentRule) or vertical.
  */
 import type { HTMLAttributes } from 'astro/types';
 
 interface Props extends HTMLAttributes<'div'> {
   label?: string;
-  variant?: 'default' | 'gold' | 'subtle' | 'dashed';
   orientation?: 'horizontal' | 'vertical';
 }
 
-const {
-  label,
-  variant = 'default',
-  orientation = 'horizontal',
-  class: className,
-  ...rest
-} = Astro.props;
-
-const hasContent = Boolean(label) || Astro.slots.has('default');
+const { label, orientation = 'horizontal', class: className, ...rest } = Astro.props;
+const word = Boolean(label) || Astro.slots.has('default');
 ---
 
-<div
-  role="separator"
-  aria-orientation={orientation}
-  class:list={[
-    'divider',
-    `divider--${orientation}`,
-    `divider--${variant}`,
-    { 'divider--has-content': hasContent },
-    className,
-  ]}
-  {...rest}
->
-  {orientation === 'horizontal' && hasContent ? (
-    <div class="divider__wrapper">
-      <div class="divider__line divider__line--left"></div>
-      <div class="divider__content">
-        <slot>{label}</slot>
-      </div>
-      <div class="divider__line divider__line--right"></div>
-    </div>
-  ) : (
-    <div class="divider__line"></div>
-  )}
-</div>
-
-<style>
-  .divider {
-    position: relative;
-    width: 100%;
-    margin: 1rem 0;
-  }
-
-  .divider--vertical {
-    display: inline-flex;
-    width: 1px;
-    height: 100%;
-    min-height: 1.5rem;
-    margin: 0 0.75rem;
-    vertical-align: middle;
-  }
-
-  .divider__wrapper {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    gap: 0.75rem;
-  }
-
-  .divider__line {
-    flex: 1;
-    height: 1px;
-    background-color: var(--realm-border-default);
-  }
-
-  .divider--vertical .divider__line {
-    width: 1px;
-    height: 100%;
-  }
-
-  .divider__content {
-    font-family: inherit;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--realm-text-faint);
-    white-space: nowrap;
-    user-select: none;
-    padding: 0 0.25rem;
-  }
-
-  /* Variants */
-  .divider--gold .divider__line {
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      var(--realm-border-accent) 50%,
-      transparent 100%
-    );
-  }
-
-  .divider--gold .divider__content {
-    color: var(--realm-text-gold);
-  }
-
-  .divider--subtle .divider__line {
-    background-color: var(--realm-border-subtle);
-  }
-
-  .divider--dashed .divider__line {
-    background: transparent;
-    border-top: 1px dashed var(--realm-border-default);
-    height: 0;
-  }
-</style>
+{orientation === 'vertical' ? (
+  <div role="separator" aria-orientation="vertical" class:list={['mx-3 inline-block h-full min-h-6 w-px bg-line align-middle', className]} {...rest}></div>
+) : (
+  <div role="separator" class:list={['realm-rule my-4', word && 'realm-rule--label', className]} {...rest}>
+    {word && <span class="realm-rule__label"><slot>{label}</slot></span>}
+  </div>
+)}

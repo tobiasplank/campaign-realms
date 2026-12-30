@@ -6,6 +6,7 @@
  * height it had on the last visit until its content is there.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Icon from './Icon';
 import { readKeptHeight, storeKeptHeight } from '../../lib/ui/keptHeights';
 
 /** One grey bar; the classes give its size */
@@ -26,6 +27,16 @@ export function PlaceholderRows({ count, className = 'h-9' }: { count: number; c
         </div>
       ))}
     </div>
+  );
+}
+
+/** Says in words what the bars stand for ("Quests werden geladen"); shown after a moment ([UI-6]) */
+export function LoadingNote({ children }: { children: ReactNode }) {
+  return (
+    <p className="realm-loading-note" role="status">
+      <Icon name="hourglass" />
+      {children}
+    </p>
   );
 }
 

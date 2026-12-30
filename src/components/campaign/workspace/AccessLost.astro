@@ -31,8 +31,8 @@ const messages = messagesAttribute({ revoked: t('access.revoked'), role: t('acce
   <p class="text-sm text-fg-secondary">{t('access.kept')}</p>
   <textarea readonly rows="10" aria-label={t('access.text')} class="realm-input w-full"></textarea>
   <div class="flex flex-wrap items-center gap-3">
-    <Button variant="secondary" size="sm" shape="rounded" data-access-copy><Icon name="copy" /> {t('outdated.copy')}</Button>
-    <Button size="sm" shape="rounded" data-access-continue>{t('access.continue')}</Button>
+    <Button variant="secondary" size="sm" data-access-copy><Icon name="copy" /> {t('outdated.copy')}</Button>
+    <Button size="sm" data-access-continue>{t('access.continue')}</Button>
     <span class="text-xs text-fg-secondary" role="status" data-access-status></span>
   </div>
 </section>

@@ -3,6 +3,7 @@
  * kill switches) for platform admins, logged in the audit log.
  */
 import type { APIRoute } from 'astro';
+import { changedSettings, SETTING_SWITCHES } from '../../../lib/admin/settings';
 import { adminRequest } from '../../../lib/auth/admin';
 import { getSystemSettings, invalidateSettingsCache } from '../../../lib/settings';
 import { logAdminAction, getClientIp } from '../../../lib/audit';
@@ -22,15 +23,14 @@ export const GET: APIRoute = async ({ locals }) => {
   });
 };
 
-const SETTING_FLAGS = ['maintenance_mode', 'auth_enabled', 'password_auth_allowed', 'mfa_enforced_globally', 'registration_open'] as const;
 /** Longest maintenance notice shown on the maintenance page */
 const MAINTENANCE_MESSAGE_MAX = 500;
 
-/** The changed settings, or null when a key is unknown or a value has the wrong type or size */
+/** The changed settings, or null when there are none, a key is unknown or a value has the wrong type or size */
 function parseSettingsInput(body: unknown): TablesUpdate<'system_settings'> | null {
-  if (!isObject(body) || !hasOnly(body, [...SETTING_FLAGS, 'maintenance_message'])) return null;
+  if (!isObject(body) || !hasOnly(body, [...SETTING_SWITCHES, 'maintenance_message'])) return null;
   const update: TablesUpdate<'system_settings'> = {};
-  for (const flag of SETTING_FLAGS) {
+  for (const flag of SETTING_SWITCHES) {
     const value = body[flag];
     if (value === undefined) continue;
     if (typeof value !== 'boolean') return null;
@@ -41,7 +41,7 @@ function parseSettingsInput(body: unknown): TablesUpdate<'system_settings'> | nu
     if (message !== null && (typeof message !== 'string' || message.length > MAINTENANCE_MESSAGE_MAX)) return null;
     update.maintenance_message = message?.trim() || null;
   }
-  return update;
+  return Object.keys(update).length > 0 ? update : null;
 }
 
 export const POST: APIRoute = async ({ request, locals }) => {
@@ -58,8 +58,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
       );
     }
 
-    // Get current settings first for diff in audit log
-    const currentSettings = await getSystemSettings(db, true);
+    // Read here and not through getSystemSettings, whose defaults would stand in for a failed read
+    const { data: previous } = await db.from('system_settings').select('*').eq('id', 1).maybeSingle();
 
     const { data: updated, error } = await db
       .from('system_settings')
@@ -81,26 +81,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     invalidateSettingsCache();
 
-    // Log admin audit entry
-    await logAdminAction({
-      adminId: userId,
-      action: 'update_system_settings',
-      targetType: 'system',
-      targetId: '1',
-      metadata: {
-        changes: updatePayload,
-        previous: {
-          maintenance_mode: currentSettings.maintenance_mode,
-          auth_enabled: currentSettings.auth_enabled,
-          password_auth_allowed: currentSettings.password_auth_allowed,
-          mfa_enforced_globally: currentSettings.mfa_enforced_globally,
-          registration_open: currentSettings.registration_open,
-          maintenance_message: currentSettings.maintenance_message,
-        },
-      },
-      ipAddress: getClientIp(request),
-      client: db,
-    });
+    const changes = changedSettings(previous, updated);
+    if (changes) {
+      await logAdminAction({
+        adminId: userId,
+        action: 'update_system_settings',
+        targetType: 'system',
+        targetId: '1',
+        metadata: changes,
+        ipAddress: getClientIp(request),
+        client: db,
+      });
+    }
 
     return new Response(
       JSON.stringify({ success: true, settings: updated }),

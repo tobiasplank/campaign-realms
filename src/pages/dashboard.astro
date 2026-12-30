@@ -116,7 +116,7 @@ if (!user.isAdmin) {
     <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       <!-- Administrator Mode Notice Banner -->
       {user.isAdmin && (
-        <Card variant="bordered" shape="rounded" padding="md" class="!border-warning-line !bg-warning-surface">
+        <Card padding="md" class="!border-warning-line !bg-warning-surface">
           <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div class="flex items-center gap-3">
               <IconBadge icon="shield-check" tone="warning" />
@@ -125,15 +125,15 @@ if (!user.isAdmin) {
                 <p class="text-xs text-fg-secondary mt-0.5 max-w-3xl">{t('dashboard.adminBannerText')}</p>
               </div>
             </div>
-            <Action href="/admin" variant="gold" size="sm" icon="arrow-right" label={t('dashboard.adminBannerBtn')} class="shrink-0" />
+            <Action href="/admin" variant="primary" size="sm" icon="arrow-right" label={t('dashboard.adminBannerBtn')} class="shrink-0" />
           </div>
         </Card>
       )}
 
       <!-- Welcome Hero Banner -->
-      <Card variant="hero" shape="rounded" padding="lg" frame="hero">
+      <Card padding="lg">
         <div class="relative z-10 max-w-2xl space-y-2.5">
-          <Heading tagName="h1" tagSize="h2" variant="default" class="tracking-wide">
+          <Heading tagName="h1" tagSize="h2" class="tracking-wide">
             {t('dashboard.welcomeUser', { username: displayName })}
           </Heading>
           <p class="text-sm text-fg-muted leading-relaxed font-sans">{t('dashboard.subtitle')}</p>
@@ -152,14 +152,14 @@ if (!user.isAdmin) {
           )}
         </SectionHeader>
 
-        <Card variant="default" shape="rounded" padding="xl" frame="standard">
+        <Card padding="xl">
           {user.isAdmin ? (
             <EmptyState
               variant="compact"
               icon="emblem-castle"
               title={t('dashboard.adminBannerTitle')}
               description={t('dashboard.adminCampaignsNotice')}
-              primaryAction={{ label: t('dashboard.adminBannerBtn'), href: '/admin', variant: 'secondary', shape: 'rounded', icon: 'arrow-right' }}
+              primaryAction={{ label: t('dashboard.adminBannerBtn'), href: '/admin', variant: 'secondary', icon: 'arrow-right' }}
             />
           ) : !loadedCampaigns ? (
             <Unread title={t('unread.campaigns')} />
@@ -167,8 +167,8 @@ if (!user.isAdmin) {
             <EmptyArt size="stage" art="empty-campaigns" title={t('dashboard.emptyCampaignsTitle')} titleAs="h3">
               {t('dashboard.emptyCampaignsText')}
               <Fragment slot="action">
-                <Action href="/campaigns/new" variant="primary" shape="octagon" icon="plus" label={t('dashboard.emptyCreateBtn')} />
-                <Action href="/campaigns/join" variant="secondary" shape="octagon" icon="log-in" label={t('dashboard.emptyJoinBtn')} />
+                <Action href="/campaigns/new" variant="primary" icon="plus" label={t('dashboard.emptyCreateBtn')} />
+                <Action href="/campaigns/join" variant="secondary" icon="log-in" label={t('dashboard.emptyJoinBtn')} />
               </Fragment>
             </EmptyArt>
           ) : (
@@ -190,7 +190,7 @@ if (!user.isAdmin) {
           )}
         </SectionHeader>
 
-        <Card variant="default" shape="rounded" padding="xl" frame="standard" data-drawing="2">
+        <Card padding="xl" data-drawing="2">
           {user.isAdmin ? (
             <EmptyState
               variant="compact"
@@ -204,8 +204,8 @@ if (!user.isAdmin) {
             <EmptyArt size="stage" art="empty-characters" title={t('dashboard.emptyCharactersTitle')} titleAs="h3">
               {t('dashboard.emptyCharactersText')}
               <Fragment slot="action">
-                <Action href="/characters/new" variant="primary" shape="octagon" icon="plus" label={t('dashboard.emptyCreateCharacterBtn')} />
-                <Action href={PREMADE_CHARACTERS_PATH} variant="secondary" shape="octagon" icon="user-check" label={t('dashboard.emptyUsePremadeBtn')} />
+                <Action href="/characters/new" variant="primary" icon="plus" label={t('dashboard.emptyCreateCharacterBtn')} />
+                <Action href={PREMADE_CHARACTERS_PATH} variant="secondary" icon="user-check" label={t('dashboard.emptyUsePremadeBtn')} />
               </Fragment>
             </EmptyArt>
           ) : (
@@ -218,7 +218,7 @@ if (!user.isAdmin) {
       {leftJournals && leftJournals.length > 0 && (
         <section class="space-y-6">
           <SectionHeader title={t('journal.left.heading')} subtitle={t('journal.left.subtitle')} count={leftJournals.length} />
-          <Card variant="default" shape="rounded" padding="lg" frame="standard" data-drawing="3">
+          <Card padding="lg" data-drawing="3">
             <LeftJournals client:only="react" userId={user.id} lang={locale} journals={leftJournals} />
           </Card>
         </section>

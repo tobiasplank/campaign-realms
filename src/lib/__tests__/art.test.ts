@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ART_CATALOG as SOURCE, ART_ORIGINS, ART_WORDS } from '../art/catalog.mjs';
-import { ART_CATALOG, AUTH_SCENES, BANNER_PRESETS, artFor, artSrcSet, artUrl, bannerPresetOf, campaignBanner, entryArt, isArtId, portraitArt, speciesPortraits } from '../art';
+import { ART_CATALOG, AUTH_SCENES, BANNER_PRESETS, artFor, artPhoneSrcSet, artSrcSet, artUrl, bannerPresetOf, campaignBanner, entryArt, isArtId, portraitArt, speciesPortraits } from '../art';
+
+const scenes = Object.values(AUTH_SCENES).flatMap(({ dark, light }) => [dark[0], light[0]]);
 
 describe('default artwork', () => {
   it('names every slot once, in English words', () => {
@@ -17,7 +19,7 @@ describe('default artwork', () => {
     expect(isArtId('empty-quests')).toBe(true);
     expect(isArtId('empty-quest')).toBe(false);
     expect(isArtId(42)).toBe(false);
-    for (const id of AUTH_SCENES) expect(artFor(id)).not.toBeNull();
+    for (const id of scenes) expect(artFor(id)).not.toBeNull();
     for (const id of BANNER_PRESETS) expect(artFor(id)).not.toBeNull();
   });
 
@@ -46,14 +48,24 @@ describe('default artwork', () => {
   });
 
   it('lists every width of a painted picture, versioned, and nothing for an empty slot', () => {
-    for (const id of AUTH_SCENES) {
+    for (const id of scenes) {
       const image = artFor(id);
       if (!image) continue;
       const set = artSrcSet(id, 'avif');
       expect(set.split(', ')).toHaveLength(image.widths.length);
       expect(set).toContain(`/art/${id}-${image.widths[0]}.avif?v=${image.v} ${image.widths[0]}w`);
     }
+    // The widest sizes are AVIF only
+    expect(artSrcSet('place-hearth', 'avif')).toContain('/art/place-hearth-3840.avif');
+    expect(artSrcSet('place-hearth', 'webp')).toContain('/art/place-hearth-2000.webp');
+    expect(artSrcSet('place-hearth', 'webp')).not.toContain('3840');
     if (!artFor('event-victory')) expect(artSrcSet('event-victory', 'webp')).toBe('');
+  });
+
+  it('names the cut for phones with how it was made, and none for a picture without one', () => {
+    const image = artFor('place-hearth');
+    expect(artPhoneSrcSet('place-hearth').split(', ')[0]).toBe(`/art/place-hearth-phone-640.avif?v=${image?.v}-${image?.phone?.cut} 640w`);
+    expect(artPhoneSrcSet('class-wizard')).toBe('');
   });
 
   it('finds the picture of an SRD class, never of campaign content or another kind', () => {

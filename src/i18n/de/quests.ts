@@ -5,7 +5,7 @@ export const texts: typeof english = {
   quests: {
     pageTitle: "Quests",
     title: "Quests",
-    intro: "Quests mit Herkunft, Auftragnehmern, Zielen, Belohnung und Frist. DM-Rollen schreiben sie und setzen den Status; jedes Mitglied sieht die Quests, die mit ihm geteilt sind.",
+    intro: "Was ansteht, für wen ihr es tut und was ihr dafür bekommt.",
     loading: "Quests werden geöffnet...",
     loadFailed: "Die Quests konnten nicht geöffnet werden.",
     listLabel: "Questliste",

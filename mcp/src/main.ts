@@ -9,6 +9,7 @@ import { openConnectPage, type ConnectLink } from './connectPage';
 import { GUIDE, INSTRUCTIONS } from './guide';
 import { serve, type ServerDefinition, type Tool } from './protocol';
 import { framed, serverUrl, WriteBudget } from './limits';
+import { deviceSecret } from './deviceSecret';
 import { installRuntime } from './runtime';
 import { Session, SessionError } from './session';
 import { coreTools } from './tools/core';
@@ -39,7 +40,7 @@ console.warn = toStderr;
 console.debug = toStderr;
 
 const base = serverUrl(process.env.REALM_URL ?? 'https://campaign-realms.eu');
-const session = new Session(installRuntime(base));
+const session = new Session(installRuntime(base), deviceSecret(base.origin));
 
 let link: ConnectLink | null = null;
 const budget = new WriteBudget();

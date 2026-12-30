@@ -1,4 +1,4 @@
-/* Campaign pages: ribbon, session sidebar, dashboard, party, chat and dice stream.
+/* Campaign pages: the column "At the table", dashboard, party, chat and dice stream.
    Loaded only with the components that use these classes: each of them imports
    this file itself (src/styles/__tests__/areas.test.ts checks it, plan
    20261223_audit_2a_fixplan.md, S6). Loaded after global.css, so a rule here
@@ -31,43 +31,20 @@ svg.realm-crown * {
   border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
   border-radius: 999px;
   background-color: color-mix(in srgb, currentColor 10%, transparent);
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
 }
 
-/* Running fight on every campaign page (FightPill.tsx, plan 8.1): bottom middle,
-   above the phone island through --realm-bottom-inset, below the toasts */
-.realm-fight-pill {
-  position: fixed;
-  z-index: 45;
-  left: 50%;
-  bottom: calc(1rem + var(--realm-bottom-inset));
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: max-content;
-  max-width: min(32rem, calc(100% - 1.5rem));
-  padding: 0.5rem 0.5rem 0.5rem 1rem;
-  border: 1px solid var(--realm-border-accent);
-  border-radius: 9999px;
-  background-color: var(--realm-bg-card);
-  box-shadow: var(--realm-dropdown-shadow);
-}
-
-/* The end of a page scrolls free above it: 1rem below, up to 4rem of its own, a little air */
-.realm-workspace:has(.realm-fight-pill) .realm-workspace-main > .overflow-y-auto::after {
-  content: "";
-  display: block;
-  flex-shrink: 0;
-  height: 5.5rem;
-}
-
-.realm-fight-pill[data-stress] {
-  border-color: var(--realm-border-accent-strong);
-  box-shadow: 0 0 0 2px var(--realm-border-accent-strong), var(--realm-dropdown-shadow);
+/* The end of a page scrolls free above the strip of the running fight (campaign-head.css) */
+@media (max-width: 68.74rem) {
+  .realm-workspace:has(.realm-live) [data-workspace-main] > .overflow-y-auto::after {
+    content: "";
+    display: block;
+    flex-shrink: 0;
+    height: 4.5rem;
+  }
 }
 
 /* Options in one row that fills the width (longer labels take more room), for narrow
@@ -82,7 +59,7 @@ svg.realm-crown * {
   min-width: 0;
   white-space: nowrap;
   padding: 0.25rem 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
 }
 
 /* ==========================================================================
@@ -127,7 +104,7 @@ svg.realm-crown * {
   width: 1.875rem;
   height: 1.875rem;
   color: var(--realm-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
 }
 
 .realm-clock__mark[data-active="true"] {
@@ -208,180 +185,6 @@ svg.realm-crown * {
   background-color: var(--realm-border-default);
 }
 
-/* ==========================================================================
-   Campaign navigation ribbon (src/components/campaign/workspace/DmRibbon.astro)
-   From 640px on a sidebar: width and labels follow data-collapsed on the
-   <nav>, a closed group carries data-closed. Phones: see further below.
-   ========================================================================== */
-.realm-workspace {
-  --realm-ribbon-width: 16rem;
-}
-
-.realm-workspace:has(.realm-ribbon[data-collapsed="true"]) {
-  --realm-ribbon-width: 4rem;
-}
-
-.realm-ribbon {
-  position: relative;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  height: 100%;
-  width: var(--realm-ribbon-width);
-  border-bottom: 0;
-  border-right: 1px solid var(--realm-navbar-border);
-  user-select: none;
-  /* More entries than a low window holds */
-  overflow: hidden auto;
-}
-
-/* Only after the member has used them: a page that loads shows both as they were left */
-.realm-ribbon[data-moves],
-.realm-sidebar[data-moves] {
-  transition: width 250ms;
-}
-
-.realm-ribbon__item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0 0.875rem;
-  border-radius: 0.75rem;
-  border: 1px solid transparent;
-  text-align: left;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--realm-text-secondary);
-  cursor: pointer;
-  transition: color 150ms, background-color 150ms, border-color 150ms;
-}
-
-/* aria-current="page": the area the page shows */
-.realm-ribbon__item:hover,
-.realm-ribbon__item[aria-current="page"] {
-  color: var(--realm-text-brand-hover);
-  background-color: var(--realm-bg-card-hover);
-  border-color: var(--realm-border-accent);
-}
-
-.realm-ribbon__item[aria-current="page"] {
-  font-weight: 600;
-}
-
-.realm-ribbon__groups {
-  display: flex;
-  flex-direction: column;
-  padding: 0.5rem;
-}
-
-.realm-ribbon__group + .realm-ribbon__group {
-  margin-top: 0.25rem;
-  padding-top: 0.25rem;
-  border-top: 1px solid var(--realm-border-subtle);
-}
-
-.realm-ribbon__entries {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-}
-
-.realm-ribbon__title {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--realm-text-muted);
-}
-
-/* Heading of a group in the sidebar, closes and opens it */
-.realm-ribbon__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 2.25rem;
-  padding: 0 0.875rem;
-  border-radius: 0.5rem;
-  cursor: pointer;
-}
-
-.realm-ribbon__head:hover {
-  color: var(--realm-text-primary);
-}
-
-.realm-ribbon[data-moves] svg {
-  transition: transform 150ms;
-}
-
-/* Low windows (laptops): every entry stays in sight as long as possible */
-@media (min-width: 40rem) and (max-height: 50rem) {
-  .realm-ribbon__item { min-height: 2.1875rem; }
-  .realm-ribbon__head { min-height: 1.75rem; }
-}
-
-@media (min-width: 40rem) {
-  .realm-ribbon__bar,
-  .realm-ribbon__title--phone,
-  .realm-ribbon[data-collapsed="true"] .realm-ribbon__head {
-    display: none;
-  }
-
-  /* A closed group keeps the area the page shows and entries with something open */
-  .realm-ribbon[data-collapsed="false"] [data-closed] .realm-ribbon__item:not([aria-current="page"], :has(.realm-ribbon__badge)) {
-    display: none;
-  }
-
-  .realm-ribbon [data-closed] .realm-ribbon__head svg {
-    transform: rotate(-90deg);
-  }
-
-  /* Only a dot beside the symbol; the tooltip names the number */
-  .realm-ribbon[data-collapsed="true"] .realm-ribbon__badge {
-    position: absolute;
-    top: 0.25rem;
-    right: 0.25rem;
-    width: 0.625rem;
-    min-width: 0;
-    height: 0.625rem;
-    padding: 0;
-    background-color: var(--realm-status-warning-text);
-    font-size: 0;
-  }
-}
-
-.realm-ribbon__label {
-  min-width: 0;
-  line-height: 1.2;
-  overflow-wrap: break-word;
-}
-
-@media (min-width: 40rem) {
-  .realm-ribbon[data-collapsed="true"] .realm-ribbon__label {
-    display: none;
-  }
-}
-
-/* Open items of a ribbon entry (player management) */
-.realm-ribbon__item {
-  position: relative;
-}
-
-.realm-ribbon__badge {
-  margin-left: auto;
-  min-width: 1.375rem;
-  padding: 0 0.375rem;
-  border-radius: 9999px;
-  border: 1px solid var(--realm-status-warning-border);
-  background-color: var(--realm-status-warning-bg);
-  color: var(--realm-status-warning-text);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1.375rem;
-  text-align: center;
-}
-
 /* Counter next to a heading (dashboard zones) */
 .realm-count-badge {
   min-width: 1.375rem;
@@ -390,8 +193,7 @@ svg.realm-crown * {
   border: 1px solid var(--realm-status-warning-border);
   background-color: var(--realm-status-warning-bg);
   color: var(--realm-status-warning-text);
-  font-family: var(--realm-font-family-system);
-  font-size: 0.8125rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   line-height: 1.375rem;
   text-align: center;
@@ -538,93 +340,46 @@ svg.realm-crown * {
   color: var(--realm-text-secondary);
 }
 
-.realm-ribbon[data-collapsed="true"] .realm-ribbon__badge {
-  position: absolute;
-  top: 0.125rem;
-  right: 0.125rem;
-  margin-left: 0;
-}
-
-.realm-ribbon__toggle {
-  color: var(--realm-text-muted);
-}
-
-.realm-ribbon[data-collapsed="true"] .realm-ribbon__toggle-icon {
-  transform: rotate(180deg);
-}
-
 /* ==========================================================================
-   Module header (src/components/campaign/workspace/ModuleHeader.astro)
-   Octagon emblem with the area's icon (the name is a <Heading>) and a
-   gold rule fading out to both sides from a small gem in its middle.
+   Head of a campaign area (src/components/campaign/workspace/ModuleHeader.astro)
+   upon the painting of the area; the content begins where that fades out.
    ========================================================================== */
 .realm-module-header {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  min-height: 7.5rem;
+  margin-top: 3.5rem;
 }
 
-.realm-module-header__row {
-  display: flex;
-  align-items: flex-start;
-  gap: 1rem;
+.realm-module-header__title {
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: clamp(2.1875rem, 1.6rem + 2.4vw, 3.375rem);
+  font-weight: 500;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
 }
 
-.realm-module-header__emblem {
-  /* Medallion (I2): gold ring, a finer inner ring, the thematic icon in gold */
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 9999px;
-  border: 1.5px solid color-mix(in srgb, var(--color-gold) 45%, transparent);
-  background: radial-gradient(circle at 50% 30%, var(--color-surface-hover), var(--color-surface-sunken));
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 0 0 3px var(--color-surface-sunken), inset 0 0 0 4px color-mix(in srgb, var(--color-gold) 30%, transparent);
-  color: var(--color-gold);
-}
-
-/* Gem in the middle, the line fading out from it to both sides */
-.realm-module-header__rule {
-  position: relative;
-  height: 1px;
-  /* Reaches past the content column into the page padding (px-4 / sm:px-6 / lg:px-8) */
-  margin-inline: -1rem;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--color-gold) 55%, transparent) 25%,
-    var(--color-gold) 50%,
-    color-mix(in srgb, var(--color-gold) 55%, transparent) 75%,
-    transparent
-  );
-}
-
-@media (min-width: 40rem) {
-  .realm-module-header__rule {
-    margin-inline: -1.5rem;
+/* A button below the text pushes nothing up into the motif: the title starts where it does without one */
+@media (max-width: 799.98px) {
+  .realm-module-header:has(> :nth-child(2)) {
+    margin-top: 8rem;
   }
 }
 
-@media (min-width: 64rem) {
-  .realm-module-header__rule {
-    margin-inline: -2rem;
+@media (min-width: 800px) {
+  .realm-module-header {
+    min-height: 9rem;
   }
-}
-
-.realm-module-header__rule .realm-rule__mark {
-  /* The frame set's mark (global.css .realm-rule__mark) on the middle of the line */
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  color: var(--color-gold);
-  transform: translate(-50%, -50%);
 }
 
 /* ==========================================================================
-   Session sidebar (src/components/campaign/workspace/DmWidgetSidebar.astro)
+   What is said and rolled at the table (src/components/campaign/workspace/DmWidgetSidebar.astro):
+   a column beside the page, folded to a rail; on narrow windows a sheet the
+   chat button of the bar opens.
    ========================================================================== */
 .realm-sidebar {
   position: relative;
@@ -633,291 +388,146 @@ svg.realm-crown * {
   flex-direction: column;
   flex-shrink: 0;
   height: 100%;
-  width: 20rem;
-  border-bottom: 0;
-  border-left: 1px solid var(--realm-navbar-border);
+  width: 22rem;
   user-select: none;
+}
+
+/* Only after the member has used it: a page that loads shows it as it was left */
+.realm-sidebar[data-moves] {
+  transition: width 250ms;
+}
+
+/* A page with a painting begins under the header, the column does not */
+@media (min-width: 68.75rem) {
+  .realm-workspace:has([data-head-picture]) .realm-sidebar {
+    padding-top: var(--realm-head-over);
+  }
+
+  /* Folded it lies upon the page, so the painting reaches the window's edge */
+  .realm-workspace:has([data-head-picture]) .realm-sidebar[data-collapsed="true"] {
+    position: absolute;
+    inset: 0 0 0 auto;
+    pointer-events: none;
+  }
+
+  .realm-workspace .realm-sidebar[data-collapsed="true"] > * {
+    pointer-events: auto;
+  }
+
+  /* A soft veil behind its name, which would get lost in the trees */
+  .realm-workspace:has([data-head-picture]) .realm-sidebar[data-collapsed="true"]::before {
+    display: block;
+    background: radial-gradient(3rem 9rem at 100% calc(var(--realm-head-over) + 4rem), color-mix(in srgb, var(--realm-ground) 90%, transparent) 40%, transparent) no-repeat;
+  }
+
+  .realm-workspace:has([data-head-picture]) .realm-sidebar[data-collapsed="true"] .realm-sidebar__rail {
+    text-shadow: 0 0 0.5rem var(--realm-ground);
+    color: var(--realm-ink);
+  }
+
+  .realm-workspace:has(.realm-sidebar[data-collapsed="true"]) [data-workspace-main] > :has([data-head-picture]) {
+    padding-right: 3rem;
+  }
+}
+
+/* Set apart from the page by a painted line, not by a box */
+.realm-sidebar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--realm-bg-panel);
+  pointer-events: none;
 }
 
 .realm-sidebar[data-collapsed="true"] {
   width: 3rem;
 }
 
-.realm-sidebar[data-collapsed="true"] .realm-sidebar__content {
+.realm-sidebar[data-collapsed="true"]::before {
   display: none;
 }
 
-/* Desktop: the head's button closes the panel; collapsed, the head gives way to the rail */
-.realm-sidebar__toggle-icon--phone,
-.realm-sidebar__rail {
+.realm-sidebar[data-collapsed="true"] :is(.realm-sidebar__content, .realm-sidebar__head) {
   display: none;
 }
 
-.realm-sidebar[data-collapsed="true"] .realm-sidebar__head {
-  display: none;
-}
-
-/* Head toggle: the same chevron button as the navigation's toggle (.realm-ribbon__item), mirrored */
-.realm-sidebar__toggle {
-  display: inline-flex;
+.realm-sidebar__head {
+  display: flex;
   flex-shrink: 0;
   align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 0.75rem;
-  border: 1px solid transparent;
-  color: var(--realm-text-muted);
-  cursor: pointer;
-  transition: color 150ms, background-color 150ms, border-color 150ms;
+  gap: 0.25rem;
+  padding: 0.75rem 0.5rem 0.25rem 1.25rem;
 }
 
-.realm-sidebar__toggle:hover {
-  color: var(--realm-text-brand-hover);
-  background-color: var(--realm-bg-card-hover);
-  border-color: var(--realm-border-accent);
+.realm-sidebar__title {
+  flex: 1;
+  min-width: 0;
+  color: var(--realm-ink);
+  font-family: var(--font-serif);
+  font-size: 1.6875rem;
+  font-weight: 500;
 }
 
-/* Collapsed rail: one handle over the whole height, the chevron in the navigation toggle's box, the cockpit's name running down */
+.realm-sidebar__close,
+.realm-sidebar__rail,
+.realm-cockpit-views {
+  display: none;
+}
+
+/* Folded: one handle over the whole height, its name running down */
 .realm-sidebar[data-collapsed="true"] .realm-sidebar__rail {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 0.875rem;
+  gap: 0.75rem;
   width: 100%;
-  padding: 0.875rem 0;
-  border: none;
-  background: transparent;
-  color: var(--realm-text-muted);
+  padding: 1rem 0;
+  color: var(--realm-ink-soft);
   cursor: pointer;
-  transition: color 150ms, background-color 150ms;
 }
 
-.realm-sidebar__rail:hover,
-.realm-sidebar__rail:focus-visible {
-  color: var(--realm-text-primary);
-  background: var(--color-surface-hover);
+.realm-sidebar__rail:is(:hover, :focus-visible) {
+  color: var(--realm-ink);
 }
 
 .realm-sidebar__rail:focus-visible {
-  outline: 2px solid var(--color-line-strong);
-  outline-offset: -2px;
-}
-
-.realm-sidebar__rail-toggle {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 0.75rem;
-  border: 1px solid transparent;
-  transition: color 150ms, background-color 150ms, border-color 150ms;
-}
-
-.realm-sidebar__rail:hover .realm-sidebar__rail-toggle,
-.realm-sidebar__rail:focus-visible .realm-sidebar__rail-toggle {
-  color: var(--realm-text-brand-hover);
-  background-color: var(--realm-bg-card-hover);
-  border-color: var(--realm-border-accent);
+  outline: 2.5px solid var(--realm-lamp);
+  outline-offset: -3px;
 }
 
 .realm-sidebar__rail-label {
-  writing-mode: vertical-rl;
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
+  font-size: 1rem;
   font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
   white-space: nowrap;
+  writing-mode: vertical-rl;
 }
 
-/* Phone-only parts: the cockpit button and the cockpit's chat/notes switch */
-.realm-cockpit-fab,
-.realm-cockpit-views {
-  display: none;
+@media (min-width: 68.75rem) {
+  .realm-sidebar [data-dice-chat] {
+    display: none;
+  }
 }
 
-/* Phones (below 640px): the menu is a floating bar at the bottom that is swiped
-   sideways; its menu button (far left, always in sight) opens the groups as tiles
-   above it and darkens the page (data-menu-open on the <nav>); the session
-   sidebar slides up as a panel from the hexagonal cockpit button beside the island
-   (data-mobile-open) and shows the chat or the notes (data-view). Neither is stored. Both leave the flow, so the page has the
-   whole width; --realm-bottom-inset keeps content, toasts and the dice tray above the
-   island. The desktop choice (data-collapsed) is left alone. */
-@media (max-width: 39.99rem) {
-  .realm-workspace {
-    --realm-bottom-inset: 4.75rem;
-  }
-
-  /* Its two parts stand on the page by themselves */
-  .realm-ribbon {
-    display: contents;
-  }
-
-  .realm-ribbon__bar {
-    position: fixed;
-    z-index: 40;
-    left: 0.75rem;
-    right: 5.25rem;
-    bottom: 0.75rem;
-    display: flex;
-    align-items: center;
-    height: 3.5rem;
-    padding-left: 0.25rem;
-    border: 1px solid var(--realm-navbar-border);
-    border-radius: 1.25rem;
-    box-shadow: var(--realm-navbar-shadow);
-    overflow: hidden;
-  }
-
-  .realm-ribbon__quick {
-    position: relative;
-    display: flex;
-    flex: 1;
-    align-items: center;
-    height: 100%;
-    margin-left: 0.25rem;
-    padding: 0 0.25rem;
-    border-left: 1px solid var(--realm-border-subtle);
-    overflow: auto hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-  }
-
-  .realm-ribbon__bar .realm-ribbon__item {
-    flex-shrink: 0;
-    justify-content: center;
-    width: 2.75rem;
-    min-height: 2.75rem;
-    padding: 0;
-  }
-
-  .realm-ribbon__menu {
-    color: var(--realm-text-primary);
-  }
-
-  .realm-ribbon__toggle,
-  .realm-ribbon__head,
-  .realm-ribbon__menu-close,
-  .realm-ribbon__bar .realm-ribbon__label {
-    display: none;
-  }
-
-  .realm-ribbon__badge {
-    position: absolute;
-    top: 0.125rem;
-    right: 0.125rem;
-    margin-left: 0;
-  }
-
-  .realm-ribbon__groups {
-    position: fixed;
-    z-index: 39;
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: 4.75rem;
-    display: none;
-    gap: 0.5rem;
-    max-height: calc(100dvh - 5.5rem);
-    padding: 0.625rem 0.625rem 0.75rem;
-    border: 1px solid var(--realm-navbar-border);
-    border-radius: 1.25rem;
-    background: linear-gradient(var(--realm-bg-card), var(--realm-bg-card)), var(--realm-bg-canvas);
-    box-shadow: var(--realm-navbar-shadow);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .realm-ribbon__group + .realm-ribbon__group {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .realm-ribbon__title {
-    padding: 0 0.25rem 0.125rem;
-  }
-
-  .realm-ribbon__entries {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.375rem;
-  }
-
-  .realm-ribbon__groups .realm-ribbon__item {
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.25rem;
-    min-height: 3.75rem;
-    padding: 0.375rem 0;
-    border-color: var(--realm-border-subtle);
-    text-align: center;
-    font-size: 0.8125rem;
-  }
-
-  .realm-ribbon__groups .realm-ribbon__item[aria-current="page"] {
-    border-color: var(--realm-border-accent-strong);
-  }
-
-  .realm-ribbon__groups .realm-ribbon__label {
-    max-width: 100%;
-  }
-
-  .realm-ribbon[data-menu-open="true"] .realm-ribbon__groups {
-    display: flex;
-    animation: realm-drawer-up 200ms ease-out;
-  }
-
-  /* The page behind the open menu */
-  .realm-ribbon[data-menu-open="true"]::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: 38;
-    background-color: var(--realm-overlay-backdrop);
-  }
-
-  /* Toasts stand above the tiles, not on their last row */
-  body:has(.realm-ribbon[data-menu-open="true"]) .realm-toaster {
-    top: 1rem;
-    bottom: auto;
-  }
-
-  .realm-ribbon[data-menu-open="true"] .realm-ribbon__menu-open {
-    display: none;
-  }
-
-  .realm-ribbon[data-menu-open="true"] .realm-ribbon__menu-close {
-    display: inline;
-  }
-
-  .realm-ribbon[data-menu-open="true"] .realm-ribbon__quick {
-    opacity: 0.4;
-  }
-
-  /* The notice of the running fight would cover the last row */
-  .realm-workspace:has(.realm-ribbon[data-menu-open="true"]) .realm-fight-pill {
-    visibility: hidden;
-  }
-
+@media (max-width: 68.74rem) {
   .realm-sidebar,
   .realm-sidebar[data-collapsed="true"] {
     position: fixed;
     z-index: 40;
-    top: 4.25rem;
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: 5.25rem;
+    inset: 2.5rem 0 0 auto;
     display: none;
-    width: auto;
+    width: min(100%, 36rem);
     height: auto;
-    border: 1px solid var(--realm-navbar-border);
-    border-radius: 1.25rem;
-    box-shadow: var(--realm-navbar-shadow);
-    overflow: hidden;
+    padding-top: 0.5rem;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .realm-sidebar::before,
+  .realm-sidebar[data-collapsed="true"]::before {
+    inset: 0 -8px -8px;
+    display: block;
+    clip-path: var(--realm-cut-sheet);
   }
 
   .realm-sidebar[data-mobile-open="true"] {
@@ -925,7 +535,16 @@ svg.realm-crown * {
     animation: realm-drawer-up 200ms ease-out;
   }
 
-  /* One view at a time: the chat (with the session plan for DM roles) or the notes */
+  /* The page behind it */
+  body:has(.realm-sidebar[data-mobile-open="true"]) .realm-workspace-stage::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: var(--realm-overlay-backdrop);
+  }
+
+  /* One view at a time: the chat (with the session plan for DMs) or the notes */
   .realm-sidebar [data-cockpit-view] {
     display: none;
   }
@@ -937,105 +556,60 @@ svg.realm-crown * {
   }
 
   .realm-sidebar[data-mobile-open="true"] .realm-cockpit-views {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
     flex-shrink: 0;
-    margin: 0.5rem;
-  }
-
-  .realm-cockpit-views .realm-segmented__option {
-    display: inline-flex;
-    align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    min-height: 2.75rem;
+    margin: 0.25rem 0.5rem 0.5rem;
   }
 
   .realm-sidebar[data-mobile-open="true"] .realm-sidebar__content {
     display: revert-layer;
   }
 
-  /* Phones: the panel is an overlay with its head always shown; its button closes it (x) */
   .realm-sidebar[data-collapsed="true"] .realm-sidebar__head {
     display: flex;
   }
 
-  .realm-sidebar__toggle-icon--panel,
+  .realm-sidebar__fold,
   .realm-sidebar[data-collapsed="true"] .realm-sidebar__rail {
     display: none;
   }
 
-  .realm-sidebar__toggle-icon--phone {
+  .realm-sidebar__close {
     display: inline-flex;
   }
+}
 
-  /* Hexagon: the outer shape is the frame (focus ring when focused), ::before the face */
-  .realm-cockpit-fab {
-    --realm-hexagon-clip: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-    position: fixed;
-    z-index: 41;
+/* The dice of a campaign page (RollLogButton.tsx) */
+.realm-dice {
+  position: relative;
+}
+
+.realm-dice__panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 50;
+}
+
+/* In the chat on phones the panel takes the width of the sheet */
+@media (max-width: 68.74rem) {
+  .realm-dice {
+    position: static;
+  }
+
+  .realm-dice__panel {
+    top: 4.5rem;
     right: 0.75rem;
-    bottom: 0.5rem;
-    isolation: isolate;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 3.5rem;
-    height: 4rem;
-    border: none;
-    background: var(--btn-primary-border);
-    color: var(--btn-primary-color);
-    clip-path: var(--realm-hexagon-clip);
-    font-size: 1.5rem;
-    cursor: pointer;
-  }
-
-  .realm-cockpit-fab::before {
-    content: '';
-    position: absolute;
-    inset: 1px;
-    z-index: -1;
-    background: var(--btn-primary-bg);
-    clip-path: var(--realm-hexagon-clip);
-    transition: background 150ms;
-  }
-
-  .realm-cockpit-fab[aria-expanded="true"]::before,
-  .realm-cockpit-fab:hover::before {
-    background: var(--btn-primary-bg-hover);
-  }
-
-  .realm-cockpit-fab:focus-visible {
-    outline: none;
-    background: var(--realm-border-accent-strong);
-  }
-
-  .realm-cockpit-fab:focus-visible::before {
-    inset: 4px;
+    left: 0.75rem;
+    display: flex;
+    justify-content: flex-end;
   }
 }
 
 /* Space the floating phone controls take at the bottom (0 outside campaign pages) */
-.realm-workspace-main {
+[data-workspace-main] {
   padding-bottom: var(--realm-bottom-inset);
-}
-
-/* Campaign pages (S3): the dice hexagon sits at the bottom left beside the
-   ribbon's foot and follows its width; on phones see the rules below */
-.realm-workspace:has(.realm-ribbon) .realm-roll-log-anchor {
-  left: calc(var(--realm-ribbon-width) + 1.25rem);
-}
-
-/* Phones: the hexagon sits left of the floating ribbon island, which moves right */
-@media (max-width: 39.99rem) {
-  .realm-workspace:has(.realm-ribbon) .realm-roll-log-anchor {
-    left: 0.75rem;
-    bottom: 0.5rem;
-  }
-
-  .realm-workspace:has(.realm-roll-log-anchor) .realm-ribbon__bar {
-    left: 4.75rem;
-  }
 }
 
 /* Small fields in narrow places (cockpit chat and notes) */
@@ -1063,7 +637,7 @@ svg.realm-crown * {
 .realm-die--small {
   min-width: 1.75rem;
   height: 1.75rem;
-  font-size: 0.875rem;
+  font-size: var(--text-2xs);
 }
 
 .realm-die[data-dropped='true'] {
@@ -1297,6 +871,22 @@ svg.realm-crown * {
 .realm-stream-badge[data-tone='miss'] {
   color: var(--color-fg-muted);
   font-weight: 600;
+}
+
+/* From here on the campaign's title lies on its picture (CampaignBanner.astro): the picture sinks
+   into the ground, dark or like parchment, so the title reads in both modes */
+.realm-banner-title {
+  text-shadow: none;
+}
+
+@container (min-width: 36rem) {
+  .realm-banner-title {
+    text-shadow: 0 0 18px var(--realm-ground), 0 0 7px var(--realm-ground);
+  }
+
+  .realm-banner-shade {
+    background: linear-gradient(to top, color-mix(in srgb, var(--realm-ground) 90%, transparent), color-mix(in srgb, var(--realm-ground) 74%, transparent) 55%, color-mix(in srgb, var(--realm-ground) 25%, transparent));
+  }
 }
 
 /* A campaign without a cover shows a painted banner in the cover's place (CampaignCard, welcome page, invite) */

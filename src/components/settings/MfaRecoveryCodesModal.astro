@@ -1,6 +1,7 @@
 ---
 /**
- * Dialog that shows new MFA recovery codes once, to copy or download.
+ * Dialog that shows new MFA recovery codes once, to copy or download. What
+ * it does stands in recoveryCodesDialog.ts and comes with the two-factor tab.
  */
 import Icon from '../base/Icon.astro';
 import Alert from '../base/Alert.astro';
@@ -11,6 +12,7 @@ const { t } = Astro.locals;
 
 const clientStrings = {
   copied: t('settings.account.codesCopied'),
+  copyFailed: t('settings.account.copyFailed'),
   fileHeader: t('settings.account.recoveryCodesFileHeader'),
   fileFooter: t('settings.account.recoveryCodesFileFooter'),
 };
@@ -27,7 +29,7 @@ const clientStrings = {
     <div class="px-5 py-4 sm:px-6 sm:py-5 border-b border-line-subtle bg-canvas/60 flex items-center gap-3">
       <IconBadge icon="shield-alert" tone="warning" />
       <div>
-        <Heading tagName="h3" tagSize="h4" variant="default" id="recovery-modal-title" class="!mb-0 leading-tight">
+        <Heading tagName="h3" tagSize="h4" id="recovery-modal-title" class="!mb-0 leading-tight">
           {t('settings.account.recoveryCodesTitle')}
         </Heading>
         <p class="text-xs text-fg-muted font-sans">
@@ -41,20 +43,19 @@ const clientStrings = {
       <!-- Warning Box -->
       <Alert tone="warning" class="text-xs leading-relaxed">{t('settings.account.recoveryCodesNotice')}</Alert>
 
-      <!-- Codes Grid (2 columns of 4 codes) -->
-      <div
+      <!-- 1 to 4 on the left, 5 to 8 on the right -->
+      <ol
         id="recovery-codes-grid"
-        class="grid grid-cols-2 gap-2.5 p-4 rounded-xl bg-surface-sunken border border-line-subtle font-mono text-sm tracking-widest text-center text-fg select-all"
+        class="grid grid-cols-2 grid-rows-4 grid-flow-col gap-x-4 list-none px-4 py-2 rounded-xl bg-surface-sunken border border-line-subtle font-mono text-sm tracking-wide text-fg"
       >
         <!-- Populated dynamically via JS -->
-      </div>
+      </ol>
 
       <!-- Quick Action Buttons -->
       <div class="flex flex-col sm:flex-row items-center gap-2 pt-2">
         <Button
           type="button"
           variant="secondary"
-          shape="rounded"
           size="sm"
           class="w-full sm:w-1/2 !justify-center"
           id="copy-recovery-codes-btn"
@@ -66,7 +67,6 @@ const clientStrings = {
         <Button
           type="button"
           variant="secondary"
-          shape="rounded"
           size="sm"
           class="w-full sm:w-1/2 !justify-center"
           id="download-recovery-codes-btn"
@@ -82,7 +82,6 @@ const clientStrings = {
       <Button
         type="button"
         variant="primary"
-        shape="rounded"
         size="sm"
         id="confirm-recovery-codes-btn"
         class="w-full sm:w-auto"
@@ -92,90 +91,3 @@ const clientStrings = {
     </div>
   </div>
 </dialog>
-
-<script>
-  import { showToast } from '../../lib/ui/toast';
-
-  // Native dialog: focus moves in, the page behind is inert, Escape closes it and focus returns
-  function setupRecoveryCodesModal() {
-    const element = document.getElementById('mfa-recovery-codes-modal');
-    if (!(element instanceof HTMLDialogElement)) return;
-    // Kept as a const so the closures below see the narrowed type
-    const modal: HTMLDialogElement = element;
-    const strings: Record<string, string> = JSON.parse(modal.dataset.i18n || '{}');
-
-    const grid = modal.querySelector('#recovery-codes-grid');
-    const copyBtn = modal.querySelector('#copy-recovery-codes-btn');
-    const downloadBtn = modal.querySelector('#download-recovery-codes-btn');
-    const confirmBtn = modal.querySelector('#confirm-recovery-codes-btn');
-
-    let currentCodes: string[] = [];
-
-    function openModal(codes: string[]) {
-      currentCodes = codes;
-      if (grid) {
-        // Built as nodes with textContent: never HTML from a string ([SEC-6])
-        grid.replaceChildren(
-          ...codes.map((code) => {
-            const cell = document.createElement('div');
-            cell.className = 'py-1.5 px-2 rounded-md bg-surface-sunken border border-line text-success font-bold select-all';
-            cell.textContent = code;
-            return cell;
-          })
-        );
-      }
-      if (!modal.open) modal.showModal();
-    }
-
-    // Copy action
-    copyBtn?.addEventListener('click', async () => {
-      if (currentCodes.length === 0) return;
-      const textToCopy = `${strings.fileHeader}\n\n${currentCodes.join('\n')}\n\n${strings.fileFooter}`;
-      try {
-        await navigator.clipboard.writeText(textToCopy);
-        showToast(strings.copied);
-      } catch (err) {
-        // Clipboard unavailable: the codes stay visible and can be downloaded
-        console.error('[mfa] Copying the recovery codes failed:', err);
-      }
-    });
-
-    // Download action
-    downloadBtn?.addEventListener('click', () => {
-      if (currentCodes.length === 0) return;
-      const fileContent = [
-        strings.fileHeader,
-        '',
-        ...currentCodes.map((code, index) => `${index + 1}. ${code}`),
-        '',
-        new Date().toISOString(),
-        strings.fileFooter,
-      ].join('\n');
-
-      const blob = new Blob([fileContent], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `campaign-realms-recovery-codes-${new Date().toISOString().slice(0, 10)}.txt`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    });
-
-    // Close actions: only the confirm button and Escape, so a stray click beside the codes keeps them on screen
-    confirmBtn?.addEventListener('click', () => modal.close());
-
-    window.addEventListener('open-recovery-codes-modal', (e: Event) => {
-      const detail = e instanceof CustomEvent ? e.detail : null;
-      const codes: unknown = detail && typeof detail === 'object' ? detail.codes : null;
-      if (Array.isArray(codes) && codes.every((code) => typeof code === 'string')) openModal(codes);
-    });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupRecoveryCodesModal);
-  } else {
-    setupRecoveryCodesModal();
-  }
-</script>

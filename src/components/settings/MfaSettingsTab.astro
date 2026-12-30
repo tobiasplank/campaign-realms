@@ -6,6 +6,7 @@ import Alert from '../base/Alert.astro';
 import IconBadge from '../base/IconBadge.astro';
 import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
+import CodeField from '../base/CodeField.astro';
 import Input from '../base/Input.astro';
 import Button from '../base/Button.astro';
 import Tag from '../base/Tag.astro';
@@ -26,7 +27,7 @@ const { user, class: className } = Astro.props;
 const isMfaActive = Boolean(user?.mfaEnabled);
 
 const clientStrings = Object.fromEntries(
-  ["mfaEnrollError", "mfaInvalidCode", "mfaCodeFormatError", "mfaEnabledMessage", "mfaDisabledMessage", "mfaDisableError", "copiedKey", "networkError"].map((key) => [key, t(`settings.account.${key}`)])
+  ["mfaEnrollError", "mfaInvalidCode", "mfaCodeFormatError", "mfaEnabledMessage", "mfaDisabledMessage", "mfaDisableError", "copiedKey", "copyFailed", "networkError"].map((key) => [key, t(`settings.account.${key}`)])
 );
 ---
 
@@ -34,13 +35,13 @@ const clientStrings = Object.fromEntries(
   <!-- Section Header -->
   <div class="space-y-1">
     <div class="flex items-center gap-3">
-      <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0 font-serif">
+      <Heading tagName="h3" tagSize="h4" class="!mb-0 font-serif">
         {t('settings.account.mfaSectionTitle')}
       </Heading>
       <!-- Only the state that needs action gets a tag ([UI-5]); the active view says 2FA is on -->
       <div id="mfa-status-badge">
         <span id="mfa-badge-inactive" class={isMfaActive ? 'hidden' : ''}>
-          <Tag variant="warning" size="sm" shape="pill">
+          <Tag variant="warning">
             {t('settings.account.mfaStatusInactive')}
           </Tag>
         </span>
@@ -51,7 +52,7 @@ const clientStrings = Object.fromEntries(
     </p>
   </div>
 
-  <Card variant="default" shape="rounded" padding="md">
+  <Card padding="md">
     <!-- Alert Box Container -->
     <Alert id="mfa-alert" class="mb-4" hidden />
 
@@ -90,14 +91,12 @@ const clientStrings = Object.fromEntries(
               type="password"
               label={t('settings.account.currentPasswordLabel')}
               placeholder="••••••••••••"
-              shape="rounded"
             />
           </div>
           <div class="flex items-center gap-2 justify-end">
             <Button
               type="button"
               variant="ghost"
-              shape="rounded"
               size="sm"
               id="mfa-cancel-disable-btn"
             >
@@ -106,7 +105,6 @@ const clientStrings = Object.fromEntries(
             <Button
               type="submit"
               variant="danger"
-              shape="rounded"
               size="sm"
               id="mfa-confirm-disable-btn"
               loadingLabel={t('settings.account.disablingMfa')}
@@ -128,7 +126,6 @@ const clientStrings = Object.fromEntries(
         <Button
           type="button"
           variant="primary"
-          shape="rounded"
           size="sm"
           id="mfa-start-enroll-btn"
           loadingLabel={t('settings.account.enrollingMfa')}
@@ -164,7 +161,7 @@ const clientStrings = Object.fromEntries(
 
           <!-- Secret Key Manual Entry -->
           <div class="space-y-2 flex-1 w-full">
-            <label class="text-2xs font-sans font-semibold text-fg-muted uppercase tracking-wider block">
+            <label for="mfa-secret-text" class="text-2xs font-sans font-semibold text-fg-muted uppercase tracking-wider block">
               {t('settings.account.manualKeyLabel')}
             </label>
             <div class="flex items-center gap-2">
@@ -177,7 +174,6 @@ const clientStrings = Object.fromEntries(
               <Button
                 type="button"
                 variant="secondary"
-                shape="rounded"
                 size="sm"
                 id="mfa-copy-secret-btn"
                 class="shrink-0"
@@ -201,24 +197,13 @@ const clientStrings = Object.fromEntries(
         </div>
 
         <div>
-          <Input
-            id="mfa-verification-code"
-            name="code"
-            type="text"
-            label={t('settings.account.totpCodeLabel')}
-            placeholder={t('settings.account.totpCodePlaceholder')}
-            maxlength={6}
-            required
-            shape="rounded"
-            class="tracking-widest font-mono text-lg text-center"
-          />
+          <CodeField id="mfa-verification-code" shape="app" label={t('settings.account.totpCodeLabel')} required />
         </div>
 
         <div class="flex items-center justify-between gap-3 pt-2">
           <Button
             type="button"
             variant="ghost"
-            shape="rounded"
             size="sm"
             id="mfa-cancel-enroll-btn"
           >
@@ -228,7 +213,6 @@ const clientStrings = Object.fromEntries(
           <Button
             type="submit"
             variant="primary"
-            shape="rounded"
             size="sm"
             id="mfa-confirm-verify-btn"
           
@@ -246,242 +230,22 @@ const clientStrings = Object.fromEntries(
 </div>
 
 <script>
-    import { apiFetch } from '../../lib/api/request';
-  import { hideAlert as hideAlertBox, showAlert as showAlertBox } from '../../lib/ui/alert';
-  import { showToast } from '../../lib/ui/toast';
-  import { readAnswer } from '../../lib/api/client';
-  function setupMfaSettings() {
-    const container = document.querySelector('[data-mfa-settings-container]');
-    if (!container) return;
+  import { showAlert } from '../../lib/ui/alert';
+  import { codeFile } from '../../lib/ui/codeFile';
 
-    const alertBox = container.querySelector('#mfa-alert');
-    const badgeInactive = container.querySelector('#mfa-badge-inactive');
-    const activeView = container.querySelector('#mfa-active-view');
-    const inactiveView = container.querySelector('#mfa-inactive-view');
-    const wizardView = container.querySelector('#mfa-wizard-view');
-
-    function updateBadgeState(isActive: boolean) {
-      if (isActive) {
-        badgeInactive?.classList.add('hidden');
-      } else {
-        badgeInactive?.classList.remove('hidden');
-      }
-    }
-
-    // Controls in inactive view
-    const startEnrollBtn = container.querySelector('#mfa-start-enroll-btn') as HTMLButtonElement | null;
-
-    // Controls in wizard view
-    const qrImage = container.querySelector('#mfa-qr-image') as HTMLImageElement | null;
-    const secretText = container.querySelector('#mfa-secret-text') as HTMLInputElement | null;
-    const copySecretBtn = container.querySelector('#mfa-copy-secret-btn') as HTMLButtonElement | null;
-    const verifyForm = container.querySelector('#mfa-verify-form') as HTMLFormElement | null;
-    const cancelEnrollBtn = container.querySelector('#mfa-cancel-enroll-btn');
-    const confirmVerifyBtn = container.querySelector('#mfa-confirm-verify-btn') as HTMLButtonElement | null;
-
-    // Controls in active view (disable)
-    const showDisableBtn = container.querySelector('#mfa-show-disable-btn');
-    const disableForm = container.querySelector('#mfa-disable-form') as HTMLFormElement | null;
-    const cancelDisableBtn = container.querySelector('#mfa-cancel-disable-btn');
-    const confirmDisableBtn = container.querySelector('#mfa-confirm-disable-btn') as HTMLButtonElement | null;
-
-    let currentFactorId = '';
-
-    const msg: Record<string, string> = JSON.parse((container as HTMLElement).dataset.i18n || '{}');
-    const showAlert = (message: string, isError = true) =>
-      showAlertBox(alertBox as HTMLElement | null, message, isError ? 'danger' : 'success');
-    const hideAlert = () => hideAlertBox(alertBox as HTMLElement | null);
-
-    // 1. Start MFA Enrollment
-    startEnrollBtn?.addEventListener('click', async () => {
-      hideAlert();
-      const btnText = startEnrollBtn.querySelector('.btn-text');
-      const btnLoading = startEnrollBtn.querySelector('.btn-loading');
-
-      startEnrollBtn.disabled = true;
-      btnText?.classList.add('hidden');
-      btnLoading?.classList.remove('hidden');
-
-      try {
-        const res = await apiFetch('/api/auth/mfa/enroll', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+  // The settings stand in every page, so what this tab does comes once it is seen
+  const container = document.querySelector<HTMLElement>('[data-mfa-settings-container]');
+  if (container) {
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      seen.disconnect();
+      codeFile(() => import('./mfaSettings'))
+        .then(({ setupMfaSettings }) => setupMfaSettings(container))
+        .catch((err: unknown) => {
+          console.error('[mfa] Loading the tab failed:', err);
+          showAlert(container.querySelector<HTMLElement>('#mfa-alert'), JSON.parse(container.dataset.i18n || '{}').networkError, 'danger');
         });
-
-        const data = await readAnswer(res);
-        const factorId = data.text('factorId');
-        if (res.ok && data.flag('success') && factorId) {
-          currentFactorId = factorId;
-          if (qrImage) qrImage.src = data.text('qrCode') ?? '';
-          if (secretText) secretText.value = data.text('secret') ?? '';
-
-          inactiveView?.classList.add('hidden');
-          wizardView?.classList.remove('hidden');
-        } else {
-          showAlert(data.text('error') ?? msg.mfaEnrollError);
-        }
-      } catch (err) {
-        console.error('[mfa] The request failed:', err);
-        showAlert(msg.networkError);
-      } finally {
-        startEnrollBtn.disabled = false;
-        btnText?.classList.remove('hidden');
-        btnLoading?.classList.add('hidden');
-      }
     });
-
-    // 2. Copy Secret Key
-    copySecretBtn?.addEventListener('click', async () => {
-      if (!secretText?.value) return;
-      try {
-        await navigator.clipboard.writeText(secretText.value);
-        showToast(msg.copiedKey);
-      } catch (err) {
-        // Clipboard unavailable: the key stays visible to copy by hand
-        console.error('[mfa] Copying the key failed:', err);
-      }
-    });
-
-    // 3. Cancel Enrollment (the unverified factor is replaced by the next enrollment)
-    cancelEnrollBtn?.addEventListener('click', () => {
-      wizardView?.classList.add('hidden');
-      inactiveView?.classList.remove('hidden');
-      hideAlert();
-      currentFactorId = '';
-    });
-
-    // 4. Verify TOTP Code & Complete Setup
-    verifyForm?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      hideAlert();
-
-      const codeInput = verifyForm.querySelector('#mfa-verification-code') as HTMLInputElement | null;
-      const code = codeInput?.value.trim();
-
-      if (!code || code.length !== 6) {
-        showAlert(msg.mfaCodeFormatError);
-        return;
-      }
-
-      const btnText = confirmVerifyBtn?.querySelector('.btn-text');
-      const btnLoading = confirmVerifyBtn?.querySelector('.btn-loading');
-
-      if (confirmVerifyBtn) confirmVerifyBtn.disabled = true;
-      btnText?.classList.add('hidden');
-      btnLoading?.classList.remove('hidden');
-
-      try {
-        const res = await apiFetch('/api/auth/mfa/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            factorId: currentFactorId,
-            code,
-          }),
-        });
-
-        const data = await readAnswer(res);
-        if (res.ok && data.flag('success')) {
-          // Switch to active view
-          wizardView?.classList.add('hidden');
-          inactiveView?.classList.add('hidden');
-          activeView?.classList.remove('hidden');
-
-          updateBadgeState(true);
-
-          window.dispatchEvent(
-            new CustomEvent('realm:mfa-status-changed', {
-              detail: { mfaEnabled: true },
-            })
-          );
-
-          // Show recovery codes dialog if recovery codes returned
-          const recoveryCodes = data.texts('recoveryCodes');
-          if (recoveryCodes) {
-            window.dispatchEvent(
-              new CustomEvent('open-recovery-codes-modal', {
-                detail: { codes: recoveryCodes },
-              })
-            );
-          } else {
-            showAlert(msg.mfaEnabledMessage, false);
-          }
-        } else {
-          showAlert(data.text('error') ?? msg.mfaInvalidCode);
-        }
-      } catch (err) {
-        console.error('[mfa] The request failed:', err);
-        showAlert(msg.networkError);
-      } finally {
-        if (confirmVerifyBtn) confirmVerifyBtn.disabled = false;
-        btnText?.classList.remove('hidden');
-        btnLoading?.classList.add('hidden');
-      }
-    });
-
-    // 5. Disable 2FA Form Trigger
-    showDisableBtn?.addEventListener('click', () => {
-      disableForm?.classList.toggle('hidden');
-    });
-
-    cancelDisableBtn?.addEventListener('click', () => {
-      disableForm?.classList.add('hidden');
-    });
-
-    // 6. Disable 2FA Submit
-    disableForm?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      hideAlert();
-
-      const passInput = disableForm.querySelector('#mfa-disable-password') as HTMLInputElement | null;
-      const password = passInput?.value || '';
-
-      const btnText = confirmDisableBtn?.querySelector('.btn-text');
-      const btnLoading = confirmDisableBtn?.querySelector('.btn-loading');
-
-      if (confirmDisableBtn) confirmDisableBtn.disabled = true;
-      btnText?.classList.add('hidden');
-      btnLoading?.classList.remove('hidden');
-
-      try {
-        const res = await apiFetch('/api/auth/mfa/unenroll', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ password }),
-        });
-
-        const data = await readAnswer(res);
-        if (res.ok && data.flag('success')) {
-          disableForm.classList.add('hidden');
-          activeView?.classList.add('hidden');
-          inactiveView?.classList.remove('hidden');
-
-          updateBadgeState(false);
-
-          window.dispatchEvent(
-            new CustomEvent('realm:mfa-status-changed', {
-              detail: { mfaEnabled: false },
-            })
-          );
-
-          showAlert(msg.mfaDisabledMessage, false);
-        } else {
-          showAlert(data.text('error') ?? msg.mfaDisableError);
-        }
-      } catch (err) {
-        console.error('[mfa] The request failed:', err);
-        showAlert(msg.networkError);
-      } finally {
-        if (confirmDisableBtn) confirmDisableBtn.disabled = false;
-        btnText?.classList.remove('hidden');
-        btnLoading?.classList.add('hidden');
-      }
-    });
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupMfaSettings);
-  } else {
-    setupMfaSettings();
+    seen.observe(container);
   }
 </script>

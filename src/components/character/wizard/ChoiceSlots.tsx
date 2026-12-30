@@ -224,7 +224,7 @@ export default function ChoiceSlots(props: ChoiceSlotsProps) {
                       }}
                     >
                       {slot.kind === 'equipment-option' && (
-                        <span className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                        <span className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-x-4 gap-y-1">
                           {labels.equipmentLines(slot, value, resolved).map((line, index) => (
                             <span key={index} className="flex items-start gap-1.5 text-xs text-fg-secondary">
                               <Icon name="package" className="mt-0.5 shrink-0 text-fg-faint" />

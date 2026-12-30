@@ -171,7 +171,7 @@
   padding: 0.25rem 0.75rem 0.25rem 0.3rem;
   border: 1px solid var(--realm-border-control);
   border-radius: 999px;
-  font-size: 0.9375rem;
+  font-size: var(--text-xs);
   text-align: left;
   color: var(--realm-text-secondary);
   background: var(--realm-bg-sunken);

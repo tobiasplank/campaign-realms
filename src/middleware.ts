@@ -9,7 +9,8 @@ import { defineMiddleware, sequence } from 'astro:middleware';
 import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, keepSessionCookies, refusedByService } from './lib/supabase';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, refusesAccount } from './lib/auth/accountGuard';
-import { hasMfaFactor, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH, type SessionAssurance } from './lib/auth/mfaGate';
+import { CODE_COOKIE } from './lib/auth/signInAttempt';
+import { hasMfaFactor, isConfirmed, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH, type SessionAssurance } from './lib/auth/mfaGate';
 import { isEndedSession, isUnclear, refusesEnded, SESSION_ENDED_CODE, SESSION_ENDED_HEADER } from './lib/auth/sessionEnd';
 import { getSystemSettings } from './lib/settings';
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, resolveLocale, translator } from './i18n';
@@ -19,7 +20,7 @@ import { isStaticPath } from './lib/staticPaths';
 import { keepRemoving } from './lib/storage/removals';
 import { isProtected } from './lib/auth/protectedPages';
 import { needsVaultOnboarding, VAULT_ONBOARDING_PATH, VAULT_UNLOCK_PATH } from './lib/auth/vaultOnboarding';
-import { PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
+import { ADDRESS_CHANGED_PATH, PASSWORD_RESET_PATH } from './lib/auth/passwordReset';
 import { neverStored, withSecurityHeaders } from './lib/securityHeaders';
 import { readUserPreferences, type UserPreferences } from './lib/preferences';
 import { loadReleaseNotes } from './lib/releases/store';
@@ -89,8 +90,7 @@ const guard = defineMiddleware(async (context, next) => {
     if (ended || unanswered) keepSessionCookies(context);
 
     if (!error && authUser) {
-      assurance = await readSessionAssurance(supabase, authUser);
-      unanswered = assurance === null;
+      const reading = readSessionAssurance(supabase, authUser);
       let username = authUser.user_metadata?.username || authUser.user_metadata?.user_name;
       let displayName =
         authUser.user_metadata?.display_name ||
@@ -130,6 +130,8 @@ const guard = defineMiddleware(async (context, next) => {
         // Fallback to app_metadata if table is not accessible
       }
 
+      assurance = await reading;
+      unanswered = assurance === null;
       user = {
         id: authUser.id,
         email: authUser.email,
@@ -156,9 +158,11 @@ const guard = defineMiddleware(async (context, next) => {
   context.locals.signInUnclear = unanswered;
 
   // The account's language choice beats the browser's (plan 20261215_plan_system_preferences.md)
-  context.locals.locale = resolveLocale(context, user?.preferences.language);
+  // once the session has shown its second factor; until then this device decides
+  const language = assurance && isConfirmed(assurance) ? user?.preferences.language : undefined;
+  context.locals.locale = resolveLocale(context, language);
   context.locals.t = translator(context.locals.locale);
-  syncLocaleCookie(context.cookies, user?.preferences.language);
+  syncLocaleCookie(context.cookies, language);
 
   // Nobody passes without an answer, and nobody is signed out for it either
   if (unanswered && !isStaticPath(pathname)) {
@@ -220,7 +224,8 @@ const guard = defineMiddleware(async (context, next) => {
     pathname === '/login/mfa' ||
     pathname === '/api/auth/login' ||
     pathname === '/api/auth/logout' ||
-    pathname === '/api/auth/mfa/challenge';
+    pathname === '/api/auth/mfa/challenge' ||
+    pathname === '/api/auth/mfa/send';
 
   if (settings.maintenance_mode && (!user || !user.isAdmin)) {
     if (isMaintenanceRoute || isAuthAllowedInMaintenance) {
@@ -246,9 +251,10 @@ const guard = defineMiddleware(async (context, next) => {
     return context.redirect(user ? '/dashboard' : '/');
   }
 
-  // 4. MFA: accounts with a verified factor need an aal2 session for pages and
-  // API routes alike; with the platform setting, accounts without one set it up
-  // first (WP-02). The levels come from the sign-in service's answer, not the profile.
+  // 4. MFA: no session passes, pages and API routes alike, before it has shown
+  // its second factor, an app's or a mailed code; with the platform setting,
+  // accounts without an app set one up first (WP-02). The levels come from the
+  // sign-in service's answer, not the profile.
   const mfa = mfaGate(pathname, isStaticPath(pathname) ? null : assurance, settings.mfa_enforced_globally);
   if (mfa !== 'pass') {
     if (pathname.startsWith('/api/')) {
@@ -332,19 +338,22 @@ const guard = defineMiddleware(async (context, next) => {
   const isMfaRoute = pathname === MFA_CHALLENGE_PATH || pathname.startsWith(`${MFA_CHALLENGE_PATH}/`);
   const isMfaSetupRoute = pathname === MFA_SETUP_PATH;
   const isProtectedRoute = isProtected(pathname);
-  // The vault unlock step and the new password form are for signed-in users
+  // The vault unlock step and the new password form are for signed-in users, the note on a changed address for everyone
   const isAuthRoute =
     pathname !== VAULT_UNLOCK_PATH &&
     pathname !== PASSWORD_RESET_PATH &&
+    pathname !== ADDRESS_CHANGED_PATH &&
     AUTH_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
   // Handle MFA challenge route specifically
   if (isMfaRoute) {
+    // Waiting for a code comes before there is a session; the page looks whether it still does
+    if (context.cookies.has(CODE_COOKIE)) return next();
     if (!user) {
       return context.redirect('/login');
     }
-    // Nothing to confirm: no factor, or the session is aal2 already
-    if (!assurance || !hasMfaFactor(assurance) || assurance.current === 'aal2') {
+    // Nothing to confirm; an app's code can still raise a remembered device, for the admin page
+    if (!assurance || (isConfirmed(assurance) && (!hasMfaFactor(assurance) || assurance.current === 'aal2'))) {
       return context.redirect(safeRedirectPath(context.url.searchParams.get('redirect')));
     }
     return next();
@@ -370,8 +379,8 @@ const guard = defineMiddleware(async (context, next) => {
     return context.redirect(`${VAULT_ONBOARDING_PATH}?redirect=${encodeURIComponent(`${pathname}${search}`)}`);
   }
 
-  // Redirect authenticated users away from login/register
-  if (isAuthRoute && user) {
+  // Redirect authenticated users away from login/register; without a code they may still need the recovery seed
+  if (isAuthRoute && user && (!assurance || isConfirmed(assurance))) {
     return context.redirect(safeRedirectPath(context.url.searchParams.get('redirect')));
   }
 

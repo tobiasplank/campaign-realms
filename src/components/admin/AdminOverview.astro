@@ -1,0 +1,109 @@
+---
+/**
+ * Overview of the admin area (redesign, stage 11): the state of the platform,
+ * accounts and campaigns in numbers and which modules run. Every number counts
+ * all rows (src/lib/admin/overview.ts).
+ */
+import Alert from '../base/Alert.astro';
+import type { AdminOverview } from '../../lib/admin/overview';
+import { AVAILABLE_CAMPAIGN_MODULES } from '../../lib/campaign/modules';
+import type { SystemSettings } from '../../types/database.types';
+import '../../styles/admin.css';
+
+interface Props {
+  overview: AdminOverview;
+  settings: SystemSettings;
+  /** Seats every campaign has (plan_limits.max_campaign_seats); null when unknown */
+  seatLimit: number | null;
+}
+
+const { overview, settings, seatLimit } = Astro.props;
+const { t, locale } = Astro.locals;
+const m = (key: string, params?: Record<string, string | number>) => t(`admin.overview.${key}`, params);
+const whole = new Intl.NumberFormat(locale);
+const number = (value: number | null | undefined) => (value === null || value === undefined ? m('unknown') : whole.format(value));
+
+const { users, campaigns, seats, storageBytes, logEntries } = overview;
+type Tone = 'success' | 'warning' | 'danger';
+const tones: Record<Tone, string> = { success: 'text-success', warning: 'text-warning', danger: 'text-danger' };
+const status: { label: string; value: string; tone?: Tone }[] = [
+  { label: m('operation'), value: m(settings.maintenance_mode ? 'operationMaintenance' : 'operationNormal'), tone: settings.maintenance_mode ? 'warning' : 'success' },
+  { label: m('registration'), value: m(settings.registration_open ? 'registrationOpen' : 'registrationClosed') },
+  { label: m('signIn'), value: m(settings.auth_enabled ? 'signInOn' : 'signInOff'), tone: settings.auth_enabled ? 'success' : 'danger' },
+  { label: m('secondFactor'), value: m(settings.mfa_enforced_globally ? 'secondFactorForced' : 'secondFactorFree') },
+  { label: m('log'), value: logEntries === null ? m('unknown') : logEntries === 1 ? m('logEvent') : m('logEvents', { count: whole.format(logEntries) }) },
+];
+const accounts = [
+  { label: m('totalUsers'), value: number(users.total) },
+  { label: m('activeUsers'), value: number(users.total === null || users.banned === null ? null : users.total - users.banned) },
+  { label: m('adminUsers'), value: number(users.admins) },
+  { label: m('bannedUsers'), value: number(users.banned) },
+  {
+    label: m('mfaShare'),
+    value: users.total === null || users.withFactor === null ? m('unknown') : new Intl.NumberFormat(locale, { style: 'percent' }).format(users.total > 0 ? users.withFactor / users.total : 0),
+  },
+];
+const tables = [
+  { label: m('totalCampaigns'), value: number(campaigns?.total) },
+  { label: m('activeCampaigns'), value: number(campaigns?.active) },
+  { label: m('suspendedCampaigns'), value: number(campaigns?.suspended) },
+  { label: m('archivedCampaigns'), value: number(campaigns?.archived) },
+  { label: m('seats'), value: seats === null || seatLimit === null || !campaigns ? m('unknown') : m('seatsValue', { occupied: whole.format(seats), max: whole.format(seatLimit * campaigns.total) }) },
+  { label: m('storage'), value: storageBytes === null ? m('unknown') : m('storageValue', { value: new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(storageBytes / (1024 * 1024)) }) },
+];
+const names = new Map(AVAILABLE_CAMPAIGN_MODULES.map((module) => [module.id, module.id === 'presentation' ? t('versions.parts.presentation') : t(module.nameKey)]));
+const incomplete = [users.total, users.admins, users.banned, users.withFactor, campaigns, seats, storageBytes, logEntries, seatLimit].includes(null);
+---
+
+{incomplete && <Alert tone="warning" class="mb-4">{m('loadFailed')}</Alert>}
+<div class="grid items-start gap-x-6 gap-y-7 lg:grid-cols-3">
+  <section aria-labelledby="admin-status">
+    <h2 id="admin-status" class="realm-on-picture mb-1.5 font-serif text-2xl text-heading">{m('status')}</h2>
+    <dl class="realm-surface realm-list-rule px-4">
+      {status.map((row) => (
+        <div class="flex flex-wrap items-center justify-between gap-x-4 py-3 text-xs">
+          <dt class="text-fg-secondary">{row.label}</dt>
+          <dd class="flex items-center font-bold">
+            {row.tone && <span class={`realm-admin-dot ${tones[row.tone]}`} />}
+            {row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+    <p class="mt-3 hidden text-xs lg:block"><strong>{t('admin.messages.privacyTitle')}</strong> {t('admin.messages.privacyText')}</p>
+  </section>
+
+  <div class="space-y-6">
+    {[{ id: 'admin-accounts', title: m('accounts'), rows: accounts }, { id: 'admin-campaigns', title: m('campaigns'), rows: tables }].map((block) => (
+      <section aria-labelledby={block.id}>
+        <h2 id={block.id} class="realm-on-picture mb-1.5 font-serif text-2xl text-heading">{block.title}</h2>
+        <dl class="realm-surface realm-list-rule px-4">
+          {block.rows.map((row) => (
+            <div class="flex flex-wrap items-center justify-between gap-x-4 py-2 text-xs">
+              <dt>{row.label}</dt>
+              <dd class="font-serif text-lg">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    ))}
+  </div>
+
+  {campaigns && (
+    <section aria-labelledby="admin-modules">
+      <h2 id="admin-modules" class="realm-on-picture mb-1.5 font-serif text-2xl text-heading">{m('modules')}</h2>
+      <ul class="realm-surface space-y-3 px-4 py-3">
+        {campaigns.modules.map((module) => (
+          <li class="text-xs">
+            <span class="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
+              <strong>{names.get(module.id)}</strong>
+              <span class="text-2xs text-fg-secondary">{module.count === 1 ? m('moduleCampaign') : m('moduleCampaigns', { count: whole.format(module.count) })}</span>
+            </span>
+            <span class="realm-admin-bar" aria-hidden="true"><span style={`width: ${campaigns.total > 0 ? (module.count / campaigns.total) * 100 : 0}%`} /></span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+  <p class="text-xs lg:hidden"><strong>{t('admin.messages.privacyTitle')}</strong> {t('admin.messages.privacyText')}</p>
+</div>

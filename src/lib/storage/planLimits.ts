@@ -33,6 +33,13 @@ export const toFormValue = (key: PlanLimitKey, stored: number): number => {
   return field.unit === 'mb' ? Math.round(stored / MB) : stored;
 };
 
+/** All limits as the form shows them */
+export function formLimits(stored: PlanLimitValues): PlanLimitValues {
+  const values = { ...stored };
+  for (const { key } of PLAN_LIMIT_FIELDS) values[key] = toFormValue(key, stored[key]);
+  return values;
+}
+
 export type PlanLimitsParseResult =
   | { ok: true; values: Partial<PlanLimitValues> }
   | { ok: false; field: PlanLimitKey | null };

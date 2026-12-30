@@ -33,6 +33,6 @@ const [rulesFiles, srdLanguages] = await Promise.all([pageRulesFiles(source, loc
 const editor = { lang: locale, userId: page.userId, campaignId: campaign.id, campaignPublicId: publicId, npcPublicId: npcId, rulesFiles };
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="players" width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={t('players.tabs.npcs')} current="npcs" width="wide">
   {values === 'build' ? <NpcEditor values="build" client:only="react" {...editor} /> : <NpcEditor values="statblock" client:only="react" {...editor} srdKinds={['item']} srdLanguages={srdLanguages} anew={asked !== null} />}
 </CampaignAreaLayout>

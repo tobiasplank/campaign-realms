@@ -21,7 +21,7 @@ import PortraitImage from '../../character/PortraitImage';
 import IdentityGate from '../../identity/IdentityGate';
 import StatBlock from '../../content/StatBlock';
 import { formatChallengeRating } from '../../content/statBlockLines';
-import { searchable } from '../../content/workspace';
+import { searchable } from '../../../lib/ui/searchable';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from '../../content/wizard/CreatureFields';
 import { statBlockChoices } from '../../content/wizard/statBlockRefs';
 import { getTranslations } from '../../../i18n';
@@ -374,7 +374,6 @@ function Editor(props: NpcBlockEditorProps & { identity: Identity; dictionary: T
       <Wizard
         title={formatMessage(loaded.sheet ? s.editTitle : s.createTitle, { name: npcName })}
         subtitle={editing ? s.editSubtitle : s.subtitle}
-        icon="scroll-text"
         steps={steps}
         data={data}
         onUpdate={update}

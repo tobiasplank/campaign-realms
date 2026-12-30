@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "minor", "assistant": "minor" },
+  "summary": "Ask for a code by mail at every sign-in without an authenticator app, and remember a device for 30 days"
+}

@@ -15,6 +15,8 @@ import { base64ToBytes } from '../../../../lib/crypto/encoding';
 import { digestsEqual, SEED_CHALLENGE_MAX_ATTEMPTS, sha256Hex } from '../../../../lib/auth/seedReset';
 import { validateNewPassword } from '../../../../lib/auth/passwordReset';
 import { claimRecoveryCode, removeFactors } from '../../../../lib/mfa/recoveryServer';
+import { confirmSession } from '../../../../lib/auth/confirmedSessions';
+import { forgetTrust } from '../../../../lib/auth/trustedDevices';
 import { noteSignIn } from '../../../../lib/auth/devices';
 import { takeGuess, visitorOf } from '../../../../lib/auth/guessLimit';
 import { isUnclear } from '../../../../lib/auth/sessionEnd';
@@ -90,6 +92,10 @@ export const POST: APIRoute = async (context) => {
   };
   /** The password is set; `complete` is false while the second factor still has to be confirmed */
   const finish = async (complete: boolean): Promise<Response> => {
+    await forgetTrust(userId);
+    // The seed opens what a mailbox does, so it stands in for the mailed code. Unnoted, the next page asks for one
+    const { data: opened } = await locals.supabase.auth.getSession();
+    await confirmSession(service, userId, opened.session?.access_token, 'seed');
     closeStreamsOf(userId);
     // An open challenge ends by itself after a few minutes
     const { error } = await service.from('password_seed_challenges').update({ used_at: new Date().toISOString() }).eq('id', challengeId);

@@ -1,6 +1,6 @@
 ---
 /**
- * AppearanceSettingsTab: language, theme, color mode, ambient glow, typography, density, motion, pictures and the campaign menu.
+ * AppearanceSettingsTab: language, theme, color mode, typography, density, motion, pictures and the campaign menu.
  *
  * Options come from src/lib/appearance.ts; every choice is applied as a data
  * attribute on <html> (styled in global.css), stored in localStorage + cookie
@@ -13,25 +13,8 @@ import Card from '../base/Card.astro';
 import Heading from '../base/Heading.astro';
 import Toggle from '../base/Toggle.astro';
 import OptionCard from '../base/OptionCard.astro';
-import Icon from '../base/Icon.astro';
-import DrawingGroup from './DrawingGroup.astro';
-import DrawingOption from './DrawingOption.astro';
-import OrnamentRule from '../base/OrnamentRule.astro';
 import SegmentedControl from '../base/SegmentedControl.astro';
-import {
-  BODY_FONT_OPTIONS,
-  CLASSIC_FRAME_OPTION,
-  FRAME_OPTIONS,
-  HEADING_FONT_OPTIONS,
-  SMALL_FRAME_OPTIONS,
-  THEME_OPTIONS,
-  THEME_SMALL_FRAMES,
-  THEME_SWATCH_TOKENS,
-  frameFor,
-  largeFrameFor,
-  resolveAppearance,
-  smallFrameFor,
-} from '../../lib/appearance';
+import { FONT_OPTIONS, THEME_OPTIONS, THEME_SWATCH_TOKENS, resolveAppearance } from '../../lib/appearance';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
 const { t } = Astro.locals;
 
@@ -41,28 +24,6 @@ const tr = (key: string, params?: Record<string, string | number>) =>
 
 const appearance = resolveAppearance(Astro.cookies, stored?.appearance);
 const language = stored?.language ?? 'system';
-
-const ambientOptions = [
-  { value: 'rich', title: tr('glowRich'), description: tr('glowRichDesc') },
-  { value: 'subtle', title: tr('glowSubtle'), description: tr('glowSubtleDesc') },
-  { value: 'none', title: tr('glowDisabled'), description: tr('glowDisabledDesc') },
-];
-
-const activeFrame = frameFor(appearance.theme, appearance.frames);
-const activeSmallFrame = smallFrameFor(appearance.theme, appearance.smallFrames, activeFrame);
-const activeLargeFrame = largeFrameFor(appearance.theme, appearance.largeFrames, activeSmallFrame);
-const drawingOption = (id: string) => SMALL_FRAME_OPTIONS.filter((option) => option.id === id);
-/** The drawings by theme, for small and large frames alike; the active theme's group stands on top, the script moves them when the theme changes */
-const drawingGroups = [
-  ...THEME_OPTIONS.map((theme) => ({ id: theme.id as string, heading: tr('smallFramesFor', { theme: tr(theme.i18nKey) }), options: THEME_SMALL_FRAMES[theme.id].flatMap(drawingOption) })),
-  { id: 'any', heading: tr('smallFramesForAny'), options: drawingOption('compass') },
-];
-const fitting = drawingGroups.filter((group) => group.id === appearance.theme);
-const others = drawingGroups.filter((group) => group.id !== appearance.theme);
-const pickers = [
-  { size: 'large', group: 'largeFrame', heading: tr('largeFramesHeading'), description: tr('largeFramesDescription'), active: activeLargeFrame, extra: [...drawingOption('plain'), CLASSIC_FRAME_OPTION] },
-  { size: 'small', group: 'smallFrame', heading: tr('smallFramesHeading'), description: tr('smallFramesDescription'), active: activeSmallFrame, extra: drawingOption('plain') },
-] as const;
 
 const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, tr(theme.i18nKey)]));
 ---
@@ -82,7 +43,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
   <!-- Section Header -->
   <div class="space-y-1">
     <div class="flex items-center gap-2">
-      <Heading tagName="h3" tagSize="h4" variant="default" class="!mb-0">
+      <Heading tagName="h3" tagSize="h4" class="!mb-0">
         {tr('title')}
       </Heading>
     </div>
@@ -90,10 +51,10 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
   </div>
 
   <!-- Language -->
-  <Card variant="default" shape="rounded" padding="md">
+  <Card padding="md">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="space-y-0.5">
-        <Heading tagName="h4" tagSize="h5" variant="default" class="!mb-0.5">{tr('languageHeading')}</Heading>
+        <Heading tagName="h4" tagSize="h5" class="!mb-0.5">{tr('languageHeading')}</Heading>
         <p class="text-xs text-fg-muted font-sans">{tr('languageDescription')}</p>
       </div>
       <SegmentedControl
@@ -111,7 +72,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
   </Card>
 
   <!-- 1. Color themes -->
-  <Card variant="default" shape="rounded" padding="md">
+  <Card padding="md">
     <div class="space-y-4">
       <div>
         <Heading tagName="h4" tagSize="h5" variant="gold" class="!mb-0.5">{tr('themesHeading')}</Heading>
@@ -144,66 +105,11 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     </div>
   </Card>
 
-  <!-- 1b. Drawings of the large and the small frames: the active theme's three and the plain ones, the others behind "More" -->
-  {pickers.map((picker) => (
-    <Card variant="default" shape="rounded" padding="md">
-      <div class="space-y-4">
-        <div>
-          <Heading tagName="h4" tagSize="h5" variant="gold" class="!mb-0.5">{picker.heading}</Heading>
-          <p class="text-xs text-fg-muted font-sans">{picker.description}</p>
-        </div>
-
-        <div class="space-y-4" role="radiogroup" aria-label={picker.heading} data-choice-group={picker.group}>
-          <p class="text-xs font-semibold text-fg-secondary">{tr('smallFramesFitting')}</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" data-drawing-fitting>
-            {fitting.map((group) => <DrawingGroup {...group} active={picker.active} size={picker.size} />)}
-            {picker.extra.map((option) => <DrawingOption {...option} active={picker.active} size={picker.size} />)}
-          </div>
-          <details class="group/more" open={others.some((group) => group.options.some((option) => option.id === picker.active))} data-drawing-more>
-            <summary class="flex min-h-8 w-fit cursor-pointer items-center gap-1.5 text-xs font-semibold text-accent hover:underline">
-              <Icon name="chevron-right" class="transition-transform group-open/more:rotate-90" />
-              {tr('smallFramesMore')}
-            </summary>
-            <div class="space-y-4 pt-3" data-drawing-others>
-              {others.map((group) => <DrawingGroup {...group} active={picker.active} size={picker.size} />)}
-            </div>
-          </details>
-        </div>
-      </div>
-    </Card>
-  ))}
-
-  <!-- 1c. Ornament set of the active theme: dividers, initials, textures and the classic large frame -->
-  <Card variant="default" shape="rounded" padding="md">
-    <div class="space-y-4">
-      <div>
-        <Heading tagName="h4" tagSize="h5" variant="gold" class="!mb-0.5">{tr('framesHeading')}</Heading>
-        <p class="text-xs text-fg-muted font-sans">{tr('framesDescription')}</p>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label={tr('framesHeading')} data-choice-group="frame">
-        {FRAME_OPTIONS.map((frame) => (
-          <OptionCard
-            value={frame.id}
-            title={tr(frame.i18nKey)}
-            description={tr(`${frame.i18nKey}Desc`)}
-            activeLabel={tr('activeBadge')}
-            checked={frame.id === activeFrame}
-          >
-            <span class="block py-3 px-5" data-frame-preview={frame.id} aria-hidden="true">
-              <OrnamentRule />
-            </span>
-          </OptionCard>
-        ))}
-      </div>
-    </div>
-  </Card>
-
   <!-- 2. Color mode -->
-  <Card variant="default" shape="rounded" padding="md">
+  <Card padding="md">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="space-y-0.5">
-        <Heading tagName="h4" tagSize="h5" variant="default" class="!mb-0.5">{tr('colorModeHeading')}</Heading>
+        <Heading tagName="h4" tagSize="h5" class="!mb-0.5">{tr('colorModeHeading')}</Heading>
         <p class="text-xs text-fg-muted font-sans">{tr('colorModeDescription')}</p>
       </div>
       <SegmentedControl
@@ -220,74 +126,22 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
     </div>
   </Card>
 
-  <!-- 3. Atmospheric lighting -->
-  <Card variant="default" shape="rounded" padding="md">
-    <div class="space-y-4">
-      <div>
-        <Heading tagName="h4" tagSize="h5" variant="default" class="!mb-0.5">{tr('atmosphereHeading')}</Heading>
-        <p class="text-xs text-fg-muted font-sans">{tr('atmosphereDescription')}</p>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" data-choice-group="ambientGlow">
-        {ambientOptions.map((option) => (
-          <OptionCard
-            value={option.value}
-            title={option.title}
-            description={option.description}
-            checked={option.value === appearance.ambientGlow}
-          />
-        ))}
-      </div>
-    </div>
-  </Card>
-
   <!-- 3. Typography -->
-  <Card variant="default" shape="rounded" padding="md">
+  <Card padding="md">
     <div class="space-y-5">
       <div>
-        <Heading tagName="h4" tagSize="h5" variant="default" class="!mb-0.5">{tr('typographyHeading')}</Heading>
+        <Heading tagName="h4" tagSize="h5" class="!mb-0.5">{tr('typographyHeading')}</Heading>
         <p class="text-xs text-fg-muted font-sans">{tr('typographyDescription')}</p>
       </div>
 
-      <!-- Heading font -->
-      <div class="space-y-2">
-        <div>
-          <span class="text-xs font-sans font-semibold text-fg-secondary">{tr('headingFontLabel')}</span>
-          <p class="text-2xs text-fg-muted font-sans">{tr('headingFontDesc')}</p>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" data-choice-group="headingFont">
-          {HEADING_FONT_OPTIONS.map((font) => (
-            <OptionCard
-              value={font.id}
-              title={tr(font.i18nKey)}
-              description={tr(`${font.i18nKey}Desc`)}
-              checked={font.id === appearance.headingFont}
-            >
-              <span class="block text-2xl text-heading leading-tight" style={`font-family: var(${font.familyToken});`}>
-                {tr('fontSample')}
-              </span>
-            </OptionCard>
-          ))}
-        </div>
-      </div>
-
-      <!-- Body font -->
-      <div class="pt-4 border-t border-line-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="space-y-0.5">
-          <span class="text-xs font-sans font-semibold text-fg-secondary">{tr('bodyFontLabel')}</span>
-          <p class="text-2xs text-fg-muted font-sans">{tr('bodyFontDesc')}</p>
-        </div>
-        <SegmentedControl
-          group="bodyFont"
-          label={tr('bodyFontLabel')}
-          value={appearance.bodyFont}
-          options={BODY_FONT_OPTIONS.map((font) => ({
-            value: font.id,
-            label: tr(font.i18nKey),
-            fontToken: font.familyToken,
-          }))}
-          class="shrink-0"
-        />
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label={tr('typographyHeading')} data-choice-group="fonts">
+        {FONT_OPTIONS.map((font) => (
+          <OptionCard value={font.id} title={tr(font.i18nKey)} description={tr(`${font.i18nKey}Desc`)} checked={font.id === appearance.fonts}>
+            <span class="block text-2xl text-heading leading-tight" style={`font-family: var(${font.familyToken});`}>
+              {tr('fontSample')}
+            </span>
+          </OptionCard>
+        ))}
       </div>
 
       <!-- Live preview: uses the active font tokens, so it updates instantly -->
@@ -302,7 +156,7 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
   </Card>
 
   <!-- 4. Density, motion, pictures & menu -->
-  <Card variant="default" shape="rounded" padding="md">
+  <Card padding="md">
     <div class="space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="space-y-0.5">
@@ -329,7 +183,6 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
           description={tr('reducedMotionDesc')}
           checked={appearance.reducedMotion}
           variant="default"
-          shape="chamfered"
           size="md"
         />
       </div>
@@ -360,7 +213,6 @@ const themeLabels = Object.fromEntries(THEME_OPTIONS.map((theme) => [theme.id, t
           description={tr('menuOrderDesc')}
           checked={appearance.menuOrder === 'used'}
           variant="default"
-          shape="chamfered"
           size="md"
         />
       </div>

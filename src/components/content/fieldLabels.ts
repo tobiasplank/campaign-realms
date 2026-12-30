@@ -1,12 +1,13 @@
 /**
  * Labels of flattened content fields (src/lib/campaignContent/diff.ts):
  * known field names come from the dictionary, list elements keep their
- * key, languages show their name.
+ * key, languages show their name. Weights read with their unit.
  */
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/content';
 import '../../i18n/parts/library';
-import type { FieldPath } from '../../lib/campaignContent/diff';
+import type { FieldPath, FieldValue } from '../../lib/campaignContent/diff';
+import { formatMeasure } from '../../lib/ui/units';
 
 export function fieldLabel(path: FieldPath, dictionary: TranslationDictionary): string {
   const fields = dictionary.contentFields as Partial<Record<string, string>>;
@@ -27,3 +28,7 @@ export function fieldLabel(path: FieldPath, dictionary: TranslationDictionary): 
   });
   return parts.join(' › ');
 }
+
+/** A stored weight (pounds) in the unit in force on the page; null for every other field */
+export const weightText = (value: FieldValue | undefined, path: FieldPath, lang: string): string | null =>
+  path.at(-1) === 'weight' && typeof value === 'number' ? formatMeasure(value, 'pound', lang) : null;

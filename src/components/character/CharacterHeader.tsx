@@ -46,7 +46,7 @@ export function CharacterHeader({
   conditions?: ReactNode;
 }) {
   return (
-    <header className="realm-frame realm-frame--hero realm-sheet-head">
+    <header className="realm-frame realm-sheet-head">
       <div className="realm-sheet-head__main">
         <div className="flex flex-col items-center sm:flex-row gap-5 flex-1">
           {portrait}

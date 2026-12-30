@@ -156,6 +156,9 @@
     "/login/mfa": {
       "css": 44
     },
+    "/login/address-changed": {
+      "css": 44
+    },
     "/login/reset": {
       "css": 44
     },
@@ -163,6 +166,9 @@
       "css": 44
     },
     "/maintenance": {
+      "css": 44
+    },
+    "/onboarding/code": {
       "css": 44
     },
     "/onboarding/mfa": {

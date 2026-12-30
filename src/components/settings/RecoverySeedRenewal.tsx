@@ -47,7 +47,6 @@ export default function RecoverySeedRenewal({ lang, userId }: { lang: Locale; us
       <VaultSeedPanel
         mnemonic={mnemonic}
         labels={dictionary.identity}
-        requireConfirm
         onDone={() => {
           forgetSeedUnconfirmed(userId);
           setMnemonic(null);
