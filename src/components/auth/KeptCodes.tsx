@@ -13,12 +13,14 @@ import { copyText } from '../../lib/ui/copyText';
 interface KeptCodesProps extends Pick<CodeChoiceTexts, 'shared'> {
   codes: readonly string[];
   labels: CodeChoiceLabels;
-  /** The page says already what they are */
+  /** Below a title of the page */
+  part?: boolean;
+  /** The page's title says already what they are */
   untitled?: boolean;
   onDone: () => void;
 }
 
-export default function KeptCodes({ codes, labels, shared, untitled = false, onDone }: KeptCodesProps) {
+export default function KeptCodes({ codes, labels, shared, part = false, untitled = false, onDone }: KeptCodesProps) {
   const [kept, setKept] = useState(false);
 
   // The codes are gone with the page, so leaving it asks first
@@ -31,7 +33,7 @@ export default function KeptCodes({ codes, labels, shared, untitled = false, onD
 
   return (
     <div>
-      {!untitled && <StepTitle focus>{labels.codesTitle}</StepTitle>}
+      {!untitled && <StepTitle focus as={part ? 'h2' : 'h1'}>{labels.codesTitle}</StepTitle>}
       <p className="realm-auth__lead">{labels.codesText}</p>
       <PaperList entries={codes} label={labels.codesTitle} />
       <div className="realm-paper-ways">

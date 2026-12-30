@@ -1,0 +1,17 @@
+---
+/** "Secure your account": what to do when someone else was in it; what was done in the last day counts as done */
+import SettingsLayout from '../../layouts/SettingsLayout.astro';
+import SecureSteps, { type SecureStep } from '../../components/settings/SecureSteps';
+import { readEvents, type AccountEventKind } from '../../lib/auth/accountEvents';
+const { t, locale, user } = Astro.locals;
+if (!user) return Astro.redirect('/login?redirect=/settings/secure');
+
+const STEP_OF: Partial<Record<AccountEventKind, SecureStep>> = { signedOutEverywhere: 'everywhere', passwordChanged: 'password', appOn: 'app', appReplaced: 'app', seedRenewed: 'words' };
+const DAY_MS = 24 * 60 * 60 * 1000;
+const events = (await readEvents(user.id, 50)) ?? [];
+const done = events.filter(({ at }) => Date.now() - Date.parse(at) < DAY_MS).flatMap(({ kind }) => STEP_OF[kind] ?? []);
+---
+
+<SettingsLayout area="profile" title={t('settings.secure.title')} intro={t('settings.secure.intro')}>
+  <SecureSteps client:load lang={locale} userId={user.id} done={done} />
+</SettingsLayout>
