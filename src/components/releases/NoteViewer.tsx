@@ -7,15 +7,14 @@
 import { useEffect, useRef, useState } from 'react';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
-import Icon from '../base/Icon';
+import { NoteScene } from './NotePicture';
 import NoteView from './NoteView';
 import { getTranslations, translate, type Locale } from '../../i18n';
 import '../../i18n/parts/versions';
-import { areaKey } from '../../lib/releases/areas';
+import { placeLabel } from '../../lib/releases/areas';
 import type { NoteStep } from '../../lib/releases/versionsPage';
 import { NOTE_OPEN_ATTRIBUTE } from '../../lib/releases/wire';
 import { formatMessage } from '../../lib/ui/format';
-import { versionLabel } from '../../lib/versions/display';
 import '../../styles/releases.css';
 
 interface Props {
@@ -58,34 +57,33 @@ export default function NoteViewer({ lang, steps }: Props) {
   }, [index]);
 
   const step = index === null ? undefined : steps[index];
-  const day = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' });
   return (
     <Dialog
       open={step !== undefined}
       size="wide"
-      title={step ? versionLabel(step.version, (path, params) => translate(lang, path, params)) : ''}
-      description={step && day.format(new Date(step.date))}
+      title={step?.title ?? ''}
+      description={step && placeLabel(step.area, step.version, (path, params) => translate(lang, path, params))}
       closeLabel={t.close}
       onClose={() => setIndex(null)}
       footer={
         index !== null && (
           <>
-            <Button disabled={index === 0} icon="arrow-left" onClick={() => setIndex(index - 1)}>
+            <Button variant="ghost" disabled={index === 0} onClick={() => setIndex(index - 1)}>
               {t.back}
             </Button>
             <p className="flex-1 whitespace-nowrap text-center text-xs text-fg-muted" aria-live="polite">
               {formatMessage(t.position, { n: index + 1, total: steps.length })}
             </p>
-            <Button disabled={index === steps.length - 1} onClick={() => setIndex(index + 1)}>
+            <Button variant="ghost" disabled={index === steps.length - 1} onClick={() => setIndex(index + 1)}>
               {t.next}
-              <Icon name="arrow-right" />
             </Button>
           </>
         )
       }
     >
       <div ref={top} />
-      {step && <NoteView key={index} slide={step} area={translate(lang, areaKey(step.area))} labels={t} />}
+      <NoteScene />
+      {step && <NoteView key={index} slide={step} labels={t} />}
     </Dialog>
   );
 }

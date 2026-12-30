@@ -14,7 +14,7 @@ import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Tag from '../base/Tag';
 import TextField from '../base/TextField';
-import { NoteCard } from '../releases/NoteCard';
+import NoteCard from '../releases/NoteCard';
 import NoteView from '../releases/NoteView';
 import { getTranslations, translate, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
@@ -25,7 +25,7 @@ import { arr, bool, int, looseObject, narrowed, nullable, obj, str, type Parser 
 import { ART_CATALOG, artFor, isArtId, type ArtId } from '../../lib/art';
 import { compressCropToWebP } from '../../lib/images/compressor';
 import { defaultCrop, IMAGE_USE_ASPECTS, type ImageCrops } from '../../lib/images/crop';
-import { areaKey, RELEASE_AREAS } from '../../lib/releases/areas';
+import { areaKey, placeLabel, RELEASE_AREAS } from '../../lib/releases/areas';
 import {
   ALT_MAX,
   DETAILS_MAX,
@@ -46,6 +46,7 @@ import { formatMessage } from '../../lib/ui/format';
 import { ServerMessageError } from '../../lib/ui/serverMessage';
 import { showFailure, showToast } from '../../lib/ui/toast';
 import { versionLabel } from '../../lib/versions/display';
+import '../../styles/releases.css';
 
 const ImageCropEditor = later(() => import('../base/ImageCropEditor'), { spinner: true });
 
@@ -324,6 +325,7 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
   const shown = imageFor(content.image, language);
   /** What members would see with the frame as it stands */
   const preview: NoteContent = cut && cutPreview ? { ...content, art: undefined, image: { [language]: cutPreview }, alt: content.alt ?? EMPTY_TEXT } : content;
+  const slide = slideFor({ id: '', area: content.area, version: content.version }, preview, language);
   const versionOptions = [{ value: '', label: t.noVersion }, ...versions.map((version) => ({ value: version, label: versionLabel(version, (path, params) => translate(lang, path, params)) }))];
   const artOptions = [
     { value: '', label: t.noPainting },
@@ -451,11 +453,13 @@ function NoteEditor({ t, lang, note, versions, taken, onBack, onStored, onRemove
       <div className="min-w-0 space-y-2">
         <p className="text-xs text-fg-muted">{t.previewLarge}</p>
         <div className="rounded-xl border border-line bg-surface p-4 sm:p-5">
-          <NoteView slide={{ ...slideFor('', preview, language), details: preview.details?.[language] }} area={translate(lang, areaKey(content.area))} labels={getTranslations(lang).versions.view} />
+          <h3 className="font-serif text-2xl font-medium text-heading">{slide.title}</h3>
+          <p className="mb-4 text-xs text-fg-muted">{placeLabel(content.area, content.version, (path, params) => translate(lang, path, params))}</p>
+          <NoteView slide={slide} labels={getTranslations(lang).versions.view} />
         </div>
         <p className="pt-2 text-xs text-fg-muted">{t.previewCard}</p>
         <div className="max-w-xs">
-          <NoteCard slides={[preview]} area={translate(lang, areaKey(content.area))} locale={language} />
+          <NoteCard slides={[slide]} area={translate(lang, areaKey(content.area))} />
         </div>
       </div>
     </div>

@@ -16,7 +16,10 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/character/IncreaseQuestions.tsx': { area: 'increase.late', by: ['components/character/ProposalPanel.tsx', 'components/character/SheetFixes.tsx'] },
   'components/character/sheet/SpellCards.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
   'components/character/sheet/SpellPreparePanel.tsx': { area: 'spellbook.late', by: ['components/character/sheet/SpellbookTab.tsx'] },
-  'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/NoteView.tsx', 'components/releases/WhatsNewDialog.tsx'] },
+  'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/WhatsNewDialog.tsx'], inside: ['components/releases/NoteView.tsx'] },
+  'components/releases/NotePicture.tsx': { area: 'releases', by: ['components/releases/NoteCard.tsx', 'components/releases/NoteViewer.tsx', 'components/releases/WhatsNewDialog.tsx'], inside: ['components/releases/NoteRow.tsx'] },
+  'components/releases/NoteRow.tsx': { area: 'releases', by: ['components/releases/WhatsNewDialog.tsx', 'pages/versions.astro'] },
+  'components/releases/NoteView.tsx': { area: 'releases', by: ['components/admin/AdminReleaseNotes.tsx', 'components/releases/NoteViewer.tsx', 'components/releases/WhatsNewDialog.tsx'] },
   'components/encounters/EndPicture.tsx': { area: 'fight.late', by: ['components/encounters/EncounterSummary.tsx', 'components/encounters/PursuitCaught.tsx'] },
   // The action panel stands inside the running fight, which loads the styles of its choice
   'components/base/BottomSearch.tsx': { area: 'bottom-search', by: ['components/campaign/cockpit/AskRollDialog.tsx'], inside: ['components/encounters/ActionField.tsx'] },

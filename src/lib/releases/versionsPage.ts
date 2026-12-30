@@ -63,14 +63,12 @@ export function versionsPage(notes: readonly ReleaseNote[], built: readonly Buil
 export interface NoteStep extends DialogSlide {
   version: string;
   date: string;
-  area: ReleaseArea;
-  details?: string;
 }
 
 /** Every note on the page in its order (large cards first), in the reader's language */
 export const noteSteps = (blocks: readonly VersionBlock[], locale: Locale): NoteStep[] =>
   blocks.flatMap(({ version, date, highlights, others }) =>
     [...highlights, ...others].flatMap((note) =>
-      note.slides.map((slide) => ({ ...slideFor(note.id, slide, locale), version, date, area: note.area, ...(slide.details ? { details: slide.details[locale] } : {}) })),
+      note.slides.map((slide) => ({ ...slideFor(note, slide, locale), version, date })),
     ),
   );

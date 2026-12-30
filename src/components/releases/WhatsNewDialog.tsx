@@ -1,118 +1,132 @@
-/** The slides of "What's new" (`WhatsNew.tsx`), loaded once there is something to show, with its styles. */
+/**
+ * The slides of "What's new" (`WhatsNew.tsx`), loaded once there is something
+ * to show, with its styles. The last slide lists the notes that didn't fit;
+ * each opens in the same dialog.
+ */
 import { useState } from 'react';
-import Artwork from '../base/Artwork';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
+import EmptyArt from '../base/EmptyArt';
+import Icon from '../base/Icon';
 import FullPicture from './FullPicture';
+import { NoteScene } from './NotePicture';
+import NoteRow from './NoteRow';
+import NoteView, { NotePoints } from './NoteView';
 import type { DialogData } from './WhatsNew';
-import { getTranslations, type Locale } from '../../i18n';
+import { getTranslations, translate, type Locale, type Translator } from '../../i18n';
 import '../../i18n/parts/base';
 import '../../i18n/parts/versions';
-import { artFor } from '../../lib/art';
+import { areaKey, placeLabel } from '../../lib/releases/areas';
+import type { DialogSlide } from '../../lib/releases/notes';
 import { formatMessage } from '../../lib/ui/format';
 import releaseStyles from '../../styles/releases.late.css?url';
 
 /** By address, so that not every page carries them; `later` loads them before the dialog shows */
 export const styles = releaseStyles;
 
-export default function WhatsNewDialog({ lang, data, onClose: close }: { lang: Locale; data: DialogData; onClose: () => void }) {
+export default function WhatsNewDialog({ lang, data: { slides, more }, onClose: close }: { lang: Locale; data: DialogData; onClose: () => void }) {
   const t = getTranslations(lang).whatsNew;
+  const view = getTranslations(lang).versions.view;
   const [index, setIndex] = useState(0);
-  const slides = data.slides;
-  const slide = slides[index];
-  /** Drawings of empty states keep their whole picture; scenes, banners and screenshots fill the box */
-  const contain = !!slide?.art && artFor(slide.art)?.kind === 'empty';
-  const last = index >= slides.length - 1;
+  /** A note of the list, opened */
+  const [opened, setOpened] = useState<DialogSlide | null>(null);
+  const text: Translator = (path, params) => translate(lang, path, params);
 
+  const allVersions = (
+    <a href="/versions" className="realm-btn realm-btn--ghost">
+      <Icon name="history" />
+      {t.allVersions}
+    </a>
+  );
+
+  if (slides.length === 0) {
+    return (
+      <Dialog open size="sm" title={t.title} closeLabel={t.close} onClose={close}>
+        <EmptyArt size="stage" titleAs="h3" title={t.empty} more={allVersions}>
+          {null}
+        </EmptyArt>
+      </Dialog>
+    );
+  }
+
+  if (opened) {
+    return (
+      <Dialog
+        open
+        size="lg"
+        title={opened.title}
+        description={placeLabel(opened.area, opened.version, text)}
+        closeLabel={t.close}
+        onClose={close}
+        footer={
+          <Button variant="ghost" className="mr-auto" icon="arrow-left" onClick={() => setOpened(null)}>
+            {t.back}
+          </Button>
+        }
+      >
+        <NoteScene />
+        <NoteView slide={opened} labels={view} />
+      </Dialog>
+    );
+  }
+
+  const slide: DialogSlide | undefined = slides[index];
+  const steps = slides.length + (more.length > 0 ? 1 : 0);
+  const last = index === steps - 1;
   return (
     <Dialog
       open
       size="lg"
-      title={t.title}
+      title={slide ? slide.title : t.more}
+      description={t.title}
       closeLabel={t.close}
       onClose={close}
       footer={
-        slides.length > 0 && (
-          <>
-            {!last && (
-              <Button variant="ghost" onClick={close} className="mr-auto">
-                {t.skip}
-              </Button>
-            )}
-            {index > 0 && <Button onClick={() => setIndex(index - 1)}>{t.back}</Button>}
-            {last ? (
-              <Button variant="primary" onClick={close}>
-                {t.done}
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={() => setIndex(index + 1)}>
-                {t.next}
-              </Button>
-            )}
-          </>
-        )
-      }
-    >
-      {slide ? (
-        <div className="space-y-4">
-          {slide.image ? (
-            <FullPicture slide={slide} labels={getTranslations(lang).versions.view} />
-          ) : (
-            slide.art &&
-            artFor(slide.art) && (
-              // The dialog carries the frame
-              <div className="realm-whats-new__media" data-fit={contain ? 'contain' : undefined}>
-                {/* Drawings of empty states run out through their brush edge and keep their own colours */}
-                <Artwork id={slide.art} tint={!contain} brush={contain} eager sizes="(min-width: 48rem) 44rem, 100vw" />
-              </div>
-            )
+        <div className="realm-whats-new__foot">
+          {index > 0 && (
+            <Button variant="ghost" className="realm-whats-new__back" onClick={() => setIndex(index - 1)}>
+              {t.back}
+            </Button>
           )}
-          <div aria-live="polite" className="space-y-2">
-            <h3 className="font-serif text-xl font-bold text-heading">{slide.title}</h3>
-            {slide.body && <p className="text-sm text-fg-secondary whitespace-pre-line">{slide.body}</p>}
-            {slide.points.length > 0 && (
-              <ul className="list-disc space-y-1 pl-5 text-sm text-fg-secondary">
-                {slide.points.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-          {slides.length > 1 && (
-            <div className="flex flex-wrap justify-center gap-1">
-              {slides.map((item, i) => (
+          {steps > 1 && (
+            <div className="realm-whats-new__dots">
+              {Array.from({ length: steps }, (_, i) => (
                 <button
-                  key={`${item.noteId}-${i}`}
+                  key={i}
                   type="button"
                   className="realm-whats-new__dot"
-                  aria-label={formatMessage(t.slideLabel, { n: i + 1, total: slides.length })}
+                  aria-label={formatMessage(t.slideLabel, { n: i + 1, total: steps })}
                   aria-current={i === index ? 'step' : undefined}
                   onClick={() => setIndex(i)}
                 />
               ))}
             </div>
           )}
-          {last && (
-            <p className="text-sm">
-              <a href="/versions" className="realm-details-link">
-                {t.allVersions}
-              </a>
-            </p>
-          )}
-          {last && data.more.length > 0 && (
-            <div className="border-t border-line-subtle pt-3">
-              <h4 className="text-xs font-semibold text-fg-muted">{t.more}</h4>
-              <ul className="mt-1 list-disc pl-5 text-sm text-fg-secondary">
-                {data.more.map((title) => (
-                  <li key={title}>{title}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <Button variant="primary" className="realm-whats-new__next" onClick={last ? close : () => setIndex(index + 1)}>
+            {last ? t.done : t.next}
+          </Button>
         </div>
-      ) : (
-        <p className="text-sm text-fg-muted">{t.empty}</p>
-      )}
+      }
+    >
+      <div className="realm-whats-new" aria-live="polite">
+        <NoteScene />
+        {slide ? (
+          <div key={index} className="space-y-4">
+            <FullPicture slide={slide} labels={view} />
+            {slide.body && <p className="whitespace-pre-line text-sm text-fg">{slide.body}</p>}
+            <NotePoints points={slide.points} />
+          </div>
+        ) : (
+          <ul className="realm-surface realm-list-rule px-4">
+            {more.map((note, i) => (
+              <li key={i}>
+                <NoteRow slide={note} area={text(areaKey(note.area))} onOpen={() => setOpened(note)} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {last && <p className="mt-2 text-center">{allVersions}</p>}
+      </div>
     </Dialog>
   );
 }

@@ -23,6 +23,8 @@ import {
   unseenNotes,
   type ReleaseNote,
 } from '../notes';
+import { parseWire } from '../../api/wire';
+import { releaseDialogWire } from '../wire';
 
 const text = (en: string, de = `${en} (de)`) => ({ en, de });
 const raw = (overrides: Record<string, unknown> = {}) => ({
@@ -176,13 +178,20 @@ describe('readerSees', () => {
 });
 
 describe('releaseDialog', () => {
-  it('puts highlights first and lists notes that no longer fit by title', () => {
+  it('puts highlights first and keeps notes that no longer fit whole for the list', () => {
     const notes = [note('20261201-a', { slides: 2 }), note('20261210-b', { highlight: true, slides: 3 }), note('20261220-c', { slides: 2 })];
     const dialog = releaseDialog(notes, 'de');
     expect(dialog.slides.map((s) => s.noteId)).toEqual(['20261210-b', '20261210-b', '20261210-b', '20261220-c', '20261220-c']);
     expect(dialog.slides.length).toBeLessThanOrEqual(DIALOG_SLIDES_MAX);
     expect(dialog.slides[0].title).toBe('20261210-b 0 (de)');
-    expect(dialog.more).toEqual(['20261201-a 0 (de)']);
+    expect(dialog.more.map((s) => [s.noteId, s.area, s.title])).toEqual([['20261201-a', 'quests', '20261201-a 0 (de)'], ['20261201-a', 'quests', '20261201-a 1 (de)']]);
+    // The browser reads what the server answers, and nothing else
+    const answer = JSON.parse(JSON.stringify({ success: true, ...dialog, unseen: [] }));
+    expect(parseWire(releaseDialogWire, answer)).toMatchObject(dialog);
+    expect(parseWire(releaseDialogWire, { ...answer, more: ['20261201-a'] })).toBeNull();
+    expect(parseWire(releaseDialogWire, { ...answer, more: [{ ...answer.more[0], area: 'nowhere' }] })).toBeNull();
+    expect(parseWire(releaseDialogWire, { ...answer, more: [{ ...answer.more[0], version: 'soon' }] })).toBeNull();
+    expect(parseWire(releaseDialogWire, { ...answer, more: [{ ...answer.more[0], extra: 1 }] })).toBeNull();
   });
 });
 
