@@ -1,0 +1,45 @@
+---
+/** A look at a character sheet for the start page (redesign, stage 1); an invented character with the rules of the SRD */
+import Artwork from '../base/Artwork';
+import Heading from '../base/Heading.astro';
+import Icon from '../base/Icon.astro';
+const { t } = Astro.locals;
+
+const abilities = [
+  { key: 'str', score: 10, modifier: '+0' },
+  { key: 'dex', score: 18, modifier: '+4' },
+  { key: 'con', score: 14, modifier: '+2' },
+  { key: 'int', score: 12, modifier: '+1' },
+  { key: 'wis', score: 16, modifier: '+3' },
+  { key: 'cha', score: 8, modifier: '−1' },
+] as const;
+const skills = [
+  { name: t('home.character.stealth'), modifier: '+7' },
+  { name: t('home.character.perception'), modifier: '+6' },
+];
+---
+
+<div class="realm-home-sheet">
+  <Artwork id="species-half-elf" alt={t('home.character.portrait')} sizes="(min-width: 64rem) 21rem, 90vw" className="realm-painted-picture realm-home-sheet__portrait" />
+  <div class="min-w-0">
+    <Heading tagName="h3">{t('home.character.name')}</Heading>
+    <p class="text-sm text-fg-secondary mt-1">{t('home.character.about')}</p>
+    <dl class="realm-surface realm-home-abilities">
+      {abilities.map(({ key, score, modifier }) => (
+        <div>
+          <dt>{t(`rules.abilityShort.${key}`)} {score}</dt>
+          <dd>{modifier}</dd>
+        </div>
+      ))}
+    </dl>
+    <ul class="realm-surface realm-list-rule px-4">
+      {skills.map(({ name, modifier }) => (
+        <li class="realm-home-row">
+          <span class="grow">{name} <small>{t('home.character.proficient')}</small></span>
+          <b class="font-serif text-xl">{modifier}</b>
+          <Icon name="dices" class="text-accent" />
+        </li>
+      ))}
+    </ul>
+  </div>
+</div>

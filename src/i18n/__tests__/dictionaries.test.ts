@@ -45,7 +45,8 @@ const SHARED_WORDS = new Set(
    chat checks encounter encounters streams claude desktop code linux macos windows
    owner co dm session sessions
    alpha beta build
-   english deutsch`
+   english deutsch
+   roadmap one shots edda marn`
     .split(/\s+/)
     .filter(Boolean),
 );

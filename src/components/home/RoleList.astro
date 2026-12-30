@@ -1,0 +1,25 @@
+---
+/** What one role does with the application (start page, redesign stage 1) */
+import Heading from '../base/Heading.astro';
+import Icon from '../base/Icon.astro';
+import type { IconName } from '../../lib/icons/all';
+
+interface Props {
+  heading: string;
+  entries: readonly { icon: IconName; text: string }[];
+}
+
+const { heading, entries } = Astro.props;
+---
+
+<div>
+  <Heading tagName="h2" class="mb-3">{heading}</Heading>
+  <ul class="realm-surface realm-list-rule px-4">
+    {entries.map(({ icon, text }) => (
+      <li class="realm-home-row">
+        <Icon name={icon} class="text-accent shrink-0" />
+        <span>{text}</span>
+      </li>
+    ))}
+  </ul>
+</div>

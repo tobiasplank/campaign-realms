@@ -23,6 +23,7 @@ const user = Astro.locals.user;
 ---
 
 <BaseDocument title={title} bodyClass="min-h-screen flex flex-col font-sans" units={units}>
+  <slot name="head" slot="head" />
   <slot />
   {user && settingsModal && <SettingsModal user={user} />}
   {footer && <SiteFooter />}

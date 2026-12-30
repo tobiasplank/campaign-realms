@@ -1,0 +1,46 @@
+---
+/** A look at a fight for the start page (redesign, stage 1): whose turn it is and what is possible now */
+import Artwork from '../base/Artwork';
+import { formatMeasure } from '../../lib/ui/units';
+import type { ArtId } from '../../lib/art';
+import mistyStep from '../../data/srd-pictures/spell/misty-step.avif?url';
+import fireBolt from '../../data/srd-pictures/spell/fire-bolt.avif?url';
+import fireball from '../../data/srd-pictures/spell/fireball.avif?url';
+const { t, locale } = Astro.locals;
+
+const order: { name: string; art: ArtId; turn?: true }[] = [
+  { name: t('home.fights.edda'), art: 'species-half-elf' },
+  { name: t('home.fights.you'), art: 'species-tiefling-2', turn: true },
+  { name: t('home.fights.bandit'), art: 'monster-humanoid' },
+  { name: t('home.fights.marn'), art: 'species-dwarf' },
+  { name: t('home.fights.leader'), art: 'species-half-orc' },
+];
+const spells = [
+  { picture: mistyStep, name: t('home.fights.mistyStep'), text: t('home.fights.mistyStepText', { distance: formatMeasure(30, 'foot', locale) }), hint: t('home.fights.mistyStepHint') },
+  { picture: fireBolt, name: t('home.fights.fireBolt'), text: t('home.fights.fireBoltText'), hint: t('home.fights.fireBoltHint', { distance: formatMeasure(120, 'foot', locale) }) },
+  { picture: fireball, name: t('home.fights.fireball'), text: t('home.fights.fireballText'), hint: t('home.fights.fireballHint') },
+];
+---
+
+<div class="realm-home-fight">
+  <ol class="realm-home-order" aria-label={t('home.fights.order')}>
+    {order.map(({ name, art, turn }) => (
+      <li data-turn={turn}>
+        <Artwork id={art} sizes="8rem" className="realm-painted-picture" />
+        <span class="realm-on-picture">{name}</span>
+      </li>
+    ))}
+  </ol>
+  <ul class="realm-surface realm-list-rule px-4">
+    {spells.map(({ picture, name, text, hint }) => (
+      <li class="realm-home-row">
+        <img class="realm-painted-picture" src={picture} width="68" height="62" alt="" loading="lazy" decoding="async" />
+        <span class="grow">
+          <b class="realm-home-entry">{name}</b>
+          <span class="block">{text}</span>
+          <small>{hint}</small>
+        </span>
+      </li>
+    ))}
+  </ul>
+</div>
