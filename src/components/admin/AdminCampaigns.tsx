@@ -87,7 +87,7 @@ export default function AdminCampaigns({ campaigns, total, seatLimit, lang }: { 
       )}
       {list.visible.length > 0 && (
         <div role="table" aria-label={text.table} className="realm-admin-table realm-admin-table--campaigns text-xs">
-          <div role="rowgroup" className="sr-only lg:not-sr-only">
+          <div role="rowgroup" className="sr-only xl:not-sr-only">
             <div role="row" className="px-4 text-2xs text-fg-secondary">
               <span role="columnheader">{text.colCampaign}</span>
               <span role="columnheader">{text.colOwner}</span>
@@ -109,30 +109,30 @@ export default function AdminCampaigns({ campaigns, total, seatLimit, lang }: { 
                   <div role="cell">
                     <strong className="font-serif text-lg leading-tight font-medium">{campaign.title}</strong>
                   </div>
-                  <div role="cell" className="order-1 col-span-2 text-fg-secondary lg:order-none lg:col-span-1 lg:text-fg">
-                    <span className="lg:hidden">{campaign.ownerUsername ? formatMessage(text.owner, { owner: campaign.ownerUsername }) : text.unknownOwner}</span>
-                    <span className="hidden lg:inline">{campaign.ownerUsername ? `@${campaign.ownerUsername}` : labels.overview.unknown}</span>
+                  <div role="cell" className="order-1 col-span-2 text-fg-secondary xl:order-none xl:col-span-1 xl:text-fg">
+                    <span className="xl:hidden">{campaign.ownerUsername ? formatMessage(text.owner, { owner: campaign.ownerUsername }) : text.unknownOwner}</span>
+                    <span className="hidden xl:inline">{campaign.ownerUsername ? `@${campaign.ownerUsername}` : labels.overview.unknown}</span>
                   </div>
-                  <div role="cell" className="order-1 col-span-2 text-fg-secondary lg:order-none lg:col-span-1 lg:text-fg">
-                    <span className="lg:hidden">{formatMessage(text.seatsQuota, { occupied: campaign.memberCount, max: seatLimit })}</span>
-                    <span className="hidden lg:inline">{`${campaign.memberCount}/${seatLimit}`}</span>
+                  <div role="cell" className="order-1 col-span-2 text-fg-secondary xl:order-none xl:col-span-1 xl:text-fg">
+                    <span className="xl:hidden">{formatMessage(text.seatsQuota, { occupied: campaign.memberCount, max: seatLimit })}</span>
+                    <span className="hidden xl:inline">{`${campaign.memberCount}/${seatLimit}`}</span>
                   </div>
-                  <div role="cell" className="order-1 col-span-2 text-fg-secondary lg:order-none lg:col-span-1 lg:text-fg">
-                    <span className="lg:hidden">{formatMessage(text.storageUsage, { size: storage })}</span>
-                    <span className="hidden lg:inline">{formatMessage(text.storageShort, { size: storage })}</span>
+                  <div role="cell" className="order-1 col-span-2 text-fg-secondary xl:order-none xl:col-span-1 xl:text-fg">
+                    <span className="xl:hidden">{formatMessage(text.storageUsage, { size: storage })}</span>
+                    <span className="hidden xl:inline">{formatMessage(text.storageShort, { size: storage })}</span>
                   </div>
-                  <div role="cell" className={`order-1 col-span-2 lg:order-none lg:col-span-1 ${isNormal ? 'hidden lg:block' : ''}`}>
+                  <div role="cell" className={`order-1 col-span-2 xl:order-none xl:col-span-1 ${isNormal ? 'hidden xl:block' : ''}`}>
                     {isNormal && text.statusActive}
                     {campaign.isSuspended && <strong className="text-danger">{text.statusSuspended}</strong>}
                     {campaign.isSuspended && campaign.isArchived && ', '}
                     {campaign.isArchived && <strong className="text-gold">{text.statusArchived}</strong>}
                     {campaign.isSuspended && campaign.suspensionReason && <span className="block text-2xs text-fg-secondary">{formatMessage(text.reasonLabel, { reason: campaign.suspensionReason })}</span>}
                   </div>
-                  <div role="cell" className="justify-self-end">
-                    <span className="lg:hidden">
+                  <div role="cell" className="-mb-5 justify-self-end xl:mb-0">
+                    <span className="xl:hidden">
                       <ActionMenu label={formatMessage(text.actionsFor, { title: campaign.title })} items={[action]} busy={list.busyId === campaign.id} />
                     </span>
-                    <span className="hidden lg:block">
+                    <span className="hidden xl:block">
                       <Button
                         size="sm"
                         variant={action.tone === 'danger' ? 'danger' : 'ghost'}

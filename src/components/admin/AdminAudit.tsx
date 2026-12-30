@@ -66,7 +66,7 @@ export default function AdminAudit({ first, lang }: { first: AuditPage | null; l
       {page && page.entries.length === 0 && !failed && <p className="text-sm text-fg-secondary">{text.empty}</p>}
       {page && page.entries.length > 0 && (
         <div role="table" aria-label={text.table} aria-busy={busy} className="realm-admin-table realm-admin-table--log text-xs">
-          <div role="rowgroup" className="sr-only lg:not-sr-only">
+          <div role="rowgroup" className="sr-only xl:not-sr-only">
             <div role="row" className="px-4 text-2xs text-fg-secondary">
               <span role="columnheader">{text.colTimestamp}</span>
               <span role="columnheader">{text.colAdmin}</span>
@@ -78,21 +78,21 @@ export default function AdminAudit({ first, lang }: { first: AuditPage | null; l
           <div role="rowgroup" className="realm-surface realm-list-rule px-4">
             {page.entries.map((entry) => (
               <div role="row" key={entry.id}>
-                <div role="cell" className="order-1 text-fg-secondary lg:order-none lg:text-fg">
+                <div role="cell" className="order-1 text-fg-secondary xl:order-none xl:text-fg">
                   <time dateTime={entry.at} suppressHydrationWarning>
                     {time.format(new Date(entry.at))}
                   </time>
                 </div>
-                <div role="cell" className="order-1 text-right text-fg-secondary lg:order-none lg:text-left lg:text-fg">
+                <div role="cell" className="order-1 text-right text-fg-secondary xl:order-none xl:text-left xl:text-fg">
                   {entry.admin}
                 </div>
-                <div role="cell" className="col-span-2 lg:col-span-1">
+                <div role="cell" className="col-span-2 xl:col-span-1">
                   <strong>{entry.action}</strong>
                 </div>
-                <div role="cell" className="col-span-2 empty:hidden lg:col-span-1 lg:empty:block">
+                <div role="cell" className="col-span-2 empty:hidden xl:col-span-1 xl:empty:block">
                   {entry.target}
                 </div>
-                <div role="cell" className="col-span-2 text-fg-secondary empty:hidden lg:col-span-1 lg:empty:block">
+                <div role="cell" className="col-span-2 text-fg-secondary empty:hidden xl:col-span-1 xl:empty:block">
                   {entry.details}
                 </div>
               </div>

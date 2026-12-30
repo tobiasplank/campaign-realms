@@ -141,7 +141,7 @@
   overflow-wrap: anywhere;
 }
 
-/* All three tabs of a section fit beside each other on the narrowest phones */
+/* All three tabs of a section and the filter of the log fit beside each other on the narrowest phones */
 @media (max-width: 24rem) {
   .realm-admin__tabs {
     gap: 0.25rem;
@@ -151,6 +151,10 @@
   .realm-admin__tabs .realm-tab {
     padding-inline: 0.125rem;
     font-size: var(--text-xs);
+  }
+
+  .realm-admin .realm-segmented--filter .realm-segmented__option {
+    padding-inline: 0.375rem;
   }
 }
 
@@ -172,7 +176,7 @@
 
 @media (min-width: 64rem) {
   .realm-admin {
-    grid-template-columns: clamp(11.5rem, 17vw, 14.5rem) minmax(0, 1fr);
+    grid-template-columns: clamp(13rem, 17vw, 14.5rem) minmax(0, 1fr);
     gap: 0.75rem 2.5rem;
   }
 
@@ -224,16 +228,23 @@
     border-radius: 0.75rem;
     background-color: color-mix(in srgb, var(--realm-ground) 78%, transparent);
   }
+}
 
-  .realm-admin-table:not(.realm-admin-table--users) [role="row"] {
+/* Columns only where a name, an address and the buttons fit beside each other */
+@media (min-width: 80rem) {
+  .realm-admin-table [role="row"] {
     grid-template-columns: var(--realm-admin-columns);
     align-items: center;
     gap: 0 1rem;
     padding-block: 0.5rem;
   }
 
-  .realm-admin-table:not(.realm-admin-table--users) [role="rowgroup"].realm-list-rule > * + *::before {
+  .realm-admin-table [role="rowgroup"].realm-list-rule > * + *::before {
     content: none;
+  }
+
+  .realm-admin-table--users {
+    --realm-admin-columns: minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, 1.1fr) 15rem;
   }
 
   .realm-admin-table--campaigns {
@@ -242,20 +253,6 @@
 
   .realm-admin-table--log {
     --realm-admin-columns: 9.5rem minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(0, 1.2fr);
-  }
-}
-
-/* Accounts carry a name, an address and two buttons: columns only where all of them fit */
-@media (min-width: 80rem) {
-  .realm-admin-table--users [role="row"] {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.35fr) minmax(0, 1.1fr) 15rem;
-    align-items: center;
-    gap: 0 1rem;
-    padding-block: 0.5rem;
-  }
-
-  .realm-admin-table--users [role="rowgroup"].realm-list-rule > * + *::before {
-    content: none;
   }
 }
 
