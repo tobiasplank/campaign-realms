@@ -60,276 +60,105 @@
   animation: realm-unveil-fog 1.6s ease-out forwards;
 }
 
-/* Encounter lobby (G7): the sides face each other around a large "VS" */
-.realm-lobby-versus {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  align-items: stretch;
+/* Fights as rows (FightRow.tsx): the opponent on a brushed picture */
+.realm-fights > .realm-fights__entry {
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
 }
 
-@media (min-width: 768px) {
-  .realm-lobby-versus {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 1.5rem;
-  }
+.realm-fights__entry > .realm-picture-rows__link {
+  flex-basis: 12rem;
 }
 
-.realm-lobby-vs {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2.5rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  line-height: 1;
-  color: var(--realm-text-gold);
+.realm-fights__below {
+  flex: 1 0 100%;
 }
 
-@media (min-width: 768px) {
-  .realm-lobby-vs {
-    font-size: 3.5rem;
-    padding: 0 0.5rem;
-  }
-}
-
-.realm-fight-grid {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
-}
-
-.realm-fight-card {
+.realm-fight-picture {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 16.75rem;
-  height: 100%;
-  border: 1px solid var(--realm-border-default);
-  border-radius: 0.875rem;
-}
-
-.realm-fight-card[data-wide="true"] {
-  min-height: 16rem;
-  border-color: var(--realm-border-accent);
-}
-
-.realm-fight-card__picture {
-  position: absolute;
-  inset: 0;
   overflow: hidden;
-  border-radius: inherit;
 }
 
-.realm-fight-card__picture img {
-  position: absolute;
-  top: 0;
-  left: 20%;
-  width: 80%;
+.realm-fight-picture img {
+  width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: 50% var(--fight-focus, 25%);
-  /* No edge where the picture starts: card surfaces are slightly see-through */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%);
-  mask-image: linear-gradient(90deg, transparent, #000 18%);
 }
 
-/* Painted for the card: the creature stands in the right half, its landscape runs on under the text */
-.realm-fight-card__picture img[data-side="right"] {
-  left: 0;
-  width: 100%;
-  object-position: 100% var(--fight-focus, 25%);
-  -webkit-mask-image: none;
-  mask-image: none;
+/* Painted wide: the creature stands in the right half */
+.realm-fight-picture img[data-side='right'] {
+  object-position: 92% var(--fight-focus, 25%);
 }
 
-.realm-fight-card__picture::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    var(--realm-fight-base) 22%,
-    color-mix(in srgb, var(--realm-fight-base) 88%, transparent) 54%,
-    color-mix(in srgb, var(--realm-fight-base) 20%, transparent) 76%,
-    transparent
-  );
-}
-
-/* The text ends at 58%: up to there it keeps 4.5:1 on every monster, theme and mode ([THEME-4]) */
-.realm-fight-card__picture:has(> img[data-side="right"])::after {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--realm-fight-base) 94%, transparent),
-    color-mix(in srgb, var(--realm-fight-base) 90%, transparent) 25%,
-    color-mix(in srgb, var(--realm-fight-base) 84%, transparent) 44%,
-    color-mix(in srgb, var(--realm-fight-base) 75%, transparent) 56%,
-    color-mix(in srgb, var(--realm-fight-base) 60%, transparent) 64%,
-    color-mix(in srgb, var(--realm-fight-base) 40%, transparent) 72%,
-    color-mix(in srgb, var(--realm-fight-base) 21%, transparent) 80%,
-    color-mix(in srgb, var(--realm-fight-base) 8%, transparent) 88%,
-    transparent 96%
-  );
-}
-
-/* The running fight across the page; on phones it looks like the others */
-@media (min-width: 40rem) {
-  .realm-fight-card[data-wide="true"] .realm-fight-card__picture img {
-    left: auto;
-    right: 0;
-    width: 62%;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%);
-    mask-image: linear-gradient(90deg, transparent, #000 18%);
-  }
-
-  .realm-fight-card[data-wide="true"] .realm-fight-card__picture::after {
-    background: linear-gradient(
-      90deg,
-      var(--realm-fight-base) 39%,
-      color-mix(in srgb, var(--realm-fight-base) 86%, transparent) 54%,
-      color-mix(in srgb, var(--realm-fight-base) 15%, transparent) 74%,
-      transparent
-    );
-  }
-}
-
-.realm-fight-card__unknown {
-  position: absolute;
-  top: 8%;
-  right: 4%;
-  height: 84%;
-  aspect-ratio: 1;
-  opacity: 0.3;
-  color: var(--realm-text-muted);
-}
-
-.realm-fight-card__unknown > svg {
+.realm-fight-picture__unknown {
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
+  padding: 0.5rem;
+  background: color-mix(in srgb, var(--realm-ink) 12%, transparent);
+  color: var(--realm-ink-dim);
 }
 
-.realm-fight-card__body {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.45rem;
-  min-width: 0;
-  padding: 1rem;
+/* The page with all of them: what runs, then what is prepared beside what is over */
+.realm-encounters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
 }
 
-/* The left half carries the text, the right one the picture */
-.realm-fight-card__text {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  max-width: 54%;
-}
-
-.realm-fight-card__sides {
-  display: flex;
-  max-width: 58%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.7rem;
-  padding: 0.2rem 2px;
-}
-
-.realm-fight-card__faces {
-  display: flex;
-}
-
-.realm-fight-card__faces > * + * {
-  margin-left: -0.45rem;
-}
-
-.realm-fight-card__actions {
+.realm-encounters__ways {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: auto;
-  padding-top: 0.35rem;
+  justify-content: center;
+  gap: 0.25rem 1.25rem;
 }
 
-.realm-fight-card__below {
-  position: relative;
-  padding: 0 1rem 1rem;
+.realm-encounters__now,
+.realm-encounters__lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem 3rem;
+  align-items: start;
 }
 
 @media (max-width: 39.99rem) {
-  .realm-fight-card__sides {
-    flex-direction: column;
-    align-items: flex-start;
+  .realm-encounters__ways {
+    column-gap: 0.25rem;
+  }
+
+  .realm-encounters__ways > .realm-btn--primary {
+    order: -1;
+    flex: 1 0 100%;
   }
 }
 
-/* A fight's state or result; the symbol and the word say it too */
-.realm-fight-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  width: max-content;
-  max-width: 100%;
-  padding: 0.1rem 0.6rem;
-  border: 1px solid var(--realm-border-default);
-  border-radius: 999px;
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  color: var(--realm-text-secondary);
-  background-color: var(--realm-fight-base);
-}
+@media (min-width: 64rem) {
+  /* Beside the title, upon the painting */
+  .realm-encounters__ways {
+    justify-content: flex-end;
+    margin-top: -5.5rem;
+  }
 
-.realm-fight-tag[data-status="running"] {
-  border-color: var(--realm-text-accent);
-  background-color: var(--realm-text-accent);
-  color: var(--realm-bg-canvas);
-}
+  .realm-encounters__now:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
 
-.realm-fight-tag[data-status="prepared"] {
-  border-color: var(--realm-status-info-border);
-  background-image: linear-gradient(var(--realm-status-info-bg), var(--realm-status-info-bg));
-  color: var(--realm-status-info-text);
-}
+  .realm-encounters__lists:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  }
 
-.realm-fight-tag[data-status="paused"] {
-  border-color: var(--realm-status-hold-border);
-  background-image: linear-gradient(var(--realm-status-hold-bg), var(--realm-status-hold-bg));
-  color: var(--realm-status-hold-text);
-}
+  .realm-fights--pairs:has(> :nth-child(2)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.realm-fight-tag[data-status="victory"] {
-  border-color: var(--realm-border-gold);
-  color: var(--realm-text-gold);
-}
-
-.realm-fight-tag[data-status="reward"] {
-  border-color: var(--realm-text-secondary);
-  color: var(--realm-text-primary);
-}
-
-.realm-fight-tag[data-status="defeat"] {
-  border-color: var(--realm-status-danger-border);
-  background-image: linear-gradient(var(--realm-status-danger-bg), var(--realm-status-danger-bg));
-  color: var(--realm-status-danger-text);
-}
-
-/* The side's name over its column: a line in the side's colour, no card */
-.realm-lobby-side {
-  border-bottom: 2px solid var(--realm-side-neutral);
-}
-
-.realm-lobby-side[data-camp='friend'] {
-  border-bottom-color: var(--realm-side-friend);
-}
-
-.realm-lobby-side[data-camp='foe'] {
-  border-bottom-color: var(--realm-side-foe);
-}
-
-.realm-lobby-fighter[data-waiting='true'] .realm-combatant-avatar {
-  opacity: 0.75;
+  .realm-fights--pairs > :nth-child(2)::before {
+    display: none;
+  }
 }
 
 /* The die of the initiative window; it tumbles in once it shows a number */

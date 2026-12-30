@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { later } from '../base/Later';
+import Button from '../base/Button';
 import Icon from '../base/Icon';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
@@ -57,6 +58,7 @@ import { usePastLoot } from './usePastLoot';
 import { usePausedFights } from './usePausedFights';
 import { usePreparedFacts } from './usePreparedFacts';
 import { useSheetCombat } from './useSheetCombat';
+import '../../styles/fight.css';
 
 // Loaded when they are shown (fix plan S8)
 const EncounterWizard = later(() => import('./EncounterWizard'), { spinner: true });
@@ -133,7 +135,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const { hiddenRolls, reactionSeconds, pursuitRules, changeHiddenRolls } = useFightSettings(props.campaignId, props, t.settings.failed);
   const { countXp, prepareLoot } = useFightLoot(allProps, keys, loot.load);
   const participants = useParticipants(allProps, sources, parties, sheets);
-  const { options, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf, seatsOf } = participants;
+  const { options, nameOf, partyMembers, details, levelsOf, seatsOf } = participants;
   const { start, addToRunning, adding, imagesFor, creatures } = useEncounterStart(allProps, { keys, prepared, sources, parties, running, graph, sheets, loadSheets, participants, setBusy, onStarted: () => setStarting(null) });
 
   // `?start=<id>` (from the planning module) opens the start dialog of a prepared encounter once
@@ -330,7 +332,6 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         isDm
         fights={paused}
         running={live !== null}
-        portraits={portraits}
         onResumed={() => (props.view === 'fight' ? running.reload() : window.location.assign(fightHref(props.campaignBase)))}
         onChanged={running.reload}
       />
@@ -343,7 +344,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           {running.loaded.paused.length === 0 && <NoFight t={t} />}
         </div>
       );
-    const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} portraits={portraits} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;
+    const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;
     if (live && props.view === 'fight') {
       const state = stateOf(live);
       // Characters and NPCs are single persons: once in the encounter, they can't be added again
@@ -442,10 +443,26 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
 
     const toStart = prepared.find((item) => item.id === starting);
     return (
-      <div className="space-y-8">
-      {banner}
+      <div className="realm-encounters">
+      <div className="realm-encounters__ways realm-on-picture">
+        <Button icon="footprints" disabled={live !== null} onClick={() => setEditing({ quick: true, pursuit: true })}>
+          {t.quickPursuit}
+        </Button>
+        <Button icon="zap" disabled={live !== null} onClick={() => setEditing({ quick: true })}>
+          {t.quickEncounter}
+        </Button>
+        <Button variant="primary" onClick={() => setEditing({ id: null })}>
+          {t.newEncounter}
+        </Button>
+      </div>
       {summary}
-      {pausedFights}
+      {(banner || pausedFights) && (
+        <div className="realm-encounters__now">
+          {banner}
+          {pausedFights}
+        </div>
+      )}
+      <div className="realm-encounters__lists">
       <EncounterList
         dictionary={dictionary}
         lang={props.lang}
@@ -453,16 +470,10 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         graph={graph}
         nameOf={nameOf}
         partyMembers={partyMembers}
-        charactersOf={(participants) => characterIdsOf(participants).map((id) => ({ id, name: characterNames.get(id) ?? t.unknownParticipant }))}
         facts={preparedFacts}
-        portraits={portraits}
         starting={starting}
         scrollTo={scrollTo}
         onScrolled={scrolled}
-        fightRunning={live !== null}
-        onQuick={() => setEditing({ quick: true })}
-        onQuickPursuit={() => setEditing({ quick: true, pursuit: true })}
-        onNew={() => setEditing({ id: null })}
         onEdit={(id) => setEditing({ id })}
         onDelete={remove}
         onRemoveAi={async (id) => {
@@ -474,6 +485,8 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         }}
         onStartOpen={setStarting}
       />
+      <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} campaignBase={props.campaignBase} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />
+      </div>
       {toStart && (
         <StartDialog
           key={toStart.id}
@@ -489,7 +502,6 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           onStart={(surprised) => void startFight(toStart.payload, surprised, toStart.id)}
         />
       )}
-      <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} campaignBase={props.campaignBase} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />
       </div>
     );
   };

@@ -59,6 +59,7 @@ import { useFightAutomation } from './useFightAutomation';
 import { useFightPrompts } from './useFightPrompts';
 import '../../styles/play.css';
 import '../../styles/factions.css';
+import { useWide } from '../../lib/ui/useWide';
 import '../../styles/fight.css';
 import styles from '../../styles/fight-field.late.css?url';
 
@@ -106,6 +107,7 @@ export default function EncounterRun(props: EncounterRunProps) {
   const fight: Fight = { ...base, ...actions, endPursuit: usePursuitEnd(base, actions.end) };
   // A pursuit can begin at any moment, for everyone at once: its view and styles are there by then
   useEffect(() => whenIdle(PursuitView.preload), []);
+  const roomy = useWide();
   const { t, full, state, next, busy, mine, current, send, lobby, chasing, tracking, ownInFight, you, say, myTurn, unveil, advance, rollMissing, rollOwnMissing, sendWish, setLobby, sheetMod, pcSpells, mods, setMods, resolve, end, pause } = fight;
   const initiative = useInitiativeCall(fight);
   const { preset, panelKey, prompts, offersOf, choose, dismiss } = useFightPrompts(fight);
@@ -435,7 +437,7 @@ export default function EncounterRun(props: EncounterRunProps) {
     return (
       <>
         <section className="realm-stage" aria-labelledby="running-encounter">
-          {head(true)}
+          {head(roomy)}
           <div className="realm-stage__notices space-y-4">{notices}</div>
 
           {/* Without the course so far a running fight looks like this one too: every button of the lobby is off then */}

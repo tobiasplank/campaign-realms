@@ -20,7 +20,7 @@ import type { AskAnswer, AskedCheck, AskedPerson } from '../../../lib/play/asked
 import { SKILL_ABILITY } from '../../../lib/srd/vocabulary';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
-import { useWide } from '../../maps/useWide';
+import { useWide } from '../../../lib/ui/useWide';
 import { useAskedChecks } from './useAskedChecks';
 
 const AskRollDialog = later(() => import('./AskRollDialog'));

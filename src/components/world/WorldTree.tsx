@@ -9,7 +9,7 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import Icon, { type IconName } from '../base/Icon';
 import ZoomBar from '../base/ZoomBar';
 import { useCamera } from '../maps/useCamera';
-import { useWide } from '../maps/useWide';
+import { useWide } from '../../lib/ui/useWide';
 import type { Folders } from './WorldFolders';
 import WorldBranch from './WorldBranch';
 import WorldPicture, { type Articles } from './WorldPicture';

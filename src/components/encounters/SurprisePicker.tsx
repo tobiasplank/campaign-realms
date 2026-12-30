@@ -48,32 +48,35 @@ export default function SurprisePicker({ dictionary, lang, participants, seats, 
 
   const sides = seatSides(seats, value);
   const who = sides.flatMap(({ side, seats: own, all }) => (all ? [t.everyone[side]] : own.flatMap((seat) => (value.has(seat.id) ? [seat.name] : []))));
-  if (sides.length === 0) return <p className="text-sm text-fg-muted">{t.empty}</p>;
+  if (sides.length === 0) return <p className="text-sm text-fg-secondary">{t.empty}</p>;
   return (
     <div className="space-y-3">
       <p className="text-sm text-fg-secondary">{t.hint}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
         {sides.map(({ side, seats: own, all }) => (
-          <section key={side} className="min-w-0 space-y-3 rounded-lg border border-line-subtle bg-surface p-3" aria-label={sideNames[side]}>
+          <section key={side} className="min-w-0 space-y-2" aria-label={sideNames[side]}>
             <div className="flex items-center justify-between gap-3">
-              <h3 className="min-w-0 font-serif font-bold text-heading">{sideNames[side]}</h3>
+              <h3 className="realm-fight-heading min-w-0">{sideNames[side]}</h3>
               <span className="flex items-center gap-2 text-sm text-fg-secondary">
                 <span aria-hidden="true">{t.all}</span>
                 <Toggle checked={all} ariaLabel={formatMessage(t.allNamed, { side: sideNames[side] })} onChange={(on) => onChange(withSeats(value, own.map((seat) => seat.id), on))} />
               </span>
             </div>
-            <ul className="flex flex-wrap gap-2">
+            <ul className="realm-surface realm-list-rule realm-picture-rows">
               {own.map((seat) => {
                 const on = value.has(seat.id);
                 return (
-                  <li key={seat.id} className="min-w-0">
-                    <button type="button" className="realm-surprise-chip" aria-pressed={on} onClick={() => onChange(withSeats(value, [seat.id], !on))}>
+                  <li key={seat.id}>
+                    <button type="button" role="checkbox" className="realm-picture-rows__link realm-fight-target" aria-checked={on} onClick={() => onChange(withSeats(value, [seat.id], !on))}>
                       <CombatantAvatar
                         combatant={{ kind: seat.source === 'pc' || seat.source === 'npc' ? seat.source : 'monster', side, health: 'unhurt', image: images.get(sourceKey(seat.source, seat.ref)) ?? null, ...(seat.source === 'pc' ? { characterId: seat.ref } : {}) }}
                         portraits={portraits}
+                        className="realm-fight-portrait"
                       />
-                      <span className="min-w-0 break-words">{seat.name}</span>
-                      {on && <Icon name="check" className="shrink-0" />}
+                      <span className="realm-picture-rows__name min-w-0 flex-1">{seat.name}</span>
+                      <span className="realm-fight-mark" aria-hidden="true">
+                        <Icon name="check" />
+                      </span>
                     </button>
                   </li>
                 );
@@ -82,7 +85,7 @@ export default function SurprisePicker({ dictionary, lang, participants, seats, 
           </section>
         ))}
       </div>
-      <p className={who.length > 0 ? 'text-sm font-semibold text-warning' : 'text-sm text-fg-muted'} aria-live="polite">
+      <p className={who.length > 0 ? 'text-sm font-semibold text-warning' : 'text-sm text-fg-secondary'} aria-live="polite">
         {who.length > 0 ? formatMessage(t.names, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(who) }) : t.nobody}
       </p>
     </div>

@@ -90,5 +90,5 @@ export function useParticipants({ campaignBase, dictionary, lang, records }: Ope
     [records, nameOf, parties.memberships, characterNames, t.unknownParticipant],
   );
 
-  return { options, names, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf, seatsOf };
+  return { options, names, nameOf, partyMembers, details, levelsOf, seatsOf };
 }

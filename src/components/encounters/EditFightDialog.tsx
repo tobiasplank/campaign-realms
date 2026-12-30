@@ -16,7 +16,7 @@ import { TITLE_MAX, type EncounterResult } from '../../lib/encounters/events';
 import { REPORT_NOTE_MAX } from '../../lib/encounters/report';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
-import { STATUS_ICONS } from './FightCard';
+import { STATUS_ICONS } from './FightRow';
 import '../../styles/play.css';
 
 const RESULTS: readonly (EncounterResult | null)[] = ['victory', 'defeat', null];

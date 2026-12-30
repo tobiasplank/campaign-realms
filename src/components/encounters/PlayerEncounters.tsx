@@ -54,7 +54,7 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
     if (!running.loaded || !keys || toFight) return <Icon name="loader" className="animate-spin text-accent" />;
     if (!running.loaded.encounter)
       return (
-        <div className="space-y-4">
+        <div className="space-y-8">
           {shown && (
             <EncounterSummary dictionary={dictionary} lang={props.lang} state={shown.state} endedAt={shown.endedAt} portraits={portraits} onClose={() => endMarks.add('closed')} note={shown.note} changed={shown.changed} you={shown.you} />
           )}
@@ -70,13 +70,12 @@ export default function PlayerEncounters(allProps: OpenEncountersProps) {
               isDm={false}
               fights={paused}
               running={false}
-              portraits={portraits}
               notice={props.view === 'fight'}
               onResumed={running.reload}
               onChanged={running.reload}
             />
           )}
-          {running.loaded.paused.length > 0 ? null : props.view === 'fight' ? <NoFight t={t} /> : <p className="text-sm text-fg-muted">{t.playerWaiting}</p>}
+          {running.loaded.paused.length > 0 ? null : props.view === 'fight' ? <NoFight t={t} /> : <p className="text-sm text-fg-secondary">{t.playerWaiting}</p>}
           {props.view === 'list' && <RecentFights dictionary={dictionary} lang={props.lang} campaignId={props.campaignId} campaignBase={props.campaignBase} keys={keys} identity={identity} sources={props.sources} portraits={portraits} isDm={props.isDm} history={past.history} onChanged={past.reload} historyHref={historyHref(props.campaignBase)} />}
         </div>
       );

@@ -11,10 +11,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Button from '../base/Button';
 import ActionMenu from '../base/ActionMenu';
 import { useConfirmation } from '../base/ConfirmBar';
-import Icon from '../base/Icon';
 import SearchField from '../base/SearchField';
 import SelectField from '../base/SelectField';
-import WorldBreadcrumb from '../world/WorldBreadcrumb';
 import AiTag from '../campaign/assistant/AiTag';
 import type { Locale } from '../../i18n';
 import '../../i18n/parts/base';
@@ -23,9 +21,9 @@ import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import { descendantIds, parseWorldRef, type WorldGraph } from '../../lib/world';
 import { campCounts, type PreparedParticipant } from '../../lib/encounters/prepared';
-import FightCard, { FightSides } from './FightCard';
+import FightRow, { againstText, FIGHT_LIST } from './FightRow';
+import Dialog from '../base/Dialog';
 import type { PreparedFacts } from './usePreparedFacts';
-import type { CharacterPicture } from './useCharacterPortraits';
 import type { OpenEncounter } from '../../lib/encounters/sources';
 import { formatMessage } from '../../lib/ui/format';
 import { compareLabels } from '../../lib/ui/collate';
@@ -44,21 +42,13 @@ interface EncounterListProps {
   graph: WorldGraph | null;
   nameOf: (participant: Pick<PreparedParticipant, 'source' | 'ref' | 'label'>) => string;
   partyMembers: (partyId: string) => string[];
-  /** The player characters on our side, parties as their members */
-  charactersOf: (participants: readonly PreparedParticipant[]) => { id: string; name: string }[];
   /** Picture of the strongest opponent and difficulty by encounter */
   facts: ReadonlyMap<string, PreparedFacts>;
-  portraits: ReadonlyMap<string, CharacterPicture>;
   /** Encounter whose start dialog is open */
   starting: string | null;
   /** Encounter to bring into view once (a link from the planning module) */
   scrollTo: string | null;
   onScrolled: () => void;
-  /** A fight runs: nothing else starts until it ended (S1) */
-  fightRunning: boolean;
-  onQuick: () => void;
-  onQuickPursuit: () => void;
-  onNew: () => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => Promise<void>;
   /** Stores the encounter without its AI mark */
@@ -75,6 +65,7 @@ export default function EncounterList(props: EncounterListProps) {
   const [status, setStatus] = useState<Status>(FIRST_STATUS);
   const [tag, setTag] = useState('');
   const [sort, setSort] = useState<Sort>('changed');
+  const [filtering, setFiltering] = useState(false);
   const { ask, bar } = useConfirmation(dictionary.ui.cancel);
   const { scrollTo, onScrolled } = props;
   useEffect(() => {
@@ -120,126 +111,123 @@ export default function EncounterList(props: EncounterListProps) {
     setTag('');
   };
 
+  const places = [{ value: '', label: l.anyPlace }, ...placeIds.map((id) => ({ value: id, label: placeTitle(id) })).sort((a, b) => compareLabels(a.label, b.label, props.lang))];
+  const narrowed = (place ? 1 : 0) + (tag ? 1 : 0);
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-serif text-xl font-bold text-heading">{t.prepared}</h2>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" icon="zap" disabled={props.fightRunning} onClick={props.onQuick}>
-            {t.quickEncounter}
-          </Button>
-          <Button variant="secondary" size="sm" icon="footprints" disabled={props.fightRunning} onClick={props.onQuickPursuit}>
-            {t.quickPursuit}
-          </Button>
-          <Button variant="primary" size="sm" icon="plus" onClick={props.onNew}>
-            {t.newEncounter}
-          </Button>
-        </div>
+    <section className="space-y-3" aria-labelledby="prepared-fights">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 id="prepared-fights" className="realm-fight-heading realm-fight-heading--action">
+          {t.prepared}
+        </h2>
+        {prepared.length > 1 && (
+          <ActionMenu
+            label={l.sort}
+            trigger={{ icon: 'chevron-down', text: l.sorts[sort], className: 'realm-btn realm-btn--sm' }}
+            items={(['changed', 'name', 'played'] as const).map((entry) => ({ id: entry, label: l.sorts[entry], selected: sort === entry, onSelect: () => setSort(entry) }))}
+          />
+        )}
       </div>
 
       {prepared.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
-          <SearchField label={t.search} value={query} onChange={setQuery} placeholder={l.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} className="lg:col-span-2" />
-          <SelectField<string>
-            label={l.place}
-            value={place}
-            options={[{ value: '', label: l.anyPlace }, ...placeIds.map((id) => ({ value: id, label: placeTitle(id) })).sort((a, b) => compareLabels(a.label, b.label, props.lang))]}
-            onChange={setPlace}
-          />
-          <SelectField<Status>
-            label={l.status}
-            value={status}
-            options={[
-              { value: 'all', label: l.statuses.all },
-              { value: 'open', label: l.statuses.open },
-              { value: 'played', label: l.statuses.played },
-            ]}
-            onChange={setStatus}
-          />
-          <SelectField<Sort>
-            label={l.sort}
-            value={sort}
-            options={[
-              { value: 'changed', label: l.sorts.changed },
-              { value: 'name', label: l.sorts.name },
-              { value: 'played', label: l.sorts.played },
-            ]}
-            onChange={setSort}
-          />
-          {tags.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-5" role="group" aria-label={l.tags}>
-              <Icon name="tags" className="text-fg-muted" />
-              {tags.map((name) => (
-                <button key={name} type="button" className="realm-filter-chip" aria-pressed={tag === name} onClick={() => setTag(tag === name ? '' : name)}>
-                  {name}
-                </button>
-              ))}
-            </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <SearchField label={t.search} hideLabel value={query} onChange={setQuery} placeholder={l.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} className="w-full sm:w-72" />
+          <div className="flex flex-wrap" role="group" aria-label={l.status}>
+            {(['open', 'played', 'all'] as const).map((entry) => (
+              <button key={entry} type="button" className="realm-chip" aria-pressed={status === entry} onClick={() => setStatus(entry)}>
+                {l.statuses[entry]}
+              </button>
+            ))}
+          </div>
+          {(places.length > 1 || tags.length > 0) && (
+            <Button size="sm" icon="list" aria-haspopup="dialog" onClick={() => setFiltering(true)}>
+              {narrowed > 0 ? formatMessage(l.filterCount, { count: narrowed }) : l.filter}
+            </Button>
           )}
         </div>
       )}
+      <Dialog
+        open={filtering}
+        size="sm"
+        title={l.filterTitle}
+        closeLabel={dictionary.ui.close}
+        onClose={() => setFiltering(false)}
+        footer={
+          <>
+            {narrowed > 0 && (
+              <Button onClick={() => { setPlace(''); setTag(''); }}>
+                {l.reset}
+              </Button>
+            )}
+            <Button variant="primary" onClick={() => setFiltering(false)}>
+              {formatMessage(new Intl.PluralRules(props.lang).select(shown.length) === 'one' ? l.show.one : l.show.other, { count: shown.length })}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-5">
+          {places.length > 1 && <SelectField<string> label={l.place} value={place} options={places} onChange={setPlace} />}
+          {tags.length > 0 && (
+            <div className="space-y-1" role="group" aria-label={l.tags}>
+              <p className="text-sm font-bold">{l.tags}</p>
+              <div className="flex flex-wrap gap-x-2">
+                {tags.map((name) => (
+                  <button key={name} type="button" className="realm-chip" aria-pressed={tag === name} onClick={() => setTag(tag === name ? '' : name)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </Dialog>
 
       {prepared.length === 0 ? (
-        <p className="text-sm text-fg-muted">{t.noPrepared}</p>
+        <p className="text-sm text-fg-secondary">{t.noPrepared}</p>
       ) : shown.length === 0 ? (
-        <p className="text-sm text-fg-muted">
+        <p className="text-sm text-fg-secondary">
           {filtered ? l.noMatches : l.allPlayed}{' '}
           <button type="button" className="realm-details-link" onClick={filtered ? reset : () => setStatus('played')}>
             {filtered ? l.reset : l.showPlayed}
           </button>
         </p>
       ) : (
-        <ul className="realm-fight-grid">
+        <ul className={`${FIGHT_LIST} realm-fights--pairs`}>
           {shown.map((item) => {
-            const payload = item.payload;
+            const { payload } = item;
             const location = payload.location ? parseWorldRef(payload.location) : null;
             const counts = campCounts(payload.participants, (id) => props.partyMembers(id).length);
             const facts = props.facts.get(item.id);
-            const party = props.charactersOf(payload.participants).map(({ id, name }) => ({ pid: id, name, kind: 'pc' as const, side: 'players' as const, characterId: id, health: 'unhurt' as const }));
-            const question = bar(item.id);
             return (
-              <li key={item.id}>
-                <FightCard
-                  id={`prepared-${item.id}`}
-                  dictionary={dictionary}
-                  status={payload.playedAt ? 'played' : 'prepared'}
-                  marks={<AiTag lang={props.lang} marked={payload.ai} onRemove={() => props.onRemoveAi(item.id)} />}
-                  title={payload.name}
-                  place={location && <WorldBreadcrumb graph={graph} id={location} labels={dictionary.world} />}
-                  meta={[
-                    ...(facts?.difficulty ? [formatMessage(t.card.difficulty, { difficulty: t.loot.difficulties[facts.difficulty] })] : []),
-                    ...(payload.playedAt ? [formatMessage(l.playedOn, { date: new Date(payload.playedAt).toLocaleDateString(props.lang) })] : []),
-                  ]}
-                  image={facts?.image}
-                  sides={<FightSides party={party} opponents={counts.foe} unknown={false} portraits={props.portraits} dictionary={dictionary} />}
-                  actions={
-                    <>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        icon="swords"
-                        aria-haspopup="dialog"
-                        onClick={() => props.onStartOpen(item.id)}
-                      >
-                        {t.start}
-                      </Button>
-                      <Button size="sm" variant="secondary" icon="pencil" onClick={() => props.onEdit(item.id)}>
-                        {t.edit}
-                      </Button>
-                      <ActionMenu
-                        label={formatMessage(t.pause.menu, { title: payload.name })}
-                        items={[{ id: 'delete', label: t.delete, icon: 'trash', tone: 'danger', onSelect: () => ask({ key: item.id, text: formatMessage(t.manage.deleteTitle, { title: payload.name }), label: t.delete, run: () => props.onDelete(item.id) }) }]}
-                      />
-                    </>
-                  }
-                >
-                  {question}
-                </FightCard>
-              </li>
+              <FightRow
+                key={item.id}
+                id={`prepared-${item.id}`}
+                dictionary={dictionary}
+                title={payload.name}
+                facts={[payload.pursuit ? t.card.status.pursuit : againstText(counts.foe, false, dictionary), ...(location ? [placeTitle(location)] : [])]}
+                meta={[
+                  ...(facts?.difficulty ? [formatMessage(t.card.difficulty, { difficulty: t.loot.difficulties[facts.difficulty] })] : []),
+                  ...(payload.playedAt ? [formatMessage(l.playedOn, { date: new Date(payload.playedAt).toLocaleDateString(props.lang) })] : []),
+                ]}
+                marks={<AiTag lang={props.lang} marked={payload.ai} onRemove={() => props.onRemoveAi(item.id)} />}
+                image={facts?.image}
+                onOpen={() => props.onStartOpen(item.id)}
+                actions={
+                  <ActionMenu
+                    label={formatMessage(t.pause.menu, { title: payload.name })}
+                    items={[
+                      { id: 'start', label: t.start, icon: 'swords', onSelect: () => props.onStartOpen(item.id) },
+                      { id: 'edit', label: t.edit, icon: 'pencil', onSelect: () => props.onEdit(item.id) },
+                      { id: 'delete', label: t.delete, icon: 'trash', tone: 'danger', onSelect: () => ask({ key: item.id, text: formatMessage(t.manage.deleteTitle, { title: payload.name }), label: t.delete, run: () => props.onDelete(item.id) }) },
+                    ]}
+                  />
+                }
+              >
+                {bar(item.id)}
+              </FightRow>
             );
           })}
         </ul>
       )}
-    </div>
+    </section>
   );
 }
