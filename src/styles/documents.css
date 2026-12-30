@@ -254,8 +254,7 @@
 .realm-docs-tray {
   display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.4em 1.8em;
   margin-top: 0.75rem; padding: 1.4em 1.6em;
-  border: 1px solid var(--realm-border-subtle); border-radius: 0.75rem;
-  background-color: var(--realm-bg-sunken);
+  border: 1px solid transparent; border-image: var(--realm-leaf) 24 fill / 24px / 0 stretch;
   font-size: 0.72rem;
 }
 /* In a chest: what can be done with a paper stands below it */

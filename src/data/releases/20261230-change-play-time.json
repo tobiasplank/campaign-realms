@@ -1,0 +1,27 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "dashboard",
+  "title": {
+    "en": "Change the play time",
+    "de": "Spielzeit ändern"
+  },
+  "points": [
+    {
+      "en": "With “Change play time” you set an earlier or later end as DM while the session runs, or leave it open.",
+      "de": "Mit „Spielzeit ändern“ legst du als DM während der Session ein früheres oder späteres Ende fest oder lässt es offen."
+    },
+    {
+      "en": "A bar at the very top shows everyone how much time is left. It turns from green to gold to red.",
+      "de": "Ein Balken ganz oben zeigt allen, wie viel Zeit noch bleibt. Er geht von Grün über Gold zu Rot."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261230-change-play-time/play-time-en.webp",
+    "de": "/releases/20261230-change-play-time/play-time-de.webp"
+  },
+  "alt": {
+    "en": "The dialog “Change play time” with a dial for the new end of the session",
+    "de": "Das Fenster „Spielzeit ändern“ mit einem Zifferblatt für das neue Ende der Session"
+  }
+}

@@ -194,6 +194,38 @@ describe('a live stream that died without a word', () => {
     expect([asked.mock.calls.length, FakeSource.all.length]).toEqual([0, 3]);
   });
 
+  it('is given up when the reader leaves the page, and opened again when the browser shows the kept page', async () => {
+    const [one, two] = [listener(), listener()];
+    const stops = [subscribeRealtime('c', one), subscribeRealtime(null, two)];
+    stop = () => stops.forEach((end) => end());
+    // Shown for the first time: the streams are on their way already
+    window.dispatchEvent(new Event('pageshow'));
+    expect(FakeSource.all).toHaveLength(2);
+    FakeSource.all.forEach((source) => source.opens());
+    window.dispatchEvent(new Event('pagehide'));
+    expect(FakeSource.all.map(({ readyState }) => readyState)).toEqual([2, 2]);
+    // Nothing opens one while the page is away
+    window.dispatchEvent(new Event('online'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect([FakeSource.all.length, asked.mock.calls.length]).toEqual([2, 0]);
+    window.dispatchEvent(new Event('pageshow'));
+    expect(FakeSource.all).toHaveLength(4);
+    FakeSource.all.slice(2).forEach((source) => source.opens());
+    expect([one.onChange.mock.calls, two.onChange.mock.calls]).toEqual([[[null]], [[null]]]);
+  });
+
+  it('that waited for its next try does not ask while the page is away', async () => {
+    answers = [503];
+    stop = subscribeRealtime('c', listener());
+    last().breaks(2);
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(asked).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('pageshow'));
+    expect(FakeSource.all).toHaveLength(2);
+  });
+
   it('leaves nothing behind when nobody listens any more', async () => {
     subscribeRealtime('c', listener())();
     window.dispatchEvent(new Event('online'));

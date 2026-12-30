@@ -1,0 +1,27 @@
+{
+  "audience": "dm",
+  "highlight": false,
+  "area": "maps",
+  "title": {
+    "en": "Room for maps",
+    "de": "Platz für Karten"
+  },
+  "points": [
+    {
+      "en": "Every campaign has 100 MB of room for maps. From 80 percent on, you see as DM in the campaign how full it is.",
+      "de": "Jede Kampagne hat 100 MB Platz für Karten. Ab 80 Prozent siehst du als DM in der Kampagne, wie voll er ist."
+    },
+    {
+      "en": "When it is full, all maps stay. To add new ones, delete maps you no longer need.",
+      "de": "Ist er voll, bleiben alle Karten erhalten. Für neue löschst du Karten, die ihr nicht mehr braucht."
+    }
+  ],
+  "image": {
+    "en": "/releases/20261230-room-for-maps/room-en.webp",
+    "de": "/releases/20261230-room-for-maps/room-de.webp"
+  },
+  "alt": {
+    "en": "The overview of a campaign with the notice that the room for maps is 84% full",
+    "de": "Die Übersicht einer Kampagne mit dem Hinweis, dass der Platz für Karten zu 84 % belegt ist"
+  }
+}
