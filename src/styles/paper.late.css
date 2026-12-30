@@ -236,3 +236,12 @@
 @keyframes realm-mark-stroke-b { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 @keyframes realm-mark-write { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5%); } }
 @keyframes realm-mark-ink { from { opacity: 1; } }
+
+/* ---------- What the app says about a paper stands below it; both scroll as one ---------- */
+.realm-paper-dialog--below { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 4rem 0.625rem 1.5rem; overflow: hidden auto; overscroll-behavior: contain; }
+.realm-paper-dialog--below[open] { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: safe center; gap: 1.5rem; }
+.realm-paper-dialog--below .realm-paper { --paper-max-h: 46rem; max-height: none; }
+.realm-paper-below { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; width: min(100%, 30rem); padding: 1.5rem 1.25rem; isolation: isolate; color: var(--realm-ink); font-size: var(--text-sm); animation: realm-paper-fade 0.3s ease-out backwards; }
+.realm-paper-below::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--realm-bg-panel); clip-path: var(--realm-cut-panel); }
+.realm-paper-below > .realm-btn { justify-self: center; }
+.realm-paper-dialog[data-closing] .realm-paper-below { opacity: 0; transition: opacity 0.24s ease-in; }

@@ -29,7 +29,7 @@ import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
 import { isObject, isUuid } from '../../lib/validate';
 import AddingStatus from './AddingStatus';
 import AlbumStack, { AlbumList, type Shelf } from './AlbumStack';
-import { counted } from './counted';
+import { counted } from '../../lib/ui/counted';
 import PictureCard from './PictureCard';
 import PictureSpace, { usePictureFiles } from './PictureSpace';
 import { useActions } from './useActions';

@@ -19,7 +19,7 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
   'components/releases/FullPicture.tsx': { area: 'releases', by: ['components/releases/NoteView.tsx', 'components/releases/WhatsNewDialog.tsx'] },
   'components/encounters/EndPicture.tsx': { area: 'fight.late', by: ['components/encounters/EncounterSummary.tsx', 'components/encounters/PursuitCaught.tsx'] },
   // The action panel stands inside the running fight, which loads the styles of its choice
-  'components/base/BottomSearch.tsx': { area: 'bottom-search', by: ['components/campaign/cockpit/AskRollDialog.tsx'], inside: ['components/encounters/ActionField.tsx'] },
+  'components/base/BottomSearch.tsx': { area: 'bottom-search', by: ['components/campaign/cockpit/AskRollDialog.tsx', 'components/documents/DocumentList.tsx'], inside: ['components/encounters/ActionField.tsx'] },
   'components/encounters/ActionField.tsx': { area: ['fight-field.late', 'bottom-search'], by: [], inside: ['components/encounters/EncounterAttacks.tsx'] },
   'components/encounters/EncounterAttacks.tsx': { area: 'fight-field.late', by: ['components/encounters/EncounterRun.tsx'] },
   'components/encounters/FightChecks.tsx': { area: 'fight-field.late', by: [], inside: ['components/encounters/EncounterAttacks.tsx'] },

@@ -1,29 +1,30 @@
 /**
  * Writing a document (plan 20261221_plan_next_stage/07, phase 2): the paper
- * as it will look beside its fields, on phones above them. DM roles also
+ * as it will look beside its fields, on narrow windows below them, where
+ * text, look and reading take turns (redesign, stage 8). DM roles also
  * hide passages, add pictures, make it a puzzle and keep notes; players
  * write plain papers of their own. Pictures are compressed and encrypted in
  * the browser like those of quests.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
-import Icon from '../base/Icon';
-import { later } from '../base/Later';
 import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
+import Tabs, { tabPanelProps } from '../base/Tabs';
 import TextField from '../base/TextField';
 import Toggle from '../base/Toggle';
+import HeaderPart from '../campaign/workspace/HeaderPart';
 import MentionField from '../mentions/MentionField';
 import { useSecretPassages } from '../mentions/SecretPassages';
-import { PaperContext } from '../paper/context';
-import { PAPERS } from '../paper/papers';
-import { DocumentInk, DocumentPlain, KIND_ICONS, PageTurner } from './DocumentPaper';
+import ChoiceRow from './ChoiceRow';
+import { DocumentInk, DocumentPlain, PageTurner } from './DocumentPaper';
 import { DocumentPassages, type DocumentNames } from './DocumentPassages';
+import StillPaper from './StillPaper';
 import type { NamedOption } from './useDocuments';
+import { useRoomy } from './useRoomy';
 import type { TranslationDictionary } from '../../i18n/en';
-import '../../styles/play.css';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/documents';
 import { uploadPortrait } from '../../lib/characters/client';
@@ -35,8 +36,6 @@ import { compressImageToWebP } from '../../lib/images/compressor';
 import { formatMessage } from '../../lib/ui/format';
 import { audienceLabel } from '../../lib/wiki/audience';
 
-const TemplateDialog = later(() => import('./TemplateDialog'));
-
 interface DocumentEditorProps {
   dictionary: TranslationDictionary;
   campaignId: string;
@@ -44,7 +43,6 @@ interface DocumentEditorProps {
   draft: DocumentDraft;
   /** The stored document; null for a new one */
   document: OpenDocument | null;
-  templates: readonly OpenDocument[];
   folders: readonly string[];
   parties: NamedOption[];
   characters: NamedOption[];
@@ -54,43 +52,29 @@ interface DocumentEditorProps {
   onCancel: () => void;
 }
 
-/** Starts again with the template's draft: the fields keep their own state */
-export default function DocumentEditor(props: DocumentEditorProps) {
-  const [start, setStart] = useState({ draft: props.draft, round: 0 });
-  return <Editor key={start.round} {...props} draft={start.draft} onTemplate={(draft) => setStart({ draft, round: start.round + 1 })} />;
-}
-
 /** Larger ones are not shown to readers (`loadPortraitUrl`) */
 const PICTURE_PRESET = { maxWidth: MAX_PORTRAIT_EDGE, maxHeight: MAX_PORTRAIT_EDGE, quality: 0.8 };
 /** Between the pages while passages are looked up in all of them; a form feed can't be typed */
 const PAGE_BREAK = '\f';
 type Preview = 'open' | 'sealed' | 'plain';
+type Part = 'text' | 'look' | 'reading';
+const TABS = 'document-editor';
 
-function Fieldset({ legend, children }: { legend: string; children: ReactNode }) {
+/** One of the colors of ink or wax, as a stroke of the brush and by its name */
+function Strokes<T extends string>({ label, family, values, value, names, onChange }: { label: string; family: 'ink' | 'wax'; values: readonly T[]; value: T; names: Record<T, string>; onChange: (value: T) => void }) {
   return (
-    <fieldset className="realm-surface min-w-0 space-y-4 rounded-xl border border-line-subtle p-4">
-      <legend className="px-1 font-serif text-base font-bold text-heading">{legend}</legend>
-      {children}
-    </fieldset>
-  );
-}
-
-function Swatches<T extends string>({ label, family, values, value, names, onChange }: { label: string; family: 'ink' | 'wax'; values: readonly T[]; value: T; names: Record<T, string>; onChange: (value: T) => void }) {
-  return (
-    <div className="space-y-2" role="group" aria-label={label}>
-      <p className="text-xs font-medium text-fg-secondary">
-        {label}: {names[value]}
-      </p>
-      <div className="flex flex-wrap gap-3">
+    <div className="space-y-1.5">
+      <p className="realm-field-label">{label}</p>
+      <div className="realm-surface realm-docs-strokes" role="radiogroup" aria-label={label}>
         {values.map((entry) => (
-          <button key={entry} type="button" className={`realm-swatch realm-swatch--${family}-${entry}`} aria-label={names[entry]} title={names[entry]} aria-pressed={entry === value} onClick={() => onChange(entry)} />
+          <ChoiceRow key={entry} lead={<i className={`realm-docs-stroke realm-docs-stroke--${family}-${entry}`} aria-hidden="true" />} name={names[entry]} chosen={entry === value} onChoose={() => onChange(entry)} />
         ))}
       </div>
     </div>
   );
 }
 
-function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft) => void }) {
+export default function DocumentEditor(props: DocumentEditorProps) {
   const { dictionary, isDm, document, busy, parties, characters, names } = props;
   const t = dictionary.documents;
   const e = t.editor;
@@ -100,7 +84,8 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
   const [page, setPage] = useState(0);
   const [preview, setPreview] = useState<Preview>('open');
   const [error, setError] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [part, setPart] = useState<Part>('text');
+  const roomy = useRoomy();
   const [uploading, setUploading] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -138,6 +123,7 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
   const signatures = inside.signatures ?? [];
 
   const save = (give: boolean) => {
+    if (!fitted.inside.title || textTooLong(fitted)) setPart('text');
     if (!fitted.inside.title) return setError(e.titleRequired);
     if (textTooLong(fitted)) return setError(formatMessage(e.tooLong, { max: DOCUMENT_LIMITS.text }));
     setError(null);
@@ -163,83 +149,47 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
     }
   };
 
-  const Paper = PAPERS[preview === 'sealed' ? 'sealed' : kind];
   const title = isTemplate ? e.templateTitle : document ? e.editTitle : e.createTitle;
+  const giving = isDm && !isTemplate;
+  const actions = (
+    <>
+      {giving && (
+        <Button variant="ghost" icon="save" busy={busy} onClick={() => save(false)}>
+          {document ? e.save : e.saveDraft}
+        </Button>
+      )}
+      <Button variant="primary" busy={!giving && busy} disabled={busy} onClick={() => save(giving)}>
+        {giving ? e.saveGive : e.save}
+      </Button>
+    </>
+  );
+  const parts: readonly Part[] = isDm ? ['text', 'look', 'reading'] : ['text', 'look'];
+  const labels = { text: e.text, look: e.look, reading: e.reading };
+  /** Beside each other all parts show, otherwise the one of the open tab */
+  const partProps = (id: Part) => (roomy ? { 'aria-label': labels[id] } : tabPanelProps(TABS, id, id === part));
+  const legend = (id: Part) => roomy && <h3 className="realm-docs-heading">{labels[id]}</h3>;
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" icon="arrow-left" onClick={props.onCancel} disabled={busy}>
-          {e.back}
-        </Button>
-        <h2 ref={heading} tabIndex={-1} className="font-serif text-xl font-bold text-heading">{title}</h2>
-        <span className="realm-docs-actions flex flex-wrap gap-2">
-          {isDm && !isTemplate ? (
-            <>
-              <Button variant="secondary" icon="save" busy={busy} onClick={() => save(false)}>
-                {document ? e.save : e.saveDraft}
-              </Button>
-              <Button variant="primary" icon="hand-coins" disabled={busy} onClick={() => save(true)}>
-                {e.saveGive}
-              </Button>
-            </>
-          ) : (
-            <Button variant="primary" icon="save" busy={busy} onClick={() => save(false)}>
-              {e.save}
-            </Button>
-          )}
-        </span>
+      <HeaderPart place="line">{title}</HeaderPart>
+      {roomy && <HeaderPart place="actions">{actions}</HeaderPart>}
+      <div className="flex min-h-11 items-center gap-2">
+        <Button variant="ghost" icon="arrow-left" aria-label={e.back} title={e.back} className="-ml-3" onClick={props.onCancel} disabled={busy} />
+        <h2 ref={heading} tabIndex={-1} className="realm-docs-heading min-w-0 wrap-anywhere">
+          {inside.title.trim() || title}
+        </h2>
       </div>
       {error && <Alert tone="danger">{error}</Alert>}
+      {!roomy && <Tabs idPrefix={TABS} label={title} value={part} onChange={setPart} tabs={parts.map((id) => ({ id, label: labels[id] }))} />}
 
-      <div className="realm-docs-editor grid items-start gap-6">
-        <section aria-label={e.preview} className="realm-docs-preview flex min-w-0 flex-col items-center gap-4 rounded-xl border border-line-subtle bg-surface-sunken px-3 py-8">
-          <PaperContext.Provider value={preview === 'sealed' ? null : kind}>
-            <div className={`realm-paper realm-paper--still realm-paper--${preview === 'sealed' ? 'sealed' : kind}`}>
-              <Paper close={null} wear={preview === 'sealed' ? null : outside.wear} wax={outside.seal}>
-                {preview === 'sealed' ? (
-                  <h2>{outside.cover || t.kinds[kind]}</h2>
-                ) : (
-                  <div className="space-y-4">
-                    <DocumentPassages passages={passages.drafts} hints={passages.hints} names={names} dictionary={dictionary}>
-                      {preview === 'plain' ? <DocumentPlain inside={shownText} dictionary={dictionary} /> : <DocumentInk outside={outside} inside={shownText} page={at} dictionary={dictionary} />}
-                    </DocumentPassages>
-                    {preview === 'open' && <PageTurner page={at} count={count} onTurn={setPage} dictionary={dictionary} />}
-                  </div>
-                )}
-              </Paper>
-            </div>
-          </PaperContext.Provider>
-          <SegmentedControl label={e.preview} value={preview} onChange={setPreview} options={(['open', 'sealed', 'plain'] as const).map((value) => ({ value, label: e.previews[value] }))} />
-        </section>
-
-        <div className="min-w-0 space-y-5">
-          <Fieldset legend={e.kind}>
-            <div className="grid grid-cols-3 gap-2">
-              {kinds.map((entry) => (
-                <button key={entry} type="button" className="realm-kind-chip" aria-pressed={entry === kind} onClick={() => setOutside({ kind: entry })}>
-                  <Icon name={KIND_ICONS[entry]} />
-                  {t.kinds[entry]}
-                </button>
-              ))}
-            </div>
-            {!document && !isTemplate && (
-              <Button variant="ghost" size="sm" icon="star" onClick={() => setPicking(true)}>
-                {e.fromTemplate}
-              </Button>
-            )}
-          </Fieldset>
-
-          <Fieldset legend={e.text}>
+      <div className="realm-docs-editor">
+        <section {...partProps('text')}>
+          <div className="space-y-4">
+            {legend('text')}
+            <SelectField label={e.kind} value={kind} onChange={(next) => setOutside({ kind: next })} options={kinds.map((value) => ({ value, label: t.kinds[value] }))} />
             <TextField label={e.title} value={inside.title} onChange={(value) => setInside({ title: value })} maxLength={DOCUMENT_LIMITS.title} required />
             {kind === 'receipt' && <Lines lines={lines} sum={inside.sum ?? ''} dictionary={dictionary} onChange={setInside} />}
             {count > 1 && (
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label={e.text}>
-                {inside.pages.map((_text, index) => (
-                  <button key={index} type="button" className="realm-filter-chip" aria-pressed={index === at} onClick={() => setPage(index)}>
-                    {formatMessage(e.page, { page: index + 1 })}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl label={e.pageText} value={at} onChange={setPage} options={inside.pages.map((_text, index) => ({ value: index, label: formatMessage(e.page, { page: index + 1 }) }))} />
             )}
             <MentionField
               key={`${at}:${count}`}
@@ -254,7 +204,7 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
               <div className="flex flex-wrap gap-2">
                 {count < DOCUMENT_LIMITS.pages && (
                   <Button
-                    variant="secondary"
+                    variant="ghost"
                     size="sm"
                     icon="plus"
                     onClick={() => {
@@ -287,10 +237,10 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
             )}
             {isDm && kind !== 'receipt' && (
               <div className="space-y-2">
-                <p className="text-xs font-medium text-fg-secondary">{e.picture}</p>
+                <p className="realm-field-label">{e.picture}</p>
                 <div className="flex flex-wrap gap-2">
                   <input ref={file} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-label={e.upload} onChange={(event) => void upload(event.target.files?.[0])} />
-                  <Button variant="secondary" size="sm" icon="upload" busy={uploading} onClick={() => file.current?.click()}>
+                  <Button variant="ghost" size="sm" icon="upload" busy={uploading} onClick={() => file.current?.click()}>
                     {inside.image ? e.replace : e.upload}
                   </Button>
                   {inside.image && (
@@ -302,47 +252,65 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
                 {inside.image && <Toggle label={e.ink} description={e.inkHint} checked={inside.image.ink} onChange={(ink) => inside.image && setInside({ image: { ...inside.image, ink } })} />}
               </div>
             )}
-          </Fieldset>
+          </div>
+        </section>
 
-          <Fieldset legend={e.look}>
-            <SelectField label={e.hand} value={inside.hand ?? 'own'} onChange={(hand) => setInside({ hand: hand === 'own' ? undefined : hand })} options={(['own', ...DOCUMENT_HANDS] as const).map((value) => ({ value, label: t.hands[value] }))} />
-            <div className="space-y-2">
-              <p className="text-xs font-medium text-fg-secondary">{e.wear}</p>
-              <SegmentedControl label={e.wear} value={outside.wear ?? 'fresh'} onChange={(wear) => setOutside({ wear: wear === 'fresh' ? undefined : wear })} options={(['fresh', ...DOCUMENT_WEARS] as const).map((value) => ({ value, label: t.wears[value] }))} />
+        <div className="realm-docs-editor__more">
+          <section {...partProps('look')}>
+            <div className="space-y-4">
+              {legend('look')}
+              <Choice label={e.hand} value={inside.hand ?? 'own'} onChange={(hand) => setInside({ hand: hand === 'own' ? undefined : hand })} options={(['own', ...DOCUMENT_HANDS] as const).map((value) => ({ value, label: t.hands[value] }))} />
+              <Choice label={e.wear} value={outside.wear ?? 'fresh'} onChange={(wear) => setOutside({ wear: wear === 'fresh' ? undefined : wear })} options={(['fresh', ...DOCUMENT_WEARS] as const).map((value) => ({ value, label: t.wears[value] }))} />
+              <Strokes label={e.inkColor} family="ink" values={['brown', ...DOCUMENT_INKS] as const} value={inside.ink ?? 'brown'} names={t.inks} onChange={(ink) => setInside({ ink: ink === 'brown' ? undefined : ink })} />
+              <Strokes label={e.seal} family="wax" values={[...SEAL_COLORS, 'none'] as const} value={outside.seal ?? 'none'} names={t.seals} onChange={(seal) => setOutside({ seal: seal === 'none' ? undefined : seal })} />
+              {broken && <p className="text-xs text-fg-secondary">{e.sealBroken}</p>}
+              {outside.seal && <TextField label={e.cover} value={outside.cover} onChange={(cover) => setOutside({ cover })} maxLength={DOCUMENT_LIMITS.cover} hint={e.coverHint} />}
             </div>
-            <Swatches label={e.inkColor} family="ink" values={['brown', ...DOCUMENT_INKS] as const} value={inside.ink ?? 'brown'} names={t.inks} onChange={(ink) => setInside({ ink: ink === 'brown' ? undefined : ink })} />
-            <Swatches label={e.seal} family="wax" values={['none', ...SEAL_COLORS] as const} value={outside.seal ?? 'none'} names={t.seals} onChange={(seal) => setOutside({ seal: seal === 'none' ? undefined : seal })} />
-            {broken && <p className="text-2xs text-fg-muted">{e.sealBroken}</p>}
-            {outside.seal && <TextField label={e.cover} value={outside.cover} onChange={(cover) => setOutside({ cover })} maxLength={DOCUMENT_LIMITS.cover} hint={e.coverHint} />}
-          </Fieldset>
+          </section>
 
           {isDm && (
-            <Fieldset legend={e.reading}>
-              <Toggle label={e.puzzle} description={e.puzzleHint} checked={Boolean(inside.puzzle)} onChange={(on) => setInside({ puzzle: on ? { plainFor: [] } : undefined })} />
-              {inside.puzzle && !isTemplate && characters.length > 0 && <PlainFor puzzle={inside.puzzle} characters={characters} label={e.plainFor} onChange={(puzzle) => setInside({ puzzle })} />}
-            </Fieldset>
-          )}
-
-          {isDm && (
-            <Fieldset legend={e.dmOnly}>
-              <TextField label={e.notes} value={secret.notes} onChange={(notes) => setSecret({ notes })} rows={3} maxLength={DOCUMENT_LIMITS.notes} />
-              {!isTemplate && props.folders.length > 0 && <SelectField label={e.folder} value={secret.folder} onChange={(folder) => setSecret({ folder })} options={[{ value: '', label: t.noFolder }, ...props.folders.map((name) => ({ value: name, label: name }))]} />}
-            </Fieldset>
+            <section {...partProps('reading')}>
+              <div className="space-y-4">
+                {legend('reading')}
+                <div className="realm-surface realm-list-rule px-4">
+                  <Toggle className="py-3" label={e.puzzle} description={e.puzzleHint} checked={Boolean(inside.puzzle)} onChange={(on) => setInside({ puzzle: on ? { plainFor: [] } : undefined })} />
+                  <p className="py-3">
+                    <b className="block text-sm">{e.passages}</b>
+                    <span className="text-xs text-fg-secondary">{passages.drafts.length > 0 ? formatMessage(e.passagesCount, { count: passages.drafts.length }) : e.passagesNone}</span>
+                  </p>
+                </div>
+                {inside.puzzle && !isTemplate && characters.length > 0 && <PlainFor puzzle={inside.puzzle} characters={characters} label={e.plainFor} onChange={(puzzle) => setInside({ puzzle })} />}
+                <TextField label={e.notes} value={secret.notes} onChange={(notes) => setSecret({ notes })} rows={3} maxLength={DOCUMENT_LIMITS.notes} />
+                {!isTemplate && props.folders.length > 0 && <SelectField label={e.folder} value={secret.folder} onChange={(folder) => setSecret({ folder })} options={[{ value: '', label: t.noFolder }, ...props.folders.map((name) => ({ value: name, label: name }))]} />}
+              </div>
+            </section>
           )}
         </div>
+
+        <section aria-label={e.preview} className="realm-docs-preview">
+          {!roomy && <h3 className="realm-docs-heading">{e.preview}</h3>}
+          <SegmentedControl label={e.preview} value={preview} onChange={setPreview} options={(['open', 'sealed', 'plain'] as const).map((value) => ({ value, label: e.previews[value] }))} />
+          <StillPaper outside={outside} sealed={preview === 'sealed'} dictionary={dictionary}>
+            <div className="space-y-4">
+              <DocumentPassages passages={passages.drafts} hints={passages.hints} names={names} dictionary={dictionary}>
+                {preview === 'plain' ? <DocumentPlain inside={shownText} dictionary={dictionary} /> : <DocumentInk outside={outside} inside={shownText} page={at} dictionary={dictionary} />}
+              </DocumentPassages>
+              {preview === 'open' && <PageTurner page={at} count={count} onTurn={setPage} dictionary={dictionary} />}
+            </div>
+          </StillPaper>
+        </section>
       </div>
-      {picking && (
-        <TemplateDialog
-          templates={props.templates}
-          dictionary={dictionary}
-          onPick={(next) => {
-            setPicking(false);
-            // The folder was chosen for this paper, not for the template
-            props.onTemplate({ ...next, secret: { ...next.secret, folder: secret.folder } });
-          }}
-          onClose={() => setPicking(false)}
-        />
-      )}
+      {!roomy && <div className="realm-docs-save">{actions}</div>}
+    </div>
+  );
+}
+
+/** One of a few words, with its name above */
+function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (value: T) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="realm-field-label">{label}</p>
+      <SegmentedControl label={label} value={value} options={options} onChange={onChange} />
     </div>
   );
 }
@@ -350,7 +318,7 @@ function Editor(props: DocumentEditorProps & { onTemplate: (draft: DocumentDraft
 function PlainFor({ puzzle, characters, label, onChange }: { puzzle: NonNullable<DocumentTextPayload['puzzle']>; characters: NamedOption[]; label: string; onChange: (puzzle: { plainFor: string[] }) => void }) {
   return (
     <div className="space-y-2" role="group" aria-label={label}>
-      <p className="text-xs font-medium text-fg-secondary">{label}</p>
+      <p className="realm-field-label">{label}</p>
       {characters.map(({ id, name }) => (
         <Checkbox key={id} label={name} checked={puzzle.plainFor.includes(id)} onChange={(on) => onChange({ plainFor: on ? [...puzzle.plainFor, id] : puzzle.plainFor.filter((other) => other !== id) })} />
       ))}
@@ -372,7 +340,7 @@ function Lines({ lines, sum, dictionary, onChange }: { lines: NonNullable<Docume
         </div>
       ))}
       {rows.length < DOCUMENT_LIMITS.lines && (
-        <Button variant="secondary" size="sm" icon="plus" onClick={() => onChange({ lines: [...rows, { text: '', amount: '' }] })}>
+        <Button variant="ghost" size="sm" icon="plus" onClick={() => onChange({ lines: [...rows, { text: '', amount: '' }] })}>
           {e.addLine}
         </Button>
       )}
@@ -386,7 +354,7 @@ function Signatures({ signatures, dictionary, onChange }: { signatures: NonNulla
   const update = (index: number, change: Partial<(typeof signatures)[number]>) => onChange(signatures.map((entry, at) => (at === index ? { ...entry, ...change } : entry)));
   return (
     <div className="space-y-2" role="group" aria-label={e.signatures}>
-      <p className="text-xs font-medium text-fg-secondary">{e.signatures}</p>
+      <p className="realm-field-label">{e.signatures}</p>
       {signatures.map((entry, index) => (
         <div key={index} className="realm-docs-pair grid items-end gap-2">
           <TextField label={e.signRole} hideLabel={index > 0} value={entry.role} onChange={(role) => update(index, { role })} maxLength={DOCUMENT_LIMITS.sign} />
@@ -396,7 +364,7 @@ function Signatures({ signatures, dictionary, onChange }: { signatures: NonNulla
       ))}
       {signatures.length > 0 && <p className="text-2xs text-fg-muted">{e.signNameHint}</p>}
       {signatures.length < DOCUMENT_LIMITS.signatures && (
-        <Button variant="secondary" size="sm" icon="plus" onClick={() => onChange([...signatures, { name: '', role: '' }])}>
+        <Button variant="ghost" size="sm" icon="plus" onClick={() => onChange([...signatures, { name: '', role: '' }])}>
           {e.addSignature}
         </Button>
       )}

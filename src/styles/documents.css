@@ -134,6 +134,28 @@
 .realm-ink--green { --ink: #2a5130; }
 .realm-paper__sheet [class*='realm-ink--'] :is(h2, .realm-paper__text, .realm-paper__sign, .realm-receipt-row, .realm-paper-signs b) { color: var(--ink); }
 
+/* Must be deciphered: a cramped hand in fading ink, stains, and the other side of the sheet shines through */
+[data-paper] .realm-paper__scroll .realm-ink-hard .realm-paper__text {
+  font-family: 'Homemade Apple', cursive; font-style: normal; font-weight: 400; font-size: 0.9375rem; line-height: 1.62;
+  letter-spacing: -0.07em; word-spacing: -0.12em; text-align: left; transform: skewX(-9deg);
+}
+.realm-ink-hard__page { position: relative; padding-block: 0.4rem; }
+.realm-ink-hard__page::after {
+  content: ''; position: absolute; inset: -0.5rem -0.8rem; pointer-events: none;
+  background:
+    radial-gradient(ellipse 34% 3.2rem at 76% 3.6rem, rgba(105, 68, 26, 0.42), rgba(105, 68, 26, 0.3) 72%, transparent),
+    radial-gradient(ellipse 42% 2.6rem at 22% 9.5rem, rgba(105, 68, 26, 0.38), rgba(105, 68, 26, 0.26) 74%, transparent),
+    radial-gradient(ellipse 30% 3rem at 68% 17rem, rgba(105, 68, 26, 0.4), rgba(105, 68, 26, 0.28) 72%, transparent);
+}
+/* Where the pen ran dry */
+.realm-ink-hard__page > .realm-paper__text {
+  mask:
+    repeating-linear-gradient(97deg, #000 0 4.1rem, rgba(0, 0, 0, 0.34) 4.9rem 5.6rem, #000 6.6rem 9.7rem, rgba(0, 0, 0, 0.46) 10.4rem 11rem, #000 12rem),
+    linear-gradient(#000, #000);
+  mask-composite: intersect;
+}
+.realm-ink-hard__through { position: absolute; inset: 0.9rem 0 0; overflow: hidden; opacity: 0.3; transform: scaleX(-1); user-select: none; }
+
 /* Later pages have no title that keeps clear of the close button */
 .realm-paper-later { padding-top: 2.4rem; }
 .realm-paper--still .realm-paper-later { padding-top: 0; }
@@ -170,30 +192,6 @@
 .realm-qp--picture .realm-qp__img { height: 8em; margin: 0; }
 .realm-qp--picture .realm-qp__title { margin: 0.4em 0 0; font-size: 0.95em; font-style: italic; }
 
-/* One row of filters, to swipe on phones */
-.realm-chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-@media (max-width: 640px) {
-  .realm-chip-row { flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; }
-  .realm-chip-row > * { flex: none; }
-}
-
-/* ---------- Editor ---------- */
-.realm-kind-chip { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.55rem 0.3rem; border: 1px solid var(--realm-border-control); border-radius: 0.6rem; background: var(--color-surface); font-size: var(--text-2xs); color: var(--color-fg-secondary); }
-.realm-kind-chip:is(:hover, [aria-pressed='true']) { background: var(--color-surface-hover); color: var(--color-fg); }
-.realm-kind-chip[aria-pressed='true'] { border-color: var(--color-line-strong); box-shadow: inset 0 0 0 1px var(--color-line-strong); }
-.realm-kind-chip .realm-icon { font-size: 1.4rem; color: var(--color-accent); }
-.realm-swatch { width: 2.1rem; height: 2.1rem; border: 2px solid var(--realm-border-control); border-radius: 99px; }
-.realm-swatch[aria-pressed='true'] { outline: 2px solid var(--color-line-strong); outline-offset: 2px; }
-.realm-swatch--ink-brown { background: #2b1d0e; }
-.realm-swatch--ink-blue { background: #1f3f7a; }
-.realm-swatch--ink-red { background: #7d141b; }
-.realm-swatch--ink-green { background: #2f5a35; }
-.realm-swatch--wax-none { background: linear-gradient(135deg, transparent 47%, var(--color-danger) 48% 52%, transparent 53%); }
-.realm-swatch--wax-red { background: #8f1c24; }
-.realm-swatch--wax-blue { background: #1f3f7a; }
-.realm-swatch--wax-green { background: #2f5a35; }
-.realm-swatch--wax-black { background: #2a2420; }
-
 @media (max-width: 640px) {
   .realm-paper__sheet[data-paper='deed'] { padding: 1.1rem; }
   .realm-paper__sheet[data-paper='deed'] .realm-paper__scroll { padding: 1.4rem 1.1rem; }
@@ -203,59 +201,19 @@
 
 /* ---------- Layout of the page ----------
    Here instead of utility classes, which every page of the app would load */
-.realm-docs-open { flex: 1 1 14rem; }
 .realm-docs-line { grid-template-columns: minmax(0, 1fr) 7rem auto; }
 .realm-docs-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
-.realm-docs-receiver:enabled:hover { background-color: var(--realm-bg-card-hover); }
-.realm-docs-receiver[aria-pressed='true'] { border-color: var(--realm-border-accent-strong); background-color: var(--realm-bg-card-hover); }
-.realm-docs-folders { display: none; }
-@media (min-width: 40rem) {
-  .realm-docs-actions { margin-left: auto; }
-}
-@media (min-width: 64rem) {
-  .realm-docs-shelf { grid-template-columns: 14rem minmax(0, 1fr); }
-  .realm-docs-folders { display: block; }
-  .realm-docs-folders-small { display: none; }
-  .realm-docs-editor { grid-template-columns: minmax(0, 1fr) 27rem; }
-  .realm-docs-preview { position: sticky; top: 1rem; }
-}
-
-/* Said by the app, not written on the paper it stands on */
-.realm-docs-hint {
-  display: flex; align-items: center; gap: 0.6rem;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--realm-border-subtle); border-radius: 0.6rem;
-  background-color: var(--realm-bg-card);
-  font: 400 0.9375rem/1.45 var(--font-sans); text-align: left;
-  color: var(--color-fg);
-}
-.realm-docs-hint .realm-icon { flex: none; color: var(--color-accent); }
-
-/* On phones the menu stays in one line with the buttons */
-@media (max-width: 40rem) {
-  .realm-paper .realm-paper__acts { column-gap: 0.2rem; }
-  .realm-paper .realm-paper__acts > [aria-pressed] { padding-inline: 0.25rem; }
-  .realm-paper .realm-paper__acts > [aria-pressed] .realm-icon { display: none; }
-}
-/* A sealed one in front of the page: its words on the flap above the seal, the menu beside Close, everything else below */
+/* A sealed one: its words on the flap above the seal */
 .realm-docs-envelope h2 {
   position: absolute; inset: 1rem 11% auto; max-height: 5.3rem; overflow: hidden;
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
   font-size: 1.1rem; line-height: 1.2; overflow-wrap: anywhere; color: #4a3720;
 }
-.realm-docs-envelope button { font-style: normal; }
-.realm-docs-envelope .realm-paper__acts { justify-content: center; }
-.realm-docs-envelope .realm-paper__acts .realm-paper__round { position: absolute; top: -3.4rem; right: 3.4rem; background: #f0e4c4; }
-.realm-docs-envelope .realm-paper__acts .realm-action-menu { position: absolute; z-index: 4; inset: 0 0 auto auto; background: #f0e4c4; }
-.realm-docs-envelope .realm-docs-hint, .realm-docs-envelope .realm-ask { margin-bottom: 0.9rem; }
-.realm-docs-envelope .realm-ask { background: linear-gradient(var(--color-danger-surface), var(--color-danger-surface)), var(--realm-bg-card); font-style: normal; }
 
 /* Papers on the character sheet and in the party storage */
 .realm-docs-tray {
   display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.4em 1.8em;
   margin-top: 0.75rem; padding: 1.4em 1.6em;
-  border: 1px solid var(--realm-border-subtle); border-radius: 0.75rem;
-  background-color: var(--realm-bg-sunken);
   font-size: 0.72rem;
 }
 /* In a chest: what can be done with a paper stands below it */
@@ -282,3 +240,70 @@
 .realm-qp--outside:is(.realm-qp--note, .realm-qp--notice, .realm-qp--wanted, .realm-qp--page, .realm-qp--receipt) .realm-qp__seal { right: 0.4em; bottom: 0.4em; }
 .realm-qp__cloth { display: block; height: 7.5em; background: repeating-linear-gradient(98deg, #6d4a33 0 7%, #8a6145 11%, #5b3c29 16%); }
 .realm-qp--wanted .realm-qp__cloth { height: 6em; width: 5.25em; margin: 0.6em auto; border: 2px solid #5d4426; background: #b89f6c; }
+
+/* ---------- The page in the new design ---------- */
+.realm-docs-head { display: flex; flex: 1 1 14rem; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem 1rem; }
+.realm-docs-head:empty { display: none; }
+.realm-docs-heading { font-family: var(--font-serif); font-size: 1.5rem; font-weight: 500; line-height: 1.25; color: var(--realm-ink); }
+.realm-docs-desk { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1.5rem 2rem; }
+.realm-docs-desk > * { --realm-bottom-search-rest: calc(0.5rem + var(--realm-bottom-inset)); }
+.realm-docs-name { font-family: var(--font-sans); font-size: var(--text-sm); }
+.realm-docs-folder { display: flex; align-items: center; gap: 0.75rem; width: 100%; min-height: 3.125rem; padding: 0.375rem 1rem; text-align: left; color: var(--realm-ink); cursor: pointer; }
+.realm-docs-folder:hover { color: var(--realm-action); }
+.realm-docs-folder > .realm-icon { flex: none; color: var(--realm-ink-soft); }
+.realm-docs-thumb { display: grid; flex: none; place-items: center; width: 3.25rem; min-height: 2.75rem; zoom: 0.9; }
+.realm-docs-beside { display: grid; justify-items: center; gap: 1rem; min-width: 0; }
+.realm-docs-line-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.5rem; }
+/* The newest papers of a player, on phones */
+.realm-docs-lying { display: flex; justify-content: center; align-items: flex-start; gap: 0.8em; padding: 0.75rem 0 1rem; font-size: clamp(0.5rem, 2.5vw, 0.75rem); }
+.realm-docs-lying .realm-qp { flex: 0 1 auto; min-width: 0; }
+
+.realm-docs-act, .realm-docs-choice { display: flex; align-items: center; gap: 0.875rem; width: 100%; min-height: 3.125rem; padding-block: 0.5rem; text-align: left; color: var(--realm-ink); cursor: pointer; }
+.realm-docs-choice { padding-inline: 1rem; }
+.realm-docs-act:hover:enabled, .realm-docs-choice:hover:enabled { color: var(--realm-action); }
+.realm-docs-act:disabled, .realm-docs-choice:disabled { color: var(--realm-ink-soft); cursor: not-allowed; }
+:is(.realm-docs-act, .realm-docs-choice) > .realm-icon { flex: none; color: var(--realm-ink-soft); }
+:is(.realm-docs-act, .realm-docs-choice, .realm-docs-folder, .realm-docs-start):focus-visible { outline: 2.5px solid var(--realm-lamp); outline-offset: -2px; }
+.realm-docs-choice__mark { display: inline-flex; flex: none; width: 1.625rem; height: 1.625rem; border: 2px solid var(--realm-ink-dim); border-radius: 50%; color: var(--realm-lamp); }
+.realm-docs-choice__mark > * { display: none; }
+[aria-checked='true'] > .realm-docs-choice__mark { border-color: var(--realm-lamp); background: radial-gradient(circle, var(--realm-lamp) 42%, transparent 46%); }
+[role='checkbox'] > .realm-docs-choice__mark { padding: 0.125rem; border-radius: 0.4rem 0.3rem 0.45rem 0.35rem; stroke-width: 3; }
+[role='checkbox'][aria-checked='true'] > .realm-docs-choice__mark { background: none; }
+[role='checkbox'][aria-checked='true'] > .realm-docs-choice__mark > * { display: inline; }
+
+.realm-docs-strokes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); }
+/* The light rim keeps black visible on a dark page */
+.realm-docs-stroke { flex: none; width: 2.75rem; height: 1.5rem; filter: drop-shadow(0 0 1px var(--realm-ink)) drop-shadow(0 0 1px var(--realm-ink-dim)); }
+.realm-docs-stroke::before { content: ''; display: block; height: 100%; background: var(--stroke, transparent); mask: var(--realm-stroke); }
+.realm-docs-stroke--ink-brown { --stroke: #5b3a1c; }
+.realm-docs-stroke--ink-blue, .realm-docs-stroke--wax-blue { --stroke: #2a4c94; }
+.realm-docs-stroke--ink-red, .realm-docs-stroke--wax-red { --stroke: #98222b; }
+.realm-docs-stroke--ink-green, .realm-docs-stroke--wax-green { --stroke: #36683d; }
+.realm-docs-stroke--wax-black { --stroke: #2a2420; }
+
+.realm-docs-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: 0.75rem 0.5rem; }
+.realm-docs-start { display: grid; justify-items: center; align-content: end; gap: 0.5rem; padding: 0.5rem 0.25rem; font-size: var(--text-xs); text-align: center; color: var(--realm-ink); cursor: pointer; }
+.realm-docs-start:hover { color: var(--realm-action); }
+.realm-docs-start .realm-docs-thumb { zoom: 1.4; }
+
+.realm-docs-editor { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1.5rem 2rem; }
+.realm-docs-editor__more { display: grid; gap: 1.75rem; min-width: 0; }
+.realm-docs-editor__more:not(:has(> :not([hidden]))) { display: none; }
+.realm-docs-preview { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 1rem; min-width: 0; }
+.realm-docs-preview > .realm-docs-heading { justify-self: start; }
+.realm-docs-save { position: sticky; z-index: 20; bottom: calc(0.5rem + var(--realm-bottom-inset)); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 1.5rem; padding: 0.75rem 1rem; isolation: isolate; }
+.realm-docs-save::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--realm-bg-panel); clip-path: var(--realm-cut-panel); }
+
+@media (min-width: 64rem) {
+  .realm-docs-desk { grid-template-columns: minmax(0, 1fr) minmax(0, 25rem); }
+  .realm-docs-desk[data-folders] { grid-template-columns: 12.5rem minmax(0, 1fr) minmax(0, 24rem); }
+  .realm-docs-beside, .realm-docs-preview { position: sticky; top: 5rem; }
+  .realm-docs-editor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 25rem); }
+}
+@media (max-width: 39.99rem) {
+  .realm-docs-head > *, .realm-docs-head .realm-btn--primary { width: 100%; }
+}
+@media (max-width: 68.74rem) {
+  .realm-workspace:has([data-live] > aside) .realm-docs-desk > * { --realm-bottom-search-rest: calc(4.625rem + var(--realm-bottom-inset)); }
+  .realm-workspace:has([data-live] > aside) .realm-docs-save { bottom: calc(4.625rem + var(--realm-bottom-inset)); }
+}

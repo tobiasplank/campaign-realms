@@ -34,10 +34,9 @@ export interface PaperEnding {
 }
 
 export interface PaperActions {
-  /** `quiet`: possible, but not what the paper is here for */
-  main?: { label: string; icon: IconName; onSelect: () => void; quiet?: boolean };
+  main?: { label: string; icon: IconName; onSelect: () => void; /** What it means */ hint?: string };
   /** Lays it into the chest of the reader's party, where everyone reads it */
-  share?: { label: string; onSelect: () => void };
+  share?: { label: string; hint?: string; onSelect: () => void };
   menu: ActionMenuItem[];
   /** Where it lies, when that matters for what can be done with it */
   hint?: string;
@@ -106,7 +105,7 @@ export function useHandover({ state, dictionary, lang, isDm, userId, graph, onGo
       const take = (id: string) => () => void state.pass(document, { from: `p:${party}`, to: `c:${id}` }, several ? formatMessage(t.pass.takenNamed, { name: characterName(id) }) : t.pass.taken);
       const label = (id: string) => (several ? formatMessage(t.pass.takeAs, { name: characterName(id) }) : t.pass.take);
       return {
-        main: { label: label(first), icon: 'hand-coins', onSelect: take(first), quiet: true },
+        main: { label: label(first), icon: 'hand-coins', onSelect: take(first) },
         menu: others.map((id) => ({ id: `take:${id}`, label: label(id), icon: 'hand-coins', onSelect: take(id) })),
         hint: formatMessage(t.pass.inChest, { name: names.parties.get(party) ?? unknown }),
       };
@@ -117,9 +116,9 @@ export function useHandover({ state, dictionary, lang, isDm, userId, graph, onGo
     const name = nameOf(document);
     const [share, ...others] = parties
       .filter((id) => receiversOf(`p:${id}`, recipients) !== null)
-      .map((id) => ({ id: `share:${id}`, label: shareLabel(id), onSelect: () => void state.pass(document, { from: carrier && `c:${carrier}`, to: `p:${id}` }, formatMessage(t.pass.shared, { name: chestName(id) })) }));
+      .map((id) => ({ id: `share:${id}`, label: shareLabel(id), hint: formatMessage(t.pass.shareHint, { name: names.parties.get(id) ?? unknown }), onSelect: () => void state.pass(document, { from: carrier && `c:${carrier}`, to: `p:${id}` }, formatMessage(t.pass.shared, { name: chestName(id) })) }));
     return {
-      main: { label: t.pass.give, icon: 'hand-coins', onSelect: () => setPassing(document.id) },
+      main: { label: t.pass.give, hint: t.pass.giveHint, icon: 'hand-coins', onSelect: () => setPassing(document.id) },
       ...(share ? { share } : {}),
       menu: others.map((entry) => ({ ...entry, icon: 'users' })),
       ...(own

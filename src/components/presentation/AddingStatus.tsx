@@ -6,7 +6,7 @@ import type { Locale } from '../../i18n';
 import { FILES_AT_ONCE } from '../../lib/presentation/adding';
 import { formatMessage } from '../../lib/ui/format';
 import type { Adding } from './useAdding';
-import { counted } from './counted';
+import { counted } from '../../lib/ui/counted';
 import '../../styles/table.css';
 
 export default function AddingStatus({ adding, lang, t }: { adding: Adding; lang: Locale; t: TranslationDictionary['presentation'] }) {

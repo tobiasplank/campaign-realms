@@ -1,23 +1,22 @@
 /**
  * Documents of a campaign (plan 20261221_plan_next_stage/07, phase 2).
- * Players find the papers they hold on a cloth and may write their own; DM
- * roles get a list with folders and templates, write, give and take back.
- * An open document lies in front of either (`?document=<id>`).
+ * Players find the papers they hold and may write their own; DM roles also get
+ * folders and templates, give and take back. An open document lies in front
+ * of the page (`?document=<id>`).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import type { ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
+import HeaderPart from '../campaign/workspace/HeaderPart';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import { later } from '../base/Later';
-import SearchField from '../base/SearchField';
 import IdentityGate from '../identity/IdentityGate';
 import { MentionProvider, useMentionDirectory } from '../mentions/mentions';
 import { SheetLinkProvider } from '../character/SheetLink';
 import { useWorldGraph } from '../world/useWorldGraph';
-import { LyingDocument } from './DocumentPaper';
 import { useDocuments, type NamedOption } from './useDocuments';
-import { useHandover, type PaperEnding } from './useHandover';
+import { useHandover, type PaperActions, type PaperEnding } from './useHandover';
 import { useSeenDocuments } from './useSeenDocuments';
 import { getTranslations, type Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -30,12 +29,13 @@ import type { CampaignCharacterRecord } from '../../lib/characters/wire';
 import { uuidV7 } from '../../lib/crypto/campaignContent';
 import type { Identity } from '../../lib/crypto/identity';
 import { canReceive, type OpenDocument } from '../../lib/documents';
-import { copyDraft, draftOf, emptyDraft, type DocumentDraft } from '../../lib/documents/draft';
+import { copyDraft, draftOf, type DocumentDraft } from '../../lib/documents/draft';
 import { belongsTo, inChest, isNpc, memberStep, npcHolder, readableBy, usersBehind, type MemberStep } from '../../lib/documents/place';
 import { holdersOf, matchesSearch, searchText } from '../../lib/documents/view';
 import { matchesKind } from '../../lib/world';
 import { dayLabel } from '../../lib/ui/dayDividers';
 import { compareLabels } from '../../lib/ui/collate';
+import { counted } from '../../lib/ui/counted';
 import { formatMessage } from '../../lib/ui/format';
 import '../../styles/writing.css';
 
@@ -44,6 +44,7 @@ const DocumentList = later(() => import('./DocumentList'), { spinner: true });
 const DocumentReader = later(() => import('./DocumentReader'));
 const DocumentEditor = later(() => import('./DocumentEditor'), { spinner: true });
 const GiveDialog = later(() => import('./GiveDialog'));
+const TemplateDialog = later(() => import('./TemplateDialog'));
 const FolderDialog = later(() => import('./FolderDialog'));
 
 interface DocumentsAppProps {
@@ -95,8 +96,11 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
   /** Documents to put into a folder; an empty list starts a new folder */
   const [filing, setFiling] = useState<OpenDocument[] | null>(null);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | 'unread' | 'own'>('all');
-  const isNew = useSeenDocuments({ campaignId, userId, isDm, documents, selected });
+  /** The paper chosen beside the list */
+  const [beside, setBeside] = useState<string | null>(null);
+  /** What to begin a new document with */
+  const [starting, setStarting] = useState(false);
+  const isNew = useSeenDocuments({ campaignId, userId, isDm, documents, selected: selected ?? beside });
 
   const select = useCallback((id: string | null) => {
     setSelected(id);
@@ -113,7 +117,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     if (loaded) DocumentReader.preload();
   }, [loaded]);
   // Dialogs and the editor take the button that opened them along: focus goes back to the document's own
-  const worked = selected ?? giving ?? filing?.[0]?.id ?? (editing ? (editing.document?.id ?? 'new') : null);
+  const worked = selected ?? giving ?? filing?.[0]?.id ?? (editing ? (editing.document?.id ?? 'new') : starting ? 'new' : null);
   const lastWorked = useRef<string | null>(null);
   const waiting = busy || worked !== null || filing !== null;
   useEffect(() => {
@@ -147,6 +151,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     setEditing({ document, draft });
   };
   const begin = (draft: DocumentDraft) => {
+    setStarting(false);
     select(null);
     setEditing({ document: null, draft });
   };
@@ -247,6 +252,11 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     };
   };
 
+  const actionsOf = (document: OpenDocument): PaperActions => {
+    const { share, hint, origin } = handover.actionsOf(document);
+    return { main: mainOf(document), share, menu: menuOf(document), ending: endingOf(document), hint: isDm ? (playersMissing ?? undefined) : hint, origin };
+  };
+
   const folders = [...new Set(documents.flatMap((document) => document.secret?.payload.folder || []))].sort((a, b) => compareLabels(a, b, lang));
 
   if (editing) {
@@ -267,7 +277,6 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           isDm={isDm}
           draft={editing.draft}
           document={editing.document}
-          templates={documents.filter((document) => document.secret?.payload.template)}
           folders={folders}
           parties={state.parties}
           characters={state.characters}
@@ -294,12 +303,8 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           busy={busy}
           onBreak={() => void state.openSeal(current)}
           onClose={() => select(null)}
-          main={mainOf(current)}
-          share={handover.actionsOf(current).share}
-          menu={menuOf(current)}
-          ending={endingOf(current)}
-          hint={isDm ? (playersMissing ?? undefined) : handover.actionsOf(current).hint}
-          origin={handover.actionsOf(current).origin}
+          {...actionsOf(current)}
+          origin={stepText(current) ?? handover.actionsOf(current).origin}
         />
       )}
       {isDm && givingDocument && recipients && (
@@ -334,6 +339,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
           onClose={() => setFiling(null)}
         />
       )}
+      {starting && <TemplateDialog templates={documents.filter((document) => document.secret?.payload.template)} pictures={isDm} dictionary={dictionary} onPick={begin} onClose={() => setStarting(false)} />}
       {handover.dialog}
     </>
   );
@@ -342,7 +348,7 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
 
   const create = (
     <span data-document="new">
-      <Button variant={isDm ? 'primary' : 'secondary'} icon="plus" onClick={() => begin(emptyDraft())}>
+      <Button variant="primary" onClick={() => setStarting(true)}>
         {isDm ? t.create : t.write}
       </Button>
     </span>
@@ -360,71 +366,41 @@ function Documents(props: DocumentsAppProps & { identity: Identity; dictionary: 
     );
   }
 
-  if (isDm) {
-    return (
-      <MentionProvider value={mentions}>
+  const papers = documents.filter((document) => !document.secret?.payload.template);
+  const unread = isDm ? 0 : papers.filter(isNew).length;
+  return (
+    <MentionProvider value={mentions}>
+      <HeaderPart place="line">{unread > 0 ? formatMessage(t.unreadCount, { count: unread }) : counted(t.count, papers.length, lang)}</HeaderPart>
+      <HeaderPart place="actions">{create}</HeaderPart>
+      <div className="space-y-5">
         {lockedNote}
         <DocumentList
           documents={documents}
           dictionary={dictionary}
           lang={lang}
+          isDm={isDm}
+          userId={userId}
           dmIds={props.dmIds}
           folders={folders}
+          names={names}
+          nameOf={nameOf}
           query={query}
           onQuery={setQuery}
           matches={(document) => matchesSearch(texts.get(document.id) ?? '', query)}
           holdersOf={nameOfHolders}
           personName={personName}
-          mainOf={mainOf}
-          menuOf={menuOf}
-          endingOf={endingOf}
+          actionsOf={actionsOf}
           stepText={stepText}
           isNew={isNew}
-          create={create}
           busy={busy}
+          beside={beside}
+          onBeside={setBeside}
           onOpen={select}
           onNewFolder={() => setFiling([])}
           onBuiltIn={begin}
         />
-        {dialogs}
-      </MentionProvider>
-    );
-  }
-
-  const shown = documents.filter((document) => (filter === 'all' || (filter === 'unread' ? isNew(document) : document.record.creatorId === userId)) && matchesSearch(texts.get(document.id) ?? '', query));
-  return (
-    <MentionProvider value={mentions}>
-      <div className="space-y-5">
-        {lockedNote}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="realm-chip-row" role="group" aria-label={t.filterLabel}>
-            {(['all', 'unread', 'own'] as const).map((value) => (
-              <button key={value} type="button" className="realm-filter-chip" aria-pressed={filter === value} onClick={() => setFilter(value)}>
-                {t.filters[value]}
-              </button>
-            ))}
-          </div>
-          <div className="ml-auto">{create}</div>
-        </div>
-        <SearchField label={t.search} hideLabel value={query} onChange={setQuery} placeholder={t.search} clearLabel={t.clearSearch} />
-        <section className="realm-cloth" aria-label={t.cloth}>
-          <span className="realm-cloth__fold" style={{ left: '33%' }} aria-hidden="true" />
-          <span className="realm-cloth__fold" style={{ left: '66%' }} aria-hidden="true" />
-          <p className="realm-cloth__label" aria-hidden="true">
-            {t.cloth}
-          </p>
-          {shown.length === 0 ? (
-            <p className="realm-cloth__empty">{t.noMatches}</p>
-          ) : (
-            <div className="realm-cloth__papers">
-              {shown.map((document) => (
-                <LyingDocument key={document.id} document={document} nameOf={nameOf} isNew={isNew(document)} dictionary={dictionary} onOpen={() => select(document.id)} />
-              ))}
-            </div>
-          )}
-        </section>
-        {dialogs}
       </div>
+      {dialogs}
     </MentionProvider>
   );
 }

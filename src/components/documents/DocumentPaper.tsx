@@ -6,32 +6,22 @@
  */
 import type { ReactNode } from 'react';
 import WaxSeal from '../base/WaxSeal';
-import Icon, { type IconName } from '../base/Icon';
+import Icon from '../base/Icon';
+import OutsidePaper from './OutsidePaper';
 import { MentionText } from '../mentions/mentions';
 import QuestPaperView, { paperHash, useQuestImage, type PaperLabels } from '../quests/QuestPaper';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/documents';
 import '../../i18n/parts/quests';
 import type { DocumentImage, DocumentKind, DocumentPayload, DocumentTextPayload } from '../../lib/documents/document';
-import type { OpenDocument } from '../../lib/documents';
+import { isWhole, type OpenDocument } from '../../lib/documents';
 import { plainPage } from '../../lib/documents/view';
+import type { PaperLook } from '../../lib/campaign/paperLook';
 import type { QuestPaper } from '../../lib/quests/quest';
 import { passagesOf } from '../../lib/textFragments';
 import { formatMessage } from '../../lib/ui/format';
 
 type Dictionary = TranslationDictionary;
-
-export const KIND_ICONS: Record<DocumentKind, IconName> = {
-  letter: 'mail',
-  note: 'pencil',
-  notice: 'scroll-text',
-  wanted: 'crosshair',
-  charter: 'crown',
-  deed: 'shield-check',
-  page: 'book-open',
-  receipt: 'list',
-  picture: 'image',
-};
 
 const asQuestPaper = (kind: DocumentKind): QuestPaper | null => (kind === 'deed' || kind === 'page' || kind === 'receipt' || kind === 'picture' ? null : kind);
 const pictureOf = (image: DocumentImage | undefined) => (image ? { source: 'upload' as const, ...image } : null);
@@ -104,6 +94,20 @@ export function LyingDocument({ document, nameOf, ...rest }: LyingProps) {
   );
 }
 
+/** A paper so small that only its kind shows, before its name in a list */
+export function PaperThumb({ document }: { document: Pick<OpenDocument, 'payload' | 'seal'> }) {
+  const { kind, cover, seal } = document.payload;
+  return <KindThumb look={{ kind, cover, seal, ...(seal && isWhole(document.seal) ? { sealed: true } : {}) }} />;
+}
+
+export function KindThumb({ look }: { look: PaperLook }) {
+  return (
+    <span className="realm-docs-thumb" aria-hidden="true">
+      <OutsidePaper look={look} />
+    </span>
+  );
+}
+
 function SmallPicture({ image }: { image: DocumentImage | undefined }) {
   const url = useQuestImage(pictureOf(image));
   return <div className={`realm-qp__img ${image?.ink ? 'realm-qp__img--ink' : ''}`}>{url && <img src={url} alt="" />}</div>;
@@ -154,7 +158,7 @@ export function DocumentInk({ outside, inside, page, dictionary }: WritingProps)
   const first = page === 0;
   const last = page >= inside.pages.length - 1;
   const text = inside.pages[page] ?? '';
-  const classes = ['space-y-3', !first && 'realm-paper-later', inside.hand && `realm-hand--${inside.hand}`, inside.ink && `realm-ink--${inside.ink}`].filter(Boolean).join(' ');
+  const classes = ['space-y-3', !first && 'realm-paper-later', inside.hand && `realm-hand--${inside.hand}`, inside.ink && `realm-ink--${inside.ink}`, inside.puzzle && 'realm-ink-hard'].filter(Boolean).join(' ');
   const picture = first && inside.image && <Picture image={inside.image} />;
   return (
     <div className={classes}>
@@ -172,7 +176,18 @@ export function DocumentInk({ outside, inside, page, dictionary }: WritingProps)
           {kind !== 'wanted' && kind !== 'picture' && picture}
         </header>
       )}
-      {text && <MentionText text={text} className="realm-paper__text" />}
+      {text &&
+        (inside.puzzle ? (
+          <div className="realm-ink-hard__page">
+            <MentionText text={text} className="realm-paper__text" />
+            {/* The other side of the sheet shines through; the same words, so it gives nothing away */}
+            <div className="realm-ink-hard__through" aria-hidden="true" inert>
+              <MentionText text={text} className="realm-paper__text" />
+            </div>
+          </div>
+        ) : (
+          <MentionText text={text} className="realm-paper__text" />
+        ))}
       {last && inside.lines && <Lines lines={inside.lines} sum={inside.sum} dictionary={dictionary} />}
       {last && inside.sign && <p className="realm-paper__sign">{inside.sign}</p>}
       {last && inside.signatures && (

@@ -9,7 +9,7 @@ import Icon from '../base/Icon';
 import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { OpenPicture } from '../../lib/presentation/store';
-import { counted } from './counted';
+import { counted } from '../../lib/ui/counted';
 import ParchmentPicture from './ParchmentPicture';
 import '../../styles/table.css';
 
