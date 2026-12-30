@@ -1,0 +1,4 @@
+{
+  "parts": { "inventory": "minor", "players": "minor" },
+  "summary": "Show requests, text items, handovers and the distribution log as rows with a view of their own each"
+}

@@ -951,30 +951,7 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   100% { opacity: 0; transform: scale(1.6); }
 }
 
-/* Text items of the DM roles (TextItemBoard, ReplaceDialog): symbol, text and actions in one row, the actions below on phones */
-.realm-text-item-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--realm-border-subtle);
-  border-radius: 0.75rem;
-  background: var(--realm-bg-sunken);
-}
-
-.realm-text-item-row > .grow {
-  flex-basis: 14rem;
-}
-
-.realm-text-item-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
-  margin-left: auto;
-}
-
+/* Picture or symbol of an item at the start of a row */
 .realm-text-item-icon {
   display: inline-flex;
   flex-shrink: 0;
@@ -1035,24 +1012,6 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
 
 .realm-holder-check:hover > .realm-checkbox__box {
   border-color: var(--realm-ink);
-}
-
-.realm-option-card.realm-text-item-option {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.75rem;
-}
-
-@media (max-width: 40rem) {
-  .realm-text-item-row > .grow {
-    flex-basis: calc(100% - 3.25rem);
-  }
-
-  .realm-text-item-actions {
-    margin-left: 3.25rem;
-  }
 }
 
 /* An entry of the plan: its box and the way to it */

@@ -17,6 +17,8 @@ import HolderFace, { type HolderPicture } from './HolderFace';
 export interface CheckableHolder {
   /** Id of a character or NPC, or `party:<id>` for a chest */
   key: string;
+  /** Whose picture, where the key is something else */
+  holder?: string;
   name: string;
   /** Below the name: the party, what a chest holds, why it can't be chosen */
   detail?: string;
@@ -100,7 +102,7 @@ export default function HolderChecks({ title, holders, chosen, onChange, groups 
                 <span className="realm-checkbox__box" aria-hidden="true">
                   <Icon name="check" size="0.875rem" className="realm-checkbox__check" />
                 </span>
-                <HolderFace holder={holder.key} picture={holder.picture} />
+                <HolderFace holder={holder.holder ?? holder.key} picture={holder.picture} />
                 <span className="min-w-0 flex-1">
                   <span className="realm-picture-rows__name">{holder.name}</span>
                   {holder.detail && <span className="realm-picture-rows__detail">{holder.detail}</span>}

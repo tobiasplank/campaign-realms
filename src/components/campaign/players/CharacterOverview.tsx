@@ -15,7 +15,7 @@ import '../../../i18n/parts/players';
 import { answerAdvancement } from '../../../lib/campaign/answerAdvancement';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { nameStateOf } from '../../../lib/campaign/nameState';
-import { textBoardPath } from '../../../lib/campaign/invites';
+import { itemRequestsPath } from '../../../lib/campaign/invites';
 import { acceptPartyRequest, declinePartyRequest } from '../../../lib/campaign/parties';
 import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { countsAtOnce, type CampaignCharacterRules } from '../../../lib/campaign/rules';
@@ -95,7 +95,7 @@ export default function CharacterOverview({ shared, sheets, cardsRead, without, 
   const waitingList = (
     <WaitingList
       entries={entries}
-      items={isDm && asked > 0 ? { count: asked === 1 ? t.waiting.oneItem : formatMessage(t.waiting.items, { count: asked }), href: textBoardPath(campaignPublicId) } : null}
+      items={isDm && asked > 0 ? { count: asked === 1 ? t.waiting.oneItem : formatMessage(t.waiting.items, { count: asked }), href: itemRequestsPath(campaignPublicId) } : null}
       cards={cards}
       cardsRead={cardsRead}
       records={records}

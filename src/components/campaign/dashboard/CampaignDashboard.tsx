@@ -66,7 +66,7 @@ import { usePartyData } from '../workspace/usePartyData';
 import { fetchWikiReads, markWikiRead, newWikiEntries } from '../../../lib/wiki/reads';
 import { useLogNpcNames, useLogTitles } from '../logs/useLogTitles';
 import { useEncounterTitles } from '../../encounters/useEncounterTitles';
-import { campaignPath, textBoardPath } from '../../../lib/campaign/invites';
+import { campaignPath, itemRequestsPath } from '../../../lib/campaign/invites';
 import { fetchWire } from '../../../lib/api/client';
 import { arr, looseObject, nullable, raw, str } from '../../../lib/api/wire';
 import AttentionRow from './AttentionRow';
@@ -595,7 +595,7 @@ function DashboardView({ identity, dictionary, ...props }: CampaignDashboardProp
                   key={`item:${item.characterId}:${item.createdAt}`}
                   text={formatMessage(t.attention.itemRequest, { character: characterName(item.characterId) })}
                   meta={when(item.createdAt)}
-                  href={textBoardPath(campaignPublicId)}
+                  href={itemRequestsPath(campaignPublicId)}
                   linkLabel={t.review}
                 />
               ))}
