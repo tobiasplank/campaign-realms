@@ -104,6 +104,7 @@ export const texts = {
     hideDice: "Hide the dice",
     occasions: {
       "ability-scores": "Ability scores",
+      fails: "{label} fails automatically",
       "starting-hit-points": "Hit points up to level {level}",
       "hit-points": "Hit points for level {level}",
       cast: "Casts {spell} (level {level})",

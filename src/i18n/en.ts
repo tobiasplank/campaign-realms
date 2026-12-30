@@ -8,6 +8,7 @@ import { texts as settings } from './en/settings';
 import { texts as identity } from './en/identity';
 import { texts as campaign } from './en/campaign';
 import { texts as ammunition } from './en/ammunition';
+import { texts as askRolls } from './en/askRolls';
 import { texts as asks } from './en/asks';
 import { texts as assistant } from './en/assistant';
 import { texts as crowns } from './en/crowns';
@@ -66,6 +67,7 @@ export const en = {
   ...identity,
   ...campaign,
   ...ammunition,
+  ...askRolls,
   ...asks,
   ...assistant,
   ...crowns,

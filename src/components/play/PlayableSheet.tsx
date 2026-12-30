@@ -185,8 +185,8 @@ export function PlaySession({
         ? {
             ...ownRoller,
             asks: true,
-            d20: (kind, label, modifier, ability) => {
-              askRoll({ type: 'd20', kind, label, modifier, ...(ability ? { ability } : {}) });
+            d20: (kind, label, modifier, ability, skill) => {
+              askRoll({ type: 'd20', kind, label, modifier, ...(ability ? { ability } : {}), ...(skill ? { skill } : {}) });
               return null;
             },
             formula: (kind, label, formula, options) => {

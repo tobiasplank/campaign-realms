@@ -106,6 +106,7 @@ export const texts: typeof english = {
     hideDice: "Einzelwürfe ausblenden",
     occasions: {
       "ability-scores": "Attributswerte",
+      fails: "{label} misslingt automatisch",
       "starting-hit-points": "Trefferpunkte bis Stufe {level}",
       "hit-points": "Trefferpunkte für Stufe {level}",
       cast: "Wirkt {spell} ({level}. Grad)",
