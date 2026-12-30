@@ -58,28 +58,30 @@ vi.mock('../client', () => {
           : { ok: false, reason: server.kept === 'ok' ? 'missing' : server.kept }
         :
       server.story === 'ok' ? { ok: true, value: { version: 1, fields: { backstory: 'Born at sea.', secrets: server.secrets } }, handle: { revision: seen.revision } } : { ok: false, reason: server.story },
-    saveNpcSection: async (_campaign: string, _npc: string, section: string, { fields, kept, notes, version, ...more }: { version: number; fields: { backstory: string; secrets: string }; kept?: string; notes?: string }, handle: { revision: number }) => {
-      if (section !== 'story') {
-        expect([kept, version]).toEqual([section, 1]);
-        step(section);
-        server.notes[section] = notes ?? '';
-        server.more[section] = more;
-        return { revision: 2 };
-      }
-      if (handle.revision !== server.revision) throw new RequestError(409);
-      expect(fields.backstory).toBe('Born at sea.');
-      step('story');
-      server.secrets = fields.secrets;
-      return { revision: (server.revision += 1) };
-    },
-    confirmNpcStory: async (_campaign: string, _npc: string, revision: number) => {
-      if (revision !== (server.story === 'missing' ? 0 : server.revision)) throw new RequestError(409);
-      step('checked');
-      server.checked = true;
-    },
-    deleteNpc: async () => void (server.gone = true),
   };
 });
+vi.mock('../saving', () => ({
+  saveNpcSection: async (_campaign: string, _npc: string, section: string, { fields, kept, notes, version, ...more }: { version: number; fields: { backstory: string; secrets: string }; kept?: string; notes?: string }, handle: { revision: number }) => {
+    if (section !== 'story') {
+      expect([kept, version]).toEqual([section, 1]);
+      step(section);
+      server.notes[section] = notes ?? '';
+      server.more[section] = more;
+      return { revision: 2 };
+    }
+    if (handle.revision !== server.revision) throw new RequestError(409);
+    expect(fields.backstory).toBe('Born at sea.');
+    step('story');
+    server.secrets = fields.secrets;
+    return { revision: (server.revision += 1) };
+  },
+  confirmNpcStory: async (_campaign: string, _npc: string, revision: number) => {
+    if (revision !== (server.story === 'missing' ? 0 : server.revision)) throw new RequestError(409);
+    step('checked');
+    server.checked = true;
+  },
+  deleteNpc: async () => void (server.gone = true),
+}));
 
 const NPC = vi.hoisted(() => '0193a1b2-0000-7000-8000-00000000c0de');
 const OTHER = '0193a1b2-0000-7000-8000-00000000c0df';

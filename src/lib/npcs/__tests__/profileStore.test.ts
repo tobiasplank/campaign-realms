@@ -9,6 +9,8 @@ const store = vi.hoisted(() => ({ revision: 1, value: null as unknown, saves: 0 
 vi.mock('../client', () => ({
   fetchNpcs: async () => ({ records: [{ id: 'npc' }] }),
   openNpcSection: async () => ({ ok: true, value: store.value, handle: { revision: store.revision } }),
+}));
+vi.mock('../saving', () => ({
   saveNpcSection: async (_campaign: string, _npc: string, _section: string, value: unknown, handle: SectionHandle) => {
     store.saves += 1;
     if (handle.revision !== store.revision) throw new CharacterApiError(409, 'conflict');

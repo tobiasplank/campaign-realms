@@ -27,7 +27,8 @@ import { CharacterApiError } from '../../../lib/characters/client';
 import { commonerContentSources } from '../../../lib/campaignContent/characterContent';
 import { createRulesContent, withCurrentRefs, type ContentSource } from '../../../lib/rules/srd521/content';
 import { resolveBuild } from '../../../lib/rules/srd521/choices';
-import { fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSheet } from '../../../lib/npcs/client';
+import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../../../lib/npcs/client';
+import { saveNpcSheet } from '../../../lib/npcs/saving';
 import { changeNpcCard, NpcProfileChanged, withLevel } from '../../../lib/npcs/profileStore';
 import { parseNpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 

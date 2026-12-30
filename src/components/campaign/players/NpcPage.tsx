@@ -31,7 +31,8 @@ import { commonerContentSources } from '../../../lib/campaignContent/characterCo
 import type { CampaignLibrary } from '../../../lib/campaignContent/library';
 import { loadCampaignContext } from '../../../lib/characters/campaignContext';
 import type { SectionHandle } from '../../../lib/characters/client';
-import { assignNpc, NpcNotesKept, fetchNpcs, openNpcSection, openNpcSectionWith, saveNpcSection, setNpcCombat, setNpcRevealed } from '../../../lib/npcs/client';
+import { fetchNpcs, openNpcSection, openNpcSectionWith } from '../../../lib/npcs/client';
+import { assignNpc, NpcNotesKept, saveNpcSection, setNpcCombat, setNpcRevealed } from '../../../lib/npcs/saving';
 import { withSheetText, type NpcBase } from '../../../lib/npcs/secret';
 import { parseNpcStatBlockPlay, parseNpcStatBlockSheet, type NpcStatBlockPlay, type NpcStatBlockSheet } from '../../../lib/npcs/statBlock';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';

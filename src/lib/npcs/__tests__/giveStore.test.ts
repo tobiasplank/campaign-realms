@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const server = vi.hoisted(() => ({ steps: [] as unknown[], fails: '', records: [] as unknown[] }));
 vi.mock('../client', () => ({
   fetchNpcs: async () => ({ records: server.records }),
+}));
+vi.mock('../saving', () => ({
   saveNpcSheet: async () => void server.steps.push('build'),
   saveNpcStatBlock: async (_record: unknown, sheet: unknown) => {
     if (server.fails === 'sheet') throw new Error('refused');

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ createNpc: vi.fn(), uploadPortrait: vi.fn(), deletePortrait: vi.fn(), readyCombat: vi.fn(), store: vi.fn() }));
-vi.mock('../client', async (load) => ({ ...(await load<typeof import('../client')>()), createNpc: mocks.createNpc }));
+vi.mock('../saving', async (load) => ({ ...(await load<typeof import('../saving')>()), createNpc: mocks.createNpc }));
 vi.mock('../giveStore', () => ({ readyCombat: mocks.readyCombat }));
 vi.mock('../../characters/client', async (load) => ({ ...(await load<typeof import('../../characters/client')>()), uploadPortrait: mocks.uploadPortrait, deletePortrait: mocks.deletePortrait }));
 

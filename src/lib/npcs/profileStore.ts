@@ -9,7 +9,8 @@ import type { CampaignKeys } from '../campaign/keys';
 import { CharacterApiError, type SectionHandle } from '../characters/client';
 import type { Identity } from '../crypto/identity';
 import type { CharacterCardSection, CharacterStorySection, StoryField } from '../rules/srd521/parse';
-import { fetchNpcs, openNpcSection, saveNpcSection } from './client';
+import { fetchNpcs, openNpcSection } from './client';
+import { saveNpcSection } from './saving';
 import type { NpcRecord } from './wire';
 
 /** Someone else changed the same field since it was shown here */

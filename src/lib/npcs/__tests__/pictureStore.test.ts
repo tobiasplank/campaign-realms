@@ -17,6 +17,8 @@ vi.mock('../../characters/client', async (original) => ({
 vi.mock('../client', () => ({
   fetchNpcs: async () => ({ records: [] }),
   openNpcSection: async () => null,
+}));
+vi.mock('../saving', () => ({
   saveNpcSection: async (_c: string, _n: string, _s: string, value: unknown, handle: object) => {
     if (files.refuse) throw new CharacterApiError(files.refuse, 'refused');
     files.stored = value;

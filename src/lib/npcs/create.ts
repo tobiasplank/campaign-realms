@@ -11,7 +11,7 @@ import { parseCharacterBuild, SECTION_VERSION, type CharacterStorySection } from
 import { localize } from '../srd/content';
 import { validateContentData, type CommonerGmData, type CommonerProfileData } from '../srd/schema';
 import { compareLabels } from '../ui/collate';
-import { createNpc, npcCard } from './client';
+import { createNpc, npcCard } from './saving';
 import { readyCombat, type NpcCombatCopy } from './giveStore';
 
 /** A commoner to start from; the NPC is an independent copy */
