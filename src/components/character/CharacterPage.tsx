@@ -494,13 +494,15 @@ function View({
       {opened.damaged && !liveRecord.handoverFrom && <Alert tone="danger">{t.card.damaged}</Alert>}
       {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}
       {needsConform && (
-        <Alert tone="warning">
-          <span className="flex flex-wrap items-center justify-between gap-3">
-            <span>{formatMessage(dictionary.conform.notice, { name })}</span>
-            <a className="realm-btn realm-btn--secondary realm-btn--sm" href={characterConformPath(record.publicId)}>
+        <Alert
+          tone="warning"
+          action={
+            <a className="realm-btn realm-btn--secondary" href={characterConformPath(record.publicId)}>
               {dictionary.conform.noticeAction}
             </a>
-          </span>
+          }
+        >
+          {formatMessage(dictionary.conform.notice, { name })}
         </Alert>
       )}
       {spellbookEdit && !needsConform && handled && (

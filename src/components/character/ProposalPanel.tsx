@@ -10,10 +10,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import Icon from '../base/Icon';
+import Dialog from '../base/Dialog';
 import SegmentedControl from '../base/SegmentedControl';
 import TextField from '../base/TextField';
 import type { TranslationDictionary } from '../../i18n/en';
+import '../../i18n/parts/base';
 import '../../i18n/parts/characterEdits';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/characterWizard';
@@ -37,6 +38,8 @@ import { characterProblems, isAsked } from '../../lib/rules/srd521/problems';
 import { validateResolved, type RulesOptions } from '../../lib/rules/srd521/validate';
 import { withoutAllowed } from '../../lib/characters/allowances';
 import { useRealtime } from '../../lib/realtime/useRealtime';
+import { PROPOSAL_HASH } from '../../lib/characters/paths';
+import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import AskedPoint from './AskedPoint';
 import DifferenceTable from './DifferenceTable';
@@ -113,6 +116,20 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
   /** The proposal is on the sheet, but the DM doesn't have the answer yet */
   const [unanswered, setUnanswered] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Links from "Needs you" open it at once, only the first time */
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const look = () => {
+      if (window.location.hash !== PROPOSAL_HASH) return;
+      // Only once: closed, it stays closed after a reload too
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      setShown(true);
+    };
+    look();
+    // The notification opened on this very page only changes the end of the address
+    window.addEventListener('hashchange', look);
+    return () => window.removeEventListener('hashchange', look);
+  }, []);
   const creatureName = useCreatureNames(Boolean(opened?.proposal.items.some((item) => item.change.kind === 'companion')), lang);
 
   /** Loads overlap: an answer that was asked for later is never replaced by an older one */
@@ -342,18 +359,46 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
     }
   };
 
+  const title = onlyAsked ? dictionary.characters.fixes.title : t.heading;
+  const footer = direct ? (
+        <>
+          {/* Once the change is on the sheet, only the answer is left to send */}
+          <Button busy={busy && sending === false} disabled={busy || !sheet || unanswered} onClick={() => void submit(false)}>
+            {points[0].change.kind === 'note' ? t.wontDo : t.decline}
+          </Button>
+          <Button variant="primary" busy={busy && sending === true} disabled={busy || !sheet || outdated.size > 0} onClick={() => void submit(true)}>
+            {points[0].change.kind === 'note' ? t.willDo : t.accept}
+          </Button>
+        </>
+  ) : (
+        <>
+          {onlyAsked && solution && needsApproval && <span className="text-sm text-fg-secondary">{dictionary.characters.fixes.approvalNote}</span>}
+          {points.some((item) => asksFor(item) === null) && points.length > 1 && (
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setAnswers((current) => Object.fromEntries(points.map((item) => [item.id, { accepted: asksFor(item) === null ? true : (current[item.id]?.accepted ?? null), comment: current[item.id]?.comment ?? '', about: current[item.id]?.about ?? '' }])))}
+            >
+              {t.acceptAll}
+            </Button>
+          )}
+          <Button variant="primary" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
+            {points.length === 1 && solution ? increaseAction(question, labels, dictionary, lang) : t.submit}
+          </Button>
+        </>
+  );
+
   return (
-    <section className="space-y-4 p-5 rounded-xl border border-line-gold realm-surface" aria-labelledby="proposal-heading">
-      <div className="space-y-1">
-        <h2 id="proposal-heading" className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
-          <Icon name={onlyAsked ? 'alert-circle' : 'message-square'} className={onlyAsked ? 'text-warning' : 'text-gold'} />
-          {onlyAsked ? dictionary.characters.fixes.title : t.heading}
-        </h2>
-        <p className="text-sm text-fg-secondary">{onlyAsked ? t.asked : points.length === 1 ? t.textOne : t.text}</p>
-      </div>
-      {opened.proposal.message && <p className="text-sm text-fg whitespace-pre-line rounded-lg bg-surface-sunken p-3">{opened.proposal.message}</p>}
+    <>
+      <Alert title={title} icon={onlyAsked ? 'alert-circle' : 'message-square'} action={<Button onClick={() => setShown(true)}>{t.look}</Button>}>
+        {points.length === 1 ? t.waitsOne : formatMessage(t.waits, { count: points.length })}
+      </Alert>
+      <Dialog open={shown} title={title} onClose={() => !busy && setShown(false)} closeLabel={dictionary.ui.close} footer={footer}>
+      <div className="space-y-4">
+      {opened.proposal.message && <p className="font-serif text-lg leading-snug text-fg italic whitespace-pre-line">{opened.proposal.message}</p>}
+      <p className="text-sm text-fg-secondary">{onlyAsked ? t.asked : points.length === 1 ? t.textOne : t.text}</p>
       {error && <Alert tone="danger">{error}</Alert>}
-      <ol className="space-y-3">
+      <ol className="realm-list-rule">
         {opened.proposal.items.map((item) => {
           const answer = answers[item.id] ?? { accepted: null, comment: '', about: '' };
           const step = steps.get(item.id);
@@ -385,14 +430,14 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
           const about = item.key?.includes('|') && checked ? problemOf(item.key) : undefined;
           const reason = about && checked ? describeProblem(about.issue, checked.issues, checked.resolved, labels, dictionary, lang, { kind: 'own' }).text : about === null ? t.settled : item.label;
           return (
-            <li key={item.id} className="rounded-lg border border-line-subtle bg-surface-sunken p-3 space-y-3">
+            <li key={item.id} className="space-y-3 py-5 first:pt-0">
               <div className="space-y-1">
-                <p className="text-xs text-fg-muted">{reason || (step && changeTitle(step, content, labels, dictionary))}</p>
+                <h3 className="font-serif text-xl leading-tight font-medium text-heading">{step ? changeTitle(step, content, labels, dictionary) : reason}</h3>
                 <p className="text-sm font-semibold text-fg">{describeChange(change, step ? stepBuilds(step, content) : [], texts)}</p>
-                {item.comment && <p className="text-xs text-fg-secondary whitespace-pre-line">{item.comment}</p>}
+                {step && reason && <p className="text-sm text-fg-secondary">{reason}</p>}
+                {item.comment && <p className="font-serif text-lg leading-snug text-fg italic whitespace-pre-line">{item.comment}</p>}
                 {change.kind === 'note' && (
-                  <a className="realm-btn realm-btn--secondary realm-btn--sm" href={editLink(item, step)}>
-                    <Icon name="arrow-right" />
+                  <a className="realm-btn realm-btn--secondary -ml-2.5" href={editLink(item, step)}>
                     {t.editSheet}
                   </a>
                 )}
@@ -401,21 +446,21 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
               {change.kind === 'story' && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <p className="text-xs text-fg-muted">{t.storyOwn}</p>
+                    <p className="text-2xs text-fg-secondary">{t.storyOwn}</p>
                     <p className="text-sm text-fg-secondary whitespace-pre-line">{story?.fields[change.field].trim() || t.storyEmpty}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-xs text-fg-muted">{t.storyProposed}</p>
+                    <p className="text-2xs text-fg-secondary">{t.storyProposed}</p>
                     <p className="text-sm text-fg whitespace-pre-line">{change.text.trim() || t.storyEmpty}</p>
                   </div>
                 </div>
               )}
               {answer.again && (
-                <p className="text-xs text-warning" role="status">
+                <p className="text-sm text-gold" role="status">
                   {t.changedSince}
                 </p>
               )}
-              <div className="flex flex-wrap items-end gap-3">
+              <div className="space-y-3">
                 {!direct && (
                   <SegmentedControl<'accept' | 'decline' | null>
                     label={t.decision}
@@ -427,46 +472,19 @@ export default function ProposalPanel({ characterId, campaignId, identity, conte
                     ]}
                   />
                 )}
-                <div className="flex-1 min-w-48">
                   <TextField
                     label={t.comment}
                     value={answer.comment}
                     maxLength={PROPOSAL_LIMITS.comment}
                     onChange={(comment) => setAnswers((current) => ({ ...current, [item.id]: { ...answer, comment } }))}
                   />
-                </div>
               </div>
             </li>
           );
         })}
       </ol>
-      {direct ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button variant="primary" icon="check" busy={busy && sending === true} disabled={busy || !sheet || outdated.size > 0} onClick={() => void submit(true)}>
-            {points[0].change.kind === 'note' ? t.willDo : t.accept}
-          </Button>
-          {/* Once the change is on the sheet, only the answer is left to send */}
-          <Button variant="secondary" icon="close" busy={busy && sending === false} disabled={busy || !sheet || unanswered} onClick={() => void submit(false)}>
-            {points[0].change.kind === 'note' ? t.wontDo : t.decline}
-          </Button>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {onlyAsked && solution && needsApproval && <span className="text-xs text-fg-muted">{dictionary.characters.fixes.approvalNote}</span>}
-          {points.some((item) => asksFor(item) === null) && points.length > 1 && (
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() => setAnswers((current) => Object.fromEntries(points.map((item) => [item.id, { accepted: asksFor(item) === null ? true : (current[item.id]?.accepted ?? null), comment: current[item.id]?.comment ?? '', about: current[item.id]?.about ?? '' }])))}
-            >
-              {t.acceptAll}
-            </Button>
-          )}
-          <Button variant="primary" icon="check" busy={busy} disabled={!allDecided || !sheet} onClick={() => void submit()}>
-            {points.length === 1 && solution ? increaseAction(question, labels, dictionary, lang) : t.submit}
-          </Button>
-        </div>
-      )}
-    </section>
+      </div>
+      </Dialog>
+    </>
   );
 }

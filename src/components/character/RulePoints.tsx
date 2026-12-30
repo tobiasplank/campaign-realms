@@ -59,16 +59,16 @@ export default function RulePoints({ points, allowed, issues, resolved, unknown,
     const { title, headline, text, keepable } = about(point);
     const key = keyOf(point);
     return (
-      <li key={key} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+      <li key={key} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
         <div className="flex min-w-0 flex-1 basis-60 gap-2">
-          <Icon name={on ? 'check-circle' : 'alert-circle'} className={`mt-0.5 shrink-0 ${on ? 'text-success' : 'text-warning'}`} />
+          <Icon name={on ? 'check-circle' : 'alert-circle'} className="mt-0.5 shrink-0 text-gold" />
           <div className="min-w-0 space-y-0.5">
             <p className="text-sm font-semibold text-fg">{on ? title : headline}</p>
-            <p className="text-xs text-fg-secondary">{text}</p>
+            <p className="text-sm text-fg-secondary">{text}</p>
           </div>
         </div>
         {(on || keepable) && (
-          <Button variant="secondary" size="sm" icon={on ? 'close' : 'check'} busy={busy === key} disabled={busy !== null} aria-label={formatMessage(on ? t.disallowLabel : t.allowLabel, { point: title })} onClick={() => void change(point, !on)}>
+          <Button busy={busy === key} disabled={busy !== null} aria-label={formatMessage(on ? t.disallowLabel : t.allowLabel, { point: title })} onClick={() => void change(point, !on)}>
             {on ? t.disallow : t.allow}
           </Button>
         )}
@@ -79,14 +79,14 @@ export default function RulePoints({ points, allowed, issues, resolved, unknown,
   return (
     <div className="space-y-4">
       {points.length > 0 && unknown && <Alert tone="warning">{unknown === 'damaged' ? t.allowedDamaged : t.allowedUnknown}</Alert>}
-      {points.length > 0 && <ul className="divide-y divide-line-subtle">{points.map((point) => row(point, false))}</ul>}
-      {points.some((point) => about(point).keepable) && <p className="text-xs text-fg-muted">{formatMessage(t.hint, { player: playerName })}</p>}
+      {points.length > 0 && <ul className="realm-surface realm-list-rule px-4">{points.map((point) => row(point, false))}</ul>}
+      {points.some((point) => about(point).keepable) && <p className="text-xs text-fg-secondary">{formatMessage(t.hint, { player: playerName })}</p>}
       {error && <Alert tone="danger">{error}</Alert>}
       {allowed.length > 0 && (
-        <section className="space-y-2 border-t border-line-subtle pt-4">
-          <h3 className="text-sm font-semibold text-fg">{t.allowed}</h3>
-          <ul className="divide-y divide-line-subtle">{allowed.map((point) => row(point, true))}</ul>
-          <p className="text-xs text-fg-muted">{t.allowedText}</p>
+        <section className="space-y-2">
+          <h4 className="font-serif text-lg font-medium text-heading">{t.allowed}</h4>
+          <ul className="realm-surface realm-list-rule px-4">{allowed.map((point) => row(point, true))}</ul>
+          <p className="text-xs text-fg-secondary">{t.allowedText}</p>
         </section>
       )}
     </div>
