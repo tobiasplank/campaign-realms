@@ -88,9 +88,9 @@
     padding-bottom: 5rem;
   }
 
-  /* The hint of the table stands above the button, the page ends above both */
-  body:not(.realm-workspace) .realm-live {
-    bottom: calc(5.5rem + var(--realm-bottom-inset));
+  /* The strip of what runs lies at the lower edge as everywhere, the button above it, and the page ends above both */
+  body:has(.realm-live):not(.realm-workspace) .realm-roll-log-anchor {
+    bottom: calc(5.25rem + var(--realm-bottom-inset));
   }
 
   body:has(.realm-live):not(.realm-workspace) {

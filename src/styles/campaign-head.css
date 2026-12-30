@@ -413,6 +413,17 @@
   clip-path: var(--realm-cut-panel);
 }
 
+/* What scrolls beneath fades out before the strip instead of showing between it and the bar */
+[data-live]:has(.realm-live)::before,
+:not([data-live]) > .realm-live::after {
+  content: "";
+  position: absolute;
+  inset: -1.75rem calc(50% - 50vw) -0.875rem;
+  z-index: -2;
+  background: linear-gradient(to top, var(--realm-ground) calc(100% - 2.5rem), transparent);
+  pointer-events: none;
+}
+
 .realm-live__link {
   display: flex;
   flex: 1;
@@ -491,6 +502,7 @@
     padding: 0;
   }
 
+  [data-live]:has(.realm-live)::before,
   [data-live] .realm-live::before,
   [data-live]:has(.realm-live + .realm-live)::after {
     content: none;
