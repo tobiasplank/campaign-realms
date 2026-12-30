@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "character-sheet": "patch" },
+  "summary": "Set the floating dice at the right as a quiet round button and keep page titles readable upon bright paintings by night"
+}
