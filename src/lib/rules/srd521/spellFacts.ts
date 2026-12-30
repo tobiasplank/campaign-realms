@@ -14,6 +14,8 @@ export interface SpellDamage {
   dice: string;
   /** Absent when the caster chooses the type (Chromatic Orb) */
   type?: DamageType;
+  /** Plus the spellcasting ability modifier (Spiritual Weapon) */
+  modifier?: boolean;
 }
 
 /** What one more spell slot level adds */
@@ -119,6 +121,11 @@ export function spellFacts(text: string | undefined, stored?: SpellFactsData, re
     const entry = { dice: match[1], type: match[2].toLowerCase() as DamageType };
     if (!facts.damage.some((other) => other.type === entry.type) && facts.damage.length < 2) facts.damage.push(entry);
   }
+  // "Force damage equal to 1d8 plus your spellcasting ability modifier" (Spiritual Weapon)
+  if (facts.damage.length === 0) {
+    const equal = body.match(new RegExp(`(${DAMAGE_TYPES.map((type) => type[0].toUpperCase() + type.slice(1)).join('|')}) damage equal to (${DICE})( plus your spellcasting ability modifier)?`));
+    if (equal) facts.damage.push({ dice: equal[2], type: equal[1].toLowerCase() as DamageType, ...(equal[3] ? { modifier: true } : {}) });
+  }
   // Damage of a chosen type (Chromatic Orb: "3d8 damage of the type you chose")
   if (facts.damage.length === 0) {
     const untyped = body.match(new RegExp(`(${DICE}) damage`));
@@ -152,6 +159,9 @@ export function readSpellFacts(text: string | undefined): SpellFacts {
   const facts = spellFacts(text);
   return halfOnSave(facts, text) ? { ...facts, half: true } : facts;
 }
+
+/** The dice of a damage part with the caster's modifier where the spell adds it: "1d8 + 3" */
+export const withModifier = ({ dice, modifier }: SpellDamage, value: number): string => (modifier && value !== 0 ? `${dice} ${value < 0 ? '-' : '+'} ${Math.abs(value)}` : dice);
 
 /** "3d6" plus "2d6" is "5d6"; different dice are listed ("3d6 + 1d8") */
 export function addDice(base: string, extra: string, times: number): string {

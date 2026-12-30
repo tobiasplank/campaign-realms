@@ -5,7 +5,9 @@
  */
 import { arr, bool, int, narrowed, obj, oneOf, parseWire, str, WireError, type Parser } from '../api/wire';
 import type { CantripScaling, SpellFacts, UpcastRule } from '../rules/srd521/spellFacts';
+import { campaignSpellFacts } from '../rules/srd521/freeSpellText';
 import { isObject } from '../validate';
+import { parseContentRef, type LocalizedText } from './content';
 import { ABILITIES, AREA_SHAPES, CONDITIONS, DAMAGE_TYPES } from './schema';
 
 /** "8d6", "1d4 + 1" or a fixed amount ("70") */
@@ -43,7 +45,7 @@ const cantrip = byKind<CantripScaling>({
 });
 
 export const spellFactsWire: Parser<SpellFacts> = obj(
-  { damage: arr(obj({ dice }, { type: oneOf(DAMAGE_TYPES) })), conditions: arr(oneOf(CONDITIONS)) },
+  { damage: arr(obj({ dice }, { type: oneOf(DAMAGE_TYPES), modifier: bool })), conditions: arr(oneOf(CONDITIONS)) },
   {
     attack: oneOf(['melee', 'ranged'] as const),
     save: oneOf(ABILITIES),
@@ -55,5 +57,14 @@ export const spellFactsWire: Parser<SpellFacts> = obj(
   },
 );
 
-/** What the server read from an entry's English text; undefined where the page has the text itself (or the shape is unknown) */
-export const entryTextFacts = (entry: { textFacts?: unknown } | null | undefined): SpellFacts | undefined => (entry?.textFacts === undefined ? undefined : (parseWire(spellFactsWire, entry.textFacts) ?? undefined));
+/**
+ * What an entry's text says: of SRD spells what the server read from the
+ * English text (undefined where the page has that text itself, or the shape is
+ * unknown), of campaign spells what their own text says in German or English
+ */
+export function entryTextFacts(entry: { ref: string; description?: LocalizedText; textFacts?: unknown } | null | undefined): SpellFacts | undefined {
+  if (!entry) return undefined;
+  if (entry.textFacts !== undefined) return parseWire(spellFactsWire, entry.textFacts) ?? undefined;
+  if (parseContentRef(entry.ref)?.source !== 'campaign') return undefined;
+  return campaignSpellFacts(entry.description?.en ?? Object.values(entry.description ?? {})[0]);
+}

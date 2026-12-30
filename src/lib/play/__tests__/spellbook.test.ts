@@ -3,7 +3,7 @@ import { createRulesContent } from '../../rules/srd521/content';
 import { loadSrdSources, makeBuild, ref } from '../../rules/srd521/__tests__/fixtures';
 import { deriveCharacterSheet } from '../../rules/srd521/derive';
 import { emptyPlayState, playLimits, parsePlayState } from '../state';
-import { castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemChargesKey, itemSpellGrants, optionFor, parseCastWay, slotLevels, spellbookEntries } from '../spellbook';
+import { castableNow, castChoices, castOptions, castWayOf, castWith, castingStats, distinctStats, itemChargesKey, itemSpellGrants, mainChoice, optionFor, parseCastWay, slotLevels, spellbookEntries } from '../spellbook';
 
 const staff = {
   kind: 'item' as const,
@@ -91,6 +91,25 @@ describe('spellbook model', () => {
     expect(optionFor(castOptions(missile, spent, limits), level1)).toBeNull();
     expect(castWayOf({ kind: 'item', key: 'item:staff', item: staff.ref, cost: 3, left: 10, level: 3 })).toEqual({ kind: 'item', level: 3, ref: 'item:staff' });
     expect(castWayOf({ kind: 'at-will', item: staff.ref, level: 0 })).toEqual({ kind: 'at-will', level: 0, ref: staff.ref });
+  });
+
+  it('offers the first way that is left: an empty item or a used free cast never hides a slot', () => {
+    const free = { option: { kind: 'free' as const, key: 'free:x', level: 1, left: 0 }, usable: false };
+    const item = { option: { kind: 'item' as const, key: 'item:staff', item: staff.ref, cost: 3, left: 0, level: 1 }, usable: false };
+    const slot = (level: number, usable = true) => ({ option: { kind: 'slot' as const, level, left: usable ? 1 : 0 }, usable });
+    const left = <T extends { usable: boolean }>(choice: T) => ({ ...choice, usable: true });
+    for (const spent of [[item], [free], [free, item]]) {
+      expect(mainChoice([...spent, slot(1), slot(2)])).toEqual(slot(1));
+      expect(castableNow([...spent, slot(1)])).toBe(true);
+      expect(mainChoice(spent)?.usable).toBe(false);
+      expect(castableNow(spent)).toBe(false);
+    }
+    expect(mainChoice([free, left(item), slot(1)])).toEqual(left(item));
+    // A higher slot is never spent unasked, but a fight may ask for it
+    expect(mainChoice([item, slot(1, false), slot(2)])).toEqual(slot(1, false));
+    expect(castableNow([item, slot(1, false), slot(2)])).toBe(true);
+    expect(castableNow([{ option: { kind: 'ritual', level: 1 }, usable: true }, slot(1, false)])).toBe(false);
+    expect(mainChoice([])).toBeNull();
   });
 
   it('parses stored ways strictly', () => {

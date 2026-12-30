@@ -9,9 +9,9 @@ import { germanFeet } from '../play/companions';
 import { TOGGLE_CONDITIONS, type ToggleCondition } from '../play/conditions';
 import { castingStats, statsFor, spellbookEntries, type CastingStats, type ItemSpellGrant, type SpellbookEntry } from '../play/spellbook';
 import type { RulesContent } from '../rules/srd521/content';
-import { halfOnSave, spellAt, spellFacts, type SpellFacts } from '../rules/srd521/spellFacts';
+import { halfOnSave, spellAt, spellFacts, withModifier, type SpellFacts } from '../rules/srd521/spellFacts';
 import type { CharacterSheet } from '../rules/srd521/types';
-import { localize, type LocalizedText } from '../srd/content';
+import { localize, parseContentRef, type LocalizedText } from '../srd/content';
 import { entryImage } from '../srd/entryImage';
 import type { SrdImage } from '../srd/overrides';
 import type { SpellFactsData, SpellSchool } from '../srd/schema';
@@ -44,6 +44,8 @@ export interface SpellAction {
   itemNames: ReadonlyMap<string, string>;
   /** Save DC and attack bonus of every way the character casts, its items included */
   stats: readonly CastingStats[];
+  /** A campaign spell whose text and facts name no attack, save, damage or healing: a fight can roll nothing for it */
+  unread?: true;
 }
 
 /** What casting a spell uses of the turn, from its casting time in English or German (G5); undefined: an action or longer */
@@ -76,7 +78,8 @@ export function spellAction(
 ): AttackOption {
   const facts = spellFacts(text, stored, read);
   const at = spellAt(facts, level, castLevel, characterLevel);
-  const damage = at.damage.length > 0 ? at.damage.map((entry) => entry.dice.replace(/\s+/g, '')).join('+') : null;
+  const modifier = stats ? stats.attackBonus - proficiency : 0;
+  const damage = at.damage.length > 0 ? at.damage.map((entry) => withModifier(entry, modifier).replace(/\s+/g, '')).join('+') : null;
   const valid = damage && parseDamage(damage) ? damage : null;
   const base = { name: clip(name, ATTACK_NAME_MAX), ...(concentration ? { concentration: true as const } : {}) };
   const condition = facts.conditions.find((entry): entry is ToggleCondition => (TOGGLE_CONDITIONS as readonly string[]).includes(entry));
@@ -91,7 +94,6 @@ export function spellAction(
     };
   }
   if (at.heal) {
-    const modifier = stats ? stats.attackBonus - proficiency : 0;
     const formula = (at.heal.modifier && modifier !== 0 ? `${at.heal.dice}${modifier > 0 ? '+' : ''}${modifier}` : at.heal.dice).replace(/\s+/g, '');
     if (parseDamage(formula)) return { ...base, toHit: 0, damage: null, effect: true, heal: formula };
   }
@@ -117,12 +119,14 @@ export function sheetSpellActions(sheet: CharacterSheet, content: RulesContent, 
       const concentration = spell.data.concentration === true;
       const cost = castingCost(anyLanguage(spell.data.castingTime));
       const read = entryTextFacts(spell);
+      const facts = spellFacts(text, spell.data.facts, read);
+      const unread = parseContentRef(entry.ref)?.source === 'campaign' && !facts.attack && !facts.save && !facts.heal && facts.damage.length === 0;
       const at = (castLevel: number) => spellAction(text, entry.level, castLevel, sheet.level, own, sheet.proficiencyBonus, name, concentration, spell.data.facts, read);
       const itemNames = new Map(entry.sources.flatMap((source) => (source.kind === 'item' ? [[source.ref, localize(content.get('item', source.ref)?.name ?? {}, locale)] as const] : [])));
       const reach = spellReach(anyLanguage(spell.data.range));
       const image = entryImage(spell);
       const long = longCastingTime(localize(spell.data.castingTime, locale));
-      return [{ entry, name, concentration, school: spell.data.school, ...(image ? { image } : {}), ...(long ? { longCast: long } : {}), itemNames, stats, at: (castLevel) => ({ ...at(castLevel), ...reach, ...(cost ? { cost } : {}) }) }];
+      return [{ entry, name, concentration, school: spell.data.school, ...(image ? { image } : {}), ...(long ? { longCast: long } : {}), itemNames, stats, ...(unread ? { unread: true as const } : {}), at: (castLevel) => ({ ...at(castLevel), ...reach, ...(cost ? { cost } : {}) }) }];
     })
     .sort((a, b) => a.entry.level - b.entry.level || a.name.localeCompare(b.name, locale));
 }

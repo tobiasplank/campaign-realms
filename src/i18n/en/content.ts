@@ -508,7 +508,9 @@ export const texts = {
       durationHint: "For example \"Instantaneous\" or \"Up to 1 minute\"",
       facts: {
         title: "Numbers for the spell card",
-        hint: "Attack or save, damage, healing and conditions as values. Without them, the card reads its numbers from English rules text only.",
+        hint: "Attack or save, damage, healing and conditions as values. Without them, the app reads the numbers from your text.",
+        found: "Read from your text: {list}. If something is wrong, turn the values on and change them.",
+        foundNothing: "Your text names no attack, saving throw, damage or healing. The fight rolls nothing for this spell.",
         roll: "Roll",
         rolls: { none: "No roll", melee: "Melee spell attack", ranged: "Ranged spell attack", save: "Saving throw" },
         saveAbility: "Saving throw",

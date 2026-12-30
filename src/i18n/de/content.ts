@@ -510,7 +510,9 @@ export const texts: typeof english = {
       durationHint: "Zum Beispiel „Unmittelbar“ oder „Bis zu 1 Minute“",
       facts: {
         title: "Werte für die Zauberkarte",
-        hint: "Angriff oder Rettungswurf, Schaden, Heilung und Zustände als Werte. Ohne sie liest die Karte ihre Zahlen nur aus englischem Regeltext.",
+        hint: "Angriff oder Rettungswurf, Schaden, Heilung und Zustände als Werte. Ohne sie liest die App die Zahlen aus deinem Text.",
+        found: "Aus deinem Text gelesen: {list}. Stimmt etwas nicht, schalte die Werte ein und ändere sie.",
+        foundNothing: "In deinem Text steht weder Angriff noch Rettungswurf, Schaden oder Heilung. Im Kampf wird für diesen Zauber nichts gewürfelt.",
         roll: "Wurf",
         rolls: { none: "Kein Wurf", melee: "Nahkampf-Zauberangriff", ranged: "Fernkampf-Zauberangriff", save: "Rettungswurf" },
         saveAbility: "Rettungswurf",
