@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Wizard from '../base/wizard/Wizard';
 import type { WizardStep } from '../base/wizard/types';
+import WizardStepHeader from '../base/wizard/WizardStepHeader';
 import TextField from '../base/TextField';
 import type { PartyData } from '../campaign/workspace/usePartyData';
 import WorldBreadcrumb from '../world/WorldBreadcrumb';
@@ -393,6 +394,15 @@ export default function EncounterWizard(props: EncounterWizardProps) {
   };
 
   const steps = mode === 'quick' ? [participants, review] : [basics, participants, lootStep, review];
+  const titled = steps.map((step): WizardStep<WizardData> => ({
+    ...step,
+    render: (context) => (
+      <>
+        <WizardStepHeader title={step.label} />
+        {step.render(context)}
+      </>
+    ),
+  }));
   const submit = () => {
     const payload = payloadOf(data);
     // Nobody is surprised in a pursuit
@@ -403,7 +413,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
     <Wizard<WizardData>
       title={mode === 'quick' ? t.quickTitle : props.editing ? t.editTitle : t.newTitle}
       subtitle={mode === 'quick' ? w.quickSubtitle : w.subtitle}
-      steps={steps}
+      steps={titled}
       data={data}
       onUpdate={update}
       labels={dictionary.wizard}

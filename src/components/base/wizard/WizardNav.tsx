@@ -54,8 +54,10 @@ export default function WizardNav<TData>({ wizard, title, footerNote, dangerElse
                   onClick={() => go(step.key)}
                 >
                   <Icon name={state === 'complete' ? 'check' : 'circle'} size="1.25rem" className="realm-wizard-nav__mark" />
-                  <span className={state === 'current' ? 'realm-chosen' : undefined}>{label}</span>
-                  {step.badge && <Tag variant="gold">{step.badge}</Tag>}
+                  <span className="realm-wizard-nav__words">
+                    <span className={state === 'current' ? 'realm-chosen' : undefined}>{label}</span>
+                    {step.badge && <Tag variant="gold">{step.badge}</Tag>}
+                  </span>
                 </button>
               </li>
               {steps.map((child) => {
@@ -88,8 +90,10 @@ export default function WizardNav<TData>({ wizard, title, footerNote, dangerElse
                   onClick={() => go(step.key)}
                 >
                   {step.icon && <Icon name={step.icon} size="1.25rem" />}
-                  <span className={current ? 'realm-chosen' : undefined}>{step.label}</span>
-                  {step.badge && <Tag variant="gold">{step.badge}</Tag>}
+                  <span className="realm-wizard-nav__words">
+                    <span className={current ? 'realm-chosen' : undefined}>{step.label}</span>
+                    {step.badge && <Tag variant="gold">{step.badge}</Tag>}
+                  </span>
                 </button>
               </li>
             );

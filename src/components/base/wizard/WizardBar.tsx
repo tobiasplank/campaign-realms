@@ -41,6 +41,7 @@ interface WizardBarProps<TData> {
   onSteps: () => void;
   /** Narrow screens: tell why saving failed */
   onFailure: () => void;
+  onSubmit: () => void;
 }
 
 /** A box at the end of the page's header, for as long as the wizard stands on the page */
@@ -72,7 +73,7 @@ function shares<TData>(wizard: WizardState<TData>): number[] {
   });
 }
 
-export default function WizardBar<TData>({ wizard, title, subject, subtitle, status, failure, openSteps, narrow, labels, disabled, onClose, onSteps, onFailure }: WizardBarProps<TData>) {
+export default function WizardBar<TData>({ wizard, title, subject, subtitle, status, failure, openSteps, narrow, labels, disabled, onClose, onSteps, onFailure, onSubmit }: WizardBarProps<TData>) {
   const place = useHeaderPlace(narrow);
   const { position, currentStep } = wizard;
   const group = groupPosition(wizard.topLevel, wizard.currentKey);
@@ -126,7 +127,7 @@ export default function WizardBar<TData>({ wizard, title, subject, subtitle, sta
         </p>
       )}
       {failure?.action && (
-        <Button variant="ghost" onClick={failure.action.onClick} disabled={disabled} className="shrink-0">
+        <Button variant="ghost" onClick={() => failure.action?.onClick(onSubmit)} disabled={disabled} className="shrink-0">
           {failure.action.label}
         </Button>
       )}

@@ -21,7 +21,8 @@ import Toggle from '../../base/Toggle';
 import { wizardSearch } from '../../base/wizard/WizardSearch';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
-import type { WizardFailure, WizardStep } from '../../base/wizard/types';
+import type { WizardStep } from '../../base/wizard/types';
+import { saveFailure } from './saveFailure';
 import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import { StepDetails } from './StepDetails';
@@ -259,7 +260,13 @@ export function Editor({
   const persist = useCallback(async () => {
     const draft = latest.current;
     const snapshot = JSON.stringify(draft);
-    if (snapshot === savedSnapshot.current || blocked.current) return;
+    if (blocked.current) return;
+    if (snapshot === savedSnapshot.current) {
+      // What could not be saved was taken back
+      failure.current = null;
+      setSaveState((state) => (state.kind === 'failed' ? { kind: 'idle' } : state));
+      return;
+    }
     if (!draft.build.class && !stored.current) return; // nothing worth saving yet
     setSaveState({ kind: 'saving' });
     failure.current = null;
@@ -500,18 +507,21 @@ export function Editor({
     if (path && path !== storedPortrait.current) void deletePortrait(path);
   };
 
-  /** Signing in happens in a tab of its own, so nothing typed is lost; back here it is saved at once */
-  const signInAndSave = () => {
-    window.open(`/login?redirect=${encodeURIComponent('/dashboard')}`, '_blank', 'noopener');
-    window.addEventListener('focus', () => void runSave(), { once: true });
-  };
-  const saveFailure = (): WizardFailure | null => {
-    if (saveState.kind !== 'failed') return null;
-    const message = formatMessage(t.autosave.failed, { error: saveState.message });
-    // After a conflict only loading the page again helps, as the message says
-    if (blocked.current) return { message };
-    return { message, action: saveState.status === 401 ? { label: t.autosave.signIn, onClick: signInAndSave } : { label: t.autosave.retry, onClick: () => void runSave() } };
-  };
+  const failed =
+    saveState.kind === 'failed'
+      ? saveFailure({
+          message: formatMessage(t.autosave.failed, { error: saveState.message }),
+          status: saveState.status,
+          conflict: blocked.current,
+          draft: !editing && !forPlayer,
+          save: () => void runSave(),
+          signIn: (onReturn) => {
+            window.open(`/login?redirect=${encodeURIComponent('/dashboard')}`, '_blank', 'noopener');
+            window.addEventListener('focus', onReturn, { once: true });
+          },
+          labels: t.autosave,
+        })
+      : null;
 
   const statusText =
     (editing || forPlayer) && shownKind !== 'saving'
@@ -551,7 +561,7 @@ export function Editor({
       title={forPlayer?.npc?.title ?? (initialStored ? t.editTitle : t.createTitle)}
       subtitle={forPlayer?.npc?.subtitle ?? (campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle)}
       status={statusText}
-      failure={saveFailure()}
+      failure={failed}
       steps={steps}
       data={data}
       onUpdate={update}

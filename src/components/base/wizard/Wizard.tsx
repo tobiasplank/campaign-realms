@@ -223,6 +223,9 @@ export default function Wizard<TData>({
   const [listing, setListing] = useState(false);
   const [explaining, setExplaining] = useState(false);
   const narrow = useNarrow(rootRef);
+  // What they belong to is gone: they don't open by themselves when it comes back
+  if (listing && !narrow) setListing(false);
+  if (explaining && !failure) setExplaining(false);
 
   // The header of the step shows the search and the messages, where it has one
   const [headers, setHeaders] = useState(0);
@@ -232,9 +235,16 @@ export default function Wizard<TData>({
   }, []);
 
   const handleSubmit = () => {
+    if (isSubmitting || stopped) return;
     if (submitOpen || wizard.validateAll()) onSubmit();
     else onIncomplete?.();
   };
+  // Trying again may come later (after signing in): it submits what is there by then
+  const latestSubmit = useRef(handleSubmit);
+  useEffect(() => {
+    latestSubmit.current = handleSubmit;
+  });
+  const submitLatest = useCallback(() => latestSubmit.current(), []);
 
   if (!step) return null;
 
@@ -286,6 +296,7 @@ export default function Wizard<TData>({
         disabled={isSubmitting}
         onClose={() => (isDirty ? setAsking(true) : leave())}
         onSteps={() => setListing(true)}
+        onSubmit={submitLatest}
       />
 
       <div className="realm-wizard__body" data-has-aside={showAside ? 'true' : 'false'}>
@@ -337,7 +348,7 @@ export default function Wizard<TData>({
         )}
       </div>
 
-      {narrow && listing && (
+      {listing && (
         <WizardDialogs
           closeLabel={labels.close}
           steps={<WizardNav wizard={wizard} title={labels.tocTitle} footerNote={navFooterNote} onPick={() => setListing(false)} />}
@@ -346,7 +357,7 @@ export default function Wizard<TData>({
           onClose={() => setListing(false)}
         />
       )}
-      {failure && explaining && <WizardDialogs closeLabel={labels.close} failure={failure} onDiscard={discard} onClose={() => setExplaining(false)} />}
+      {failure && explaining && <WizardDialogs closeLabel={labels.close} failure={failure} onSubmit={submitLatest} onDiscard={discard} onClose={() => setExplaining(false)} />}
       {asking && (askDiscard?.({ stay: () => setAsking(false), leave: discard }) ?? <WizardDialogs closeLabel={labels.close} onDiscard={discard} onClose={() => setAsking(false)} />)}
     </section>
   );
