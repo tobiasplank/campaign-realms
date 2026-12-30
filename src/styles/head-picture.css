@@ -58,8 +58,8 @@
     background: linear-gradient(
       180deg,
       color-mix(in srgb, var(--realm-head-veil) 68%, transparent) 0,
-      color-mix(in srgb, var(--realm-head-veil) 8%, transparent) 20%,
-      color-mix(in srgb, var(--realm-head-veil) 50%, transparent) 38%,
+      color-mix(in srgb, var(--realm-head-veil) 16%, transparent) 16%,
+      color-mix(in srgb, var(--realm-head-veil) 54%, transparent) 28%,
       color-mix(in srgb, var(--realm-head-veil) 60%, transparent) 52%,
       color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 66%,
       var(--realm-head-veil) 97%
@@ -78,6 +78,12 @@
 
   .realm-head-picture img {
     object-position: 50% 45%;
+  }
+
+  /* The camp by night: its fire burns in the left half, where the title stands. It moves right of it, the wood behind the title fades */
+  .realm-head-picture[data-tall] [data-art-mode="dark"] img {
+    margin-left: 24%;
+    mask: linear-gradient(90deg, transparent, #000 22%);
   }
 
   /* The menu and the row above the content read upon the veil, down there from 14rem on.

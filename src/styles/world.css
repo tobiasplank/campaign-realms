@@ -272,6 +272,11 @@
   }
 }
 
+/* All four kinds in one row of the narrow column */
+.realm-world-list .realm-segmented--filter .realm-segmented__option {
+  padding-inline: 0.5rem;
+}
+
 @media (min-width: 64rem) {
   .realm-world-split {
     grid-template-columns: 21rem minmax(0, 1fr);
