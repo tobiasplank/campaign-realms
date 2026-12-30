@@ -73,6 +73,7 @@ export const texts: typeof english = {
       save: "Speichern",
       saved: "Gespeichert. Spieler sehen es gleich.",
       liftTitle: "Nebel aufheben",
+      keep: "Nebel behalten",
       liftText: "Der Nebel aller Gruppen wird gelöscht, mit allem, was du aufgedeckt hast. Das lässt sich nicht rückgängig machen.",
       liftFor: "Wer danach die ganze Karte sieht",
       liftDone: "Der Nebel ist aufgehoben.",

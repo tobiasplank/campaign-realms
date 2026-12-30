@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
-import SegmentedControl from '../base/SegmentedControl';
 import AudiencePicker, { type AudienceOptions } from '../codex/AudiencePicker';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/codex';
@@ -20,6 +19,7 @@ import { showToast } from '../../lib/ui/toast';
 import { DM_ONLY } from '../../lib/wiki/audience';
 import type { WholeMapItem } from './MapsApp';
 import type { MapAccess } from './OpenMapPage';
+import WhoSees from './WhoSees';
 
 interface MapAudienceDialogProps {
   lang: Locale;
@@ -32,7 +32,7 @@ interface MapAudienceDialogProps {
 
 export default function MapAudienceDialog({ lang, access, records, item, onClose, onSaved }: MapAudienceDialogProps) {
   const dictionary = getTranslations(lang);
-  const { audience: t, open, seen } = dictionary.maps;
+  const { audience: t, open } = dictionary.maps;
   const { campaignId, keys, identity } = access;
   const [before] = useState(() => audienceOf(item.open));
   const [shownTo, setShownTo] = useState(before.shownTo);
@@ -94,16 +94,7 @@ export default function MapAudienceDialog({ lang, access, records, item, onClose
       }
     >
       <div className="space-y-4">
-        <SegmentedControl
-          label={t.choice}
-          value={shownTo}
-          onChange={setShownTo}
-          options={[
-            { value: 'party', label: seen.party },
-            { value: 'selected', label: seen.selected },
-            { value: 'gm', label: seen.gm },
-          ]}
-        />
+        <WhoSees lang={lang} label={t.choice} value={shownTo} onChange={setShownTo} />
         {shownTo === 'selected' && options && <AudiencePicker value={audience} onChange={setAudience} options={options} t={dictionary.codex.audience} />}
         {shownTo !== 'gm' && <p className="text-sm text-fg-secondary">{t.whole}</p>}
         {narrower && <Alert tone="warning">{t.takeBack}</Alert>}

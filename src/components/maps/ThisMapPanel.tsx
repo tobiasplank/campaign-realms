@@ -27,9 +27,9 @@ export default function ThisMapPanel({ lang, title, folder, seenBy, scale, busy,
     <MapPanel title={t.thisMap} closeLabel={t.close} onClose={onClose} id="map">
       <div className="realm-surface realm-list-rule px-4">
         {seenBy ? <MapRow icon={seenBy === 'gm' ? 'eye-off' : 'eye'} title={t.seenBy} line={seen[seenBy]} disabled={busy} onClick={onAudience} /> : <MapRow icon="fog" title={t.seenBy} line={seen.fog} />}
-        <MapRow icon="pencil" title={t.edit} line={[title, folder].filter(Boolean).join(' · ')} disabled={busy} onClick={onEdit} />
+        <MapRow icon="type" title={t.edit} line={[title, folder].filter(Boolean).join(' · ')} disabled={busy} onClick={onEdit} />
         <MapRow icon={mapIcon('grid-lines')} title={grid.title} line={scale} disabled={busy} onClick={onGrid} />
-        {onDraw && <MapRow icon={mapIcon('brush')} title={t.draw} disabled={busy} onClick={onDraw} />}
+        {onDraw && <MapRow icon="pencil" title={t.draw} disabled={busy} onClick={onDraw} />}
       </div>
     </MapPanel>
   );

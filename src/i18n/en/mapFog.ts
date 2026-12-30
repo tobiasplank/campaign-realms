@@ -71,6 +71,7 @@ export const texts = {
       save: "Save",
       saved: "Saved. Players see it in a moment.",
       liftTitle: "Lift the fog",
+      keep: "Keep the fog",
       liftText: "The fog of all parties is deleted, with everything you uncovered. This can't be undone.",
       liftFor: "Who sees the whole map then",
       liftDone: "The fog is lifted.",

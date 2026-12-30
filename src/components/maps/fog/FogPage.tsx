@@ -53,7 +53,7 @@ export { styles };
 const FogDialog = later(() => import('./FogDialog'));
 const LiftDialog = later(() => import('./LiftDialog'));
 
-const ICONS: Record<FogTool, IconName> = { brush: mapIcon('brush'), box: 'square', round: 'circle', area: mapIcon('lasso') };
+const ICONS: Record<FogTool, IconName> = { brush: mapIcon('brush'), box: 'square', round: 'circle', area: mapIcon('freehand') };
 /** Choice for all of them at once */
 const ALL = 'all';
 /** More of them stand in a list that opens */

@@ -1123,14 +1123,26 @@
 }
 
 /* Many maps scroll in here, so that who joins stays in sight below */
+/* How the fog looks, to choose from (FogDialog.tsx) */
+.realm-fog-look {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 2;
+  background: url('/maps/clouds-dark.webp') center / cover;
+  mask: var(--realm-picture-edge);
+}
+
+:root[data-mode='light'] .realm-fog-look {
+  background-image: url('/maps/clouds-light.webp');
+}
+
+.realm-fog-look[data-look='parchment'] {
+  background-image: url('/maps/parchment.webp');
+}
+
 .realm-map-choices {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
-  max-height: 17.5rem;
-  /* Room for the outline of the focus */
-  margin: -0.3125rem;
-  padding: 0.3125rem;
+  max-height: 19rem;
+  padding-inline: 1rem;
   overflow-y: auto;
 }
 
@@ -1138,24 +1150,27 @@
   display: flex;
   align-items: center;
   gap: 0.875rem;
-  padding: 0.5rem;
-  border: 1px solid var(--realm-border-control);
-  border-radius: 0.75rem;
+  padding-block: 0.625rem;
   cursor: pointer;
 }
 
-.realm-map-choice:hover {
-  background: var(--realm-bg-card-hover);
+/* One of several: a circle, the chosen one with a dot, as OptionCard */
+.realm-map-choice__circle {
+  flex-shrink: 0;
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 2px solid var(--realm-ink-dim);
+  border-radius: 50%;
 }
 
-.realm-map-choice:has(:checked) {
-  border-color: var(--realm-border-accent-strong);
-  background: var(--realm-border-accent-glow);
+.realm-map-choice:has(:checked) .realm-map-choice__circle {
+  border-color: var(--realm-lamp);
+  background: radial-gradient(circle, var(--realm-lamp) 42%, transparent 46%);
 }
 
 .realm-map-choice:has(:focus-visible) {
   outline: 2.5px solid var(--realm-lamp);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .realm-map-choice[data-disabled] {
