@@ -334,13 +334,13 @@ svg.realm-crown * {
 /* A page with a painting begins under the header, the column does not */
 @media (min-width: 68.75rem) {
   .realm-workspace:has([data-head-picture]) .realm-sidebar {
-    padding-top: var(--realm-head-height);
+    padding-top: var(--realm-head-over);
   }
 
   /* Where the header runs on above it (up to 84rem), its ground begins softly below the header's words */
   .realm-workspace:has([data-head-picture]) .realm-sidebar::before,
   .realm-workspace:has([data-head-picture]) .realm-sidebar::after {
-    mask: linear-gradient(transparent calc(var(--realm-head-height) * 0.8), black calc(var(--realm-head-height) + 1.5rem));
+    mask: linear-gradient(transparent calc(var(--realm-head-over) * 0.8), black calc(var(--realm-head-over) + 1.5rem));
   }
 
   /* Folded it lies upon the page, so the painting reaches the window's edge */
@@ -358,7 +358,7 @@ svg.realm-crown * {
   .realm-workspace:has([data-head-picture]) .realm-sidebar[data-collapsed="true"]::before {
     display: block;
     mask: none;
-    background: radial-gradient(3rem 9rem at 100% calc(var(--realm-head-height) + 4rem), color-mix(in srgb, var(--realm-ground) 90%, transparent) 40%, transparent) no-repeat;
+    background: radial-gradient(3rem 9rem at 100% calc(var(--realm-head-over) + 4rem), color-mix(in srgb, var(--realm-ground) 90%, transparent) 40%, transparent) no-repeat;
   }
 
   .realm-workspace:has([data-head-picture]) .realm-sidebar[data-collapsed="true"] .realm-sidebar__rail {

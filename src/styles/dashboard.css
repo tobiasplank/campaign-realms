@@ -11,28 +11,12 @@
   justify-content: flex-end;
   min-height: 19.5rem;
   /* A long title makes the head taller; it never reaches under the page's header */
-  padding: calc(var(--realm-head-height) + 1.5rem) 0 1.5rem;
+  padding: calc(var(--realm-head-over) + 1.5rem) 0 1.5rem;
 }
 
 /* Small words between the trees glow more than the title */
 .realm-overview__head p {
   text-shadow: 0 0 4px var(--realm-ground), 0 0 9px var(--realm-ground), 0 0 18px var(--realm-ground);
-}
-
-/* Green words reach onto the bright part of the painting: a soft patch of the ground behind them */
-.realm-overview__head [class*="btn--ghost"] {
-  isolation: isolate;
-}
-
-.realm-overview__head [class*="btn--ghost"]::before {
-  content: "";
-  position: absolute;
-  inset: 0 -0.5rem;
-  z-index: -1;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--realm-ground) 92%, transparent);
-  filter: blur(8px);
-  pointer-events: none;
 }
 
 .realm-overview__title {

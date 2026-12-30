@@ -23,7 +23,7 @@ const toDashboard = t('ui.backToDashboard');
 ---
 
 <div>
-  <a href={fallback} data-back-link data-name={fallbackName} data-back={back} data-back-to={backTo} data-dashboard={toDashboard} class="inline-flex max-w-full items-center gap-1.5 min-h-6 text-xs text-fg-muted hover:text-fg">
+  <a href={fallback} data-back-link data-name={fallbackName} data-back={back} data-back-to={backTo} data-dashboard={toDashboard} class="realm-back-link inline-flex max-w-full items-center gap-1.5 min-h-6 text-xs text-fg-muted hover:text-fg">
     <Icon name="arrow-left" />
     <span class="truncate">{!fallbackName ? back : fallback === '/dashboard' ? toDashboard : formatMessage(backTo, { page: fallbackName })}</span>
   </a>
