@@ -62,7 +62,7 @@ export default function VoteDialog({ partyId, partyName, voters, eligible, leade
             disabled={value === null || value === cast}
             onClick={() => void onVote({ action: 'vote', partyId, voterCharacterId: voter, choiceCharacterId: value === NO_LEADER ? null : value })}
           >
-            {value === null || value === NO_LEADER ? t.voteForNone : formatMessage(t.voteFor, { character: nameOf(value) })}
+            {value === null ? t.voteOpen : value === NO_LEADER ? t.voteForNone : formatMessage(t.voteFor, { character: nameOf(value) })}
           </Button>
           {cast !== null && (
             <Button variant="ghost" disabled={busy} onClick={() => void onVote({ action: 'withdrawVote', partyId, voterCharacterId: voter })}>

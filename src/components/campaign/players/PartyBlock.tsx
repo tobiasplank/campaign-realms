@@ -102,7 +102,9 @@ export default function PartyBlock({ party, context, children }: { party: OpenPa
   const members = parties.memberships.filter((row) => row.partyId === party.id);
   const settings = settingsOf(roster, party.id);
   const inactive = isPartyInactive(roster, party.id);
-  const leader = settings?.leaderCharacterId ?? null;
+  // Players hear of no leader they don't know as a member
+  const leads = settings?.leaderCharacterId ?? null;
+  const leader = isDm || members.some((row) => row.characterId === leads) ? leads : null;
   const eligible = eligibleOf(party.id, parties.memberships, roster, npcIds);
   const voters = inactive || eligible.length < 2 ? [] : eligible.filter((id) => own.has(id));
   const ownActive = members.filter((row) => row.status === 'active' && own.has(row.characterId)).map((row) => row.characterId);

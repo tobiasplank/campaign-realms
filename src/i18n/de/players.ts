@@ -89,8 +89,8 @@ export const texts: typeof english = {
     },
     waiting: {
       heading: "Wartet auf dich",
-      one: "1 Ding wartet auf dich",
-      count: "{count} Dinge warten auf dich",
+      one: "1 Anfrage wartet auf dich",
+      count: "{count} Anfragen warten auf dich",
       join: "{character} möchte zu „{party}“",
       accept: "Aufnehmen",
       xp: "{character}: {amount} Erfahrungspunkte",
@@ -175,6 +175,7 @@ export const texts: typeof english = {
     oneVote: "1 Stimme",
     leadsNow: "Führt an, {votes}",
     voteFor: "{character} wählen",
+    voteOpen: "Stimme abgeben",
     voteForNone: "Für keine Anführung stimmen",
     voteNone: "Keine Anführung",
     withdrawVote: "Stimme zurücknehmen",

@@ -38,6 +38,7 @@ import { MAX_LEVEL } from '../../../lib/rules/srd521/levels';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import { createRulesLabels } from '../../character/labels';
 import { useAdvancements } from './useAdvancementFlags';
+import { knownMemberships } from '../../../lib/campaign/parties';
 import { campaignPlayersPath } from '../../../lib/campaign/paths';
 import { usePartyData } from '../workspace/usePartyData';
 import CharacterOverview from './CharacterOverview';
@@ -146,7 +147,16 @@ function Manager({ identity, dictionary, area, ...props }: PlayerManagementProps
   /** Null while the cards are read, false when none could be */
   const [cardsRead, setCardsRead] = useState<boolean | null>(null);
   const npcs = useNpcs(props.campaignId, identity);
-  const parties = usePartyData(props.campaignId, identity, props.lang);
+  const loadedParties = usePartyData(props.campaignId, identity, props.lang);
+  const parties = props.isDm
+    ? loadedParties
+    : {
+        ...loadedParties,
+        memberships: knownMemberships(loadedParties.memberships, {
+          named: new Set([...records, ...npcs.npcs.filter(({ name }) => name !== null)].map(({ id }) => id)),
+          own: new Set(records.filter(({ owner }) => owner.id === props.userId).map(({ id }) => id)),
+        }),
+      };
 
   const reload = useCallback(async () => {
     try {

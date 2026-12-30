@@ -87,8 +87,8 @@ export const texts = {
     },
     waiting: {
       heading: "Waiting for you",
-      one: "1 thing is waiting for you",
-      count: "{count} things are waiting for you",
+      one: "1 request is waiting for you",
+      count: "{count} requests are waiting for you",
       join: "{character} wants to join \"{party}\"",
       accept: "Accept",
       xp: "{character}: {amount} experience points",
@@ -173,6 +173,7 @@ export const texts = {
     oneVote: "1 vote",
     leadsNow: "Leads now, {votes}",
     voteFor: "Vote for {character}",
+    voteOpen: "Cast vote",
     voteForNone: "Vote for no leader",
     voteNone: "No leader",
     withdrawVote: "Take back the vote",

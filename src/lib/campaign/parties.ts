@@ -121,6 +121,15 @@ export function forgetParty(manifest: RulesetManifest, partyId: string): Ruleset
   return changed ? { ...manifest, characterOptions } : manifest;
 }
 
+/**
+ * The memberships a player's page shows: of everyone they know by name, and of
+ * the others they travel with only those in the parties of their own characters.
+ */
+export function knownMemberships(memberships: readonly PartyMembership[], { named, own }: { named: ReadonlySet<string>; own: ReadonlySet<string> }): PartyMembership[] {
+  const parties = new Set(memberships.filter((row) => row.status === 'active' && own.has(row.characterId)).map((row) => row.partyId));
+  return memberships.filter((row) => named.has(row.characterId) || parties.has(row.partyId));
+}
+
 /** Who is in which party; islands of a page share one load */
 export async function fetchMemberships(campaignId: string): Promise<PartyMembership[]> {
   const load = shared(`memberships:${campaignId}`, { campaignId, tables: ['campaign_party_members', 'campaign_members', 'characters', 'campaign_content'] }, () =>

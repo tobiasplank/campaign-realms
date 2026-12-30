@@ -91,7 +91,15 @@
   font-weight: 600;
   line-height: 1.15;
   color: var(--realm-ink);
+  hyphens: auto;
   overflow-wrap: anywhere;
+}
+
+/* The narrowest phones: a long word stays whole */
+@media (max-width: 22.49rem) {
+  .realm-party__name {
+    font-size: 1.4375rem;
+  }
 }
 
 .realm-party__about,
@@ -253,6 +261,11 @@
     grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
     gap: 1.75rem 1.5rem;
     border-image-source: none;
+  }
+
+  /* Beside the column of what waits, five still stand in one row */
+  .realm-group-page[data-aside] .realm-people[data-view="cards"][data-shape="portrait"] {
+    grid-template-columns: repeat(auto-fill, minmax(10.25rem, 1fr));
   }
 
   .realm-people[data-view="cards"]::before,

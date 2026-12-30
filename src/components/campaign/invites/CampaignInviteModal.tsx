@@ -229,7 +229,7 @@ export default function CampaignInviteModal({ campaignId, lang = 'en', title, co
                       <Button variant="ghost" size="sm" icon="copy" className="-ml-2.5 sm:ml-0" onClick={() => copyLink(invite)}>
                         {t.copyLink}
                       </Button>
-                      <ConfirmButton size="sm" variant="ghost" tone="danger-hover" icon="trash" confirmLabel={t.revokeConfirm} busy={revokingId === invite.id} onConfirm={() => revokeInvite(invite)}>
+                      <ConfirmButton size="sm" variant="danger" icon="trash" confirmLabel={t.revokeConfirm} busy={revokingId === invite.id} onConfirm={() => revokeInvite(invite)}>
                         {t.revoke}
                       </ConfirmButton>
                     </div>
