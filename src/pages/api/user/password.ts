@@ -7,6 +7,7 @@
  * minutes. While the mails are paused there is only the way over the recovery seed.
  */
 import type { APIRoute } from 'astro';
+import { noteEvent } from '../../../lib/auth/accountEvents';
 import { sendSecurityMail } from '../../../lib/mail/security';
 import {
   createSupabaseServerClient,
@@ -248,6 +249,8 @@ export const POST: APIRoute = async (context) => {
       );
     }
 
+    if (claim) await noteEvent(context, currentUser.id, 'recoveryCodeUsed');
+    await noteEvent(context, currentUser.id, 'passwordChanged');
     if (claim) void sendSecurityMail(currentUser, 'recoveryCodeUsed', { origin: context.url.origin });
     await noteUsed(serviceClient, currentUser.id, newPassword);
     await forgetTrust(currentUser.id);

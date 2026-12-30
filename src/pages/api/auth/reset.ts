@@ -7,6 +7,7 @@
  * POST /api/auth/reset { password, confirmPassword }
  */
 import type { APIRoute } from 'astro';
+import { noteEvent } from '../../../lib/auth/accountEvents';
 import { json, readJsonOrNull } from '../../../lib/http';
 import { afterLoginPath } from '../../../lib/auth/vaultOnboarding';
 import { aboutUser, hasRecentRecovery, newPasswordError } from '../../../lib/auth/passwordReset';
@@ -48,6 +49,7 @@ export const POST: APIRoute = async (context) => {
   await noteUsed(service, data.user.id, password);
   await forgetTrust(data.user.id);
   closeStreamsOf(data.user.id);
+  await noteEvent(context, data.user.id, 'passwordChanged');
   await noteSignIn(context, data.user);
   return json({ success: true, redirect: afterLoginPath('/dashboard') });
 };

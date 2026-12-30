@@ -14,6 +14,9 @@ import { CLIENT_HEADER, OUTDATED_CODE, OUTDATED_STATUS } from '../../src/lib/ver
 import { ownVersion } from '../../src/lib/versions/current';
 import { CancelledError, isCancelled } from './cancel';
 
+/** The systems as devices.ts knows them */
+const SYSTEM_NAMES: Partial<Record<NodeJS.Platform, string>> = { win32: 'Windows', darwin: 'Macintosh', linux: 'Linux' };
+
 /** Cookie jar of one session: name to value, in memory only */
 export class CookieJar {
   private readonly cookies = new Map<string, string>();
@@ -230,6 +233,8 @@ export function installRuntime(base: URL, nativeFetch: typeof fetch = globalThis
     if (jar.size > 0) headers.set('cookie', jar.header());
     headers.set('origin', base.origin);
     headers.set(CLIENT_HEADER, ownVersion());
+    // For the member's list of devices, which knows these names (src/lib/auth/devices.ts)
+    headers.set('user-agent', `CampaignRealmsAssistant (${SYSTEM_NAMES[process.platform] ?? ''})`);
     const response = await nativeFetch(url, { ...init, headers, redirect: 'manual' });
     jar.take(response.headers);
     if (response.status === 401) runtime.onUnauthorized?.();

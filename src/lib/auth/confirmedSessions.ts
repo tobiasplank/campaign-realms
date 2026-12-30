@@ -7,7 +7,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../types/database.types';
 import { errorCode } from '../api/errors';
+import { createSupabaseServiceClient } from '../supabase';
 import { isObject, isUuid } from '../validate';
+import { deviceNames } from './devices';
 import type { SignInUse } from './staySignedIn';
 
 type ServiceClient = SupabaseClient<Database>;
@@ -44,19 +46,31 @@ export interface Confirmation {
   method: ConfirmedBy;
   at: number;
   use: SignInUse;
+  /** Whether the list of devices knows what it runs on */
+  described: boolean;
 }
 
 /** The server's note on a session, null when there is none; undefined when nobody can say */
 export async function readConfirmation(service: ServiceClient | null, userId: string, accessToken: string | undefined): Promise<Confirmation | null | undefined> {
   const sessionId = sessionIdOf(accessToken);
   if (!service || !sessionId) return undefined;
-  const { data, error } = await service.from('confirmed_sessions').select('method, confirmed_at, stays, used_at').eq('session_id', sessionId).eq('user_id', userId).maybeSingle();
+  const { data, error } = await service.from('confirmed_sessions').select('method, confirmed_at, stays, used_at, described').eq('session_id', sessionId).eq('user_id', userId).maybeSingle();
   if (error) {
     console.error('[auth] Reading the second factor failed:', errorCode(error));
     return undefined;
   }
   const method = METHODS.find((known) => known === data?.method);
-  return data && method ? { method, at: Date.parse(data.confirmed_at), use: { sessionId, stays: data.stays, usedAt: Date.parse(data.used_at) } } : null;
+  return data && method ? { method, at: Date.parse(data.confirmed_at), use: { sessionId, stays: data.stays, usedAt: Date.parse(data.used_at) }, described: data.described } : null;
+}
+
+/** Notes for the account's list of devices where the session is used from, once and without anybody waiting for it */
+export async function describeSession(sessionId: string, headers: Pick<Headers, 'get'>): Promise<void> {
+  try {
+    const answer = await createSupabaseServiceClient()?.from('confirmed_sessions').update({ ...deviceNames(headers), described: true }).eq('session_id', sessionId).eq('described', false);
+    if (answer?.error) console.error('[auth] Describing a sign-in failed:', errorCode(answer.error));
+  } catch (err) {
+    console.error('[auth] Describing a sign-in failed:', errorCode(err));
+  }
 }
 
 /** Notes that the session ended only because it went unused; when that fails, open pages leave as with any other end */

@@ -9,6 +9,7 @@
  */
 import type { APIRoute } from 'astro';
 import type { AuthError } from '@supabase/supabase-js';
+import { noteEvent } from '../../../../lib/auth/accountEvents';
 import { json, readJsonOrNull } from '../../../../lib/http';
 import { createSupabaseServiceClient } from '../../../../lib/supabase';
 import { base64ToBytes } from '../../../../lib/crypto/encoding';
@@ -137,8 +138,10 @@ export const POST: APIRoute = async (context) => {
       await claim.giveBack();
       return stop(passwordRefused(setError));
     }
+    await noteEvent(context, userId, 'passwordChanged');
     void sendSecurityMail(account, 'passwordChanged', { origin: context.url.origin });
     const removed = await removeFactors(service, userId);
+    if (removed) await noteEvent(context, userId, 'recoveryCodeUsed');
     if (removed) void sendSecurityMail(account, 'mfaRecovered', { origin: context.url.origin });
     // The new password counts all the same; the sign-in then asks for the factor, and the code still works there
     else await claim.giveBack();
@@ -164,6 +167,7 @@ export const POST: APIRoute = async (context) => {
   let { error: othersError } = await locals.supabase.auth.signOut({ scope: 'others' });
   if (othersError) ({ error: othersError } = await locals.supabase.auth.signOut({ scope: 'others' }));
   if (othersError) console.error('[auth] Ending the other sessions after a seed reset failed:', errorCode(othersError));
+  await noteEvent(context, userId, 'passwordChanged');
   return finish(true);
 };
 

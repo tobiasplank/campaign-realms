@@ -30,6 +30,8 @@ export interface SessionAssurance {
   confirmed: ConfirmedBy | null;
   /** When the session was used last; missing when the server has no note of it */
   use?: SignInUse;
+  /** Missing like `use`; false until the list of devices knows what it runs on */
+  described?: boolean;
 }
 
 export type MfaGateResult = 'pass' | 'challenge' | 'setup';
@@ -114,7 +116,7 @@ export async function readSessionAssurance(supabase: SupabaseClient<Database>, u
     const note = await readConfirmation(createSupabaseServiceClient(), user.id, stored.session?.access_token);
     if (note === undefined && data?.currentLevel === 'aal1') return null;
     const assurance = sessionAssurance(user, data?.currentLevel, data?.currentLevel === 'aal1' ? note?.method : null);
-    return assurance && note ? { ...assurance, use: note.use } : assurance;
+    return assurance && note ? { ...assurance, use: note.use, described: note.described } : assurance;
   } catch (err) {
     console.error('[auth] Reading the assurance level failed:', errorCode(err));
     return null;

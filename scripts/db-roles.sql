@@ -3593,12 +3593,44 @@ begin
   perform pg_temp.expect('nor after an end on purpose', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user), '135');
   delete from auth.sessions where user_id = v_user;
 
+  -- Where the account is signed in and what changed about it (20261230130000_devices_and_history.sql)
+  delete from public.confirmed_sessions where user_id = v_user;
+  perform pg_temp.expect('nobody lists devices', pg_temp.try_as('player', format('select * from public.list_account_sessions(%L)', v_user)), '42501');
+  perform pg_temp.expect('nobody ends one', pg_temp.try_as('player', format('select public.end_account_session(%L, %L)', v_user, v_session)), '42501');
+  perform pg_temp.expect('nobody replaces codes', pg_temp.try_as('player', format('select public.replace_recovery_codes(%L, array[''a''])', v_user)), '42501');
+  perform pg_temp.expect('nobody reads the history', pg_temp.try_as('player', 'select 1 from public.account_events'), '42501');
+  for v_step in 1..5 loop
+    insert into auth.sessions (id, user_id, aal, created_at) values (('0190a000-0000-7000-8000-00000000000' || v_step)::uuid, v_user, case v_step when 4 then 'aal2' else 'aal1' end::auth.aal_level, now() - v_step * interval '1 hour');
+  end loop;
+  -- 3 never showed a second factor, 4 has an app and no note, 5 ran out
+  insert into public.confirmed_sessions (session_id, user_id, method, used_at, browser) values
+    ('0190a000-0000-7000-8000-000000000001', v_user, 'mail', now() - interval '2 days', 'Assistant'),
+    ('0190a000-0000-7000-8000-000000000002', v_user, 'mail', now(), 'Firefox'),
+    ('0190a000-0000-7000-8000-000000000005', v_user, 'mail', now() - interval '31 days', 'Chrome');
+  perform pg_temp.expect('the sign-ins that count, last used first', (select string_agg(right(session_id::text, 1) || coalesce(browser, ''), ',') from public.list_account_sessions(v_user)), '2Firefox,4,1Assistant');
+  perform pg_temp.expect('nobody else''s', (select count(*)::text from public.list_account_sessions(v_other)), '0');
+  insert into public.trusted_devices (user_id, kind, factor, secret_hash) values (v_user, 'assistant', 'mail', pg_temp.dig('e'));
+  perform pg_temp.expect('not from another account', public.end_account_session(v_other, '0190a000-0000-7000-8000-000000000002')::text, 'false');
+  perform pg_temp.expect('one ends', public.end_account_session(v_user, '0190a000-0000-7000-8000-000000000002')::text, 'true');
+  perform pg_temp.expect('with its note, the others stay', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where user_id = v_user), '15');
+  perform pg_temp.expect('the assistant is still remembered', (select count(*)::text from public.trusted_devices where user_id = v_user), '1');
+  perform public.end_account_session(v_user, '0190a000-0000-7000-8000-000000000001');
+  perform pg_temp.expect('until its own ends', (select count(*)::text from public.trusted_devices where user_id = v_user), '0');
+  perform pg_temp.expect('twice is no error', public.end_account_session(v_user, '0190a000-0000-7000-8000-000000000001')::text, 'false');
+  perform public.replace_recovery_codes(v_user, array(select repeat(md5(v_round || n::text), 2) from generate_series(1, 8) n)) from generate_series(1, 2) v_round;
+  perform pg_temp.expect('eight codes, never more', (select count(*)::text from public.user_recovery_codes where user_id = v_user), '8');
+  insert into public.account_events (user_id, event, created_at) values (v_user, 'passwordChanged', now() - interval '179 days'), (v_user, 'appOn', now() - interval '181 days'), (v_other, 'newDevice', now());
+  perform private.purge_account_events();
+  perform pg_temp.expect('changes for 180 days', (select string_agg(event, ',' order by created_at) from public.account_events), 'passwordChanged,newDevice');
+  delete from auth.sessions where user_id = v_user;
+  delete from public.confirmed_sessions where user_id = v_user;
+
   -- Everything goes with the account
   insert into public.trusted_devices (user_id, kind, factor, secret_hash) values (v_other, 'browser', 'mail', pg_temp.dig('a'));
   insert into public.confirmed_sessions (session_id, user_id, method) values (gen_random_uuid(), v_other, 'mail');
   perform public.open_sign_in_attempt(v_other, v_session, false, pg_temp.dig('d'), pg_temp.dig('1'), 'sealed');
   delete from auth.users where id = v_other;
-  perform pg_temp.expect('nothing of a deleted account', ((select count(*) from public.trusted_devices where user_id = v_other) + (select count(*) from public.confirmed_sessions where user_id = v_other) + (select count(*) from public.sign_in_attempts where user_id = v_other))::text, '0');
+  perform pg_temp.expect('nothing of a deleted account', ((select count(*) from public.trusted_devices where user_id = v_other) + (select count(*) from public.confirmed_sessions where user_id = v_other) + (select count(*) from public.sign_in_attempts where user_id = v_other) + (select count(*) from public.account_events where user_id = v_other))::text, '0');
   raise notice 'A second factor for every account: codes, devices, their ends and the pause.';
 end;
 $second_factor$;

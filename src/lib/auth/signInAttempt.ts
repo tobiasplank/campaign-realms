@@ -44,7 +44,7 @@ export const forgetSecret = ({ cookies }: Pick<Context, 'cookies'>): void => coo
 
 const sendCode = (context: Context, user: Pick<User, 'email' | 'user_metadata'>, code: string, confirms: boolean): Promise<boolean> =>
   user.email
-    ? sendMail(signInCodeMail({ to: user.email, locale: mailLocale(user.user_metadata), origin: context.url.origin, at: new Date(), device: describeDevice(context.request.headers.get('user-agent')), code, confirms }))
+    ? sendMail(signInCodeMail({ to: user.email, locale: mailLocale(user.user_metadata), origin: context.url.origin, at: new Date(), device: describeDevice(context.request.headers), code, confirms }))
     : Promise.resolve(false);
 
 /** The database's word for "no more mails now": too many got out, or too many didn't */

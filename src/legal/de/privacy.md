@@ -27,7 +27,7 @@ Mit netcup haben wir einen Vertrag über die Auftragsverarbeitung gemäß Art. 2
 
 Wir nutzen Dienste der Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA („Cloudflare“) für die Namensauflösung (DNS), die verschlüsselte Anbindung unseres Servers (Cloudflare Tunnel) und den Schutz vor Angriffen und Überlastung.
 
-Anfragen deines Browsers werden über das Netzwerk von Cloudflare an unseren Server weitergeleitet. Dabei verarbeitet Cloudflare technische Daten wie deine IP-Adresse, Angaben zu Browser und Gerät, die aufgerufenen Adressen und Informationen zum Datenverkehr. Ende-zu-Ende-verschlüsselte Inhalte kann Cloudflare nicht lesen.
+Anfragen deines Browsers werden über das Netzwerk von Cloudflare an unseren Server weitergeleitet. Dabei verarbeitet Cloudflare technische Daten wie deine IP-Adresse, Angaben zu Browser und Gerät, die aufgerufenen Adressen und Informationen zum Datenverkehr. Außerdem leitet Cloudflare aus deiner IP-Adresse das Land ab und teilt es uns als Kürzel mit. Ende-zu-Ende-verschlüsselte Inhalte kann Cloudflare nicht lesen.
 
 Rechtsgrundlage ist unser berechtigtes Interesse an der Verfügbarkeit und Sicherheit von Campaign Realms (Art. 6 Abs. 1 lit. f DSGVO). Datenübermittlungen in die USA stützen sich auf die Standardvertragsklauseln der Europäischen Kommission. Cloudflare ist zudem unter dem EU-US Data Privacy Framework zertifiziert:<br>
 <https://www.dataprivacyframework.gov/participant/5666>
@@ -52,7 +52,13 @@ Die Registrierung ist nur mit einem persönlichen Registrierungslink möglich. Z
 
 Für dein Konto speichern wir deine E-Mail-Adresse, deinen Benutzernamen, optional einen Anzeigenamen und ein Profilbild, dein Passwort ausschließlich als nicht umkehrbaren Hashwert, deine Sprach- und Darstellungseinstellungen, die Zeitpunkte von Registrierung, Bestätigung und letzter Anmeldung sowie, falls eingerichtet, die Daten der Zwei-Faktor-Authentifizierung. Außerdem speichern wir die öffentlichen Teile deiner Schlüssel und deinen verschlüsselten Schlüsseltresor.
 
-Damit wir dich auf eine Anmeldung mit einem neuen Gerät hinweisen können, speichern wir zu jedem Gerät, mit dem du dich angemeldet hast, eine zufällige Kennung als nicht umkehrbaren Hashwert sowie den Zeitpunkt der ersten Anmeldung und der letzten Nutzung. IP-Adresse, Browser und Betriebssystem speichern wir dabei nicht; die beiden letzten stehen nur in der E-Mail. Die Einträge löschen wir 30 Tage nach der letzten Nutzung des Geräts oder mit deinem Konto. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
+Damit wir dich auf eine Anmeldung mit einem neuen Gerät hinweisen können, speichern wir zu jedem Gerät, mit dem du dich angemeldet hast, eine zufällige Kennung als nicht umkehrbaren Hashwert sowie den Zeitpunkt der ersten Anmeldung und der letzten Nutzung. Diese Einträge löschen wir 30 Tage nach der letzten Nutzung des Geräts oder mit deinem Konto.
+
+In deinen Einstellungen siehst du, wo du gerade angemeldet bist, und kannst jedes Gerät einzeln abmelden. Dafür speichern wir zu jeder Anmeldung den Namen des Browsers und des Betriebssystems, das Land, aus dem sie kam, sowie den Zeitpunkt der Anmeldung und der letzten Nutzung. Wir löschen diese Angaben, sobald die Anmeldung endet, spätestens 30 Tage nach der letzten Nutzung.
+
+Unter „Sicherheit deines Kontos“ zeigen wir dir, was sich an deinem Konto geändert hat, etwa eine Anmeldung mit einem neuen Gerät, ein geändertes Passwort oder neue 12 Wörter. Dazu speichern wir die Art der Änderung, den Zeitpunkt, den Namen des Browsers und des Betriebssystems und das Land. Diese Einträge löschen wir nach 180 Tagen oder mit deinem Konto.
+
+Das Land teilt uns Cloudflare als Länderkürzel mit; es wird aus deiner IP-Adresse abgeleitet. Die IP-Adresse selbst, eine Stadt oder einen genaueren Standort speichern wir für diese Zwecke nicht. Geräteliste und Verlauf siehst in der App nur du. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
 
 Zum Schutz vor dem Ausprobieren von Passwörtern zählen wir fehlgeschlagene Anmeldungen je Konto und Internetanschluss. Dafür merken wir uns deine IP-Adresse und dein Konto in unkenntlicher Form im Arbeitsspeicher, höchstens 60 Minuten. Rechtsgrundlage ist unser berechtigtes Interesse an der Sicherheit der Konten (Art. 6 Abs. 1 lit. f DSGVO).
 
