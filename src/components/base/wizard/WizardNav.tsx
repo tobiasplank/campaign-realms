@@ -1,11 +1,12 @@
 /**
  * WizardNav: step list on the left side of a wizard.
- * Top-level steps are numbered, child steps are indented with a dot,
- * footer steps (e.g. deletion) sit at the bottom, separated.
+ * Top-level steps are numbered, child steps are indented with a dot (those of
+ * a named group only while it is open, groups.ts), footer steps (e.g. deletion) sit at the bottom, separated.
  */
 import { Fragment, type ReactNode } from 'react';
 import Icon from '../Icon';
 import Tag from '../Tag';
+import { wizardEntries } from './groups';
 import type { WizardStep } from './types';
 import type { WizardState } from './useWizard';
 
@@ -24,6 +25,7 @@ function stepState<TData>(wizard: WizardState<TData>, step: WizardStep<TData>) {
 }
 
 export default function WizardNav<TData>({ wizard, title, counterTemplate, footerNote }: WizardNavProps<TData>) {
+  const entries = wizardEntries(wizard.topLevel, wizard.currentKey);
   const counter = wizard.position
     ? counterTemplate
         .replace('{current}', String(wizard.position.current))
@@ -39,8 +41,9 @@ export default function WizardNav<TData>({ wizard, title, counterTemplate, foote
         </div>
 
         <ol className="flex flex-col gap-1">
-          {wizard.topLevel.map((step, index) => {
-            const state = stepState(wizard, step);
+          {entries.map(({ step, label, steps, all, open }, index) => {
+            const group = step.group !== undefined;
+            const state = !group ? stepState(wizard, step) : open ? 'current' : all.every(({ key }) => wizard.isComplete(key)) ? 'complete' : 'upcoming';
             return (
               <Fragment key={step.key}>
                 <li>
@@ -48,7 +51,8 @@ export default function WizardNav<TData>({ wizard, title, counterTemplate, foote
                     type="button"
                     className="realm-wizard-nav__item"
                     data-state={state}
-                    aria-current={state === 'current' ? 'step' : undefined}
+                    aria-current={state === 'current' && !(group && steps.length > 0) ? 'step' : undefined}
+                    aria-expanded={group && all.length > 1 ? open : undefined}
                     onClick={() => wizard.goTo(step.key)}
                   >
                     <span className="realm-wizard-nav__marker" aria-hidden="true">
@@ -56,15 +60,15 @@ export default function WizardNav<TData>({ wizard, title, counterTemplate, foote
                     </span>
                     {step.badge ? (
                       <span className="flex min-w-0 flex-col items-start gap-1">
-                        <span className="truncate">{step.label}</span>
+                        <span className="truncate">{label}</span>
                         <Tag variant="gold">{step.badge}</Tag>
                       </span>
                     ) : (
-                      <span className="truncate">{step.label}</span>
+                      <span className="truncate">{label}</span>
                     )}
                   </button>
                 </li>
-                {step.children?.map((child) => {
+                {steps.map((child) => {
                   const childState = stepState(wizard, child);
                   return (
                     <li key={child.key}>

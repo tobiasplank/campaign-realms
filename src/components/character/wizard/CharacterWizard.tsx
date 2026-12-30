@@ -380,27 +380,30 @@ export function Editor({
     build.classStep,
     build.originStep,
     build.abilitiesStep,
-    build.alignmentStep,
     {
       key: 'details',
       label: t.steps.details,
+      group: t.groups.person,
       validate: (draft) => (draft.name.trim() ? null : t.validation.nameRequired),
       render: () => <StepDetails {...stepProps} />,
+      children: [
+        build.alignmentStep,
+        ...(sharing
+          ? [
+              {
+                key: 'sharing',
+                label: t.steps.sharing,
+                render: () => (
+                  <div className="space-y-6">
+                    <WizardStepHeader title={t.sharingStep.title} description={t.sharingStep.text} />
+                    <CampaignSharing record={sharing.record} identity={identity} campaign={sharing.campaign} beforeChange={saveBeforeShare} dictionary={dictionary} />
+                  </div>
+                ),
+              },
+            ]
+          : []),
+      ],
     },
-    ...(sharing
-      ? [
-          {
-            key: 'sharing',
-            label: t.steps.sharing,
-            render: () => (
-              <div className="space-y-6">
-                <WizardStepHeader title={t.sharingStep.title} description={t.sharingStep.text} />
-                <CampaignSharing record={sharing.record} identity={identity} campaign={sharing.campaign} beforeChange={saveBeforeShare} dictionary={dictionary} />
-              </div>
-            ),
-          },
-        ]
-      : []),
     {
       key: 'summary',
       label: t.steps.summary,

@@ -25,7 +25,7 @@ export const texts: typeof english = {
       classOptions: "Klassenoptionen",
       subclass: "Unterklasse",
       spells: "Zauber",
-      origin: "Herkunft",
+      origin: "Hintergrund",
       species: "Spezies",
       languages: "Sprachen",
       abilities: "Attributswerte",
@@ -34,6 +34,13 @@ export const texts: typeof english = {
       sharing: "Freigaben",
       party: "Gruppe",
       summary: "Zusammenfassung",
+    },
+    /** Gruppen der Schritte in der Navigation */
+    groups: {
+      class: "Klasse",
+      origin: "Herkunft",
+      abilities: "Werte",
+      person: "Person",
     },
     autosave: {
       idle: "Wird beim Arbeiten automatisch gespeichert.",

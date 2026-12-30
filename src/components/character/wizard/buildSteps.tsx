@@ -121,6 +121,7 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
   const classStep: WizardStep<CharacterDraft> = {
     key: key('class'),
     label: t.steps.class,
+    group: t.groups.class,
     validate: (draft) => (!draft.build.class ? t.validation.classRequired : classIssue ? labels.issue(classIssue) : null),
     children: classChildren,
     render: () => (
@@ -138,6 +139,7 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
   const originStep: WizardStep<CharacterDraft> = {
     key: key('origin'),
     label: t.steps.origin,
+    group: t.groups.origin,
     validate: (draft) =>
       !draft.build.background ? t.validation.backgroundRequired : openSlots((slot) => slot.source === 'background') ? t.validation.choicesOpen : null,
     children: [
@@ -161,6 +163,7 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
   const abilitiesStep: WizardStep<CharacterDraft> = {
     key: key('abilities'),
     label: t.steps.abilities,
+    group: t.groups.abilities,
     validate: () => {
       const open = issues.filter((issue) => issue.severity !== 'warning');
       if (open.some((issue) => issue.code.startsWith('abilities.'))) return t.validation.abilitiesRequired;

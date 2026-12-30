@@ -23,7 +23,7 @@ export const texts = {
       classOptions: "Class options",
       subclass: "Subclass",
       spells: "Spells",
-      origin: "Origin",
+      origin: "Background",
       species: "Species",
       languages: "Languages",
       abilities: "Ability Scores",
@@ -32,6 +32,13 @@ export const texts = {
       sharing: "Sharing",
       party: "Party",
       summary: "Summary",
+    },
+    /** Groups of the steps in the navigation */
+    groups: {
+      class: "Class",
+      origin: "Origin",
+      abilities: "Scores",
+      person: "Person",
     },
     autosave: {
       idle: "Saved automatically while you work.",
