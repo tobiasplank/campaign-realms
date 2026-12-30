@@ -55,7 +55,7 @@ export default function ConsumablesDialog({ waters, onDrinkWater, onFillWater, i
         {waters.length > 0 && (
           <ul className="realm-surface realm-list-rule px-3 py-1">
             {waters.map((water) => (
-              <li key={water.ref} className="flex flex-wrap items-center gap-x-3">
+              <li key={water.ref} className="flex flex-wrap items-center gap-x-3 py-1.5">
                 {picture(water.ref)}
                 <span className="min-w-32 flex-1 py-2">
                   {name(water.label)}
@@ -84,7 +84,7 @@ export default function ConsumablesDialog({ waters, onDrinkWater, onFillWater, i
               const cures = curesOf(item);
               const verb = e.verbs[consumeOf(item)?.verb ?? 'apply'];
               return (
-                <li key={`${entry.ref}|${entry.condition ?? ''}`} className="flex items-center gap-3">
+                <li key={`${entry.ref}|${entry.condition ?? ''}`} className="flex items-center gap-3 py-1.5">
                   {picture(entry.ref)}
                   <span className="min-w-0 flex-1 py-2">
                     {name(labelOf(entry))}
