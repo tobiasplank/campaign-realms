@@ -239,6 +239,7 @@ const withStorages = (known: InventoryResponse, response: InventoryResponse): In
 });
 
 // Only a plundered shop has papers
+const CancelDialog = later(() => import('./CancelDialog'));
 const PlunderPapers = later(() => import('./PlunderPapers'), { spinner: true });
 /** As in PlunderPapers.tsx, which is loaded late */
 const STAYS = 'stay';
@@ -1349,6 +1350,7 @@ function DistributionFlow(props: Inner & { context: WizardContext; parties: Retu
       onSubmit={() => void submit()}
       cancelHref={props.backHref}
       isDirty={data !== INITIAL}
+      askDiscard={({ stay, leave }) => <CancelDialog dictionary={dictionary} stillOffered={loot?.stillOffered === true} onStay={stay} onLeave={leave} />}
       notice={lackingNotice ?? notice}
       contentTopSays={uncertain.length > 0 ? lockedText : null}
       stopped={!isDm && (locked || context.lacking === true)}

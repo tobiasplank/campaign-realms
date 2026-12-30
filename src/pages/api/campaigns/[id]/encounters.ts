@@ -11,7 +11,8 @@
  *       Always with the list of paused encounters (`paused`) and the pauses
  *       of the encounter whose events are sent (`pauses`; plan 20261221/02,
  *       phase 4). For DM roles with the latest distribution of the loot of
- *       the ended one (`loot`; null while nothing was handed out)
+ *       the ended one (`loot`; null while nothing was handed out), or the
+ *       time a DM role skipped it (`lootSkipped`; null otherwise)
  *       ?encounter=<id>  that ended or paused encounter instead, with the
  *                        events still stored (fight reports written
  *                        afterwards, S1b; hit points of a paused fight)
@@ -24,7 +25,8 @@
  *       ?history=1       the ended encounters the campaign keeps (module
  *                        option `history`): ids, start and end (S1b); for DM
  *                        roles also those the clean-up keeps because somebody
- *                        hasn't taken over the result (`unconfirmed`)
+ *                        hasn't taken over the result (`unconfirmed`), and
+ *                        when the loot was handed out or skipped (`loot`)
  *       ?bookings=<id>   DM roles: who took over the result of that encounter,
  *                        and when their play states were stored last (`stored`)
  * POST  { action: 'start', characterIds }          DM roles: start one with these player characters
@@ -34,6 +36,7 @@
  *       { action: 'end', encounterId }             DM roles: end a running or paused one
  *       { action: 'discard', encounterId }         DM roles: removes the encounter they just started, when its first events failed;
  *                                                  refused once another member has sent something to it
+ *       { action: 'skipLoot', encounterId }        DM roles: nobody hands out the loot of this ended one; refused once it was
  *       { action: 'append', encounterId, scope, keyVersion, iv, ciphertext }
  *       { action: 'confirm', encounterId, characterId, seq }  the owner: the stored play state contains the ended fight
  *       { action: 'handover', encounterId, characterId, requestId, keyVersion, iv, ciphertext }
@@ -127,17 +130,19 @@ export const GET: APIRoute = async (context) => {
     // Fights the clean-up keeps for a missing confirmation stay in reach of the DM roles, who can hand the values over
     const { data: waiting, error: waitingError } = await supabase.rpc('unconfirmed_encounters', { p_campaign_id: campaignId });
     const unconfirmed = (waiting ?? []).slice(0, UNCONFIRMED_MAX);
-    const [{ data: rows, error: historyError }, { data: extra, error: extraError }] = await Promise.all([
+    const [{ data: rows, error: historyError }, { data: extra, error: extraError }, handled] = await Promise.all([
       keep === 0 ? none : ended().limit(keep === 'all' ? HISTORY_MAX : Math.min(keep, HISTORY_MAX)),
       unconfirmed.length === 0 ? none : ended().in('id', unconfirmed),
+      // RLS shows the rows to DM roles only
+      allPages('encounters', (from, to) => supabase.from('campaign_encounter_loot').select('encounter_id, distributed_at, skipped').eq('campaign_id', campaignId).order('encounter_id').range(from, to)),
     ]);
     const historyFailed = waitingError ?? historyError ?? extraError;
-    if (historyFailed) {
-      console.error('[encounters] Loading the history failed:', historyFailed.code);
+    if (historyFailed || !handled) {
+      if (historyFailed) console.error('[encounters] Loading the history failed:', historyFailed.code);
       return contentError('loadFailed', 500, locale);
     }
     const listed = new Map([...(rows ?? []), ...(extra ?? [])].flatMap((row) => (row.ended_at ? [[row.id, { id: row.id, startedAt: row.started_at, endedAt: row.ended_at, tracked: row.tracks_bookings }] as const] : [])));
-    return json({ success: true, fights: [...listed.values()].sort((a, b) => b.endedAt.localeCompare(a.endedAt)), unconfirmed });
+    return json({ success: true, fights: [...listed.values()].sort((a, b) => b.endedAt.localeCompare(a.endedAt)), unconfirmed, loot: handled.map((row) => ({ id: row.encounter_id, at: row.distributed_at, skipped: row.skipped })) });
   }
 
   // ?bookings=<id>: which characters took over the result (phase 3); RLS shows the rows to DM roles
@@ -218,13 +223,16 @@ export const GET: APIRoute = async (context) => {
 
   // RLS shows the row to DM roles only
   let loot: LootHandedOut | null = null;
+  // Apart from `loot`, which open pages of the release before read strictly: to them skipped loot is still to be handed out
+  let lootSkipped: string | null = null;
   if (ended) {
-    const { data: handed, error: lootError } = await supabase.from('campaign_encounter_loot').select('distribution_id, distributed_at').eq('encounter_id', ended.id).maybeSingle();
+    const { data: handed, error: lootError } = await supabase.from('campaign_encounter_loot').select('distribution_id, distributed_at, skipped').eq('encounter_id', ended.id).maybeSingle();
     if (lootError) {
       console.error('[encounters] Loading the distribution failed:', lootError.code);
       return contentError('loadFailed', 500, locale);
     }
-    if (handed) loot = { distributionId: handed.distribution_id, at: handed.distributed_at };
+    if (handed?.skipped) lootSkipped = handed.distributed_at;
+    else if (handed) loot = { distributionId: handed.distribution_id, at: handed.distributed_at };
   }
 
   let events: EncounterEnvelope[] = [];
@@ -258,6 +266,7 @@ export const GET: APIRoute = async (context) => {
     encounter: running,
     ended,
     loot,
+    lootSkipped,
     paused,
     unbooked,
     pauses,
@@ -293,6 +302,12 @@ export const POST: APIRoute = async (context) => {
 
   if (body.action === 'end' || body.action === 'pause' || body.action === 'resume') {
     const { error } = await supabase.rpc(`${body.action}_encounter` as const, { p_encounter_id: encounterId });
+    if (error) return contentWriteError(error, locale);
+    return json({ success: true });
+  }
+
+  if (body.action === 'skipLoot') {
+    const { error } = await supabase.rpc('skip_encounter_loot', { p_campaign_id: campaignId, p_encounter_id: encounterId });
     if (error) return contentWriteError(error, locale);
     return json({ success: true });
   }

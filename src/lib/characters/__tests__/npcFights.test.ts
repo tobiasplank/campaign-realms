@@ -27,6 +27,7 @@ const fight = (list: EncounterEvent[], more: Partial<LoadedEncounter> = {}): Loa
   encounter: null,
   ended: null,
   loot: null,
+  lootSkipped: null,
   paused: [{ id: FIGHT, startedAt: '2026-12-23T15:00:00Z', pausedAt: '2026-12-23T15:31:00Z' }],
   unbooked: [],
   events: list,

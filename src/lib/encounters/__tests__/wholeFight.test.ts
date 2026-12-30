@@ -123,7 +123,7 @@ describe('whether a browser reads the whole fight', () => {
 });
 
 describe('what waits for the key', () => {
-  const fight = (locked: number, id?: string): LoadedEncounter => ({ encounter: id ? { id, startedAt: at, startedBy: null } : null, ended: null, loot: null, paused: [], unbooked: [], events: [], authority: { dmIds: new Set(), owners: new Map() }, unreadable: locked, locked, lockedPublic: locked });
+  const fight = (locked: number, id?: string): LoadedEncounter => ({ encounter: id ? { id, startedAt: at, startedBy: null } : null, ended: null, loot: null, lootSkipped: null, paused: [], unbooked: [], events: [], authority: { dmIds: new Set(), owners: new Map() }, unreadable: locked, locked, lockedPublic: locked });
   const paused = (id: string, day: number, locked = 0): PausedFight => ({ id, startedAt: at, pausedAt: `2026-12-0${day}T20:00:00Z`, loaded: fight(locked) });
   const unbooked = (id: string, day: number, locked = 0): UnbookedFight => ({ id, characterId: 'x', startedAt: at, endedAt: `2026-12-0${day}T20:00:00Z`, lastSeq: 3, loaded: fight(locked) });
   const ids = (input: Parameters<typeof fightsToBook>[1]) => fightsToBook('c1', input).map((item) => item.id);

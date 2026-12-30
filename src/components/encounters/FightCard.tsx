@@ -35,6 +35,16 @@ export function FightTag({ status, dictionary }: { status: FightStatus; dictiona
   );
 }
 
+/** DM roles: nobody has handed out or skipped what this fight gave */
+export function RewardTag({ dictionary }: { dictionary: TranslationDictionary }) {
+  return (
+    <span className="realm-fight-tag" data-status="reward">
+      <Icon name="gift" />
+      {dictionary.encounters.reward.open}
+    </span>
+  );
+}
+
 /** Heads sit in the upper part of the square pictures; the painted fog figures stand a little lower */
 const FOCUS = { picture: 25, art: 35 };
 
