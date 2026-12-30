@@ -96,9 +96,9 @@ export function logTools({ session }: ToolContext): Tool[] {
         try {
           const open = await session.open(publicId);
           const [page, dictionary] = await Promise.all([loadLogPage(open.summary.id, open.identity, { ...DEFAULT_LOG_FILTER, severities, categories }, offset), loadTranslations(lang)]);
-          if (!page.entries.length) return { text: offset ? 'No more entries.' : 'No log entries match.' };
+          if (!page.entries.length && !page.hasMore) return { text: offset ? 'No more entries.' : 'No log entries match.' };
           const names = await namesFor(open, page.entries, page.people);
-          const more = page.hasMore ? `\n\nMore entries: call again with offset ${offset + page.entries.length}.` : '';
+          const more = page.hasMore ? `\n\nMore entries: call again with offset ${page.next}.` : '';
           return { text: `${logLines(page.entries, dictionary.campaignLogs, names)}${more}` };
         } catch (err) {
           return fail(explain(err));

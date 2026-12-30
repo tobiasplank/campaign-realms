@@ -35,7 +35,8 @@ import {
   type CurrencyBook,
   type StandardCoin,
 } from '../../../lib/campaign/currency';
-import { loadCurrencyBook, saveCurrencyBook, uploadCoinImage, type OpenCurrencyBook } from '../../../lib/campaign/currencyStore';
+import { loadCurrencyBook, saveCurrencyBook, type OpenCurrencyBook } from '../../../lib/campaign/currencyStore';
+import { uploadCoinImage } from '../../../lib/campaign/coinUpload';
 import { ContentRequestError } from '../../../lib/campaignContent/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';

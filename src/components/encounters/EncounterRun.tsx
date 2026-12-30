@@ -31,6 +31,7 @@ import { decidedResult } from '../../lib/encounters/state';
 import { attacksPerAction } from '../../lib/play/attacks';
 import { formatMessage } from '../../lib/ui/format';
 import { useSrdPictures } from '../../lib/srd/useSrdPicture';
+import { OCCUPIED } from '../../lib/ui/occupied';
 import { showToast } from '../../lib/ui/toast';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import RollLogButton from '../play/RollLogButton';
@@ -357,7 +358,7 @@ export default function EncounterRun(props: EncounterRunProps) {
       <div className="space-y-4">
 
       {!lobby && !chasing && current && !state.ended && (
-        <section className="space-y-2" aria-labelledby="now-acting">
+        <section {...(myTurn ? OCCUPIED : {})} className="space-y-2" aria-labelledby="now-acting">
           <h3 id="now-acting" className={`font-semibold uppercase tracking-wider text-accent ${myTurn ? 'font-serif text-lg' : 'text-2xs'}`}>
             {myTurn ? t.yourTurn : t.nowActing}
           </h3>

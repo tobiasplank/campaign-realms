@@ -19,8 +19,9 @@ export function useDmAutomat(
   userId: string,
   campaignId: string,
   tables: readonly RealtimeTable[],
-  work: (keys: CampaignKeys, identity: Identity) => Promise<void>,
-  { repeat = true, throttleMs = 1500 }: { repeat?: boolean; throttleMs?: number } = {},
+  /** `first`: nothing was heard yet since the page was made */
+  work: (keys: CampaignKeys, identity: Identity, first: boolean) => Promise<void>,
+  { repeat = true, throttleMs = 1500, catchUp = false }: { repeat?: boolean; throttleMs?: number; /** As in `useRealtime` */ catchUp?: boolean | 'always' } = {},
 ): void {
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [run, setRun] = useState(0);
@@ -45,7 +46,7 @@ export function useDmAutomat(
   }, [identity, userId]);
 
   const trigger = useCallback(() => setRun((count) => count + 1), []);
-  useRealtime(campaignId, tables, trigger, { enabled: identity !== null, throttleMs });
+  useRealtime(campaignId, tables, trigger, { enabled: identity !== null, throttleMs, catchUp });
   useEffect(() => {
     if (!identity || !repeat) return;
     const timer = window.setInterval(trigger, REPEAT_MS);
@@ -60,7 +61,7 @@ export function useDmAutomat(
     }
     running.current = true;
     ensureCampaignKeys(campaignId, identity)
-      .then((keys) => workRef.current(keys, identity))
+      .then((keys) => workRef.current(keys, identity, run === 0))
       .catch((err: unknown) => console.error('[automat] Opening the campaign keys failed:', err))
       .finally(() => {
         running.current = false;

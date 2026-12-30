@@ -37,6 +37,7 @@ export function fakePage() {
     hooks: {
       useMemo: memo,
       useCallback: (fn: unknown, deps: readonly unknown[]) => memo(() => fn, deps),
+      useId: () => 'id',
       useRef: (value: unknown) => memo(() => ({ current: value }), []),
       useState(initial: unknown) {
         const slot = next();

@@ -23,6 +23,8 @@ export interface ToastDetail {
   settle?: () => void;
   /** Another action with its own (translated) label, e.g. a re-roll (M9); runs once and closes the toast */
   action?: { label: string; run: () => void };
+  /** The reader closed a lasting toast or used its action, so it need not be said again */
+  read?: () => void;
   /** What a lasting toast is about: a newer one about the same takes its place, `dismissToast` closes it */
   topic?: string;
 }
@@ -82,9 +84,9 @@ export function showActionToast(message: string, action: { label: string; run: (
 }
 
 /** A toast that stays until it is closed or its action runs, e.g. "Reload" after a deploy (S0b) */
-export function showLastingToast(message: string, action: { label: string; run: () => void } | null, tone: AlertTone = 'info', topic?: string): void {
+export function showLastingToast(message: string, action: { label: string; run: () => void } | null, tone: AlertTone = 'info', topic?: string, read?: () => void): void {
   if (typeof window === 'undefined' || !message) return;
-  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, 0), ...(action ? { action } : {}), ...(topic ? { topic } : {}) } }));
+  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { ...detailFor(message, tone, 0), ...(action ? { action } : {}), ...(topic ? { topic } : {}), ...(read ? { read } : {}) } }));
 }
 
 /** Closes the toast about a topic once what it says is no longer true */
@@ -183,7 +185,7 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
     if (detail.topic) dismiss(detail.topic);
     // An outdated page fails because it is outdated: neither "try again" nor a bug report would help
     const refused = detail.tone === 'danger' && isPageOutdated() && root.dataset.outdatedLabel;
-    const { message, tone, durationMs, undo, settle, action }: ToastDetail = refused ? { ...detail, message: refused, tone: 'warning' } : detail;
+    const { message, tone, durationMs, undo, settle, action, read }: ToastDetail = refused ? { ...detail, message: refused, tone: 'warning' } : detail;
     const fragment = template.content.cloneNode(true) as DocumentFragment;
     const toast = fragment.firstElementChild as HTMLElement | null;
     if (!toast) return;
@@ -192,7 +194,10 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
     if (message.length > STACKED_FROM) toast.dataset.stacked = 'true';
     const messageEl = toast.querySelector<HTMLElement>('[data-alert-message]');
     if (messageEl) messageEl.textContent = message;
-    toast.querySelector('[data-toast-close]')?.addEventListener('click', () => remove(toast));
+    toast.querySelector('[data-toast-close]')?.addEventListener('click', () => {
+      remove(toast);
+      read?.();
+    });
     // Error toasts offer "Report bug" to signed-in users (phase F, ReportDialogs.tsx)
     const report = toast.querySelector<HTMLButtonElement>('[data-toast-report]');
     if (report && tone === 'danger' && root.dataset.reportLabel) {
@@ -232,6 +237,7 @@ export function initToaster(root: HTMLElement, template: HTMLTemplateElement): v
       actionButton.textContent = action.label;
       actionButton.addEventListener('click', () => {
         remove(toast);
+        read?.();
         action.run();
       });
     }

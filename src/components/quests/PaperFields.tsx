@@ -30,7 +30,7 @@ export interface PaperValue {
   board: string;
 }
 
-const PICTURE_PRESET = { maxWidth: 1024, maxHeight: 768, quality: 0.8, targetFormat: 'image/webp' as const };
+const PICTURE_PRESET = { maxWidth: 1024, maxHeight: 768, quality: 0.8 };
 const PREVIEW_STATES: PaperState[] = ['open', ...QUEST_ENDINGS, 'sealed'];
 
 interface PaperFieldsProps {
