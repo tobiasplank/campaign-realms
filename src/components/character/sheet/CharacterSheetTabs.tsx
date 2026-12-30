@@ -14,17 +14,18 @@
  * On phones search and tab bar stay at the top, and swiping sideways moves
  * between the tabs (TabSwipe).
  */
-import { later } from '../../base/Later';
+import { later, reportFailure } from '../../base/Later';
 import { SheetSrdNotice } from '../../content/SrdNotice';
 import { itemSpellGrants } from '../../../lib/play/spellbook';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
 import { scrollerOf } from '../../../lib/ui/scroller';
-import TabSwipe from '../../base/TabSwipe';
+import type TabSwipePart from '../../base/TabSwipe';
 import '../../../styles/sheet-phone.css';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
 import { useAllTranslations } from '../../../i18n/useAllTranslations';
 import '../../../i18n/parts/characters';
+import '../../../i18n/parts/sheetSearch';
 import type { TranslationDictionary } from '../../../i18n/en';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
 import type { CharacterStorySection } from '../../../lib/rules/srd521/parse';
@@ -33,7 +34,8 @@ import type { CharacterBuild, CharacterSheet } from '../../../lib/rules/srd521/t
 import { heal, playLimits, setEquipped, setExhaustion, setLiquids, setPacks, setStowedFuel, setAttuned, setDoses, setCondition, setSustenance, setPlayNotes, type CharacterPlayState, type PlayLimits } from '../../../lib/play/state';
 import type { Change } from '../../play/usePlayState';
 import { undoable } from './takeBack';
-import { searchSheet } from '../../../lib/sheetSearch/search';
+import { EMPTY_RESULT, searchSheet } from '../../../lib/sheetSearch/search';
+import { latePart } from '../../../lib/ui/latePart';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
 import { createRulesLabels, type RulesLabels } from '../labels';
@@ -46,7 +48,7 @@ import type { Companion } from '../../../lib/rules/srd521/companions';
 import { summonSpellOf, type SummonSpell } from '../../../lib/play/summons';
 import { hasSpells, sheetSpellRefs } from '../../../lib/rules/srd521/featureSpells';
 import type { SheetPersona } from './PersonaTab';
-import { buildSheetIndex, type CreatureEntryTerms } from './searchIndex';
+import type { CreatureEntryTerms } from './searchIndex';
 import { COMPANION_PLAY_LIMITS } from '../../../lib/play/companions';
 import type { SpellbookEdit } from './CopySpell';
 
@@ -57,6 +59,10 @@ const InventoryTab = later(() => import('./InventoryTab'), { start: 'seen', spin
 const FeaturesTab = later(() => import('./FeaturesTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
 const PersonaTab = later(() => import('./PersonaTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
 const CompanionsTab = later(() => import('./CompanionsTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
+/** Only who searches needs the index; the field fetches it when it is entered */
+const searchIndex = latePart(() => import('./searchIndex').then(({ buildSheetIndex }) => ({ default: buildSheetIndex })));
+/** Only an addition for fingers: the tabs work before it is there */
+const TabSwipe = later<ComponentProps<typeof TabSwipePart<SheetTab>>>(() => import('../../base/TabSwipe'), { start: 'idle' });
 
 export const SHEET_TABS = ['abilities', 'actions', 'spells', 'inventory', 'features', 'persona', 'companions'] as const;
 export type SheetTab = (typeof SHEET_TABS)[number];
@@ -129,7 +135,7 @@ const watchTouch = (changed: () => void) => {
 export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   const { sheet, build, story, notes, references, content, labels, dictionary, lang, userId, roller, play, toolbar, companions = [], companionEdit, spellbookEdit, inventory = null, portrait, hiddenTabs, companionAction, persona, creature } = props;
   const t = dictionary.characters.sheet;
-  const s = dictionary.characters.search;
+  const s = dictionary.sheetSearch;
   const touch = useSyncExternalStore(watchTouch, () => window.matchMedia(TOUCH).matches, () => false);
   // Spells of the character that summon a creature (only playable characters summon)
   const playable = play !== undefined;
@@ -191,8 +197,22 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
   };
 
   // Search index: every entry with its name in all languages (the other languages load with the first search)
-  const languages = useAllTranslations(query !== '');
+  const searching = query !== '';
+  const languages = useAllTranslations(searching);
+  const [buildSheetIndex, setBuildSheetIndex] = useState(searchIndex.ready);
+  useEffect(() => {
+    if (!searching || buildSheetIndex) return;
+    let active = true;
+    searchIndex.fetch().then(
+      (build) => active && setBuildSheetIndex(() => build),
+      (err: unknown) => active && reportFailure(err, false),
+    );
+    return () => {
+      active = false;
+    };
+  }, [searching, buildSheetIndex]);
   const index = useMemo(() => {
+    if (!searching || !buildSheetIndex) return null;
     const locales = languages.map(({ locale, dictionary: localeDictionary }) => ({
       locale,
       dictionary: localeDictionary,
@@ -210,8 +230,8 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
       creature: creature?.entries,
       companions: [...companions, ...summons].map((companion) => ({ id: companion.id, names: companionSearchNames(companion, monsterIndex), notes: play?.state.companions?.[companion.id]?.notes ?? '' })),
     });
-  }, [languages, sheet, content, build, story, notes, play?.state.notes, play?.state.companions, play?.limits, labels, lang, references, companions, summons, monsterIndex, creature?.entries]);
-  const result = useMemo(() => searchSheet(index, query, lang), [index, query, lang]);
+  }, [searching, buildSheetIndex, languages, sheet, content, build, story, notes, play?.state.notes, play?.state.companions, play?.limits, labels, lang, references, companions, summons, monsterIndex, creature?.entries]);
+  const result = useMemo(() => (index ? searchSheet(index, query, lang) : EMPTY_RESULT), [index, query, lang]);
   const total = [...result.tabCounts.values()].reduce((sum, count) => sum + count, 0);
 
   // Show the first tab with hits when the active one has none; go back once the query is cleared
@@ -277,6 +297,7 @@ export default function CharacterSheetTabs(props: CharacterSheetTabsProps) {
               placeholder={touch ? s.placeholderTouch : s.placeholder}
               clearLabel={s.clear}
               onKeyDown={onSearchKey}
+              onFocus={() => void searchIndex.fetch().catch(() => undefined)}
               inputRef={searchInput}
             />
             <p className="sr-only" role="status" aria-live="polite">

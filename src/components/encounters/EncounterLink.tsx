@@ -8,8 +8,8 @@ import { useEffect } from 'react';
 import { useEncounterLink, type EncounterLinkInput } from './useEncounterLink';
 
 interface EncounterLinkProps extends EncounterLinkInput {
-  /** Whether the character fights in the running encounter */
-  onFighting: (fighting: boolean) => void;
+  /** Whether the character fights in the running encounter; null while nobody knows */
+  onFighting: (fighting: boolean | null) => void;
 }
 
 export default function EncounterLink({ onFighting, ...input }: EncounterLinkProps) {

@@ -78,6 +78,8 @@ export interface PlaySessionValue {
   correctsDeath: boolean;
   /** Name the browser's windows share this play state under; null where they don't */
   channel: string | null;
+  /** Whether the character fights in the running encounter; null while nobody knows */
+  fighting: boolean | null;
 }
 
 /**
@@ -161,7 +163,7 @@ export function PlaySession({
   // DM roles store nothing here: `external` fits what the owner stored
   const { state, limits } = useFittedPlay(stored, own, opened.state?.value, !opened.stateDamaged && writable && !askRoll);
   const play = { ...stored, state };
-  const [fighting, setFighting] = useState(false);
+  const [fighting, setFighting] = useState<boolean | null>(encounterLink ? null : false);
   const characterId = encounterLink?.characterId ?? null;
   const fight = useMemo<SheetFight | null>(
     () =>
@@ -273,7 +275,7 @@ export function PlaySession({
   }, [build, content]);
   return (
     <SheetFightContext.Provider value={fight}>
-      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions, correctsDeath: !requestLink, channel: channel ?? null })}
+      {children({ play, sheet: playSheet, restSwaps, limits, roller, conditions, correctsDeath: !requestLink, channel: channel ?? null, fighting })}
       {/* Automatic bookings run on the one page that stores (S2) */}
       {encounterLink && (
         <EncounterLink
