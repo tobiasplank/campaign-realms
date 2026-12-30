@@ -43,7 +43,7 @@ import { membersOf } from '../../../lib/campaign/parties';
 import { isCharacterInactive, isPartyInactive } from '../../../lib/campaign/roster';
 import { PartyFilter } from './CampaignParties';
 import { usePartyData } from './usePartyData';
-import { AdvancementMarker } from '../players/CharacterOverview';
+import AdvancementMarker from '../players/AdvancementMarker';
 import { useCharacterMenu, type MenuCharacter } from '../players/CharacterMenu';
 import { useRoster } from '../players/useRoster';
 import { useAdvancementFlags } from '../players/useAdvancementFlags';
@@ -299,7 +299,6 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
     const own = row.ownerId === props.userId;
     return { id: row.id, publicId: row.publicId, name: nameOf(row), npc: false, mine: own, reserve: row.reserve, passable: own && row.passable };
   };
-  const opened = visible.find((row) => row.id === menu.openRow);
 
   const mainOwn = hasOwnZone(props) ? (rows.find((row) => row.mine && !isCharacterInactive(roster, row.id)) ?? null) : null;
   const group = visible.filter((row) => row !== mainOwn);
@@ -319,7 +318,7 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
   };
   const picture = (row: Row, className: string) => <PortraitImage portrait={row.card?.portrait ?? null} art={row.card?.art} alt={formatMessage(dictionary.characters.card.portraitAlt, { name: nameOf(row) })} className={className} />;
   const actionMenu = (row: Row) => {
-    const items = menu.items(row.id, target(row));
+    const items = menu.items(target(row));
     return items.length > 0 && <ActionMenu label={formatMessage(dictionary.roster.characterActions, { character: nameOf(row) })} items={items} />;
   };
   // With a single party its name says nothing new
@@ -443,8 +442,6 @@ function Lists({ props, identity, dictionary }: { props: CampaignCharactersProps
               <p className="text-fg-secondary">{members ? p.filterEmpty : props.isDm ? t.group.empty : t.group.emptyPlayer}</p>
             )}
             {running && props.isDm && hurt(group, t.group.unread)}
-            {/* The tiles are too narrow for a panel, so it opens below them */}
-            {opened && menu.panel(opened.id, target(opened))}
             {menu.dialogs}
           </div>
         </GroupZone>

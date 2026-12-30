@@ -208,6 +208,7 @@ export const PARTS = {
       'src/lib/npcs/',
       'src/lib/rbac.ts',
       'src/lib/ui/invite-redeem.ts',
+      'src/styles/party.css',
       'src/pages/api/invites/',
       'src/pages/campaigns/join.astro',
       'src/pages/join/',

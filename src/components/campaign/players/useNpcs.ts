@@ -4,10 +4,11 @@
  * (null while the card is hidden from the caller), who plays them and
  * whether the caller acts for them. Reloads on change signals.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Identity } from '../../../lib/crypto/identity';
-import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { ensureCampaignKeys, type CampaignKeys } from '../../../lib/campaign/keys';
 import { fetchNpcs, openNpcSection } from '../../../lib/npcs/client';
+import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 
@@ -25,19 +26,31 @@ export interface NpcSummary {
   controllerId: string | null;
   canPlay: boolean;
   revealed: boolean;
+  record: NpcRecord;
+}
+
+export interface Npcs {
+  npcs: readonly NpcSummary[];
+  /** What changing them needs; null until they are loaded */
+  loaded: { list: NpcListResponse; keys: CampaignKeys } | null;
+  failed: boolean;
+  reload: () => void;
 }
 
 const LIVE = ['campaign_npcs', 'characters', 'character_key_grants'] as const;
+const NOBODY: readonly NpcSummary[] = [];
 
-export function useNpcSummaries(campaignId: string, identity: Identity): NpcSummary[] {
-  const [npcs, setNpcs] = useState<NpcSummary[]>([]);
+export function useNpcs(campaignId: string, identity: Identity): Npcs {
+  const [state, setState] = useState<Pick<Npcs, 'npcs' | 'loaded'>>({ npcs: NOBODY, loaded: null });
+  const [failed, setFailed] = useState(false);
   const [run, setRun] = useState(0);
-  useRealtime(campaignId, LIVE, () => setRun((count) => count + 1), { throttleMs: 1500 });
+  const reload = useCallback(() => setRun((count) => count + 1), []);
+  useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
   useEffect(() => {
     let active = true;
     (async () => {
       const [list, keys] = await Promise.all([fetchNpcs(campaignId), ensureCampaignKeys(campaignId, identity)]);
-      return Promise.all(
+      const npcs = await Promise.all(
         list.records.map(async (record): Promise<NpcSummary> => {
           const card = await openNpcSection(record, 'card', list, keys, identity).catch(() => null);
           return {
@@ -51,15 +64,24 @@ export function useNpcSummaries(campaignId: string, identity: Identity): NpcSumm
             controllerId: record.settings.controllerId,
             canPlay: record.settings.canPlay,
             revealed: record.settings.revealed,
+            record,
           };
         }),
       );
+      return { npcs, loaded: { list, keys } };
     })()
-      .then((next) => active && setNpcs(next))
-      .catch((err) => console.warn('[npcs] Loading NPC summaries failed:', err));
+      .then((next) => {
+        if (!active) return;
+        setState(next);
+        setFailed(false);
+      })
+      .catch((err) => {
+        console.error('[npcs] Loading failed:', err);
+        if (active) setFailed(true);
+      });
     return () => {
       active = false;
     };
   }, [campaignId, identity, run]);
-  return npcs;
+  return { ...state, failed, reload };
 }

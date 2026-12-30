@@ -105,7 +105,7 @@ export default function NpcCreateDialog({
         <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
           <button
             type="button"
-            className="grid h-28 w-28 shrink-0 place-items-center overflow-hidden rounded-xl border border-line-gold bg-surface-sunken text-fg-muted hover:bg-surface-hover"
+            className="realm-painted-picture grid h-28 w-28 shrink-0 place-items-center overflow-hidden bg-surface-sunken text-fg-secondary hover:bg-surface-hover"
             aria-label={pictureLabel}
             title={pictureLabel}
             disabled={busy}
@@ -115,7 +115,7 @@ export default function NpcCreateDialog({
               <img src={picture.url} alt="" className="h-full w-full object-cover" />
             ) : (
               <span className="flex flex-col items-center gap-1 px-2 text-center text-2xs">
-                <Icon name="image" className="text-2xl text-gold" />
+                <Icon name="image" className="text-2xl" />
                 {dictionary.npcPage.pictureAdd}
               </span>
             )}
@@ -151,12 +151,12 @@ export default function NpcCreateDialog({
             noMatches={t.templateNoMatches}
           />
         )}
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
-            {t.cancel}
-          </Button>
-          <Button type="submit" variant="primary" icon="plus" busy={busy} disabled={!typed.name.trim()}>
+        <div className="flex flex-col items-center gap-1 pt-1">
+          <Button type="submit" variant="primary" className="w-full max-w-80" busy={busy} disabled={!typed.name.trim()}>
             {t.save}
+          </Button>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            {t.cancel}
           </Button>
         </div>
       </form>

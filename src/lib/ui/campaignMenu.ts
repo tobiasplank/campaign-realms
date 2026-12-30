@@ -4,7 +4,7 @@
  * what both show of the page (current area, waiting items). The markup comes
  * from the server and works as plain links without this script.
  */
-import { MENU_AREA_EVENT, MENU_COUNT_EVENT, SHOW_PICTURE_EVENT } from './campaignEvents';
+import { MENU_COUNT_EVENT, SHOW_PICTURE_EVENT } from './campaignEvents';
 import { isObject } from '../validate';
 import { WIDE_WORKSPACE } from './media';
 import { openModal } from './modal';
@@ -46,19 +46,6 @@ function followPage(): void {
       if (long) long.textContent = (item.dataset.countText ?? '{count}').replace('{count}', String(sum));
       if (short) short.textContent = sum > 99 ? '99+' : String(sum);
       item.hidden = sum === 0;
-    }
-  });
-  window.addEventListener(MENU_AREA_EVENT, (event) => {
-    const { area } = detailOf(event);
-    if (typeof area !== 'string') return;
-    for (const item of document.querySelectorAll<HTMLElement>('[data-menu-area], [data-menu-areas]')) {
-      const single = item.dataset.menuArea;
-      const here = single === undefined ? listOf(item.dataset.menuAreas).includes(area) : single === area;
-      if (here) item.setAttribute('aria-current', single === undefined ? 'true' : 'page');
-      else item.removeAttribute('aria-current');
-      // The golden stroke lies under the word: on the item itself in the header, else on its name
-      const word = item.querySelector('[data-word]') ?? item;
-      word?.classList.toggle('realm-chosen', here);
     }
   });
   document.addEventListener('click', (event) => {

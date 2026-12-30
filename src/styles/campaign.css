@@ -27,20 +27,6 @@ svg.realm-crown * {
   fill: color-mix(in srgb, currentColor 35%, transparent);
 }
 
-.realm-crown-tag {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.0625rem 0.5rem;
-  border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
-  border-radius: 999px;
-  background-color: color-mix(in srgb, currentColor 10%, transparent);
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
-}
 
 /* The end of a page scrolls free above the strip of the running fight (campaign-head.css) */
 @media (max-width: 68.74rem) {
