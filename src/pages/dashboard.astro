@@ -24,7 +24,7 @@ import { logApiError } from '../lib/api/errors';
 import { campaignBanner } from '../lib/art';
 import { toAssetProxyUrl } from '../lib/assets';
 import { adminRequest } from '../lib/auth/admin';
-import { campaignApprovalMode } from '../lib/campaign/approvalMode';
+import { campaignApprovalMode, sheetRulesMark } from '../lib/campaign/approvalMode';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
 import { campaignPath } from '../lib/campaign/invites';
 import { lastVisited } from '../lib/campaign/openItems';
@@ -83,6 +83,7 @@ async function loadCampaigns(userId: string): Promise<CampaignCardData[] | null>
       role,
       isGameMaster: isCampaignDm(role),
       approvesAll: campaignApprovalMode(c.module_settings) === 'always',
+      rules: sheetRulesMark(c.character_rules, c.module_settings),
     };
   });
 }
@@ -129,7 +130,7 @@ const [crownRequests, openItems] = await Promise.all([
     supabase,
     campaigns.filter((campaign) => hasCampaignRight(campaign.role, 'transfer_ownership')).map((campaign) => ({ id: campaign.id, title: campaign.name })),
   ),
-  campaigns.length > 0 ? partRead(() => loadOpenItems(supabase, user.id, campaigns.map((campaign) => ({ id: campaign.id, isDm: campaign.isGameMaster, approvesAll: campaign.approvesAll })))) : none,
+  campaigns.length > 0 ? partRead(() => loadOpenItems(supabase, user.id, campaigns.map((campaign) => ({ id: campaign.id, isDm: campaign.isGameMaster, approvesAll: campaign.approvesAll, rules: campaign.rules })))) : none,
 ]);
 const drafts = (characters ?? []).filter((character) => character.status === 'draft' && !character.reserveCampaignId).map(({ id, publicId, updatedAt }) => ({ id, publicId, updatedAt }));
 /** Something may wait that could not be read */
@@ -168,7 +169,7 @@ const counted = (key: 'newReports' | 'proposals', count: number) => t(`dashboard
     <AppNavbar>
       {!user.isAdmin && (
         <nav slot="middle" class="realm-start__nav" aria-label={t('dashboard.navLabel')}>
-          <a href="/dashboard" class="realm-chosen font-bold" aria-current="page">{t('dashboard.overview')}</a>
+          <a href="/dashboard" class="realm-chosen font-bold" aria-current="page">{t('dashboard.title')}</a>
           <a href="/catalog">{t('catalog.navLink')}</a>
         </nav>
       )}

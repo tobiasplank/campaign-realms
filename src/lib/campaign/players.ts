@@ -182,6 +182,7 @@ export async function loadOpenItems(supabase: ServerClient, userId: string, camp
       : none,
   ]);
   noteUnread(parties.error, items.error, answers.error, proposals.error);
+  const rulesOf = new Map(campaigns.map((campaign) => [campaign.id, campaign.rules]));
   const every = new Set(campaigns.filter((campaign) => campaign.approvesAll).map((campaign) => campaign.id));
   const open = [
     ...(proposals.data ?? []).map((row): OpenItem => ({ kind: 'proposal', campaignId: row.campaign_id, characterId: row.character_id, publicId: row.characters.public_id, at: row.updated_at })),
@@ -190,5 +191,5 @@ export async function loadOpenItems(supabase: ServerClient, userId: string, camp
     ...counted('item', (items.data ?? []).map((row) => ({ campaignId: row.campaign_id, at: row.created_at }))),
     ...counted('answer', (answers.data ?? []).map((row) => ({ campaignId: row.campaign_id, at: row.updated_at }))),
   ];
-  return { items: open, unjudged: unjudgedOf(sheets.filter((sheet) => !every.has(sheet.campaignId))) };
+  return { items: open, unjudged: unjudgedOf(sheets.filter((sheet) => !every.has(sheet.campaignId)).map((sheet) => ({ ...sheet, rules: rulesOf.get(sheet.campaignId) ?? '' }))) };
 }

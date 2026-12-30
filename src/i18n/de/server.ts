@@ -7,7 +7,7 @@ export const texts: typeof english = {
     home: "Startseite",
     login: "Anmelden",
     register: "Registrieren",
-    dashboard: "Dashboard",
+    dashboard: "Übersicht",
     adminConsole: "Admin-Konsole",
     campaignRole: "Kampagnenrolle",
     logout: "Abmelden",

@@ -72,7 +72,7 @@ export const texts: typeof english = {
       troubleHeading: "Es klappt nicht: häufige Fehler",
       troubleLink: "„Dieser Link gilt nicht mehr“: Ein Link gilt nur, bis du einen neuen anforderst oder das Programm neu startest. Bitte deinen Agenten um einen neuen. Kommt die Meldung jedes Mal, aktualisiere den Assistenten.",
       troubleList: "Claude Code findet den Assistenten nicht: Prüfe die Liste mit diesem Befehl. Steht dort „Not checked (folder not trusted)“, starte claude einmal in diesem Ordner und bestätige, dass du ihm vertraust.",
-      troubleCampaign: "Der Agent kann eine Kampagne nicht öffnen: Ein DM muss den Assistenten in den Kampagneneinstellungen einschalten, und alle Mitglieder müssen auf dem Dashboard zustimmen.",
+      troubleCampaign: "Der Agent kann eine Kampagne nicht öffnen: Ein DM muss den Assistenten in den Kampagneneinstellungen einschalten, und alle Mitglieder müssen in der Übersicht der Kampagne zustimmen.",
       verifyHeading: "Download prüfen",
       verifyText: "Vergleiche die SHA-256-Prüfsumme der Datei mit der Liste der Prüfsummen. Unter Windows: certutil -hashfile <Datei> SHA256.",
       verifyLink: "SHA-256-Prüfsummen",

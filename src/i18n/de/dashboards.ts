@@ -3,8 +3,7 @@ import type { texts as english } from '../en/dashboards';
 
 export const texts: typeof english = {
   dashboard: {
-    title: "Dashboard",
-    overview: "Übersicht",
+    title: "Übersicht",
     welcomeUser: "Willkommen zurück, {username}",
     firstWelcome: "Schön, dass du da bist, {username}",
     firstText: "Hast du eine Einladung bekommen? Dann tritt mit dem Code bei.",
@@ -130,7 +129,7 @@ export const texts: typeof english = {
         "play-state": "Der Spielstand von {character} ist noch nicht mit dir geteilt.",
       },
       fix: {
-        noCharacter: "Sie erstellen oder bringen einen über das Dashboard mit, oder du übergibst einen Reservecharakter.",
+        noCharacter: "Sie erstellen oder bringen einen über ihre Übersicht mit, oder du übergibst einen Reservecharakter.",
         draft: "Die Person stellt ihn im Charakterassistenten fertig.",
         handover: "Die Person öffnet den Charakter einmal, um ihn zu übernehmen.",
         approval: "Prüfe ihn und gib ihn frei.",
@@ -177,7 +176,7 @@ export const texts: typeof english = {
     levelUnknown: "Noch nicht eingetragen: Die Stufe des Charakters ist gerade nicht lesbar. Versuche es später noch einmal.",
     answerFailed: "Die Antwort konnte nicht gespeichert werden. Bitte versuche es erneut.",
     unknownParty: "eine Abenteurergruppe",
-    loadFailed: "Das Dashboard konnte nicht geladen werden.",
+    loadFailed: "Die Übersicht konnte nicht geladen werden.",
   },
   campaignWelcome: {
     pageTitle: "Willkommen",

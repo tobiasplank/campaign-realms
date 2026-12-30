@@ -70,7 +70,7 @@ export const texts = {
       troubleHeading: "It doesn't work: common errors",
       troubleLink: "\"This link is no longer valid\": a link works only until you ask for a new one or restart the program. Ask your agent for a new one. If the message comes every time, update the assistant.",
       troubleList: "Claude Code doesn't find the assistant: check the list with this command. If it says \"Not checked (folder not trusted)\", start claude once in that folder and confirm that you trust it.",
-      troubleCampaign: "The agent can't open a campaign: a DM has to switch the assistant on in the campaign settings, and every member has to agree on the dashboard.",
+      troubleCampaign: "The agent can't open a campaign: a DM has to switch the assistant on in the campaign settings, and every member has to agree on the campaign's overview.",
       verifyHeading: "Check the download",
       verifyText: "Compare the SHA-256 sum of the file with the list of sums. On Windows: certutil -hashfile <file> SHA256.",
       verifyLink: "SHA-256 sums",

@@ -9,11 +9,15 @@ export interface OpenItemsCampaign {
   isDm: boolean;
   /** Every change of a sheet waits for an approval (approvalMode.ts) */
   approvesAll: boolean;
+  /** What decides whether a sheet waits (`sheetRulesMark`) */
+  rules: string;
 }
 
 /** Sheets without an approval of their revision; whether they break a rule only a browser can tell (judgedSheets.ts) */
 export interface UnjudgedSheets {
   campaignId: string;
+  /** What they are judged by (`sheetRulesMark`) */
+  rules: string;
   sheets: { characterId: string; publicId: string; at: string }[];
 }
 
@@ -40,10 +44,10 @@ export function counted(kind: CountedItem, rows: readonly { campaignId: string; 
 }
 
 /** By campaign, for the browser to judge */
-export function unjudgedOf(rows: readonly ({ campaignId: string } & UnjudgedSheets['sheets'][number])[]): UnjudgedSheets[] {
-  const byCampaign = new Map<string, UnjudgedSheets['sheets']>();
-  for (const { campaignId, characterId, publicId, at } of rows) byCampaign.set(campaignId, [...(byCampaign.get(campaignId) ?? []), { characterId, publicId, at }]);
-  return [...byCampaign].map(([campaignId, sheets]) => ({ campaignId, sheets }));
+export function unjudgedOf(rows: readonly ({ campaignId: string; rules: string } & UnjudgedSheets['sheets'][number])[]): UnjudgedSheets[] {
+  const byCampaign = new Map<string, UnjudgedSheets>();
+  for (const { campaignId, rules, characterId, publicId, at } of rows) byCampaign.set(campaignId, { campaignId, rules, sheets: [...(byCampaign.get(campaignId)?.sheets ?? []), { characterId, publicId, at }] });
+  return [...byCampaign.values()];
 }
 
 /** The campaign the member was in last, as long as it is still one of theirs */

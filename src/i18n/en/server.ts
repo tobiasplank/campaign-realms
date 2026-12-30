@@ -5,7 +5,7 @@ export const texts = {
     home: "Home",
     login: "Sign in",
     register: "Create account",
-    dashboard: "Dashboard",
+    dashboard: "Overview",
     adminConsole: "Admin console",
     campaignRole: "Campaign role",
     logout: "Sign out",

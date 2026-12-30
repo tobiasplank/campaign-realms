@@ -1,8 +1,7 @@
 /** English texts of the dashboards of members and campaigns (the typed source, see ../en.ts). */
 export const texts = {
   dashboard: {
-    title: "Dashboard",
-    overview: "Overview",
+    title: "Overview",
     welcomeUser: "Welcome back, {username}",
     firstWelcome: "Good to have you here, {username}",
     firstText: "Did you get an invitation? Then join with its code.",
@@ -128,7 +127,7 @@ export const texts = {
         "play-state": "The play state of {character} isn't shared with you yet.",
       },
       fix: {
-        noCharacter: "They create or bring one from the dashboard, or you hand over a reserve character.",
+        noCharacter: "They create or bring one from their overview, or you hand over a reserve character.",
         draft: "The player finishes it in the character wizard.",
         handover: "The player opens the character once to take it over.",
         approval: "Review and approve it.",
@@ -175,7 +174,7 @@ export const texts = {
     levelUnknown: "Not added yet: the character's level can't be read right now. Please try again later.",
     answerFailed: "The answer could not be saved. Please try again.",
     unknownParty: "an adventuring party",
-    loadFailed: "The dashboard could not be loaded.",
+    loadFailed: "The overview could not be loaded.",
   },
   campaignWelcome: {
     pageTitle: "Welcome",
