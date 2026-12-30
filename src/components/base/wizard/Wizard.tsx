@@ -321,7 +321,7 @@ export default function Wizard<TData>({
             </WizardHeadContext.Provider>
           </div>
 
-          <footer className="realm-wizard__footer">
+          <footer className="realm-wizard__footer" data-keep-clear>
             {!wizard.isFirst && (
               <Button variant="ghost" onClick={wizard.back} disabled={isSubmitting}>
                 {labels.back}

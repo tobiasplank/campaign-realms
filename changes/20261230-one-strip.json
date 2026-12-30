@@ -1,0 +1,4 @@
+{
+  "parts": { "design-system": "patch", "presentation": "patch", "encounters": "patch" },
+  "summary": "Show a shared picture and a running fight in one strip on phones, and paintings as clear by day as by night"
+}

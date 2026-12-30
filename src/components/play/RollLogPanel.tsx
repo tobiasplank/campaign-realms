@@ -1,5 +1,5 @@
 /**
- * The panel behind the dice hexagon (RollLogButton.tsx): the latest rolls and
+ * The panel behind the dice button (RollLogButton.tsx): the latest rolls and
  * the dice tray. Loads once the page has nothing else to do (fix plan
  * documentation/20261223_audit_2a_fixplan.md, S8); the typed formula stays
  * with the button, so closing the panel keeps it.

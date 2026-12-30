@@ -6,7 +6,7 @@
  * a campaign. On the fight page (S3) free rolls also go to `onRoll`, which
  * sends them to the fight; DM roles may roll hidden. On campaign pages it
  * stands in the header, on phones in the head of the chat (dicePlace.ts); on
- * other pages it is a hexagon at the bottom left. From the card with a roll
+ * other pages it is a round button at the bottom right. From the card with a roll
  * the list opens in that card's place, whatever the button's place shows.
  */
 import { useEffect, useId, useRef, useState } from 'react';
@@ -120,7 +120,7 @@ export default function RollLogButton({ userId, lang, dictionary: given, onRoll,
     );
   }
   return (
-    <div className="realm-roll-log-anchor fixed left-5 z-40 flex flex-col items-start gap-3 print:hidden">
+    <div className="realm-roll-log-anchor fixed right-5 z-40 flex flex-col items-end gap-3 print:hidden">
       {here}
       {atFront}
       <FloatingActionButton ref={buttonRef} icon={open ? 'close' : 'dices'} label={open ? t.close : t.open} title={t.open} {...button} />

@@ -60,7 +60,7 @@ export default function IdentityGate({ userId, labels, compact = false, placehol
   if (view.kind === 'ready') return <>{children(view.identity)}</>;
 
   const frame = (content: ReactNode) => (
-    <div className={compact ? 'max-w-lg space-y-4' : 'max-w-xl mx-auto my-10 space-y-5 p-6 rounded-xl border border-line bg-surface'}>
+    <div className={compact ? 'max-w-lg space-y-4' : 'max-w-xl mx-auto my-10 space-y-5 realm-surface p-6'}>
       {content}
     </div>
   );

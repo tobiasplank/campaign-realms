@@ -553,7 +553,7 @@ export function Editor({
 
   const open = firstOpen(build.checklist);
   const aside = (step: string) => (
-    <SoFar data={data} resolved={resolved} sheet={sheet} labels={labels} dictionary={dictionary} facts={step === 'summary'} next={open && taskText(open, labels, dictionary)}>
+    <SoFar data={data} resolved={resolved} sheet={sheet} labels={labels} dictionary={dictionary} npc={Boolean(forPlayer?.npc)} facts={step === 'summary'} next={open && taskText(open, labels, dictionary)}>
       {step !== 'summary' && <OpenTasks items={build.checklist} stepLabels={stepLabels} labels={labels} dictionary={dictionary} goTo={jump} />}
     </SoFar>
   );
@@ -584,7 +584,7 @@ export function Editor({
       notice={notice}
       aside={aside}
       asidePlain
-      headPicture={DraftPicture({ data, resolved })}
+      headPicture={DraftPicture({ data, resolved, npc: Boolean(forPlayer?.npc) })}
       openCount={new Set(build.checklist.filter(({ state }) => state === 'open').map(({ step }) => step)).size}
       contentTop={
         allowedUnknown &&
