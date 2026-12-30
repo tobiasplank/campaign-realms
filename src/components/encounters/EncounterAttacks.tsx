@@ -83,8 +83,8 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   useSrdPictures('item');
   const [actorPid, setActorPid] = useState(preset && actors.some((item) => item.pid === preset.actor) ? preset.actor : (preferred?.pid ?? ''));
   const presetRef = useRef(preset);
-  /** What a reaction prompt chose is still open; anything picked by hand takes its place */
-  const prompted = useRef(false);
+  /** What is chosen costs the Reaction (set below, where the choice is known) */
+  const reacting = useRef(false);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [chosenTargets, setChosenTargets] = useState<string[] | null>(null);
   const [mode, setMode] = useState<AttackMode>('normal');
@@ -119,8 +119,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       return;
     }
     const mine = state.turn !== null && actors.some((item) => item.pid === state.turn);
-    const change = panelAfterTurn({ before: lastTurn.current, now: state.turn, actor: actorPid, mine, aiming: step === 'target', prompted: prompted.current });
-    prompted.current = false;
+    const change = panelAfterTurn({ before: lastTurn.current, now: state.turn, actor: actorPid, mine, aiming: step === 'target', reaction: reacting.current });
     lastTurn.current = state.turn;
     setQueue(null);
     if (change.ended) {
@@ -179,10 +178,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     // A reaction prompt chose the spell and its target
     const wanted = presetRef.current;
     const spellIndex = wanted?.actor === actorPid && wanted.spell !== undefined ? spells.findIndex((item) => item.name === wanted.spell) : -1;
-    if (wanted?.actor === actorPid) {
-      presetRef.current = undefined;
-      prompted.current = wanted.prompted === true;
-    }
+    if (wanted?.actor === actorPid) presetRef.current = undefined;
     if (spellIndex >= 0) {
       setChoice({ from: 'spell', index: spellIndex });
       setChosenTargets(wanted?.target ? [wanted.target] : null);
@@ -371,7 +367,6 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
     return !!resource && resource.spent >= resource.max;
   };
   const pick = (next: Choice) => {
-    prompted.current = false;
     setGrabbing(null);
     setChoice(next);
     // During the Attack action the target stays for the next attack
@@ -618,6 +613,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const happened = rolled.length + actsThisTurn.length;
 
   const chosenCost: ActionCost = acting ? (actingBy?.cost ?? 'action') : (feature?.cost ?? (option ? costOf(option) : 'action'));
+  reacting.current = !grabbing && chosenCost === 'reaction';
   /** What a player outside the own turn may do with the chosen action instead of just taking it */
   const waiting =
     offTurn && !queue && !grabbing && chosenCost !== 'reaction'

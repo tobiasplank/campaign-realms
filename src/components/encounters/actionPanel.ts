@@ -91,8 +91,6 @@ export interface NotedAction {
 /** What a reaction prompt or the character's sheet (S2) opens the panel with */
 export interface ReactionPreset {
   key: string;
-  /** A reaction prompt chose it, not the sheet: it ends with the turn */
-  prompted?: true;
   actor: string;
   spell?: string;
   /** Key of a class feature (a reaction prompt chose Uncanny Dodge, Deflect Attacks, ...) */
