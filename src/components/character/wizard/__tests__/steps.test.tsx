@@ -11,11 +11,14 @@ import { deriveFromResolved } from '../../../../lib/rules/srd521/derive';
 import type { CharacterBuild } from '../../../../lib/rules/srd521/types';
 import { makeBuild, ref, srd } from '../../../../lib/rules/srd521/__tests__/fixtures';
 import RulesText from '../../../base/RulesText';
-import { StepClass, StepClassOptions, StepSpecies, StepSpells, StepSubclass } from '../StepContent';
+import { StepClass, StepClassOptions, StepSpells, StepSubclass } from '../StepContent';
+import { StepDetails } from '../StepDetails';
 import PortraitImage from '../../PortraitImage';
 import PortraitGallery from '../PortraitGallery';
 import { artFor } from '../../../../lib/art';
 import { artPicturePath } from '../../../../lib/srd/pictureKinds';
+import { STORY_FIELDS } from '../../../../lib/rules/srd521/parse';
+import { formatMessage } from '../../../../lib/ui/format';
 import SpellDetails from '../SpellDetails';
 import type { CharacterDraft, StepProps } from '../types';
 
@@ -26,7 +29,7 @@ const dictionary = getTranslations('de');
 const labels = createRulesLabels(dictionary, 'de', srd);
 
 function props(build: CharacterBuild): StepProps {
-  const data: CharacterDraft = { build, notes: '', name: '', portrait: null, story: {} as CharacterDraft['story'], references: {} };
+  const data: CharacterDraft = { build, notes: '', name: '', portrait: null, story: Object.fromEntries(STORY_FIELDS.map((field) => [field, ''])) as CharacterDraft['story'], references: {} };
   return { data, update: () => undefined, content: srd, resolved: resolveBuild(build, srd), labels, t: dictionary.characterWizard, dictionary };
 }
 
@@ -64,11 +67,13 @@ describe('wizard steps', () => {
     const html = renderToStaticMarkup(<StepSpells {...p} spellcasting={deriveFromResolved(p.resolved, srd).spellcastingClasses} />);
     expect(html).toContain(dictionary.characterWizard.spellsStep.alwaysPreparedTitle);
     expect(html).toContain(labels.entry('spell', ref('spell', 'revivify')));
-    expect(html).toContain(labels.entry('spell', ref('spell', 'spirit-guardians')));
-    // Bless is always prepared: locked in the picker
-    expect(html).toContain(dictionary.characterWizard.spellPicker.alwaysPrepared);
+    // The chosen spells come first, the long rest of the list waits behind a button
+    expect(html).toContain(labels.entry('spell', ref('spell', 'shield-of-faith')));
+    expect(html).toMatch(/Alle \d+ Zauber zeigen/);
+    // Bless is always prepared already: choosing it as well is pointed out
+    expect(html).toContain(formatMessage(dictionary.characterWizard.choices.takenConflict, { reason: dictionary.characterWizard.choices.takenAlwaysPrepared }));
     // Spell texts open in the detail drawer, not inline (phase F4).
-    expect(html).toContain('realm-details-link');
+    expect(html).toContain('aria-label="Mehr zu Segnen"');
     expect(html).not.toContain('<details');
   });
 
@@ -103,11 +108,11 @@ describe('wizard steps', () => {
     expect(html).toContain('<li>a</li><li>b</li>');
   });
 
-  it('species step offers the painted portraits and the picture shows them', () => {
+  it('person step offers the painted portraits of the species, and the picture shows them', () => {
     if (!artFor('species-dwarf')) return;
     const build = makeBuild({ species: ref('species', 'dwarf') });
     const draft = props(build);
-    const html = renderToStaticMarkup(<StepSpecies {...{ ...draft, data: { ...draft.data, art: 'species-dwarf-2' } }} />);
+    const html = renderToStaticMarkup(<StepDetails {...{ ...draft, data: { ...draft.data, art: 'species-dwarf-2' } }} />);
     expect(html).toContain(dictionary.characterWizard.speciesStep.portraitTitle);
     expect(html).toContain(artPicturePath('species-dwarf-2'));
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Porträt 2"/);

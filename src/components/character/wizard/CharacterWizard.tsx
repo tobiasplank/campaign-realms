@@ -23,7 +23,7 @@ import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
 import { saveFailure } from './saveFailure';
-import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
+import CharacterSheetView from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import { StepDetails } from './StepDetails';
 import type { CharacterDraft, PlayerOnly, StepProps } from './types';
@@ -57,7 +57,8 @@ import Alert from '../../base/Alert';
 import { useAllowances } from '../useAllowances';
 import StepParty, { type WizardParties } from './StepParty';
 import { BuildIssues, stepLabelsOf, useBuildSteps } from './buildSteps';
-import { ChecklistButton, ChecklistPanel, openTask } from './WizardChecklist';
+import SoFar, { DraftPicture } from './SoFar';
+import OpenTasks, { openTask, taskText } from './WizardChecklist';
 import { anchorOf, firstOpen } from '../../../lib/characters/wizardChecklist';
 import { focusTarget } from '../../../lib/ui/focusTarget';
 import { RollStreamProvider } from '../../play/RollStream';
@@ -371,7 +372,8 @@ export function Editor({
   // Reopen the step named in the address once (after a share changed)
   const [requestedStep, setRequestedStep] = useState(() => {
     const key = new URLSearchParams(window.location.search).get(STEP_PARAM);
-    return key ? { key, nonce: 1 } : null;
+    // The alignment had a step of its own before it moved to the person
+    return key ? { key: key === 'alignment' ? 'details' : key, nonce: 1 } : null;
   });
   // A link to one open choice names it behind `#`: point at it once, then forget it, or every later step would keep it
   useEffect(() => {
@@ -385,7 +387,7 @@ export function Editor({
 
   const steps: WizardStep<CharacterDraft>[] = [
     ...(parties && parties.data.parties.length > 0
-      ? [{ key: 'party', label: t.steps.party, render: () => <StepParty parties={parties} t={t.partyStep} dictionary={dictionary} /> }]
+      ? [{ key: 'party', label: t.steps.party, noSearch: true, render: () => <StepParty parties={parties} t={t.partyStep} dictionary={dictionary} /> }]
       : []),
     build.classStep,
     build.originStep,
@@ -394,15 +396,16 @@ export function Editor({
       key: 'details',
       label: t.steps.details,
       group: t.groups.person,
+      noSearch: true,
       validate: (draft) => (draft.name.trim() ? null : t.validation.nameRequired),
       render: () => <StepDetails {...stepProps} />,
       children: [
-        build.alignmentStep,
         ...(sharing
           ? [
               {
                 key: 'sharing',
                 label: t.steps.sharing,
+                noSearch: true,
                 render: () => (
                   <div className="space-y-6">
                     <WizardStepHeader title={t.sharingStep.title} description={t.sharingStep.text} />
@@ -417,21 +420,19 @@ export function Editor({
     {
       key: 'summary',
       label: t.steps.summary,
-      hideAside: true,
+      noSearch: true,
       validate: () => (isComplete(issues) ? null : t.validation.incomplete),
       render: ({ goTo }) => renderSummary(goTo),
     },
   ];
 
   const stepLabels = stepLabelsOf(steps);
-  const checklistProps = { items: build.checklist, stepLabels, labels, dictionary, goTo: jump };
 
   function renderSummary(goTo: (key: string) => void) {
     return (
       <div className="space-y-6">
         <WizardStepHeader title={t.summaryStep.title} description={t.summaryStep.text} />
         <BuildIssues issues={issues} labels={labels} t={t.summaryStep} issueTarget={build.issueTarget} stepLabels={stepLabels} goTo={goTo} />
-        <h3 className="font-serif text-xl font-bold text-heading">{data.name || dictionary.characters.card.unnamed}</h3>
         <CharacterSheetView sheet={sheet} content={content} labels={labels} dictionary={dictionary} />
       </div>
     );
@@ -534,31 +535,11 @@ export function Editor({
         ? t.autosave[dirty ? 'editingChanged' : 'editing']
         : t.autosave[shownKind === 'idle' && dirty ? 'pending' : shownKind];
 
-  const preview = resolved.classEntry ? (
-    <div className="space-y-4">
-      <div>
-        <span className="block font-serif font-bold text-heading truncate">{data.name || dictionary.characters.card.unnamed}</span>
-        <span className="block text-2xs text-fg-muted">
-          {[labels.text(resolved.species?.name), labels.classes(resolved.classes.map((cls) => ({ ref: cls.entry.ref, level: cls.level }))), formatMessage(t.preview.level, { level: data.build.level })]
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-      </div>
-      <AbilityGrid sheet={sheet} labels={labels} />
-      <CombatStats sheet={sheet} labels={labels} dictionary={dictionary} />
-    </div>
-  ) : (
-    <p className="text-xs text-fg-muted">{t.preview.empty}</p>
-  );
-  // The checklist beside the card, the preview below it (S5)
-  const aside = (
-    <div className="space-y-6">
-      <ChecklistPanel {...checklistProps} />
-      <div className="border-t border-line-subtle pt-4">
-        <span className="mb-3 block text-2xs font-bold uppercase tracking-wider text-fg-muted">{dictionary.wizard.previewTitle}</span>
-        {preview}
-      </div>
-    </div>
+  const open = firstOpen(build.checklist);
+  const aside = (step: string) => (
+    <SoFar data={data} resolved={resolved} sheet={sheet} labels={labels} dictionary={dictionary} facts={step === 'summary'} next={open && taskText(open, labels, dictionary)}>
+      {step !== 'summary' && <OpenTasks items={build.checklist} stepLabels={stepLabels} labels={labels} dictionary={dictionary} goTo={jump} />}
+    </SoFar>
   );
 
   return (
@@ -585,18 +566,19 @@ export function Editor({
       submitOpen={editing && mayStore}
       notice={notice}
       aside={aside}
-      asideTitle={t.checklist.title}
+      asidePlain
+      headPicture={DraftPicture({ data, resolved })}
+      openCount={new Set(build.checklist.filter(({ state }) => state === 'open').map(({ step }) => step)).size}
       contentTop={
-        <>
-        {allowedUnknown && issues.some(({ severity }) => severity === 'error') && <Alert tone="warning" className="mb-4">{dictionary.characters.fixes.allowedUnknown}</Alert>}
-        <div className="mb-4 xl:hidden">
-          <ChecklistButton {...checklistProps} />
-        </div>
-        </>
+        allowedUnknown &&
+        issues.some(({ severity }) => severity === 'error') && (
+          <Alert tone="warning" className="mb-4">
+            {dictionary.characters.fixes.allowedUnknown}
+          </Alert>
+        )
       }
       onIncomplete={() => {
-        const first = firstOpen(build.checklist);
-        if (first) openTask(first, jump);
+        if (open) openTask(open, jump);
       }}
       navFooterNote={(campaign?.dm || forPlayer?.hint) && (
         <>

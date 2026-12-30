@@ -319,6 +319,7 @@ export const PARTS = {
       'src/components/character/conform/',
       'src/components/character/levelUp/',
       'src/components/character/wizard/',
+      'src/styles/choice.css',
       'src/data/premade/',
       'src/lib/campaign/rules.ts',
       'src/lib/characters/draftCampaign.ts',

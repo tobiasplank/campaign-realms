@@ -48,6 +48,8 @@ export interface WizardStep<TData> {
   validate?: (data: TData) => string | null;
   /** Still waits for a decision although it may be skipped: passing it earns no check mark */
   open?: boolean;
+  /** Nothing on this step can be searched, or it brings a search of its own */
+  noSearch?: boolean;
   /** Hides the preview column on this step (e.g. the summary already shows it) */
   hideAside?: boolean;
   /** Hides Next / Submit, for steps with their own action (e.g. deletion) */

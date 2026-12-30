@@ -37,6 +37,7 @@ import {
   StepSubclass,
 } from './StepContent';
 import StepAbilities from './StepAbilities';
+import { ChoiceHead } from './choice';
 import { StepAlignment } from './StepDetails';
 import type { CharacterDraft, StepProps } from './types';
 
@@ -93,6 +94,7 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
     classChildren.push({
       key: key('subclass'),
       label: t.steps.subclass,
+    noSearch: true,
       validate: () => (openSlots(isSubclassSlot) ? t.validation.subclassRequired : null),
       render: () => <StepSubclass {...stepProps} />,
     });
@@ -109,6 +111,7 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
     classChildren.push({
       key: key('spells'),
       label: t.steps.spells,
+    noSearch: true,
       validate: () => (openSlots(isClassSpellSlot) ? t.validation.choicesOpen : null),
       render: () => <StepSpells {...stepProps} spellcasting={sheet.spellcastingClasses} />,
     });
@@ -132,6 +135,7 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
         allowMulticlass={rulesOptions.multiclass !== false}
         levelLocked={levelLocked}
         issues={issues}
+        hitPoints={data.build.abilities ? sheet.hitPoints.max : undefined}
       />
     ),
   };
@@ -163,6 +167,7 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
   const abilitiesStep: WizardStep<CharacterDraft> = {
     key: key('abilities'),
     label: t.steps.abilities,
+    noSearch: true,
     group: t.groups.abilities,
     validate: () => {
       const open = issues.filter((issue) => issue.severity !== 'warning');
@@ -178,7 +183,7 @@ export function useBuildSteps({ data, update, content, labels, dictionary, rules
     ),
   };
 
-  const alignmentStep: WizardStep<CharacterDraft> = { key: key('alignment'), label: t.steps.alignment, render: () => <StepAlignment {...stepProps} /> };
+  const alignmentStep: WizardStep<CharacterDraft> = { key: key('alignment'), label: t.steps.alignment, noSearch: true, render: () => <StepAlignment {...stepProps} /> };
 
   const issueTarget = (issue: Issue): { step: string; selector: string | null } => {
     const target = targetOf(issue, resolved);
@@ -216,51 +221,48 @@ export function BuildIssues({
       }),
     ).values(),
   ];
+  const hints = [...new Set(warnings.map(labels.issue))];
   return (
     <>
       {todos.length === 0 ? (
         <Alert tone="success">{t.ready}</Alert>
       ) : (
-        <section className="rounded-xl border border-warning-line bg-warning-surface p-4 space-y-3" aria-labelledby="summary-issues">
-          <div>
-            <h3 id="summary-issues" className="flex items-center gap-2 text-sm font-semibold text-warning">
-              <Icon name="warning" />
-              {t.issuesTitle}
-            </h3>
-            <p className="text-xs text-fg-secondary mt-1">{t.issuesText}</p>
-          </div>
-          <ol className="space-y-2">
+        <section className="space-y-3" aria-labelledby="summary-issues">
+          <ChoiceHead id="summary-issues" title={t.issuesTitle} hint={t.issuesText} />
+          <ol className="realm-surface realm-list-rule px-4">
             {todos.map(({ message, target }) => (
-              <li key={`${message}|${target.selector ?? target.step}`} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-subtle bg-surface px-3 py-2">
-                <div className="min-w-0">
-                  <p className="text-sm text-fg">{message}</p>
-                  <p className="text-2xs text-fg-muted">{formatMessage(t.inStep, { step: stepLabels.get(target.step) ?? target.step })}</p>
+              <li key={`${message}|${target.selector ?? target.step}`} className="flex items-center gap-3 py-2">
+                <Icon name="circle" className="shrink-0 text-warning" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-fg hyphens-auto break-words">{message}</p>
+                  <p className="text-xs text-fg-secondary">{formatMessage(t.inStep, { step: stepLabels.get(target.step) ?? target.step })}</p>
                 </div>
                 <Button
-                  variant="secondary"
                   size="sm"
                   onClick={() => {
                     goTo(target.step);
                     if (target.selector) focusTarget(target.selector);
                   }}
                 >
-                  <span>{t.fix}</span>
-                  <Icon name="arrow-right" />
+                  {t.fix}
                 </Button>
               </li>
             ))}
           </ol>
         </section>
       )}
-      {warnings.length > 0 && (
-        <Alert tone="info">
-          <span className="block font-semibold mb-1">{t.warningsTitle}</span>
-          <ul className="list-disc pl-5 space-y-0.5">
-            {[...new Set(warnings.map(labels.issue))].map((message) => (
-              <li key={message}>{message}</li>
+      {hints.length > 0 && (
+        <section className="space-y-3" aria-label={t.warningsTitle}>
+          <ChoiceHead title={t.warningsTitle} hint={t.warningsText} />
+          <ul className="realm-surface realm-list-rule px-4">
+            {hints.map((message) => (
+              <li key={message} className="flex gap-3 py-3 text-sm text-fg">
+                <Icon name="info" className="mt-0.5 shrink-0 text-fg-secondary" />
+                <span className="min-w-0 hyphens-auto break-words">{message}</span>
+              </li>
             ))}
           </ul>
-        </Alert>
+        </section>
       )}
     </>
   );

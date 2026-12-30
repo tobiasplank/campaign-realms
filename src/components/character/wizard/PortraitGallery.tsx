@@ -34,7 +34,7 @@ export default function PortraitGallery({ open, onClose, selected, onSelect, con
       <div className="grid gap-5 md:grid-cols-2">
         {groups.map((group) => (
           <section key={group.ref} className="space-y-2">
-            <h3 className="font-serif font-bold text-heading">{group.name}</h3>
+            <h3 className="font-serif text-lg font-medium text-heading">{group.name}</h3>
             <div role="radiogroup" aria-label={group.name} className="realm-portrait-choices">
               {group.portraits.map((id, index) => (
                 <button

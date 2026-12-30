@@ -22,17 +22,24 @@ const Picture = later(() => import('./OptionPicture'));
 
 /**
  * Whether pictures are on. Every wizard asks for all of them when it opens,
- * whatever its steps show ([SEC-1]); what loads them comes later, because the
+ * those of spells too, whatever its steps show ([SEC-1]); what loads them comes later, because the
  * content wizard needs these steps only for one kind of creature
  */
 export function useOptionPictures(): boolean {
   const wanted = useSyncExternalStore(onPicturesChange, picturesWanted, () => false);
   useEffect(() => {
     if (!wanted) return;
-    import('./OptionPicture').then(({ askForPictures }) => askForPictures('option')).catch((err: unknown) => console.error('[srd] Loading pictures failed:', err));
+    import('./OptionPicture').then(({ askForPictures }) => (['option', 'item', 'spell'] as const).forEach(askForPictures)).catch((err: unknown) => console.error('[srd] Loading pictures failed:', err));
   }, [wanted]);
   return wanted;
 }
+
+/** The picture of an item or a spell in a list to choose from, its symbol until it is there */
+export const thingPicture = (pack: 'option' | 'item' | 'spell', entry: { image?: unknown } | null, icon: IconName): ReactNode => (
+  <span className="realm-art realm-option-picture">
+    <Picture pack={pack} entry={entry} icon={icon} />
+  </span>
+);
 
 /** The pictures for the cards of one list, or null when they show none */
 export function optionPictures(on: boolean, content: RulesContent, kind: OptionKind | null, refs: readonly string[]): ((ref: string) => ReactNode) | null {
