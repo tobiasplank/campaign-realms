@@ -254,6 +254,8 @@ export const texts = {
       hide: "Hide on this page",
       fight: "Fight, {round}",
       running: "Fight running",
+      nextShort: "You are next",
+      escapeShort: "Get away",
       ownShort: "Your turn",
       go: "To the fight",
     },

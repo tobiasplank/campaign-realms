@@ -256,6 +256,8 @@ export const texts: typeof english = {
       hide: "Auf dieser Seite ausblenden",
       fight: "Kampf, {round}",
       running: "Kampf läuft",
+      nextShort: "Gleich dran",
+      escapeShort: "Entkommen",
       ownShort: "Du bist dran",
       go: "Zum Kampf",
     },

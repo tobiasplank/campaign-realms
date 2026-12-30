@@ -129,6 +129,8 @@ export const PARTS = {
       'src/layouts/CampaignAreaLayout.astro',
       'src/layouts/CampaignWorkspaceLayout.astro',
       'src/lib/campaign/approvalMode.ts',
+      'src/lib/campaign/attention.ts',
+      'src/lib/campaign/ledParties.ts',
       'src/lib/campaign/campaign.ts',
       'src/lib/campaign/closedOffers.ts',
       'src/lib/campaign/dashboard.ts',
