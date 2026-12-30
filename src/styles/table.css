@@ -398,7 +398,7 @@ button.realm-table-thumb[aria-pressed='true'] {
 
 @media (min-width: 64rem) {
   .realm-table-desk {
-    grid-template-columns: 17rem minmax(0, 1fr);
+    grid-template-columns: 19rem minmax(0, 1fr);
   }
 
   .realm-table-desk__queue {

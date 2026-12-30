@@ -221,28 +221,21 @@ function DmTable({ context, table, reload, t, lang, screenHref, tools, children 
         {children}
         <div className="flex flex-wrap items-center justify-center gap-2">
           <div className="realm-table-tools">
-            {around ? (
-              started ? (
-                <>
-                  {/* Never disabled: a button that is loses the focus, and leafing goes on with the same key */}
-                  <Button variant="secondary" size="sm" icon="arrow-left" aria-disabled={around.previous === null || undefined} onClick={() => leaf(around.previous)}>
-                    {t.album.previous}
-                  </Button>
-                  <Button variant="secondary" size="sm" icon="arrow-right" aria-disabled={around.next === null || undefined} onClick={() => leaf(around.next)}>
-                    {t.album.next}
-                  </Button>
-                </>
-              ) : (
-                <Button variant="primary" size="sm" icon="eye" busy={actions.busy !== null} onClick={() => leaf(around.next)}>
-                  {t.album.first}
-                </Button>
-              )
-            ) : (
-              next && (
-                <Button variant="secondary" size="sm" icon="arrow-right" busy={actions.busy === next.id} disabled={actions.busy !== null} onClick={() => void actions.show(next)}>
-                  {t.next}
-                </Button>
-              )
+            {/* Leafing buttons are never disabled: they would lose the focus, and it goes on with the same key */}
+            {around && started && (
+              <Button key="previous" variant="secondary" size="sm" icon="arrow-left" aria-disabled={around.previous === null || undefined} onClick={() => leaf(around.previous)}>
+                {t.album.previous}
+              </Button>
+            )}
+            {around && (
+              <Button key="next" variant={started ? 'secondary' : 'primary'} size="sm" icon={started ? 'arrow-right' : 'eye'} aria-disabled={around.next === null || undefined} onClick={() => leaf(around.next)}>
+                {started ? t.album.next : t.album.first}
+              </Button>
+            )}
+            {!around && next && (
+              <Button variant="secondary" size="sm" icon="arrow-right" busy={actions.busy === next.id} disabled={actions.busy !== null} onClick={() => void actions.show(next)}>
+                {t.next}
+              </Button>
             )}
             {shownId && (
               <Button variant="secondary" size="sm" icon="eye-off" busy={actions.busy === 'table'} disabled={actions.busy !== null} onClick={() => void actions.clear()}>
