@@ -339,9 +339,9 @@
 
     /* The seal (BrandSeal): wax in the color of the theme, the raised picture like parchment in every theme.
        The tab symbols are painted from the same mix (src/lib/brand/colors.ts): `pnpm brand` after a change */
-    --brand-seal-wax: color-mix(in srgb, var(--realm-forest-light) 65%, var(--realm-forest));
-    --brand-seal-shade: color-mix(in srgb, var(--realm-forest) 55%, var(--realm-forest-deep));
-    --brand-seal-shine: color-mix(in srgb, var(--realm-forest-leaf) 85%, var(--realm-forest-light));
+    --brand-seal-wax: var(--realm-seal);
+    --brand-seal-shade: color-mix(in srgb, var(--realm-seal) 52%, #0d0b08);
+    --brand-seal-shine: color-mix(in srgb, var(--realm-seal) 68%, #fff3dc);
     --brand-seal-mark: #f8ecd0;
 
     /* Legacy CSS Variable Compatibility */
