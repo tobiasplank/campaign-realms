@@ -1,6 +1,8 @@
 /** English texts of what only the server writes: pages without islands, answers, mails (the typed source, see ../en.ts). */
 export const texts = {
   nav: {
+    overview: "Overview",
+    places: "Places",
     brand: "Campaign Realms",
     home: "Home",
     login: "Sign in",

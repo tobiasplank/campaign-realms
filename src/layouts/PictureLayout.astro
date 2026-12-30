@@ -1,0 +1,72 @@
+---
+/**
+ * Pages outside a campaign (redesign, plan
+ * documentation/20261230_plan_redesign_foundation.md): the painting of the
+ * page under a transparent header, the title upon it, the content below.
+ * Phones have no header: the title begins at the top, a cross leads back to
+ * where the visitor came from.
+ *
+ * Slots: `tools` right of the title (search, a choice), `clock` for the running
+ * session.
+ */
+import Layout from './Layout.astro';
+import HeadPicture from '../components/base/HeadPicture';
+import Icon from '../components/base/Icon.astro';
+import PageHeader from '../components/navigation/PageHeader.astro';
+import type { ArtId } from '../lib/art';
+import type { UnitSystem } from '../lib/ui/units';
+import '../styles/campaign-head.css';
+
+interface Props {
+  /** Name of the page: its title and that of the browser tab */
+  title: string;
+  /** A line below the title */
+  intro?: string;
+  picture: ArtId;
+  /** The painting is what the page shows (404, maintenance): it stands high, and what is written on phones stands below it */
+  stage?: boolean;
+  /** The place in the header the page belongs to */
+  current?: 'overview' | 'catalog' | 'admin';
+  /** Only seal and name in the header, no way back: pages that must work without the database */
+  plain?: boolean;
+  /** Where the cross leads when nobody knows where the visitor came from */
+  closeHref?: string;
+  footer?: boolean;
+  /** The campaign's unit system on pages of a campaign character */
+  units?: UnitSystem;
+}
+
+const { title, intro, picture, stage = false, current, plain = false, footer = true, units } = Astro.props;
+const { t, user } = Astro.locals;
+const { closeHref = user ? '/dashboard' : '/' } = Astro.props;
+---
+
+<Layout title={`${title} | ${t('nav.brand')}`} footer={footer} settingsModal={!plain} units={units}>
+  <slot name="head" slot="head" />
+  <div class="realm-page relative isolate flex-1" data-stage={stage || undefined}>
+    <HeadPicture id={picture} tall={stage} />
+    <PageHeader current={current} plain={plain} />
+    <slot name="clock" />
+    <main class="realm-page__main">
+      <header class="realm-page__title realm-on-picture">
+        <div class="min-w-0 flex-1">
+          <h1>{title}</h1>
+          {intro && <p>{intro}</p>}
+        </div>
+        {!plain && (
+          <a href={closeHref} class="realm-btn realm-btn--icon realm-page__close" data-page-close aria-label={t('ui.close')}>
+            <Icon name="close" size="1.5rem" />
+          </a>
+        )}
+        {Astro.slots.has('tools') && <div class="realm-page__tools"><slot name="tools" /></div>}
+      </header>
+      <slot />
+    </main>
+  </div>
+</Layout>
+
+<script>
+  import { resolveBackTarget } from '../lib/ui/backTarget';
+  const close = document.querySelector<HTMLAnchorElement>('[data-page-close]');
+  if (close) close.setAttribute('href', resolveBackTarget(close.getAttribute('href') ?? '/').href);
+</script>

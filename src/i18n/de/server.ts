@@ -3,6 +3,8 @@ import type { texts as english } from '../en/server';
 
 export const texts: typeof english = {
   nav: {
+    overview: "Übersicht",
+    places: "Bereiche",
     brand: "Campaign Realms",
     home: "Startseite",
     login: "Anmelden",
