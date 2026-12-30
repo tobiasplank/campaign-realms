@@ -13,7 +13,7 @@ import type { ProfileFactKey } from './profileFacts';
 import type { DerivedFeature } from '../../../lib/rules/srd521/types';
 import { EMPTY_RESULT, type SearchResult } from '../../../lib/sheetSearch/search';
 
-export type ModuleId = keyof TranslationDictionary['sheetSearch']['aliases'];
+export type ModuleId = keyof TranslationDictionary['sheetSearchWords']['aliases'];
 
 /** Ids of searchable entries; the tab components use the same ones */
 export const searchId = {

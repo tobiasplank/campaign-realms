@@ -21,7 +21,7 @@ import { formatMessage } from '../../../lib/ui/format';
 import { InfoMarker } from './InfoDot';
 import SearchAlias from './SearchAlias';
 import { searchId, useSearchFilter } from './searchContext';
-import { trainingRows } from './searchIndex';
+import { trainingRows } from './trainingRows';
 import '../../../styles/play.css';
 import '../../../styles/sheet.css';
 
