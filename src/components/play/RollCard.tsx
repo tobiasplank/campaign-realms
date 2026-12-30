@@ -61,8 +61,8 @@ export default function RollCard({ dictionary }: { dictionary: TranslationDictio
   return (
     <>
       {/* The words of a new roll; the card itself holds buttons and is no live region */}
-      <p className="sr-only" role="status" key={entry?.id}>
-        {spoken}
+      <p className="sr-only" role="status">
+        <span key={entry?.id}>{spoken}</span>
       </p>
       {shown && entry && (
         <section

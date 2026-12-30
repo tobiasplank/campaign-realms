@@ -12,7 +12,7 @@
  * roll also goes to the campaign's dice stream (plan
  * 20261215_plan_play_streams_and_casting.md, phase P2).
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/vocabulary';
@@ -131,8 +131,10 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
     [conditions, namesOf, noteOf, texts],
   );
 
+  /** Rolling once more counts what is so then, not what was so at the first roll */
+  const latest = useRef<Roller['d20'] | null>(null);
   const d20 = useCallback(
-    function roll(kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill, use: RollUse = {}): RollEntry | null {
+    (kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill, use: RollUse = {}): RollEntry | null => {
       const { ask, booked } = use;
       const adjustment: RollAdjustment = conditions
         ? rollAdjustment(conditions.active, conditions.exhaustion, kind, ability, conditions.rollModes, skill)
@@ -185,13 +187,15 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
               },
             }
           : undefined;
-      announce(entry, labels, stream !== null, note || undefined, reroll, !ask && !booked && REPEATABLE.includes(kind) ? () => void roll(kind, label, base, ability, skill) : undefined);
+      announce(entry, labels, stream !== null, note || undefined, reroll, !ask && !booked && REPEATABLE.includes(kind) ? () => void latest.current?.(kind, label, base, ability, skill) : undefined);
       stream?.(sheetRollAnnouncement(entry, ask));
       setMode('normal');
       return entry;
     },
     [mode, userId, source, labels, conditions, namesOf, noteOf, texts, stream, rerolls],
   );
+
+  latest.current = d20;
 
   const formula = useCallback(
     (kind: RollKind, label: string, text: string, options: { critical?: boolean; percent?: number } = {}) => {
