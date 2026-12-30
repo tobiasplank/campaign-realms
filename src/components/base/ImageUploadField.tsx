@@ -142,7 +142,7 @@ export default function ImageUploadField({
   return (
     <div className="space-y-2">
       <div>
-        <span id={`${id}-label`} className="block text-sm font-medium text-fg">
+        <span id={`${id}-label`} className="realm-field-label">
           {label}
         </span>
         {help && <p className="text-xs text-fg-muted mt-0.5">{help}</p>}
@@ -226,7 +226,7 @@ export default function ImageUploadField({
             {isBusy ? <Icon name="loader" size={20} className="animate-spin" /> : <Icon name="image" size={20} />}
           </span>
           <span className="text-sm font-semibold text-heading">{isBusy ? labels.compressing : labels.prompt}</span>
-          <span className="text-2xs text-fg-faint">{formats}</span>
+          <span className="text-2xs text-fg-muted">{formats}</span>
         </div>
       )}
 

@@ -65,7 +65,7 @@ export default function NumberField({ label, value, onChange, min, max, step = 1
       id={id}
       type="text"
       inputMode={step >= 1 && (min === undefined || min >= 0) ? 'numeric' : 'decimal'}
-      className={unit ? 'realm-input realm-input--unit' : 'realm-input'}
+      className={['realm-input', !hideLabel && 'realm-input--field', unit && 'realm-input--unit'].filter(Boolean).join(' ')}
       value={text}
       disabled={disabled}
       aria-invalid={invalid ? true : undefined}
@@ -82,9 +82,15 @@ export default function NumberField({ label, value, onChange, min, max, step = 1
 
   return (
     <div className={className ? `space-y-1.5 ${className}` : 'space-y-1.5'}>
-      <label htmlFor={id} className={hideLabel ? 'sr-only' : labelIcon ? 'flex items-center gap-1.5 text-sm font-medium text-fg' : 'block text-sm font-medium text-fg'}>
-        {labelIcon}
-        {label}
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'realm-field-label'}>
+        {labelIcon ? (
+          <span className="flex items-center gap-1.5">
+            {labelIcon}
+            {label}
+          </span>
+        ) : (
+          label
+        )}
       </label>
       {unit ? (
         <span className="relative block">
@@ -97,7 +103,7 @@ export default function NumberField({ label, value, onChange, min, max, step = 1
         input
       )}
       {hint && (
-        <p id={`${id}-hint`} className="text-2xs text-fg-faint">
+        <p id={`${id}-hint`} className="text-2xs text-fg-muted">
           {hint}
         </p>
       )}
