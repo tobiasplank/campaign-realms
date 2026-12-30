@@ -163,6 +163,7 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
         runningSession={runningSession && { started_at: runningSession.startedAt, planned_end_at: runningSession.plannedEndAt }}
         locale={locale}
         fightHref={encountersOn ? `${campaignPath(campaign.public_id)}/fight` : undefined}
+        fights={fights}
         encountersHref={encountersOn ? areaPath(campaign.public_id, 'encounters') : undefined}
         own={ownStart}
         characterIds={!whereabouts ? [] : first && !isDm ? [first.id] : records.map((record) => record.id)}
@@ -184,7 +185,7 @@ const streamProps = { lang: locale, userId: currentUser.id, campaignId, encounte
       </div>
 
       {!isAdmin && (
-        <div class="realm-overview" data-overview data-runs={runningSession !== null} data-fights={fights}>
+        <div class="realm-overview" data-overview data-runs={runningSession !== null}>
           <!-- The zones stand in the order a phone shows them; wide pages place them beside each other (dashboard.css) -->
           <div class="realm-overview__zones">
             {characterProps && (

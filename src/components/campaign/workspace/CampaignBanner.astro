@@ -37,6 +37,8 @@ interface Props {
   fightHref?: string;
   /** Where DM roles start a fight, while the encounters module is on */
   encountersHref?: string;
+  /** A fight runs */
+  fights?: boolean;
   /** A player's own character: its sheet, a draft to finish, or none yet; missing for DM roles and guests */
   own?: { kind: 'sheet' | 'draft'; publicId: string } | { kind: 'none'; campaignPublicId: string };
   /** Whose place the head names while they are together: a player's own character, for others all of them; empty without places */
@@ -45,7 +47,7 @@ interface Props {
   guest?: boolean;
 }
 
-const { title, description, imageUrl, crop, fallback, isDm, canInvite, campaignId, userId, runningSession, locale, fightHref, encountersHref, own, characterIds = [], guest = false } = Astro.props;
+const { title, description, imageUrl, crop, fallback, isDm, canInvite, campaignId, userId, runningSession, locale, fightHref, encountersHref, fights = false, own, characterIds = [], guest = false } = Astro.props;
 const b = (key: string) => t(`campaignDashboard.banner.${key}`);
 const idle = t('campaignSessions.noSession');
 const main =
@@ -74,6 +76,7 @@ const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.rou
     canControl={isDm}
     fightHref={fightHref}
     encountersHref={encountersHref}
+    fights={fights}
     main={main || undefined}
   >
     {userId && (

@@ -247,8 +247,8 @@
 }
 
 /* One painted button: a running fight takes the place of a new one */
-[data-overview][data-fights] [data-fight-start]:not(:only-child),
-[data-overview]:not([data-fights]) [data-fight-go] {
+[data-session-control][data-fights] [data-fight-start]:not(:only-child),
+[data-session-control]:not([data-fights]) [data-fight-go] {
   display: none;
 }
 

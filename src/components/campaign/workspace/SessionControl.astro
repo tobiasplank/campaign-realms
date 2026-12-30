@@ -29,15 +29,16 @@ interface Props {
   locale: Locale;
   /** The fight page, where a resumed fight goes on; missing while the module is off */
   fightHref?: string;
-  /** Where a fight starts; while one runs (`data-fights` on the overview, FightPill.tsx) the button leads to it */
+  /** Where a fight starts; while one runs (`fights`, kept current by FightPill.tsx) the button leads to it */
   encountersHref?: string;
+  fights?: boolean;
   /** What a player does first here: opens the sheet, or gets a character */
   main?: { href: string; label: string };
   /** DM roles start, plan and end sessions */
   canControl?: boolean;
 }
 
-const { campaignId, runningSince, plannedEndAt = null, locale, canControl = true, fightHref, encountersHref, main } = Astro.props;
+const { campaignId, runningSince, plannedEndAt = null, locale, canControl = true, fightHref, encountersHref, fights = false, main } = Astro.props;
 const running = runningSince !== null;
 const texts = {
   since: t('campaignSessions.runningSince', { time: '{time}' }),
@@ -54,6 +55,7 @@ const lines = sessionLines(runningSince === null ? null : { startedAt: runningSi
 <div
   id="campaign-session-control"
   data-session-control
+  data-fights={fights}
   data-campaign-id={campaignId}
   data-locale={locale}
   data-running-since={runningSince ?? ''}

@@ -391,7 +391,7 @@ svg.realm-crown * {
     inset: 0 calc(100% - 6px) 0 auto;
     z-index: -2;
     width: 1.75rem;
-    background: linear-gradient(270deg, color-mix(in srgb, black 34%, transparent), transparent);
+    background: linear-gradient(270deg, color-mix(in srgb, black 20%, transparent), transparent);
     pointer-events: none;
   }
 }

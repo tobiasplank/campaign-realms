@@ -64,7 +64,7 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
   // The overview's painted button starts a fight or leads to the one that runs
   const runs = loaded ? loaded.encounter !== null : null;
   useEffect(() => {
-    if (runs !== null) document.querySelector('[data-overview]')?.toggleAttribute('data-fights', runs);
+    if (runs !== null) document.querySelector('[data-session-control]')?.toggleAttribute('data-fights', runs);
   }, [runs]);
 
   const [place] = useState(() => document.querySelector('[data-live]'));
