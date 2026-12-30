@@ -116,7 +116,7 @@ export default function CockpitPlan({ userId, campaignId, planningHref, labels, 
                 description={entry.payload.played ? labels.played : entry.id === next ? labels.next : undefined}
               />
               {page && labels.openEntry && (
-                <a href={folderHref} className="realm-btn realm-btn--icon" aria-label={formatMessage(labels.openEntry, { title: entry.payload.title })}>
+                <a href={`${folderHref}&entry=${entry.id}`} className="realm-btn realm-btn--icon" aria-label={formatMessage(labels.openEntry, { title: entry.payload.title })}>
                   <Icon name="chevron-right" />
                 </a>
               )}

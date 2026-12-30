@@ -31,7 +31,7 @@ export default function DocTable<N extends TableNode>({ node, renderBlock }: { n
     </tr>
   );
   return (
-    <div className="realm-doc-table">
+    <div className="realm-doc-table realm-surface">
       <table>
         {head.length > 0 && <thead>{head.map((row, index) => renderRow(row, index, true))}</thead>}
         <tbody>{rows.slice(head.length).map((row, index) => renderRow(row, index, false))}</tbody>

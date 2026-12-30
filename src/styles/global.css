@@ -1420,7 +1420,7 @@
 }
 
 /* Tables (DocTable, and the editor's own markup): wide ones scroll inside their box */
-.realm-doc-table { overflow-x: auto; }
+.realm-doc-table { width: fit-content; max-width: 100%; overflow-x: auto; }
 
 /* Speech bubble above an element (Bubble.tsx), e.g. a cut-off veil text */
 .realm-bubble {

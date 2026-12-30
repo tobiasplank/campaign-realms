@@ -358,7 +358,7 @@ export const FORMATS: { [K in FormatId]: FormatDefinition<OptionalFields[K]> } =
   world_secret: { ...v1('world', 'src/lib/world/links.ts', ''), changed: { entry: '20261225-hidden-whereabouts' }, optional: { parentId: true, wikiId: true } },
   whereabouts: { ...v1('world', 'src/lib/world/whereabouts.ts', '0.30.0-alpha'), changed: { entry: '20261225-hidden-whereabouts' }, optional: { apart: true } },
   calendar: { ...v1('world', 'src/lib/calendar/index.ts', '0.14.0-alpha'), optional: {} },
-  plan_folder: { ...v1('planning', 'src/lib/planning/entry.ts', '0.14.0-alpha'), optional: {} },
+  plan_folder: { ...v1('planning', 'src/lib/planning/entry.ts', '0.14.0-alpha'), changed: { entry: '20261230-planning-look' }, optional: { picture: true } },
   plan_entry: { ...v1('planning', 'src/lib/planning/entry.ts', '0.29.0-alpha'), changed: { entry: '20261223-planning-tables' }, optional: { ai: true } },
 
   // Shops and inventory

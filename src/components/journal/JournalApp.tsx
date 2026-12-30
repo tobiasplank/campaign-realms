@@ -29,7 +29,7 @@ import Tabs, { tabPanelProps } from '../base/Tabs';
 import AiTag from '../campaign/assistant/AiTag';
 import { SheetLinkProvider } from '../character/SheetLink';
 import IdentityGate from '../identity/IdentityGate';
-import { useWide } from '../maps/useWide';
+import { useSplit } from '../base/useSplit';
 import { WorldLink } from '../world/WorldPicker';
 import { useWorldGraph } from '../world/useWorldGraph';
 import { MentionProvider, MentionText, VeilProvider, useMentionDirectory, type VeilScope } from '../mentions/mentions';
@@ -136,7 +136,7 @@ function Journal({ identity, dictionary, ...props }: JournalAppProps & { identit
   const [editing, setEditing] = useState<Editing | null>(null);
   /** What the reader chose in the list of the open tab */
   const [opened, setOpened] = useState<string | null>(null);
-  const wide = useWide();
+  const wide = useSplit();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(FILTER_ALL);
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
