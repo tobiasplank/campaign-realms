@@ -143,7 +143,7 @@
 
 /* All three tabs of a section and the filter of the log fit beside each other on the narrowest phones */
 @media (max-width: 24rem) {
-  .realm-admin__tabs {
+  .realm-tabs.realm-admin__tabs {
     gap: 0.25rem;
     justify-content: space-between;
   }
@@ -222,11 +222,6 @@
     bottom: calc(100% + 1.75rem);
     width: 17rem;
     margin: 0;
-  }
-
-  .realm-admin__search .realm-input {
-    border-radius: 0.75rem;
-    background-color: color-mix(in srgb, var(--realm-ground) 78%, transparent);
   }
 }
 

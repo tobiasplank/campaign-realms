@@ -401,7 +401,7 @@ function ReportActions({ t, report: { item }, note, busy, isWide, cancelLabel, o
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void onPatch({ status: isNew ? 'in_progress' : 'new' })}>
           {isNew ? t.markInProgress : t.markNew}
         </Button>
-        <Button size="sm" variant="ghost" icon="check" className="lg:ml-auto" disabled={busy} onClick={onComplete}>
+        <Button size="sm" variant="danger" icon="trash" className="lg:ml-auto" disabled={busy} onClick={onComplete}>
           {t.complete}
         </Button>
       </div>

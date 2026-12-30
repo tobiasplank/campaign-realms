@@ -3,7 +3,7 @@
  * a reason, lift a ban, and give or take admin rights after a question. A
  * table with text buttons on wide screens, rows with a menu on phones.
  */
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
@@ -27,6 +27,14 @@ const REASON_MAX = 500;
 const rowsWire: Parser<AdminUserRow[]> = arr(
   obj({ id: str, username: str, displayName: nullable(str), email: nullable(str), avatarUrl: nullable(str), isAdmin: bool, isBanned: bool, mfaEnabled: bool }),
 );
+/** A long address goes on in a new line after a sign; what follows the "@" stays together */
+const addressParts = (address: string) =>
+  address.split(/(?<=@|[._+-](?=.*@))/).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
 const wordsOf = (user: AdminUserRow) => [user.username, user.displayName, user.email];
 const nameOf = (user: AdminUserRow) => user.displayName || user.username;
 
@@ -118,7 +126,7 @@ export default function AdminUsers({ users, total, currentUserId, lang }: { user
                   </span>
                 </div>
                 <div role="cell" className="order-1 col-span-2 pl-14 text-fg-secondary empty:hidden xl:order-none xl:col-span-1 xl:pl-0 xl:text-fg xl:empty:block">
-                  {user.email}
+                  {user.email && addressParts(user.email)}
                 </div>
                 <div role="cell" className="order-1 col-span-2 pl-14 xl:order-none xl:col-span-1 xl:pl-0">
                   {user.isBanned && <strong className="text-danger">{text.statusBanned}</strong>}
