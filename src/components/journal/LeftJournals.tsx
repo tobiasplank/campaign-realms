@@ -11,9 +11,8 @@ import ConfirmButton from '../base/ConfirmButton';
 import IdentityGate from '../identity/IdentityGate';
 import type { Identity } from '../../lib/crypto/identity';
 import type { OpenPrivateEntry } from '../../lib/journal/store';
-import { daysLeft, deleteLeftJournal, leftJournalDocument, openLeftJournal, readableUntil, type LeftJournalSummary } from '../../lib/journal/left';
-import { downloadText, exportFileName, journalMarkdown } from '../../lib/journal/export';
-import { replaceMentions } from '../../lib/mentions';
+import type { LeftJournalSummary } from '../../lib/journal/left';
+import { daysLeft, readableUntil } from '../../lib/journal/leftDays';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import { getTranslations, type Locale } from '../../i18n';
@@ -28,26 +27,27 @@ interface LeftJournalsProps {
   journals: LeftJournalSummary[];
 }
 
-/** SRD mentions keep a readable slug; campaign references become a placeholder */
-function plainText(text: string, unknown: string): string {
-  return replaceMentions(text, (ref) => {
-    const srd = /^srd:[a-z]+:([a-z0-9-]+)$/.exec(ref);
-    return srd ? srd[1].replace(/-/g, ' ') : unknown;
-  });
+/** What reads, exports and deletes comes with the first press */
+const reading = () => import('../../lib/journal/left');
+
+interface OpenedJournal {
+  entries: OpenPrivateEntry[];
+  unreadable: number;
+  plain: (text: string) => string;
 }
 
 function Journals({ identity, dictionary, lang, journals: initial }: LeftJournalsProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.journal.left;
   const [journals, setJournals] = useState(initial);
-  const [open, setOpen] = useState<{ campaignId: string; entries: OpenPrivateEntry[]; unreadable: number } | null>(null);
+  const [open, setOpen] = useState<({ campaignId: string } & OpenedJournal) | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const dateFormat = useMemo(() => new Intl.DateTimeFormat(lang, { dateStyle: 'medium' }), [lang]);
-  const placeholder = t.reference;
 
-  const load = async (campaignId: string) => {
+  const load = async (campaignId: string): Promise<OpenedJournal | null> => {
     setBusy(campaignId);
     try {
-      return await openLeftJournal(campaignId, identity);
+      const { openLeftJournal, plainText } = await reading();
+      return { ...(await openLeftJournal(campaignId, identity)), plain: (text) => plainText(text, t.reference) };
     } catch {
       showToast(t.loadFailed, 'danger');
       return null;
@@ -65,6 +65,9 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
   const exportJournal = async (journal: LeftJournalSummary) => {
     const opened = open?.campaignId === journal.campaignId ? open : await load(journal.campaignId);
     if (!opened) return;
+    const parts = await Promise.all([reading(), import('../../lib/journal/export')]).catch(() => null);
+    if (!parts) return showToast(t.loadFailed, 'danger');
+    const [{ leftJournalDocument }, { downloadText, exportFileName, journalMarkdown }] = parts;
     const now = new Date();
     const markdown = journalMarkdown(
       leftJournalDocument(
@@ -76,7 +79,7 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
           untitled: dictionary.journal.export.untitled,
           commentsHeading: dictionary.journal.comments.title,
         },
-        (text) => plainText(text, placeholder),
+        opened.plain,
       ),
       (iso) => dateFormat.format(new Date(iso)),
     );
@@ -86,7 +89,7 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
   const remove = async (campaignId: string) => {
     setBusy(campaignId);
     try {
-      await deleteLeftJournal(campaignId);
+      await (await reading()).deleteLeftJournal(campaignId);
       setJournals((list) => list.filter((journal) => journal.campaignId !== campaignId));
       if (open?.campaignId === campaignId) setOpen(null);
       showToast(t.deleted);
@@ -134,7 +137,7 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
                   <article key={entry.id} className="space-y-1">
                     <h3 className="font-serif text-xl text-heading">{entry.payload.title || dictionary.journal.export.untitled}</h3>
                     <p className="text-2xs text-fg-secondary">{dateFormat.format(new Date(entry.createdAt))}</p>
-                    {entry.payload.text && <p className="text-sm text-fg-secondary whitespace-pre-wrap">{plainText(entry.payload.text, placeholder)}</p>}
+                    {entry.payload.text && <p className="text-sm text-fg-secondary whitespace-pre-wrap">{open.plain(entry.payload.text)}</p>}
                   </article>
                 ))}
               </div>
