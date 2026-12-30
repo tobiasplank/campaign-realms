@@ -32,8 +32,14 @@ export async function fetchNpcs(campaignId: string, { uncheckedOnly = false }: {
   return request(`${base(campaignId)}${uncheckedOnly ? '?story=unchecked' : ''}`, { method: 'GET' }, npcListWire);
 }
 
-const post = (campaignId: string, npcId: string, action: NpcAction) =>
-  request(`${base(campaignId)}/${npcId}`, { method: 'POST', body: JSON.stringify(action) });
+/** Browsers let requests outlive their page only up to 64 KiB */
+const KEPT_BYTES_MAX = 60_000;
+
+/** `kept`: goes on when the page is left, as far as browsers allow */
+const post = (campaignId: string, npcId: string, action: NpcAction, kept = false) => {
+  const body = JSON.stringify(action);
+  return request(`${base(campaignId)}/${npcId}`, { method: 'POST', body, ...(kept && body.length <= KEPT_BYTES_MAX ? { keepalive: true } : {}) });
+};
 
 const wrapContext = (npcId: string, section: CharacterSectionName, keyVersion: number, recipientKind: KeyWrapContext['recipientKind'], recipientId: string): KeyWrapContext => ({
   characterId: npcId,
@@ -151,6 +157,8 @@ export async function saveNpcSection<S extends CharacterSectionName>(
   handle: SectionHandle,
   keys: CampaignKeys,
   identity: Identity,
+  /** The save outlives the page; true while it closes */
+  leaving?: boolean,
 ): Promise<SectionHandle> {
   const revision = handle.revision + 1;
   const envelope = await sealSection(handle.key, { characterId: npcId, section, keyVersion: handle.keyVersion, revision }, value, identity.signingKeys);
@@ -159,7 +167,7 @@ export async function saveNpcSection<S extends CharacterSectionName>(
     const dmWrappedKey = await wrapKeyForDm(handle.key, wrapContext(npcId, section, handle.keyVersion, 'campaign_gm', campaignId), dm.publicKeys);
     await post(campaignId, npcId, { action: 'section', section, envelope, dmWrappedKey, dmKeyVersion: dm.version });
   } else {
-    await post(campaignId, npcId, { action: 'section', section, envelope });
+    await post(campaignId, npcId, { action: 'section', section, envelope, ...(leaving ? { leaving: true as const } : {}) }, leaving !== undefined);
   }
   recordRevision(npcId, section, revision);
   return { ...handle, revision };

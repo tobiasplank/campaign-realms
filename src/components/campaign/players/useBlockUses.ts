@@ -6,32 +6,47 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { SectionHandle } from '../../../lib/characters/client';
-import { spacedSaves, type SpacedSaves } from '../../../lib/npcs/spacedSaves';
+import { canonicalJson } from '../../../lib/catalog/model';
+import { spacedSaves, type SectionStore, type SpacedSaves } from '../../../lib/npcs/spacedSaves';
 import type { NpcBlock } from '../../../lib/srd/schema';
 
-/** Stores the stat block over the state `handle` names; the handle of what is stored then */
-export type BlockWriter = (data: NpcBlock, handle: SectionHandle) => Promise<SectionHandle>;
+/** Stores the stat block over the state `handle` names and answers with the new one, and reads what is stored */
+export type BlockStore = SectionStore<NpcBlock, SectionHandle>;
 
-export function useBlockUses(stored: NpcBlock, handle: SectionHandle, write: BlockWriter | null, failed: (err: unknown) => void) {
+const same = (a: NpcBlock, b: NpcBlock) => canonicalJson(a) === canonicalJson(b);
+
+export function useBlockUses(stored: NpcBlock, handle: SectionHandle, store: BlockStore | null, failed: (err: unknown) => void) {
   const [draft, setDraft] = useState<NpcBlock | null>(null);
   const failedRef = useRef(failed);
   failedRef.current = failed;
   const saves = useRef<SpacedSaves<NpcBlock, SectionHandle> | null>(null);
   // Once all is stored, the page holds it; after a failure it shows what stands there
-  saves.current ??= spacedSaves(() => setDraft(null), (err) => failedRef.current(err));
+  saves.current ??= spacedSaves(same, () => setDraft(null), (err) => failedRef.current(err));
 
   const unsaved = draft !== null;
   useEffect(() => {
     if (!unsaved) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+    // Phones put a page away without asking, so what waits goes out as soon as it is hidden
+    const put = () => saves.current?.leave(document.visibilityState === 'hidden');
+    const leave = () => saves.current?.leave(true);
     window.addEventListener('beforeunload', ask);
-    return () => window.removeEventListener('beforeunload', ask);
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', put);
+    document.addEventListener('visibilitychange', put);
+    return () => {
+      window.removeEventListener('beforeunload', ask);
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', put);
+      document.removeEventListener('visibilitychange', put);
+      saves.current?.leave(false);
+    };
   }, [unsaved]);
 
   const change = (next: NpcBlock) => {
-    if (!write) return;
+    if (!store) return;
     setDraft(next);
-    saves.current?.put(next, handle, write);
+    saves.current?.put(next, handle, store);
   };
   return { data: draft ?? stored, change };
 }

@@ -92,6 +92,16 @@ describe('the same in a fight', () => {
     expect(blockAttacks(freed, weaponsOf(freed), nameOf, 'en')).toEqual({});
   });
 
+  it('keeps Multiattack with the attack that is left', () => {
+    const multiOf = (data: NpcBlock) => blockAttacks(data, null, nameOf, 'en').multi;
+    expect(multiOf(captain)).toEqual(['Scimitar', 'Scimitar']);
+    expect(multiOf(withUse(captain, scimitar, 'rest'))).toEqual(['Pistol', 'Pistol']);
+    const bugbear: NpcBlock = monster('bugbear-stalker');
+    expect(multiOf(bugbear)).toEqual(['Javelin', 'Javelin']);
+    expect(multiOf(withUse(bugbear, at(bugbear, 'Javelin'), 'rest'))).toEqual(['Morningstar', 'Morningstar']);
+    expect(multiOf(withUse(withUse(bugbear, at(bugbear, 'Javelin'), 'rest'), at(bugbear, 'Morningstar'), 'rest'))).toBeUndefined();
+  });
+
   it('gives an attack the values of its weapon only when asked', () => {
     const strong = { ...captain, sections: { ...captain.sections, actions: { ...captain.sections.actions!, entries: captain.sections.actions!.entries.map((entry) => (entry.name.en === 'Scimitar' ? { ...entry, text: { en: 'Melee Attack Roll: +9, reach 5 ft. Hit: 20 (3d10 + 4) Slashing damage.' } } : entry)) } } };
     const hit = (data: NpcBlock) => blockAttacks(data, weaponsOf(data, 'scimitar'), nameOf, 'en').attacks?.find(({ name }) => name === 'Scimitar');

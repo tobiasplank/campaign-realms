@@ -34,7 +34,7 @@ import { attacksWithout, goneItems, blockGear, withoutAssumed } from '../../../l
 import { showToast } from '../../../lib/ui/toast';
 import Button from '../../base/Button';
 import { itemsText } from '../distribution/shared';
-import { useBlockUses, type BlockWriter } from './useBlockUses';
+import { useBlockUses, type BlockStore } from './useBlockUses';
 import { useNpcGear } from './useNpcGear';
 import NpcBlockActions, { blockEntries, ownEntries } from './NpcBlockActions';
 import type { NpcSheetProps } from './npcSheet';
@@ -47,7 +47,8 @@ export default function NpcBlockSheet({
   npcId,
   sheet: { name: blockName, statBlock, source, assigned },
   handle,
-  onUses,
+  blockStore,
+  onRefused,
   state: opened,
   stateDamaged,
   keyVersion,
@@ -72,7 +73,9 @@ export default function NpcBlockSheet({
   sheet: NpcStatBlockSheet;
   handle: SectionHandle;
   /** Stores what rests and which attacks have the values of their weapon; null for whoever may not change it */
-  onUses: BlockWriter | null;
+  blockStore: BlockStore | null;
+  /** What stands on the server has to be read again */
+  onRefused: () => void;
   state: { value: NpcStatBlockPlay; handle: SectionHandle } | null;
   /** The play state exists but can't be read */
   stateDamaged: boolean;
@@ -87,7 +90,8 @@ export default function NpcBlockSheet({
   const t = dictionary.npcs;
   const p = dictionary.characters.play;
   const enabled = !stateDamaged;
-  const { data, change: changeUses } = useBlockUses(statBlock, handle, onUses, (err) => {
+  const { data, change: changeUses } = useBlockUses(statBlock, handle, blockStore, (err) => {
+    onRefused();
     console.error('[npc] Storing the attacks failed:', err instanceof Error ? err.name : 'unknown');
     showToast(t.failedAction, 'danger');
   });
@@ -147,7 +151,7 @@ export default function NpcBlockSheet({
   const down = state.damage >= limits.maxHp;
   const conditions = useMemo(() => ({ active: activeConditions(state.conditions ?? [], 0, down), exhaustion: 0 }), [state.conditions, down]);
   const roller = useRoller(userId, name, dictionary, conditions);
-  const entries = useMemo(() => [...blockEntries(data, onUses !== null), ...ownEntries(weapons, (ref) => content.get('item', ref)?.name)], [data, onUses, weapons, content]);
+  const entries = useMemo(() => [...blockEntries(data, blockStore !== null), ...ownEntries(weapons, (ref) => content.get('item', ref)?.name)], [data, blockStore, weapons, content]);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const blockTitle = labels.text(blockName);
@@ -240,7 +244,7 @@ export default function NpcBlockSheet({
               </div>
             </div>
           ),
-          actions: <NpcBlockActions data={data} weaponless={weaponless} state={state} update={update} enabled={enabled} roller={roller} name={name} weapons={weapons} onUses={onUses && changeUses} labels={labels} dictionary={dictionary} lang={lang} />,
+          actions: <NpcBlockActions data={data} weaponless={weaponless} state={state} update={update} enabled={enabled} roller={roller} name={name} weapons={weapons} onUses={blockStore && changeUses} labels={labels} dictionary={dictionary} lang={lang} />,
         }}
       />
       <DetailDrawer open={open} title={name} subtitle={blockTitle} onClose={close} closeLabel={dictionary.ui.close}>
