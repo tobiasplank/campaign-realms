@@ -12,7 +12,6 @@ import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
 import Tabs, { tabPanelProps } from '../base/Tabs';
 import IdentityGate from '../identity/IdentityGate';
-import WhereaboutsEditor from './WhereaboutsEditor';
 import type { MentionSource } from './WorldEntry';
 import WorldFolders, { useFolders, WorldResults } from './WorldFolders';
 import { useWorldGraph } from './useWorldGraph';
@@ -48,6 +47,7 @@ import '../../styles/world.css';
 import { tellArea } from '../../lib/ui/campaignEvents';
 
 // Loaded when they are shown (fix plan S8)
+const WhereaboutsEditor = later(() => import('./WhereaboutsEditor'), { spinner: true });
 const WorldEntry = later(() => import('./WorldEntry'), { spinner: true });
 const NodeForm = later(() => import('./NodeForm'), { spinner: true, failed: (props) => props.onCancel() });
 const WorldTree = later(() => import('./WorldTree'), { spinner: true, className: 'min-h-64' });
