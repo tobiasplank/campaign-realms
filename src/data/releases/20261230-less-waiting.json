@@ -1,0 +1,39 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "Less waiting, a clearer sheet",
+    "de": "Weniger warten, klarer Bogen"
+  },
+  "points": [
+    {
+      "en": "If something is still missing on your sheet, a card at the top lists it. With “Choose” you add it right there.",
+      "de": "Fehlt auf deinem Bogen noch etwas, steht es oben in einer Karte. Mit „Wählen“ holst du es direkt nach."
+    },
+    {
+      "en": "Changes to a character wait for approval only when they break the campaign's rules.",
+      "de": "Änderungen am Charakter warten nur noch auf eine Freigabe, wenn sie gegen die Regeln der Kampagne verstoßen."
+    },
+    {
+      "en": "For your own items you choose as DM who can equip them, for example only Dwarves or only one character.",
+      "de": "Bei eigenen Gegenständen legst du als DM fest, wer sie ausrüsten kann, zum Beispiel nur Zwerge oder nur ein bestimmter Charakter."
+    },
+    {
+      "en": "As DM you can choose that prepared spells change only right after a rest.",
+      "de": "Als DM kannst du einstellen, dass vorbereitete Zauber nur direkt nach einer Rast geändert werden."
+    }
+  ],
+  "details": {
+    "en": "As DM you can still choose to approve every change.",
+    "de": "Als DM kannst du einstellen, dass du weiterhin jede Änderung freigibst."
+  },
+  "image": {
+    "en": "/releases/20261230-less-waiting/open-points-en.webp",
+    "de": "/releases/20261230-less-waiting/open-points-de.webp"
+  },
+  "alt": {
+    "en": "The card “Something on your sheet is still open” with a button “Choose” for every missing choice",
+    "de": "Die Karte „Auf deinem Bogen ist noch etwas offen“ mit einem Knopf „Wählen“ für jede fehlende Auswahl"
+  }
+}

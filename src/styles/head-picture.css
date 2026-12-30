@@ -30,6 +30,11 @@
   display: none;
 }
 
+/* By day dark script loses more to the painting than light script does at night */
+:root[data-mode="light"] .realm-head-picture img {
+  opacity: var(--realm-head-strength, 0.85);
+}
+
 .realm-head-picture::after {
   content: "";
   position: absolute;
@@ -38,9 +43,9 @@
     180deg,
     color-mix(in srgb, var(--realm-head-veil) 72%, transparent) 0,
     color-mix(in srgb, var(--realm-head-veil) 14%, transparent) 20%,
-    color-mix(in srgb, var(--realm-head-veil) 36%, transparent) 38%,
-    color-mix(in srgb, var(--realm-head-veil) 72%, transparent) 52%,
-    color-mix(in srgb, var(--realm-head-veil) 86%, transparent) 66%,
+    color-mix(in srgb, var(--realm-head-veil) 66%, transparent) 38%,
+    color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 52%,
+    color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 66%,
     var(--realm-head-veil) 97%
   );
 }
@@ -58,15 +63,18 @@
     object-position: 50% 45%;
   }
 
-  /* The title stands left on the calm part, the motif stays clear on the right */
+  /* The menu and the row above the content read upon the veil, down there from 14rem on.
+     The title stands left on the calm part, the motif stays clear on the right */
   .realm-head-picture::after {
     background:
       linear-gradient(
         180deg,
-        color-mix(in srgb, var(--realm-head-veil) 78%, transparent) 0,
-        color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 24%,
-        color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 50%,
-        color-mix(in srgb, var(--realm-head-veil) 80%, transparent) 82%,
+        color-mix(in srgb, var(--realm-head-veil) 80%, transparent) 0,
+        color-mix(in srgb, var(--realm-head-veil) 62%, transparent) 3.5rem,
+        color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 7.5rem,
+        color-mix(in srgb, var(--realm-head-veil) 12%, transparent) 46%,
+        color-mix(in srgb, var(--realm-head-veil) 70%, transparent) 62%,
+        color-mix(in srgb, var(--realm-head-veil) 86%, transparent) 82%,
         var(--realm-head-veil) 98%
       ),
       linear-gradient(90deg, color-mix(in srgb, var(--realm-head-veil) 88%, transparent) 0, color-mix(in srgb, var(--realm-head-veil) 76%, transparent) 32%, transparent 64%);
