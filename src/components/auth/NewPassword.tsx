@@ -21,7 +21,7 @@ import '../../i18n/parts/base';
 import { generatePassword } from '../../lib/auth/generatePassword';
 import { checkPassword, loadCommonWords, PASSWORD_LENGTH, type AboutMember, type PasswordCheck, type PasswordKind, type Pattern } from '../../lib/auth/passwordRules';
 import { formatMessage } from '../../lib/ui/format';
-import { REFUSED, typedPassword } from '../../lib/ui/newPasswordForm';
+import { REFUSED, typedPassword, type Refusal } from '../../lib/ui/newPasswordForm';
 import { showToast } from '../../lib/ui/toast';
 
 export type NewPasswordLabels = TranslationDictionary['auth']['newPassword'];
@@ -39,23 +39,26 @@ interface NewPasswordProps {
   replaces?: boolean;
   /** What the server or the vault said against it */
   error?: string | null;
+  /** That it is one of the last ones */
+  wasUsed?: boolean;
 }
 
 type State = 'open' | 'met' | 'later';
+const Mark = ({ state }: { state: State }) => <span className="realm-pass-needs__mark">{state === 'met' && <Icon name="check" />}</span>;
 /** More reasons at once help nobody */
 const REASONS_MAX = 3;
 
 /** What is said about the patterns; a few characters are no reason while it is still short */
 const reasonsOf = (check: PasswordCheck): Pattern[] => (check.patterns ?? []).filter((pattern) => pattern.kind !== 'few' || check.length).slice(0, REASONS_MAX);
 
-export default function NewPassword({ kind, labels, passwordLabel, confirmLabel, about, aboutFields, replaces = false, error = null }: NewPasswordProps) {
+export default function NewPassword({ kind, labels, passwordLabel, confirmLabel, about, aboutFields, replaces = false, error = null, wasUsed = false }: NewPasswordProps) {
   const root = useRef<HTMLDivElement>(null);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [common, setCommon] = useState<ReadonlySet<string> | null>(null);
   const [typedAbout, setTypedAbout] = useState<AboutMember>({});
   const [proposed, setProposed] = useState<string | null>(null);
-  const [problem, setProblem] = useState<{ field: 'password' | 'confirm'; text: string } | null>(null);
+  const [problem, setProblem] = useState<{ field: 'password' | 'confirm'; text: string; wasUsed?: boolean } | null>(null);
   const [said, setSaid] = useState('');
   const listId = useId();
   const member = useMemo<AboutMember>(() => ({ ...about, ...typedAbout }), [about, typedAbout]);
@@ -131,9 +134,8 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
     };
     // After React has read the field: rendering in between would put the old text back
     const input = () => void window.setTimeout(() => setTypedAbout(readAbout(form)));
-    const refused = (event: Event) => {
-      const text: unknown = event instanceof CustomEvent ? event.detail : null;
-      if (typeof text === 'string' && text) return setProblem({ field: 'password', text });
+    const refused = (event: CustomEventInit<Refusal>) => {
+      if (event.detail) return setProblem({ field: 'password', ...event.detail });
       setPassword('');
       setConfirm('');
       setProposed(null);
@@ -149,15 +151,22 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
     };
   }, [about, common, kind, labels, usernameField, emailField, readAbout, readWords]);
 
+  const shown = problem ?? (error ? { field: 'password' as const, text: error, wasUsed } : null);
   const reasons = reasonsOf(check);
   const reasonText = ({ kind: why, part }: Pattern) => formatMessage(labels.why[why], { part });
+  /** A red point never stands without its reason */
+  const whyGuessed = (): string[] => {
+    if (!password) return [labels.untyped];
+    if (!check.patterns) return check.tooLong ? [] : [labels.checking];
+    return reasons.length > 0 || check.patterns.length === 0 ? reasons.map(reasonText) : [labels.tooShort];
+  };
   const needs: { key: string; text: string; state: State; why?: string[] }[] = [
-    { key: 'length', text: formatMessage(labels.length, { min }), state: check.length ? 'met' : 'open', why: check.tooLong ? [labels.tooLong] : undefined },
+    { key: 'length', text: formatMessage(labels.length, { min }), state: check.length && !check.tooLong ? 'met' : 'open', why: check.tooLong ? [labels.tooLong] : undefined },
     { key: 'letters', text: labels.letters, state: check.letters ? 'met' : 'open' },
     { key: 'digit', text: labels.digit, state: check.digit ? 'met' : 'open' },
     { key: 'special', text: labels.special, state: check.special ? 'met' : 'open' },
-    { key: 'patterns', text: labels.patterns, state: check.patterns?.length === 0 ? 'met' : 'open', why: reasons.map(reasonText) },
-    ...(replaces ? [{ key: 'used', text: labels.used, state: 'later' as const }] : []),
+    { key: 'patterns', text: labels.patterns, state: check.patterns?.length === 0 ? 'met' : 'open', why: whyGuessed() },
+    ...(replaces ? [{ key: 'used', text: labels.used, state: shown?.wasUsed ? ('open' as const) : ('later' as const) }] : []),
   ];
   const judged = needs.filter((need) => need.state !== 'later');
   const met = judged.filter((need) => need.state === 'met').length;
@@ -174,6 +183,7 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
     if (password && !common) void readWords();
   }, [password, common, readWords]);
 
+  const isSame = password !== '' && password === confirm;
   const type = (next: string) => {
     setPassword(next);
     setProposed(null);
@@ -194,10 +204,9 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
       () => showToast(labels.copyFailed, 'danger'),
     );
 
-  const shown = problem ?? (error ? { field: 'password' as const, text: error } : null);
   const below = (field: 'password' | 'confirm') => (shown?.field === field ? shown.text : null);
   return (
-    <div ref={root} className="space-y-4">
+    <div ref={root} className="space-y-4" onFocus={() => void (common ?? readWords())}>
       <TextField type="password" label={passwordLabel} field="password" value={password} onChange={type} autoComplete="new-password" error={below('password')} required />
       <div>
         <p id={listId} className="sr-only">
@@ -206,7 +215,7 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
         <ul className="realm-pass-needs" aria-labelledby={listId}>
           {needs.map(({ key, text, state, why }) => (
             <li key={key} className="realm-pass-needs__item" data-state={state}>
-              <span className="realm-pass-needs__mark">{state === 'met' && <Icon name="check" />}</span>
+              <Mark state={state} />
               <div>
                 {text}
                 {state !== 'later' && <span className="sr-only"> {state === 'met' ? labels.met : labels.open}</span>}
@@ -224,7 +233,7 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
         </p>
       </div>
       {proposed ? (
-        <div className="realm-pass-proposed">
+        <div className="realm-surface realm-pass-proposed">
           <code className="realm-pass-proposed__text">{proposed}</code>
           <div className="realm-pass-proposed__ways">
             <Button size="sm" icon="copy" onClick={() => void copy(proposed)}>
@@ -234,26 +243,37 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
               {labels.another}
             </Button>
           </div>
-          <p className="text-2xs text-fg-muted">{labels.proposedHint}</p>
+          <p className="text-xs text-fg-secondary">{labels.proposedHint}</p>
         </div>
       ) : (
-        <Button size="sm" icon="dices" onClick={() => void propose()}>
+        <Button size="sm" icon="dices" className="-ml-2.5" onClick={() => void propose()}>
           {labels.propose}
         </Button>
       )}
-      <TextField
-        type="password"
-        label={confirmLabel}
-        field="confirm"
-        value={confirm}
-        onChange={(next) => {
-          setConfirm(next);
-          setProblem(null);
-        }}
-        autoComplete="new-password"
-        error={below('confirm')}
-        required
-      />
+      <div className="space-y-2">
+        <TextField
+          type="password"
+          label={confirmLabel}
+          field="confirm"
+          value={confirm}
+          onChange={(next) => {
+            setConfirm(next);
+            setProblem(null);
+          }}
+          autoComplete="new-password"
+          error={below('confirm')}
+          required
+        />
+        <div role="status">
+          {/* Nothing to compare yet, or the field's own error says the same */}
+          {confirm && !below('confirm') && (
+            <p className="realm-pass-needs realm-pass-needs__item" data-state={isSame ? 'met' : 'open'}>
+              <Mark state={isSame ? 'met' : 'open'} />
+              {isSame ? labels.same : labels.notSame}
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

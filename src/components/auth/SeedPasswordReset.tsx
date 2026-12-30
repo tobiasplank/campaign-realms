@@ -16,7 +16,7 @@ import WordsField, { NO_WORDS } from './WordsField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { fieldText } from '../../lib/ui/fieldText';
 import { leadSentence } from '../../lib/ui/leadSentence';
-import { adoptRecoveredKeys } from '../../lib/crypto/identity';
+import { adoptRecoveredKeys } from '../../lib/crypto/vaultActions';
 import { afterLoginPath } from '../../lib/auth/vaultOnboarding';
 import { completeSeedReset, prepareSeedReset, SeedResetError, type PreparedSeedReset } from '../../lib/auth/seedResetClient';
 
@@ -97,7 +97,7 @@ export default function SeedPasswordReset({ labels, errors, newPassword, words: 
           <p className="realm-auth__lead">{labels.passwordText}</p>
         </div>
         <input type="text" name="username" autoComplete="username" value={identifier} readOnly hidden />
-        <NewPassword kind="account" replaces labels={newPassword} passwordLabel={labels.passwordLabel} confirmLabel={labels.confirmLabel} about={identifier.includes('@') ? { email: identifier } : { username: identifier }} error={below('password')} />
+        <NewPassword kind="account" replaces labels={newPassword} passwordLabel={labels.passwordLabel} confirmLabel={labels.confirmLabel} about={identifier.includes('@') ? { email: identifier } : { username: identifier }} error={below('password')} wasUsed={error !== 'passwordRules'} />
         {needsMfa && (
           <>
             <Alert tone="info">{labels.mfaNotice}</Alert>

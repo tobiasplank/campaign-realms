@@ -1,6 +1,7 @@
 /** Setting up the vault again after the first answer got lost: the stored vault goes on, with the words that open it */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createIdentity, loadIdentityState, recoverIdentityWithSeed, renewRecoverySeed, unlockIdentity } from '../identity';
+import { loadIdentityState } from '../identity';
+import { createIdentity, recoverIdentityWithSeed, renewRecoverySeed, unlockIdentity } from '../vaultActions';
 import { cryptoMemoryStore } from '../memoryStore';
 import { objectWith } from '../../validate';
 

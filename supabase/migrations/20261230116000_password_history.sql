@@ -39,6 +39,13 @@ $$;
 revoke all on function public.note_used_password(uuid, text, boolean) from public, anon, authenticated;
 grant execute on function public.note_used_password(uuid, text, boolean) to service_role;
 
+-- Vaults are written only by the server, in one step with their keys
+-- (store_key_vaults, since 20261227120000); members read their own
+drop policy "Users manage their own key vaults" on public.user_key_vaults;
+create policy "Users read their own key vaults" on public.user_key_vaults
+  for select to authenticated using (user_id = (select auth.uid()));
+revoke insert, update, delete on public.user_key_vaults from anon, authenticated;
+
 -- Of the vault, beside the password vault; five digests need about 900 characters
 alter table public.user_key_vaults
   add column encrypted_used_passwords text,

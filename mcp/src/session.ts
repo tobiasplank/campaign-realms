@@ -14,7 +14,8 @@ import { ensureCampaignKeys, forgetCampaignKeys, type CampaignKeys } from '../..
 import { cryptoMemoryStore } from '../../src/lib/crypto/memoryStore';
 import { clearIdentitySession } from '../../src/lib/crypto/identitySession';
 import { toCampaignRole } from '../../src/lib/campaign/roles';
-import { loadIdentityState, unlockIdentity, type Identity } from '../../src/lib/crypto/identity';
+import { loadIdentityState, type Identity } from '../../src/lib/crypto/identity';
+import { unlockIdentity } from '../../src/lib/crypto/vaultActions';
 import { isObject } from '../../src/lib/validate';
 import type { CampaignModules, CampaignRole } from '../../src/types/database.types';
 import type { DeviceSecret } from './deviceSecret';

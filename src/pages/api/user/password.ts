@@ -54,7 +54,7 @@ export const POST: APIRoute = async (context) => {
     const { currentPassword, newPassword, confirmNewPassword, totpCode } = body;
 
     /** `aboutPassword`: the page says it below the new password */
-    const refusePassword = (why: 'passwordRules' | 'passwordUsed') => json({ success: false, aboutPassword: true, error: context.locals.t(`auth.errors.${why}`) }, 400);
+    const refusePassword = (why: 'passwordRules' | 'passwordUsed') => json({ success: false, aboutPassword: true, wasUsed: why === 'passwordUsed', error: context.locals.t(`auth.errors.${why}`) }, 400);
 
     if (!currentPassword) {
       return new Response(

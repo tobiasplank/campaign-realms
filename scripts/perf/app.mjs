@@ -83,7 +83,7 @@ export function installRuntime(version) {
  * Signs members in and unlocks their keys; `act(name)` makes one the acting
  * member. New accounts get a key vault.
  */
-export function createMembers({ runtime, identityLib, memory, keysLib, password, vault }) {
+export function createMembers({ runtime, identityLib, vaultLib, memory, keysLib, password, vault }) {
   const identities = new Map();
   const post = async (path, body, method = 'POST') => {
     const response = await fetch(path, { method, headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
@@ -102,7 +102,7 @@ export function createMembers({ runtime, identityLib, memory, keysLib, password,
     memory.cryptoMemoryStore.lock();
     const { user } = await post('/api/auth/login', { identifier: mailOf(name), password });
     const state = await identityLib.loadIdentityState(user.id);
-    const identity = state.state === 'missing' ? (await identityLib.createIdentity(user.id, vault)).identity : state.state === 'locked' ? await identityLib.unlockIdentity(user.id, vault, state) : state.identity;
+    const identity = state.state === 'missing' ? (await vaultLib.createIdentity(user.id, vault)).identity : state.state === 'locked' ? await vaultLib.unlockIdentity(user.id, vault, state) : state.identity;
     identities.set(name, identity);
     return identity;
   };

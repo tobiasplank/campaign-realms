@@ -21,14 +21,8 @@ import { fieldText } from '../../lib/ui/fieldText';
 import { leadSentence } from '../../lib/ui/leadSentence';
 import { ServerMessageError } from '../../lib/ui/serverMessage';
 import { showToast } from '../../lib/ui/toast';
-import {
-  createIdentity,
-  IdentityError,
-  recoverIdentityWithSeed,
-  unlockIdentity,
-  type Identity,
-  type IdentityState,
-} from '../../lib/crypto/identity';
+import { IdentityError, type Identity, type IdentityState } from '../../lib/crypto/identity';
+import { createIdentity, recoverIdentityWithSeed, unlockIdentity } from '../../lib/crypto/vaultActions';
 
 export type IdentityLabels = TranslationDictionary['identity'];
 /** For the fields of a new vault password */
@@ -308,7 +302,7 @@ export function VaultUnlockForm({
           }}
           error={below(problem, 'words')}
         />
-        <NewPassword kind="vault" replaces labels={newPassword} passwordLabel={labels.newPasswordLabel} confirmLabel={labels.confirmLabel} about={about} error={below(problem, 'password')} />
+        <NewPassword kind="vault" replaces wasUsed={problem?.text === labels.passwordUsed} labels={newPassword} passwordLabel={labels.newPasswordLabel} confirmLabel={labels.confirmLabel} about={about} error={below(problem, 'password')} />
         <p className="text-2xs text-fg-muted">{labels.passwordHint}</p>
         <div className="realm-auth__ways">
           <Button type="submit" variant="primary" busy={busy}>
