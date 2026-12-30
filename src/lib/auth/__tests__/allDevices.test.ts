@@ -31,7 +31,7 @@ const client = {
 vi.mock('../../supabase', () => ({ createSupabaseServerClient: () => client, createSupabaseServiceClient: () => client, createSupabaseAnonClient: () => client }));
 vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ mfaEnabled: false }), updateProfileAsServer: async () => true }));
 vi.mock('../trustedDevices', async (original) => ({ ...(await original<typeof import('../trustedDevices')>()), forgetTrust: async (id: string) => Boolean(done.push(`forget ${id}`)) }));
-vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail', hasFreshCode: async () => true }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => ({ method: 'mail', at: 0 }), hasFreshCode: async () => true }));
 vi.mock('../devices', () => ({ noteSignIn: async () => undefined }));
 vi.mock('../../mail/security', () => ({ sendSecurityMail: async () => undefined }));
 vi.mock('../../audit', () => ({ logAdminAction: async () => undefined, getClientIp: () => null }));

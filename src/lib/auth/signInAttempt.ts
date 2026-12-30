@@ -20,7 +20,8 @@ import { confirmSession, hasFreshCode, sessionIdOf, type ConfirmedBy } from './c
 import { describeDevice, knownDevice } from './devices';
 import { mailCodesPausedUntil } from './mailPause';
 import { codeHash, isSecret, makeCode, makeSecret, openSession, sealSession, secretHash, type SessionTokens } from './signInCode';
-import { isTrusted, TRUST_COOKIE, type Factor } from './trustedDevices';
+import { wantsToStay } from './staySignedIn';
+import { isTrusted, type Factor } from './trustedDevices';
 
 export const CODE_COOKIE = 'realm_code';
 const CODE_SECONDS = 10 * 60;
@@ -219,7 +220,7 @@ export async function finishAttempt(context: Pick<Context, 'cookies'>): Promise<
 
 /** Gives the browser its session, noted as confirmed first, so no request ever carries one the gate doesn't know */
 export async function enterSession(context: Context, userId: string, tokens: SessionTokens, method: ConfirmedBy): Promise<User | null> {
-  if (!(await confirmSession(createSupabaseServiceClient(), userId, tokens.access_token, method))) return null;
+  if (!(await confirmSession(createSupabaseServiceClient(), userId, tokens.access_token, method, wantsToStay(context)))) return null;
   const { data, error } = await createSupabaseServerClient(context).auth.setSession(tokens);
   if (error) console.error('[auth] Opening the session failed:', errorCode(error));
   return !error && data.user?.id === userId ? data.user : null;
@@ -247,9 +248,9 @@ export async function refuseWithoutFreshCode(context: Pick<APIContext, 'cookies'
 export type SignInStep = { step: 'in' } | { step: 'code'; factor: Factor } | { step: 'refused'; problem: AttemptProblem };
 
 /**
- * After a right password (or provider): straight in on a remembered device or
- * while mail codes are paused, otherwise the code. `assistant` is the secret
- * the assistant keeps, '' when it has none yet; null for browsers.
+ * After a right password (or provider): straight in while mail codes are
+ * paused or for an assistant on a remembered device, otherwise the code.
+ * `assistant` is the secret it keeps, '' when it has none yet; null for browsers.
  */
 export async function continueSignIn(context: Context, user: User, session: SessionTokens, assistant: string | null = null): Promise<SignInStep> {
   const service = createSupabaseServiceClient();
@@ -262,8 +263,7 @@ export async function continueSignIn(context: Context, user: User, session: Sess
   const factor: Factor = listed.data.factors.some((entry) => entry.status === 'verified') ? 'app' : 'mail';
   const enter = async (method: ConfirmedBy): Promise<SignInStep> => ((await enterSession(context, user.id, session, method)) ? { step: 'in' } : { step: 'refused', problem: 'tryLater' });
 
-  const trusted = await (assistant === null ? isTrusted(user.id, factor, 'browser', context.cookies.get(TRUST_COOKIE)?.value) : isTrusted(user.id, factor, 'assistant', assistant));
-  if (trusted) return enter(`${factor}-device`);
+  if (assistant && (await isTrusted(user.id, factor, assistant))) return enter(`${factor}-device`);
   if (factor === 'mail' && (await mailCodesPausedUntil(service))) return enter('pause');
   const problem = await askForCode(context, user, session, factor);
   if (problem) dropSession(session);

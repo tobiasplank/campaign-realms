@@ -11,6 +11,7 @@ import Heading from '../components/base/Heading.astro';
 import Icon from '../components/base/Icon.astro';
 import Link from '../components/base/Link.astro';
 import { enabledSsoProviders } from '../lib/auth/providers';
+import StayField from '../components/auth/StayField.astro';
 import OAuthButtons from '../components/auth/OAuthButtons.astro';
 const { t } = Astro.locals;
 
@@ -25,6 +26,7 @@ const errorParam = Astro.url.searchParams.get('error') || '';
     <>
       <Heading tagName="h1" class="mb-5">{t('auth.login.oauthTitle')}</Heading>
       <OAuthButtons redirect={redirect} all />
+      <StayField class="mt-4" />
       <Divider label={t('auth.login.oauthOr')} class="my-4" />
       <p class="text-center"><Link href={`/login${query}`} variant="ghost"><Icon name="arrow-left" />{t('auth.login.oauthPassword')}</Link></p>
       <p class="realm-auth__note mt-3 text-center">

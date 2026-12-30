@@ -6,7 +6,6 @@
 import AuthLayout from '../../layouts/AuthLayout.astro';
 import Heading from '../../components/base/Heading.astro';
 import CodeField from '../../components/base/CodeField.astro';
-import Checkbox from '../../components/base/Checkbox.astro';
 import Button from '../../components/base/Button.astro';
 import Link from '../../components/base/Link.astro';
 import Alert from '../../components/base/Alert.astro';
@@ -54,9 +53,6 @@ const pageTexts = messagesAttribute({
         required
         autofocus
       />
-      <div id="challenge-remember-field" class="mt-4">
-        <Checkbox name="remember" label={t('auth.mfaChallenge.remember')} description={t('auth.mfaChallenge.rememberHint')} />
-      </div>
       <div class="realm-auth__ways">
         <Button type="submit" id="mfa-challenge-submit-btn" loadingLabel={t('auth.mfaChallenge.loadingButton')}>
           {t(within ? 'auth.mfaChallenge.confirmButton' : 'auth.mfaChallenge.submitButton')}
@@ -101,7 +97,6 @@ const pageTexts = messagesAttribute({
   const texts = pageMessages('mfa-texts');
   const form = document.getElementById('mfa-challenge-form') as HTMLFormElement | null;
   const codeInput = document.getElementById('challenge-code') as HTMLInputElement | null;
-  const remember = document.getElementById('remember') as HTMLInputElement | null;
   const hint = document.getElementById('mfa-challenge-hint');
   const sendAgain = document.getElementById('mfa-send-again-btn') as HTMLButtonElement | null;
   const sentAgain = document.getElementById('mfa-sent-again');
@@ -117,8 +112,6 @@ const pageTexts = messagesAttribute({
   form?.addEventListener('realm:code-shape', () => {
     const recovery = readCodeField('challenge-code').shape === 'recovery';
     clear();
-    // A recovery code turns the app off, so there is nothing to remember
-    document.getElementById('challenge-remember-field')?.classList.toggle('hidden', recovery);
     if (hint) hint.textContent = recovery ? texts.fromRecovery : texts.fromApp;
     if (title) title.textContent = recovery ? texts.recoveryTitle : texts.title;
   });
@@ -163,7 +156,6 @@ const pageTexts = messagesAttribute({
           code,
           type: recovery ? 'recovery' : 'totp',
           redirect: new URLSearchParams(window.location.search).get('redirect'),
-          ...(remember?.checked && !recovery ? { remember: 'yes' } : {}),
         }),
       });
       const data = await readAnswer(response);

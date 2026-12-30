@@ -29,7 +29,7 @@ const labels = { google: t('auth.login.oauthGoogle'), discord: t('auth.login.oau
     <ul class="realm-auth__providers realm-surface" aria-label={t('auth.login.oauthTitle')}>
       {providers.map((provider) => (
         <li>
-          <a href={`/api/auth/signin-sso?provider=${provider}&next=${encodeURIComponent(redirect)}`}>
+          <a data-provider href={`/api/auth/signin-sso?provider=${provider}&next=${encodeURIComponent(redirect)}`}>
             <Icon name={PROVIDER_ICONS[provider]} />
             <span>{labels[provider]}</span>
           </a>
@@ -38,7 +38,7 @@ const labels = { google: t('auth.login.oauthGoogle'), discord: t('auth.login.oau
     </ul>
     {enabled.length > providers.length && (
       <p class="mt-3 text-center">
-        <Link href={`/login?with=providers&redirect=${encodeURIComponent(redirect)}`} variant="ghost">{t('auth.login.oauthMore')}<Icon name="chevron-right" /></Link>
+        <Link href={`/login?with=providers&redirect=${encodeURIComponent(redirect)}`} data-provider variant="ghost">{t('auth.login.oauthMore')}<Icon name="chevron-right" /></Link>
       </p>
     )}
   </>

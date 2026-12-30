@@ -2,8 +2,8 @@
  * POST /api/auth/mfa/challenge: the second factor. Takes the code of a mail,
  * an app's code or a one-time recovery code and then hands out the session
  * that waited for it (src/lib/auth/signInAttempt.ts). Members whose session
- * is open but lacks the app's code (remembered device, app set up elsewhere)
- * raise it here too, and those who change their app show it once more. `remember` spares this device the code for 30 days.
+ * is open but lacks the app's code (app set up elsewhere) raise it here too,
+ * and those who change their app show it once more. `remember` spares the assistant's device the code for 30 days.
  */
 import type { APIContext, APIRoute } from 'astro';
 import type { User } from '@supabase/supabase-js';
@@ -15,7 +15,8 @@ import { takeGuess, visitorOf } from '../../../../lib/auth/guessLimit';
 import { confirmSession, sessionIdOf, type ConfirmedBy } from '../../../../lib/auth/confirmedSessions';
 import { enterSession, finishAttempt, forgetSecret, openAttempt, ownSession, tryCode, tryMessage, type OpenAttempt } from '../../../../lib/auth/signInAttempt';
 import { readCode } from '../../../../lib/auth/signInCode';
-import { forgetTrust, trustDevice, type DeviceKind, type Factor } from '../../../../lib/auth/trustedDevices';
+import { wantsToStay } from '../../../../lib/auth/staySignedIn';
+import { forgetTrust, trustDevice, type Factor } from '../../../../lib/auth/trustedDevices';
 import { sendSecurityMail } from '../../../../lib/mail/security';
 import { json, readTextFields, safeRedirectPath } from '../../../../lib/http';
 import { translate } from '../../../../i18n';
@@ -25,8 +26,8 @@ interface Wish {
   code: string;
   recovery: boolean;
   redirect: string;
+  /** Asked for by the assistant, which has to sign in at every start */
   remember: boolean;
-  kind: DeviceKind;
 }
 
 /** `restart`: no code helps any more, the page goes back to the password; `code` names the reason for the assistant, which speaks its own language */
@@ -43,8 +44,7 @@ export const POST: APIRoute = async (context) => {
       code,
       recovery: type === 'recovery' || code.includes('-') || code.length >= 8,
       redirect: safeRedirectPath(body.redirect || null),
-      remember: body.remember === 'yes',
-      kind: body.client === 'assistant' ? 'assistant' : 'browser',
+      remember: body.client === 'assistant' && body.remember === 'yes',
     };
 
     const attempt = await openAttempt(context);
@@ -58,9 +58,9 @@ export const POST: APIRoute = async (context) => {
 };
 
 /** The answer after a right code, with the device remembered when the member asked for it */
-async function done(context: APIContext, { redirect, remember, kind }: Wish, userId: string, factor: Factor | null): Promise<Response> {
-  const secret = remember && factor ? await trustDevice(context, userId, factor, kind) : null;
-  return json({ success: true, redirect, message: context.locals.t(factor ? 'api.mfa.verified' : 'api.mfa.recoveryUsed'), ...(kind === 'assistant' && secret ? { device: secret } : {}) });
+async function done(context: APIContext, { redirect, remember }: Wish, userId: string, factor: Factor | null): Promise<Response> {
+  const secret = remember && factor ? await trustDevice(userId, factor) : null;
+  return json({ success: true, redirect, message: context.locals.t(factor ? 'api.mfa.verified' : 'api.mfa.recoveryUsed'), ...(secret ? { device: secret } : {}) });
 }
 
 async function byMail(context: APIContext, wish: Wish, attempt: OpenAttempt): Promise<Response> {
@@ -79,7 +79,7 @@ async function byMail(context: APIContext, wish: Wish, attempt: OpenAttempt): Pr
   }
   forgetSecret(context);
   if (own) {
-    if (!(await confirmSession(createSupabaseServiceClient(), own.user.id, own.tokens.access_token, 'mail'))) return refused(t('auth.errors.tryLater'), 503, true);
+    if (!(await confirmSession(createSupabaseServiceClient(), own.user.id, own.tokens.access_token, 'mail', wantsToStay(context)))) return refused(t('auth.errors.tryLater'), 503, true);
   } else {
     const user = tried.tokens && (await enterSession(context, tried.userId, tried.tokens, 'mail'));
     if (!user) return refused(t('auth.errors.tryLater'), 503, true);
@@ -118,7 +118,7 @@ async function byApp(context: APIContext, wish: Wish, attempt: OpenAttempt | nul
 
   /** Opens the way: a session from the attempt goes to the browser, the member's own is noted */
   const enter = async (method: ConfirmedBy): Promise<User | null> => {
-    if (own) return (await confirmSession(service, userId, own.tokens.access_token, method)) ? own.user : null;
+    if (own) return (await confirmSession(service, userId, own.tokens.access_token, method, wantsToStay(context))) ? own.user : null;
     const { data } = await supabase.auth.getSession();
     return data.session ? enterSession(context, userId, data.session, method) : null;
   };

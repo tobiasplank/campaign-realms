@@ -1,0 +1,75 @@
+-- "Keep me signed in": with it a sign-in lasts until its device has not been
+-- used for 30 days, without it until the browser closes or 24 hours without
+-- use. Every use starts the time anew (src/lib/auth/staySignedIn.ts). Known
+-- devices, which only spare a warning, are kept for the same 30 days.
+
+-- Whoever is signed in now stays so
+alter table public.confirmed_sessions
+  add column stays boolean not null default true,
+  add column used_at timestamptz not null default now();
+
+-- When a sign-in without use ends
+create or replace function private.sign_in_ends(p_stays boolean, p_used_at timestamptz)
+returns timestamptz
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_used_at + case when p_stays then interval '720 hours' else interval '24 hours' end;
+$$;
+
+-- Notes that a sign-in and its device are in use: at most once a day, a
+-- sign-in that ends sooner every 15 minutes. One that is over stays over.
+create or replace function public.note_sign_in_use(p_user_id uuid, p_session_id uuid, p_device_hash text default null)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.confirmed_sessions c set used_at = now()
+  where c.session_id = p_session_id and c.user_id = p_user_id
+    and private.sign_in_ends(c.stays, c.used_at) > now()
+    and c.used_at < now() - case when c.stays then interval '1 day' else interval '15 minutes' end;
+  update public.account_devices d set last_seen_at = now()
+  where d.user_id = p_user_id and d.device_hash = p_device_hash and d.last_seen_at < now() - interval '1 day';
+$$;
+
+-- The guard refuses a sign-in the moment it is over; this ends it at the
+-- sign-in service as well, with those that never showed a second factor. The
+-- tables belong to that service and may change with it, so what goes wrong
+-- here is told and stops nothing else.
+create or replace function private.end_unused_sign_ins()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from auth.sessions s
+  where s.created_at < now() - interval '1 day'
+    and case
+      when exists (select 1 from public.confirmed_sessions c where c.session_id = s.id)
+        then exists (select 1 from public.confirmed_sessions c where c.session_id = s.id and private.sign_in_ends(c.stays, c.used_at) <= now())
+      when s.aal::text = 'aal2' then coalesce(s.refreshed_at at time zone 'utc', s.created_at) < now() - interval '720 hours'
+      else true
+    end;
+exception when others then
+  raise warning 'end_unused_sign_ins: %', sqlstate;
+end;
+$$;
+
+create or replace function private.purge_account_devices()
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  delete from public.account_devices where last_seen_at < now() - interval '30 days';
+$$;
+
+revoke all on function private.sign_in_ends(boolean, timestamptz) from public, anon, authenticated;
+revoke all on function private.end_unused_sign_ins() from public, anon, authenticated;
+revoke all on function public.note_sign_in_use(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.note_sign_in_use(uuid, uuid, text) to service_role;
+
+select cron.schedule('end-unused-sign-ins', '3-59/5 * * * *', 'select private.end_unused_sign_ins()');

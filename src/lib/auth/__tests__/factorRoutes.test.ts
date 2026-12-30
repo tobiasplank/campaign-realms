@@ -24,7 +24,7 @@ const server = vi.hoisted(() => ({
 }));
 const TOKEN = vi.hoisted(() => `a.${Buffer.from(JSON.stringify({ session_id: '0190a000-0000-7000-8000-0000000000aa' })).toString('base64url')}.c`);
 vi.mock('../trustedDevices', async (original) => ({ ...(await original<typeof import('../trustedDevices')>()), forgetTrust: async () => Boolean((server.forgot += 1)) }));
-vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => 'mail', hasFreshCode: async (...args: unknown[]) => (server.asked.push(String(args[3])), server.fresh) }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), confirmSession: async () => true, readConfirmation: async () => ({ method: 'mail', at: 0 }), hasFreshCode: async (...args: unknown[]) => (server.asked.push(String(args[3])), server.fresh) }));
 
 vi.mock('../../mail/send', () => ({ sendMail: vi.fn() }));
 vi.mock('../devices', () => ({ knownDevice: async () => null, describeDevice: () => 'Firefox' }));

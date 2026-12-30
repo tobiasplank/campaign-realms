@@ -14,8 +14,14 @@ const server = vi.hoisted(() => ({
   by: 'mail' as string | null | undefined,
   waiting: false,
   kept: vi.fn(),
+  use: { sessionId: 's', stays: false, usedAt: 0 },
+  jar: {} as Record<string, string>,
+  noted: vi.fn(async () => undefined),
+  signedOut: vi.fn(async () => ({ error: null as null | { code: string } })),
+  extended: vi.fn(),
 }));
-vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), readConfirmation: async () => server.by }));
+vi.mock('../confirmedSessions', async (original) => ({ ...(await original<typeof import('../confirmedSessions')>()), readConfirmation: async () => server.by && { method: server.by, at: 0, use: server.use } }));
+vi.mock('../staySignedIn', async (original) => ({ ...(await original<typeof import('../staySignedIn')>()), noteUse: server.noted }));
 
 vi.mock('astro:middleware', () => ({ defineMiddleware: (handler: unknown) => handler, sequence: (...handlers: MiddlewareHandler[]) => handlers.at(-1) }));
 vi.mock('../profileFlags', () => ({ readProfileFlags: async () => ({ isAdmin: false, isBanned: false, mfaEnabled: false }) }));
@@ -26,6 +32,7 @@ vi.mock('../../supabase', () => ({
   refusedByService: () => (server.error?.status ?? 0) >= 400 && (server.error?.status ?? 0) < 500,
   keepSessionCookies: server.kept,
   dropSessionCookies: () => undefined,
+  extendSessionCookies: server.extended,
   createSupabaseServiceClient: () => null,
   createSupabaseServerClient: () => ({
     auth: {
@@ -34,6 +41,7 @@ vi.mock('../../supabase', () => ({
         return { data: { user: server.user }, error: server.error };
       },
       // What the stored session says about factors is never asked for
+      signOut: server.signedOut,
       getSession: async () => ({ data: { session: null } }),
       mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: server.level, nextLevel: server.level }, error: null }) },
     },
@@ -51,7 +59,7 @@ async function ask(path: string, headers: Record<string, string> = {}): Promise<
     url,
     request: new Request(url, { headers }),
     locals: {},
-    cookies: { get: () => undefined, has: () => server.waiting, set: () => undefined, delete: () => undefined },
+    cookies: { get: () => undefined, has: (name: string) => name in server.jar || (server.waiting && name === 'realm_code'), set: (name: string, value: string) => void (server.jar[name] = value), delete: (name: string) => void delete server.jar[name] },
     redirect: (to: string) => new Response(null, { status: 302, headers: { Location: to } }),
   } as unknown as APIContext;
   const response = await onRequest(context, async (to) => new Response(to ? `shows ${String(to)}` : 'page'));
@@ -61,7 +69,7 @@ async function ask(path: string, headers: Record<string, string> = {}): Promise<
   return response.status === 200 ? await response.text() : String(response.status);
 }
 
-beforeEach(() => Object.assign(server, { user: MIRA, error: null, throws: false, level: 'aal1', by: 'mail', waiting: false }));
+beforeEach(() => Object.assign(server, { user: MIRA, error: null, throws: false, level: 'aal1', by: 'mail', waiting: false, use: { sessionId: 's', stays: false, usedAt: Date.now() }, jar: {} }));
 
 describe('signed-in members', () => {
   it('pass with a mailed code', async () => {
@@ -138,4 +146,57 @@ it('tells an open page that its sign-in was ended, and keeps the cookies for the
   expect(await ask('/dashboard')).toBe('to /login?redirect=%2Fdashboard');
   expect(await ask('/api/user/profile', { 'X-Realm-Account': 'mira' })).toBe('401');
   expect(server.kept).toHaveBeenCalledTimes(2);
+});
+
+describe('how long a sign-in lasts', () => {
+  const HOUR = 60 * 60 * 1000;
+  const used = (stays: boolean, hours: number) => Object.assign(server.use, { stays, usedAt: Date.now() - hours * HOUR });
+  beforeEach(() => [server.kept, server.noted, server.signedOut, server.extended].forEach((mock) => mock.mockClear()));
+
+  it.each([
+    ['a day without use when the browser may forget it', false, 23, 24],
+    ['30 days without use when the member stays signed in', true, 30 * 24 - 1, 30 * 24],
+  ])('ends after %s', async (_what, stays, before, after) => {
+    used(stays, before);
+    expect(await ask('/dashboard')).toBe('page');
+    used(stays, after);
+    expect(await ask('/dashboard')).toBe('to /login?redirect=%2Fdashboard');
+    expect([server.signedOut.mock.calls.length, server.kept.mock.calls.length, 'realm_stay' in server.jar]).toEqual([1, 1, false]);
+  });
+
+  it('never lets an unused one through, also when the service can not end it', async () => {
+    used(false, 25);
+    server.signedOut.mockResolvedValueOnce({ error: { code: 'unexpected_failure' } });
+    const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await ask('/api/campaigns')).toBe('401');
+    expect(await ask('/api/user/profile', { 'X-Realm-Account': 'mira' })).toBe('401');
+    expect(await ask('/api/auth/login')).toBe('page');
+    expect(told).toHaveBeenCalledOnce();
+    told.mockRestore();
+    server.level = 'aal2';
+    server.user = { ...MIRA, factors: [FACTOR] };
+    expect(await ask('/api/campaigns')).toBe('401');
+  });
+
+  it('starts anew with every use, noted now and then', async () => {
+    used(false, 0.2);
+    await ask('/api/events');
+    expect(server.noted).not.toHaveBeenCalled();
+    used(false, 0.3);
+    await ask('/api/events');
+    expect([server.noted.mock.calls.length, server.extended.mock.calls.length]).toEqual([1, 0]);
+    used(true, 20);
+    server.jar = { realm_stay: '1' };
+    await ask('/dashboard');
+    expect(server.noted).toHaveBeenCalledOnce();
+    used(true, 25);
+    await ask('/dashboard');
+    expect([server.noted.mock.calls.length, server.extended.mock.calls.length]).toEqual([2, 1]);
+  });
+
+  it('keeps those signed in who were before there was a choice', async () => {
+    used(true, 0);
+    await ask('/dashboard');
+    expect([server.jar.realm_stay, server.extended.mock.calls.length]).toEqual(['1', 1]);
+  });
 });

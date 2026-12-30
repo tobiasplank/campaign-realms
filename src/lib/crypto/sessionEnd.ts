@@ -14,6 +14,9 @@ let ended = false;
 /** The account this page was rendered for (BaseDocument.astro), also while its keys are locked; null when signed out */
 export const pageAccount = (): string | null => (typeof document === 'undefined' ? null : (document.documentElement?.dataset?.account ?? null));
 
+/** Whether the sign-in of this page outlasts the browser (auth/staySignedIn.ts); no when nobody can say */
+export const staysSignedIn = (): boolean => typeof document !== 'undefined' && document.documentElement?.dataset?.stays !== undefined;
+
 export const hasSessionEnded = (): boolean => ended;
 
 export function announceSessionEnd(): void {

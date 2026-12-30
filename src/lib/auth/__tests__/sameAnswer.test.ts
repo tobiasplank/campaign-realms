@@ -22,7 +22,7 @@ async function ask(route: typeof register, outcome: Outcome, takes = 10) {
   const url = new URL('http://localhost/api/auth');
   const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const start = Date.now();
-  const answer = Promise.resolve(route({ request, url, locals: { supabase, locale: 'en' } } as unknown as APIContext)).then(async (response) => ({ status: response.status, body: await response.text(), after: Date.now() - start }));
+  const answer = Promise.resolve(route({ request, url, cookies: { set: () => undefined, delete: () => undefined }, locals: { supabase, locale: 'en' } } as unknown as APIContext)).then(async (response) => ({ status: response.status, body: await response.text(), after: Date.now() - start }));
   await vi.runAllTimersAsync();
   return answer;
 }

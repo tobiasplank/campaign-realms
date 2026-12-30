@@ -9,13 +9,15 @@ import { getSystemSettings } from '../../../lib/settings';
 import { json, readTextFields, safeRedirectPath } from '../../../lib/http';
 import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import { isInviteCode, normalizeInviteCode } from '../../../lib/campaign/invites';
+import { wishToStay } from '../../../lib/auth/staySignedIn';
 import { errorCode } from '../../../lib/api/errors';
 import { isNameTaken } from '../../../lib/auth/freeName';
 import { answerAfter, dependsOnAddress } from '../../../lib/auth/sameAnswer';
 
-export const POST: APIRoute = async ({ request, locals, url }) => {
+export const POST: APIRoute = async (context) => {
+  const { request, locals, url } = context;
   try {
-    const fields = await readTextFields(request, ['email', 'username', 'password', 'confirmPassword', 'redirect', 'invite']);
+    const fields = await readTextFields(request, ['email', 'username', 'password', 'confirmPassword', 'redirect', 'invite', 'stay']);
     if (!fields) {
       return new Response(
         JSON.stringify({ error: 'missingFields' }),
@@ -88,6 +90,8 @@ export const POST: APIRoute = async ({ request, locals, url }) => {
     // locale picks the language of the mail template.
     const next = safeRedirectPath(redirectTarget);
     const logFailure = (failed: unknown) => console.error('[Auth Register] Sign-up failed:', failed ? errorCode(failed) : 'no user returned');
+    // Counts once the link of the mail is opened in this browser; whether there is an account already must not show
+    wishToStay(context, fields.stay);
     const signUp = async () => {
       if (await isNameTaken(dbClient, serviceClient, username)) return { taken: true as const, error: null };
       return locals.supabase.auth.signUp({

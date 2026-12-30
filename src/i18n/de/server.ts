@@ -195,6 +195,8 @@ export const texts: typeof english = {
       noAccountPrompt: "Neu hier?",
       registerLink: "Registrieren",
       forgotPasswordLink: "Vergessen?",
+      stay: "Angemeldet bleiben",
+      stayHint: "Kreuze das nur auf deinem eigenen Gerät an. Sonst bist du abgemeldet, sobald du den Browser schließt.",
       oauthOr: "oder",
       oauthGoogle: "Google",
       oauthDiscord: "Discord",

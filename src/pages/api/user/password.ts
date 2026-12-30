@@ -15,6 +15,7 @@ import {
 } from '../../../lib/supabase';
 import { claimRecoveryCode, type CodeClaim } from '../../../lib/mfa/recoveryServer';
 import { IN_SETTINGS, takeGuess } from '../../../lib/auth/guessLimit';
+import { wantsToStay } from '../../../lib/auth/staySignedIn';
 import { readSessionAssurance } from '../../../lib/auth/mfaGate';
 import { confirmSession, hasFreshCode, sessionIdOf } from '../../../lib/auth/confirmedSessions';
 import { askForCode, openAttempt, PROBLEM_STATUS, tryCode, tryMessage } from '../../../lib/auth/signInAttempt';
@@ -217,7 +218,7 @@ export const POST: APIRoute = async (context) => {
         if (!code) return askAgain(context.locals.t('auth.code.noCode'), 400);
         const tried = await tryCode(context, code);
         if (!('userId' in tried)) return askAgain(tryMessage(context.locals.locale, tried), 400);
-        if (!(await confirmSession(serviceClient, currentUser.id, token, 'mail'))) return tryLater('Noting the code failed', null);
+        if (!(await confirmSession(serviceClient, currentUser.id, token, 'mail', wantsToStay(context)))) return tryLater('Noting the code failed', null);
       } else if (!fresh) {
         const problem = await askForCode(context, currentUser, stored.session, 'mail', { confirms: true });
         if (problem) return apiError(context.locals.locale, `auth.errors.${problem}`, PROBLEM_STATUS[problem]);

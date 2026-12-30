@@ -16,6 +16,7 @@ import { digestsEqual, SEED_CHALLENGE_MAX_ATTEMPTS, sha256Hex } from '../../../.
 import { validateNewPassword } from '../../../../lib/auth/passwordReset';
 import { claimRecoveryCode, removeFactors } from '../../../../lib/mfa/recoveryServer';
 import { confirmSession } from '../../../../lib/auth/confirmedSessions';
+import { forgetStay } from '../../../../lib/auth/staySignedIn';
 import { forgetTrust } from '../../../../lib/auth/trustedDevices';
 import { noteSignIn } from '../../../../lib/auth/devices';
 import { takeGuess, visitorOf } from '../../../../lib/auth/guessLimit';
@@ -77,6 +78,8 @@ export const POST: APIRoute = async (context) => {
   const { email } = account;
   const { data: link, error: linkError } = await service.auth.admin.generateLink({ type: 'magiclink', email });
   if (linkError || !link.properties?.hashed_token) return tryLater('sign-in link', linkError);
+  // As with the link of a mail: nobody was asked whether to stay
+  forgetStay(context);
   const { error: verifyError } = await locals.supabase.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: 'magiclink' });
   if (isUnclear(verifyError)) return tryLater('sign-in', verifyError);
   if (verifyError) {
@@ -95,7 +98,7 @@ export const POST: APIRoute = async (context) => {
     await forgetTrust(userId);
     // The seed opens what a mailbox does, so it stands in for the mailed code. Unnoted, the next page asks for one
     const { data: opened } = await locals.supabase.auth.getSession();
-    await confirmSession(service, userId, opened.session?.access_token, 'seed');
+    await confirmSession(service, userId, opened.session?.access_token, 'seed', false);
     closeStreamsOf(userId);
     // An open challenge ends by itself after a few minutes
     const { error } = await service.from('password_seed_challenges').update({ used_at: new Date().toISOString() }).eq('id', challengeId);

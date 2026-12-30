@@ -3514,6 +3514,29 @@ begin
   perform pg_temp.expect('also when it ends by itself', (select count(*)::text from public.confirmed_sessions where method = 'pause'), '0');
   perform pg_temp.expect('in the log', (select string_agg(action, ',' order by action) from public.admin_audit_logs), 'mail_code_pause_ended,mail_code_pause_expired,mail_code_pause_started,mail_code_pause_started');
 
+  -- How long a sign-in lasts (20261230115000_stay_signed_in.sql)
+  delete from auth.sessions where user_id = v_user;
+  delete from public.confirmed_sessions;
+  perform pg_temp.expect('nobody notes a use', pg_temp.try_as('player', format('select public.note_sign_in_use(%L, %L)', v_user, v_session)), '42501');
+  for v_step in 1..8 loop
+    insert into auth.sessions (id, user_id, aal, created_at, refreshed_at) values (
+      ('0190a000-0000-7000-8000-00000000000' || v_step)::uuid, v_user, case when v_step in (7, 8) then 'aal2' else 'aal1' end::auth.aal_level, now() - interval '90 days',
+      (now() - case v_step when 8 then interval '31 days' else interval '1 day' end) at time zone 'utc');
+  end loop;
+  insert into public.confirmed_sessions (session_id, user_id, method, stays, used_at)
+  select ('0190a000-0000-7000-8000-00000000000' || v.n)::uuid, v_user, 'mail', v.stays, now() - v.unused
+  from (values (1, true, interval '29 days'), (2, true, interval '30 days'), (3, false, interval '23 hours'), (4, false, interval '24 hours'), (5, true, interval '20 hours')) v (n, stays, unused);
+  insert into public.account_devices (user_id, device_hash, last_seen_at) values (v_user, pg_temp.dig('a'), now() - interval '29 days'), (v_user, pg_temp.dig('b'), now() - interval '31 days'), (v_other, pg_temp.dig('a'), now() - interval '29 days');
+  perform public.note_sign_in_use(v_user, c.session_id, pg_temp.dig('a')) from public.confirmed_sessions c where c.user_id = v_user;
+  perform public.note_sign_in_use(v_other, '0190a000-0000-7000-8000-000000000005', pg_temp.dig('c'));
+  perform pg_temp.expect('a use counts once a day, never for one that is over', (select string_agg(right(session_id::text, 1), '' order by session_id) from public.confirmed_sessions where used_at = now()), '13');
+  perform private.end_unused_sign_ins();
+  -- 6 never showed a second factor; 7 and 8 have an app and no note
+  perform pg_temp.expect('the unused ones end', (select string_agg(right(id::text, 1), '' order by id) from auth.sessions where user_id = v_user), '1357');
+  perform private.purge_account_devices();
+  perform pg_temp.expect('devices with the use, for one account only', (select string_agg(left(device_hash, 1) || (user_id = v_user) || (last_seen_at = now()), ',' order by user_id = v_user) from public.account_devices where user_id in (v_user, v_other)), 'afalsefalse,atruetrue');
+  delete from auth.sessions where user_id = v_user;
+
   -- Everything goes with the account
   insert into public.trusted_devices (user_id, kind, factor, secret_hash) values (v_other, 'browser', 'mail', pg_temp.dig('a'));
   insert into public.confirmed_sessions (session_id, user_id, method) values (gen_random_uuid(), v_other, 'mail');

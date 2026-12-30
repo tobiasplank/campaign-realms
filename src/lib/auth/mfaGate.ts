@@ -17,6 +17,7 @@ import { createSupabaseServiceClient } from '../supabase';
 import { PASSWORD_FORGOT_PATH } from './passwordReset';
 import { CODE_CHOICE_PATH } from './vaultOnboarding';
 import { readConfirmation, type ConfirmedBy } from './confirmedSessions';
+import type { SignInUse } from './staySignedIn';
 import type { Database } from '../../types/database.types';
 
 export type AssuranceLevel = 'aal1' | 'aal2';
@@ -27,6 +28,8 @@ export interface SessionAssurance {
   next: AssuranceLevel;
   /** How the server saw the second factor of an aal1 session; null when it didn't */
   confirmed: ConfirmedBy | null;
+  /** When the session was used last; missing when the server has no note of it */
+  use?: SignInUse;
 }
 
 export type MfaGateResult = 'pass' | 'challenge' | 'setup';
@@ -103,14 +106,15 @@ export function sessionAssurance(user: Pick<User, 'factors'>, level: unknown, co
   return { current: level, next: user.factors?.some((factor) => factor.status === 'verified') ? 'aal2' : level, confirmed };
 }
 
-/** The same for the request's session; `user` is the answer of `getUser()` in this request. Asks the database only about an aal1 session */
+/** The same for the request's session; `user` is the answer of `getUser()` in this request. An aal2 session needs no note to count, one that can't be read keeps nobody out */
 export async function readSessionAssurance(supabase: SupabaseClient<Database>, user: Pick<User, 'id' | 'factors'>): Promise<SessionAssurance | null> {
   try {
     const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (data?.currentLevel !== 'aal1') return sessionAssurance(user, data?.currentLevel);
     const { data: stored } = await supabase.auth.getSession();
-    const confirmed = await readConfirmation(createSupabaseServiceClient(), user.id, stored.session?.access_token);
-    return confirmed === undefined ? null : sessionAssurance(user, 'aal1', confirmed);
+    const note = await readConfirmation(createSupabaseServiceClient(), user.id, stored.session?.access_token);
+    if (note === undefined && data?.currentLevel === 'aal1') return null;
+    const assurance = sessionAssurance(user, data?.currentLevel, data?.currentLevel === 'aal1' ? note?.method : null);
+    return assurance && note ? { ...assurance, use: note.use } : assurance;
   } catch (err) {
     console.error('[auth] Reading the assurance level failed:', errorCode(err));
     return null;

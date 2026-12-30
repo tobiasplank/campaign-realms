@@ -6,9 +6,12 @@
  */
 import type { AstroCookies } from 'astro';
 import { defineMiddleware, sequence } from 'astro:middleware';
-import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, keepSessionCookies, refusedByService } from './lib/supabase';
+import { createSupabaseServerClient, createSupabaseServiceClient, dropSessionCookies, extendSessionCookies, keepSessionCookies, refusedByService } from './lib/supabase';
 import { readProfileFlags } from './lib/auth/profileFlags';
 import { ACCOUNT_CHANGED_CODE, ACCOUNT_CHANGED_HEADER, ACCOUNT_HEADER, refusesAccount } from './lib/auth/accountGuard';
+import { renewDevice } from './lib/auth/devices';
+import { forgetStay, isNoteDue, isUnused, noteUse, wantsToStay, wishToStay } from './lib/auth/staySignedIn';
+import { errorCode } from './lib/api/errors';
 import { CODE_COOKIE } from './lib/auth/signInAttempt';
 import { hasMfaFactor, isConfirmed, mfaGate, readSessionAssurance, MFA_CHALLENGE_PATH, MFA_SETUP_PATH, type SessionAssurance } from './lib/auth/mfaGate';
 import { isEndedSession, isUnclear, refusesEnded, SESSION_ENDED_CODE, SESSION_ENDED_HEADER } from './lib/auth/sessionEnd';
@@ -77,6 +80,8 @@ const guard = defineMiddleware(async (context, next) => {
   let assurance: SessionAssurance | null = null;
   // Only a clear answer counts, never a broken connection or a busy server
   let ended = false;
+  // Not used for too long (staySignedIn.ts)
+  let unused = false;
 
   try {
     const {
@@ -132,6 +137,23 @@ const guard = defineMiddleware(async (context, next) => {
 
       assurance = await reading;
       unanswered = assurance === null;
+      const use = assurance?.use;
+      if (use && isUnused(use)) {
+        unused = ended = true;
+        assurance = null;
+        forgetStay(context);
+        const { error: endError } = await supabase.auth.signOut({ scope: 'local' });
+        if (endError) console.error('[auth] Ending an unused sign-in failed:', errorCode(endError));
+        // As with one ended elsewhere: every open page has to hear it
+        keepSessionCookies(context);
+      } else if (use && (isNoteDue(use) || (use.stays && !wantsToStay(context)))) {
+        // Used again after a while, or signed in before there was a choice
+        if (use.stays) {
+          wishToStay(context, 'yes');
+          extendSessionCookies(context);
+        }
+        void noteUse(authUser.id, use, renewDevice(context));
+      }
       user = {
         id: authUser.id,
         email: authUser.email,
@@ -150,7 +172,7 @@ const guard = defineMiddleware(async (context, next) => {
     user = null;
     unanswered = true;
   }
-  if (unanswered) user = null;
+  if (unanswered || unused) user = null;
 
   context.locals.user = user;
   context.locals.assurance = assurance;
@@ -176,6 +198,9 @@ const guard = defineMiddleware(async (context, next) => {
     refusal.headers.set(SESSION_ENDED_HEADER, '1');
     return refusal;
   }
+
+  // The request may still carry it, so no route gets to see it
+  if (unused && pathname.startsWith('/api/') && !WITHOUT_ACCOUNT.test(pathname)) return json({ success: false, code: SESSION_ENDED_CODE, error: context.locals.t('api.unauthenticated') }, 401);
 
   // 1. Check if user is banned
   if (user?.isBanned || refusedAsBanned) {

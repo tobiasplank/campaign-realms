@@ -1,7 +1,7 @@
 /**
  * POST /api/auth/login: password sign-in by email or user name. The browser
- * gets its session at once only on a remembered device; otherwise it waits
- * for the second factor (lib/auth/signInAttempt.ts, mfa/challenge.ts). Answers
+ * waits for the second factor (lib/auth/signInAttempt.ts, mfa/challenge.ts);
+ * `stay` keeps it signed in afterwards (lib/auth/staySignedIn.ts). Answers
  * dictionary codes the login page translates. The assistant names itself as
  * `client` and sends the secret it keeps as `device`.
  */
@@ -15,6 +15,7 @@ import { DEVICE_COOKIE, noteSignIn } from '../../../lib/auth/devices';
 import { takeGuess, visitorOf } from '../../../lib/auth/guessLimit';
 import { MFA_CHALLENGE_PATH } from '../../../lib/auth/mfaGate';
 import { continueSignIn, PROBLEM_STATUS } from '../../../lib/auth/signInAttempt';
+import { wishToStay } from '../../../lib/auth/staySignedIn';
 import { isUnclear } from '../../../lib/auth/sessionEnd';
 import { errorCode } from '../../../lib/api/errors';
 
@@ -24,7 +25,7 @@ const notNow = (error: 'tryLater' | 'rateLimited') => new Response(JSON.stringif
 export const POST: APIRoute = async (context) => {
   const { request, locals } = context;
   try {
-    const fields = await readTextFields(request, ['identifier', 'password', 'redirect', 'client', 'device']);
+    const fields = await readTextFields(request, ['identifier', 'password', 'redirect', 'client', 'device', 'stay']);
     if (!fields) {
       return new Response(
         JSON.stringify({ error: 'missingFields' }),
@@ -167,6 +168,7 @@ export const POST: APIRoute = async (context) => {
     }
 
     const next = afterLoginPath(safeRedirectPath(redirectTarget));
+    wishToStay(context, fields.stay);
     const signIn = await continueSignIn(context, data.user, data.session, fields.client === 'assistant' ? fields.device : null);
     if (signIn.step === 'refused') {
       return new Response(JSON.stringify({ error: signIn.problem }), { status: PROBLEM_STATUS[signIn.problem], headers: { 'Content-Type': 'application/json' } });

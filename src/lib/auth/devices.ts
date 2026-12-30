@@ -12,8 +12,8 @@ import { createSupabaseServiceClient } from '../supabase';
 import { sha256Hex } from './seedReset';
 
 export const DEVICE_COOKIE = 'realm_device';
-/** The longest time browsers keep a cookie; the nightly purge uses the same */
-const DEVICE_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
+/** Since the last use; the nightly purge counts the same */
+const DEVICE_COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
 const DEVICE_VALUE = /^[A-Za-z0-9_-]{43}$/;
 /** An account this young signs in for the first time: nothing to warn about */
 const FRESH_ACCOUNT_MS = 60 * 60 * 1000;
@@ -41,6 +41,17 @@ export function describeDevice(userAgent: string | null): string | null {
   const agent = userAgent ?? '';
   const nameIn = (list: [RegExp, string][]) => list.find(([pattern]) => pattern.test(agent))?.[1];
   return [nameIn(BROWSERS), nameIn(SYSTEMS)].filter(Boolean).join(', ') || null;
+}
+
+const keepDevice = ({ cookies, url }: Pick<APIContext, 'cookies' | 'url'>, device: string): void =>
+  cookies.set(DEVICE_COOKIE, device, { path: '/', maxAge: DEVICE_COOKIE_MAX_AGE, httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:' });
+
+/** Gives this browser's device its full time again and returns its digest; null when it has none */
+export function renewDevice(context: Pick<APIContext, 'cookies' | 'url'>): string | null {
+  const stored = context.cookies.get(DEVICE_COOKIE)?.value;
+  if (!stored || !DEVICE_VALUE.test(stored)) return null;
+  keepDevice(context, stored);
+  return sha256Hex(stored);
 }
 
 /** Digest of this browser's device when the account has signed in with it before; null also when nobody can say */
@@ -74,7 +85,7 @@ export async function noteSignIn(context: Pick<APIContext, 'cookies' | 'request'
       console.error('[auth] Remembering the device failed:', errorCode(error));
       return;
     }
-    context.cookies.set(DEVICE_COOKIE, device, { path: '/', maxAge: DEVICE_COOKIE_MAX_AGE, httpOnly: true, sameSite: 'lax', secure: context.url.protocol === 'https:' });
+    keepDevice(context, device);
     if (!told && isStrangeDevice(data, user.created_at, Date.now())) {
       void sendSecurityMail(user, 'newDevice', { origin: context.url.origin, device: describeDevice(context.request.headers.get('user-agent')) });
     }

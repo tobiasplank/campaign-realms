@@ -5,6 +5,7 @@
  */
 import Form from '../base/Form.astro';
 import Input from '../base/Input.astro';
+import StayField from './StayField.astro';
 import SignUpSteps from './SignUpSteps.astro';
 import Heading from '../base/Heading.astro';
 const { t } = Astro.locals;
@@ -48,6 +49,8 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   <Input label={t('auth.register.usernameLabel')} name="username" type="text" required={true} autocomplete="username" autocapitalize="none" spellcheck="false" hint={t('auth.register.usernameHint')} />
   <Input label={t('auth.register.passwordLabel')} name="password" type="password" placeholder={t('auth.register.passwordPlaceholder')} required={true} autocomplete="new-password" />
   <Input label={t('auth.register.confirmPasswordLabel')} name="confirmPassword" type="password" required={true} autocomplete="new-password" />
+
+  <StayField />
 
   <div slot="footer" class="space-y-3">
     <p class="realm-auth__note">{privacyBefore}<a href="/privacy" target="_blank">{t('auth.register.privacyLink')}</a>{privacyAfter}</p>
@@ -106,7 +109,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
       const response = await apiFetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, username, password, redirect, invite }),
+        body: JSON.stringify({ email, username, password, redirect, invite, stay: formData.get('stay')?.toString() }),
       });
 
       const data = await readAnswer(response);

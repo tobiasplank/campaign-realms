@@ -2862,6 +2862,8 @@ export type Database = {
           confirmed_at: string
           method: string
           session_id: string
+          stays: boolean
+          used_at: string
           user_id: string
         }
         ComputedFields: never
@@ -2869,12 +2871,16 @@ export type Database = {
           confirmed_at?: string
           method: string
           session_id: string
+          stays?: boolean
+          used_at?: string
           user_id: string
         }
         Update: {
           confirmed_at?: string
           method?: string
           session_id?: string
+          stays?: boolean
+          used_at?: string
           user_id?: string
         }
         Relationships: []
@@ -4485,6 +4491,10 @@ export type Database = {
           p_to: string
         }
         Returns: string
+      }
+      note_sign_in_use: {
+        Args: { p_device_hash?: string; p_session_id: string; p_user_id: string }
+        Returns: undefined
       }
       open_sign_in_attempt: {
         Args: {

@@ -193,6 +193,8 @@ export const texts = {
       noAccountPrompt: "New here?",
       registerLink: "Sign up",
       forgotPasswordLink: "Forgot it?",
+      stay: "Keep me signed in",
+      stayHint: "Only tick this on your own device. Otherwise you are signed out when you close the browser.",
       oauthOr: "or",
       oauthGoogle: "Google",
       oauthDiscord: "Discord",
