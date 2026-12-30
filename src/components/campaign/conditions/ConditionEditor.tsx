@@ -46,7 +46,7 @@ import { loadConditionSettings, saveConditionSettings, type OpenConditionSetting
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import OpenRow from '../settings/OpenRow';
-import { SettingsActions, SubView, useSettingsFrame, useSettingsUnit } from '../settings/frame';
+import { SettingsActions, SettingsProblem, SubView, useSettingsFrame, useSettingsUnit, type SettingsError } from '../settings/frame';
 import ChoiceList from '../wizard/ChoiceList';
 import Folds, { type Fold } from '../wizard/Folds';
 import SetupRow from '../wizard/SetupRow';
@@ -114,7 +114,7 @@ function Editor({ campaignId, identity, dictionary }: { campaignId: string; iden
   const [first, setFirst] = useState('mode');
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ text: string; reload: boolean } | null>(null);
+  const [error, setError] = useState<SettingsError | null>(null);
   const [run, setRun] = useState(0);
 
   useEffect(() => {
@@ -177,6 +177,7 @@ function Editor({ campaignId, identity, dictionary }: { campaignId: string; iden
     setError(null);
   };
   useSettingsUnit({ changed, save, discard });
+  const problem = <SettingsProblem error={error} title={t.failedTitle} reload={{ label: t.reload, run: () => setRun((count) => count + 1) }} />;
 
   if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!opened || !draft) return <p className="realm-setup-note">{t.loading}</p>;
@@ -203,6 +204,7 @@ function Editor({ campaignId, identity, dictionary }: { campaignId: string; iden
     };
     return (
       <SubView title={stage.name?.trim() || (stage.name === undefined ? stageName(stage, t.stages) : t.newStage)} detail={t.editStage} back={t.back} apply={t.apply} cancel={dictionary.currencies.cancel} onCancel={() => setDraft(view.before)} onClose={() => { setFirst('stages'); setView(null); }}>
+        {problem}
         <StageView
           stage={stage}
           quality={!own}
@@ -328,19 +330,7 @@ function Editor({ campaignId, identity, dictionary }: { campaignId: string; iden
       <div className="realm-setup-beside">
         <div className="space-y-5">
           {opened.rekeyRequired && <Alert tone="warning">{t.unreadable}</Alert>}
-          {error && (
-            <Alert
-              tone="danger"
-              title={t.failedTitle}
-              action={error.reload && (
-                <Button variant="ghost" size="sm" onClick={() => setRun((count) => count + 1)}>
-                  {t.reload}
-                </Button>
-              )}
-            >
-              {error.text}
-            </Alert>
-          )}
+          {problem}
           <div className="space-y-1">
             <p className="realm-setup-note">
               <Tag variant="gold">{dictionary.ui.houseRule}</Tag> {t.houseRuleCallout}

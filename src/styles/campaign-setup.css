@@ -222,6 +222,13 @@ body:has([data-chosen-picture]) [data-head-picture]:not([data-chosen-picture] *)
   gap: 0.75rem 0.625rem;
 }
 
+/* Seven painted ones and an own one: two rows of four */
+@media (min-width: 40rem) {
+  .realm-setup-pictures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .realm-setup-pictures[data-dragging] {
   outline: 2px dashed var(--realm-lamp);
   outline-offset: 0.375rem;
@@ -540,8 +547,62 @@ body:has([data-chosen-picture]) [data-head-picture]:not([data-chosen-picture] *)
   background: linear-gradient(transparent, var(--realm-ground) 0.75rem);
 }
 
-.realm-setup-save > .realm-btn {
+.realm-setup-save > .realm-btn--primary {
   flex: 1;
+}
+
+/* Beside the title: a word lies on a soft patch of the ground, the main button brings its own */
+.realm-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.realm-setup-actions .realm-btn--danger {
+  position: relative;
+  isolation: isolate;
+}
+
+.realm-setup-actions .realm-btn--danger::before {
+  content: "";
+  position: absolute;
+  inset: 0 -0.5rem;
+  z-index: -1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--realm-ground) 92%, transparent);
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+/* The narrowest phones: both buttons, every tab and every time on one line */
+@media (max-width: 23.99rem) {
+  .realm-setup-save {
+    gap: 0.25rem;
+  }
+
+  .realm-setup-save > .realm-btn {
+    min-width: 0;
+    padding-inline: 0.5rem;
+  }
+
+  .realm-setup-tabs {
+    column-gap: 0.25rem;
+  }
+
+  .realm-setup-tabs > .realm-tab {
+    font-size: var(--text-xs);
+  }
+
+  .realm-setup-segments {
+    flex-wrap: nowrap;
+    padding-inline: 0.25rem;
+  }
+
+  .realm-setup-segments > .realm-segmented__option {
+    padding-inline: 0.25rem;
+    font-size: var(--text-xs);
+  }
 }
 
 /* The list of parts and their content start below the motif */
@@ -575,13 +636,9 @@ body:has([data-chosen-picture]) [data-head-picture]:not([data-chosen-picture] *)
     grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
   }
 
-  .realm-setup-beside {
+  .realm-setup-beside:has(> .realm-setup-beside__more) {
     grid-template-columns: minmax(0, 1fr) 15rem;
     align-items: start;
-  }
-
-  .realm-setup-beside__picture {
-    display: block;
   }
 
   .realm-setup-beside__more {
@@ -603,6 +660,18 @@ body:has([data-chosen-picture]) [data-head-picture]:not([data-chosen-picture] *)
 
   .realm-setup-content .realm-setup-modules .realm-setup-rows > *::before {
     display: none;
+  }
+}
+
+/* A picture beside a part only where it can be a picture */
+@container (min-width: 56rem) {
+  .realm-setup-beside {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+  }
+
+  .realm-setup-beside__picture {
+    display: block;
   }
 }
 
@@ -739,10 +808,6 @@ body:has([data-chosen-picture]) [data-head-picture]:not([data-chosen-picture] *)
 
   .realm-welcome__long {
     display: revert;
-  }
-
-  .realm-btn.realm-welcome__long {
-    display: inline-flex;
   }
 
   .realm-welcome__ways {

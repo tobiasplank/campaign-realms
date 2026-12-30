@@ -23,14 +23,14 @@ export const texts = {
       target: "This campaign will be deleted: {title}",
       consequencesTitle: "Deleting it",
       consequences: {
-        content: "erases all campaign content: homebrew, NPCs, creatures, notes, handouts and the rule set",
+        content: "erases all campaign content: homebrew, NPCs, creatures, notes, documents and the rule set",
         messages: "erases chat, rolls, sessions and invites",
         members: "removes every member; nobody can open the campaign afterwards",
         characters: "detaches player characters: players keep them, campaign options they used must be resolved again",
       },
       deleteButton: "Permanently delete campaign",
       deletingButton: "Deleting campaign...",
-      success: "Campaign was successfully deleted. Redirecting to dashboard...",
+      success: "Campaign was successfully deleted. Taking you to the overview.",
       error: "Failed to delete campaign.",
       nameMismatch: "The entered name does not match the campaign name yet.",
       onlyOwnerWarning: "Only the campaign owner can delete this campaign.",
@@ -67,7 +67,6 @@ export const texts = {
     },
     modules: {
       hint: "You can switch everything on and off later.",
-      version: "Version {version}",
       newForYou: "New for you",
       groups: { play: "Play", adventure: "Adventure", world: "World" },
       setUp: "Set up",
@@ -227,7 +226,7 @@ export const texts = {
     },
     retention: {
       title: "Chat and rolls",
-      description: "Messages about handouts too.",
+      description: "Messages about documents too.",
       logTitle: "Log",
       logDescription: "Changes to characters, approvals, proposals, members and parties.",
       modeLabel: "Delete entries",

@@ -74,7 +74,7 @@ function Beside({ picture, children }: { picture: ArtId; children: ReactNode }) 
     <div className="realm-setup-beside">
       <div className="space-y-6">{children}</div>
       <div className="realm-setup-beside__picture" aria-hidden="true">
-        <Artwork id={picture} sizes="15rem" />
+        <Artwork id={picture} sizes="22rem" />
       </div>
     </div>
   );
@@ -275,7 +275,7 @@ export default function CampaignSettings({ lang, campaignId, userId, publicId, c
   } else if (current.section === 'rules') {
     content = (
       <div className="space-y-5">
-        {!view && <Tabs tabs={RULE_TABS.map((id) => ({ id, label: t.rules.tabs[id] }))} value={current.part} onChange={(part) => go({ section: 'rules', part })} label={t.steps.rules} idPrefix="settings-rules" />}
+        {!view && <Tabs tabs={RULE_TABS.map((id) => ({ id, label: t.rules.tabs[id] }))} value={current.part} onChange={(part) => go({ section: 'rules', part })} label={t.steps.rules} idPrefix="settings-rules" className="realm-setup-tabs" />}
         <div {...(view ? {} : tabPanelProps('settings-rules', current.part, true))}>
           {current.part === 'characters' && (
             <RuleFolds
@@ -347,7 +347,7 @@ export default function CampaignSettings({ lang, campaignId, userId, publicId, c
               </a>
             )}
           </div>
-          {wide && <div ref={setSlot} className="realm-picture-actions" />}
+          {wide && <div ref={setSlot} className="realm-setup-actions" />}
         </header>
         <div className="realm-setup-body">
           {wide && (

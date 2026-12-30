@@ -25,14 +25,14 @@ export const texts: typeof english = {
       target: "Diese Kampagne wird gelöscht: {title}",
       consequencesTitle: "Das Löschen",
       consequences: {
-        content: "löscht alle Kampagneninhalte: Homebrew, NPCs, Kreaturen, Notizen, Handouts und das Regelwerk",
+        content: "löscht alle Kampagneninhalte: Homebrew, NPCs, Kreaturen, Notizen, Dokumente und das Regelwerk",
         messages: "löscht Chat, Würfe, Sessions und Einladungen",
         members: "entfernt alle Mitglieder; danach kann niemand die Kampagne mehr öffnen",
         characters: "löst Spielercharaktere aus der Kampagne: Spieler behalten sie, genutzte Kampagnenoptionen müssen neu aufgelöst werden",
       },
       deleteButton: "Kampagne endgültig löschen",
       deletingButton: "Lösche Kampagne...",
-      success: "Kampagne wurde erfolgreich gelöscht. Du wirst zum Dashboard weitergeleitet...",
+      success: "Kampagne wurde erfolgreich gelöscht. Gleich bist du in der Übersicht.",
       error: "Fehler beim Löschen der Kampagne.",
       nameMismatch: "Der eingegebene Name stimmt noch nicht exakt mit dem Kampagnennamen überein.",
       onlyOwnerWarning: "Nur der Owner kann diese Kampagne löschen.",
@@ -69,7 +69,6 @@ export const texts: typeof english = {
     },
     modules: {
       hint: "Du kannst alles später an- und ausschalten.",
-      version: "Version {version}",
       newForYou: "Neu für dich",
       groups: { play: "Spielen", adventure: "Abenteuer", world: "Welt" },
       setUp: "Einstellen",
@@ -229,7 +228,7 @@ export const texts: typeof english = {
     },
     retention: {
       title: "Chat und Würfe",
-      description: "Auch Nachrichten über Handouts.",
+      description: "Auch Nachrichten über Dokumente.",
       logTitle: "Protokoll",
       logDescription: "Änderungen an Charakteren, Freigaben, Vorschläge, Mitglieder und Gruppen.",
       modeLabel: "Einträge löschen",

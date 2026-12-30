@@ -7,6 +7,7 @@
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
 import '../../../styles/campaign-setup.css';
@@ -60,25 +61,56 @@ interface SettingsActionsProps {
   other?: { label: string; onClick: () => void; danger?: boolean } | null;
 }
 
-/** The one main button of a part and the way back */
+/** The one main button of a part and the way back; nothing to save, no button */
 export function SettingsActions({ label, onSave, busy = false, disabled = false, other }: SettingsActionsProps) {
   const { wide, slot } = useSettingsFrame();
+  if (disabled && !busy) return null;
   const back = other && (
     <Button variant={other.danger ? 'danger' : 'ghost'} disabled={busy} onClick={other.onClick}>
       {other.label}
     </Button>
   );
   const save = (
-    <Button variant="primary" busy={busy} disabled={disabled} onClick={onSave}>
+    <Button variant="primary" busy={busy} onClick={onSave}>
       {label}
     </Button>
   );
   if (wide) return slot && createPortal(<>{back}{save}</>, slot);
   return (
-    <>
-      {back && <div className="flex justify-center">{back}</div>}
-      <div className="realm-setup-save">{save}</div>
-    </>
+    <div className="realm-setup-save">
+      {back}
+      {save}
+    </div>
+  );
+}
+
+export interface SettingsError {
+  text: string;
+  /** Somebody else saved in the meantime: the newest state has to be loaded */
+  reload: boolean;
+}
+
+/** Why a part wasn't saved; in an open view as well, and brought into sight */
+export function SettingsProblem({ error, title, reload }: { error: SettingsError | null; title: string; reload: { label: string; run: () => void } }) {
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) place.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [error]);
+  if (!error) return null;
+  return (
+    <div ref={place}>
+      <Alert
+        tone="danger"
+        title={title}
+        action={error.reload && (
+          <Button variant="ghost" size="sm" onClick={reload.run}>
+            {reload.label}
+          </Button>
+        )}
+      >
+        {error.text}
+      </Alert>
+    </div>
   );
 }
 

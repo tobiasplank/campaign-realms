@@ -12,7 +12,7 @@ import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/imageUpload';
 import '../../../i18n/parts/campaignWizard';
-import { bannerPresetOf } from '../../../lib/art';
+import { BANNER_PRESETS, artUrl, bannerPresetOf } from '../../../lib/art';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
@@ -65,6 +65,8 @@ export default function CampaignWizard({ lang, cancelHref, identity, draftKey }:
       return initial;
     }
   });
+  // Without a choice the campaign gets this one, so the preview shows what it will be
+  const [given] = useState(() => BANNER_PRESETS[Math.floor(Math.random() * BANNER_PRESETS.length)]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notice, setNotice] = useState<WizardNotice | null>(null);
   // Set after saving, so the draft isn't written again
@@ -185,7 +187,7 @@ export default function CampaignWizard({ lang, cancelHref, identity, draftKey }:
     setIsSubmitting(true);
     setNotice(null);
 
-    const result = await saveCampaign('create', toPayload(data));
+    const result = await saveCampaign('create', toPayload(data.thumbnail.url ? data : { ...data, thumbnail: { url: artUrl(given), crops: {} } }));
     if (!result.ok) {
       setNotice({ tone: 'danger', message: result.error || t.notifications.genericError, action: { label: t.actions.retry, onClick: () => void handleSubmit() } });
       setIsSubmitting(false);
@@ -238,7 +240,7 @@ export default function CampaignWizard({ lang, cancelHref, identity, draftKey }:
         cancelHref={cancelHref}
         isDirty={false}
         notice={notice}
-        aside={<CampaignPreviewCard data={data} t={t} />}
+        aside={<CampaignPreviewCard data={data} t={t} given={given} />}
         asideTitle={t.summary.preview}
         navFooterNote={draftNote}
       />

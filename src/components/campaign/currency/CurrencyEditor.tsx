@@ -32,7 +32,7 @@ import { ContentRequestError } from '../../../lib/campaignContent/client';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import OpenRow from '../settings/OpenRow';
-import { SettingsActions, SubView, useSettingsFrame, useSettingsUnit } from '../settings/frame';
+import { SettingsActions, SettingsProblem, SubView, useSettingsFrame, useSettingsUnit, type SettingsError } from '../settings/frame';
 import Folds from '../wizard/Folds';
 import CoinIcon from './CoinIcon';
 import CoinView from './CoinView';
@@ -95,7 +95,7 @@ function Editor({ campaignId, identity, dictionary, lang }: { campaignId: string
   const [first, setFirst] = useState<string>(STANDARD_CURRENCY);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ text: string; reload: boolean } | null>(null);
+  const [error, setError] = useState<SettingsError | null>(null);
   const [run, setRun] = useState(0);
 
   useEffect(() => {
@@ -148,6 +148,7 @@ function Editor({ campaignId, identity, dictionary, lang }: { campaignId: string
     setError(null);
   };
   useSettingsUnit({ changed, save, discard });
+  const problem = <SettingsProblem error={error} title={t.failedTitle} reload={{ label: t.reload, run: () => setRun((count) => count + 1) }} />;
 
   if (failed) return <Alert tone="danger">{t.loadFailed}</Alert>;
   if (!opened) return <p className="realm-setup-note">{t.loading}</p>;
@@ -193,12 +194,14 @@ function Editor({ campaignId, identity, dictionary, lang }: { campaignId: string
     if (shownCoin) {
       return (
         <SubView {...viewProps} title={coinName(shown, shownCoin, t)} detail={t.editCoin}>
+          {problem}
           <CoinView campaignId={campaignId} currency={shown} coin={shownCoin} onChange={(patch) => setCurrency({ ...shown, coins: shown.coins.map((coin) => (coin.id === shownCoin.id ? { ...coin, ...patch } : coin)) })} t={t} />
         </SubView>
       );
     }
     return (
       <SubView {...viewProps} title={currencyName(shown, t)}>
+        {problem}
         <CurrencyView
           currency={shown}
           onChange={setCurrency}
@@ -259,19 +262,7 @@ function Editor({ campaignId, identity, dictionary, lang }: { campaignId: string
       <div className="realm-setup-beside">
         <div className="space-y-5">
           {opened.unreadable && <Alert tone="warning">{t.unreadable}</Alert>}
-          {error && (
-            <Alert
-              tone="danger"
-              title={t.failedTitle}
-              action={error.reload && (
-                <Button variant="ghost" size="sm" onClick={() => setRun((count) => count + 1)}>
-                  {t.reload}
-                </Button>
-              )}
-            >
-              {error.text}
-            </Alert>
-          )}
+          {problem}
           <p className="realm-setup-note">{t.intro}</p>
           <Folds folds={folds} open={!wide} first={first} />
           <Button variant="ghost" size="sm" icon="plus" disabled={draft.currencies.length >= CURRENCY_LIMITS.currencies} onClick={addCurrency}>

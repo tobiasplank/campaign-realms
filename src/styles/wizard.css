@@ -47,6 +47,17 @@
   display: none;
 }
 
+/* Narrow windows have only the bar above the step: short steps keep their buttons at the bottom too */
+.realm-wizard[data-narrow] .realm-wizard__main {
+  min-height: calc(100dvh - 9.0625rem);
+}
+
+@media (min-width: 40rem) {
+  .realm-wizard[data-narrow] .realm-wizard__main {
+    min-height: calc(100dvh - 7.0625rem);
+  }
+}
+
 /* Upon a painting what stands beside the step has the page's ground behind it, running out softly to every side */
 body:has([data-head-picture]) .realm-wizard__aside {
   position: relative;

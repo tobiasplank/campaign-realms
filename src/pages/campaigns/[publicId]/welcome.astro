@@ -85,7 +85,7 @@ const layoutCampaign = { id: campaign.id, public_id: campaign.public_id, title: 
             <h2 id="welcome-new" class="realm-setup-heading">{t('campaignWelcome.create.title')}</h2>
             <div class="realm-welcome__words">
               <p class="realm-setup-note">{t(`campaignWelcome.create.${arrival}`)}</p>
-              <Action href={createHref} class="realm-welcome__long" label={t('campaignWelcome.create.action')} />
+              <Action href={createHref} label={t('campaignWelcome.create.action')} />
               <Action href={premadeHref} variant="ghost" class="realm-welcome__text-link" label={t('campaignWelcome.create.premade')} />
             </div>
           </section>
@@ -102,12 +102,8 @@ const layoutCampaign = { id: campaign.id, public_id: campaign.public_id, title: 
           </section>
         </div>
 
-        <!-- Phones: one main button at the bottom, the way on above it -->
         <div class="realm-welcome__short realm-welcome__later">
           <Action href={home} variant="ghost" label={t('campaignWelcome.later.short')} />
-        </div>
-        <div class="realm-welcome__short realm-setup-save">
-          <Action href={createHref} label={t('campaignWelcome.create.action')} />
         </div>
       </>
     ) : (

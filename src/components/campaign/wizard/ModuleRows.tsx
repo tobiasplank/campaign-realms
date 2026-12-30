@@ -7,8 +7,6 @@ import Icon from '../../base/Icon';
 import Toggle from '../../base/Toggle';
 import { AREA_EMBLEMS, AVAILABLE_CAMPAIGN_MODULES, type CampaignArea, type CampaignModuleId } from '../../../lib/campaign/modules';
 import { formatMessage } from '../../../lib/ui/format';
-import { partVersions } from '../../../lib/versions/current';
-import { versionNumber } from '../../../lib/versions/display';
 import { MODULE_PARTS } from '../../../lib/versions/parts';
 import type { CampaignModules } from '../../../types/database.types';
 import type { CampaignFormProps, CampaignWizardText } from './types';
@@ -54,7 +52,6 @@ interface ModuleRowsProps extends CampaignFormProps {
 }
 
 export default function ModuleRows({ data, update, t, newParts = [], onSetUp }: ModuleRowsProps) {
-  const versions = partVersions();
   return (
     <div className="realm-setup-modules">
       {GROUPS.map((group) => (
@@ -65,7 +62,6 @@ export default function ModuleRows({ data, update, t, newParts = [], onSetUp }: 
           <ul className="realm-surface realm-setup-rows">
             {group.modules.map(({ id, area, settings }) => {
               const part = MODULE_PARTS[id];
-              const version = part && versions[part];
               const { name, desc } = t.modules[id];
               const on = Boolean(data.modules[id]);
               return (
@@ -77,7 +73,6 @@ export default function ModuleRows({ data, update, t, newParts = [], onSetUp }: 
                       {part && newParts.includes(part) && <span className="realm-setup-new">{t.modules.newForYou}</span>}
                     </span>
                     <span className="realm-setup-hint">{desc}</span>
-                    {version && <span className="realm-setup-hint">{formatMessage(t.modules.version, { version: versionNumber(version) })}</span>}
                     {settings && on && (
                       <button type="button" className="realm-details-link" aria-label={formatMessage(t.modules.setUpModule, { module: name })} onClick={() => onSetUp(settings)}>
                         {t.modules.setUp}
