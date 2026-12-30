@@ -15,11 +15,12 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/rests';
 import { DAY_MINUTES } from '../../lib/calendar';
-import { REST_MINUTES, addMinutes, dayPartOf, restOfLength, type GameMoment } from '../../lib/calendar/time';
+import { REST_MINUTES, addMinutes, dayPartOf, restOfLength, tooSoonAfter, type GameMoment } from '../../lib/calendar/time';
 import { resting, type OpenRest } from '../../lib/rests/openRest';
 import { loadRestNpcs, restNpcs, travelsAlong, type RestNpc } from '../../lib/rests/npcs';
 import { placeByDm, placeOwn } from '../../lib/rests/publish';
 import { RestChanged, fetchRests, sendRestAction } from '../../lib/rests/wire';
+import { lengthText } from '../../lib/rests/texts';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import DayBar, { useShownDay } from './DayBar';
@@ -36,7 +37,8 @@ interface RestPreparingProps extends Pick<RestWindowProps, 'lang' | 'campaignId'
   dates: RestDates;
   people: readonly RestPerson[] | null;
   open: boolean;
-  onMoment: (moment: GameMoment) => Promise<void>;
+  /** `rested`: a Long Rest of this group, or of everyone, ends at that moment */
+  onMoment: (moment: GameMoment, rested?: { party?: string }) => Promise<void>;
   onFailed: (err: unknown) => void;
   onClose: () => void;
 }
@@ -106,7 +108,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
     // The rest counts from here on; the clock follows it
     const end = dates.calendar ? addMinutes(dates.calendar, plan.from, plan.minutes) : { date: plan.from.date, time: (plan.from.time + plan.minutes) % DAY_MINUTES };
     await Promise.all([
-      onMoment(end).catch((err: unknown) => {
+      onMoment(end, kind === 'long' ? { party: plan.party } : undefined).catch((err: unknown) => {
         console.error('[rests] Moving the time in the game on failed:', err);
         showToast(t.clockFailed, 'danger');
       }),
@@ -135,6 +137,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
   const shownFrom = next && dates.calendar ? addMinutes(dates.calendar, plan.from, DAY_MINUTES) : plan.from;
   const title = dateText(dates, shownFrom) ?? (next ? t.nextDay : t.title);
   const span = kind ? spanText(plan, dates, lang, t) : plan.minutes > REST_MINUTES.max ? t.tooLong : t.tooShort;
+  const since = kind === 'long' && dates.calendar ? tooSoonAfter(dates.calendar, plan.from, plan.party) : null;
   const partyOf = (characterId: string) => parties.memberships.some((membership) => membership.partyId === plan.party && membership.characterId === characterId && membership.status === 'active');
   const all = people?.filter(({ id }) => !plan.party || partyOf(id)) ?? [];
   const groups = parties.parties.filter((party) => party.cast === 'pc' && parties.memberships.some((membership) => membership.partyId === party.id && membership.status === 'active'));
@@ -157,6 +160,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
                 <p className="text-sm text-fg">{span}</p>
               </div>
               {isDm && kind === 'short' && plan.minutes > REST_MINUTES.min && <p className="text-2xs text-fg-muted">{t.houseRule}</p>}
+              {isDm && since !== null && <p className="text-xs text-fg">{since < 1 ? t.tooSoonNow : formatMessage(t.tooSoon, { length: lengthText(since, lang) })}</p>}
             </div>
             <div className="min-w-0 space-y-3">
               <h3 className="font-serif text-2xl font-medium text-heading">{t.brings}</h3>
@@ -195,7 +199,7 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
                     <Button variant="ghost" icon="user-plus" aria-expanded={adding} onClick={() => setAdding(!adding)}>
                       {adding ? t.addDone : t.add}
                     </Button>
-                    <Button variant="primary" className="max-sm:w-full" busy={busy} disabled={!kind || characters.length === 0} onClick={() => void start()}>
+                    <Button variant="primary" className="ml-auto max-sm:w-full" busy={busy} disabled={!kind || characters.length === 0} onClick={() => void start()}>
                       {characters.length === 0 ? t.startNobody : formatMessage(t.start, { ready, count: characters.length })}
                     </Button>
                   </div>

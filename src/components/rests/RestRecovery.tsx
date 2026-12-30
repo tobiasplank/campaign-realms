@@ -64,7 +64,7 @@ export default function RestRecovery(props: RestRecoveryProps) {
         <CharacterAvatar portrait={person?.card?.portrait ?? null} art={person?.card?.art} size="lg" />
         <div className="min-w-0 flex-1">
           <h3 className="font-serif text-2xl font-medium leading-tight text-heading">{title}</h3>
-          <p className="text-sm text-fg-secondary">{name}</p>
+          {!(gains && !kind) && <p className="text-sm text-fg-secondary">{name}</p>}
         </div>
       </div>
       {gains && !kind && <p className="text-sm text-fg-secondary">{t.after.noneHint}</p>}

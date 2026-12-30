@@ -29,6 +29,7 @@ export function spanText(plan: RestPlan, { calendar, formats }: RestDates, lang:
   if (!crossesMidnight(plan)) return formatMessage(t.sameDay, { length, time });
   const end = calendar && restEnd(calendar, plan);
   const weekday = calendar && end ? weekdayOf(calendar, end.date) : null;
-  const day = calendar && end ? (weekday !== null ? calendar.weekdays[weekday] : dateText({ calendar, formats }, end)) : null;
-  return day ? formatMessage(t.otherDay, { length, day, time }) : formatMessage(t.dayAfter, { length, time });
+  if (calendar && weekday !== null) return formatMessage(t.otherDay, { length, day: calendar.weekdays[weekday], time });
+  const day = end && dateText({ calendar, formats }, end);
+  return day ? formatMessage(t.otherDate, { length, day, time }) : formatMessage(t.dayAfter, { length, time });
 }

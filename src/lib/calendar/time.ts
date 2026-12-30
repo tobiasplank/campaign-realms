@@ -6,7 +6,7 @@
  * The bounds of a rest are a house rule built on the SRD's lengths (Short
  * Rest 1 hour, Long Rest 8 hours): what lies between counts as short.
  */
-import { DAY_MINUTES, addDays, type CalendarPayload, type GameDate } from '.';
+import { DAY_MINUTES, absoluteDay, addDays, isValidDate, type CalendarPayload, type GameDate } from '.';
 
 export interface GameMoment {
   date: GameDate;
@@ -42,6 +42,18 @@ export const minutesUntil = (from: number, time: number): number => (time - from
 
 /** Lengths of a rest in minutes; more than a day passes only in the calendar */
 export const REST_MINUTES = { min: 60, trance: 4 * 60, long: 8 * 60, max: DAY_MINUTES } as const;
+/** SRD: so long nobody starts another Long Rest after one; the DM may decide otherwise */
+export const BETWEEN_LONG_RESTS = 16 * 60;
+
+/** Minutes since the last Long Rest of those who rest at `from`, while they are too few; null when nothing speaks against another one */
+export function tooSoonAfter(calendar: Pick<CalendarPayload, 'months' | 'longRest'>, from: GameMoment, party: string | undefined): number | null {
+  const last = calendar.longRest;
+  if (!last || !isValidDate(calendar, from.date) || (last.party && party && last.party !== party)) return null;
+  const since = (absoluteDay(calendar, from.date) - absoluteDay(calendar, last.date)) * DAY_MINUTES + from.time - last.time;
+  // Before it: a DM role turned the calendar back
+  return since >= 0 && since < BETWEEN_LONG_RESTS ? since : null;
+}
+
 export type RestLength = 'short' | 'long';
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, addWeek, formatGameDate, fromAbsoluteDay, absoluteDay, monthGrid, parseCalendar, weekdayOf, type CalendarPayload } from '..';
-import { addMinutes, dayPartOf, DAY_PART_TIMES, minutesUntil, restOfLength } from '../time';
+import { addMinutes, dayPartOf, DAY_PART_TIMES, minutesUntil, restOfLength, tooSoonAfter } from '../time';
 
 /** Ten weekdays, a feast of one day outside the week, a year of 41 days */
 const odd: CalendarPayload = {
@@ -82,6 +82,32 @@ describe('moments', () => {
   it('name the part of the day', () => {
     expect([0, 299, 300, 540, 720, 840, 1080, 1320, 1439].map(dayPartOf)).toEqual(['night', 'night', 'morning', 'forenoon', 'noon', 'afternoon', 'evening', 'night', 'night']);
     for (const [part, time] of Object.entries(DAY_PART_TIMES)) expect(dayPartOf(time)).toBe(part);
+  });
+});
+
+describe('16 hours between two Long Rests', () => {
+  const party = '0b7a4c1e-52d8-4e6f-9a3b-71c5d2e8f604';
+  const other = '1c8b5d2f-63e9-4f70-8b4c-82d6e3f9a715';
+  const feast = { date: { year: 2, month: 1, day: 1 }, time: 270 };
+  const rested = { ...odd, longRest: feast };
+  it('counts from its end, across the feast day, and not backwards', () => {
+    expect(tooSoonAfter(odd, feast, undefined)).toBeNull();
+    expect(tooSoonAfter(rested, feast, undefined)).toBe(0);
+    expect(tooSoonAfter(rested, { ...feast, time: 1229 }, party)).toBe(959);
+    expect(tooSoonAfter(rested, { ...feast, time: 1230 }, undefined)).toBeNull();
+    expect(tooSoonAfter(rested, { date: { year: 2, month: 2, day: 1 }, time: 0 }, undefined)).toBeNull();
+    expect(tooSoonAfter(rested, { date: { year: 2, month: 0, day: 15 }, time: 1400 }, undefined)).toBeNull();
+  });
+  it('leaves another group alone', () => {
+    const one = { ...odd, longRest: { ...feast, party } };
+    expect(tooSoonAfter(one, feast, party)).toBe(0);
+    expect(tooSoonAfter(one, feast, undefined)).toBe(0);
+    expect(tooSoonAfter(one, feast, other)).toBeNull();
+  });
+  it('is read strictly', () => {
+    const one = { ...odd, longRest: { ...feast, party } };
+    expect(parseCalendar(one)).toEqual(one);
+    for (const longRest of [null, { ...feast, time: 1440 }, { ...feast, date: { year: 2, month: 1, day: 2 } }, { ...feast, party: 'all' }, { ...feast, more: 1 }]) expect(parseCalendar({ ...odd, longRest })).toBeNull();
   });
 });
 

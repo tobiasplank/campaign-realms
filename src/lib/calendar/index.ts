@@ -13,7 +13,7 @@
  * too. A campaign without a calendar keeps its time in the same row, marked
  * `clockOnly`: its date only counts days and is never shown.
  */
-import { isObject } from '../validate';
+import { hasOnly, isObject, isUuid } from '../validate';
 
 export const CALENDAR_VERSION = 1;
 export const CALENDAR_LIMITS = { months: 24, weekdays: 14, name: 40, yearLabel: 40, daysPerMonth: 400, year: 99_999 } as const;
@@ -33,6 +33,14 @@ export interface GameDate {
   day: number;
 }
 
+/** When the last Long Rest of the group ended; `party`: only that group rested */
+export interface LongRestEnd {
+  date: GameDate;
+  /** Minutes since midnight */
+  time: number;
+  party?: string;
+}
+
 export interface CalendarPayload {
   v: 1;
   months: CalendarMonth[];
@@ -47,12 +55,14 @@ export interface CalendarPayload {
   time?: number;
   /** Only the time counts: the DM has not set up a calendar */
   clockOnly?: true;
+  /** Forgotten when the months change, since its date may then mean another day */
+  longRest?: LongRestEnd;
 }
 
 /** Minutes of a day; every day in the game has 24 hours */
 export const DAY_MINUTES = 24 * 60;
 
-const KEYS = ['v', 'months', 'weekdays', 'yearLabel', 'firstWeekday', 'current', 'time', 'clockOnly'];
+const KEYS = ['v', 'months', 'weekdays', 'yearLabel', 'firstWeekday', 'current', 'time', 'clockOnly', 'longRest'];
 const isInt = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 const isName = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 
@@ -61,9 +71,17 @@ export function isValidDate(calendar: Pick<CalendarPayload, 'months'>, date: Gam
   return isInt(date.year, -CALENDAR_LIMITS.year, CALENDAR_LIMITS.year) && month !== undefined && isInt(date.day, 1, month.days);
 }
 
+function parseLongRest(calendar: Pick<CalendarPayload, 'months'>, value: unknown): LongRestEnd | null {
+  if (!isObject(value) || !hasOnly(value, ['date', 'time', 'party']) || !isObject(value.date) || !hasOnly(value.date, ['year', 'month', 'day'])) return null;
+  const { time, party } = value;
+  const date = { year: value.date.year, month: value.date.month, day: value.date.day } as GameDate;
+  if (!isValidDate(calendar, date) || !isInt(time, 0, DAY_MINUTES - 1) || (party !== undefined && !isUuid(party))) return null;
+  return { date, time, ...(party !== undefined ? { party } : {}) };
+}
+
 export function parseCalendar(value: unknown): CalendarPayload | null {
   if (!isObject(value) || value.v !== CALENDAR_VERSION || !Object.keys(value).every((key) => KEYS.includes(key))) return null;
-  const { months, weekdays, yearLabel, firstWeekday, current, time, clockOnly } = value;
+  const { months, weekdays, yearLabel, firstWeekday, current, time, clockOnly, longRest } = value;
   if (!Array.isArray(months) || months.length === 0 || months.length > CALENDAR_LIMITS.months) return null;
   const cleanMonths: CalendarMonth[] = [];
   for (const month of months) {
@@ -80,7 +98,9 @@ export function parseCalendar(value: unknown): CalendarPayload | null {
   if (!isValidDate({ months: cleanMonths }, date)) return null;
   if (time !== undefined && !isInt(time, 0, DAY_MINUTES - 1)) return null;
   if (clockOnly !== undefined && clockOnly !== true) return null;
-  return { v: CALENDAR_VERSION, months: cleanMonths, weekdays: (weekdays as string[]).map((name) => name.trim()), yearLabel: yearLabel.trim(), firstWeekday, current: date, ...(time !== undefined ? { time } : {}), ...(clockOnly ? { clockOnly } : {}) };
+  const rested = longRest === undefined ? undefined : parseLongRest({ months: cleanMonths }, longRest);
+  if (rested === null) return null;
+  return { v: CALENDAR_VERSION, months: cleanMonths, weekdays: (weekdays as string[]).map((name) => name.trim()), yearLabel: yearLabel.trim(), firstWeekday, current: date, ...(time !== undefined ? { time } : {}), ...(clockOnly ? { clockOnly } : {}), ...(rested ? { longRest: rested } : {}) };
 }
 
 // ---------------------------------------------------------------------------

@@ -125,7 +125,7 @@
 .realm-day__rest {
   position: absolute;
   inset-block: 3px;
-  background: var(--realm-oil), var(--realm-gold-light);
+  background: var(--realm-oil), var(--realm-gilt);
   background-blend-mode: soft-light;
   transform-origin: left;
   transition: width 200ms ease-out;
@@ -286,10 +286,14 @@
 
   position: relative;
   height: clamp(15rem, 42dvh, 22rem);
-  margin-inline: -1.25rem;
+  /* The sides fade out before the torn edge of the window */
+  margin-inline: -1rem;
   overflow: hidden;
   isolation: isolate;
-  mask: linear-gradient(#000 78%, transparent);
+  mask:
+    linear-gradient(#000 78%, transparent),
+    linear-gradient(90deg, transparent, #000 2.5% 97.5%, transparent);
+  mask-composite: intersect;
 }
 
 .realm-passing__scene img {

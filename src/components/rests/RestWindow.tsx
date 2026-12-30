@@ -89,9 +89,9 @@ export default function RestWindow(props: RestWindowProps) {
   );
 
   /** What the clock in the game shows from now on */
-  const saveMoment = async (moment: GameMoment) => {
+  const saveMoment = async (moment: GameMoment, rested?: { party?: string }) => {
     const base = clock?.payload ?? { ...defaultCalendar(lang), clockOnly: true as const };
-    setClock(await saveCalendar(campaignId, { ...base, current: moment.date, time: moment.time }, clock ?? null, keys, identity));
+    setClock(await saveCalendar(campaignId, { ...base, current: moment.date, time: moment.time, ...(rested && !base.clockOnly ? { longRest: { ...moment, ...(rested.party ? { party: rested.party } : {}) } } : {}) }, clock ?? null, keys, identity));
   };
 
   const opening = useRef(false);

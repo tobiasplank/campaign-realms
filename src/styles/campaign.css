@@ -4,6 +4,11 @@
    20261223_audit_2a_fixplan.md, S6). Loaded after global.css, so a rule here
    wins over an equally strong one there. */
 
+:root {
+  /* Painted gold of the clock's hand and of a rest on the day's strip: the theme's gold, as strong in light as in dark */
+  --realm-gilt: oklch(from var(--realm-gold-light) 0.77 0.13 h);
+}
+
 /* ==========================================================================
    Crowns: owner (gold) and co-owner (silver)
    (src/components/campaign/crowns/CrownTag.tsx)
@@ -166,7 +171,7 @@ svg.realm-crown * {
   height: 2.5rem;
   transform: translate(-50%, -50%);
   border-radius: 47% 53% 52% 48% / 53% 48% 52% 47%;
-  background: var(--realm-oil), var(--realm-gold-light);
+  background: var(--realm-oil), var(--realm-gilt);
   background-blend-mode: soft-light;
   pointer-events: none;
 }

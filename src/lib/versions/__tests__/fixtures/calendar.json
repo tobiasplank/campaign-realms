@@ -45,5 +45,31 @@
       "time": 0,
       "clockOnly": true
     }
+  },
+  {
+    "name": "the last Long Rest of a group",
+    "value": {
+      "v": 1,
+      "months": [{"name": "Thaw", "days": 30}],
+      "weekdays": ["Oar", "Net", "Rest"],
+      "yearLabel": "",
+      "firstWeekday": 0,
+      "current": {"year": 1, "month": 0, "day": 4},
+      "time": 540,
+      "longRest": {"date": {"year": 1, "month": 0, "day": 4}, "time": 330, "party": "0b7a4c1e-52d8-4e6f-9a3b-71c5d2e8f604"}
+    }
+  },
+  {
+    "name": "the last Long Rest of everyone",
+    "value": {
+      "v": 1,
+      "months": [{"name": "Thaw", "days": 30}],
+      "weekdays": [],
+      "yearLabel": "",
+      "firstWeekday": 0,
+      "current": {"year": 1, "month": 0, "day": 4},
+      "time": 540,
+      "longRest": {"date": {"year": 1, "month": 0, "day": 4}, "time": 330}
+    }
   }
 ]
