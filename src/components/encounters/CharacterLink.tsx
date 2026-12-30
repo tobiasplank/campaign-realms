@@ -50,6 +50,7 @@ export interface OwnPlay {
   limits: PlayLimits;
   /** After waiting for the fight only as a function: another device may have changed the sheet meanwhile */
   update: PlayStateStore['update'];
+  storeNow: PlayStateStore['storeNow'];
 }
 
 type Opened = { value: CharacterPlayState | null; handle: SectionHandle | null; damaged: boolean };
@@ -120,11 +121,11 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
     bookedText: dictionary.encounters.run.booked,
   });
   const requestLink = useMemo(() => ({ campaignId, characterId: record.id }), [campaignId, record.id]);
-  const { update } = stored;
+  const { update, storeNow } = stored;
   useEffect(() => {
     if (!onPlay) return;
-    onPlay(record.id, writable ? { state, limits, update } : null, writable ? undefined : opened.damaged ? 'damaged' : 'rekey');
-  }, [onPlay, record.id, writable, opened.damaged, state, limits, update]);
+    onPlay(record.id, writable ? { state, limits, update, storeNow } : null, writable ? undefined : opened.damaged ? 'damaged' : 'rekey');
+  }, [onPlay, record.id, writable, opened.damaged, state, limits, update, storeNow]);
   useEffect(() => () => onPlay?.(record.id, null), [onPlay, record.id]);
   return (
     <HandedValues

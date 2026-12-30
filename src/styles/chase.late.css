@@ -94,9 +94,6 @@
   max-width: 100%;
   font-size: var(--text-2xs);
   color: var(--realm-ink);
-  /* The line of the hiding distance ends behind the words */
-  background: color-mix(in srgb, var(--realm-ground) 80%, transparent);
-  box-shadow: 0 0 0.375rem 0.25rem color-mix(in srgb, var(--realm-ground) 80%, transparent);
 }
 
 .realm-chase-figure__name {
@@ -161,7 +158,6 @@
 
 .realm-chase-hiding {
   position: absolute;
-  top: 0;
   border-left: 2px dashed var(--realm-lamp);
 }
 

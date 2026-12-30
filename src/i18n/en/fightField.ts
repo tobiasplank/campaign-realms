@@ -1,6 +1,37 @@
 /** English texts of the fight's action panel: categories, what fits now, checks (plan 20261229_plan_fight_field.md; the typed source, see ../en.ts). */
 export const texts = {
   fightField: {
+    /** Offers to roll a d20 again (RerollOffers.tsx) */
+    reroll: {
+      title: "Re-roll a d20",
+      own: { other: "{name}: {action} against {target}, d20 {die}", name: "You: {action} against {target}, d20 {die}" },
+      against: { other: "{attacker}: {action} against {name}, d20 {die}", name: "{attacker}: {action} against you, d20 {die}" },
+      save: { other: "{name}: save against {action}, d20 {die}", name: "Your save against {action}, d20 {die}" },
+      use: "{trait} ({left} left)",
+      rolled: "New d20: {die}. Which one counts?",
+      keep: "Keep {die}",
+    },
+    /** The reader's own characters (OwnFighters.tsx) */
+    own: {
+      values: "Your values",
+      valuesOf: "Values of {name}",
+      hp: "{hp} of {hpMax}",
+      ofHp: "of {hpMax} HP",
+      armor: "Armor",
+      more: "{name}: all values and conditions",
+      plan: "Your plan",
+      planOf: "Plan for {name}",
+      noPlan: "Note here what you want to do next.",
+      dying: "Three successes, and you are stable. On your turn you only roll the death saving throw.",
+      skipSave: "End without the death saving throw?",
+      dyingTitle: "You are dying",
+      dyingNamed: "{name} is dying",
+      successes: "Successes",
+      failures: "Failures",
+      ofThree: "{count} of 3",
+      out: "You are no longer in the fight. The DM can bring you back.",
+      editPlan: "Change the plan",
+    },
     categories: { label: "What do you want to do?", attacks: "Attack", spells: "Spells", actions: "Actions", checks: "Checks" },
     search: "Search",
     searchClear: "Clear search",

@@ -35,7 +35,7 @@ export function applies(fold: Fold, event: PublicEvent, authorId: string | null,
     case 'dmg':
       return damageOwed(fold, event.attack, event.target, event.damage);
     case 'reroll':
-      return rerollOpen(fold, event.attack, event.target, event.pid);
+      return rerollOpen(fold, event);
     case 'pcundo':
       return state.pcEffects.some((effect) => effect.seq === event.event && effect.born > lastPause(state) && undoablePcEffect(effect));
     case 'pcset':

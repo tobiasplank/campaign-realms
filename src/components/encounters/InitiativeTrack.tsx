@@ -57,18 +57,29 @@ export default function InitiativeTrack({ dictionary, lang, state, next, isDm, r
   const names = dictionary.vocabulary.conditions;
   const list = new Intl.ListFormat(lang, { type: 'conjunction' });
   const acting = round ? round.acting : state.turn;
+  const shown = state.combatants.filter((item) => !item.away && (!round || round.shows(item)));
   const track = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const root = track.current;
     const entry = root?.querySelector<HTMLElement>('[aria-current="true"]');
     if (!root || !entry) return;
-    root.scrollTo({ left: entry.offsetLeft - (root.clientWidth - entry.offsetWidth) / 2, behavior: scrollBehavior() });
-  }, [acting]);
+    const show = (behavior: ScrollBehavior) => root.scrollTo({ left: entry.offsetLeft - (root.clientWidth - entry.offsetWidth) / 2, behavior });
+    show(scrollBehavior());
+    if (typeof ResizeObserver === 'undefined') return;
+    // Turned phones, a list that opens beside it, columns that appear: still the one who acts
+    let width = root.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (root.clientWidth === width) return;
+      width = root.clientWidth;
+      show('instant');
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [acting, shown.length]);
+  if (shown.length === 0) return null;
   return (
     <ol ref={track} className="realm-fight-strip realm-on-picture" aria-label={t.track.label}>
-      {state.combatants
-        .filter((item) => !item.away && (!round || round.shows(item)))
-        .map((item) => {
+      {shown.map((item) => {
           const active = item.pid === acting;
           const sign = signOf(item, isDm);
           const over = (!active && round?.over(item)) || null;

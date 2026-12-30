@@ -266,7 +266,7 @@ export default function EncounterLobby({ dictionary, state, you, isDm, mine, por
       <div className="realm-lobby__scene">
         {state.brief?.description && <p className="max-w-prose whitespace-pre-line font-serif text-xl">{state.brief.description}</p>}
         {(state.brief?.place || difficulty) && (
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary">
+          <p className="realm-lobby__facts">
             {state.brief?.place && (
               <span className="flex items-center gap-1.5">
                 <Icon name="map-pin" />

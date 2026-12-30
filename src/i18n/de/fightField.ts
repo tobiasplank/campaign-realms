@@ -3,6 +3,37 @@ import type { texts as english } from '../en/fightField';
 
 export const texts: typeof english = {
   fightField: {
+    /** Offers to roll a d20 again (RerollOffers.tsx) */
+    reroll: {
+      title: "W20 wiederholen",
+      own: { other: "{name}: {action} gegen {target}, W20 {die}", name: "Du: {action} gegen {target}, W20 {die}" },
+      against: { other: "{attacker}: {action} gegen {name}, W20 {die}", name: "{attacker}: {action} gegen dich, W20 {die}" },
+      save: { other: "{name}: Rettungswurf gegen {action}, W20 {die}", name: "Dein Rettungswurf gegen {action}, W20 {die}" },
+      use: "{trait} (noch {left})",
+      rolled: "Neuer W20: {die}. Welcher zählt?",
+      keep: "{die} behalten",
+    },
+    /** The reader's own characters (OwnFighters.tsx) */
+    own: {
+      values: "Deine Werte",
+      valuesOf: "Werte von {name}",
+      hp: "{hp} von {hpMax}",
+      ofHp: "von {hpMax} TP",
+      armor: "Rüstung",
+      more: "{name}: alle Werte und Zustände",
+      plan: "Dein Plan",
+      planOf: "Plan für {name}",
+      noPlan: "Notier dir hier, was du als Nächstes vorhast.",
+      dying: "Drei Erfolge, und du bist stabil. In deinem Zug würfelst du nur den Todesrettungswurf.",
+      skipSave: "Ohne Todesrettungswurf beenden?",
+      dyingTitle: "Du liegst im Sterben",
+      dyingNamed: "{name} liegt im Sterben",
+      successes: "Erfolge",
+      failures: "Fehlschläge",
+      ofThree: "{count} von 3",
+      out: "Du bist nicht mehr im Kampf. Der DM kann dich zurückholen.",
+      editPlan: "Plan ändern",
+    },
     categories: { label: "Was möchtest du tun?", attacks: "Angriff", spells: "Zauber", actions: "Aktionen", checks: "Checks" },
     search: "Suchen",
     searchClear: "Suche leeren",

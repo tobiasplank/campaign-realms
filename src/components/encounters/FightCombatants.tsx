@@ -10,6 +10,7 @@ import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
+import '../../i18n/parts/fightField';
 import '../../i18n/parts/vocabulary';
 import { hasLeft } from '../../lib/encounters/pause';
 import { formatMessage } from '../../lib/ui/format';
@@ -97,9 +98,9 @@ export default function FightCombatants({ fight, picked, onPicked: setPicked, on
                   {hp && (
                     <span className="realm-fight-hp">
                       <span aria-hidden="true">
-                        <b>{hp.hp}</b> {formatMessage(t.own.ofHp, { hpMax: hp.hpMax })}
+                        <b>{hp.hp}</b> {formatMessage(dictionary.fightField.own.ofHp, { hpMax: hp.hpMax })}
                       </span>
-                      <HpStroke thin hp={hp.hp} hpMax={hp.hpMax} label={formatMessage(t.hpFor, { name: item.name })} text={formatMessage(t.own.hp, { hp: hp.hp, hpMax: hp.hpMax })} />
+                      <HpStroke thin hp={hp.hp} hpMax={hp.hpMax} label={formatMessage(t.hpFor, { name: item.name })} text={formatMessage(dictionary.fightField.own.hp, { hp: hp.hp, hpMax: hp.hpMax })} />
                     </span>
                   )}
                 </button>

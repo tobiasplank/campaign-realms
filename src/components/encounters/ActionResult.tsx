@@ -73,7 +73,7 @@ export default function ActionResult({ record, dictionary, say, onDamage, busy =
       </span>
       {record.rerolls?.map((entry) => (
         <span key={entry.pid} className="text-2xs text-fg-muted">
-          {say(t.reroll.done, { name: entry.pid }, { old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old })}
+          {entry.keep === 'open' ? say(t.reroll.open, { name: entry.pid }, { old: entry.old, die: entry.die }) : say(t.reroll.done, { name: entry.pid }, { old: entry.old, die: entry.die, kept: entry.keep === 'new' ? entry.die : entry.old })}
         </span>
       ))}
       {record.later && landed && onDamage && (

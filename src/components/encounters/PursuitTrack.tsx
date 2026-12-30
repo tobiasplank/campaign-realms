@@ -19,7 +19,7 @@ import type { Surroundings } from '../../lib/encounters/events';
 import { huntersOf } from '../../lib/encounters/pursuitState';
 import type { FightReader } from '../../lib/encounters/reader';
 import type { EncounterState, TrackRunner } from '../../lib/encounters/state';
-import { figureNumbers, hidingLine, layoutTrack, trackFigures, type TrackFigure } from '../../lib/encounters/trackView';
+import { figureNumbers, hidingLine, layoutTrack, lineBeside, trackFigures, type TrackFigure } from '../../lib/encounters/trackView';
 import { artPicturePath } from '../../lib/srd/pictureKinds';
 import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import { formatMessage } from '../../lib/ui/format';
@@ -52,7 +52,7 @@ const HIDING_NAME = 160;
 
 /** Below this width figures stand closer; long names take two lines everywhere */
 const NARROW = 560;
-const FIGURE = { wide: 118, narrow: 92, height: 150 };
+const FIGURE = { wide: 118, narrow: 92, height: 150, narrowHeight: 134 };
 const MORE_DOTS = 8;
 
 /** Free sprints left and used */
@@ -98,7 +98,7 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, you, 
   const track = state.track;
   if (!track) return null;
   const feet = (value: number) => formatMeasure(value, 'foot', lang);
-  const size = { width: width < NARROW ? FIGURE.narrow : FIGURE.wide, height: FIGURE.height };
+  const size = { width: width < NARROW ? FIGURE.narrow : FIGURE.wide, height: width < NARROW ? FIGURE.narrowHeight : FIGURE.height };
   const layout = figures.length > 0 && width > 0 ? layoutTrack(figures.map((figure) => figure.runner.position), width, size.width) : null;
   const ground = (layout?.lanes ?? 1) * size.height;
   const hiding = hidingLine(state, figures);
@@ -142,12 +142,14 @@ export default function PursuitTrack({ dictionary, lang, state, portraits, you, 
           <img src={painting} alt="" />
         </div>
       )}
-      <div ref={place} className="relative" style={{ height: ground + 52 }}>
+      <div ref={place} className="relative" style={{ height: ground + (width < NARROW ? 38 : 52) }}>
         {layout && (
           <>
             {hidingAt !== null && hidingAt >= 0 && (
               <>
-                <div className="realm-chase-hiding" style={{ left: hidingAt, height: ground }} />
+                {lineBeside(layout, hidingAt, size).map(({ top, height }) => (
+                  <div key={top} className="realm-chase-hiding" style={{ left: hidingAt, top, height }} />
+                ))}
                 <p className="realm-chase-hiding__name realm-on-picture" style={{ top: ground + 14, ...(hidingAt > HIDING_NAME ? { right: Math.max(width - hidingAt - HIDING_NAME / 2, DIRECTION) } : { left: 0 }) }}>
                   {formatMessage(t.hiding, { distance: feet(track.rules.escapeFeet) })}
                   <span className="sr-only">. {t.hidingHint}</span>

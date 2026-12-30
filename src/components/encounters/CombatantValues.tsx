@@ -12,6 +12,7 @@ import SelectField from '../base/SelectField';
 import Toggle from '../base/Toggle';
 import '../../i18n/parts/base';
 import '../../i18n/parts/encounters';
+import '../../i18n/parts/fightField';
 import { HEALTH_STATES, type HealthState } from '../../lib/encounters/events';
 import { isUnknown, lastPause, type Combatant } from '../../lib/encounters/state';
 import { formatMessage } from '../../lib/ui/format';
@@ -74,9 +75,9 @@ export default function CombatantValues({ fight, item, correcting, edit: { editi
           {hp && (
             <div className="realm-fight-hp realm-fight-hp--wide">
               <span aria-hidden="true">
-                <b>{hp.hp}</b> {formatMessage(t.own.ofHp, { hpMax: hp.hpMax })}
+                <b>{hp.hp}</b> {formatMessage(dictionary.fightField.own.ofHp, { hpMax: hp.hpMax })}
               </span>
-              <HpStroke thin hp={hp.hp} hpMax={hp.hpMax} label={formatMessage(t.hpFor, { name: item.name })} text={formatMessage(t.own.hp, { hp: hp.hp, hpMax: hp.hpMax })} />
+              <HpStroke thin hp={hp.hp} hpMax={hp.hpMax} label={formatMessage(t.hpFor, { name: item.name })} text={formatMessage(dictionary.fightField.own.hp, { hp: hp.hp, hpMax: hp.hpMax })} />
             </div>
           )}
           <p className="text-2xs text-fg-secondary">{notes.join(', ')}</p>

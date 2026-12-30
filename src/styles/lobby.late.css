@@ -64,6 +64,15 @@
   display: none;
 }
 
+.realm-lobby__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  font-size: var(--text-xs);
+  color: var(--realm-ink-soft);
+}
+
 .realm-lobby-ways {
   display: flex;
   flex-wrap: wrap;
@@ -81,14 +90,23 @@
   }
 }
 
-/* Phones: four faces in a line, and the scene before them */
+/* Phones: four faces in a line, the scene before them and its facts below */
 @media (max-width: 39.99rem) {
   .realm-lobby {
     gap: 1.5rem;
   }
 
   .realm-lobby__scene {
+    display: contents;
+  }
+
+  .realm-lobby__scene > * {
     order: -1;
+  }
+
+  /* Small words stand on the quiet ground below both sides, not upon the sky */
+  .realm-lobby__scene > .realm-lobby__facts {
+    order: 0;
   }
 
   .realm-lobby__sides {

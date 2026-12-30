@@ -70,6 +70,8 @@ export interface ActionPanelProps {
   /** What the player keeps for the own turn; lives beside the panel, which starts anew with every reaction prompt */
   noted: NotedAction | null;
   onNote: (noted: NotedAction | null) => void;
+  /** DM roles roll covered: checks go to DM roles alone */
+  veiled?: boolean;
   /** Two columns: the list stays on the left, what is aimed at stands on the right */
   split?: boolean;
   /** Whose Action, Bonus Action and Reaction stand elsewhere on the page already; `own`: those of every own character */

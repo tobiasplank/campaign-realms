@@ -10,6 +10,8 @@ import '../../i18n/parts/base';
 import '../../i18n/parts/chase';
 import { slipMod, slipRolls } from '../../lib/encounters/escape';
 import type { AttackMode } from '../../lib/encounters/events';
+import { artPicturePath } from '../../lib/srd/pictureKinds';
+import { useSrdPicture } from '../../lib/srd/useSrdPicture';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import Button from '../base/Button';
@@ -57,6 +59,9 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
     open.current = waiting.length > 0;
   }, [running, waiting.length, t]);
 
+  // The pack with all endings, which every fight loads: asking for it tells nothing ([SEC-1])
+  const painting = useSrdPicture('end', artPicturePath('event-escape'));
+
   const entry = own.find((item) => item.pid === shown);
   const item = entry && combatantOf(state, entry.pid);
   const close = () => {
@@ -72,7 +77,7 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
     return (
       <Dialog
         open
-        title={say(t.title, { name: item.pid })}
+        title={outcome ? t.results[outcome] : say(t.title, { name: item.pid })}
         closeLabel={dictionary.ui.close}
         onClose={close}
         footer={
@@ -88,12 +93,12 @@ export default function SlipDialog({ fight }: { fight: Fight }) {
         }
       >
         <div className="space-y-4 text-center" aria-live="polite">
+          {painting && outcome !== 'seen' && <img src={painting} alt="" className="realm-initiative-art realm-slip-art realm-art--brush" />}
           {outcome && entry.slip ? (
             <>
               <p className="realm-initiative-value" aria-hidden="true">
                 {entry.slip.total}
               </p>
-              <p className="realm-fight-heading realm-fight-heading--action">{t.results[outcome]}</p>
               <p className="sr-only">{formatMessage(t.total, { total: entry.slip.total })}</p>
             </>
           ) : (

@@ -28,7 +28,7 @@ export const texts = {
     breathLeft: "{left} of {max} free sprints left",
     front: "closest",
     hidingHint: "Once every pursuer is behind the hiding line, an attempt to escape is possible.",
-    status: { acted: "has had its turn", gone: "No longer running", running: "Running", held: "Held", escaped: "Escaped", caught: "Caught", breathless: "Out of breath", stopped: "Turned back" },
+    status: { acted: "has had its turn", gone: "No longer running", beside: "Off the track", running: "Running", held: "Held", escaped: "Escaped", caught: "Caught", breathless: "Out of breath", stopped: "Turned back" },
     turn: {
       of: { other: "It's {name}'s turn", name: "It's your turn" },
       ask: { other: "What does {name} do?", name: "What do you do?" },

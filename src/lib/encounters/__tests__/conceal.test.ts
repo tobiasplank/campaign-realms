@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { concealOpponents, playerView, unveilEvent } from '../conceal';
 import { describeEncounter } from '../describe';
 import { parseDmEvent, parsePublicEvent, type DmEvent, type EncounterEvent, type JoinedCombatant, type PublicEvent, type StatsEntry } from '../events';
+import { buildReport } from '../reportState';
 import { deriveState } from '../state';
+import { summarize } from '../summary';
 import { en } from '../../../i18n/en';
 
 const DM = 'dm-user';
@@ -74,6 +76,22 @@ describe('hidden opponents (G7, phase 8)', () => {
     expect(playerView(players).combatants.map((item) => item.pid)).toEqual(['bram', 'ally']);
     // In the fight players see it as unknown
     expect(playerView(players, (type) => (type ? `Unknown ${type}` : 'Unknown')).combatants.find((item) => item.pid === 'w1')).toMatchObject({ name: 'Unknown', hidden: true });
+  });
+
+  it('keeps opponents unknown for players when the fight is over', () => {
+    const over = [...opening(), ev({ t: 'end', result: 'defeat' })];
+    const unknown = () => 'Unknown';
+    // What reaches players carries no name, and neither do their end screen and the stored report
+    const sent = over.filter((entry) => entry.scope === 'all');
+    expect(JSON.stringify(sent)).not.toContain('Wolf');
+    expect(JSON.stringify(deriveState(sent, authority).combatants)).not.toContain('Wolf');
+    for (const state of [deriveState(sent, authority), deriveState(over, authority)]) {
+      const view = playerView(state, unknown);
+      expect([view.ended, view.result]).toEqual([true, 'defeat']);
+      const foes = summarize(view).remaining;
+      expect(foes.map((item) => [item.name, item.image])).toEqual([['Unknown', null]]);
+      expect(JSON.stringify(buildReport(playerView(state)))).not.toContain('Wolf');
+    }
   });
 
   it('numbers several unknown opponents of one kind in join order', () => {

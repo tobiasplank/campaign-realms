@@ -5,10 +5,10 @@
  * words people use for them. Pure.
  */
 import type { TranslationDictionary } from '../../i18n/en';
-import type { CharacterSheet } from '../rules/srd521/types';
 import { textsMatch } from '../sheetSearch/search';
 import { ABILITIES, SKILLS, type Ability, type Skill } from '../srd/schema';
 import { compareLabels } from '../ui/collate';
+import type { Combatant } from './state';
 
 export type CheckKind = 'skill' | 'check' | 'save';
 
@@ -24,7 +24,24 @@ export interface CheckEntry {
   words: string[];
 }
 
-export function checkEntries(sheet: Pick<CharacterSheet, 'skills' | 'abilities'> | null, dictionary: Pick<TranslationDictionary, 'rules' | 'characters' | 'sheetSearchWords'>, abilityOf: Readonly<Record<Skill, Ability>>, locale: string): CheckEntry[] {
+/** What a check is rolled with; a sheet has it, and so do the values of a creature */
+export interface CheckValues {
+  skills: Readonly<Record<Skill, { ability: Ability; bonus: number }>>;
+  abilities: Readonly<Record<Ability, { modifier: number; save: number }>>;
+}
+
+/** The checks of a creature a DM role runs, from its stat block; null where the fight doesn't know its ability scores */
+export function creatureChecks({ chase, saves }: Pick<Combatant, 'chase' | 'saves'>, abilityOf: Readonly<Record<Skill, Ability>>): CheckValues | null {
+  const mods = chase?.mods;
+  if (!mods || ABILITIES.some((ability) => mods[ability] === undefined)) return null;
+  const mod = (ability: Ability) => mods[ability] ?? 0;
+  return {
+    skills: Object.fromEntries(SKILLS.map((skill) => [skill, { ability: abilityOf[skill], bonus: chase.skills?.[skill] ?? mod(abilityOf[skill]) }])) as CheckValues['skills'],
+    abilities: Object.fromEntries(ABILITIES.map((ability) => [ability, { modifier: mod(ability), save: saves[ability] ?? mod(ability) }])) as CheckValues['abilities'],
+  };
+}
+
+export function checkEntries(sheet: CheckValues | null, dictionary: Pick<TranslationDictionary, 'rules' | 'characters' | 'sheetSearchWords'>, abilityOf: Readonly<Record<Skill, Ability>>, locale: string): CheckEntry[] {
   const { abilities, skills } = dictionary.rules;
   const { abilityAliases, skillAliases } = dictionary.sheetSearchWords;
   const groups = dictionary.characters.sheet;

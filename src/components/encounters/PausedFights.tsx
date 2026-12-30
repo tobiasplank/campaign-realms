@@ -26,6 +26,7 @@ import { playerView } from '../../lib/encounters/conceal';
 import { saveEncounterNote, type OpenNote } from '../../lib/encounters/notes';
 import { isOldPause } from '../../lib/encounters/pause';
 import { stateOf } from '../../lib/encounters/openedFights';
+import { dayTime } from '../../lib/ui/dayDividers';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
 import '../../styles/fight.css';
@@ -59,11 +60,10 @@ export default function PausedFights({ dictionary, lang, campaignId, keys, ident
   const [editing, setEditing] = useState<{ id: string; original: string } | null>(null);
   const { ask, bar } = useConfirmation(dictionary.ui.cancel);
   if (!fights || fights.length === 0) return null;
-  const day = new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeStyle: 'short' });
   const now = Date.now();
   const sinceText = (pausedAt: string) => {
     const date = new Date(pausedAt);
-    if (!isDm || !isOldPause(pausedAt, now)) return formatMessage(t.since, { date: day.format(date) });
+    if (!isDm || !isOldPause(pausedAt, now)) return formatMessage(t.since, { date: dayTime(date, lang) });
     const sameYear = date.getFullYear() === new Date(now).getFullYear();
     return formatMessage(t.sinceLong, { month: new Intl.DateTimeFormat(lang, { month: 'long', ...(sameYear ? {} : { year: 'numeric' }) }).format(date) });
   };
