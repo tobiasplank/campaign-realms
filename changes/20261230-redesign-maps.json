@@ -1,0 +1,4 @@
+{
+  "parts": { "maps": "minor", "documents": "minor", "presentation": "minor", "encounters": "patch" },
+  "summary": "Show maps, albums, the presentation and documents in the new design, with the turn of a fight on its map, albums to leaf through beside the table and puzzles that lose words"
+}

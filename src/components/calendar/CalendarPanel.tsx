@@ -6,10 +6,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import Checkbox from '../base/Checkbox';
+import { later } from '../base/Later';
 import NumberField from '../base/NumberField';
 import SelectField from '../base/SelectField';
 import TextField from '../base/TextField';
 import { useCalendar } from './useCalendar';
+import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
 import type { CampaignKeys } from '../../lib/campaign/keys';
@@ -20,12 +23,14 @@ import {
   CALENDAR_LIMITS,
   addDays,
   addMonths,
+  addWeek,
   clampDate,
   defaultCalendar,
   formatGameDate,
   isValidDate,
   monthGrid,
   parseCalendar,
+  type CalendarMonth,
   type CalendarPayload,
   type GameDate,
 } from '../../lib/calendar';
@@ -37,20 +42,22 @@ interface CalendarPanelProps {
   keys: CampaignKeys;
   identity: Identity;
   isDm: boolean;
-  lang: string;
+  lang: Locale;
   labels: Labels;
 }
 
+const GameTime = later(() => import('../rests/GameTime'));
+
 export default function CalendarPanel(props: CalendarPanelProps) {
   const { labels: t } = props;
-  const { calendar, setCalendar } = useCalendar(props.campaignId, props.keys, props.identity);
+  const { calendar, clock, setClock } = useCalendar(props.campaignId, props.keys, props.identity);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const store = async (payload: CalendarPayload, previous: OpenCalendar | null, message?: string) => {
     setBusy(true);
     try {
-      setCalendar(await saveCalendar(props.campaignId, payload, previous, props.keys, props.identity));
+      setClock(await saveCalendar(props.campaignId, payload, previous, props.keys, props.identity));
       if (message) showToast(message, 'success');
       return true;
     } catch (err) {
@@ -72,21 +79,29 @@ export default function CalendarPanel(props: CalendarPanelProps) {
         busy={busy}
         onCancel={() => setEditing(false)}
         onSave={async (payload) => {
-          if (await store(payload, calendar, t.saved)) setEditing(false);
+          // A row that held only the time becomes the calendar and keeps the time
+          if (await store({ ...payload, ...(clock?.payload.time !== undefined ? { time: clock.payload.time } : {}) }, clock ?? null, t.saved)) setEditing(false);
         }}
       />
     );
   }
 
+  // Without a calendar the row holds nothing but the time
+  const saveTime = (time: number) => store({ ...(clock?.payload ?? { ...defaultCalendar(props.lang), clockOnly: true as const }), time }, clock ?? null);
+  const gameTime = <GameTime lang={props.lang} time={clock?.payload.time} isDm={props.isDm} busy={busy} onTime={saveTime} />;
+
   if (calendar === null) {
     return (
-      <div className="space-y-3 rounded-xl border border-line realm-surface p-5">
-        <p className="text-sm text-fg-secondary">{props.isDm ? t.emptyDm : t.empty}</p>
-        {props.isDm && (
-          <Button variant="primary" icon="calendar" onClick={() => setEditing(true)}>
-            {t.setUp}
-          </Button>
-        )}
+      <div className="space-y-4">
+        <div className="space-y-3 rounded-xl border border-line realm-surface p-5">
+          <p className="text-sm text-fg-secondary">{props.isDm ? t.emptyDm : t.empty}</p>
+          {props.isDm && (
+            <Button variant="primary" icon="calendar" onClick={() => setEditing(true)}>
+              {t.setUp}
+            </Button>
+          )}
+        </div>
+        {gameTime}
       </div>
     );
   }
@@ -111,7 +126,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
               {t.nextDay}
             </Button>
             {payload.weekdays.length > 0 && (
-              <Button size="sm" variant="secondary" disabled={busy} onClick={() => moveTo(addDays(payload, payload.current, payload.weekdays.length))}>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => moveTo(addWeek(payload, payload.current))}>
                 {t.nextWeek}
               </Button>
             )}
@@ -124,6 +139,7 @@ export default function CalendarPanel(props: CalendarPanelProps) {
           </div>
         )}
       </section>
+      {gameTime}
       <MonthView calendar={payload} labels={t} onPick={props.isDm && !busy ? moveTo : undefined} />
     </div>
   );
@@ -154,7 +170,7 @@ function MonthView(props: { calendar: CalendarPayload; labels: Labels; onPick?: 
       </div>
       <div className="overflow-x-auto">
         <table className="w-full table-fixed border-collapse text-center text-sm">
-          {calendar.weekdays.length > 0 && (
+          {calendar.weekdays.length > 0 && !calendar.months[month].outsideWeek && (
             <thead>
               <tr>
                 {calendar.weekdays.map((name, index) => (
@@ -200,7 +216,7 @@ function MonthView(props: { calendar: CalendarPayload; labels: Labels; onPick?: 
 
 function CalendarEditor(props: { initial: CalendarPayload; labels: Labels; busy: boolean; onCancel: () => void; onSave: (payload: CalendarPayload) => Promise<void> }) {
   const { labels: t } = props;
-  const [months, setMonths] = useState(props.initial.months.map((month) => ({ ...month })));
+  const [months, setMonths] = useState<CalendarMonth[]>(props.initial.months.map((month) => ({ ...month })));
   const [weekdays, setWeekdays] = useState([...props.initial.weekdays]);
   const [yearLabel, setYearLabel] = useState(props.initial.yearLabel);
   const [firstWeekday, setFirstWeekday] = useState(props.initial.firstWeekday);
@@ -221,7 +237,7 @@ function CalendarEditor(props: { initial: CalendarPayload; labels: Labels; busy:
   const submit = async () => {
     const draft = {
       v: 1 as const,
-      months: months.map((month) => ({ name: month.name.trim(), days: month.days })),
+      months: months.map((month) => ({ ...month, name: month.name.trim() })),
       weekdays: weekdays.map((name) => name.trim()),
       yearLabel: yearLabel.trim(),
       firstWeekday: Math.min(firstWeekday, Math.max(0, weekdays.length - 1)),
@@ -251,13 +267,17 @@ function CalendarEditor(props: { initial: CalendarPayload; labels: Labels; busy:
         <legend className="text-sm font-medium text-fg">{t.months}</legend>
         {months.map((month, index) => (
           <div key={index} className="flex flex-wrap items-end gap-2">
-            <TextField className="min-w-0 flex-1" label={formatMessage(t.monthName, { number: index + 1 })} value={month.name} onChange={(name) => setMonths((list) => list.map((item, i) => (i === index ? { ...item, name } : item)))} maxLength={CALENDAR_LIMITS.name} />
+            <TextField className="min-w-0 flex-1 max-sm:basis-full" label={formatMessage(t.monthName, { number: index + 1 })} value={month.name} onChange={(name) => setMonths((list) => list.map((item, i) => (i === index ? { ...item, name } : item)))} maxLength={CALENDAR_LIMITS.name} />
             <NumberField className="w-28" label={t.days} value={month.days} min={1} max={CALENDAR_LIMITS.daysPerMonth} onChange={(days) => days !== null && setMonths((list) => list.map((item, i) => (i === index ? { ...item, days } : item)))} />
             <Button type="button" size="sm" variant="ghost" icon="arrow-up" disabled={index === 0} onClick={() => moveMonth(index, -1)} aria-label={t.moveUp} />
             <Button type="button" size="sm" variant="ghost" icon="arrow-down" disabled={index === months.length - 1} onClick={() => moveMonth(index, 1)} aria-label={t.moveDown} />
             <Button type="button" size="sm" variant="ghost" icon="trash" disabled={months.length === 1} onClick={() => setMonths((list) => list.filter((_, i) => i !== index))} aria-label={t.remove} />
+            {weekdays.length > 0 && (
+              <Checkbox className="basis-full" label={t.outsideWeek} checked={month.outsideWeek ?? false} onChange={(on) => setMonths((list) => list.map((item, i) => (i === index ? { name: item.name, days: item.days, ...(on ? { outsideWeek: true } : {}) } : item)))} />
+            )}
           </div>
         ))}
+        {weekdays.length > 0 && <p className="text-2xs text-fg-muted">{t.outsideWeekHint}</p>}
         {months.length < CALENDAR_LIMITS.months && (
           <Button type="button" size="sm" variant="ghost" icon="plus" onClick={() => setMonths((list) => [...list, { name: '', days: 30 }])}>
             {t.addMonth}

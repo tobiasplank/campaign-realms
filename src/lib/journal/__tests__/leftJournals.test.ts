@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { LEFT_JOURNAL_DAYS, daysLeft, leftJournalDocument, readableUntil } from '../left';
+import { leftJournalDocument } from '../left';
+import { LEFT_JOURNAL_DAYS, daysLeft, readableUntil } from '../leftDays';
 import { journalMarkdown } from '../export';
 import type { OpenPrivateEntry } from '../store';
 

@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "encounters": "patch",
+    "character-sheet": "patch"
+  },
+  "summary": "Names in a pursuit stand on the painting without a patch behind them, and ending a turn before the death saving throw asks first"
+}

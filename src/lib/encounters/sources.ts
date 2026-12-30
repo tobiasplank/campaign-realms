@@ -33,6 +33,8 @@ export interface SourceOption {
   name: string;
   /** Challenge rating of monsters and creatures, as the list shows it */
   detail?: string;
+  /** Creature type of monsters and creatures */
+  creatureType?: string;
   /** SRD 5.1 creatures (S6): the list names the edition */
   edition?: SrdEdition;
   /** Values of campaign creatures (SRD stat blocks are loaded when the encounter starts) */
@@ -174,6 +176,7 @@ export async function loadEncounterSources(
           source: 'creature',
           ref: record.id,
           name: localize(opened.value.payload.name, locale),
+          ...(monster ? { creatureType: monster.creatureType } : {}),
           ...(Number.isFinite(challenge) ? { detail: formatChallenge(challenge) } : {}),
         });
       }
@@ -182,7 +185,7 @@ export async function loadEncounterSources(
   const byName = (a: SourceOption, b: SourceOption) => a.name.localeCompare(b.name, locale);
   return {
     srd: index
-      .map((entry) => ({ source: 'srd' as const, ref: entry.slug, name: localize(entry.name, locale), detail: formatChallenge(entry.challengeRating), ...(entry.edition ? { edition: entry.edition } : {}) }))
+      .map((entry) => ({ source: 'srd' as const, ref: entry.slug, name: localize(entry.name, locale), detail: formatChallenge(entry.challengeRating), ...(entry.creatureType ? { creatureType: entry.creatureType } : {}), ...(entry.edition ? { edition: entry.edition } : {}) }))
       .sort(byName),
     creatures: creatures.sort(byName),
     npcs: [...npcs].map(([ref, npc]) => ({ source: 'npc' as const, ref, name: npc.name, publicId: npc.publicId })).sort(byName),

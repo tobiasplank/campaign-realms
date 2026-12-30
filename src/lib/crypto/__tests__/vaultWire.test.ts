@@ -40,7 +40,7 @@ describe('parseVaultUpload', () => {
   });
 
   it('accepts a single vault without public keys (new seed, new password)', () => {
-    expect(parseVaultUpload({ vaults: [seedVault] })).toEqual({ publicKeys: null, vaults: [seedVault] });
+    expect(parseVaultUpload({ vaults: [seedVault] })).toEqual({ publicKeys: null, vaults: [seedVault], usedPasswords: null });
   });
 
   it('rejects empty, unknown and duplicate parts', () => {
@@ -89,7 +89,7 @@ describe('parseVaultResponse', () => {
   });
 
   it('reads an account without keys and rejects broken answers', () => {
-    expect(parseVaultResponse({ success: true, publicKeys: null, vaults: [] })).toEqual({ publicKeys: null, vaults: [] });
+    expect(parseVaultResponse({ success: true, publicKeys: null, vaults: [] })).toEqual({ publicKeys: null, vaults: [], usedPasswords: null });
     expect(parseVaultResponse({ success: true, publicKeys: { x25519PublicKey: 'x' }, vaults: [] })).toBeNull();
     expect(parseVaultResponse({ success: true, publicKeys })).toBeNull();
     expect(parseVaultResponse(null)).toBeNull();

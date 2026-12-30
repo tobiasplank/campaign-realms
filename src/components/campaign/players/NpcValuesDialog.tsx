@@ -1,8 +1,8 @@
 /** Which values an NPC gets: a stat block, class levels or none (plan 20261229_plan_npc_like_characters.md, phase 2) */
 import { useState } from 'react';
 import Button from '../../base/Button';
+import ChoiceRows from '../../base/ChoiceRows';
 import Dialog from '../../base/Dialog';
-import OptionCard from '../../base/OptionCard';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/npcs';
@@ -42,35 +42,27 @@ export default function NpcValuesDialog({
     } else window.location.assign(hrefs[choice]);
   };
   const options = [
-    { id: 'statblock', icon: 'scroll-text', title: t.valuesBlock, text: t.valuesBlockText },
-    { id: 'build', icon: 'swords', title: t.valuesBuild, text: t.valuesBuildText },
-    { id: 'none', icon: 'user', title: t.valuesNone, text: t.valuesNoneText },
+    { value: 'none', label: t.valuesNone, detail: t.valuesNoneText },
+    { value: 'statblock', label: t.valuesBlock, detail: t.valuesBlockText },
+    { value: 'build', label: t.valuesBuild, detail: t.valuesBuildText },
   ] as const;
+  const replaces = hasValues && choice !== 'none' && (unread || choice !== current);
   const title = formatMessage(t.valuesTitle, { name });
   return (
-    <Dialog
-      open
-      size="lg"
-      title={title}
-      onClose={onClose}
-      closeLabel={dictionary.ui.close}
-      footer={
-        <>
-          <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
+    <Dialog open size="sm" title={title} onClose={onClose} closeLabel={dictionary.ui.close}>
+      <div className="space-y-4 pb-3">
+        <ChoiceRows label={title} hideLabel value={choice} onChange={setChoice} options={options} />
+        {replaces && <p className="text-sm text-warning">{t.valuesReplace}</p>}
+        <p className="text-sm text-fg-secondary">{t.valuesNote}</p>
+        <div className="flex flex-col items-center gap-1 pt-1">
+          <Button variant="primary" className="w-full max-w-80" busy={busy} onClick={() => void go()}>
+            {choice === 'none' ? (hasValues ? t.valuesRemove : t.valuesWithout) : choice === 'build' ? t.valuesBuildGo : t.valuesBlockGo}
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
             {hasValues ? dictionary.npcs.cancel : t.later}
           </Button>
-          <Button variant="primary" size="sm" icon="arrow-right" busy={busy} onClick={() => void go()}>
-            {t.next}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3" role="radiogroup" aria-label={title}>
-        {options.map((option) => (
-          <OptionCard key={option.id} title={option.title} icon={option.icon} description={option.text} checked={choice === option.id} onSelect={() => setChoice(option.id)} />
-        ))}
+        </div>
       </div>
-      {hasValues && choice !== 'none' && (unread || choice !== current) && <p className="mt-3 text-xs text-warning">{t.valuesReplace}</p>}
     </Dialog>
   );
 }

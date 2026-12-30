@@ -7,7 +7,7 @@ import Alert from '../../base/Alert';
 import Icon from '../../base/Icon';
 import SearchField from '../../base/SearchField';
 import SrdNotice from '../SrdNotice';
-import { searchable } from '../workspace';
+import { searchable } from '../../../lib/ui/searchable';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/content';

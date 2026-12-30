@@ -49,7 +49,7 @@ describe('passing a paper on', () => {
   it('offers nobody whose name can’t be read', () => {
     const characters: PassTarget[] = [{ key: 'c:b', name: 'Unknown', blocked: en.documents.passDialog.unnamed }];
     const html = renderToStaticMarkup(<PassDialog name="x" carrier={null} sealed={false} characters={characters} npcs={[]} dictionary={en} busy={false} onPass={() => undefined} onClose={() => undefined} />);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*class="realm-docs-receiver/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*class="realm-docs-choice/);
     expect(html).toContain(en.documents.passDialog.unnamed.replace("'", '&#x27;'));
   });
 

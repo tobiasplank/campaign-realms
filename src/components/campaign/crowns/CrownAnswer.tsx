@@ -13,7 +13,7 @@ import Dialog from '../../base/Dialog';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/crowns';
-import { endCrownRequest, formatDeadline, passCrown, type OwnerCrownRequest } from '../../../lib/campaign/crowns';
+import { endCrownRequest, formatDeadline, passCrown, rememberClosed, wasClosed, type OwnerCrownRequest } from '../../../lib/campaign/crowns';
 import { formatMessage } from '../../../lib/ui/format';
 import { shownMessage } from '../../../lib/ui/serverMessage';
 import { queueToast, showToast } from '../../../lib/ui/toast';
@@ -56,36 +56,24 @@ export function CrownAnswerDialog({ request, lang, onClose, onKept }: { request:
       iconClassName={CROWN_CLASS.gold}
       onClose={onClose}
       closeLabel={c.close}
-      footer={
-        <>
-          <ConfirmButton size="sm" variant="secondary" confirmLabel={c.pass.confirm} busy={busy === 'give'} disabled={busy !== null || !request.requesterName} onConfirm={() => answer('give')}>
-            {formatMessage(t.give, values)}
-          </ConfirmButton>
-          <Button size="sm" variant="primary" icon="crown" busy={busy === 'keep'} disabled={busy !== null} onClick={() => void answer('keep')}>
-            {t.keep}
-          </Button>
-        </>
-      }
+      size="sm"
     >
-      <div className="space-y-3 text-sm text-fg-secondary">
+      <div className="space-y-4 pb-3 text-sm">
         {error && <Alert tone="danger">{error}</Alert>}
         <p>{formatMessage(t.text, values)}</p>
         <p>{t.stay}</p>
         {!request.requesterName && <Alert tone="warning">{dictionary.ui.nameUnread}</Alert>}
+        <div className="flex flex-col items-center gap-1 pt-1">
+          <Button variant="primary" className="w-full max-w-80" busy={busy === 'keep'} disabled={busy !== null} onClick={() => void answer('keep')}>
+            {t.keep}
+          </Button>
+          <ConfirmButton variant="ghost" confirmLabel={c.pass.confirm} busy={busy === 'give'} disabled={busy !== null || !request.requesterName} onConfirm={() => answer('give')}>
+            {formatMessage(t.give, values)}
+          </ConfirmButton>
+        </div>
       </div>
     </Dialog>
   );
-}
-
-const closedKey = (request: OwnerCrownRequest) => `realm:crown-request-closed:${request.campaignId}:${request.dueAt}`;
-
-function wasClosed(request: OwnerCrownRequest): boolean {
-  try {
-    return window.sessionStorage.getItem(closedKey(request)) !== null;
-  } catch {
-    // Storage is blocked: show it again rather than never
-    return false;
-  }
 }
 
 /** Shows the waiting requests one after another */
@@ -101,11 +89,7 @@ export default function CrownAnswer({ requests, lang }: { requests: OwnerCrownRe
       lang={lang}
       onKept={next}
       onClose={() => {
-        try {
-          window.sessionStorage.setItem(closedKey(request), '1');
-        } catch (err) {
-          console.warn('[crowns] Remembering the closed dialog failed:', err instanceof Error ? err.name : 'unknown');
-        }
+        rememberClosed(request);
         next();
       }}
     />

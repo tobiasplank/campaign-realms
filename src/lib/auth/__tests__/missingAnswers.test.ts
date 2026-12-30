@@ -7,7 +7,7 @@ import { GET as callback } from '../../../pages/api/auth/callback';
 import { POST as seedChallenge } from '../../../pages/api/auth/seed-reset/challenge';
 
 const OTHER = '0190a000-0000-7000-8000-000000000002';
-const server = vi.hoisted(() => ({ down: '', admins: 2, written: [] as string[], signedOut: '', known: true }));
+const server = vi.hoisted(() => ({ down: '', admins: 2, written: [] as string[], signedOut: '', known: true, step: 'in' }));
 
 /** A query of `table`; its reads are named `<table>`, a list of admins `admins` */
 const table = vi.hoisted(() => (name: string) => {
@@ -42,7 +42,12 @@ const service = vi.hoisted(() => () => ({
   auth: { admin: { updateUserById: async () => ({ error: null }) } },
 }));
 
-vi.mock('../../supabase', () => ({ createSupabaseServiceClient: service, getServiceRoleKey: () => 'secret' }));
+const exchange = vi.hoisted(() => ({
+  exchangeCodeForSession: async () => ({ data: { user: { id: 'mira' }, session: {} }, error: null }),
+  signOut: async ({ scope }: { scope?: string } = {}) => { server.signedOut = scope ?? 'global'; return { error: null }; },
+}));
+vi.mock('../signInAttempt', () => ({ continueSignIn: async () => ({ step: server.step, factor: 'mail', problem: 'codeMailFailed' }) }));
+vi.mock('../../supabase', () => ({ createSupabaseExchangeClient: () => ({ auth: exchange }), createSupabaseServiceClient: service, getServiceRoleKey: () => 'secret' }));
 vi.mock('../../settings', () => ({ getSystemSettings: async () => ({ auth_enabled: true }) }));
 vi.mock('../devices', () => ({ noteSignIn: async () => undefined }));
 vi.mock('../../audit', () => ({ logAdminAction: async () => undefined, getClientIp: () => null }));
@@ -51,16 +56,12 @@ vi.mock('../admin', () => ({ BAN_FOREVER: '1h', adminRequest: async () => ({ ok:
 async function send(route: APIRoute, path: string, body?: object): Promise<Response> {
   const url = new URL(path, 'https://realm.example');
   const request = new Request(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
-  const auth = {
-    exchangeCodeForSession: async () => ({ data: { user: { id: 'mira' } }, error: null }),
-    signOut: async ({ scope }: { scope?: string } = {}) => { server.signedOut = scope ?? 'global'; return { error: null }; },
-  };
-  const context = { request, url, locals: { locale: 'en', t: (key: string) => key, supabase: { auth } }, redirect: (to: string) => new Response(null, { status: 302, headers: { Location: to } }) };
+  const context = { request, url, locals: { locale: 'en', t: (key: string) => key, supabase: {} }, redirect: (to: string) => new Response(null, { status: 302, headers: { Location: to } }) };
   return route(context as unknown as APIContext);
 }
 
 beforeEach(() => {
-  Object.assign(server, { down: '', admins: 2, written: [], signedOut: '', known: true });
+  Object.assign(server, { down: '', admins: 2, written: [], signedOut: '', known: true, step: 'in' });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -73,6 +74,13 @@ describe('signing in with a provider', () => {
     // Other devices of the account stay signed in
     expect(server.signedOut).toBe('local');
   });
+});
+
+it('asks for the second factor after the provider too', async () => {
+  server.step = 'code';
+  expect((await send(callback, '/api/auth/callback?code=x&next=/catalog')).headers.get('Location')).toMatch(/^\/login\/mfa\?redirect=/);
+  server.step = 'refused';
+  expect((await send(callback, '/api/auth/callback?code=x')).headers.get('Location')).toContain('error=codeMailFailed');
 });
 
 describe('the challenge for the recovery seed', () => {

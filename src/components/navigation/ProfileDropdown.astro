@@ -1,7 +1,7 @@
 ---
 /**
- * Account menu in the navbar: profile, "What's new" (phase 7), settings
- * dialog, admin link for platform admins, sign-out.
+ * Account menu in the navbar: profile, "What's new" (phase 7), settings,
+ * admin link for platform admins, sign-out.
  */
 import Dropdown from '../base/Dropdown.astro';
 import Icon from '../base/Icon.astro';
@@ -109,7 +109,7 @@ const roleText = campaignRole ? t(roleNameKey(campaignRole)) : null;
     </span>
   </MenuItem>
   <MenuItem href="/versions" icon="history">{t('versions.page.title')}</MenuItem>
-  <MenuItem icon="settings" data-open-settings>{t('dashboard.settingsButton')}</MenuItem>
+  <MenuItem href="/settings/profile" icon="settings">{t('dashboard.settingsButton')}</MenuItem>
   <MenuItem icon="message-square" data-open-feedback>{t('reports.feedbackMenu')}</MenuItem>
   <MenuItem icon="bug" data-open-bug-report>{t('reports.reportBug')}</MenuItem>
 

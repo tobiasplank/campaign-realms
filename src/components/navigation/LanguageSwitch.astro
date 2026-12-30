@@ -1,0 +1,40 @@
+---
+/**
+ * The languages for visitors and on every step of the sign-in (redesign,
+ * stage 1), each under its own name. Elsewhere it stands in the settings.
+ */
+import { LOCALES } from '../../i18n';
+const { t, locale } = Astro.locals;
+
+const names = LOCALES.map((code) => ({ code, name: new Intl.DisplayNames(code, { type: 'language' }).of(code) ?? code }));
+---
+
+<div class="realm-footer-links flex flex-wrap justify-center gap-x-4" role="group" aria-label={t('footer.language')} data-language-switch data-failed={t('api.language.failed')}>
+  {names.map(({ code, name }) => (
+    <button type="button" lang={code} data-language={code} aria-pressed={code === locale ? 'true' : 'false'}>{name}</button>
+  ))}
+</div>
+
+<script>
+  import { apiFetch } from '../../lib/api/request';
+  import { showToast } from '../../lib/ui/toast';
+
+  const group = document.querySelector<HTMLElement>('[data-language-switch]');
+  group?.addEventListener('click', async (event) => {
+    const button = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-language]') : null;
+    if (!button || button.getAttribute('aria-pressed') === 'true') return;
+    try {
+      const response = await apiFetch('/api/user/language', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: button.dataset.language }),
+      });
+      if (!response.ok) throw new Error(`status ${response.status}`);
+      // Every text on the page comes from the server in the request's language
+      window.location.reload();
+    } catch (err) {
+      console.error('[Language] Changing it failed:', err);
+      showToast(group.dataset.failed ?? '', 'danger');
+    }
+  });
+</script>

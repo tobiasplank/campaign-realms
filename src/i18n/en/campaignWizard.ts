@@ -35,7 +35,7 @@ export const texts = {
       },
       deleteButton: "Permanently delete campaign",
       deletingButton: "Deleting campaign...",
-      success: "Campaign was successfully deleted. Redirecting to dashboard...",
+      success: "Campaign was successfully deleted. Taking you to the overview...",
       error: "Failed to delete campaign.",
       nameMismatch: "The entered name does not match the campaign name yet.",
       onlyOwnerWarning: "Only the campaign owner can delete this campaign.",
@@ -151,7 +151,7 @@ export const texts = {
         desc: "Write letters, deeds, wanted posters and pictures and hand them to characters, sealed if you like.",
       },
       presentation: {
-        name: "On the table",
+        name: "Presentation",
         desc: "Show pictures of a scene to everyone at once, also on a second screen, with a queue you prepare.",
       },
       encounters: {

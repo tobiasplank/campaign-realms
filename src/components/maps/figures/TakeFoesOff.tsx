@@ -101,11 +101,13 @@ export default function TakeFoesOff({ lang, campaignId, identity, encounter, sta
   };
   const onlyNpcs = maps.every(({ off }) => off.length === 0);
   return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
-      <p className="min-w-0 grow basis-60 text-xs text-fg-muted">{onlyNpcs ? t.npcsHint : t.hint}</p>
-      <Button variant="secondary" icon="map" busy={busy} onClick={() => void takeOff()}>
+    <div className="space-y-1">
+      <Button icon="map" busy={busy} aria-describedby="take-foes-off" onClick={() => void takeOff()}>
         {onlyNpcs ? t.npcs : maps.length === 1 ? t.one : t.several}
       </Button>
+      <p id="take-foes-off" className="max-w-prose text-2xs text-fg-secondary">
+        {onlyNpcs ? t.npcsHint : t.hint}
+      </p>
     </div>
   );
 }

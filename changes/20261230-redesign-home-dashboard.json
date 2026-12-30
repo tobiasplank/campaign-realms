@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "dashboard": "minor",
+    "character-sheet": "patch",
+    "journal": "patch"
+  },
+  "summary": "The page after signing in shows in the new look where you were last, what waits for you in all campaigns, and your campaigns and characters"
+}

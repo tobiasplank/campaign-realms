@@ -1,0 +1,411 @@
+/**
+ * One entry of the SRD for platform admins: picture, texts in every language
+ * and rules values (plan 20261214_plan_content_images_and_srd_editing.md, phase I2;
+ * redesign, stage 11). Loads on its own, because the rules forms are large.
+ */
+import { apiFetch } from '../../lib/api/request';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import Alert from '../base/Alert';
+import Button from '../base/Button';
+import ConfirmDialog from '../base/ConfirmDialog';
+import EntityAvatar from '../base/EntityAvatar';
+import { later } from '../base/Later';
+import SegmentedControl from '../base/SegmentedControl';
+import TextField from '../base/TextField';
+import Icon from '../base/Icon';
+import { LoadingNote, PlaceholderRows } from '../base/Placeholder';
+import SrdMechanicsFields, { srdWizardKind } from '../content/wizard/SrdMechanicsFields';
+import { blankDraft, draftData, withData, type ContentDraft } from '../content/wizard/draft';
+import { statBlockChoices } from '../content/wizard/statBlockRefs';
+import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/admin';
+import '../../i18n/parts/base';
+import '../../i18n/parts/imageUpload';
+import { formatMessage } from '../../lib/ui/format';
+import { showFailure, showToast } from '../../lib/ui/toast';
+import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
+import { srdImageUrl } from '../../lib/assets';
+import { compressImageToWebP } from '../../lib/images/compressor';
+import { localize, type ContentKind, type SrdLocalizedText } from '../../lib/srd/content';
+import { validateContentData, problemFields } from '../../lib/srd/schema';
+import { isObject } from '../../lib/validate';
+import { ServerMessageError, serverMessageOf } from '../../lib/ui/serverMessage';
+import { mergeEditedData, parseSrdImage, parseSrdOverride, SRD_IMAGE_CREDIT_MAX, SRD_IMAGE_USES, type SrdImage, type SrdOverride } from '../../lib/srd/overrides';
+import { changedTexts, EDIT_LANGUAGES, KIND_ICONS, paintedUrl, textsOf, type EditLanguage, type IndexData } from '../../lib/admin/srdIndex';
+import '../../styles/admin.css';
+import AdminPlace from './AdminPlace';
+import { useUnsaved } from './useUnsaved';
+
+const ImageCropEditor = later(() => import('../base/ImageCropEditor'), { spinner: true });
+
+type Dictionary = ReturnType<typeof getTranslations>;
+
+const IMAGE_PRESET = { maxWidth: 1024, maxHeight: 1024, quality: 0.85 };
+
+interface Original {
+  name: SrdLocalizedText;
+  description: SrdLocalizedText;
+  data: Record<string, unknown>;
+}
+
+interface Loaded {
+  original: Original;
+  override: SrdOverride | null;
+}
+
+function parseEntry(body: unknown): Loaded | null {
+  if (!isObject(body) || !isObject(body.original)) return null;
+  const { override } = body;
+  const { name, description, data } = body.original;
+  const isText = (value: unknown): value is SrdLocalizedText => isObject(value) && typeof value.en === 'string';
+  if (!isText(name) || !isText(description) || !isObject(data)) return null;
+  const parsedOverride = override === null || override === undefined ? null : parseSrdOverride(override);
+  return { original: { name, description, data }, override: parsedOverride };
+}
+
+interface EditorProps {
+  kind: ContentKind;
+  slug: string;
+  category: string | undefined;
+  lang: Locale;
+  dictionary: Dictionary;
+  index: IndexData;
+  onBack: () => void;
+  onChanged: () => void;
+  onDirty: (dirty: boolean) => void;
+}
+
+export default function SrdEntryEditor({ kind, slug, category, lang, dictionary, index, onBack, onChanged, onDirty }: EditorProps) {
+  const t = dictionary.adminSrd;
+  const wizardKind = srdWizardKind(kind);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [language, setLanguage] = useState<EditLanguage>(lang === 'de' ? 'de' : 'en');
+  const [names, setNames] = useState<Record<EditLanguage, string>>({ en: '', de: '' });
+  const [descriptions, setDescriptions] = useState<Record<EditLanguage, string>>({ en: '', de: '' });
+  const [image, setImage] = useState<SrdImage | null>(null);
+  const [cropping, setCropping] = useState(false);
+  /** Full rules data (every language) the form works on */
+  const [data, setData] = useState<Record<string, unknown>>({});
+  const [draft, setDraft] = useState<ContentDraft | null>(null);
+  const [draftDirty, setDraftDirty] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [problems, setProblems] = useState<string[]>([]);
+  const [baseline, setBaseline] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const isSlow = useDelayedFlag(loaded === null && !failed);
+  const showSaving = useDelayedFlag(saving);
+  const showUploading = useDelayedFlag(uploading);
+
+  const namesFor = useCallback((language: string) => statBlockChoices(index.entries, index.languages, null, language).names, [index]);
+
+  const apply = useCallback((next: Loaded) => {
+    setLoaded(next);
+    setNames(textsOf(next.original.name, next.override?.name ?? null));
+    setDescriptions(textsOf(next.original.description, next.override?.description ?? null));
+    setImage(next.override?.image ?? null);
+    setData(next.override?.data ?? next.original.data);
+    setDraft(null);
+    setDraftDirty(false);
+    setRevision(next.override?.revision ?? 0);
+    setProblems([]);
+  }, []);
+
+  const loadEntry = useCallback(async () => {
+    const response = await apiFetch(`/api/admin/srd?kind=${kind}&slug=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } }).catch(() => null);
+    const parsed = response?.ok ? parseEntry(await response.json().catch(() => null)) : null;
+    if (!parsed) {
+      console.error('[admin-srd] Loading an entry failed:', response?.status ?? 'network');
+      setFailed(true);
+      return;
+    }
+    apply(parsed);
+  }, [apply, kind, slug]);
+
+  useEffect(() => {
+    void loadEntry();
+  }, [loadEntry]);
+
+  /** The rules data with unsaved form edits merged in */
+  const currentData = (): Record<string, unknown> => {
+    const merged = draft && draftDirty && wizardKind ? mergeEditedData(data, draftData(wizardKind, draft, language)) : data;
+    return isObject(merged) ? merged : data;
+  };
+
+  const openForm = (source: Record<string, unknown>, formLanguage: EditLanguage) => {
+    if (!wizardKind) return;
+    setDraft(withData(blankDraft(wizardKind, formLanguage), wizardKind, source, formLanguage, category, namesFor(formLanguage)));
+    setDraftDirty(false);
+  };
+
+  const switchLanguage = (next: EditLanguage) => {
+    const merged = currentData();
+    setData(merged);
+    if (draft) openForm(merged, next);
+    setLanguage(next);
+  };
+
+  const snapshot = JSON.stringify({ names, descriptions, image, data: draftDirty ? 'dirty' : data });
+  useEffect(() => {
+    if (loaded && !baseline) setBaseline(snapshot);
+  }, [loaded, baseline, snapshot]);
+  const dirty = Boolean(baseline) && (snapshot !== baseline || draftDirty);
+
+  useUnsaved(dirty);
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
+
+  const known = index.entries.find((entry) => entry.kind === kind && entry.slug === slug);
+  const title = known ? localize(known.name, lang) : slug;
+  const inPlace = (children: ReactNode) => (
+    <AdminPlace title={title} sub={t.editKinds[kind]} closeLabel={t.back} onClose={onBack}>
+      {children}
+    </AdminPlace>
+  );
+  if (failed && !loaded) return inPlace(<Alert tone="danger">{t.errors.loadFailed}</Alert>);
+  if (!loaded) return inPlace(isSlow ? <LoadingNote>{t.loading}</LoadingNote> : <PlaceholderRows count={6} />);
+  const { original } = loaded;
+  const displayName = names[language] || localize(original.name, lang);
+
+  const upload = async (file: File) => {
+    setUploading(true);
+    try {
+      const compressed = await compressImageToWebP(file, IMAGE_PRESET);
+      URL.revokeObjectURL(compressed.previewUrl);
+      const form = new FormData();
+      form.append('kind', kind);
+      form.append('slug', slug);
+      form.append('file', compressed.file);
+      const response = await apiFetch('/api/admin/srd', { method: 'POST', body: form });
+      const body: unknown = await response.json().catch(() => null);
+      const next = parseSrdImage({ path: isObject(body) ? body.path : undefined, width: compressed.width, height: compressed.height, ...(image?.credit ? { credit: image.credit } : {}) });
+      if (!response.ok || !next) {
+        console.error('[admin-srd] Uploading a picture failed:', response.status);
+        showFailure(new ServerMessageError(serverMessageOf(body, ''), response.status), t.image.failed);
+        return;
+      }
+      setImage(next);
+      setCropping(true);
+      showToast(t.image.uploaded);
+    } catch (err) {
+      console.error('[admin-srd] Preparing a picture failed:', err);
+      showToast(t.image.failed, 'danger');
+    } finally {
+      setUploading(false);
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  };
+
+  const save = async () => {
+    const finalData = currentData();
+    const dataChanged = JSON.stringify(finalData) !== JSON.stringify(original.data);
+    if (dataChanged) {
+      const found = validateContentData(kind, finalData);
+      if (found.length > 0) {
+        setProblems(found);
+        return;
+      }
+    }
+    setProblems([]);
+    setSaving(true);
+    try {
+      const response = await apiFetch('/api/admin/srd', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind,
+          slug,
+          revision,
+          name: changedTexts(names, original.name),
+          description: changedTexts(descriptions, original.description),
+          data: dataChanged ? finalData : null,
+          image,
+        }),
+      });
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        console.error('[admin-srd] Saving failed:', response.status);
+        showFailure(new ServerMessageError(serverMessageOf(body, ''), response.status), t.errors.saveFailed);
+        return;
+      }
+      const override = isObject(body) && body.override ? parseSrdOverride(body.override) : null;
+      apply({ original, override });
+      setBaseline('');
+      showToast(t.saved);
+      onChanged();
+    } catch (err) {
+      console.error('[admin-srd] Saving failed:', err);
+      showToast(t.errors.saveFailed, 'danger');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const reset = async () => {
+    setResetting(true);
+    const response = await apiFetch(`/api/admin/srd?kind=${kind}&slug=${encodeURIComponent(slug)}`, { method: 'DELETE' }).catch(() => null);
+    setResetting(false);
+    if (!response?.ok) {
+      console.error('[admin-srd] Resetting failed:', response?.status ?? 'network');
+      showToast(t.errors.saveFailed, 'danger');
+      return;
+    }
+    setAsking(false);
+    apply({ original, override: null });
+    setBaseline('');
+    showToast(t.resetDone);
+    onChanged();
+  };
+
+  const imageUrl = image ? srdImageUrl(image.path) : null;
+  const painted = paintedUrl(index, kind, slug);
+  const alt = formatMessage(t.image.alt, { name: displayName });
+  /** The SRD's own text under a field that differs from it, with the way back */
+  const originalOf = (text: string | undefined, isDifferent: boolean, use: () => void) =>
+    isDifferent && (
+      <div className="flex items-start justify-between gap-4 text-xs">
+        <p className="line-clamp-3 min-w-0 py-1.5 break-words text-fg-secondary">{formatMessage(t.texts.original, { text: text ?? '' })}</p>
+        <Button size="sm" variant="ghost" className="shrink-0" onClick={use}>
+          {t.texts.useOriginal}
+        </Button>
+      </div>
+    );
+  const [originalName, originalDescription] = [original.name[language] ?? '', original.description[language] ?? ''];
+  const uploadButton = (
+    <Button size="sm" variant="ghost" icon="image" busy={showUploading} disabled={uploading} onClick={() => fileInput.current?.click()}>
+      {showUploading ? t.image.uploading : imageUrl ? t.image.replace : t.image.choose}
+    </Button>
+  );
+  return inPlace(
+    <div className="space-y-6">
+      <section className="space-y-3" aria-label={t.image.title}>
+        <input ref={fileInput} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => event.target.files?.[0] && void upload(event.target.files[0])} />
+        <div className="flex items-start gap-4">
+          <span className="realm-painted-picture shrink-0">
+            <EntityAvatar src={imageUrl ?? painted} crop={image?.crops?.avatar} size="lg" fallback={KIND_ICONS[kind]} />
+          </span>
+          <div className="min-w-0 text-xs">
+            <h2 className="hidden font-serif text-2xl leading-tight break-words text-heading lg:block">{title}</h2>
+            <p>{imageUrl ? painted && t.image.paintedBelow : painted ? t.image.painted : t.image.none}</p>
+            <div className="flex flex-wrap gap-x-5">
+              {uploadButton}
+              {imageUrl && (
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => setCropping((value) => !value)}>
+                    {cropping ? dictionary.imageUpload.doneCrop : dictionary.imageUpload.adjustCrop}
+                  </Button>
+                  <Button size="sm" variant="danger" onClick={() => setImage(null)}>
+                    {t.image.remove}
+                  </Button>
+                </>
+              )}
+            </div>
+            <p className="hidden lg:block">{t.image.hint}</p>
+          </div>
+        </div>
+        <p className="text-xs lg:hidden">{t.image.hint}</p>
+        {imageUrl && image && (
+          <>
+            {cropping && <ImageCropEditor src={imageUrl} alt={alt} uses={SRD_IMAGE_USES} value={image.crops ?? {}} onChange={(crops) => setImage({ ...image, crops })} labels={dictionary.imageUpload} />}
+            {!cropping && <img src={imageUrl} alt={alt} className="realm-painted-picture max-h-72" />}
+            <TextField label={t.image.credit} value={image.credit ?? ''} onChange={(credit) => setImage({ ...image, credit: credit || undefined })} hint={t.image.creditHint} maxLength={SRD_IMAGE_CREDIT_MAX} />
+          </>
+        )}
+      </section>
+
+      <section className="space-y-3" aria-label={t.texts.title}>
+        <h3 className="font-serif text-2xl text-heading lg:hidden">{t.texts.title}</h3>
+        <SegmentedControl className="realm-segmented--filter" label={t.language} value={language} onChange={switchLanguage} options={EDIT_LANGUAGES.map((value) => ({ value, label: t.languages[value] }))} />
+        <div>
+          <TextField label={t.texts.name} value={names[language]} onChange={(value) => setNames({ ...names, [language]: value })} maxLength={200} />
+          {originalOf(originalName, names[language] !== originalName, () => setNames({ ...names, [language]: originalName }))}
+        </div>
+        <div>
+          <TextField label={t.texts.description} value={descriptions[language]} onChange={(value) => setDescriptions({ ...descriptions, [language]: value })} rows={8} maxLength={40000} />
+          {originalOf(originalDescription, descriptions[language] !== originalDescription, () => setDescriptions({ ...descriptions, [language]: originalDescription }))}
+        </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="srd-mechanics-title">
+        <h3 id="srd-mechanics-title" className="font-serif text-2xl text-heading">
+          {t.mechanics.title}
+        </h3>
+        {!wizardKind ? (
+          <p className="text-sm">{t.mechanics.noForm}</p>
+        ) : draft ? (
+          <>
+            <p className="text-xs">{t.mechanics.hint}</p>
+            <SrdMechanicsFields
+              kind={wizardKind}
+              draft={draft}
+              onChange={(next) => {
+                setDraft(next);
+                setDraftDirty(true);
+              }}
+              lang={language}
+              dictionary={dictionary}
+              srd={index.entries}
+              srdLanguages={index.languages}
+            />
+          </>
+        ) : (
+          <button type="button" className="realm-surface realm-surface--link w-full cursor-pointer px-4 py-3 text-left" onClick={() => openForm(data, language)}>
+            <span className="flex items-center gap-4">
+              <Icon name="pencil" className="shrink-0 text-lg text-fg-secondary" />
+              <span className="min-w-0 flex-1 text-xs">
+                <strong className="block text-sm">{t.mechanics.edit}</strong>
+                {t.mechanics.hint}
+              </span>
+              <Icon name="chevron-right" className="shrink-0 text-fg-secondary" />
+            </span>
+          </button>
+        )}
+        {wizardKind && (draftDirty || JSON.stringify(data) !== JSON.stringify(original.data)) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setData(original.data);
+              if (draft) openForm(original.data, language);
+            }}
+          >
+            {t.mechanics.reset}
+          </Button>
+        )}
+        {problems.length > 0 && <Alert tone="danger">{formatMessage(t.mechanics.invalid, { problems: problemFields(problems) })}</Alert>}
+      </section>
+
+      {loaded.override && (
+        <div className="text-center lg:text-left">
+          <Button variant="danger" onClick={() => setAsking(true)}>
+            {t.reset}
+          </Button>
+        </div>
+      )}
+      <div className="realm-admin__action">
+        <Button variant="primary" busy={showSaving} disabled={saving || !dirty} onClick={() => void save()}>
+          {showSaving ? t.saving : t.save}
+        </Button>
+        {dirty && <span className="text-xs lg:hidden">{t.unsaved}</span>}
+        <Button variant="ghost" className="max-lg:hidden" onClick={onBack}>
+          {t.back}
+        </Button>
+      </div>
+      <ConfirmDialog
+        open={asking}
+        title={t.resetTitle}
+        keepLabel={dictionary.admin.cancel}
+        label={t.resetBtn}
+        closeLabel={dictionary.admin.close}
+        busy={resetting}
+        onConfirm={() => void reset()}
+        onClose={() => setAsking(false)}
+      >
+        {t.resetConfirm}
+      </ConfirmDialog>
+    </div>,
+  );
+}

@@ -1,0 +1,15 @@
+[
+  {
+    "name": "a long rest of one group",
+    "value": {
+      "v": 1,
+      "minutes": 480,
+      "from": {"date": {"year": 212, "month": 2, "day": 3}, "time": 1230},
+      "party": "5d0f3b52-8c1e-4a7d-b2f6-90e4c7a1d385"
+    }
+  },
+  {
+    "name": "everyone, still too short",
+    "value": {"v": 1, "minutes": 30, "from": {"date": {"year": 1, "month": 0, "day": 1}, "time": 0}}
+  }
+]

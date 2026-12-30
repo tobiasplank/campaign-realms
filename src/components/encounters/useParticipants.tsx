@@ -42,6 +42,8 @@ export function useParticipants({ campaignBase, dictionary, lang, records }: Ope
       }),
     [parties.memberships, characterNames],
   );
+  /** Whose portrait stands for a party */
+  const faceOf = useCallback((partyId: string) => parties.memberships.find((member) => member.partyId === partyId && member.status === 'active')?.characterId, [parties.memberships]);
   const details = useCallback(
     (option: Pick<SourceOption, 'source' | 'ref' | 'name'>) => (
       <ParticipantDetails
@@ -90,5 +92,5 @@ export function useParticipants({ campaignBase, dictionary, lang, records }: Ope
     [records, nameOf, parties.memberships, characterNames, t.unknownParticipant],
   );
 
-  return { options, names, nameOf, characterNames, partyMembers, details, characterIdsOf, levelsOf, seatsOf };
+  return { options, names, nameOf, partyMembers, faceOf, details, levelsOf, seatsOf };
 }

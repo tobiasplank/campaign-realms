@@ -1,0 +1,4 @@
+{
+  "parts": { "players": "minor", "logs": "minor" },
+  "summary": "Show characters, NPCs, members, crowns and the log of a group in the new look, search NPCs and choose their values in one window"
+}

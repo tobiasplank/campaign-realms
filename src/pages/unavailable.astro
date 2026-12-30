@@ -5,27 +5,18 @@
  * whose campaign could not be read (`unreadPage`). Loading again is all there
  * is to do.
  */
-import Layout from '../layouts/Layout.astro';
-import BrandLogo from '../components/base/BrandLogo.astro';
+import PictureLayout from '../layouts/PictureLayout.astro';
+import StageWords from '../components/navigation/StageWords.astro';
 import Button from '../components/base/Button.astro';
-import Card from '../components/base/Card.astro';
-import Heading from '../components/base/Heading.astro';
 const { t, user } = Astro.locals;
 Astro.response.status = 503;
 ---
 
-<Layout title={`${t('unavailablePage.pageTitle')} | ${t('nav.brand')}`}>
-  <div class="min-h-dvh flex items-center justify-center p-4 sm:p-6 bg-canvas">
-    <div class="w-full max-w-lg space-y-6 text-center">
-      <BrandLogo size="xl" showName={false} />
-      <Card variant="auth" padding="xl" class="space-y-4 text-center">
-        <Heading tagName="h1" tagSize="h2" variant="gold">{t(user ? 'unread.page' : 'unavailablePage.heading')}</Heading>
-        <p class="text-sm text-fg-secondary leading-relaxed max-w-md mx-auto">{t(user ? 'unread.pageText' : 'unavailablePage.text')}</p>
-        <Button type="button" variant="secondary" data-reload>{t('unavailablePage.reload')}</Button>
-      </Card>
-    </div>
-  </div>
-</Layout>
+<PictureLayout title={t(user ? 'unread.page' : 'unavailablePage.heading')} tabTitle={t('unavailablePage.pageTitle')} picture="banner-coast" stage plain>
+  <StageWords text={t(user ? 'unread.pageText' : 'unavailablePage.text')}>
+    <Button data-reload>{t('unavailablePage.reload')}</Button>
+  </StageWords>
+</PictureLayout>
 
 <script>
   document.querySelector('[data-reload]')?.addEventListener('click', () => window.location.reload());

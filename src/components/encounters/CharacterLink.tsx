@@ -21,7 +21,7 @@ import { useFittedPlay } from '../play/useFittedPlay';
 import { usePlayState, type PlayStateStore, type PlayStateWriter } from '../play/usePlayState';
 import { useEncounterLink } from './useEncounterLink';
 
-const HandedValues = later(() => import('./HandedValues'));
+const HandedValues = later(() => import('./HandedValues'), { failed: ({ onRested }) => onRested(true) });
 
 interface CharacterLinkProps {
   campaignId: string;
@@ -50,6 +50,7 @@ export interface OwnPlay {
   limits: PlayLimits;
   /** After waiting for the fight only as a function: another device may have changed the sheet meanwhile */
   update: PlayStateStore['update'];
+  storeNow: PlayStateStore['storeNow'];
 }
 
 type Opened = { value: CharacterPlayState | null; handle: SectionHandle | null; damaged: boolean };
@@ -108,22 +109,23 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
   });
   const { state, limits } = useFittedPlay(stored, own, opened.value, writable);
   const play = { ...stored, state };
+  const [rested, setRested] = useState(false);
   // Only the page that stores this character books the fight (S2: one writer per browser)
   useEncounterLink({
     link: fights ? { campaignId, characterId: record.id, identity } : null,
     state: play.state,
     update: play.update,
     limits,
-    enabled: writable && play.leader,
+    enabled: writable && play.leader && rested,
     settled: play.settled,
     bookedText: dictionary.encounters.run.booked,
   });
   const requestLink = useMemo(() => ({ campaignId, characterId: record.id }), [campaignId, record.id]);
-  const { update } = stored;
+  const { update, storeNow } = stored;
   useEffect(() => {
     if (!onPlay) return;
-    onPlay(record.id, writable ? { state, limits, update } : null, writable ? undefined : opened.damaged ? 'damaged' : 'rekey');
-  }, [onPlay, record.id, writable, opened.damaged, state, limits, update]);
+    onPlay(record.id, writable ? { state, limits, update, storeNow } : null, writable ? undefined : opened.damaged ? 'damaged' : 'rekey');
+  }, [onPlay, record.id, writable, opened.damaged, state, limits, update, storeNow]);
   useEffect(() => () => onPlay?.(record.id, null), [onPlay, record.id]);
   return (
     <HandedValues
@@ -137,6 +139,8 @@ function Linked({ campaignId, record, derived, identity, dictionary, opened, onP
       settled={play.settled}
       changedText={changedText}
       onIdle={onIdle}
+      onRested={setRested}
+      rests={{ identity, sheet: derived.sheet, build: derived.build, content: derived.content }}
     />
   );
 }

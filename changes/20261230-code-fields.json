@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "patch", "design-system": "minor", "players": "patch" },
+  "summary": "Type or paste codes into single places with a fixed dash, also a whole invite link"
+}

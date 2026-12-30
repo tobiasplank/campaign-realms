@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deadlinePassed, keepsVeil, parseQuestVeil, questEnding, reopenedStatus, daysLeft, hasReward, parseQuest, parseReward, sumRewards, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
+import { categoryOfOne, deadlinePassed, keepsVeil, parseQuestVeil, questEnding, reopenedStatus, shownStatus, daysLeft, hasReward, parseQuest, parseReward, sumRewards, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
 import { questBoard, rewardCharacters, type OpenQuest } from '..';
 
 const A = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -149,6 +149,10 @@ describe('how a quest ends', () => {
     expect(deadlinePassed(open, null, null)).toBe(false);
   });
 
+  it('shows an accepted quest as running before a DM role has stored it', () => {
+    expect([shownStatus('offered', true), shownStatus('offered', false), shownStatus('completed', true)]).toEqual(['active', 'offered', 'completed']);
+  });
+
   it('reopens accepted quests as running and takes veils of void and expired ones down', () => {
     expect([reopenedStatus(true), reopenedStatus(false)]).toEqual(['active', 'offered']);
     expect((['offered', 'completed', 'void', 'expired'] as const).map(keepsVeil)).toEqual([true, true, false, false]);
@@ -161,5 +165,14 @@ describe('how a quest ends', () => {
     const veil = { v: 1, questId: A, category: 'main', kind: 'party', hint: '' };
     expect(parseQuestVeil({ ...veil, paper: 'charter' })).toEqual({ ...veil, paper: 'charter' });
     expect(parseQuestVeil({ ...veil, paper: 'letter' })).toBeNull();
+  });
+});
+
+describe('categoryOfOne', () => {
+  const texts = { categories: { main: 'Main quests', side: 'Side quests' }, page: { categories: { main: 'Main quest', side: 'Side quest' } } };
+  it('names one quest in the singular and leaves own names alone', () => {
+    expect(categoryOfOne('Main quests', texts)).toBe('Main quest');
+    expect(categoryOfOne('Side quests', texts)).toBe('Side quest');
+    expect(categoryOfOne('Harbour business', texts)).toBe('Harbour business');
   });
 });

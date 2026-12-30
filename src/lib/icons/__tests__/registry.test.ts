@@ -33,7 +33,7 @@ describe('icon files', () => {
   });
 
   it('keep those only the server renders out of the islands', () => {
-    // Read by OAuthButtons.astro only
-    expect(importing('all|server\\.generated')).toEqual(['src/lib/auth/providers.ts']);
+    // Read by OAuthButtons.astro and admin.astro only
+    expect(importing('all|server\\.generated')).toEqual(['src/lib/admin/areas.ts', 'src/lib/auth/providers.ts']);
   });
 });

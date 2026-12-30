@@ -138,7 +138,7 @@ export const texts: typeof english = {
       back: "Zurück zum Charakter",
     },
     houseRuleTag: "Homebrew",
-    houseRuleCallout: "Gegenstandszustände sind Homebrew von CampaignRealms und nicht Teil der SRD 5.2.1. Das gilt für alles auf dieser Seite: Stufen, Abnutzung, Haltbarkeit, Reparaturen und die Materialregel. Schalte es nur ein, wenn deine Runde es möchte.",
+    houseRuleCallout: "Gegenstandszustände sind Homebrew von Campaign Realms und nicht Teil der SRD 5.2.1. Das gilt für alles auf dieser Seite: Stufen, Abnutzung, Haltbarkeit, Reparaturen und die Materialregel. Schalte es nur ein, wenn deine Runde es möchte.",
     repairMaterials: "Materialregel",
     repairMaterialsHint: "Reparaturen mit Werkzeug verbrauchen Reparaturmaterial aus dem Inventar statt Münzen. Ein Stück stellt eine feste Zahl an Nutzungen wieder her (einfach 10, fein 25, meisterhaft 50); eine Reparatur verbraucht immer mindestens ein Stück, und Gegenstände mit mehr Haltbarkeit brauchen mehr. Seltene Gegenstände brauchen feineres Material. Beim Speichern wird das Paket Reparaturmaterialien zu den Kampagneninhalten hinzugefügt.",
     materialsAdded: "{count} Reparaturmaterialien zu den Kampagneninhalten hinzugefügt.",

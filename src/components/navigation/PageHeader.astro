@@ -1,0 +1,84 @@
+---
+/**
+ * Header of the pages outside a campaign (redesign, plan
+ * documentation/20261230_plan_redesign_foundation.md): seal and name, the two
+ * places every member has, bell and own menu. It looks and behaves like the
+ * header of a campaign (CampaignHeader.astro): same classes, same panels
+ * (src/lib/ui/campaignMenu.ts). On phones PictureLayout shows a cross instead.
+ *
+ * Signed out it offers signing in.
+ */
+import BrandSeal from '../base/BrandSeal.astro';
+import Icon from '../base/Icon.astro';
+import Link from '../base/Link.astro';
+import NotificationBell from './NotificationBell';
+import AccountEntries from '../campaign/workspace/AccountEntries.astro';
+import { toAssetProxyUrl } from '../../lib/assets';
+import { getTranslations } from '../../i18n';
+import '../../styles/campaign-head.css';
+
+interface Props {
+  /** The place the page belongs to */
+  current?: 'overview' | 'catalog' | 'admin';
+  /** Only seal and name: pages that must work without the database (404, maintenance) */
+  plain?: boolean;
+}
+
+const { current, plain = false } = Astro.props;
+const { t, locale, user } = Astro.locals;
+const member = plain ? null : user;
+const name = member?.displayName || member?.username || t('dashboard.defaultDisplayName');
+const avatar = toAssetProxyUrl(member?.avatarUrl);
+const places = member
+  ? [
+      { key: 'overview', href: '/dashboard', name: t('nav.overview') },
+      member.isAdmin ? { key: 'admin', href: '/admin', name: t('campaignWorkspace.account.admin') } : { key: 'catalog', href: '/catalog', name: t('campaignWorkspace.account.catalog') },
+    ]
+  : [];
+---
+
+<header class="realm-head" data-campaign-head>
+  <a href={user ? '/dashboard' : '/'} class="realm-head__brand" aria-label={t(user ? 'campaignWorkspace.menu.home' : 'nav.home')}>
+    <BrandSeal size={50} />
+    <span class="realm-font-brand realm-head__name" aria-hidden="true">{t('nav.brand')}</span>
+  </a>
+
+  {places.length > 0 && (
+    <nav class="realm-head__nav" aria-label={t('nav.places')}>
+      {places.map((place) => (
+        <a href={place.href} class:list={['realm-head__item', { 'realm-chosen': place.key === current }]} aria-current={place.key === current ? 'page' : undefined}>{place.name}</a>
+      ))}
+    </nav>
+  )}
+
+  <div class="realm-head__now">
+    {member ? (
+      <>
+        <NotificationBell client:idle labels={getTranslations(locale).notifications} locale={locale} />
+        <div class="realm-head__place realm-head__account">
+          <button type="button" class="realm-head__item" data-menu-toggle aria-expanded="false" aria-controls="realm-menu-account">
+            <span class="truncate">{name}</span>
+            <Icon name="chevron-down" size="1rem" class="realm-head__caret" />
+          </button>
+          <div id="realm-menu-account" class="realm-panel realm-head__panel" hidden>
+            <div class="realm-head__who">
+              {avatar ? <img src={avatar} alt="" class="realm-head__face" data-profile-avatar /> : <span class="realm-head__face"><Icon name="user" size="1.5rem" /></span>}
+              <div class="min-w-0">
+                <p class="truncate font-semibold text-fg">{name}</p>
+                {member.username && member.username !== name && <p class="realm-head__hint truncate">@{member.username}</p>}
+              </div>
+            </div>
+            <AccountEntries isAdmin={member.isAdmin} hints />
+          </div>
+        </div>
+      </>
+    ) : (
+      !plain && <Link href="/login">{t('nav.login')}</Link>
+    )}
+  </div>
+</header>
+
+<script>
+  import { startCampaignHeader } from '../../lib/ui/campaignMenu';
+  startCampaignHeader();
+</script>

@@ -25,7 +25,7 @@ vi.mock('../../../src/lib/npcs/statBlockSources', () => ({
 const ID = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
 const MEMBER = '01a240ba-49b1-7b35-aa51-8d1cce39a2ff';
 
-const candidate = (key: string, ...names: string[]): Candidate => ({ key, source: key.startsWith('srd:') ? 'srd' : 'creature', label: names[0], names, challengeRating: 1, load: async () => null });
+const candidate = (key: string, ...names: string[]): Candidate => ({ key, source: key.startsWith('srd:') ? 'srd' : 'creature', label: names[0], names, challengeRating: 1, picture: { creatureType: null }, load: async () => null });
 const CANDIDATES = [candidate(`creature:${ID}`, 'Marsh Guard', 'Marschwache'), candidate(`commoner:${MEMBER}`, 'Wolf'), candidate('srd:bandit-captain', 'Bandit Captain', 'Banditenhauptmann'), candidate('srd:wolf', 'Wolf')];
 
 describe('NPC tools (plan MCP server)', () => {

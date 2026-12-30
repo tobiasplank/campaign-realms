@@ -32,7 +32,10 @@ const [loaded, rulesFiles] = await Promise.all([partRead(() => loadCampaignPlaye
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('quests.pageTitle')} current="quests" width="wide">
   <div class="space-y-6">
-    <ModuleHeader area="quests" title={t('campaignWorkspace.menu.areas.quests')} intro={t('quests.intro')} />
+    <ModuleHeader area="quests" title={t('campaignWorkspace.menu.areas.quests')}>
+      {/* How many there are; the island fills it in */}
+      <p id="quests-summary" class="min-h-[1.5em] text-fg"></p>
+    </ModuleHeader>
     {!loaded && <Unread players title={t('unread.players')} />}
     <QuestsApp
       client:only="react"

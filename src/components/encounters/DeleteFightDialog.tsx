@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import ConfirmDialog from '../base/ConfirmDialog';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
 import NumberStepper from '../base/NumberStepper';
@@ -35,6 +36,7 @@ import { showToast } from '../../lib/ui/toast';
 import CombatantAvatar from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
 import '../../styles/play.css';
+import '../../styles/fight.css';
 
 const BOOKING_TABLES = ['campaign_encounter_bookings'] as const;
 
@@ -167,67 +169,61 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
   if (asking) {
     const untracked = !bookings?.tracked;
     return (
-      <Dialog
+      <ConfirmDialog
         open
         key="second"
-        icon="warning"
         title={untracked ? t.forceUntrackedTitle : formatMessage(t.forceTitle, { names: names(missing) })}
-        onClose={() => setAsking(false)}
+        keepLabel={t.back}
+        label={t.forceConfirm}
         closeLabel={dictionary.ui.close}
-        footer={
-          <>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAsking(false)}>
-              {t.back}
-            </Button>
-            <Button variant="danger" size="sm" icon="trash" busy={busy} onClick={() => void remove(true)}>
-              {t.forceConfirm}
-            </Button>
-          </>
-        }
+        busy={busy}
+        onConfirm={() => void remove(true)}
+        onClose={() => setAsking(false)}
       >
-        <p className="text-sm text-fg-secondary">{untracked ? t.forceUntrackedText : missing.length === 1 ? t.forceText.one : t.forceText.many}</p>
-      </Dialog>
+        {untracked ? t.forceUntrackedText : missing.length === 1 ? t.forceText.one : t.forceText.many}
+      </ConfirmDialog>
     );
   }
 
   const readable = missing.filter((id) => people?.get(id)?.values && !tooLong.has(id));
+  const open = ready && (missing.length > 0 || !bookings.tracked);
   return (
     <Dialog
       open
       key="first"
-      icon={handover ? 'heart' : 'trash'}
-      title={handover ? formatMessage(t.handover.title, { title }) : formatMessage(t.deleteTitle, { title })}
+      title={formatMessage(handover ? t.handover.title : t.deleteTitle, { title })}
       onClose={onClose}
       closeLabel={dictionary.ui.close}
       footer={
         <>
-          {!handover && ready && (missing.length > 0 || !bookings.tracked) && (
-            <Button variant="ghost" size="sm" className="mr-auto" disabled={busy} onClick={() => setAsking(true)}>
-              {t.force}
-            </Button>
-          )}
-          <Button variant="ghost" size="sm" disabled={busy} onClick={onClose}>
+          {!handover &&
+            (open ? (
+              <Button variant="danger" className="mr-auto" disabled={busy} onClick={() => setAsking(true)}>
+                {t.force}
+              </Button>
+            ) : (
+              <Button variant="danger" className="mr-auto" busy={busy} disabled={!ready} onClick={() => void remove(false)}>
+                {t.delete}
+              </Button>
+            ))}
+          <Button variant={open || handover ? 'secondary' : 'primary'} disabled={busy} onClick={onClose}>
             {handover && !onStart ? dictionary.ui.close : dictionary.ui.cancel}
           </Button>
-          {readable.length > 1 && (
-            <Button variant="secondary" size="sm" icon="check" busy={busy} onClick={() => void take(readable)}>
-              {t.takeAll}
+          {readable.length > 0 && (
+            <Button variant={onStart ? 'secondary' : 'primary'} busy={busy} onClick={() => void take(readable)}>
+              {readable.length > 1 ? t.takeAll : t.take}
             </Button>
           )}
           {onStart && (
-            <Button variant="primary" size="sm" icon="swords" disabled={busy} onClick={onStart}>
+            <Button variant="primary" disabled={busy} onClick={onStart}>
               {t.handover.start}
-            </Button>
-          )}
-          {!handover && bookings?.tracked !== false && (
-            <Button variant="danger" size="sm" icon="trash" busy={busy && missing.length === 0} disabled={!ready || missing.length > 0} onClick={() => void remove(false)}>
-              {t.delete}
             </Button>
           )}
         </>
       }
     >
       <div className="space-y-4">
+        {!handover && <p className="text-sm">{t.keeps}</p>}
         {failed ? (
           <Alert tone="danger">{t.checkFailed}</Alert>
         ) : !ready ? (
@@ -236,16 +232,22 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
             {t.checking}
           </p>
         ) : !bookings.tracked ? (
-          <p className="text-sm text-fg">
-            <strong>{t.untracked}</strong> {t.untrackedHint}
-          </p>
+          <Alert tone="warning" title={t.untracked}>
+            {t.untrackedHint}
+          </Alert>
         ) : (
           listed.length > 0 && (
             <>
-              <p className="text-sm text-fg" aria-live="polite">
-                <strong>{missing.length === 0 ? t.allDone : formatMessage(missing.length === 1 ? t.missing.one : t.missing.many, { names: names(missing) })}</strong> {missing.length === 0 ? (handover ? '' : t.allDoneHint) : onStart ? (readable.length > 0 ? t.handover.startHint : '') : handover ? t.handover.hint : t.missingHint}
-              </p>
-              <ul className="space-y-3">
+              {missing.length === 0 ? (
+                <Alert tone="success">
+                  {t.allDone} {!handover && t.allDoneHint}
+                </Alert>
+              ) : (
+                <Alert tone="warning" title={formatMessage(missing.length === 1 ? t.missing.one : t.missing.many, { names: names(missing) })}>
+                  {onStart ? (readable.length > 0 ? t.handover.startHint : '') : handover ? t.handover.hint : t.missingHint}
+                </Alert>
+              )}
+              <ul className="realm-surface realm-list-rule realm-picture-rows realm-count-rows">
                 {listed.map((id) => (
                   <PersonRow
                     key={id}
@@ -262,14 +264,13 @@ export default function DeleteFightDialog(props: DeleteFightDialogProps) {
                     busy={busy}
                     onEdit={() => setEditing(editing === id ? null : id)}
                     onChange={(values) => setForm((before) => ({ ...before, changed: new Map(before.changed).set(id, values) }))}
-                    onTake={() => void take([id])}
+                    onTake={readable.length > 1 ? () => void take([id]) : undefined}
                   />
                 ))}
               </ul>
             </>
           )
         )}
-        {!handover && <p className="text-sm text-fg-secondary">{t.keeps}</p>}
       </div>
     </Dialog>
   );
@@ -291,7 +292,8 @@ interface PersonRowProps {
   busy: boolean;
   onEdit: () => void;
   onChange: (values: ResultValues) => void;
-  onTake: () => void;
+  /** Hands over this one alone; with only one left the window's button does */
+  onTake: (() => void) | undefined;
 }
 
 function PersonRow({ dictionary, id, name, person, status, portraits, values, renewed, tooLong, editing, busy, onEdit, onChange, onTake }: PersonRowProps) {
@@ -307,55 +309,43 @@ function PersonRow({ dictionary, id, name, person, status, portraits, values, re
   };
   const fields = result && after ? changedFields({ now: result.now, after }) : [];
   const open = status === 'missing';
+  const lines = !open
+    ? [status === 'waiting' ? formatMessage(t.waiting, { name }) : t.applied]
+    : !result || !after
+      ? [formatMessage(t.unreadable, { name })]
+      : fields.length === 0
+        ? [formatMessage(t.sameValues, { name })]
+        : fields.map((field) => formatMessage(t.fieldChange, { field: labels[field], now: show(field, result.now), after: show(field, after) }));
+  const change = formatMessage(t.changeNamed, { name });
   return (
-    <li className={`space-y-3 rounded-lg border bg-surface-sunken p-3 ${open ? 'border-warning-line' : 'border-success-line'}`}>
-      <div className="flex items-center gap-3">
-        <CombatantAvatar combatant={{ kind: 'pc', side: 'players', image: null, characterId: id, health: 'unhurt' }} portraits={portraits} size="md" />
-        <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-semibold text-fg">{name}</p>
-          <p className={`text-xs ${open ? 'text-warning' : 'text-success'}`}>
-            {open ? t.missingRow : status === 'waiting' ? formatMessage(t.waiting, { name }) : t.applied}
-          </p>
+    <li>
+      <span className="realm-picture-rows__link">
+        <CombatantAvatar combatant={{ kind: 'pc', side: 'players', image: null, characterId: id, health: 'unhurt' }} portraits={portraits} size="sm" plain className="realm-fight-portrait" />
+        <span className="min-w-0 flex-1">
+          <span className="realm-picture-rows__name">{name}</span>
+          {lines.map((line) => (
+            <span key={line} className={`realm-picture-rows__detail ${open ? '' : 'text-success'}`}>
+              {line}
+            </span>
+          ))}
+        </span>
+      </span>
+      {open && result && after && !tooLong && (
+        <span className="ms-auto flex items-center gap-1">
+          <Button className="realm-btn--icon" icon="pencil" aria-expanded={editing} aria-label={change} title={change} disabled={busy} onClick={onEdit} />
+          {onTake && (
+            <Button size="sm" disabled={busy} onClick={onTake}>
+              {t.takeOne}
+            </Button>
+          )}
+        </span>
+      )}
+      {open && result && after && (renewed || tooLong || editing) && (
+        <div className="basis-full space-y-3 pb-2">
+          {renewed && <Alert tone="warning">{formatMessage(t.renewed, { name })}</Alert>}
+          {tooLong ? <Alert tone="warning">{formatMessage(t.tooLong, { name })}</Alert> : editing && <ValuesForm dictionary={dictionary} values={after} hpMax={result.hpMax} onChange={onChange} />}
         </div>
-      </div>
-      {open &&
-        (!result || !after ? (
-          <p className="text-xs text-fg-secondary">{formatMessage(t.unreadable, { name })}</p>
-        ) : (
-          <>
-            {renewed && <Alert tone="warning">{formatMessage(t.renewed, { name })}</Alert>}
-            {fields.length === 0 ? (
-              <p className="text-xs text-fg-secondary">{formatMessage(t.sameValues, { name })}</p>
-            ) : (
-              <dl className="space-y-1 text-xs">
-                {fields.map((field) => (
-                  <div key={field} className="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <dt className="text-fg-secondary">{labels[field]}</dt>
-                    <dd className="flex items-center gap-2 text-fg-secondary">
-                      <span className="sr-only">{t.now}</span>
-                      {show(field, result.now)}
-                      <Icon name="arrow-right" className="text-fg-faint" />
-                      <span className="sr-only">{t.after}</span>
-                      <strong className="text-fg">{show(field, after)}</strong>
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {tooLong && <Alert tone="warning">{formatMessage(t.tooLong, { name })}</Alert>}
-            {editing && !tooLong && <ValuesForm dictionary={dictionary} values={after} hpMax={result.hpMax} onChange={onChange} />}
-            {!tooLong && (
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" icon="check" busy={busy} onClick={onTake}>
-                  {t.take}
-                </Button>
-                <Button size="sm" variant="ghost" icon="pencil" aria-expanded={editing} disabled={busy} onClick={onEdit}>
-                  {t.change}
-                </Button>
-              </div>
-            )}
-          </>
-        ))}
+      )}
     </li>
   );
 }
@@ -365,7 +355,7 @@ function ValuesForm({ dictionary, values, hpMax, onChange }: { dictionary: Trans
   const conditionNames = dictionary.vocabulary.conditions;
   const number = (field: 'hp' | 'temp' | 'successes' | 'failures' | 'exhaustion', label: string, max: number) => (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="text-xs font-semibold text-fg">{label}</span>
+      <span className="realm-field-label">{label}</span>
       <NumberStepper
         value={values[field]}
         min={0}
@@ -379,22 +369,22 @@ function ValuesForm({ dictionary, values, hpMax, onChange }: { dictionary: Trans
     </div>
   );
   return (
-    <div className="space-y-3 border-t border-line-subtle pt-3">
+    <div className="space-y-2">
       {number('hp', t.hp, hpMax)}
       {number('temp', t.temp, PLAY_LIMITS.hitPoints)}
       {values.hp === 0 && number('successes', t.successes, 3)}
       {values.hp === 0 && number('failures', t.failures, 3)}
       {number('exhaustion', t.exhaustion, EXHAUSTION_MAX)}
       <div role="group" aria-label={t.conditions} className="space-y-2">
-        <span className="block text-xs font-semibold text-fg">{t.conditions}</span>
-        <div className="flex flex-wrap gap-1.5">
+        <span className="block realm-field-label">{t.conditions}</span>
+        <div className="-mx-2 flex flex-wrap gap-x-1">
           {TOGGLE_CONDITIONS.map((condition) => {
             const on = values.conditions.includes(condition);
             return (
               <button
                 key={condition}
                 type="button"
-                className="realm-filter-chip"
+                className="realm-chip"
                 aria-pressed={on}
                 onClick={() => onChange({ ...values, conditions: on ? values.conditions.filter((item) => item !== condition) : [...values.conditions, condition] })}
               >

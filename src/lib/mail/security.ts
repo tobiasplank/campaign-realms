@@ -49,7 +49,7 @@ export interface SecurityMailData {
 }
 
 /** Day and time with the time zone's name, since the server doesn't know the reader's */
-const formatMoment = (at: Date, locale: Locale): string =>
+export const formatMoment = (at: Date, locale: Locale): string =>
   new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin', timeZoneName: 'short' }).format(at);
 
 export function securityMail(kind: SecurityMailKind, data: SecurityMailData): Mail {

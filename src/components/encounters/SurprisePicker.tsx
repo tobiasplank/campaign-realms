@@ -1,13 +1,13 @@
 /**
  * Who is surprised at the start of an encounter (plan
- * 20261221_plan_next_stage/02_interface_polish.md, phase 3): every side with
- * a switch for all of it and its combatants as chips with their pictures.
+ * 20261221_plan_next_stage/02_interface_polish.md, phase 3): nobody, one
+ * whole side or single ones, each a row with its picture.
  * Stands in the start dialog of a prepared fight and in the review of a
  * quick one.
  */
 import { useEffect, useState } from 'react';
 import Icon from '../base/Icon';
-import Toggle from '../base/Toggle';
+import SegmentedControl from '../base/SegmentedControl';
 import type { Locale } from '../../i18n';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
@@ -15,7 +15,7 @@ import type { CombatantImage } from '../../lib/encounters/events';
 import type { PreparedParticipant } from '../../lib/encounters/prepared';
 import { sourceKey } from '../../lib/encounters/sources';
 import { seatSides, withSeats, type SurpriseSeat } from '../../lib/encounters/surprise';
-import { formatMessage } from '../../lib/ui/format';
+import ChoiceRows from './ChoiceRows';
 import CombatantAvatar from './CombatantAvatar';
 import type { CharacterPicture } from './useCharacterPortraits';
 import styles from '../../styles/fight.late.css?url';
@@ -47,44 +47,62 @@ export default function SurprisePicker({ dictionary, lang, participants, seats, 
   }, [participants, imagesFor]);
 
   const sides = seatSides(seats, value);
-  const who = sides.flatMap(({ side, seats: own, all }) => (all ? [t.everyone[side]] : own.flatMap((seat) => (value.has(seat.id) ? [seat.name] : []))));
-  if (sides.length === 0) return <p className="text-sm text-fg-muted">{t.empty}</p>;
+  const [way, setWay] = useState<'nobody' | 'side' | 'single'>(() => (value.size === 0 ? 'nobody' : sides.filter((entry) => entry.all).length === 1 && sides.every((entry) => entry.all || !entry.seats.some((seat) => value.has(seat.id))) ? 'side' : 'single'));
+  if (sides.length === 0) return <p className="text-sm text-fg-secondary">{t.empty}</p>;
+  const pickSide = (own: readonly SurpriseSeat[]) => onChange(new Set(own.map((seat) => seat.id)));
+  const names = new Intl.ListFormat(lang, { type: 'conjunction' });
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-fg-secondary">{t.hint}</p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {sides.map(({ side, seats: own, all }) => (
-          <section key={side} className="min-w-0 space-y-3 rounded-lg border border-line-subtle bg-surface p-3" aria-label={sideNames[side]}>
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="min-w-0 font-serif font-bold text-heading">{sideNames[side]}</h3>
-              <span className="flex items-center gap-2 text-sm text-fg-secondary">
-                <span aria-hidden="true">{t.all}</span>
-                <Toggle checked={all} ariaLabel={formatMessage(t.allNamed, { side: sideNames[side] })} onChange={(on) => onChange(withSeats(value, own.map((seat) => seat.id), on))} />
-              </span>
-            </div>
-            <ul className="flex flex-wrap gap-2">
-              {own.map((seat) => {
-                const on = value.has(seat.id);
-                return (
-                  <li key={seat.id} className="min-w-0">
-                    <button type="button" className="realm-surprise-chip" aria-pressed={on} onClick={() => onChange(withSeats(value, [seat.id], !on))}>
-                      <CombatantAvatar
-                        combatant={{ kind: seat.source === 'pc' || seat.source === 'npc' ? seat.source : 'monster', side, health: 'unhurt', image: images.get(sourceKey(seat.source, seat.ref)) ?? null, ...(seat.source === 'pc' ? { characterId: seat.ref } : {}) }}
-                        portraits={portraits}
-                      />
-                      <span className="min-w-0 break-words">{seat.name}</span>
-                      {on && <Icon name="check" className="shrink-0" />}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>
-      <p className={who.length > 0 ? 'text-sm font-semibold text-warning' : 'text-sm text-fg-muted'} aria-live="polite">
-        {who.length > 0 ? formatMessage(t.names, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(who) }) : t.nobody}
-      </p>
+    <div className="space-y-4">
+      <SegmentedControl
+        options={[
+          { value: 'nobody' as const, label: t.ways.nobody },
+          { value: 'side' as const, label: t.ways.side },
+          { value: 'single' as const, label: t.ways.single },
+        ]}
+        value={way}
+        onChange={(next) => {
+          setWay(next);
+          if (next === 'nobody') onChange(new Set());
+          // Mostly it is the opponents who didn't expect anybody
+          if (next === 'side') pickSide((sides.find((entry) => entry.all) ?? sides.find((entry) => entry.side === 'enemies') ?? sides[0]!).seats);
+        }}
+        className="realm-fight-modes w-full"
+        label={t.title}
+      />
+      {way !== 'nobody' && <p className="text-sm text-fg-secondary">{t.hint}</p>}
+      {way === 'side' && (
+        <ChoiceRows
+          label={t.ways.side}
+          value={sides.find((entry) => entry.all)?.side ?? null}
+          options={sides.map(({ side, seats: own }) => ({ value: side, label: sideNames[side], hint: names.format(own.map((seat) => seat.name)) }))}
+          onChange={(side) => pickSide(sides.find((entry) => entry.side === side)!.seats)}
+        />
+      )}
+      {way === 'single' && sides.map(({ side, seats: own }) => (
+        <section key={side} className="min-w-0 space-y-2" aria-label={sideNames[side]}>
+          <h3 className="realm-fight-heading">{sideNames[side]}</h3>
+          <ul className="realm-surface realm-list-rule realm-picture-rows">
+            {own.map((seat) => {
+              const on = value.has(seat.id);
+              return (
+                <li key={seat.id}>
+                  <button type="button" role="checkbox" className="realm-picture-rows__link realm-fight-target" aria-checked={on} onClick={() => onChange(withSeats(value, [seat.id], !on))}>
+                    <CombatantAvatar
+                      combatant={{ kind: seat.source === 'pc' || seat.source === 'npc' ? seat.source : 'monster', side, health: 'unhurt', image: images.get(sourceKey(seat.source, seat.ref)) ?? null, ...(seat.source === 'pc' ? { characterId: seat.ref } : {}) }}
+                      portraits={portraits}
+                      className="realm-fight-portrait"
+                    />
+                    <span className="realm-picture-rows__name min-w-0 flex-1">{seat.name}</span>
+                    <span className="realm-fight-mark" aria-hidden="true">
+                      <Icon name="check" />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

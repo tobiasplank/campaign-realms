@@ -34,12 +34,16 @@ export interface MapControls {
   fit: () => void;
   /** Brings a point of the map into view, with room for what stands beside it, and never smaller than `least` */
   show: (point: Point, room?: Partial<Room>, least?: number) => void;
+  /** Like `show` right after the map opened: does nothing once somebody moved the map */
+  arrive: (point: Point, room?: Partial<Room>) => void;
   /** Laid out anew (the numbers in `size` changed): what stood at `from` now stands at `to` and stays on its place of the screen */
   follow: (from: Point, to: Point) => void;
   /** A window covers this many pixels at the bottom; 0 when it is gone */
   cover: (below: number) => void;
   /** The point of the map under a point of the window; without one the middle of the view. Beside the map it is null, unless `beside` asks for it too. */
   pointAt: (at?: { clientX: number; clientY: number }, beside?: boolean) => Point | null;
+  /** Tells every picture of the screen what it shows, at once if there was one; returns how to stop */
+  watch: (listen: (view: MapView) => void) => () => void;
 }
 
 interface Room {
@@ -98,7 +102,10 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
   opening.current = open;
   const move = useRef<((change: (view: MapView) => MapView, glide: boolean) => void) | null>(null);
   const find = useRef<MapControls['pointAt']>(() => null);
+  const untouched = useRef<() => boolean>(() => false);
   const now = useRef(field);
+  const shown = useRef<MapView | null>(null);
+  const watching = useRef(new Set<(view: MapView) => void>());
   const inFog = useRef(false);
   inFog.current = Boolean(field.fog);
   /** Runs with the field as it was before */
@@ -130,6 +137,7 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
     let scale = 0;
     const opened = performance.now();
     let touched = false;
+    untouched.current = () => !touched;
 
     const draw = (now: number) => {
       frame = 0;
@@ -145,6 +153,8 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
         setPercent(Math.round(scale * 100));
       }
       surface.draw({ view, target: glide?.to ?? view, ratio: ratio(), zoomed });
+      shown.current = view;
+      for (const listen of watching.current) listen(view);
     };
     const change = (next: (view: MapView) => MapView, smooth: boolean) => {
       const to = next(glide?.to ?? view);
@@ -325,9 +335,17 @@ export function useCamera(field: CameraField, root: RefObject<HTMLDivElement | n
       zoomOut: () => zoom(1 / ZOOM_STEP),
       fit: () => move.current?.((view) => fitView(now.current.size, view), true),
       show: (point, room, least) => move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }, least), true),
+      arrive: (point, room) => {
+        if (untouched.current()) move.current?.((view) => reveal(now.current.size, view, point, { ...ROOM, ...room }), false);
+      },
       follow: (from, to) => move.current?.((view) => follow(now.current.size, view, from, to), false),
       cover: (below) => move.current?.((view) => covered(now.current.size, view, below), true),
       pointAt: (at, beside) => find.current(at, beside),
+      watch: (listen) => {
+        watching.current.add(listen);
+        if (shown.current) listen(shown.current);
+        return () => watching.current.delete(listen);
+      },
     };
   }, []);
   return { controls, percent };

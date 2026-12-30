@@ -4,6 +4,8 @@
  * codex articles and take the codex geography over once. Everything is
  * decrypted in the browser.
  */
+import { useBackStep } from '../base/useBackStep';
+import { useUnsaved } from '../base/useUnsaved';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
@@ -15,7 +17,7 @@ import IdentityGate from '../identity/IdentityGate';
 import type { MentionSource } from './WorldEntry';
 import WorldAside from './WorldAside';
 import WorldFolders, { useFolders, WorldResults } from './WorldFolders';
-import { useWide } from '../maps/useWide';
+import { useWide } from '../../lib/ui/useWide';
 import { useWorldGraph } from './useWorldGraph';
 import type { Editing } from './NodeForm';
 import type { Articles } from './WorldPicture';
@@ -28,6 +30,7 @@ import '../../i18n/parts/identity';
 import '../../i18n/parts/journal';
 import '../../i18n/parts/quests';
 import '../../i18n/parts/shops';
+import '../../i18n/parts/base';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Identity } from '../../lib/crypto/identity';
@@ -78,8 +81,6 @@ type Dictionary = TranslationDictionary;
 /** The family tree or the folders; the choice stays on this device */
 type WorldView = 'tree' | 'folders';
 const VIEW_KEY = 'realm.world.view';
-/** Marks the step of the browser's history an open entry stands for */
-const INSIDE = 'realmWorldInside';
 
 function firstView(): WorldView {
   try {
@@ -239,33 +240,14 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
 
   // The back button leads from an entry, a form or the whereabouts to where they were opened, not out of the world
   const inside = selected !== null || editing !== null || placing;
-  const close = useRef(() => {});
-  const formOver = useRef(false);
-  formOver.current = selected !== null && editing !== null;
-  close.current = () => {
+  const unsaved = useUnsaved(editing, () => setEditing(null), dictionary.ui.close);
+  useBackStep(inside, () => {
+    // A form over an entry closes first
+    if (editing !== null) return unsaved.leave() || selected !== null || placing;
     setPlacing(false);
     back();
-  };
-  useEffect(() => {
-    if (!inside) return;
-    window.history.pushState({ ...window.history.state, [INSIDE]: true }, '');
-    let left = false;
-    const onBack = () => {
-      if (formOver.current) {
-        // A form over an entry closes first
-        window.history.pushState({ ...window.history.state, [INSIDE]: true }, '');
-        return setEditing(null);
-      }
-      left = true;
-      close.current();
-    };
-    window.addEventListener('popstate', onBack);
-    return () => {
-      window.removeEventListener('popstate', onBack);
-      // Closed on the page: the step taken for it goes as well, unless a link already leads elsewhere
-      if (!left && window.history.state?.[INSIDE]) window.history.back();
-    };
-  }, [inside]);
+    return false;
+  });
 
   // On its way before the first entry is chosen: the page scrolls to one that is there
   const anyEntry = !!graph && graph.nodes.length > 0;
@@ -289,10 +271,10 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     }
     if (list.current && list.current.offsetParent === null) {
       entry.current?.scrollIntoView({ block: 'start' });
-      entry.current?.querySelector<HTMLElement>('.realm-world-back')?.focus({ preventScroll: true });
+      entry.current?.querySelector<HTMLElement>('.realm-split__back')?.focus({ preventScroll: true });
       return;
     }
-    const scroller = row?.closest('.realm-world-scroll');
+    const scroller = row?.closest('.realm-split__scroll');
     if (row && scroller) {
       const [at, box] = [row.getBoundingClientRect(), scroller.getBoundingClientRect()];
       if (at.top < box.top || at.bottom > box.bottom) scroller.scrollBy({ top: at.top - box.top - box.height / 2, behavior: scrollBehavior() });
@@ -458,8 +440,8 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     );
   const entryOpen = node !== null || editing !== null;
   return (
-      <div className="realm-world realm-world-split" data-view="folders" data-entry-open={entryOpen} data-own-head={entryOpen || undefined}>
-        <section ref={list} className="realm-world-list scroll-mt-24 space-y-4" aria-label={t.listLabel}>
+      <div className="realm-world realm-split" data-view="folders" data-entry-open={entryOpen} data-own-head={entryOpen || undefined}>
+        <section ref={list} className="realm-split__list scroll-mt-24 space-y-4" aria-label={t.listLabel}>
           {wide && viewSwitch}
           {search}
           {!wide && viewSwitch}
@@ -467,7 +449,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
           {!graph ? (
             <LoadingNote>{dictionary.world.loading}</LoadingNote>
           ) : (
-            <div className="realm-world-scroll grid gap-8">
+            <div className="realm-split__scroll grid gap-8">
               {query.trim() ? <WorldResults {...entries} results={results} graph={graph} /> : <WorldFolders {...entries} tree={tree} folders={folders} />}
               {(query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-fg-secondary">{query.trim() ? t.nothingFound : t.noneOfKind}</p>}
               {!query.trim() && aside}
@@ -485,9 +467,9 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
             </div>
           )}
         </section>
-        <section ref={entry} className="realm-world-entry scroll-mt-24">
+        <section ref={entry} className="realm-split__entry scroll-mt-24">
           {!editing && node && (
-            <Button variant="ghost" size="sm" icon="arrow-left" className="realm-world-back -ml-2 mb-2" onClick={back}>
+            <Button variant="ghost" size="sm" icon="arrow-left" className="realm-split__back -ml-2 mb-2" onClick={back}>
               {t.back}
             </Button>
           )}
@@ -500,7 +482,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               wiki={props.isDm ? wiki : null}
               links={links}
               dictionary={dictionary}
-              onCancel={() => setEditing(null)}
+              onCancel={unsaved.leave}
               onSave={async (input, previous, personLinks) => {
                 // The DM automat may have moved hidden links since the form opened: the same entry, only stored anew
                 const now = previous ? graph.byId.get(previous.id) : undefined;

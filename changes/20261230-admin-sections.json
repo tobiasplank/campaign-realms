@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "minor", "content": "patch" },
+  "summary": "Sort the admin area into six sections with real numbers, a readable log and a question before anything is locked or deleted"
+}

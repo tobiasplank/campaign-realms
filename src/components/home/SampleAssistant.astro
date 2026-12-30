@@ -1,0 +1,36 @@
+---
+/** Notes on paper and what the assistant makes of them, for the start page (redesign, stage 1) */
+import Artwork from '../base/Artwork';
+import Icon from '../base/Icon.astro';
+import { deckle } from '../../lib/home/road';
+import type { ArtId } from '../../lib/art';
+const { t } = Astro.locals;
+
+const results: { name: string; text: string; art: ArtId }[] = [
+  { name: t('home.assistant.quest'), text: t('home.assistant.questText'), art: 'empty-quests' },
+  { name: t('home.world.town'), text: t('home.assistant.placeText'), art: 'banner-coast' },
+  { name: t('home.world.master'), text: t('home.assistant.personText'), art: 'species-human-2' },
+  { name: t('home.world.store'), text: t('home.assistant.placeText'), art: 'auth-tavern' },
+];
+---
+
+<div class="realm-home-move">
+  <div class="realm-home-paper" data-kind="notes" style={`--deckle:${deckle(7, 34, 38, 4)}`}>
+    <b class="text-xl">{t('home.assistant.notes')}</b>
+    <p>{t('home.assistant.notesHarbor')}</p>
+    <p><u>{t('home.assistant.notesReward')}</u></p>
+    <p>{t('home.assistant.notesStore')}</p>
+  </div>
+  <Icon name="arrow-right" class="realm-home-move__way" />
+  <ul class="realm-surface realm-list-rule px-4" aria-label={t('home.assistant.result')}>
+    {results.map(({ name, text, art }) => (
+      <li class="realm-home-row">
+        <Artwork id={art} sizes="8rem" className="realm-painted-picture" />
+        <span class="grow">
+          <b class="realm-home-entry">{name}</b>
+          <small class="block">{text}</small>
+        </span>
+      </li>
+    ))}
+  </ul>
+</div>

@@ -6,53 +6,32 @@
  */
 import AuthLayout from '../../layouts/AuthLayout.astro';
 import Form from '../../components/base/Form.astro';
-import Input from '../../components/base/Input.astro';
-import EmptyState from '../../components/base/EmptyState.astro';
-import { hasRecentRecovery, PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
+import NewPassword from '../../components/auth/NewPassword';
+import LinkExpired from '../../components/auth/LinkExpired.astro';
+import { hasRecentRecovery } from '../../lib/auth/passwordReset';
 import { getTranslations } from '../../i18n';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
+import '../../styles/auth.css';
 const { t } = Astro.locals;
-const pageTexts = messagesAttribute(getTranslations(Astro.locals.locale).auth.errors);
+const { user } = Astro.locals;
+const { auth } = getTranslations(Astro.locals.locale);
+const pageTexts = messagesAttribute(auth.errors);
 
 const { data } = await Astro.locals.supabase.auth.getClaims();
 const allowed = hasRecentRecovery(data?.claims?.amr);
 ---
 
-<AuthLayout title={t('auth.reset.title')}>
+<AuthLayout title={t(allowed ? 'auth.reset.title' : 'auth.forgot.expiredTitle')} scene="password">
   {allowed ? (
-    <Form
-      id="reset-form"
-      title={t('auth.reset.title')}
-      subtitle={t('auth.reset.subtitle')}
-      submitText={t('auth.reset.submitButton')}
-      loadingText={t('auth.reset.loadingButton')}
-    >
+    <Form id="reset-form" title={t('auth.reset.title')} submitText={t('auth.reset.submitButton')} loadingText={t('auth.reset.loadingButton')}>
       <input type="text" name="username" autocomplete="username" value={Astro.locals.user?.email ?? ''} class="hidden" readonly />
-      <Input
-        label={t('auth.reset.passwordLabel')}
-        name="password"
-        type="password"
-        placeholder={t('auth.reset.passwordPlaceholder')}
-        required={true}
-        autocomplete="new-password"
-      />
-      <Input
-        label={t('auth.reset.confirmLabel')}
-        name="confirmPassword"
-        type="password"
-        placeholder={t('auth.reset.confirmPlaceholder')}
-        required={true}
-        autocomplete="new-password"
-      />
-      <p class="text-2xs text-fg-muted leading-relaxed">{t('auth.reset.vaultHint')}</p>
+      <div>
+        <NewPassword client:load kind="account" replaces labels={auth.newPassword} passwordLabel={t('auth.reset.passwordLabel')} confirmLabel={t('auth.reset.confirmLabel')} about={{ username: user?.username, email: user?.email }} />
+      </div>
+      <p slot="footer" class="realm-auth__note">{t('auth.reset.vaultHint')}</p>
     </Form>
   ) : (
-    <EmptyState
-      icon="lock"
-      title={t('auth.reset.title')}
-      description={t('auth.errors.resetExpired')}
-      primaryAction={{ label: t('auth.forgot.submitButton'), href: PASSWORD_FORGOT_PATH, icon: 'mail' }}
-    />
+    <LinkExpired />
   )}
 </AuthLayout>
 
@@ -63,23 +42,27 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
   import { hideAlert, showAlert } from '../../lib/ui/alert';
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
+  import { setButtonBusy } from '../../lib/ui/button';
+  import { answerPassword, typedPassword } from '../../lib/ui/newPasswordForm';
 
   const texts = pageMessages('reset-texts');
 
   const form = document.getElementById('reset-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('reset-form-submit-btn') as HTMLButtonElement | null;
 
-  const showError = (key: string) => showAlert('reset-form-error-alert', texts[key] ?? texts.unknownError, 'danger');
+  /** What is wrong with the password stands below it */
+  const OF_PASSWORD = ['passwordRules', 'passwordUsed', 'samePassword'];
+  const showError = (key: string) => {
+    if (form && OF_PASSWORD.includes(key)) answerPassword(form, texts[key], key !== 'passwordRules');
+    else showAlert('reset-form-error-alert', texts[key] ?? texts.unknownError, 'warning');
+  };
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
     hideAlert('reset-form-error-alert');
-    const fields = new FormData(form);
-    const password = fields.get('password')?.toString() ?? '';
-    const confirmPassword = fields.get('confirmPassword')?.toString() ?? '';
-    if (password !== confirmPassword) return showError('passwordMismatchError');
-    if (password.length < 8) return showError('passwordMinLengthError');
-    if (submitBtn) submitBtn.disabled = true;
+    // Both passed their rules before this runs
+    const { password, confirm: confirmPassword } = typedPassword(form);
+    setButtonBusy(submitBtn, true);
     try {
       const response = await apiFetch('/api/auth/reset', {
         method: 'POST',
@@ -89,14 +72,14 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
       const data = await readAnswer(response);
       const error = data.text('error');
       if (!response.ok || error) {
+        setButtonBusy(submitBtn, false);
         showError(error ?? 'serverError');
-        if (submitBtn) submitBtn.disabled = false;
         return;
       }
       window.location.href = data.text('redirect') ?? '/dashboard';
     } catch {
+      setButtonBusy(submitBtn, false);
       showError('serverError');
-      if (submitBtn) submitBtn.disabled = false;
     }
   });
 </script>

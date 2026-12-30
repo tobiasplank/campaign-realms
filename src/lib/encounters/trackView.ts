@@ -102,6 +102,24 @@ export function layoutTrack(positions: readonly number[], width: number, figureW
   return { places, lanes: rows.length, spots: [...new Set(positions)].sort((a, b) => a - b).map((feet) => ({ x: at(feet), feet })), at };
 }
 
+/** Height of a figure's picture, below which its words begin */
+const PICTURE = 50;
+/** Room between the line and the words beside it */
+const CLEAR = 6;
+
+/** The pieces of an upright line at `x`, from the top: it leaves out the words of figures it would touch */
+export function lineBeside({ places, lanes }: Pick<TrackLayout, 'places' | 'lanes'>, x: number, size: { width: number; height: number }): { top: number; height: number }[] {
+  const words = places.filter((place) => Math.abs(place.x - x) < size.width / 2 + CLEAR).map((place) => (lanes - 1 - place.lane) * size.height + PICTURE);
+  const pieces: { top: number; height: number }[] = [];
+  let top = 0;
+  for (const start of [...new Set(words)].sort((a, b) => a - b)) {
+    if (start > top) pieces.push({ top, height: start - top });
+    top = start - PICTURE + size.height;
+  }
+  if (top < lanes * size.height) pieces.push({ top, height: lanes * size.height - top });
+  return pieces;
+}
+
 /** Where a quarry stops being close enough to be seen at all times: the feet it needs, behind the last of the quarries */
 export function hidingLine(state: EncounterState, figures: readonly TrackFigure[]): number | null {
   const quarries = figures.filter((figure) => figure.role === 'quarry');

@@ -23,7 +23,7 @@ export default function WayFields({ dictionary, way, onChange }: { dictionary: T
   return (
     <>
       <SelectField
-        className="min-w-40 flex-1"
+        className="min-w-32 flex-1"
         label={t.check}
         value={keyOf(way)}
         options={options}
@@ -33,7 +33,7 @@ export default function WayFields({ dictionary, way, onChange }: { dictionary: T
         }}
       />
       <div className="space-y-1.5">
-        <p className="text-sm font-medium text-fg">{t.dc}</p>
+        <p className="realm-field-label">{t.dc}</p>
         <NumberStepper className="min-h-[2.875rem]" value={way.dc} min={1} max={DC_MAX} onChange={(dc) => onChange({ ...way, dc })} label={t.dc} decreaseLabel={t.easier} increaseLabel={t.harder} />
       </div>
     </>

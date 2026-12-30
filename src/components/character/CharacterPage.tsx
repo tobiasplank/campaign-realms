@@ -492,7 +492,11 @@ function View({
       )}
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
       {opened.damaged && !liveRecord.handoverFrom && <Alert tone="danger">{t.card.damaged}</Alert>}
-      {opened.rollback && <Alert tone="warning">{t.card.rollback}</Alert>}
+      {opened.rollback && (
+        <Alert tone="warning" title={t.card.rollbackTitle} action={<a className="realm-btn realm-btn--sm" href={characterCheckpointsPath(record.publicId)}>{t.card.rollbackCheck}</a>}>
+          {t.card.rollback}
+        </Alert>
+      )}
       {needsConform && (
         <Alert
           tone="warning"
@@ -639,6 +643,7 @@ function View({
 }
 
 const LiveEdit = later(() => import('./LiveEdit'));
+const GroupRest = later(() => import('../rests/GroupRest'), { start: 'idle' });
 const TablePill = later(() => import('../presentation/TablePill'), { start: 'idle' });
 const EDIT_TABLES = ['character_edits'] as const;
 const APPROVAL_TABLES = ['character_approvals'] as const;
@@ -648,6 +653,7 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
   const [approvals, setApprovals] = useState(initialApprovals);
   // What a DM role or another device of the owner changes stands here at once, without loading the page again
   const [record, reloadRecord] = useOwnRecord(initialRecord, dictionary);
+  const own = useMemo(() => [{ id: record.id, publicId: record.publicId }], [record.id, record.publicId]);
   const [look, setLook] = useState(initialRecord.editWaits ? 1 : 0);
   useRealtime(record.campaignId, EDIT_TABLES, () => setLook((count) => count + 1), { throttleMs: 1500, enabled: record.campaignId !== null });
   // A change may arrive while there is no network: its code is here by then
@@ -663,6 +669,7 @@ function CharacterPage({ lang, userId, sources, record: initialRecord, campaign,
     <>
     <RollLogButton userId={userId} dictionary={dictionary} lang={lang} />
     {campaign?.modules.presentation && !campaign.ownerIsDm && <TablePill lang={lang} userId={userId} campaignId={campaign.id} tableHref={`${campaignPath(campaign.publicId)}/table`} />}
+    {campaign && record.status === 'complete' && <GroupRest lang={lang} userId={userId} campaignId={campaign.id} isDm={campaign.ownerIsDm ?? false} own={own} fights={campaign.modules.encounters} onSheet />}
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
         <EditGate record={record} identity={identity} lang={lang}>

@@ -201,7 +201,8 @@ export type PublicEvent =
   /** `xp`: Experience Points of the defeated opponents, computed by the ending DM's browser for the end screen (plan G7) */
   | { t: 'end'; result?: EncounterResult; xp?: number };
 
-export const REROLL_KEEPS_IN_EVENTS = ['new', 'old'] as const;
+/** `open`: the die is rolled, which one counts follows in a second event with the same die */
+export const REROLL_KEEPS_IN_EVENTS = ['new', 'old', 'open'] as const;
 export interface RerollEvent {
   t: 'reroll';
   attack: number;

@@ -1,0 +1,25 @@
+---
+/**
+ * The account's side of the assistant (P8.4, plan 20261219_plan_ui_feedback_round.md).
+ * It signs in on the member's device, where it stands in the list of devices;
+ * switching it on and agreeing happen per campaign.
+ */
+import SettingsLayout from '../../layouts/SettingsLayout.astro';
+import Icon from '../../components/base/Icon.astro';
+import '../../styles/settings.css';
+const { t, user } = Astro.locals;
+if (!user) return Astro.redirect('/login?redirect=/settings/assistant');
+const points = [['castle', 'perCampaign'], ['users', 'consent'], ['lock', 'passwords']] as const;
+---
+
+<SettingsLayout area="assistant" intro={t('settings.assistant.text')}>
+  <ul class="realm-surface realm-list-rule realm-settings-rows">
+    {points.map(([icon, key]) => (
+      <li>
+        <Icon name={icon} size="1.25rem" />
+        <span class="realm-settings-rows__words">{t(`settings.assistant.${key}`)}</span>
+      </li>
+    ))}
+  </ul>
+  <a href="/assistant" class="realm-btn realm-btn--primary w-full">{t('settings.assistant.link')}</a>
+</SettingsLayout>

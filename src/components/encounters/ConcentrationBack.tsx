@@ -50,7 +50,7 @@ export default function ConcentrationBack({ state, busy, dictionary, onCondition
                   {changes.map((mark) => (
                     <span key={`${mark.pid}:${mark.condition}`} className="flex flex-wrap items-center gap-2">
                       {formatMessage(mark.on ? t.conditionOn : t.conditionOff, { name: nameOf(mark.pid), condition: names[mark.condition] })}
-                      <Button size="sm" variant="secondary" icon="undo" disabled={busy} onClick={() => onCondition(mark.pid, mark.condition, !mark.on)}>
+                      <Button size="sm" icon="undo" disabled={busy} onClick={() => onCondition(mark.pid, mark.condition, !mark.on)}>
                         {t.switchBack}
                       </Button>
                     </span>
@@ -59,7 +59,7 @@ export default function ConcentrationBack({ state, busy, dictionary, onCondition
               </>
             )}
             <span className="mt-2 block">
-              <Button size="sm" variant="ghost" onClick={() => setDone((previous) => new Set([...previous, `${item.pid}:${span.at}`]))}>
+              <Button size="sm" onClick={() => setDone((previous) => new Set([...previous, `${item.pid}:${span.at}`]))}>
                 {t.done}
               </Button>
             </span>

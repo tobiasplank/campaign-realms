@@ -1,10 +1,10 @@
 /**
  * A running pursuit on the distance track, for DM roles and players (plan
  * documentation/20261221_plan_next_stage/05_pursuits_and_factions.md, phase
- * 4, house rule): head, order, track, the turn and beside it who still runs
- * and the log. Loads when a pursuit runs; the fight's own action panel and
- * log come from the page. On phones the action and "End turn" wait in a bar
- * at the bottom.
+ * 4, house rule; redesign, stage 7): head and track upon the painting of the
+ * surroundings, below them the turn or the end of the round, and beside it
+ * who no longer runs and what happened. Loads when a pursuit runs; the
+ * fight's own action panel and its log come from the page.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import '../../i18n/parts/base';
@@ -13,22 +13,25 @@ import '../../i18n/parts/encounters';
 import '../../i18n/parts/fightStart';
 import { reachOn } from '../../lib/encounters/chaseTurn';
 import { hurdlesOf, passedBy, passingStrikes } from '../../lib/encounters/complications';
-import type { AttackOption, RunnerFate } from '../../lib/encounters/events';
-import { roleOn } from '../../lib/encounters/trackView';
+import type { AttackOption } from '../../lib/encounters/events';
 import type { Combatant } from '../../lib/encounters/state';
-import { caughtCharacters, escapeCandidates, trackDecided } from '../../lib/encounters/pursuitState';
+import { roleOn } from '../../lib/encounters/trackView';
+import { caughtCharacters, trackDecided, trackEnds } from '../../lib/encounters/pursuitState';
 import { formatMessage } from '../../lib/ui/format';
 import { formatMeasure } from '../../lib/ui/units';
+import { useWide } from '../../lib/ui/useWide';
 import { whenIdle } from '../../lib/ui/whenIdle';
 import { OCCUPIED } from '../../lib/ui/occupied';
-import ActionMenu from '../base/ActionMenu';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
 import { later } from '../base/Later';
 import Tag from '../base/Tag';
 import Toggle from '../base/Toggle';
-import CombatantAvatar from './CombatantAvatar';
+import ChaseGroups from './ChaseGroups';
 import type { Fight } from './fightActions';
+import FightNews from './FightNews';
+import InitiativeTrack from './InitiativeTrack';
 import PursuitTrack from './PursuitTrack';
 import PursuitTurn from './PursuitTurn';
 import type { TargetNote } from './TargetPicker';
@@ -52,7 +55,8 @@ export interface PursuitViewProps {
   panel: (distance: (from: string, to: string, option: AttackOption | null) => TargetNote | null) => ReactNode;
   /** A reaction prompt chose something: the panel opens for it */
   asked: string | null;
-  log: ReactNode;
+  /** Opens what happened; null before the first action */
+  onLog: (() => void) | null;
   /** Prompts of the fight that also come up while running: saves, reactions, what a pause changed */
   prompts: ReactNode;
   /** DM roles: the panel that adds participants, while it is open */
@@ -62,18 +66,13 @@ export interface PursuitViewProps {
   onSelect: (pid: string) => void;
 }
 
-type Status = 'running' | 'held' | 'wayside' | RunnerFate;
-const STATUSES: readonly Status[] = ['running', 'wayside', 'held', 'escaped', 'caught', 'breathless', 'stopped'];
-/** Shown only once someone has it */
-const RARE: ReadonlySet<Status> = new Set(['stopped', 'wayside']);
-
-export default function PursuitView({ fight, panel, asked, log, prompts, adding, onAdd, onPause, onSelect }: PursuitViewProps) {
-  const { dictionary, lang, t: run, state, isDm, busy, current, mine, title, advance, ownInFight, you, say, portraits, hiddenRolls } = fight;
+export default function PursuitView({ fight, panel, asked, onLog, prompts, adding, onAdd, onPause, onSelect }: PursuitViewProps) {
+  const { dictionary, lang, t: run, state, isDm, busy, current, mine, title, advance, ownInFight, you, say, portraits, hiddenRolls, next } = fight;
   const t = dictionary.chase;
-  const [bar, setBar] = useState<HTMLElement | null>(null);
-  const [barNote, setBarNote] = useState<HTMLElement | null>(null);
+  const wide = useWide('64rem');
   const [placing, setPlacing] = useState(false);
-  const [ending, setEnding] = useState(false);
+  /** The end is asked for: `fight` when they go back to fighting */
+  const [ending, setEnding] = useState<'end' | 'fight' | null>(null);
   /** The fight's action panel is open for this turn */
   const [opened, setOpened] = useState<number | null>(null);
   useEffect(() => {
@@ -96,12 +95,9 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
   const feet = (value: number) => formatMeasure(value, 'foot', lang);
   /** Rounds count through the whole encounter, also in a pursuit */
   const round = Math.max(1, state.round);
-  const surroundings = track.surroundings ? dictionary.fightStart.setup.places[track.surroundings] : null;
   const runner = current && track.runners.find((entry) => entry.pid === current.pid && entry.out === null && roleOn(state, entry.pid) !== null);
   const acts = !!current && (isDm || mine(current));
   const { closing } = track;
-  /** Nobody could slip away: the closing step only asks what gets in the way */
-  const noSight = closing?.tries.length === 0 && escapeCandidates(state).length === 0;
   /** Nobody flees or nobody hunts any more */
   const decided = trackDecided(state);
   /** Own ideas of players that wait for a DM role's answer */
@@ -113,10 +109,8 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
   /** Own characters the pursuers caught; for DM roles the list beside the track says it */
   const caught = isDm ? [] : caughtCharacters(state).filter(mine);
   const endable = fight.mayEnd;
-  // It stands out once the turn has done something, or when there is nothing to do on the track
-  const done = !runner || runner.ran === state.round || (current?.spent.includes('action') ?? false);
-  const endTurn = (className?: string) => (
-    <Button variant={done ? 'primary' : 'secondary'} icon="chevron-right" busy={busy === 'turn'} disabled={busy !== null} onClick={advance} className={className}>
+  const finish = (primary: boolean) => (
+    <Button variant={primary ? 'primary' : undefined} fullWidth={primary && !wide} icon={primary ? undefined : 'chevron-right'} busy={busy === 'turn'} disabled={busy !== null} onClick={advance}>
       {t.endTurn}
     </Button>
   );
@@ -125,170 +119,170 @@ export default function PursuitView({ fight, panel, asked, log, prompts, adding,
     const reached = option && reachOn(state, from, to, option);
     if (!reached) return null;
     const note = reached.missing > 0 ? formatMessage(t.attack.missing, { distance: feet(reached.missing) }) : reached.far ? t.attack.far : reached.close ? t.attack.close : null;
-    return { text: [formatMessage(t.attack.away, { distance: feet(reached.feet) }), note].filter(Boolean).join(' · '), out: reached.missing > 0 };
+    return { text: [formatMessage(t.attack.away, { distance: feet(reached.feet) }), note].filter(Boolean).join(', '), out: reached.missing > 0 };
   };
   /** At the end of the round nobody acts */
   const acting = closing ? null : state.turn;
-  const ordered = state.combatants.filter((item) => item.initiative !== null && !item.away && (track.runners.find((entry) => entry.pid === item.pid)?.out ?? null) === null);
-  const acted = (item: Combatant) => track.runners.find((entry) => entry.pid === item.pid)?.led === state.round || state.turns.some((turn) => turn.pid === item.pid && turn.round === state.round);
-  const statusOf = (pid: string): Status => {
-    const fate = track.runners.find((entry) => entry.pid === pid)?.fate;
-    return fate ?? (roleOn(state, pid) === null ? 'wayside' : state.holds.some((hold) => hold.target === pid) ? 'held' : 'running');
+  const runnerOf = (item: Combatant) => track.runners.find((entry) => entry.pid === item.pid);
+  const runs = (item: Combatant) => runnerOf(item)?.out === null;
+  /** What is over for a combatant: the pursuit, or its turn this round */
+  const over = (item: Combatant): string | null => {
+    const mover = runnerOf(item);
+    if (mover && mover.out !== null) return mover.fate ? t.status[mover.fate] : t.status.gone;
+    return item.acted === state.round || mover?.led === state.round || state.turns.some((turn) => turn.pid === item.pid && turn.round === state.round) ? t.status.acted : null;
   };
-  const parts = state.combatants.filter((item) => track.runners.some((entry) => entry.pid === item.pid));
+  const line = decided
+    ? formatMessage(t.now.decided, { round })
+    : closing
+      ? formatMessage(t.now.closing, { round })
+      : current
+        ? say(track.surroundings ? t.now.placed : t.now.plain, { name: current.pid }, { round, where: track.surroundings ? t.where[track.surroundings] : '' })
+        : formatMessage(t.now.decided, { round });
 
   const mayOpen = isDm || ownInFight.length > 0;
   // Whoever isn't on the track acts with the fight's panel alone
   const open = opened === state.turnSeq || (acts && !runner);
-  const extra = mayOpen && (
-    <div className="space-y-3">
-      {(!acts || runner) && (
-        <Button size="sm" variant="ghost" icon={open ? 'close' : 'sparkles'} aria-expanded={open} onClick={() => setOpened(open ? null : state.turnSeq)}>
-          {open ? t.turn.closePanel : acts ? t.turn.otherActions : t.turn.reactions}
-        </Button>
+  const panelButton = mayOpen && (!acts || runner) && (
+    <Button icon={open ? 'close' : 'zap'} aria-expanded={open} onClick={() => setOpened(open ? null : state.turnSeq)}>
+      {open ? t.turn.closePanel : acts ? t.turn.otherActions : t.turn.reactions}
+    </Button>
+  );
+
+  const places = () => setPlacing(true);
+  const items: ActionMenuItem[] = [
+    ...(onLog ? [{ id: 'log', label: run.head.happened, icon: 'scroll-text', onSelect: onLog } as const] : []),
+    ...(isDm
+      ? ([
+          { id: 'places', label: t.change, icon: 'users', onSelect: places },
+          { id: 'pause', label: dictionary.encounters.pause.action, icon: 'circle-pause', disabled: busy !== null, onSelect: onPause },
+          { id: 'fight', label: t.end.fight, icon: 'swords', disabled: busy !== null, onSelect: () => setEnding('fight') },
+          { id: 'end', label: t.end.pursuit, icon: 'flag', tone: 'danger', separated: true, disabled: busy !== null, onSelect: () => setEnding('end') },
+        ] as const)
+      : []),
+  ];
+  const gone = trackEnds(state).flatMap((end) => {
+    const combatant = end.fate ? state.combatants.find((item) => item.pid === end.pid) : undefined;
+    return combatant ? [{ combatant, end }] : [];
+  });
+  /**
+   * Who doesn't run is on no track, so only this row opens its values; whoever is out stays for DM roles alone.
+   * A narrow page shows nobody twice: whoever runs stands on the track, the others below the turn.
+   */
+  const shows = (item: Combatant) => item.initiative !== null && (wide || !runs(item)) && (isDm || (runnerOf(item)?.out ?? null) === null);
+  const order = (
+    <InitiativeTrack
+      dictionary={dictionary}
+      lang={lang}
+      state={state}
+      next={closing || decided ? null : (next?.pid ?? null)}
+      isDm={isDm}
+      round={{ acting: decided ? null : acting, shows, over }}
+      portraits={portraits}
+      isYou={(item) => !isDm && mine(item)}
+      onSelect={(item) => onSelect(item.pid)}
+    />
+  );
+  /** Beside the turn, on a narrow page below it */
+  const aside = (
+    <>
+      {!wide && state.combatants.some((item) => !item.away && shows(item)) && (
+        <section className="space-y-2" aria-label={t.status.beside}>
+          <h3 className="realm-fight-heading">{t.status.beside}</h3>
+          {order}
+        </section>
       )}
-      {open && panel(distance)}
-    </div>
+      {gone.length > 0 && !decided && (
+        <section className="space-y-2" aria-labelledby="pursuit-gone">
+          <h3 id="pursuit-gone" className="realm-fight-heading">
+            {t.status.gone}
+          </h3>
+          <ChaseGroups dictionary={dictionary} portraits={portraits} entries={gone} />
+        </section>
+      )}
+      {wide && onLog && (
+        <section className="space-y-2" aria-labelledby="pursuit-log">
+          <h3 id="pursuit-log" className="realm-fight-heading">
+            {run.head.happened}
+          </h3>
+          <FightNews fight={fight} />
+          <Button icon="scroll-text" aria-haspopup="dialog" onClick={onLog}>
+            {t.log.title}
+          </Button>
+        </section>
+      )}
+      {isDm && fight.onHiddenRolls && !state.ended && (
+        <div className="realm-surface realm-fight-switches">
+          <Toggle checked={hiddenRolls} onChange={fight.onHiddenRolls} label={run.hiddenRolls} description={t.scene.hiddenHint} />
+        </div>
+      )}
+    </>
   );
 
   return (
     <div className="realm-chase">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id="running-encounter" className="flex flex-wrap items-center gap-2 font-serif text-xl font-semibold text-heading">
-            <Icon name="footprints" className="text-accent" />
+      <header className="realm-fight-head" data-wide={wide || undefined}>
+        <div className="realm-fight-head__words realm-on-picture">
+          <h2 id="running-encounter" className="realm-fight-head__title">
             {title || state.title || run.untitled}
-            <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
           </h2>
-          <p className="text-sm text-fg-secondary">{surroundings ? formatMessage(t.subtitle, { round, place: surroundings }) : formatMessage(t.subtitlePlain, { round })}</p>
-          {isDm && fight.onHiddenRolls && !state.ended && <Toggle size="sm" checked={hiddenRolls} onChange={fight.onHiddenRolls} label={run.hiddenRolls} description={t.scene.hiddenHint} className="mt-1 max-w-md" />}
+          <p className="flex flex-wrap gap-x-3">
+            <span className={!isDm && !closing && !decided && current && mine(current) ? 'font-bold' : undefined}>{line}</span>
+            <Tag variant="gold">{dictionary.ui.houseRule}</Tag>
+          </p>
           {hiddenRolls && !isDm && (
-            <p className="flex items-center gap-1 text-2xs text-fg-muted">
+            <p className="flex items-center gap-1.5 text-2xs text-fg-secondary">
               <Icon name="eye-off" />
               {run.hiddenRollsOn}
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {endable && endTurn('realm-turn-bar-twin')}
-          {isDm && (
+        <div className="realm-fight-head__ways">
+          {wide && isDm ? (
             <>
-              <Button variant="secondary" icon="flag" disabled={busy !== null} onClick={() => setEnding(true)}>
-                {t.endPursuit}
+              <Button icon="users" aria-haspopup="dialog" onClick={places}>
+                {t.change}
               </Button>
-              <Button variant="secondary" icon="circle-pause" disabled={busy !== null} onClick={onPause}>
+              <Button icon="circle-pause" disabled={busy !== null} onClick={onPause}>
                 {dictionary.encounters.pause.action}
               </Button>
-              <ActionMenu
-                label={t.more}
-                items={[
-                  { id: 'places', label: t.change, icon: 'users', onSelect: () => setPlacing(true) },
-                  { id: 'add', label: t.add, icon: 'plus', onSelect: onAdd },
-                ]}
-              />
+              <Button icon="swords" disabled={busy !== null} onClick={() => setEnding('fight')}>
+                {t.end.fight}
+              </Button>
+              <Button variant="danger" disabled={busy !== null} onClick={() => setEnding('end')}>
+                {t.endShort}
+              </Button>
             </>
+          ) : (
+            !wide && items.length > 0 && <ActionMenu label={run.head.menu} items={items} />
           )}
         </div>
+        {wide && order}
       </header>
 
+      <PursuitTrack dictionary={dictionary} lang={lang} state={state} portraits={portraits} you={you} acting={acting} onSelect={onSelect} />
+
       {caught.length > 0 && <PursuitCaught dictionary={dictionary} lang={lang} state={state} caught={caught} you={you} say={say} />}
-
-      <ol className="realm-chase-order" aria-label={t.order}>
-        {ordered.map((item) => (
-          <li key={item.pid} aria-current={item.pid === acting ? 'step' : undefined}>
-            <button type="button" className="realm-chase-order__entry text-xs" data-current={item.pid === acting ? 'true' : undefined} data-done={item.pid !== acting && acted(item) ? 'true' : undefined} onClick={() => onSelect(item.pid)}>
-              <span className="realm-chase-order__face inline-flex">
-                <CombatantAvatar combatant={item} portraits={portraits} size="xs" plain />
-              </span>
-              {item.name}
-            </button>
-          </li>
-        ))}
-        {closing && (
-          <li aria-current="step">
-            <span className="realm-chase-order__entry text-xs" data-current="true">
-              <Icon name={noSight ? 'dices' : 'eye'} />
-              {noSight ? t.scene.step : t.closing.step}
-            </span>
-          </li>
-        )}
-      </ol>
-
-      <PursuitTrack dictionary={dictionary} lang={lang} state={state} portraits={portraits} onSelect={onSelect} />
       {adding}
       {prompts}
-
       {passings.length + strikes.length > 0 && <PursuitPassing fight={fight} passings={passings} strikes={strikes} />}
+      {ideas.map((idea) => (
+        <PursuitIdea key={idea.seq} fight={fight} idea={idea} />
+      ))}
 
-      {placing ? (
-        <PursuitPlaces fight={fight} onClose={() => setPlacing(false)} />
+      {decided ? (
+        <PursuitDecided fight={fight} decided={decided} aside={aside} onFight={() => setEnding('fight')} />
+      ) : closing ? (
+        <PursuitClosing key={closing.seq} fight={fight} wide={wide} aside={aside} />
       ) : (
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
-          {decided ? (
-            <PursuitDecided fight={fight} decided={decided} onFight={() => setEnding(true)} />
-          ) : closing ? (
-            <PursuitClosing key={closing.seq} fight={fight} />
-          ) : (
-            current && (
-              <div {...(acts ? OCCUPIED : {})} className="grid grid-cols-[minmax(0,1fr)] gap-3">
-                {ideas.map((idea) => (
-                  <PursuitIdea key={idea.seq} fight={fight} idea={idea} />
-                ))}
-                <PursuitTurn key={state.turnSeq} fight={fight} current={current} acts={acts} bar={bar} barNote={barNote} extra={extra} finish={endable && acts && endTurn('realm-turn-bar-twin')} />
-              </div>
-            )
-          )}
-          <div className="grid content-start gap-3">
-            <section className="rounded-xl border border-line-subtle bg-surface space-y-2 p-3" aria-labelledby="pursuit-parts">
-              <h3 id="pursuit-parts" className="font-serif text-xs text-fg-secondary">
-                {t.status.title}
-              </h3>
-              <dl className="realm-chase-status grid gap-2 text-xs">
-                {STATUSES.map((status) => {
-                  const items = parts.filter((item) => statusOf(item.pid) === status);
-                  if (items.length === 0 && RARE.has(status)) return null;
-                  return (
-                    <div key={status} data-empty={items.length === 0 ? 'true' : undefined}>
-                      <dt className="text-fg-secondary">{t.status[status]}</dt>
-                      <dd className="flex flex-wrap gap-x-3 gap-y-1.5">
-                        {items.length === 0 ? (
-                          <span className="text-fg-muted">{t.status.nobody}</span>
-                        ) : (
-                          items.map((item) => (
-                            <span key={item.pid} className="inline-flex items-center gap-1.5 font-semibold text-fg">
-                              <CombatantAvatar combatant={item} portraits={portraits} size="xs" plain />
-                              {item.name}
-                            </span>
-                          ))
-                        )}
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </section>
-            <section className="rounded-xl border border-line-subtle bg-surface space-y-2 p-3" aria-labelledby="pursuit-log">
-              <h3 id="pursuit-log" className="font-serif text-xs text-fg-secondary">
-                {t.log.title}
-              </h3>
-              {log}
-            </section>
+        current && (
+          <div {...(acts ? OCCUPIED : {})}>
+            <PursuitTurn key={state.turnSeq} fight={fight} current={current} acts={acts} wide={wide} finish={endable ? finish : null} more={panelButton} panel={mayOpen && open && panel(distance)} aside={aside} />
           </div>
-        </div>
+        )
       )}
 
-      {isDm && ending && <PursuitEnd fight={fight} onClose={() => setEnding(false)} />}
-      {endable && !placing && (
-        <div className="realm-turn-bar">
-          <div className="realm-chase-bar__inner">
-            <div ref={setBarNote} className="realm-chase-bar__note" />
-            <div className="realm-chase-bar__buttons">
-              <span ref={setBar} className="contents" />
-              {endTurn()}
-            </div>
-          </div>
-        </div>
-      )}
+      {placing && <PursuitPlaces fight={fight} onAdd={() => { setPlacing(false); onAdd(); }} onClose={() => setPlacing(false)} />}
+      {isDm && ending && <PursuitEnd fight={fight} toFight={ending === 'fight'} onClose={() => setEnding(null)} />}
     </div>
   );
 }

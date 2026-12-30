@@ -1,14 +1,18 @@
 /**
- * Admin console: registration links for the closed alpha. Create, copy and
- * revoke links; see who registered through which link.
+ * Admin area: registration links for the closed alpha (redesign, stage 11).
+ * Create, copy and revoke links; see who registered through which link. The
+ * form stands beside the list on wide screens; on phones it is a place of its own.
  */
 import { useCallback, useEffect, useState, type SubmitEvent } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
-import ConfirmButton from '../base/ConfirmButton';
-import SelectField from '../base/SelectField';
+import ConfirmDialog from '../base/ConfirmDialog';
+import { PlaceholderRows, LoadingNote } from '../base/Placeholder';
+import SegmentedControl from '../base/SegmentedControl';
 import Tag from '../base/Tag';
 import TextField from '../base/TextField';
+import { getTranslations, type Locale } from '../../i18n';
+import '../../i18n/parts/admin';
 import type { TranslationDictionary } from '../../i18n/en';
 import { formatMessage } from '../../lib/ui/format';
 import { showToast } from '../../lib/ui/toast';
@@ -21,18 +25,14 @@ import {
   registrationInviteStatus,
   type RegistrationInviteSummary,
 } from '../../lib/auth/registrationInvites';
+import { useDelayedFlag } from '../../lib/ui/useDelayedFlag';
+import { useWide } from './useWide';
+import AdminPlace from './AdminPlace';
+import '../../styles/admin.css';
 import { fetchWire, type ErrorFactory } from '../../lib/api/client';
 import { arr, int, looseObject, nullable, obj, raw, str, type Parser } from '../../lib/api/wire';
 
 type Labels = TranslationDictionary['admin']['registrationInvites'];
-
-interface RegistrationInvitesProps {
-  labels: Labels;
-  locale: string;
-  registrationOpen: boolean;
-}
-
-const UNLIMITED = 'unlimited';
 
 function errorText(labels: Labels, code: string | undefined): string {
   return Object.entries(labels.errors).find(([key]) => key === code)?.[1] ?? labels.errors.createFailed;
@@ -60,169 +60,203 @@ const inviteWire: Parser<RegistrationInviteSummary> = obj({
   usernames: arr(str),
 });
 
+const linkOf = (code: string) => new URL(registrationInvitePath(code), window.location.origin).toString();
+
 async function copyLink(code: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(new URL(registrationInvitePath(code), window.location.origin).toString());
+    await navigator.clipboard.writeText(linkOf(code));
     return true;
   } catch {
     return false;
   }
 }
 
-export default function RegistrationInvites({ labels, locale, registrationOpen }: RegistrationInvitesProps) {
+export default function RegistrationInvites({ lang, registrationOpen }: { lang: Locale; registrationOpen: boolean }) {
+  const admin = getTranslations(lang).admin;
+  const labels = admin.registrationInvites;
+  const isWide = useWide();
   const [invites, setInvites] = useState<RegistrationInviteSummary[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const isSlow = useDelayedFlag(invites === null && !loadFailed);
+  const [writing, setWriting] = useState(false);
   const [note, setNote] = useState('');
-  const [expiryDays, setExpiryDays] = useState(String(DEFAULT_REGISTRATION_INVITE_EXPIRY_DAYS));
-  const [maxUses, setMaxUses] = useState('1');
+  const [expiryDays, setExpiryDays] = useState<number>(DEFAULT_REGISTRATION_INVITE_EXPIRY_DAYS);
+  const [maxUses, setMaxUses] = useState<number | null>(1);
   const [campaignInvite, setCampaignInvite] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [revoking, setRevoking] = useState<string | null>(null);
-  // Full links for copying by hand; the origin is only known in the browser
-  const [origin, setOrigin] = useState('');
+  const [asked, setAsked] = useState<RegistrationInviteSummary | null>(null);
+  const [revoking, setRevoking] = useState(false);
+  /** The link the browser would not copy, to copy it by hand */
+  const [byHand, setByHand] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const body = await fetchWire('/api/admin/registration-invites', undefined, looseObject({ invites: arr(inviteWire) }), inviteError);
       setInvites(body.invites);
       setLoadFailed(false);
-    } catch {
+    } catch (err) {
+      console.error('[admin] Loading the registration links failed:', err instanceof Error ? err.name : 'unknown');
       setLoadFailed(true);
     }
   }, []);
 
   useEffect(() => {
-    setOrigin(window.location.origin);
     void load();
   }, [load]);
 
-  const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const copy = async (code: string, done: string) => {
+    const copied = await copyLink(code);
+    setByHand(copied ? null : code);
+    showToast(copied ? done : labels.copyFailed, copied ? 'success' : 'warning');
+  };
 
-  const handleCreate = async (event: SubmitEvent) => {
+  const create = async (event: SubmitEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const init = {
-        method: 'POST',
-        body: JSON.stringify({ note, expiryDays: Number(expiryDays), maxUses: maxUses === UNLIMITED ? null : Number(maxUses), campaignInvite }),
-      };
-      const body = await fetchWire('/api/admin/registration-invites', init, looseObject({ code: str }), inviteError).catch((err: unknown) => {
-        setError(errorText(labels, err instanceof InviteRequestError ? err.code : undefined));
-        return null;
-      });
-      if (!body) return;
-      const copied = await copyLink(body.code);
-      showToast(copied ? labels.created : labels.copyFailed, copied ? 'success' : 'warning');
+      const init = { method: 'POST', body: JSON.stringify({ note, expiryDays, maxUses, campaignInvite }) };
+      const body = await fetchWire('/api/admin/registration-invites', init, looseObject({ code: str }), inviteError);
+      await copy(body.code, labels.created);
       setNote('');
       setCampaignInvite('');
+      setWriting(false);
       await load();
-    } catch {
-      setError(labels.errors.createFailed);
+    } catch (err) {
+      setError(errorText(labels, err instanceof InviteRequestError ? err.code : undefined));
     } finally {
       setBusy(false);
     }
   };
 
-  const handleRevoke = async (id: string) => {
-    setRevoking(id);
+  const revoke = async (id: string) => {
+    setRevoking(true);
     try {
       await fetchWire('/api/admin/registration-invites', { method: 'DELETE', body: JSON.stringify({ id }) }, raw, inviteError);
       showToast(labels.revoked);
+      setAsked(null);
       await load();
-    } catch {
+    } catch (err) {
+      console.error('[admin] Revoking a registration link failed:', err instanceof Error ? err.name : 'unknown');
       showToast(labels.errors.revokeFailed, 'danger');
     } finally {
-      setRevoking(null);
+      setRevoking(false);
     }
   };
 
-  const expiryOptions = REGISTRATION_INVITE_EXPIRY_DAYS.map((days) => ({
-    value: String(days),
-    label: days === 1 ? labels.day : formatMessage(labels.days, { count: days }),
-  }));
-  const maxUseOptions = REGISTRATION_INVITE_MAX_USES.map((uses) => ({
-    value: uses === null ? UNLIMITED : String(uses),
-    label: uses === null ? labels.unlimited : String(uses),
-  }));
+  const date = new Intl.DateTimeFormat(lang, { dateStyle: 'long' });
   const statusLabels = { expired: labels.statusExpired, used_up: labels.statusUsedUp, revoked: labels.statusRevoked } as const;
 
-  return (
-    <div className="space-y-6">
-      <p className="text-sm text-fg-secondary">{labels.intro}</p>
-      {registrationOpen && <Alert tone="warning">{labels.registrationOpenNotice}</Alert>}
-
-      <form onSubmit={handleCreate} className="space-y-4 rounded-xl border border-line-subtle bg-surface-sunken p-4">
-        <h3 className="font-serif text-sm font-semibold text-heading">{labels.createTitle}</h3>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label={labels.note} value={note} onChange={setNote} placeholder={labels.notePlaceholder} hint={labels.noteHint} maxLength={REGISTRATION_INVITE_NOTE_MAX} />
-          <TextField label={labels.campaignInvite} value={campaignInvite} onChange={setCampaignInvite} placeholder="XXXXX-XXXXX" hint={labels.campaignInviteHint} />
-          <SelectField label={labels.expiry} value={expiryDays} options={expiryOptions} onChange={setExpiryDays} />
-          <SelectField label={labels.maxUses} value={maxUses} options={maxUseOptions} onChange={setMaxUses} />
-        </div>
-        {error && <Alert tone="danger">{error}</Alert>}
-        <Button type="submit" variant="primary" icon="plus" busy={busy}>
+  const form = (
+    <form onSubmit={create} className="space-y-4">
+      <h2 className="hidden font-serif text-2xl text-heading lg:block">{labels.createTitle}</h2>
+      <TextField label={labels.note} value={note} onChange={setNote} placeholder={labels.notePlaceholder} hint={labels.noteHint} maxLength={REGISTRATION_INVITE_NOTE_MAX} />
+      <div>
+        <p className="realm-field-label">{labels.expiry}</p>
+        <SegmentedControl
+          label={labels.expiry}
+          value={expiryDays}
+          onChange={setExpiryDays}
+          options={REGISTRATION_INVITE_EXPIRY_DAYS.map((days) => ({ value: days, label: days === 1 ? labels.day : formatMessage(labels.days, { count: days }) }))}
+        />
+      </div>
+      <div>
+        <p className="realm-field-label">{labels.maxUses}</p>
+        <SegmentedControl label={labels.maxUses} value={maxUses} onChange={setMaxUses} options={REGISTRATION_INVITE_MAX_USES.map((uses) => ({ value: uses, label: uses === null ? labels.unlimited : String(uses) }))} />
+      </div>
+      <TextField label={labels.campaignInvite} value={campaignInvite} onChange={setCampaignInvite} placeholder="XXXXX-XXXXX" hint={labels.campaignInviteHint} />
+      {error && <Alert tone="danger">{error}</Alert>}
+      <div className="realm-admin__action">
+        <Button type="submit" variant="primary" busy={busy}>
           {labels.create}
         </Button>
-      </form>
+      </div>
+    </form>
+  );
 
-      {loadFailed && <Alert tone="danger">{labels.loadFailed}</Alert>}
-      {invites && invites.length === 0 && <p className="text-sm text-fg-muted">{labels.empty}</p>}
-      {invites && invites.length > 0 && (
-        <ul className="space-y-3">
-          {invites.map((invite) => {
-            const status = registrationInviteStatus(invite);
-            const active = status === 'active';
-            return (
-              <li key={invite.id} className="flex flex-col gap-3 rounded-xl border border-line-subtle realm-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm text-fg break-all select-all">{origin}{registrationInvitePath(invite.code)}</span>
-                    {!active && <Tag variant={status === 'revoked' ? 'danger' : 'neutral'}>{statusLabels[status]}</Tag>}
+  if (writing && !isWide)
+    return (
+      <AdminPlace title={labels.createTitle} sub={admin.tabs.invites} closeLabel={labels.back} onClose={() => setWriting(false)}>
+        {form}
+      </AdminPlace>
+    );
+
+  return (
+    <div className="grid items-start gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-4">
+        <p className="text-xs">{labels.intro}</p>
+        {registrationOpen && <Alert tone="warning">{labels.registrationOpenNotice}</Alert>}
+        {byHand && (
+          <label className="block space-y-1.5">
+            <span className="realm-field-label">{labels.link}</span>
+            <input className="realm-input realm-input--field" readOnly value={linkOf(byHand)} onFocus={(event) => event.target.select()} />
+          </label>
+        )}
+        {loadFailed && (
+          <Alert
+            tone="danger"
+            action={
+              <Button size="sm" variant="ghost" onClick={() => void load()}>
+                {admin.retry}
+              </Button>
+            }
+          >
+            {labels.loadFailed}
+          </Alert>
+        )}
+        {invites === null && !loadFailed && (isSlow ? <LoadingNote>{labels.loading}</LoadingNote> : <PlaceholderRows count={4} />)}
+        {invites?.length === 0 && <p className="text-sm text-fg-secondary">{labels.empty}</p>}
+        {invites && invites.length > 0 && (
+          <ul className="realm-surface realm-list-rule px-4 text-xs">
+            {invites.map((invite) => {
+              const status = registrationInviteStatus(invite);
+              const uses = invite.maxUses === null ? formatMessage(labels.usesUnlimited, { used: invite.useCount }) : formatMessage(labels.uses, { used: invite.useCount, max: invite.maxUses });
+              return (
+                <li key={invite.id} className="py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <strong className="min-w-0 font-serif text-lg leading-tight font-medium break-words">{invite.note || labels.noNote}</strong>
+                    {status !== 'active' && <Tag variant="gold">{statusLabels[status]}</Tag>}
                   </div>
-                  {invite.note && <p className="text-sm text-fg-secondary">{invite.note}</p>}
-                  <p className="text-xs text-fg-muted">
-                    {formatMessage(labels.expires, { date: dateFormat.format(new Date(invite.expiresAt)) })}
-                    {' · '}
-                    {invite.maxUses === null
-                      ? formatMessage(labels.usesUnlimited, { used: invite.useCount })
-                      : formatMessage(labels.uses, { used: invite.useCount, max: invite.maxUses })}
-                  </p>
-                  {invite.campaignTitle && <p className="text-xs text-fg-muted">{formatMessage(labels.campaign, { title: invite.campaignTitle })}</p>}
-                  {invite.usernames.length > 0 && <p className="text-xs text-fg-muted">{formatMessage(labels.registered, { names: invite.usernames.join(', ') })}</p>}
-                </div>
-                {active && (
-                  <div className="flex shrink-0 gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      icon="copy"
-                      onClick={async () => {
-                        const copied = await copyLink(invite.code);
-                        showToast(copied ? labels.copied : labels.copyFailed, copied ? 'success' : 'warning');
-                      }}
-                    >
-                      {labels.copy}
-                    </Button>
-                    <ConfirmButton
-                      variant="danger"
-                      size="sm"
-                      icon="ban"
-                      confirmLabel={labels.revokeConfirm}
-                      busy={revoking === invite.id}
-                      onConfirm={() => handleRevoke(invite.id)}
-                    >
-                      {labels.revoke}
-                    </ConfirmButton>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                  <p className="text-fg-secondary">{status === 'active' ? `${formatMessage(labels.expires, { date: date.format(new Date(invite.expiresAt)) })}, ${uses}` : uses}</p>
+                  {invite.campaignTitle && <p className="break-words text-fg-secondary">{formatMessage(labels.campaign, { title: invite.campaignTitle })}</p>}
+                  {invite.usernames.length > 0 && <p className="break-words text-fg-secondary">{formatMessage(labels.registered, { names: invite.usernames.map((name) => `@${name}`).join(', ') })}</p>}
+                  {status === 'active' && (
+                    <div className="flex flex-wrap gap-x-5">
+                      <Button size="sm" variant="ghost" onClick={() => void copy(invite.code, labels.copied)}>
+                        {labels.copy}
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => setAsked(invite)}>
+                        {labels.revoke}
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      {isWide && form}
+      {!isWide && (
+        <div className="realm-admin__action">
+          <Button variant="primary" onClick={() => setWriting(true)}>
+            {labels.createTitle}
+          </Button>
+        </div>
       )}
+      <ConfirmDialog
+        open={asked !== null}
+        title={labels.revokeTitle}
+        label={labels.revokeBtn}
+        keepLabel={admin.cancel}
+        closeLabel={admin.close}
+        busy={revoking}
+        onConfirm={() => asked && void revoke(asked.id)}
+        onClose={() => setAsked(null)}
+      >
+        {asked && formatMessage(labels.revokeText, { note: asked.note || labels.noNote })}
+      </ConfirmDialog>
     </div>
   );
 }

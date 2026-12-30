@@ -10,6 +10,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/encounters';
 import { formatMessage } from '../../lib/ui/format';
 import { undoablePcEffect, type PcEffect } from '../../lib/encounters/state';
+import '../../styles/fight.css';
 
 const SHOWN = 6;
 
@@ -55,13 +56,13 @@ export default function PcChanges({ pid, effects, after, busy, dictionary, onTak
   if (shown.length === 0) return null;
   return (
     <section className="space-y-1.5" aria-label={t.title}>
-      <h3 className="text-xs font-semibold text-fg-secondary">{t.title}</h3>
-      <p className="text-2xs text-fg-muted">{t.hint}</p>
-      <ul className="space-y-1">
+      <h4 className="realm-fight-heading">{t.title}</h4>
+      <p className="text-2xs text-fg-secondary">{t.hint}</p>
+      <ul className="realm-surface realm-list-rule realm-fight-states">
         {shown.map(({ effect, text }) => (
-          <li key={effect.seq} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-sunken px-2 py-1 text-xs text-fg-secondary">
-            <span>{text}</span>
-            <Button size="sm" variant="ghost" icon="undo" disabled={busy} aria-label={formatMessage(t.takeBackLabel, { change: text })} onClick={() => onTakeBack(effect.seq)}>
+          <li key={effect.seq} className="flex-wrap">
+            <span className="min-w-0 flex-1">{text}</span>
+            <Button size="sm" icon="undo" disabled={busy} aria-label={formatMessage(t.takeBackLabel, { change: text })} onClick={() => onTakeBack(effect.seq)}>
               {t.takeBack}
             </Button>
           </li>

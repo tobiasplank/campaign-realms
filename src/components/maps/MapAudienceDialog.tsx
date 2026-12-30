@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
-import SegmentedControl from '../base/SegmentedControl';
 import AudiencePicker, { type AudienceOptions } from '../codex/AudiencePicker';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/codex';
@@ -20,6 +19,7 @@ import { showToast } from '../../lib/ui/toast';
 import { DM_ONLY } from '../../lib/wiki/audience';
 import type { WholeMapItem } from './MapsApp';
 import type { MapAccess } from './OpenMapPage';
+import WhoSees from './WhoSees';
 
 interface MapAudienceDialogProps {
   lang: Locale;
@@ -94,19 +94,10 @@ export default function MapAudienceDialog({ lang, access, records, item, onClose
       }
     >
       <div className="space-y-4">
-        <SegmentedControl
-          label={t.choice}
-          value={shownTo}
-          onChange={setShownTo}
-          options={[
-            { value: 'party', label: t.party },
-            { value: 'selected', label: t.selected },
-            { value: 'gm', label: t.gm },
-          ]}
-        />
+        <WhoSees lang={lang} label={t.choice} value={shownTo} onChange={setShownTo} />
         {shownTo === 'selected' && options && <AudiencePicker value={audience} onChange={setAudience} options={options} t={dictionary.codex.audience} />}
         {shownTo !== 'gm' && <p className="text-sm text-fg-secondary">{t.whole}</p>}
-        {narrower && <Alert tone="warning">{t.takeBack}</Alert>}
+        {narrower ? <Alert tone="warning">{t.takeBack}</Alert> : shownTo !== 'gm' && <p className="text-sm text-fg-secondary">{t.takeBack}</p>}
         {before.shownTo === 'selected' && item.open.map.handle.visibility === 'gm' && <Alert tone="info">{t.noKeys}</Alert>}
         {problem && <Alert tone="danger">{problem}</Alert>}
       </div>

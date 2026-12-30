@@ -5,6 +5,7 @@ import Icon from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapDrawing';
 import { deleteDrawing, type DraftDrawing } from '../../../lib/maps/drawing/drawings';
+import { hasWords } from '../../../lib/maps/overview';
 import { formatMessage } from '../../../lib/ui/format';
 import { showToast } from '../../../lib/ui/toast';
 import '../../../styles/maps.css';
@@ -13,11 +14,13 @@ interface DraftListProps {
   lang: Locale;
   campaignId: string;
   drafts: readonly DraftDrawing[];
+  /** What the search of the overview looks for */
+  query: string;
   onOpen: (id: string) => void;
   onDeleted: () => void;
 }
 
-export default function DraftList({ lang, campaignId, drafts, onOpen, onDeleted }: DraftListProps) {
+export default function DraftList({ lang, campaignId, drafts, query, onOpen, onDeleted }: DraftListProps) {
   const { drafts: t, setUp } = getTranslations(lang).mapDrawing;
   const { ask, bar } = useConfirmation(setUp.cancel);
   const remove = async (id: string, title: string) => {
@@ -30,21 +33,24 @@ export default function DraftList({ lang, campaignId, drafts, onOpen, onDeleted 
     }
     onDeleted();
   };
+  const found = drafts.filter(({ title }) => hasWords(title ?? t.unread, query, lang));
+  if (found.length === 0) return null;
   return (
     <section className="space-y-3">
-      <div>
-        <h2 className="font-serif text-lg font-bold text-heading">{t.title}</h2>
-        <p className="text-sm text-fg-muted">{t.text}</p>
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2 className="font-serif text-xl font-medium text-heading">{t.title}</h2>
+        <p className="text-xs text-fg-secondary">{t.text}</p>
       </div>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
-        {drafts.map(({ id, title }) => {
+      <ul className="realm-surface realm-list-rule max-w-3xl px-4">
+        {found.map(({ id, title }) => {
           const name = title ?? t.unread;
           return (
-            <li key={id} className="space-y-2">
-              <div className="flex items-center gap-1 rounded-xl border border-line bg-surface pr-2">
+            <li key={id} className="space-y-2 py-2">
+              <div className="flex items-center gap-1">
                 <button type="button" className="realm-map-draft" data-draft={id} disabled={title === null} aria-label={formatMessage(t.open, { title: name })} onClick={() => onOpen(id)}>
-                  <Icon name="pencil" className="shrink-0 text-accent" />
-                  <span className="min-w-0 truncate font-serif text-base font-bold text-heading">{name}</span>
+                  <Icon name="pencil" className="shrink-0 text-fg-secondary" />
+                  <span className="min-w-0 flex-1 wrap-anywhere font-semibold text-fg">{name}</span>
+                  {title !== null && <span className="shrink-0 font-semibold text-accent">{t.goOn}</span>}
                 </button>
                 <ActionMenu label={formatMessage(t.menu, { title: name })} items={[{ id: 'remove', label: t.remove, icon: 'trash', tone: 'danger', onSelect: () => ask({ key: id, text: formatMessage(t.removeText, { title: name }), label: t.removeConfirm, run: () => remove(id, name) }) }]} />
               </div>

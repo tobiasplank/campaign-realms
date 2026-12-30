@@ -31,7 +31,7 @@ import { isDown } from './turns';
 
 export * from './stateTypes';
 export * from './turns';
-export { isUnknown, opposes, ownFaction, relationBetween } from './factionState';
+export { isUnknown, mayBeFoe, opposes, ownFaction, relationBetween } from './factionState';
 export { pursuitSide, pursuitStanding } from './pursuitState';
 export { closePursuitRound, pursuitExhaustion, pursuitSpeedBonus } from './pursuitRound';
 

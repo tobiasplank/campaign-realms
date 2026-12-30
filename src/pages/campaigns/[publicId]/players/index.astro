@@ -1,10 +1,9 @@
 ---
 /**
- * Player management (plan section 7.11, phase 10c; plan 20261211 section 3):
- * a fixed area of every campaign, not a module. Every member sees the
- * adventuring parties with their characters and players; DM roles also
- * check sheets and award experience. Sheets are decrypted and checked in
- * the browser.
+ * The areas of the group (plan section 7.11, phase 10c; plan 20261211 section
+ * 3; redesign, stage 9): characters, NPCs, the distribution and the members,
+ * each a page of its own by `?tab=`. They are fixed areas of every campaign,
+ * not modules. Sheets are decrypted and checked in the browser.
  */
 import CampaignAreaLayout from '../../../../layouts/CampaignAreaLayout.astro';
 import ModuleHeader from '../../../../components/campaign/workspace/ModuleHeader.astro';
@@ -24,15 +23,23 @@ const page = await memberPage(Astro);
 if (page instanceof Response) return page;
 const { campaign, locale, publicId } = page;
 const isDm = isCampaignDm(page.role);
+const asked = playersArea(Astro.url.searchParams.get('tab'));
+// Players hand out from a page of its own
+const area = asked === 'distribution' && !isDm ? 'characters' : asked;
+const heading = t(`campaignWorkspace.menu.areas.${area}`);
 // Rules content: the sheet check (DM roles) and item names in party storages
 const [players, rulesFiles] = await Promise.all([pageRead(Astro, () => loadCampaignPlayers(page.supabase, campaign.id)), pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS)]);
 ---
 
-<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={`${t('players.pageTitle')}`} countsItself current={playersArea(Astro.url.searchParams.get('tab'))} width="wide">
+<CampaignAreaLayout campaign={page.workspace} userRole={page.role} locale={locale} title={heading} countsItself current={area} width="wide">
   <div class="space-y-6">
-    <ModuleHeader area="characters" title={t('players.heading')} intro={t(isDm ? 'players.intro' : 'players.introPlayer')} />
+    <ModuleHeader area={area} title={heading}>
+      {/* What the page counts, once the browser knows it */}
+      <div class="flex min-h-6 items-center gap-3 text-fg" data-head-line />
+    </ModuleHeader>
     {players ? <PlayerManagement
       client:only="react"
+      area={area}
       lang={locale}
       userId={page.userId}
       campaignId={campaign.id}

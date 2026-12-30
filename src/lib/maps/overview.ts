@@ -4,7 +4,7 @@
  * place and the facts in the window at a place. Everything is counted from
  * what the reader could open, so numbers never tell of hidden content.
  */
-import { descendantIds, matchesKind, type WorldGraph } from '../world';
+import { descendantIds, matchesKind, type WorldGraph, type WorldNode } from '../world';
 import { compareLabels } from '../ui/collate';
 import type { MapPlace } from './map';
 import type { MapMarks } from './marks';
@@ -31,18 +31,22 @@ export function keepScenes<T extends { id: string; version: string; scene: objec
   });
 }
 
+/** Whether every word of the query stands in the text; without a query all do */
+export function hasWords(text: string, query: string, lang: string): boolean {
+  const inside = text.toLocaleLowerCase(lang);
+  return query.toLocaleLowerCase(lang).split(/\s+/).every((word) => inside.includes(word));
+}
+
 /** Folders with their maps; every word of the query must stand in the title, the folder or the name of the place it shows */
 export function mapFolders<T extends ListedMap>(maps: readonly T[], query: string, graph: WorldGraph | null, lang: string): MapFolder<T>[] {
-  const words = query.toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);
   const folders = new Map<string, T[]>();
   for (const map of maps) {
     const place = map.marks.placeId === null ? '' : (graph?.byId.get(map.marks.placeId)?.payload.title ?? '');
-    const text = `${map.title} ${map.folder} ${place}`.toLocaleLowerCase(lang);
-    if (!words.every((word) => text.includes(word))) continue;
+    if (!hasWords(`${map.title} ${map.folder} ${place}`, query, lang)) continue;
     folders.set(map.folder, [...(folders.get(map.folder) ?? []), map]);
   }
   return [...folders]
-    .sort(([a], [b]) => (a === '' ? -1 : b === '' ? 1 : compareLabels(a, b, lang)))
+    .sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : compareLabels(a, b, lang)))
     .map(([name, list]) => ({ name, maps: list.sort((a, b) => compareLabels(a.title, b.title, lang)) }));
 }
 
@@ -81,8 +85,11 @@ export function shortText(text: string, lang: string): string {
 }
 
 /** Persons the register knows at a place or inside it */
-export function personsAt(graph: WorldGraph, nodeId: string): number {
-  return [...descendantIds(graph, nodeId)].filter((id) => matchesKind(graph.byId.get(id)?.payload.type ?? '', 'person')).length;
+export function personsAt(graph: WorldGraph, nodeId: string): WorldNode[] {
+  return [...descendantIds(graph, nodeId)].flatMap((id) => {
+    const node = graph.byId.get(id);
+    return node && matchesKind(node.payload.type, 'person') ? [node] : [];
+  });
 }
 
 /** The marks with a place at a point; a place stands on a map once, so it moves there */

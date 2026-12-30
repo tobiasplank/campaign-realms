@@ -38,9 +38,9 @@ function reducePacks(packs: Packs): Packs | undefined {
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
-/** Removes every reference to campaign content, the encounter markers and choices a rule of the campaign kept open */
+/** Removes every reference to campaign content, the markers of fights and rests of the group and choices a rule of the campaign kept open */
 export function reducePlayState(state: CharacterPlayState): CharacterPlayState {
-  const { encounter: _encounter, fights: _fights, restWindow: _restWindow, restChoices, favoriteSpells, wear, repairs, equipped, packs, liquids, stowedFuel, ...rest } = state;
+  const { encounter: _encounter, fights: _fights, restWindow: _restWindow, groupRest: _groupRest, restChoices, favoriteSpells, wear, repairs, equipped, packs, liquids, stowedFuel, ...rest } = state;
   const next: CharacterPlayState = { ...rest, spentUses: withoutKeys(state.spentUses) ?? {} };
   if (restChoices) {
     const picks = Object.entries(restChoices)

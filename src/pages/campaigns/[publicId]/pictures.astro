@@ -4,13 +4,13 @@
  * DM roles. Only available when the module is on.
  */
 import CampaignAreaLayout from '../../../layouts/CampaignAreaLayout.astro';
-import Icon from '../../../components/base/Icon.astro';
 import ModuleHeader from '../../../components/campaign/workspace/ModuleHeader.astro';
 import PicturesApp from '../../../components/presentation/PicturesApp';
 import { memberPage } from '../../../lib/campaignContent/pages';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { DEFAULT_CAMPAIGN_MODULES } from '../../../lib/campaign/modules';
 import { isCampaignDm } from '../../../lib/rbac';
+import '../../../styles/table.css';
 const { t } = Astro.locals;
 
 const page = await memberPage(Astro);
@@ -22,11 +22,9 @@ if (!modules.presentation || !isCampaignDm(role)) return Astro.redirect(campaign
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('campaignWorkspace.menu.areas.pictures')} current="pictures" width="wide">
   <div class="space-y-6">
-    <ModuleHeader area="pictures" title={t('campaignWorkspace.menu.areas.pictures')} intro={t('campaignWorkspace.menu.hints.pictures')}>
-      <button slot="actions" type="button" class="realm-btn realm-btn--primary" data-show-picture>
-        <Icon name="image" />
-        {t('campaignWorkspace.menu.showPicture')}
-      </button>
+    <ModuleHeader area="pictures" title={t('campaignWorkspace.menu.areas.pictures')}>
+      <p class="min-h-6 text-fg" data-head-line />
+      <div slot="actions" class="realm-table-head" data-head-actions />
     </ModuleHeader>
     <PicturesApp client:only="react" lang={locale} userId={page.userId} campaignId={campaign.id} tableHref={`${campaignPath(publicId)}/table`} />
   </div>

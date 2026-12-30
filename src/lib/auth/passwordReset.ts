@@ -7,10 +7,12 @@
  * touches the vault: its password and recovery seed stay as they are.
  */
 import { isObject } from '../validate';
+import { checkPassword, loadCommonWords, type AboutMember } from './passwordRules';
+
 export const PASSWORD_RESET_PATH = '/login/reset';
 export const PASSWORD_FORGOT_PATH = '/login/forgot';
-/** Same rule as the registration */
-export const PASSWORD_MIN_LENGTH = 8;
+/** Shown after the first of the two links that change an address */
+export const ADDRESS_CHANGED_PATH = '/login/address-changed';
 /** How long after opening the email link the new password may be set */
 export const PASSWORD_RESET_WINDOW_MS = 30 * 60 * 1000;
 
@@ -27,11 +29,17 @@ export function hasRecentRecovery(amr: unknown, now = Date.now()): boolean {
   });
 }
 
-export type PasswordResetError = 'missingFields' | 'passwordMinLengthError' | 'passwordMismatchError';
+export type PasswordResetError = 'missingFields' | 'passwordRules' | 'passwordMismatchError';
 
-export function validateNewPassword(password: unknown, confirm: unknown): PasswordResetError | null {
+/** The rules for a new password of the account, asked again on the server */
+export async function newPasswordError(password: unknown, confirm: unknown, about: AboutMember): Promise<PasswordResetError | null> {
   if (typeof password !== 'string' || typeof confirm !== 'string' || !password) return 'missingFields';
-  if (password.length < PASSWORD_MIN_LENGTH) return 'passwordMinLengthError';
   if (password !== confirm) return 'passwordMismatchError';
-  return null;
+  return checkPassword(password, 'account', await loadCommonWords(), about).ok ? null : 'passwordRules';
+}
+
+/** What the rules may not find in the password of this account */
+export function aboutUser(user: { email?: string; user_metadata?: Record<string, unknown> } | null | undefined): AboutMember {
+  const username = user?.user_metadata?.username;
+  return { email: user?.email, username: typeof username === 'string' ? username : null };
 }

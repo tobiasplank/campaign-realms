@@ -32,7 +32,10 @@ const loaded = await partRead(() => loadCampaignPlayers(page.supabase, campaign.
 
 <CampaignAreaLayout campaign={page.workspace} userRole={role} locale={locale} title={t('documents.pageTitle')} current="documents" width="wide">
   <div class="space-y-6">
-    <ModuleHeader area="documents" title={t('campaignWorkspace.menu.areas.documents')} intro={t('documents.intro')} />
+    <ModuleHeader area="documents" title={t('campaignWorkspace.menu.areas.documents')}>
+      <p class="min-h-6 text-fg" data-head-line />
+      <div slot="actions" class="realm-docs-head" data-head-actions />
+    </ModuleHeader>
     {!loaded && <Unread players title={t('unread.players')} />}
     <DocumentsApp
       client:only="react"

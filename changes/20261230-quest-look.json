@@ -1,0 +1,7 @@
+{
+  "parts": {
+    "quests": "minor",
+    "design-system": "patch"
+  },
+  "summary": "Show quests in the new look: a page of its own for every quest, a list with pictures and a search that names the place it found, and a quest written in three steps"
+}

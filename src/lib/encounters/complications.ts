@@ -20,7 +20,7 @@ import { distanceBetween, BESIDE_FEET } from './pursuitTrack';
 import { SEND_RETRIES } from './escape';
 import type { TableDieEvent } from './pursuitEvents';
 import type { AttackRecord, ClosingState, EncounterState, TrackRunner } from './stateTypes';
-import { nextTurn } from './turns';
+import { turnAfter } from './turns';
 
 /** A default table is rolled with a d12; its entries stand on 1 to 6, from 7 the way is free */
 export const TABLE_DIE = 12;
@@ -133,7 +133,7 @@ export function secretQueue() {
 
 /** Begins the next round with what stands in its way; null when nothing does */
 export function openRound(state: EncounterState, die: number | undefined, entry: Complication | null): PublicEvent[] {
-  const next = nextTurn(state);
+  const next = turnAfter(state);
   if (!next) return [];
   const draws = !!state.track?.surroundings && next.round > state.round && (die !== undefined || entry !== null);
   return [...(draws ? [{ t: 'complication' as const, round: next.round, ...(die !== undefined ? { die } : {}), ...(entry ? { entry } : {}) }] : []), { t: 'turn', pid: next.pid, round: next.round, ends: state.turnSeq }];
@@ -148,7 +148,7 @@ export function openRound(state: EncounterState, die: number | undefined, entry:
  */
 export function endTurn(state: EncounterState, rng: Rng = cryptoRng, hidden = false): PublicEvent[] {
   const { track } = state;
-  const next = nextTurn(state);
+  const next = turnAfter(state);
   if (!track || !next || state.turn === null || next.round <= state.round) return openRound(state, undefined, null);
   if (track.closing) return openRound(state, track.closing.hidden ? undefined : track.closing.die, null);
   if (hidden && track.surroundings) return [{ t: 'roundend', round: state.round, hidden: true }];

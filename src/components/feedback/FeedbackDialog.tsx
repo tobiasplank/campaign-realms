@@ -1,16 +1,21 @@
-/** Feedback to the operators (phase F), anonymous unless the member leaves a contact. */
+/** Feedback to the operators (phase F), anonymous unless the member decides otherwise (redesign, stage 4). */
 import { useCallback, useState } from 'react';
 import Button from '../base/Button';
-import Checkbox from '../base/Checkbox';
-import DetailDrawer from '../base/DetailDrawer';
+import Dialog from '../base/Dialog';
 import SegmentedControl from '../base/SegmentedControl';
 import TextField from '../base/TextField';
+import Toggle from '../base/Toggle';
+import { DeskScene, ReportWays } from './reportParts';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import { apiFetch } from '../../lib/api/request';
 import { BUG_REPORT_EVENT, type BugDetail } from '../../lib/feedback/capture';
 import { FEEDBACK_KINDS, REPORT_LIMITS, type FeedbackKind } from '../../lib/feedback/sanitize';
 import { showToast } from '../../lib/ui/toast';
+import sceneStyles from '../../styles/releases.late.css?url';
+
+/** The painting behind the title, by address: `later` loads it before the dialog shows */
+export const styles = sceneStyles;
 
 export default function FeedbackDialog({ lang, onClose }: { lang: Locale; onClose: () => void }) {
   const t = getTranslations(lang).reports;
@@ -43,32 +48,33 @@ export default function FeedbackDialog({ lang, onClose }: { lang: Locale; onClos
   };
 
   return (
-    <DetailDrawer
+    <Dialog
       open
+      size="sm"
       title={t.feedbackTitle}
+      description={t.feedbackIntro}
       onClose={close}
       closeLabel={t.close}
       footer={
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" icon="check" busy={busy} disabled={!message.trim()} onClick={() => void send()}>
+        <ReportWays>
+          <Button variant="primary" busy={busy} disabled={!message.trim()} onClick={() => void send()}>
             {t.feedbackSend}
-          </Button>
-          <Button variant="ghost" onClick={close} disabled={busy}>
-            {t.cancel}
           </Button>
           <Button variant="ghost" icon="bug" onClick={reportBug} disabled={busy}>
             {t.reportBug}
           </Button>
-        </div>
+        </ReportWays>
       }
     >
+      <DeskScene />
       <div className="space-y-4">
-        <p className="text-sm text-fg-secondary">{t.feedbackIntro}</p>
         <SegmentedControl label={t.kind} value={kind} onChange={setKind} options={FEEDBACK_KINDS.map((value) => ({ value, label: t.kinds[value] }))} />
-        <TextField label={t.message} value={message} onChange={setMessage} rows={6} maxLength={REPORT_LIMITS.feedback} showCounter required />
-        <Checkbox label={t.anonymous} description={anonymous ? t.anonymousHint : t.withContactHint} checked={anonymous} onChange={setAnonymous} />
+        <TextField label={t.message} value={message} onChange={setMessage} rows={5} maxLength={REPORT_LIMITS.feedback} showCounter required />
+        <div className="realm-surface px-4 py-3">
+          <Toggle label={t.anonymous} description={anonymous ? t.anonymousHint : t.withContactHint} checked={anonymous} onChange={setAnonymous} />
+        </div>
         {!anonymous && <TextField label={t.contact} value={contact} onChange={setContact} maxLength={REPORT_LIMITS.contact} hint={t.contactHint} />}
       </div>
-    </DetailDrawer>
+    </Dialog>
   );
 }

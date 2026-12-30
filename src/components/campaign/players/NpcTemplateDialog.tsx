@@ -106,24 +106,6 @@ export default function NpcTemplateDialog({
       description={rows.length > 0 ? t.templateOnlyDifferent : undefined}
       onClose={onClose}
       closeLabel={dictionary.ui.close}
-      footer={
-        found && !same ? (
-          <>
-            {onLeave ? (
-              <Button variant="ghost" size="sm" busy={busy === 'leave'} disabled={busy === 'take'} onClick={() => void run('leave', onLeave)}>
-                {t.templateLeave}
-              </Button>
-            ) : (
-              <Button variant="ghost" size="sm" disabled={busy !== null} onClick={onClose}>
-                {dictionary.npcs.cancel}
-              </Button>
-            )}
-            <Button variant="primary" size="sm" icon="check" busy={busy === 'take'} disabled={busy === 'leave'} onClick={() => void run('take', () => onTake(fromTemplate(sheet, found, crypto.randomUUID())))}>
-              {t.templateTake}
-            </Button>
-          </>
-        ) : undefined
-      }
     >
       {waiting && (
         <p className="flex items-center gap-2 text-sm text-fg-muted" role="status">
@@ -139,7 +121,7 @@ export default function NpcTemplateDialog({
           {rows.length === 0 ? (
             <p className="text-sm text-fg-secondary">{t.templateHidden}</p>
           ) : (
-            <div role="table" aria-label={formatMessage(t.templateTitle, { name })} className="divide-y divide-line-subtle">
+            <div role="table" aria-label={formatMessage(t.templateTitle, { name })} className="realm-list-rule">
               <div role="row" className={`${COLUMNS} pb-2 text-xs font-semibold text-fg-muted`}>
                 <span role="columnheader" className="sr-only sm:not-sr-only">
                   <span className="sr-only">{t.templateValue}</span>
@@ -162,7 +144,15 @@ export default function NpcTemplateDialog({
               ))}
             </div>
           )}
-          <p className="text-xs text-fg-muted">{t.templateKeeps}</p>
+          <p className="text-sm text-fg-secondary">{t.templateKeeps}</p>
+          <div className="flex flex-col items-center gap-1 pt-1">
+            <Button variant="primary" className="w-full max-w-80" busy={busy === 'take'} disabled={busy === 'leave'} onClick={() => void run('take', () => onTake(fromTemplate(sheet, found, crypto.randomUUID())))}>
+              {t.templateTake}
+            </Button>
+            <Button variant="ghost" busy={busy === 'leave'} disabled={busy === 'take'} onClick={() => (onLeave ? void run('leave', onLeave) : onClose())}>
+              {onLeave ? t.templateLeave : dictionary.npcs.cancel}
+            </Button>
+          </div>
         </div>
       )}
     </Dialog>

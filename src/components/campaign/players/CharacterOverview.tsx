@@ -1,302 +1,255 @@
 /**
- * Player characters of a campaign as a table or as cards (player management,
- * tab "Player characters"). DM roles also see the approval state and the
- * open points of each sheet, can settle them and assign parties.
+ * The player characters of a campaign by party, as cards or as a table
+ * (players page, area "Characters"; redesign, stage 9). DM roles also see
+ * where each sheet stands and, beside the characters, what waits for them.
  */
-import { Fragment, useState, type ReactNode } from 'react';
-import UserAvatar from '../../base/UserAvatar';
+import { useState } from 'react';
+import Button from '../../base/Button';
+import Dialog from '../../base/Dialog';
 import Icon from '../../base/Icon';
-import Tag from '../../base/Tag';
-import ActionMenu from '../../base/ActionMenu';
-import { useCharacterMenu, type MenuCharacter } from './CharacterMenu';
-import { useRoster } from './useRoster';
-import type { Identity } from '../../../lib/crypto/identity';
+import UserAvatar from '../../base/UserAvatar';
 import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/campaign';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/players';
+import { answerAdvancement } from '../../../lib/campaign/answerAdvancement';
+import { ensureCampaignKeys } from '../../../lib/campaign/keys';
+import { nameStateOf } from '../../../lib/campaign/nameState';
+import { textBoardPath } from '../../../lib/campaign/invites';
+import { acceptPartyRequest, declinePartyRequest } from '../../../lib/campaign/parties';
+import { campaignPlayersPath } from '../../../lib/campaign/paths';
+import { countsAtOnce, type CampaignCharacterRules } from '../../../lib/campaign/rules';
 import { formatMessage } from '../../../lib/ui/format';
-import { isCharacterInactive } from '../../../lib/campaign/roster';
-import { sheetHrefs } from '../../../lib/characters/paths';
-import { PartyLine } from '../workspace/CampaignParties';
-import type { usePartyData } from '../workspace/usePartyData';
-import { ApprovalState, hasApprovalState, PointList, PointsAction, type SheetPoints } from './OpenPoints';
+import { showToast } from '../../../lib/ui/toast';
+import { AcceptButton } from '../workspace/AcceptButton';
+import AdvancementMarker from './AdvancementMarker';
+import CountLine from './CountLine';
+import { SheetActions, SheetState, type CheckedSheet } from './OpenPoints';
+import Roster, { counted, type RosterShared } from './Roster';
+import type { Advancements } from './useAdvancementFlags';
 import ViewToggle, { useOverviewView } from './ViewToggle';
-import PortraitImage from '../../character/PortraitImage';
-import type { PortraitRef } from '../../../lib/rules/srd521/parse';
-import '../../../styles/play.css';
+import WaitingList, { type WaitingEntry } from './WaitingList';
 import '../../../styles/campaign.css';
-
-export type ApprovalStatus = 'unread' | 'draft' | 'pending' | 'changed' | 'approved';
-
-export interface OverviewCharacter {
-  id: string;
-  publicId: string;
-  name: string | null;
-  classLabel: string | null;
-  level: number | null;
-  ownerId: string;
-  ownerName: string;
-  portrait: PortraitRef | null;
-  art?: string;
-  /** Parked in reserve by its owner (a DM role) for a later player */
-  reserve?: true;
-  /** Complete and not waiting for re-encryption: its owner may hand it over or park it */
-  handOverable?: true;
-  /** DM roles only */
-  status?: ApprovalStatus;
-  /** DM roles only; null when the sheet can't be opened */
-  problems?: SheetPoints | null;
-}
+import '../../../styles/party.css';
 
 interface Props {
-  characters: OverviewCharacter[];
+  shared: RosterShared;
+  /** DM roles only: the sheets that were checked, by character */
+  sheets: ReadonlyMap<string, CheckedSheet>;
+  /** Null while the cards are read, false when none could be */
+  cardsRead: boolean | null;
   /** Members without a character in this campaign */
   without: { id: string; name: string; avatarUrl: string | null }[];
-  /** Opens the member in the members tab (role change) */
-  onManageMember?: (id: string) => void;
-  isDm: boolean;
-  campaignId: string;
-  campaignPublicId: string;
-  parties: ReturnType<typeof usePartyData>;
-  /** Characters with an advancement waiting */
-  advancing: ReadonlySet<string>;
-  /** Parties of player characters, shown above the characters in no party */
-  partySection?: ReactNode;
+  advancements: Advancements;
+  rules: CampaignCharacterRules;
+  /** Requests for items that wait for a DM role */
+  asked: number;
   /** "New character" link; null when the member can't bring one (guests) */
   newCharacterHref: string | null;
-  userId: string;
-  identity: Identity;
-  /** Name of any character or NPC of the campaign, null when it can't be read */
-  nameOfAny: (characterId: string) => string | null;
-  lang: string;
-  /** Reloads the list after a handover, a reserve change or a conversion */
-  onChanged: () => void;
-  dictionary: TranslationDictionary;
 }
 
-/** "Advancement" next to a name: a level up or an entry waits */
-export function AdvancementMarker({ label }: { label: string }) {
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-2xs font-semibold text-gold">
-      <Icon name="level-up" />
-      {label}
-    </span>
-  );
-}
-
-export default function CharacterOverview({ characters: all, without, onManageMember, isDm, campaignId, campaignPublicId, parties, advancing, partySection, newCharacterHref, userId, identity, nameOfAny, lang, onChanged, dictionary }: Props) {
-  // With a party section the list below it holds the characters in no party
-  const inParty = new Set(parties.memberships.map((membership) => membership.characterId));
-  const unparted = partySection ? all.filter((character) => !inParty.has(character.id)) : all;
-  // Characters in reserve form their own group below
-  const characters = unparted.filter((character) => !character.reserve);
-  const reserved = unparted.filter((character) => character.reserve);
-  const h = dictionary.characters.handover;
+export default function CharacterOverview({ shared, sheets, cardsRead, without, advancements, rules, asked, newCharacterHref }: Props) {
+  const { campaignId, campaignPublicId, identity, isDm, parties, records, cards, dictionary } = shared;
   const t = dictionary.players;
   const [view, setView] = useOverviewView('realm.players.characters.view');
-  const [open, setOpen] = useState<string | null>(null);
-  const toggle = (id: string) => setOpen(open === id ? null : id);
+  const [creating, setCreating] = useState(false);
+  const [showsWaiting, setShowsWaiting] = useState(false);
+  const [accepting, setAccepting] = useState<string | null>(null);
 
-  const nameOf = (character: OverviewCharacter) => character.name ?? dictionary.characters.card.unnamed;
-  const classLevel = (character: OverviewCharacter) =>
-    [character.classLabel, character.level ? formatMessage(dictionary.characters.card.level, { level: character.level }) : null].filter(Boolean).join(' · ');
+  const nameOf = (id: string) => cards.get(id)?.name || dictionary.characters.card.unnamed;
+  const partyName = (id: string) => {
+    const party = parties.parties.find((entry) => entry.id === id);
+    return party ? parties.nameOf(party.name) : dictionary.parties.unknownParty;
+  };
+  const isRecord = new Set(records.map((record) => record.id));
+  const requests = parties.memberships.filter((row) => row.status === 'requested');
 
-  const { roster, reload } = useRoster(campaignId);
-  const known = new Set(all.map((character) => character.id));
-  const menu = useCharacterMenu({
-    campaignId,
-    campaignPublicId,
-    identity,
-    isDm,
-    parties,
-    roster,
-    npcIds: new Set(parties.memberships.map((row) => row.characterId).filter((id) => !known.has(id))),
-    own: new Set(all.filter((character) => character.ownerId === userId).map((character) => character.id)),
-    nameOf: nameOfAny,
-    onRosterChanged: reload,
-    onChanged,
-    lang,
-    dictionary,
-  });
-  const target = (character: OverviewCharacter): MenuCharacter => ({
-    id: character.id,
-    publicId: character.publicId,
-    name: nameOf(character),
-    npc: false,
-    mine: character.ownerId === userId,
-    reserve: character.reserve === true,
-    passable: character.ownerId === userId && character.handOverable === true,
-  });
-  const actionMenu = (character: OverviewCharacter) => <ActionMenu label={formatMessage(dictionary.roster.characterActions, { character: nameOf(character) })} items={menu.items(character.id, target(character))} />;
-  // The own sheet on its own page: only there its owner plays and takes damage
-  const hrefs = sheetHrefs(all.map((character) => ({ id: character.id, publicId: character.publicId, owner: { id: character.ownerId } })), userId, campaignPublicId);
-  const openLink = (character: OverviewCharacter, className: string) => (
-    <a href={hrefs.get(character.id)} className={className} title={formatMessage(dictionary.characters.card.openNamed, { name: nameOf(character) })}>
-      {nameOf(character)}
-    </a>
+  const { ledger } = advancements;
+  const entries: WaitingEntry[] = !isDm
+    ? []
+    : [
+        ...requests.filter((row) => isRecord.has(row.characterId)).map(({ partyId, characterId }) => ({
+          id: `${partyId}:${characterId}`,
+          characterId,
+          text: formatMessage(t.waiting.join, { character: nameOf(characterId), party: partyName(partyId) }),
+          acceptLabel: t.waiting.accept,
+          answer: (accepted: boolean) => (accepted ? acceptPartyRequest : declinePartyRequest)(campaignId, partyId, characterId),
+        })),
+        // What counts without an answer asks for none
+        ...advancements.open
+          .filter(({ request }) => !countsAtOnce(rules, request))
+          .map((open) => ({
+            id: open.id,
+            characterId: open.request.characterId,
+            text: formatMessage(open.request.kind === 'xp' ? t.waiting.xp : t.waiting.level, { character: nameOf(open.request.characterId), amount: open.request.amount }),
+            ...(open.request.reason ? { detail: open.request.reason } : {}),
+            acceptLabel: t.waiting.confirm,
+            answer: async (accepted: boolean) => {
+              if (!ledger) return;
+              const keys = await ensureCampaignKeys(campaignId, identity);
+              advancements.setLedger(await answerAdvancement({ campaignId, identity, keys, ledger }, open, accepted, cards.get(open.request.characterId)?.level));
+            },
+          })),
+      ];
+  const waitingCount = entries.length + (isDm ? asked : 0);
+  const waitingList = (
+    <WaitingList
+      entries={entries}
+      items={isDm && asked > 0 ? { count: asked === 1 ? t.waiting.oneItem : formatMessage(t.waiting.items, { count: asked }), href: textBoardPath(campaignPublicId) } : null}
+      cards={cards}
+      cardsRead={cardsRead}
+      records={records}
+      onAnswered={() => {
+        parties.reload();
+        advancements.reload();
+      }}
+      dictionary={dictionary}
+    />
   );
-  const inactiveTag = (character: OverviewCharacter) => isCharacterInactive(roster, character.id) && <Tag variant="neutral">{dictionary.roster.inactive}</Tag>;
 
-  const openPoints = (character: OverviewCharacter) =>
-    isDm && <PointsAction character={character} campaignPublicId={campaignPublicId} dictionary={dictionary} open={open === character.id} onToggle={() => toggle(character.id)} />;
+  const accept = async (partyId: string, id: string) => {
+    setAccepting(id);
+    try {
+      await acceptPartyRequest(campaignId, partyId, id);
+      showToast(formatMessage(dictionary.parties.accepted, { party: partyName(partyId) }));
+    } catch (err) {
+      console.error('[parties] Accepting failed:', err instanceof Error ? err.name : 'unknown');
+      showToast(dictionary.parties.failed, 'danger');
+    } finally {
+      setAccepting(null);
+      parties.reload();
+    }
+  };
 
-  const owner = (character: OverviewCharacter) =>
-    character.reserve ? (
-      <span className="inline-flex items-center gap-1.5 text-gold">
-        <Icon name="reserve" />
-        {h.reserveTag}
-      </span>
-    ) : (
-      character.ownerName || t.unnamedMember
+  const newParty = (className: string) => (
+    <div className={className}>
+      <Button variant="primary" icon="plus" className="max-lg:w-full" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+        {dictionary.parties.create}
+      </Button>
+    </div>
+  );
+  const newCharacter = (className: string, variant: 'primary' | 'ghost') =>
+    newCharacterHref && (
+      <div className={className}>
+        <a className={`realm-btn realm-btn--${variant} realm-btn--md max-lg:w-full`} href={newCharacterHref}>
+          {variant === 'primary' && <Icon name="plus" />}
+          {dictionary.characters.review.create}
+        </a>
+      </div>
     );
-
-  const status = (character: OverviewCharacter) => isDm && <ApprovalState character={character} dictionary={dictionary} />;
-
-  const listOf = (characters: OverviewCharacter[]) =>
-    view === 'table' ? (
-        <div className="overflow-x-auto rounded-xl border border-line realm-surface">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-fg-muted whitespace-nowrap">
-                <th className="px-4 py-2 font-medium">{t.columns.name}</th>
-                <th className="px-4 py-2 font-medium">{t.columns.player}</th>
-                <th className="px-4 py-2 font-medium">{t.columns.classLevel}</th>
-                <th className="px-4 py-2 font-medium">{t.columns.parties}</th>
-                {isDm && <th className="px-4 py-2 font-medium">{t.columns.status}</th>}
-                <th className="px-4 py-2 font-medium">
-                  <span className="sr-only">{t.columns.actions}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {characters.map((character) => (
-                <Fragment key={character.id}>
-                  <tr className="realm-row-hover border-t border-line-subtle align-top">
-                    <td className="px-4 py-3 font-semibold text-fg whitespace-nowrap">
-                      <span className="inline-flex items-center gap-2">
-                        {openLink(character, 'realm-sheet-link')}
-                        {inactiveTag(character)}
-                        {advancing.has(character.id) && <AdvancementMarker label={t.advancement} />}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-fg-secondary">{owner(character)}</td>
-                    <td className="px-4 py-3 text-fg-secondary whitespace-nowrap">{classLevel(character)}</td>
-                    <td className="px-4 py-3">
-                      <PartyLine characterId={character.id} data={parties} labels={dictionary.parties} />
-                    </td>
-                    {isDm && <td className="px-4 py-3">{status(character)}</td>}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-2">
-                        {openPoints(character)}
-                        <div className="realm-row-link__menu">{actionMenu(character)}</div>
-                      </div>
-                    </td>
-                  </tr>
-                  {(open === character.id || menu.openRow === character.id) && (
-                    <tr>
-                      <td colSpan={6} className="space-y-3 px-4 pb-3">
-                        {open === character.id && <PointList character={character} dictionary={dictionary} />}
-                        {menu.panel(character.id, target(character))}
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {characters.map((character) => (
-            <li key={character.id} className="rounded-xl border border-line realm-surface p-4 space-y-3">
-              <div className="realm-row-link" data-card>
-                <PortraitImage portrait={character.portrait} art={character.art} alt="" className="w-14 h-14 shrink-0 self-start" />
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="flex min-w-0 flex-wrap items-center gap-x-2 font-semibold text-fg">
-                    {openLink(character, 'realm-row-link__open truncate')}
-                    {inactiveTag(character)}
-                    {advancing.has(character.id) && <AdvancementMarker label={t.advancement} />}
-                  </p>
-                  <p className="truncate text-xs text-fg-muted">{classLevel(character)}</p>
-                  <p className="flex items-center gap-1.5 text-xs text-fg-secondary">
-                    {!character.reserve && <Icon name="user" className="text-fg-faint" />}
-                    <span className="truncate">{owner(character)}</span>
-                  </p>
-                  <PartyLine characterId={character.id} data={parties} labels={dictionary.parties} />
-                  {isDm && hasApprovalState(character) && <div className="pt-1">{status(character)}</div>}
-                </div>
-                <div className="realm-row-link__menu shrink-0 self-start">{actionMenu(character)}</div>
-              </div>
-              {openPoints(character)}
-              {open === character.id && <PointList character={character} dictionary={dictionary} />}
-              {menu.panel(character.id, target(character))}
-            </li>
-          ))}
-        </ul>
-    );
+  const pcParties = parties.parties.filter((party) => party.cast === 'pc');
+  const line = [counted(records.length, t.counts.characters), ...(pcParties.length > 0 ? [counted(pcParties.length, t.counts.parties)] : [])];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-fg-muted">{t.charactersIntro}</p>
-        <div className="flex flex-wrap items-center gap-3">
+    <div className="space-y-6">
+      <CountLine text={new Intl.ListFormat(shared.lang, { type: 'unit' }).format(line)} label={t.moreActions} items={isDm && newCharacterHref ? [{ id: 'character', label: dictionary.characters.review.create, icon: 'user-plus', href: newCharacterHref }] : []} />
+      <div className="realm-module-top max-md:hidden!">
+        <div className="realm-picture-actions realm-group-ways">
           <ViewToggle value={view} onChange={setView} labels={t.view} />
-          {newCharacterHref && (
-            <a className="realm-btn realm-btn--primary realm-btn--md" href={newCharacterHref}>
-              <Icon name="plus" />
-              {dictionary.characters.review.create}
-            </a>
-          )}
+          {isDm && newCharacter('', 'ghost')}
+          {isDm ? newParty('max-lg:hidden') : newCharacter('max-lg:hidden', 'primary')}
         </div>
       </div>
 
-      {partySection}
-
-      {partySection && characters.length > 0 && <h2 className="font-serif text-lg font-bold text-heading">{dictionary.roster.withoutParty}</h2>}
-
-      {all.length === 0 ? (
-        <p className="text-sm text-fg-muted">{t.noCharacters}</p>
-      ) : characters.length === 0 ? null : (
-        listOf(characters)
+      {waitingCount > 0 && (
+        <button type="button" className="realm-surface realm-waiting realm-waiting--link lg:hidden!" aria-haspopup="dialog" onClick={() => setShowsWaiting(true)}>
+          <Icon name="bell" className="text-xl text-gold" />
+          <span className="min-w-0 flex-1 text-sm font-semibold">{waitingCount === 1 ? t.waiting.one : formatMessage(t.waiting.count, { count: waitingCount })}</span>
+          <Icon name="chevron-right" />
+        </button>
       )}
 
-      {reserved.length > 0 && (
-        <section className="space-y-3" aria-labelledby="players-reserve">
-          <h2 id="players-reserve" className="flex items-center gap-2 font-serif text-lg font-bold text-heading">
-            <Icon name="reserve" className="text-gold" />
-            {h.reserveGroup}
-          </h2>
-          <p className="text-xs text-fg-muted">{h.reserveGroupHint}</p>
-          {listOf(reserved)}
-        </section>
-      )}
+      <div className="realm-group-page" data-aside={waitingCount > 0 || (isDm && without.length > 0) || undefined}>
+        <Roster
+          {...shared}
+          cast="pc"
+          view={view}
+          shape="portrait"
+          columns={{ name: t.columns.name, player: t.columns.player, what: t.columns.classLevel, role: t.columns.role, state: t.columns.status }}
+          adds={(id) => {
+            const sheet = sheets.get(id);
+            const advancing = advancements.flags.has(id);
+            return {
+              state: (sheet || advancing) && (
+                <>
+                  {sheet && <SheetState sheet={sheet} dictionary={dictionary} />}
+                  {advancing && <AdvancementMarker label={t.advancement} />}
+                </>
+              ),
+              act: sheet && <SheetActions sheet={sheet} campaignPublicId={campaignPublicId} dictionary={dictionary} />,
+            };
+          }}
+          asks={(id) => {
+            const request = requests.find((row) => row.characterId === id);
+            if (!request) return null;
+            return {
+              role: formatMessage(t.asksToJoin, { party: partyName(request.partyId) }),
+              ...(isDm
+                ? {
+                    act: (
+                      <AcceptButton
+                        variant="ghost"
+                        state={nameStateOf(id, cardsRead ? cards : null, records)}
+                        label={t.waiting.accept}
+                        busy={accepting === id}
+                        disabled={accepting !== null}
+                        onAccept={() => void accept(request.partyId, id)}
+                        dictionary={dictionary}
+                      />
+                    ),
+                  }
+                : {}),
+            };
+          }}
+          creating={creating}
+          onCreated={() => setCreating(false)}
+          withoutParty={dictionary.roster.withoutParty}
+          empty={<Nobody isDm={isDm} dictionary={dictionary} />}
+        />
+        <aside className="space-y-8">
+          {waitingCount > 0 && (
+            <section className="max-lg:hidden" aria-labelledby="players-waiting">
+              <h2 id="players-waiting" className="realm-section-title">
+                {t.waiting.heading} <span className="text-fg-secondary">{waitingCount}</span>
+              </h2>
+              {waitingList}
+            </section>
+          )}
+          {isDm && without.length > 0 && (
+            <section aria-labelledby="players-without">
+              <h2 id="players-without" className="realm-section-title">
+                {t.membersWithout}
+              </h2>
+              <ul className="realm-surface realm-list-rule">
+                {without.map((member) => (
+                  <li key={member.id}>
+                    <a className="realm-waiting realm-waiting--link" href={`${campaignPlayersPath(campaignPublicId)}?tab=members#member-${member.id}`}>
+                      <UserAvatar src={member.avatarUrl} name={member.name || t.unnamedMember} size="md" />
+                      <span className="min-w-0 flex-1 text-sm font-semibold">{member.name || t.unnamedMember}</span>
+                      <Icon name="chevron-right" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </aside>
+      </div>
 
-      {isDm && without.length > 0 && (
-        <section className="space-y-2" aria-labelledby="players-without">
-          <h3 id="players-without" className="text-xs font-semibold uppercase tracking-wider text-fg-faint">
-            {t.membersWithout}
-          </h3>
-          {/* Cards, not chips (plan 20261219_plan_ui_feedback_round.md, 1.4): a player without a character is something to act on */}
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {without.map((member) => (
-              <li key={member.id} className="flex items-center gap-3 rounded-xl border border-dashed border-line realm-surface p-3">
-                <UserAvatar src={member.avatarUrl} name={member.name || t.unnamedMember} size="md" ring="warning" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-fg">{member.name || t.unnamedMember}</p>
-                  <p className="text-xs text-fg-muted">{t.members.noCharacter}</p>
-                </div>
-                {onManageMember && (
-                  <button type="button" className="realm-details-link shrink-0" onClick={() => onManageMember(member.id)}>
-                    {t.members.showMembers}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {menu.dialogs}
+      {isDm ? newParty('realm-module-new lg:hidden') : newCharacter('realm-module-new lg:hidden', 'primary')}
+      <Dialog open={showsWaiting && waitingCount > 0} title={t.waiting.heading} onClose={() => setShowsWaiting(false)} closeLabel={dictionary.roster.close}>
+        <div className="pb-3">{waitingList}</div>
+      </Dialog>
+    </div>
+  );
+}
+
+function Nobody({ isDm, dictionary }: { isDm: boolean; dictionary: TranslationDictionary }) {
+  const t = dictionary.players;
+  return (
+    <div className="max-w-xl space-y-1">
+      <h2 className="font-serif text-2xl font-semibold">{t.nobody.title}</h2>
+      <p>{isDm ? t.nobody.dm : t.nobody.player}</p>
     </div>
   );
 }

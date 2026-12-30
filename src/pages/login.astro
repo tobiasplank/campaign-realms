@@ -1,22 +1,46 @@
 ---
 /**
- * Sign-in page.
+ * Sign-in page; with `?with=providers` the providers the form has no room for.
  */
 import { safeRedirectPath } from '../lib/http';
 import AuthLayout from '../layouts/AuthLayout.astro';
 import LoginForm from '../components/auth/LoginForm.astro';
+import '../styles/auth.css';
+import Divider from '../components/base/Divider.astro';
+import Heading from '../components/base/Heading.astro';
+import Icon from '../components/base/Icon.astro';
+import Link from '../components/base/Link.astro';
+import { enabledSsoProviders } from '../lib/auth/providers';
+import StayField from '../components/auth/StayField.astro';
 import OAuthButtons from '../components/auth/OAuthButtons.astro';
-import { getSystemSettings } from '../lib/settings';
 const { t } = Astro.locals;
 
 const redirect = safeRedirectPath(Astro.url.searchParams.get('redirect'));
+const query = `?redirect=${encodeURIComponent(redirect)}`;
+const providersOnly = Astro.url.searchParams.get('with') === 'providers' && (await enabledSsoProviders()).length > 0;
+/** Nobody is signed in, and the sign-in service said so */
+const signedOut = !Astro.locals.user && !Astro.locals.signInUnclear;
 const errorParam = Astro.url.searchParams.get('error') || '';
-const { registration_open: registrationOpen } = await getSystemSettings();
 ---
 
-<AuthLayout title={t('auth.login.title')}>
-  <LoginForm redirect={redirect} errorMessage={errorParam} registrationOpen={registrationOpen} />
-  <OAuthButtons redirect={redirect} />
+<AuthLayout title={t(providersOnly ? 'auth.login.oauthTitle' : 'auth.login.title')} scene="login" back={providersOnly ? `/login${query}` : '/'}>
+  {signedOut && <div hidden data-signed-out />}
+  {providersOnly ? (
+    <>
+      <Heading tagName="h1" class="mb-5">{t('auth.login.oauthTitle')}</Heading>
+      <OAuthButtons redirect={redirect} all />
+      <StayField class="mt-4" />
+      <Divider label={t('auth.login.oauthOr')} class="my-4" />
+      <p class="text-center"><Link href={`/login${query}`} variant="ghost"><Icon name="arrow-left" />{t('auth.login.oauthPassword')}</Link></p>
+      <p class="realm-auth__note mt-3 text-center">
+        {t('auth.login.noAccountPrompt')} <a href={`/register${query}`} class="realm-auth__link">{t('auth.login.registerLink')}</a>
+      </p>
+    </>
+  ) : (
+    <LoginForm redirect={redirect} errorMessage={errorParam}>
+      <OAuthButtons redirect={redirect} />
+    </LoginForm>
+  )}
 </AuthLayout>
 
 <script>
@@ -24,4 +48,7 @@ const { registration_open: registrationOpen } = await getSystemSettings();
 
   // Signed out in another tab: this one keeps nothing of the menu either
   followMenuUse();
+
+  // Keys of a sign-in that ran out: open pages keep what they show, but no later page needs them
+  if (document.querySelector('[data-signed-out]')) void import('../lib/crypto/identitySession').then(({ clearIdentitySession }) => clearIdentitySession(false));
 </script>

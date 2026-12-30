@@ -8,6 +8,7 @@ import '../../i18n/parts/encounters';
 import type { TranslationDictionary } from '../../i18n/en';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
+import '../../styles/fight.css';
 
 interface LoadFailedProps {
   dictionary: TranslationDictionary;
@@ -22,11 +23,16 @@ interface LoadFailedProps {
 export default function LoadFailed({ dictionary, known, locked = false, denied = false, retry }: LoadFailedProps) {
   const t = dictionary.encounters;
   return (
-    <div className={known ? 'mb-6 space-y-3' : 'space-y-3'}>
-      <Alert tone={known ? 'warning' : 'danger'}>{denied ? t.loadDenied : locked ? t.fightStale : known ? t.loadStale : t.loadFailed}</Alert>
-      <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={retry}>
-        {dictionary.srdEntry.retry}
-      </Button>
-    </div>
+    <Alert
+      tone={known ? 'warning' : 'danger'}
+      className={known ? 'realm-fight-stale mb-6' : undefined}
+      action={
+        <Button size="sm" onClick={retry}>
+          {dictionary.srdEntry.retry}
+        </Button>
+      }
+    >
+      {denied ? t.loadDenied : locked ? t.fightStale : known ? t.loadStale : t.loadFailed}
+    </Alert>
   );
 }

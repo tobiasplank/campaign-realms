@@ -1,0 +1,26 @@
+[
+  {
+    "name": "hurt, with spent slots",
+    "value": {
+      "v": 1,
+      "now": 31,
+      "max": 44,
+      "con": 2,
+      "short": {"hp": 0, "dice": [{"die": 10, "count": 4}], "slots": 0, "uses": [{"en": "Second Wind", "de": "Durchschnaufen"}]},
+      "long": {"hp": 13, "dice": [{"die": 10, "count": 1}], "slots": 3, "uses": [{"en": "Second Wind", "de": "Durchschnaufen"}]}
+    }
+  },
+  {
+    "name": "an elf at 0 hit points",
+    "value": {
+      "v": 1,
+      "trance": true,
+      "down": true,
+      "now": 0,
+      "max": 22,
+      "con": 0,
+      "short": {"hp": 0, "dice": [], "slots": 0, "uses": []},
+      "long": {"hp": 0, "dice": [], "slots": 0, "uses": []}
+    }
+  }
+]

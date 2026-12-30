@@ -7,7 +7,7 @@ import AppNavbar from '../../components/base/AppNavbar.astro';
 import Card from '../../components/base/Card.astro';
 import Heading from '../../components/base/Heading.astro';
 import IconBadge from '../../components/base/IconBadge.astro';
-import Input from '../../components/base/Input.astro';
+import CodeField from '../../components/base/CodeField.astro';
 import Button from '../../components/base/Button.astro';
 import Link from '../../components/base/Link.astro';
 import Alert from '../../components/base/Alert.astro';
@@ -48,16 +48,7 @@ const errorStrings = Object.fromEntries(
 
         <form id="join-campaign-form" class="space-y-4" data-i18n={JSON.stringify(errorStrings)}>
           <Alert id="join-campaign-alert" tone="danger" hidden />
-          <Input
-            id="join-campaign-code"
-            name="code"
-            label={t('invites.join.codeLabel')}
-            placeholder={t('invites.join.codePlaceholder')}
-            hint={t('invites.join.codeHint')}
-            autocomplete="off"
-            required
-            class="font-mono tracking-wider"
-          />
+          <CodeField id="join-campaign-code" name="code" shape="invite" label={t('invites.join.codeLabel')} hint={t('invites.join.codeHint')} required />
           <Button type="submit" variant="primary" fullWidth loadingLabel={t('invites.join.submitting')}>
             {t('invites.join.submit')}
           </Button>

@@ -1,0 +1,28 @@
+---
+/**
+ * Third step of the registration: codes from an app or by mail
+ * (src/components/auth/CodeChoice.tsx). Only the confirmation link of a new
+ * account leads here; whoever already has an app or a vault goes on.
+ */
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import SignUpSteps from '../../components/auth/SignUpSteps.astro';
+import CodeChoice from '../../components/auth/CodeChoice';
+import { codeChoiceTexts } from '../../lib/auth/codeChoiceTexts';
+import { getTranslations } from '../../i18n';
+import { targetAfterSteps, VAULT_ONBOARDING_PATH } from '../../lib/auth/vaultOnboarding';
+import { safeRedirectPath } from '../../lib/http';
+import { getSystemSettings } from '../../lib/settings';
+const { t, locale, user } = Astro.locals;
+
+if (!user) return Astro.redirect(`/login?redirect=${encodeURIComponent(Astro.url.pathname + Astro.url.search)}`);
+const next = `${VAULT_ONBOARDING_PATH}?redirect=${encodeURIComponent(targetAfterSteps(safeRedirectPath(Astro.url.searchParams.get('redirect'))))}`;
+if (user.mfaEnabled || user.hasIdentity) return Astro.redirect(next);
+
+const { mfa_enforced_globally: appOnly } = await getSystemSettings();
+const texts = getTranslations(locale);
+---
+
+<AuthLayout title={t('auth.codeChoice.title')} scene="code">
+  <SignUpSteps current="code" />
+  <CodeChoice client:load labels={texts.auth.codeChoice} {...codeChoiceTexts(texts)} appOnly={appOnly} next={next} />
+</AuthLayout>

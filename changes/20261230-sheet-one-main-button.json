@@ -1,4 +1,4 @@
 {
-  "parts": { "character-sheet": "minor", "players": "patch" },
+  "parts": { "character-sheet": "minor", "players": "patch", "rules-engine": "patch" },
   "summary": "See one main button per view of a sheet and the dice in its bar, delete an NPC from its menu, count darts and rays of a spell, and roll all darts of Magic Missile at once"
 }

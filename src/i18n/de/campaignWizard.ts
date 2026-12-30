@@ -37,7 +37,7 @@ export const texts: typeof english = {
       },
       deleteButton: "Kampagne endgültig löschen",
       deletingButton: "Lösche Kampagne...",
-      success: "Kampagne wurde erfolgreich gelöscht. Du wirst zum Dashboard weitergeleitet...",
+      success: "Kampagne wurde erfolgreich gelöscht. Du wirst zur Übersicht weitergeleitet...",
       error: "Fehler beim Löschen der Kampagne.",
       nameMismatch: "Der eingegebene Name stimmt noch nicht exakt mit dem Kampagnennamen überein.",
       onlyOwnerWarning: "Nur der Owner kann diese Kampagne löschen.",
@@ -153,7 +153,7 @@ export const texts: typeof english = {
         desc: "Briefe, Urkunden, Steckbriefe und Bilder schreiben und Charakteren in die Hand geben, auf Wunsch versiegelt.",
       },
       presentation: {
-        name: "Auf dem Tisch",
+        name: "Präsentation",
         desc: "Bilder einer Szene allen auf einmal zeigen, auch auf einem zweiten Bildschirm, mit einem Ablauf, den du vorbereitest.",
       },
       encounters: {

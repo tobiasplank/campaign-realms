@@ -1,0 +1,23 @@
+---
+/** Heading, sentence and points of a feature on the start page (redesign, stage 1) */
+import Heading from '../base/Heading.astro';
+
+interface Props {
+  heading: string;
+  text: string;
+  points?: readonly string[];
+  class?: string;
+}
+
+const { heading, text, points = [], class: className } = Astro.props;
+---
+
+<div class={className}>
+  <Heading tagName="h2" class="realm-home-heading">{heading}</Heading>
+  <p class="realm-home-text">{text}</p>
+  {points.length > 0 && (
+    <ul class="realm-list-rule realm-home-points">
+      {points.map((point) => <li>{point}</li>)}
+    </ul>
+  )}
+</div>

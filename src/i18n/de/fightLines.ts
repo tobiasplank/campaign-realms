@@ -87,6 +87,10 @@ export const texts: typeof english = {
       target: "{attacker} würfelt {amount} Schaden gegen dich.",
       attackerTarget: "Du würfelst {amount} Schaden gegen dich selbst.",
     },
+    rerollOpen: {
+      other: "{name} wiederholt den W20: {old} oder {die}.",
+      name: "Du wiederholst den W20: {old} oder {die}.",
+    },
     reroll: {
       other: "{name} wiederholt den W20 ({old} wird {die}) und behält {kept}.",
       name: "Du wiederholst den W20 ({old} wird {die}) und behältst {kept}.",

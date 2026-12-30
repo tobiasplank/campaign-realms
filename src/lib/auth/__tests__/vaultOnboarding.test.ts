@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterLoginPath, needsVaultOnboarding } from '../vaultOnboarding';
+import { afterLoginPath, afterSignUpPath, needsVaultOnboarding, targetAfterSteps } from '../vaultOnboarding';
 
 describe('needsVaultOnboarding', () => {
   const noVault = { hasIdentity: false };
@@ -26,5 +26,16 @@ describe('needsVaultOnboarding', () => {
 describe('afterLoginPath', () => {
   it('passes the target through the unlock step', () => {
     expect(afterLoginPath('/join/ABCDE-12345?x=1')).toBe('/login/unlock?redirect=%2Fjoin%2FABCDE-12345%3Fx%3D1');
+  });
+});
+
+describe('the steps of the registration', () => {
+  it('leads from the confirmation link through the choice for the codes', () => {
+    expect(afterSignUpPath('/join/ABCDE-12345?x=1')).toBe('/onboarding/code?redirect=%2Fjoin%2FABCDE-12345%3Fx%3D1');
+  });
+  it('never leads back into a step of signing in', () => {
+    for (const path of ['/onboarding/code?redirect=%2F', '/login', '/register/check-email']) expect(targetAfterSteps(path)).toBe('/dashboard');
+    expect(targetAfterSteps('/join/ABCDE-12345')).toBe('/join/ABCDE-12345');
+    expect(targetAfterSteps('/loginish')).toBe('/loginish');
   });
 });

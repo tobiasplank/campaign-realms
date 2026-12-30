@@ -15,10 +15,10 @@ export interface LinkedCharacter {
   derived: DerivedSheet;
 }
 
-/** Null where nothing can be written now. A sheet with a part missing would cut what is spent to wrong limits */
-export async function loadLinkedCharacter({ characterId, campaignId, identity, keys }: { characterId: string; campaignId: string; identity: Identity; keys: CampaignKeys }): Promise<LinkedCharacter | null> {
+/** `fresh`: also a character nobody has played yet, who gets a play state with the first change (a rest of the group). Null where nothing can be written now. A sheet with a part missing would cut what is spent to wrong limits */
+export async function loadLinkedCharacter({ characterId, campaignId, identity, keys, fresh = false }: { characterId: string; campaignId: string; identity: Identity; keys: CampaignKeys; fresh?: boolean }): Promise<LinkedCharacter | null> {
   const [record, sources] = await Promise.all([fetchOwnCharacter(characterId), loadWizardSources()]);
-  if (!record || record.campaignId !== campaignId || record.rekeyRequired || !record.sections.state) return null;
+  if (!record || record.campaignId !== campaignId || record.rekeyRequired || (!fresh && !record.sections.state)) return null;
   let complete = true;
   const sheets = await loadCharacterSheets({ campaignId, keys, identity, sources, own: [record], shared: [], onGap: () => (complete = false) });
   const derived = sheets.get(characterId);
