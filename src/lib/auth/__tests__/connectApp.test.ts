@@ -39,5 +39,5 @@ it('hands on the recovery codes, or whether the code was wrong', async () => {
 
 it('writes the key in groups and the codes one below the other', () => {
   expect(groupedKey('ABCDEFGHIJ')).toBe('ABCD EFGH IJ');
-  expect(recoveryCodesText(['AAAA-BBBB', 'CCCC-DDDD'], { fileHeader: 'Codes', fileFooter: 'Keep' })).toBe('Codes\n\nAAAA-BBBB\nCCCC-DDDD\n\nKeep');
+  expect(recoveryCodesText(['AAAA-BBBB', 'CCCC-DDDD'], { fileHeader: 'Codes', fileFooter: 'Keep' })).toBe('Codes\n\n1. AAAA-BBBB\n2. CCCC-DDDD\n\nKeep');
 });

@@ -3,16 +3,18 @@
  * The second factor after the password: the mailed code, the authenticator
  * app's or a recovery code. What to ask for comes from src/lib/auth/codeStep.ts.
  */
-import Icon from '../../components/base/Icon.astro';
 import AuthLayout from '../../layouts/AuthLayout.astro';
 import Heading from '../../components/base/Heading.astro';
 import CodeField from '../../components/base/CodeField.astro';
 import Checkbox from '../../components/base/Checkbox.astro';
 import Button from '../../components/base/Button.astro';
+import Link from '../../components/base/Link.astro';
+import Alert from '../../components/base/Alert.astro';
 import { codeStep } from '../../lib/auth/codeStep';
 import { PASSWORD_FORGOT_PATH } from '../../lib/auth/passwordReset';
 import { safeRedirectPath } from '../../lib/http';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
+import '../../styles/auth.css';
 const { t } = Astro.locals;
 
 const back = safeRedirectPath(Astro.url.searchParams.get('redirect'));
@@ -24,94 +26,62 @@ const byMail = factor === 'mail';
 // The address stands out; the sentence stays one text
 const [beforeAddress, afterAddress = ''] = t('auth.mfaChallenge.mailed', { email: '\0' }).split('\0');
 const pageTexts = messagesAttribute({
+  title: t('auth.mfaChallenge.title'),
+  recoveryTitle: t('auth.mfaChallenge.recoveryTitle'),
+  again: t('auth.mfaChallenge.again'),
   fromApp: t('auth.mfaChallenge.fromApp'),
   fromRecovery: t('auth.mfaChallenge.fromRecovery'),
   missingFields: t('auth.errors.missingFields'),
   serverError: t('auth.errors.serverError'),
 });
-const linkClass = 'inline-flex min-h-6 items-center text-xs text-accent underline cursor-pointer';
-const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-xs text-fg-muted hover:text-fg-secondary transition-colors';
 ---
 
-<AuthLayout title={t('auth.mfaChallenge.title')} settingsModal={false}>
-  <div class="space-y-6 w-full">
-    <div class="space-y-1 text-center">
-      <Heading tagName="h2" tagSize="h2">
-        {t('auth.mfaChallenge.title')}
-      </Heading>
-      <p id="mfa-challenge-hint" class="text-xs text-fg-muted font-sans mt-1">
-        {byMail ? !problem && <>{beforeAddress}<strong class="text-fg break-words">{email}</strong>{afterAddress}</> : t('auth.mfaChallenge.fromApp')}
-      </p>
-    </div>
+<AuthLayout title={t('auth.mfaChallenge.title')} scene="code" settingsModal={false} back={within ? back : undefined}>
+  <Heading tagName="h1" id="mfa-challenge-title">{t('auth.mfaChallenge.title')}</Heading>
+  <p id="mfa-challenge-hint" class="realm-auth__lead" hidden={Boolean(problem)}>
+    {byMail ? <>{beforeAddress}<strong class="break-words">{email}</strong>{afterAddress}</> : t('auth.mfaChallenge.fromApp')}
+  </p>
 
-    <div
-      id="mfa-challenge-alert"
-      class:list={['p-3.5 rounded-lg bg-danger-surface border border-danger-line text-danger text-xs flex items-start gap-2.5 shadow-md transition-all', { hidden: !problem }]}
-      role="alert"
-    >
-      <Icon name="warning" class="shrink-0 mt-0.5 text-base" />
-      <span id="mfa-challenge-alert-text" class="leading-relaxed">{problem && t(`auth.errors.${problem}`)}</span>
-    </div>
+  <Alert id="mfa-challenge-alert" tone="warning" class="mt-4" hidden={!problem}>{problem && t(`auth.errors.${problem}`)}</Alert>
 
-    {!problem && (
-      <form id="mfa-challenge-form" class="space-y-4 w-full" data-factor={factor}>
-        <CodeField
-          id="challenge-code"
-          shape={byMail ? 'mail' : 'app'}
-          label={t(byMail ? 'auth.mfaChallenge.codeLabel' : 'auth.mfaChallenge.appLabel')}
-          recovery={!byMail}
-          required
-          autofocus
-        />
-
-        <div id="challenge-remember-field">
-          <Checkbox name="remember" label={t('auth.mfaChallenge.remember')} description={t('auth.mfaChallenge.rememberHint')} />
-        </div>
-
-        <div class="pt-2">
-          <Button
-            type="submit"
-            id="mfa-challenge-submit-btn"
-            variant="primary"
-            size="md"
-            fullWidth={true}
-            loadingLabel={t('auth.mfaChallenge.loadingButton')}
-          >
-            {t(within ? 'auth.mfaChallenge.confirmButton' : 'auth.mfaChallenge.submitButton')}
-          </Button>
-        </div>
-
-        <div class="flex flex-col items-center gap-2 text-center text-xs text-fg-muted">
-          {byMail && (
-            <>
-              <p>{t('auth.mfaChallenge.notArrived')}</p>
-              <button type="button" id="mfa-send-again-btn" class={linkClass}>{t('auth.mfaChallenge.sendAgain')}</button>
-              <p id="mfa-sent-again" class="text-success" role="status"></p>
-              {!within && <a href={`${PASSWORD_FORGOT_PATH}?way=seed`} class={linkClass}>{t('auth.mfaChallenge.noMailbox')}</a>}
-            </>
-          )}
-        </div>
+  {!problem && (
+    <form id="mfa-challenge-form" class="mt-5" data-factor={factor}>
+      <CodeField
+        id="challenge-code"
+        shape={byMail ? 'mail' : 'app'}
+        label={t(byMail ? 'auth.mfaChallenge.mailLabel' : 'auth.mfaChallenge.appLabel')}
+        recovery={!byMail}
+        required
+        autofocus
+      />
+      <div id="challenge-remember-field" class="mt-4">
+        <Checkbox name="remember" label={t('auth.mfaChallenge.remember')} description={t('auth.mfaChallenge.rememberHint')} />
+      </div>
+      <div class="realm-auth__ways">
+        <Button type="submit" id="mfa-challenge-submit-btn" loadingLabel={t('auth.mfaChallenge.loadingButton')}>
+          {t(within ? 'auth.mfaChallenge.confirmButton' : 'auth.mfaChallenge.submitButton')}
+        </Button>
+      </div>
+      {byMail && (
+        <>
+          <p class="realm-auth__note">{t('auth.mfaChallenge.notArrived')}</p>
+          <div class="realm-auth__ways !mt-1">
+            <Button variant="ghost" id="mfa-send-again-btn">{t('auth.mfaChallenge.sendAgain')}</Button>
+            <p id="mfa-sent-again" class="text-xs text-success" role="status"></p>
+          </div>
+        </>
+      )}
+    </form>
+  )}
+  <div class="realm-auth__ways !mt-0">
+    {!within && (byMail || problem) && <Link href={`${PASSWORD_FORGOT_PATH}?way=seed`}>{t(problem ? 'auth.mfaChallenge.withSeed' : 'auth.mfaChallenge.noMailbox')}</Link>}
+    {within ? (
+      <Link href={back}>{t('auth.mfaChallenge.back')}</Link>
+    ) : (
+      <form action="/api/auth/logout" method="POST">
+        <Button type="submit" variant="ghost">{t('auth.mfaChallenge.backToLogin')}</Button>
       </form>
     )}
-    {problem && !within && (
-      <p class="text-center"><a href={`${PASSWORD_FORGOT_PATH}?way=seed`} class={linkClass}>{t('auth.mfaChallenge.withSeed')}</a></p>
-    )}
-
-    <div class="text-center text-xs text-fg-muted pt-3 border-t border-line-subtle">
-      {within ? (
-        <a href={back} class={backClass}>
-          <Icon name="arrow-left" />
-          <span>{t('auth.mfaChallenge.back')}</span>
-        </a>
-      ) : (
-        <form action="/api/auth/logout" method="POST" class="m-0">
-          <button type="submit" class={backClass}>
-            <Icon name="arrow-left" />
-            <span>{t('auth.mfaChallenge.backToLogin')}</span>
-          </button>
-        </form>
-      )}
-    </div>
   </div>
 </AuthLayout>
 
@@ -123,6 +93,8 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
   import { readAnswer } from '../../lib/api/client';
   import { watchSignOut } from '../../lib/auth/signOutForms';
   import { readCodeField, refuseCode } from '../../lib/ui/codeField';
+  import { hideAlert, showAlert } from '../../lib/ui/alert';
+  import { setButtonBusy } from '../../lib/ui/button';
 
   watchSignOut();
 
@@ -133,24 +105,13 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
   const hint = document.getElementById('mfa-challenge-hint');
   const sendAgain = document.getElementById('mfa-send-again-btn') as HTMLButtonElement | null;
   const sentAgain = document.getElementById('mfa-sent-again');
-  const alertBox = document.getElementById('mfa-challenge-alert');
-  const alertText = document.getElementById('mfa-challenge-alert-text');
   const submitBtn = document.getElementById('mfa-challenge-submit-btn') as HTMLButtonElement | null;
+  const title = document.getElementById('mfa-challenge-title');
 
-  const showAlert = (message: string) => {
-    if (alertText) alertText.textContent = message;
-    alertBox?.classList.remove('hidden');
-  };
+  const warn = (message: string) => showAlert('mfa-challenge-alert', message, 'warning');
   const clear = () => {
-    alertBox?.classList.add('hidden');
+    hideAlert('mfa-challenge-alert');
     if (sentAgain) sentAgain.textContent = '';
-  };
-
-  const setLoading = (loading: boolean) => {
-    if (submitBtn) submitBtn.disabled = loading;
-    submitBtn?.querySelector('.btn-text')?.classList.toggle('hidden', loading);
-    submitBtn?.querySelector('.btn-loading')?.classList.toggle('hidden', !loading);
-    submitBtn?.querySelector('.btn-loading')?.classList.toggle('flex', loading);
   };
 
   form?.addEventListener('realm:code-shape', () => {
@@ -159,13 +120,15 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
     // A recovery code turns the app off, so there is nothing to remember
     document.getElementById('challenge-remember-field')?.classList.toggle('hidden', recovery);
     if (hint) hint.textContent = recovery ? texts.fromRecovery : texts.fromApp;
+    if (title) title.textContent = recovery ? texts.recoveryTitle : texts.title;
   });
 
   /** Shows why it didn't work; when no code helps any more, only the way back is left */
   const refuse = (message: string | undefined, over: boolean) => {
-    showAlert(message ?? texts.serverError);
-    if (over) form?.classList.add('hidden');
-    if (over) hint?.classList.add('hidden');
+    warn(message ?? texts.serverError);
+    if (!over) return;
+    form?.setAttribute('hidden', '');
+    hint?.setAttribute('hidden', '');
   };
 
   sendAgain?.addEventListener('click', async () => {
@@ -179,7 +142,7 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
       } else refuse(data.text('error'), data.flag('restart'));
     } catch (err) {
       console.error('[auth] Asking for another code failed:', err);
-      showAlert(texts.serverError);
+      warn(texts.serverError);
     } finally {
       sendAgain.disabled = false;
     }
@@ -190,8 +153,8 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
     clear();
     const { code, shape } = readCodeField('challenge-code');
     const recovery = shape === 'recovery';
-    if (!code) return showAlert(texts.missingFields);
-    setLoading(true);
+    if (!code) return refuseCode('challenge-code', texts.missingFields);
+    setButtonBusy(submitBtn, true);
     try {
       const response = await apiFetch('/api/auth/mfa/challenge', {
         method: 'POST',
@@ -208,12 +171,17 @@ const backClass = 'inline-flex min-h-6 items-center justify-center gap-1.5 text-
         window.location.href = data.text('redirect') ?? '/dashboard';
         return;
       }
-      refuse(data.text('error'), data.flag('restart'));
-      if (response.status === 400) refuseCode('challenge-code');
+      setButtonBusy(submitBtn, false);
+      const reason = data.text('error');
+      if (response.status !== 400 || !reason || data.flag('restart')) return refuse(reason, data.flag('restart'));
+      // The code is wrong and another try is left
+      refuseCode('challenge-code', reason);
+      const label = submitBtn?.querySelector('.btn-text');
+      if (label) label.textContent = texts.again;
     } catch (err) {
       console.error('[auth] The second factor request failed:', err);
-      showAlert(texts.serverError);
+      warn(texts.serverError);
+      setButtonBusy(submitBtn, false);
     }
-    setLoading(false);
   });
 </script>

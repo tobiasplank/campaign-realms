@@ -3,17 +3,19 @@
 import Artwork from '../base/Artwork';
 import { formatMeasure } from '../../lib/ui/units';
 import type { ArtId } from '../../lib/art';
+import bandit from '../../data/srd-pictures/monster/bandit.avif?url';
+import leader from '../../data/srd-pictures/monster/bandit-captain.avif?url';
 import mistyStep from '../../data/srd-pictures/spell/misty-step.avif?url';
 import fireBolt from '../../data/srd-pictures/spell/fire-bolt.avif?url';
 import fireball from '../../data/srd-pictures/spell/fireball.avif?url';
 const { t, locale } = Astro.locals;
 
-const order: { name: string; art: ArtId; turn?: true }[] = [
+const order: { name: string; art?: ArtId; picture?: string; turn?: true }[] = [
   { name: t('home.fights.edda'), art: 'species-half-elf' },
   { name: t('home.fights.you'), art: 'species-tiefling-2', turn: true },
-  { name: t('home.fights.bandit'), art: 'monster-humanoid' },
+  { name: t('home.fights.bandit'), picture: bandit },
   { name: t('home.fights.marn'), art: 'species-dwarf' },
-  { name: t('home.fights.leader'), art: 'species-half-orc' },
+  { name: t('home.fights.leader'), picture: leader },
 ];
 const spells = [
   { picture: mistyStep, name: t('home.fights.mistyStep'), text: t('home.fights.mistyStepText', { distance: formatMeasure(30, 'foot', locale) }), hint: t('home.fights.mistyStepHint') },
@@ -24,9 +26,9 @@ const spells = [
 
 <div class="realm-home-fight">
   <ol class="realm-home-order" aria-label={t('home.fights.order')}>
-    {order.map(({ name, art, turn }) => (
+    {order.map(({ name, art, picture, turn }) => (
       <li data-turn={turn}>
-        <Artwork id={art} sizes="8rem" className="realm-painted-picture" />
+        {art ? <Artwork id={art} sizes="8rem" className="realm-painted-picture" /> : <img class="realm-painted-picture" src={picture} width="192" height="192" alt="" loading="lazy" decoding="async" />}
         <span class="realm-on-picture">{name}</span>
       </li>
     ))}

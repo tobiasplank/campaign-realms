@@ -2,13 +2,14 @@
 /**
  * The roadmap of the start page (redesign, stage 1): a way upon parchment.
  * Wide screens draw it as one winding way (src/lib/home/road.ts), narrow ones
- * as a list with the way beside it. Steps: src/lib/home/roadmap.ts.
+ * as a list; the script at the end draws the way beside it, through the marks
+ * of the steps, wherever their texts put them. Steps: src/lib/home/roadmap.ts.
  */
 import Artwork from '../base/Artwork';
-import BrandSeal from '../base/BrandSeal.astro';
 import Heading from '../base/Heading.astro';
 import { deckle, HERE, roadPlan, type Point } from '../../lib/home/road';
 import { ROAD_DONE, ROAD_NOW, ROAD_PLANNED, type RoadItemPicture } from '../../lib/home/roadmap';
+import seal from './pictures/seal.webp?url';
 import longsword from './pictures/item-longsword.webp?url';
 import lantern from './pictures/item-hooded-lantern.webp?url';
 import book from './pictures/item-book.webp?url';
@@ -33,9 +34,13 @@ const months = [...new Set(ROAD_DONE.map(({ date }) => month.format(new Date(dat
 ---
 
 <div class="realm-road" style={`--deckle:${deckle(7, 70, 60, 5)}`}>
-  <svg class="realm-road__way" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+  <svg class="realm-road__way" data-wide viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     <path data-walked d={plan.walked}></path>
     <path d={plan.ahead}></path>
+  </svg>
+  <svg class="realm-road__way" data-narrow aria-hidden="true">
+    <path data-walked></path>
+    <path></path>
   </svg>
 
   <Heading tagName="h3" class="realm-road__heading" data-part="done">{t('home.road.done')} <small>{months.join(' · ')}</small></Heading>
@@ -50,7 +55,7 @@ const months = [...new Set(ROAD_DONE.map(({ date }) => month.format(new Date(dat
 
   <p class="realm-road__here" style={at(HERE)}>
     <b>{t('home.road.here')}</b>
-    <BrandSeal size={60} />
+    <img src={seal} width="60" height="60" alt="" loading="lazy" decoding="async" />
   </p>
 
   <Heading tagName="h3" class="realm-road__heading" data-part="now">{t('home.road.now')}</Heading>
@@ -83,3 +88,28 @@ const months = [...new Set(ROAD_DONE.map(({ date }) => month.format(new Date(dat
     ))}
   </ol>
 </div>
+
+<script>
+  import { listPlan, type Point } from '../../lib/home/road';
+
+  const road = document.querySelector<HTMLElement>('.realm-road');
+  const way = road?.querySelector<SVGElement>('[data-narrow]');
+  const here = road?.querySelector<HTMLElement>('.realm-road__here');
+  const seal = here?.querySelector('img');
+  if (road && way && here && seal) {
+    const [walked, ahead] = way.querySelectorAll('path');
+    /** Where the mark of a step stands, on the parchment */
+    const mark = (step: HTMLElement): Point => {
+      const { left, top } = getComputedStyle(step, '::after');
+      return [step.offsetLeft + parseFloat(left), step.offsetTop + parseFloat(top)];
+    };
+    const marks = (part: string) => [...road.querySelectorAll<HTMLElement>(`ol[data-part="${part}"] > li`)].map(mark);
+    const draw = () => {
+      if (getComputedStyle(way).display === 'none') return;
+      const plan = listPlan(marks('done'), [here.offsetLeft + seal.offsetLeft + seal.offsetWidth / 2, here.offsetTop + seal.offsetTop + seal.offsetHeight / 2], [...marks('now'), ...marks('planned')], road.offsetHeight);
+      walked.setAttribute('d', plan.walked);
+      ahead.setAttribute('d', plan.ahead);
+    };
+    new ResizeObserver(draw).observe(road);
+  }
+</script>

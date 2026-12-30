@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanCode, codeLength, isCodeShape, wholeCode } from '../codeShapes';
+import { cleanCode, codeLength, isCodeShape, isOtherText, wholeCode } from '../codeShapes';
 
 describe('cleanCode', () => {
   it('leaves out dashes, spaces and what no longer fits', () => {
@@ -40,6 +40,14 @@ describe('wholeCode', () => {
     expect(wholeCode('app', 'abcdef')).toBeNull();
     expect(wholeCode('invite', 'https://example.test/dashboard')).toBeNull();
   });
+});
+
+it('tells other texts from parts of a code', () => {
+  expect(isOtherText('invite', 'https://campaign.example/dashboard')).toBe(true);
+  expect(isOtherText('app', 'Your code comes later')).toBe(true);
+  expect(isOtherText('invite', 'ABCDE-')).toBe(false);
+  expect(isOtherText('invite', 'https://campaign.example/join/ABCDE-FGHJK')).toBe(false);
+  expect(isOtherText('mail', 'ABCD-EFGH')).toBe(false);
 });
 
 it('knows its kinds', () => {

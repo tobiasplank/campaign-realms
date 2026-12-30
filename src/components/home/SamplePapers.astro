@@ -1,7 +1,8 @@
 ---
 /** A poster and a letter for the start page (redesign, stage 1), invented like the papers of the quests module */
 import { deckle } from '../../lib/home/road';
-import bandit from '../../data/srd-pictures/monster/bandit-captain.wide.avif?url';
+// A part of our own picture of the bandit captain
+import bandit from './pictures/wanted.webp?url';
 import seal from '../../styles/paint/seal.webp?url';
 const { t } = Astro.locals;
 ---
@@ -9,7 +10,7 @@ const { t } = Astro.locals;
 <div class="realm-home-papers">
   <div class="realm-home-paper" data-kind="wanted" style={`--deckle:${deckle(5, 34, 40, 4)}`}>
     <b class="text-3xl">{t('home.papers.wanted')}</b>
-    <img class="realm-painted-picture" src={bandit} width="569" height="320" alt="" loading="lazy" decoding="async" />
+    <img class="realm-painted-picture" src={bandit} width="340" height="211" alt="" loading="lazy" decoding="async" />
     <b class="text-2xl">{t('home.papers.wantedName')}</b>
     <p>{t('home.papers.wantedText')}<br />{t('home.papers.wantedReward')}</p>
   </div>

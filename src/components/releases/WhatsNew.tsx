@@ -11,7 +11,7 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/base';
 import { fetchWire } from '../../lib/api/client';
 import { looseObject } from '../../lib/api/wire';
-import { WHATS_NEW_OPEN_EVENT, WHATS_NEW_SEEN_EVENT, releaseDialogWire } from '../../lib/releases/wire';
+import { WHATS_NEW_OPEN_EVENT, WHATS_NEW_SEEN_EVENT } from '../../lib/releases/wire';
 import { ServerMessageError } from '../../lib/ui/serverMessage';
 import { showFailure } from '../../lib/ui/toast';
 
@@ -24,7 +24,10 @@ export type DialogData = Awaited<ReturnType<typeof load>>;
 
 const toError = (status: number, message: string | undefined) => (message ? new ServerMessageError(message, status) : new Error('releases'));
 
-const load = (view: 'unseen' | 'recent') => fetchWire(`/api/user/releases?view=${view}`, undefined, releaseDialogWire, toError, { requireSuccess: true });
+const load = async (view: 'unseen' | 'recent') => {
+  const { releaseDialogWire } = await import('../../lib/releases/dialogWire');
+  return fetchWire(`/api/user/releases?view=${view}`, undefined, releaseDialogWire, toError, { requireSuccess: true });
+};
 
 const markSeen = (ids: string[]) =>
   fetchWire('/api/user/releases', { method: 'POST', body: JSON.stringify({ ids }) }, looseObject({}), toError, { requireSuccess: true });

@@ -24,6 +24,9 @@ export function cleanCode(shape: CodeShape, text: string): string {
 // Mailed and recovery codes have no 0, 1, I and O (signInCode.ts, recoveryCodes.ts)
 const GROUPED = { mail: /(?<![0-9A-Z])[2-9A-HJ-NP-Z]{4}[-\u2010-\u2015][2-9A-HJ-NP-Z]{4}(?![0-9A-Z])/i, app: /(?<!\d)\d{3}\s?\d{3}(?!\d)/, invite: /(?<![0-9A-Z])[0-9A-Z]{5}[-\u2010-\u2015][0-9A-Z]{5}(?![0-9A-Z])/i };
 
+/** Whether a pasted text is something else than a code or a part of one: a wrong link, a sentence */
+export const isOtherText = (shape: CodeShape, text: string): boolean => wholeCode(shape, text) === null && letters(text).length > codeLength(shape);
+
 /** The one whole code a pasted text brings, also from a sentence around it or an invite link; null without one */
 export function wholeCode(shape: CodeShape, text: string): string | null {
   if (shape === 'invite') {

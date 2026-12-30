@@ -74,7 +74,7 @@ Icons used: `castle`, `chest`, `hood`, `person`, `shield`, `treasure-map`
 - Author: Simple Icons Collaborators (https://github.com/simple-icons/simple-icons)
 - License: CC0 1.0 (https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md)
 
-Icons used: `github`, `google`
+Icons used: `discord`, `github`, `google`
 
 ### Lucide
 

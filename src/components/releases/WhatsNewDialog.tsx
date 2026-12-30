@@ -111,7 +111,7 @@ export default function WhatsNewDialog({ lang, data: { slides, more }, onClose: 
       <div className="realm-whats-new" aria-live="polite">
         <NoteScene />
         {slide ? (
-          <div key={index} className="space-y-4">
+          <div key={index} className="realm-whats-new__slide space-y-4">
             <FullPicture slide={slide} labels={view} />
             {slide.body && <p className="whitespace-pre-line text-sm text-fg">{slide.body}</p>}
             <NotePoints points={slide.points} />

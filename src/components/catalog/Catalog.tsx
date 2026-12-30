@@ -33,6 +33,7 @@ import { localize } from '../../lib/srd/content';
 import type { Identity } from '../../lib/crypto/identity';
 import type { SrdIndexEntry } from '../../lib/campaignContent/resolve';
 import { groupCatalog, type CatalogGroup, type CatalogIndex } from '../../lib/catalog/model';
+import { ContentRequestError } from '../../lib/campaignContent/client';
 import { loadStoredIndex, saveIndex, syncCatalog, type CampaignSource, type CatalogCampaign } from '../../lib/catalog/sync';
 import { activeFilters, CATALOG_TABS, filterGroups, NO_FILTERS, tabOf, type CatalogTab } from '../../lib/catalog/view';
 import '../../styles/catalog.css';
@@ -88,7 +89,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
   const checking = useDelayedFlag(status === 'syncing');
   const [index, setIndex] = useState<CatalogIndex | null>(null);
   const [sources, setSources] = useState<Map<string, CampaignSource>>(new Map());
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveFailed, setSaveFailed] = useState<string | null>(null);
   const indexRef = useRef<CatalogIndex | null>(null);
   const revisionRef = useRef(0);
   // Saves run one after another, so each one builds on the previous revision
@@ -103,20 +104,21 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
   /** The row an entry was opened from gets the focus back */
   const focusBack = useRef<string | null>(null);
 
+  const saveFailedText = t.indexSaveFailed;
   const persist = useCallback(
     (value: CatalogIndex) => {
       saving.current = saving.current.then(async () => {
         try {
           const stored = await saveIndex(value, identity, revisionRef.current);
           revisionRef.current = stored.revision;
-          setSaveFailed(false);
+          setSaveFailed(null);
         } catch (err) {
           console.error('[catalog] Saving the index failed:', err);
-          setSaveFailed(true);
+          setSaveFailed((err instanceof ContentRequestError && err.message) || saveFailedText);
         }
       });
     },
-    [identity],
+    [identity, saveFailedText],
   );
 
   /** Brings the shown index up to date; the list stays visible meanwhile */
@@ -201,16 +203,14 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
   }
   if (status === 'failed' || !index) {
     return (
-      <Alert
-        tone="danger"
-        title={t.loadFailedTitle}
-        action={
-          <Button variant="ghost" onClick={() => void load()}>
+      <Alert tone="danger" title={t.loadFailedTitle}>
+        {t.loadFailed}
+        {/* Below the words: beside them a phone leaves three narrow lines */}
+        <span className="mt-1 block">
+          <Button variant="ghost" className="-ml-3" onClick={() => void load()}>
             {t.retry}
           </Button>
-        }
-      >
-        {t.loadFailed}
+        </span>
       </Alert>
     );
   }
@@ -282,7 +282,7 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
           {formatMessage(failedCampaigns === 1 ? t.campaignsFailed.one : t.campaignsFailed.several, { count: failedCampaigns })}
         </Alert>
       )}
-      {saveFailed && <Alert tone="danger">{t.indexSaveFailed}</Alert>}
+      {saveFailed && <Alert tone="danger">{saveFailed}</Alert>}
 
       {groups.length === 0 ? (
         <EmptyArt size="stage" art="empty-wiki" title={campaigns.length === 0 ? t.noCampaignsTitle : t.emptyTitle}>

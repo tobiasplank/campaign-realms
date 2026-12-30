@@ -1,0 +1,23 @@
+---
+/**
+ * After the first of the two links that change the address of an account
+ * (src/pages/api/auth/confirm.ts): what is still missing and where to go on.
+ */
+import AuthLayout from '../../layouts/AuthLayout.astro';
+import Heading from '../../components/base/Heading.astro';
+import Link from '../../components/base/Link.astro';
+import { safeRedirectPath } from '../../lib/http';
+import '../../styles/auth.css';
+const { t, user } = Astro.locals;
+
+const next = safeRedirectPath(Astro.url.searchParams.get('redirect'));
+---
+
+<AuthLayout title={t('auth.addressChange.title')} scene="mail">
+  <Heading tagName="h1">{t('auth.addressChange.title')}</Heading>
+  <p class="realm-auth__lead">{t('auth.addressChange.text')}</p>
+  <p class="realm-auth__lead">{t('auth.addressChange.until')}</p>
+  <div class="realm-auth__ways">
+    <Link href={user ? next : `/login?redirect=${encodeURIComponent(next)}`} variant="primary">{t(user ? 'auth.addressChange.on' : 'auth.addressChange.toLogin')}</Link>
+  </div>
+</AuthLayout>

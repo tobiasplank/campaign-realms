@@ -27,44 +27,76 @@
   transition: background-color 0s 100000s;
 }
 
+/* Drawn only: a tap on a place goes through to the input below it */
 .realm-code__places {
+  pointer-events: none;
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 0.375rem;
 }
 
+/* Each place a painted tile over a brushed line, as the other fields */
 .realm-code__place {
+  position: relative;
   display: flex;
   flex: 1 1 0;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  max-width: 3rem;
-  height: 3rem;
-  border: 1px solid var(--realm-border-control);
-  border-radius: 0.5rem;
-  background-color: var(--realm-bg-sunken);
-  color: var(--realm-text-primary);
-  font-size: 1.25rem;
-  font-variant-numeric: tabular-nums;
-  box-shadow: var(--input-inset-shadow);
+  max-width: 4.25rem;
+  height: 3.5rem;
+  border: 1px solid transparent;
+  border-image: var(--realm-leaf-field) 24 fill / 12px / 0 round;
+  font-family: var(--font-serif);
+  font-size: clamp(1.25rem, 6vw, 1.625rem);
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--realm-ink);
 }
 
-.realm-code__place[data-active] {
-  border-color: var(--input-focus-border);
-  box-shadow: 0 0 0 3px var(--input-focus-ring), var(--input-inset-shadow);
+.realm-code__place::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.1875rem -3px;
+  height: 4px;
+  background: var(--realm-ink-soft);
+  mask: var(--realm-line-gold);
 }
 
-.realm-code__input[aria-invalid="true"] ~ .realm-code__places .realm-code__place {
-  border-color: var(--realm-status-danger-border);
+.realm-code__place[data-active]::after {
+  bottom: -5px;
+  height: 8px;
+  background: var(--realm-lamp);
+}
+
+/* Where the next one goes */
+.realm-code__place[data-active]:empty::before {
+  content: "";
+  width: 2px;
+  height: 1.5rem;
+  background: var(--realm-lamp);
+}
+
+.realm-code__input[aria-invalid="true"] ~ .realm-code__places .realm-code__place::after {
+  bottom: -5px;
+  height: 7px;
+  background: var(--realm-danger-line);
+}
+
+@media (forced-colors: active) {
+  .realm-code__place {
+    border-color: CanvasText;
+  }
+
+  .realm-code__place[data-active] {
+    border-color: Highlight;
+  }
 }
 
 [data-code-plain] .realm-code {
   border: 1px solid var(--realm-border-control);
-  border-radius: 0.5rem;
   background-color: var(--realm-bg-sunken);
-  height: 3rem;
+  height: 3.25rem;
 }
 
 [data-code-plain] .realm-code__input {
@@ -79,7 +111,12 @@
 
 .realm-code__dash {
   flex: none;
-  color: var(--realm-text-muted);
+  width: 0.5rem;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--realm-ink-soft);
+  color: transparent;
 }
 
 .realm-code-paste,
@@ -87,9 +124,20 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  min-height: 1.5rem;
-  color: var(--realm-text-accent);
+  min-height: 1.75rem;
+  color: var(--realm-action);
   font-size: var(--text-xs);
-  text-decoration: underline;
+  font-weight: 700;
   cursor: pointer;
+}
+
+.realm-code-paste:hover,
+.realm-code-switch:hover {
+  color: var(--realm-action-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.realm-code-switch {
+  min-height: 2.75rem;
 }

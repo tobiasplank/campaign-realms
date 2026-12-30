@@ -9,9 +9,7 @@ import { ART, ART_CATALOG, WEBP_MAX, type ArtId, type ArtImage, type ArtKind } f
 
 export { ART_CATALOG, type ArtId, type ArtImage, type ArtKind };
 
-const AUTH_SLOTS = ['auth-tower', 'auth-tavern', 'auth-camp', 'auth-gate'] as const satisfies readonly ArtId[];
 const BANNER_SLOTS = ['banner-forest', 'banner-coast', 'banner-mountains', 'banner-city', 'banner-underdark', 'banner-desert', 'banner-ice'] as const satisfies readonly ArtId[];
-export type AuthScene = (typeof AUTH_SLOTS)[number];
 export type BannerPreset = (typeof BANNER_SLOTS)[number];
 
 /** True for an id of the catalog (painted or not) */
@@ -20,8 +18,19 @@ export const isArtId = (id: unknown): id is ArtId => typeof id === 'string' && O
 /** The painted picture of a slot, or null while the slot has none */
 export const artFor = (id: ArtId): ArtImage | null => ART[id] ?? null;
 
-/** Sign-in scenes with a painted picture */
-export const AUTH_SCENES: readonly AuthScene[] = AUTH_SLOTS.filter((id) => artFor(id) !== null);
+/** The painting of a sign-in page for each mode, and where its picture is cut (`object-position`) */
+export const AUTH_SCENES = {
+  login: { dark: ['auth-tavern', '34% 45%'], light: ['banner-village', '12% 45%'] },
+  register: { dark: ['auth-tower', '66% 45%'], light: ['auth-gate', '30% 45%'] },
+  invite: { dark: ['auth-camp', '50% 45%'], light: ['banner-road', '50% 45%'] },
+  mail: { dark: ['auth-camp', '50% 45%'], light: ['banner-forest', '62% 45%'] },
+  password: { dark: ['banner-coast', '92% 45%'], light: ['banner-road', '50% 45%'] },
+  code: { dark: ['banner-outpost', '50% 45%'], light: ['banner-outpost', '50% 45%'] },
+  vault: { dark: ['banner-mountains', '40% 45%'], light: ['banner-mountains', '45% 45%'] },
+  admin: { dark: ['auth-tower', '66% 45%'], light: ['auth-tower', '66% 45%'] },
+} as const satisfies Record<string, Record<'dark' | 'light', readonly [ArtId, string]>>;
+
+export type AuthScene = keyof typeof AUTH_SCENES;
 
 /** Banner presets of the campaign wizard: only painted ones */
 export const BANNER_PRESETS: readonly BannerPreset[] = BANNER_SLOTS.filter((id) => artFor(id) !== null);

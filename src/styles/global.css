@@ -100,7 +100,7 @@
     --realm-bg-card-hero: var(--realm-bg-card);
     --realm-bg-field: color-mix(in srgb, var(--realm-tint) 11%, var(--realm-ground));
     /* Panels that lie over the page: menus, dialogs, drawers */
-    --realm-bg-panel: color-mix(in srgb, var(--realm-tint) 5%, var(--realm-ground));
+    --realm-bg-panel: color-mix(in srgb, var(--realm-well) 35%, var(--realm-ground));
     /* Menus and lists over the page: lighter than the cards behind them, with a fine edge */
     --realm-bg-raised: color-mix(in srgb, var(--realm-tint) 13%, var(--realm-ground));
     --realm-raised-edge: color-mix(in srgb, var(--realm-ink) 45%, transparent);
@@ -735,13 +735,21 @@
   flex-direction: column;
   /* dvh: on phones vh counts the browser bar's room too (S8) */
   max-height: 85dvh;
-  border-top: 1px solid var(--realm-border-accent);
-  border-radius: 1rem 1rem 0 0;
-  /* Opaque: the page is not dimmed behind it, so nothing may show through */
-  background: linear-gradient(var(--realm-dropdown-bg), var(--realm-dropdown-bg)), var(--realm-bg-canvas);
-  box-shadow: var(--realm-dropdown-shadow);
+  isolation: isolate;
+  /* The page is not dimmed behind it: the shadow lifts it off, along the torn edge */
+  filter: drop-shadow(0 0 0.75px var(--realm-raised-edge)) drop-shadow(0 -4px 16px rgba(6, 10, 4, 0.45));
   outline: none;
   animation: realm-drawer-up 180ms ease-out;
+}
+
+/* Painted like a dialog, uneven only toward the page: the other sides are the edge of the screen */
+.realm-drawer__panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 -8px -8px;
+  background: var(--realm-bg-panel);
+  clip-path: var(--realm-cut-sheet);
 }
 
 @media (min-width: 768px) {
@@ -750,10 +758,11 @@
     left: auto;
     width: min(30rem, 100%);
     max-height: none;
-    border-top: 0;
-    border-left: 1px solid var(--realm-border-accent);
-    border-radius: 0;
     animation-name: realm-drawer-in;
+  }
+
+  .realm-drawer__panel::before {
+    inset: -8px -8px -8px 0;
   }
 }
 
@@ -761,35 +770,63 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid var(--realm-border-subtle);
+  gap: 0.75rem;
+  padding: 1.25rem 0.75rem 0.5rem 1.5rem;
+}
+
+.realm-drawer__title {
+  font-family: var(--realm-font-heading);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--realm-ink);
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .realm-drawer__close {
-  display: inline-flex;
+  display: inline-grid;
   flex-shrink: 0;
-  padding: 0.375rem;
-  border-radius: 0.5rem;
-  color: var(--realm-text-muted);
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-top: -0.375rem;
+  font-size: 1.25rem;
+  color: var(--realm-ink-soft);
   cursor: pointer;
 }
 
 .realm-drawer__close:hover,
 .realm-drawer__close:focus-visible {
-  color: var(--realm-text-primary);
-  background-color: var(--realm-bg-card-hover);
+  color: var(--realm-ink);
 }
 
 .realm-drawer__body {
   flex: 1;
   overflow-y: auto;
-  padding: 1.25rem 1.5rem;
+  overscroll-behavior: contain;
+  padding: 0.75rem 1.5rem 1.5rem;
 }
 
 .realm-drawer__footer {
-  padding: 1rem 1.5rem;
-  border-top: 1px solid var(--realm-border-subtle);
+  position: relative;
+  padding: 0.75rem 1.5rem calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+.realm-drawer__footer::before {
+  content: "";
+  position: absolute;
+  inset: 0 1.25rem auto;
+  height: 2px;
+  background: var(--realm-ink);
+  opacity: 0.22;
+  mask: var(--realm-line-thin);
+}
+
+@media (forced-colors: active) {
+  .realm-drawer__panel {
+    border: 1px solid;
+  }
 }
 
 @keyframes realm-drawer-in {

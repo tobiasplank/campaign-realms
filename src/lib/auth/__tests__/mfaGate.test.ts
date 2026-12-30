@@ -25,7 +25,7 @@ describe('mfaGate', () => {
   });
 
   it('keeps the challenge, login and logout reachable with an aal1 session', () => {
-    for (const path of ['/login/mfa', '/api/auth/mfa/challenge', '/api/auth/login', '/api/auth/logout', '/imprint']) {
+    for (const path of ['/login/mfa', '/api/auth/mfa/challenge', '/api/auth/login', '/api/auth/logout', '/api/user/language', '/imprint']) {
       expect(mfaGate(path, pending, false)).toBe('pass');
     }
   });

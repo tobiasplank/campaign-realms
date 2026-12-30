@@ -32,7 +32,7 @@
 }
 
 .realm-tree-screen:focus-visible {
-  outline: 2px solid var(--realm-focus-ring);
+  outline: 2px solid var(--realm-border-accent-strong);
   outline-offset: -3px;
 }
 

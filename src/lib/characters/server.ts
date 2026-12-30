@@ -367,8 +367,9 @@ export async function loadCampaignCharacters(
       if (!envelope) continue;
       const keys = (grants ?? []).flatMap((grant) => {
         const recipientKind = toCampaignRecipientKind(grant.recipient_kind);
-        const wrappedKey = byteaToBase64(grant.wrapped_key);
         if (grant.character_id !== character.id || grant.section !== section || grant.key_version !== row.key_version) return [];
+        // Only for the grants of this section: converting every key for every section holds up the server
+        const wrappedKey = byteaToBase64(grant.wrapped_key);
         if (!recipientKind || !wrappedKey || grant.campaign_key_version === null) return [];
         return [{ recipientKind, campaignKeyVersion: grant.campaign_key_version, wrappedKey }];
       });

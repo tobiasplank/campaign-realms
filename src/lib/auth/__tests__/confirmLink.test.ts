@@ -26,7 +26,7 @@ beforeEach(() => void Object.assign(server, { session: null, email: 'old@example
 afterEach(() => vi.restoreAllMocks());
 
 it('keeps the remembered devices after the first link, while the old address stays', async () => {
-  expect(await open()).toContain('emailChangePartial');
+  expect(await open()).toContain('/login/address-changed?redirect=');
   expect([server.forgot, server.mails]).toEqual([[], []]);
 });
 

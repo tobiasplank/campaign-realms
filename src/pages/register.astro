@@ -9,12 +9,14 @@ import { safeRedirectPath } from '../lib/http';
 import AuthLayout from '../layouts/AuthLayout.astro';
 import RegisterForm from '../components/auth/RegisterForm.astro';
 import OAuthButtons from '../components/auth/OAuthButtons.astro';
-import EmptyState from '../components/base/EmptyState.astro';
+import Heading from '../components/base/Heading.astro';
+import Link from '../components/base/Link.astro';
 import CodeField from '../components/base/CodeField.astro';
 import Button from '../components/base/Button.astro';
 import { getSystemSettings } from '../lib/settings';
 import { createSupabaseServerClient } from '../lib/supabase';
 import { invitePath, isInviteCode, normalizeInviteCode } from '../lib/campaign/invites';
+import '../styles/auth.css';
 const { t } = Astro.locals;
 
 const requestedRedirect = Astro.url.searchParams.get('redirect');
@@ -25,18 +27,17 @@ const { registration_open: registrationOpen } = await getSystemSettings();
 let inviteCode: string | null = null;
 let inviteValid = false;
 let inviteTarget: string | null = null;
-if (inviteParam) {
-  const code = normalizeInviteCode(inviteParam);
-  if (isInviteCode(code)) {
-    const supabase = createSupabaseServerClient(Astro);
-    const [{ data: valid }, { data: target }] = await Promise.all([
-      supabase.rpc('check_registration_invite', { p_code: code }),
-      supabase.rpc('registration_invite_target', { p_code: code }),
-    ]);
-    inviteValid = valid === true;
-    inviteCode = inviteValid ? code : null;
-    inviteTarget = inviteValid && typeof target === 'string' && isInviteCode(target) ? target : null;
-  }
+const code = inviteParam ? normalizeInviteCode(inviteParam) : '';
+const inviteRead = isInviteCode(code);
+if (inviteRead) {
+  const supabase = createSupabaseServerClient(Astro);
+  const [{ data: valid }, { data: target }] = await Promise.all([
+    supabase.rpc('check_registration_invite', { p_code: code }),
+    supabase.rpc('registration_invite_target', { p_code: code }),
+  ]);
+  inviteValid = valid === true;
+  inviteCode = inviteValid ? code : null;
+  inviteTarget = inviteValid && typeof target === 'string' && isInviteCode(target) ? target : null;
 }
 
 // A link coupled to a campaign invite leads to its join page after confirming
@@ -45,25 +46,30 @@ const showForm = registrationOpen || inviteValid;
 const loginHref = `/login${redirect ? `?redirect=${encodeURIComponent(redirect)}` : ''}`;
 ---
 
-<AuthLayout title={t('auth.register.title')}>
+<AuthLayout title={t(showForm ? 'auth.register.title' : inviteRead ? 'auth.register.inviteInvalidTitle' : 'auth.register.closedTitle')} scene={showForm ? 'register' : 'invite'} back="/login">
   {showForm ? (
-    <>
-      <RegisterForm redirect={redirect} errorMessage={errorParam} inviteCode={inviteCode} />
+    <RegisterForm redirect={redirect} errorMessage={errorParam} inviteCode={inviteCode}>
       {registrationOpen && <OAuthButtons redirect={redirect} />}
-    </>
+    </RegisterForm>
   ) : (
-    <div class="space-y-6 w-full">
-    <EmptyState
-      icon="lock"
-      title={inviteParam ? t('auth.register.inviteInvalidTitle') : t('auth.register.closedTitle')}
-      description={inviteParam ? t('auth.register.inviteInvalidText') : t('auth.register.closedText')}
-      primaryAction={{ label: t('auth.register.loginLink'), href: loginHref, icon: 'log-in' }}
-    />
-    <form action="/register" method="GET" class="space-y-4">
+    <form action="/register" method="GET">
+      <Heading tagName="h1">{t(inviteRead ? 'auth.register.inviteInvalidTitle' : 'auth.register.closedTitle')}</Heading>
+      <p class="realm-auth__lead mb-5">{t(inviteRead ? 'auth.register.inviteInvalidText' : 'auth.register.closedText')}</p>
       {requestedRedirect && <input type="hidden" name="redirect" value={redirect} />}
-      <CodeField id="register-invite" name="invite" shape="invite" label={t('invites.join.codeLabel')} hint={t('auth.register.inviteCodeHint')} required />
-      <Button type="submit" variant="primary" fullWidth>{t('auth.register.inviteContinue')}</Button>
+      <CodeField
+        id="register-invite"
+        name="invite"
+        shape="invite"
+        label={t('invites.join.codeLabel')}
+        value={inviteRead ? code : undefined}
+        error={inviteRead ? t('auth.register.inviteInvalid') : inviteParam ? t('auth.register.inviteUnread') : undefined}
+        required
+      />
+      <div class="realm-auth__ways">
+        <Button type="submit">{t(inviteRead ? 'auth.register.inviteOther' : 'auth.register.inviteContinue')}</Button>
+      </div>
+      {!inviteRead && <p class="realm-auth__note">{t('auth.register.inviteCodeHint')}</p>}
+      <p class="mt-2 text-center"><Link href={loginHref}>{t('auth.register.haveAccount')}</Link></p>
     </form>
-    </div>
   )}
 </AuthLayout>

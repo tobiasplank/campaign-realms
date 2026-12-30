@@ -10,63 +10,72 @@ import Input from '../../components/base/Input.astro';
 import Heading from '../../components/base/Heading.astro';
 import Link from '../../components/base/Link.astro';
 import SegmentedControl from '../../components/base/SegmentedControl.astro';
+import LinkExpired from '../../components/auth/LinkExpired.astro';
+import Button from '../../components/base/Button.astro';
 import SeedPasswordReset from '../../components/auth/SeedPasswordReset';
 import { getTranslations } from '../../i18n';
 import { messagesAttribute } from '../../lib/ui/pageMessages';
+import '../../styles/auth.css';
 const { t } = Astro.locals;
 
 // From the code page: without the mailbox only the recovery seed helps
 const way = Astro.url.searchParams.get('way') === 'seed' ? 'seed' : 'email';
-const errorParam = Astro.url.searchParams.get('error');
-const errorMessage = errorParam === 'resetExpired' ? t('auth.errors.resetExpired') : '';
-const dictionary = getTranslations(Astro.locals.locale).auth;
-const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.forgot.sent });
+const expired = Astro.url.searchParams.get('error') === 'resetExpired';
+const { auth: dictionary, identity } = getTranslations(Astro.locals.locale);
+const pageTexts = messagesAttribute({ ...dictionary.errors, sentAgain: dictionary.forgot.sentAgain });
 ---
 
-<AuthLayout title={t('auth.forgot.title')}>
-  <div class="space-y-5">
-    <div class="space-y-3 text-center">
-      <Heading tagName="h2" tagSize="h2" class="font-bold">{t('auth.forgot.title')}</Heading>
-      <SegmentedControl
-        group="forgot-method"
-        label={t('auth.seedReset.tabsLabel')}
-        value={way}
-        options={[
-          { value: 'email', label: t('auth.seedReset.tabEmail') },
-          { value: 'seed', label: t('auth.seedReset.tabSeed') },
-        ]}
-      />
-    </div>
-
-    <div data-forgot-method="email" hidden={way !== 'email'}>
-      <Form
-        id="forgot-form"
-        subtitle={t('auth.forgot.subtitle')}
-        submitText={t('auth.forgot.submitButton')}
-        loadingText={t('auth.forgot.loadingButton')}
-        errorMessage={errorMessage}
-        successMessage=""
-      >
-        <Input
-          label={t('auth.forgot.emailLabel')}
-          name="email"
-          type="email"
-          placeholder={t('auth.forgot.emailPlaceholder')}
-          required={true}
-          autocomplete="email"
+<AuthLayout title={t(expired ? 'auth.forgot.expiredTitle' : 'auth.forgot.title')} scene="password" back="/login">
+  {expired ? (
+    <LinkExpired />
+  ) : (
+    <>
+      <div id="forgot-main">
+        <Heading tagName="h1">{t('auth.forgot.title')}</Heading>
+        <SegmentedControl
+          group="forgot-method"
+          class="mb-4 mt-3"
+          label={t('auth.seedReset.tabsLabel')}
+          value={way}
+          options={[
+            { value: 'email', label: t('auth.seedReset.tabEmail') },
+            { value: 'seed', label: t('auth.seedReset.tabSeed') },
+          ]}
         />
-        <p class="text-2xs text-fg-muted leading-relaxed">{t('auth.forgot.vaultHint')}</p>
-      </Form>
-    </div>
 
-    <div data-forgot-method="seed" hidden={way !== 'seed'}>
-      <SeedPasswordReset client:load labels={dictionary.seedReset} errors={dictionary.errors} codeLabels={{ codeField: dictionary.codeField, mfaChallenge: dictionary.mfaChallenge }} />
-    </div>
+        <div data-forgot-method="email" hidden={way !== 'email'}>
+          <Form id="forgot-form" subtitle={t('auth.forgot.subtitle')} submitText={t('auth.forgot.submitButton')} loadingText={t('auth.forgot.loadingButton')}>
+            <Input label={t('auth.forgot.emailLabel')} name="email" type="email" required={true} autocomplete="email" />
+            <p slot="footer" class="realm-auth__note">{t('auth.forgot.vaultHint')}</p>
+          </Form>
+        </div>
 
-    <div class="text-center text-xs pt-3 border-t border-line-subtle">
-      <Link href="/login" variant="ghost" class="font-semibold">{t('auth.forgot.backToLogin')}</Link>
-    </div>
-  </div>
+        <div data-forgot-method="seed" hidden={way !== 'seed'}>
+          <SeedPasswordReset
+            client:load
+            labels={dictionary.seedReset}
+            errors={dictionary.errors}
+            words={identity.words}
+            codeLabels={{ codeField: dictionary.codeField, mfaChallenge: dictionary.mfaChallenge }}
+          />
+        </div>
+
+        <p class="mt-2 text-center"><Link href="/login">{t('auth.forgot.backToLogin')}</Link></p>
+      </div>
+
+      <section id="forgot-sent" hidden>
+        <Heading tagName="h1" tabindex="-1" class="outline-none">{t('auth.forgot.sentTitle')}</Heading>
+        <p class="realm-auth__lead">{t('auth.forgot.sent')}</p>
+        <p class="realm-auth__lead"><strong>{t('auth.forgot.nothing')}</strong> {t('auth.forgot.nothingText')}</p>
+        <div class="realm-auth__ways">
+          <Link href="/login" variant="primary">{t('auth.forgot.toLogin')}</Link>
+          <Button variant="ghost" id="forgot-again">{t('auth.forgot.sendAgain')}</Button>
+          <p id="forgot-again-status" class="text-xs text-fg-secondary" role="status"></p>
+        </div>
+        <p class="realm-auth__note">{t('auth.forgot.vaultHint')}</p>
+      </section>
+    </>
+  )}
 </AuthLayout>
 
 <div id="forgot-texts" data-messages={pageTexts} hidden></div>
@@ -76,6 +85,7 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
   import { hideAlert, showAlert } from '../../lib/ui/alert';
   import { pageMessages } from '../../lib/ui/pageMessages';
   import { readAnswer } from '../../lib/api/client';
+  import { setButtonBusy } from '../../lib/ui/button';
   import type { ChoiceChangeDetail } from '../../lib/ui/choice-group';
 
   document.addEventListener('choice-change', (event) => {
@@ -89,32 +99,43 @@ const pageTexts = messagesAttribute({ ...dictionary.errors, sent: dictionary.for
   const texts = pageMessages('forgot-texts');
   const form = document.getElementById('forgot-form') as HTMLFormElement | null;
   const submitBtn = document.getElementById('forgot-form-submit-btn') as HTMLButtonElement | null;
+  const sent = document.getElementById('forgot-sent');
+  const again = document.getElementById('forgot-again') as HTMLButtonElement | null;
+  const status = document.getElementById('forgot-again-status');
 
-  const showError = (key: string) => showAlert('forgot-form-error-alert', texts[key] ?? texts.unknownError, 'danger');
-
-  form?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    hideAlert('forgot-form-error-alert');
-    if (submitBtn) submitBtn.disabled = true;
-    const email = new FormData(form).get('email')?.toString() ?? '';
+  /** Asks for the link; the answer is what went wrong, or null */
+  async function send(): Promise<string | null> {
+    if (!form) return texts.unknownError;
     try {
       const response = await apiFetch('/api/auth/forgot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: new FormData(form).get('email')?.toString() ?? '' }),
       });
-      const data = await readAnswer(response);
-      const error = data.text('error');
-      if (!response.ok || error) {
-        showError(error ?? 'serverError');
-        if (submitBtn) submitBtn.disabled = false;
-        return;
-      }
-      form.classList.add('hidden');
-      showAlert('forgot-form-success-alert', texts.sent, 'success');
+      const error = (await readAnswer(response)).text('error');
+      return response.ok && !error ? null : texts[error ?? 'serverError'] ?? texts.unknownError;
     } catch {
-      showError('serverError');
-      if (submitBtn) submitBtn.disabled = false;
+      return texts.serverError;
     }
+  }
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    hideAlert('forgot-form-error-alert');
+    setButtonBusy(submitBtn, true);
+    const problem = await send();
+    setButtonBusy(submitBtn, false);
+    if (problem) return showAlert('forgot-form-error-alert', problem, 'warning');
+    document.getElementById('forgot-main')?.setAttribute('hidden', '');
+    sent?.removeAttribute('hidden');
+    sent?.querySelector('h1')?.focus();
+  });
+
+  again?.addEventListener('click', async () => {
+    again.disabled = true;
+    if (status) status.textContent = '';
+    const problem = await send();
+    if (status) status.textContent = problem ?? texts.sentAgain;
+    again.disabled = false;
   });
 </script>

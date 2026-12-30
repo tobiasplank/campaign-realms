@@ -8,14 +8,18 @@
  *   tab of its own (`ownTab`) it closes itself afterwards.
  * Both skip themselves when nothing is left to do.
  */
+import '../../styles/auth.css';
 import { useCallback, useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Icon from '../base/Icon';
+import StepTitle from '../auth/StepTitle';
 import { loadIdentityState, type IdentityState } from '../../lib/crypto/identity';
 import { keepsIdentity } from '../../lib/crypto/identitySession';
 import { forgetSeedUnconfirmed, isSeedUnconfirmed } from '../../lib/crypto/seedConfirmed';
 import { onIdentityUnlocked } from '../../lib/realtime/events';
+import type { AlertTone } from '../../lib/ui/alert';
+import { leadSentence } from '../../lib/ui/leadSentence';
 import { forgetUnlockRedirect } from '../../lib/ui/unlockStep';
 import { VaultCreateForm, VaultSeedPanel, VaultUnlockForm, type IdentityLabels } from './VaultForms';
 
@@ -97,26 +101,49 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
     );
   }
 
+  const title = mode === 'onboarding' ? labels.createTitle : labels.unlockTitle;
+  const note = (tone: AlertTone, message: string) => {
+    const lead = leadSentence(message);
+    return (
+      <Alert tone={tone} title={lead.title}>
+        {lead.text}
+      </Alert>
+    );
+  };
+
   if (view.kind === 'error') {
     return (
       <div className="space-y-4">
-        <Alert tone="danger">{labels.loadFailed}</Alert>
-        <Button variant="secondary" size="sm" icon="rotate-ccw" onClick={() => setAttempt((count) => count + 1)}>
-          {labels.retry}
-        </Button>
+        <StepTitle>{title}</StepTitle>
+        {note('warning', labels.loadFailed)}
+        <div className="realm-auth__ways">
+          <Button variant="primary" onClick={() => setAttempt((count) => count + 1)}>
+            {labels.retry}
+          </Button>
+        </div>
       </div>
     );
   }
 
-  if (view.kind === 'done') return <Alert tone="success">{labels.unlockedClose}</Alert>;
+  if (view.kind === 'done') {
+    return (
+      <div className="space-y-4">
+        <StepTitle focus>{title}</StepTitle>
+        {note('success', labels.unlockedClose)}
+      </div>
+    );
+  }
 
   if (view.kind === 'no-seed') {
     return (
       <div className="space-y-4">
-        <Alert tone="info">{labels.seedUnconfirmed}</Alert>
-        <Button variant="primary" size="sm" onClick={leave}>
-          {labels.continue}
-        </Button>
+        <StepTitle focus>{title}</StepTitle>
+        {note('info', labels.seedUnconfirmed)}
+        <div className="realm-auth__ways">
+          <Button variant="primary" onClick={leave}>
+            {labels.continue}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -124,11 +151,14 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
   if (view.kind === 'not-kept') {
     return (
       <div className="space-y-4">
-        <Alert tone="warning">{labels.notKept}</Alert>
-        {view.noSeed && <Alert tone="info">{labels.seedUnconfirmed}</Alert>}
-        <a href={redirect} className="realm-btn realm-btn--secondary realm-btn--sm">
-          {labels.continue}
-        </a>
+        <StepTitle focus>{title}</StepTitle>
+        {note('warning', labels.notKept)}
+        {view.noSeed && note('info', labels.seedUnconfirmed)}
+        <div className="realm-auth__ways">
+          <a href={redirect} className="realm-btn realm-btn--ghost realm-btn--md">
+            {labels.continue}
+          </a>
+        </div>
       </div>
     );
   }
@@ -138,7 +168,7 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
   }
 
   if (view.kind === 'seed') {
-    return <VaultSeedPanel mnemonic={view.mnemonic} labels={labels} requireConfirm onDone={leave} />;
+    return <VaultSeedPanel mnemonic={view.mnemonic} labels={labels} step onDone={leave} />;
   }
 
   return (
@@ -149,7 +179,7 @@ export default function VaultFlow({ mode, userId, labels, redirect, ownTab = fal
       onUnlocked={() => void finish()}
       footer={
         !ownTab && (
-          <a href={redirect} className="text-xs text-fg-muted underline-offset-2 hover:underline hover:text-fg">
+          <a href={redirect} className="realm-btn realm-btn--ghost realm-btn--md">
             {labels.unlockLater}
           </a>
         )

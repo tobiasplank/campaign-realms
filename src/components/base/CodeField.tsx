@@ -6,6 +6,7 @@
 import '../../styles/code-field.css';
 import { Fragment, useEffect, useId, useRef } from 'react';
 import { wireCodeField } from '../../lib/ui/codeField';
+import Icon from './Icon';
 import { CODE_GROUPS } from '../../lib/ui/codeShapes';
 import type { TranslationDictionary } from '../../i18n/en';
 
@@ -26,7 +27,7 @@ export default function CodeField({ field, labels, hint, recovery = true }: Code
   return (
     <div ref={root} className="space-y-1.5 w-full" data-code-field data-code-island data-shape="app" data-paste-empty={labels.codeField.pasteEmpty} data-paste-failed={labels.codeField.pasteFailed}>
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium text-fg">
+        <label htmlFor={id} className="realm-field-label">
           <span data-code-for="app">{labels.mfaChallenge.appLabel}</span>
           {recovery && (
             <span data-code-for="recovery" hidden>
@@ -66,8 +67,12 @@ export default function CodeField({ field, labels, hint, recovery = true }: Code
           </span>
         ))}
       </div>
+      <p className="realm-field-error" id={`${id}-error`} hidden>
+        <Icon name="alert-circle" />
+        <span />
+      </p>
       {hint && (
-        <p id={`${id}-hint`} className="text-2xs text-fg-faint">
+        <p id={`${id}-hint`} className="text-2xs text-fg-muted">
           {hint}
         </p>
       )}
