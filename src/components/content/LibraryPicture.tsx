@@ -13,6 +13,7 @@ import type { ResolvedEntry } from '../../lib/campaignContent/resolve';
 import { parseContentRef, toSpellSchool } from '../../lib/srd/content';
 import { artPicturePath, defaultPicturePath, isPictureKind, type ViewPackKind } from '../../lib/srd/pictureKinds';
 import { useStoredPicture } from '../../lib/srd/useSrdPicture';
+import '../../styles/library.css';
 
 const KIND_ICONS: Record<ResolvedEntry['kind'], IconName> = {
   class: 'swords',

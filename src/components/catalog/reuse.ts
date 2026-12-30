@@ -11,6 +11,7 @@ import { loadCampaignLibrary, type CampaignLibrary } from '../../lib/campaignCon
 import type { CatalogEntry } from '../../lib/catalog/model';
 import type { CampaignSource } from '../../lib/catalog/sync';
 import { formatMessage } from '../../lib/ui/format';
+import '../../i18n/parts/library';
 
 export interface ReuseProps {
   dictionary: TranslationDictionary;

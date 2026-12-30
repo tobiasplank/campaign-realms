@@ -31,6 +31,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/content';
 import '../../i18n/parts/library';
 import '../../styles/library.css';
+import '../../styles/campaign.css';
 
 // Loaded when it is shown (fix plan S8)
 const LibraryEntry = later(() => import('./LibraryEntry'), { spinner: true });
@@ -123,9 +124,11 @@ export default function LibraryTab({ workspace, entries, tabs, onCreate }: Libra
   const filters = { dictionary, kinds: group === 'all' ? [] : kindsHere, kind, onKind: list(setKind), source, onSource: list(setSource) };
   const narrowed = [source !== 'all' && t.sources[source], kind !== 'all' && t.kinds[kind]].filter((word) => word !== false);
   const newContent = (className: string) => (
-    <Button variant="primary" icon="plus" className={className} aria-haspopup="dialog" onClick={onCreate}>
-      {t.create.title}
-    </Button>
+    <div className={className}>
+      <Button variant="primary" icon="plus" className="max-lg:w-full max-lg:max-w-80" aria-haspopup="dialog" onClick={onCreate}>
+        {t.create.title}
+      </Button>
+    </div>
   );
 
   return (
@@ -137,8 +140,8 @@ export default function LibraryTab({ workspace, entries, tabs, onCreate }: Libra
         {newContent('max-lg:hidden')}
       </div>
 
+      <div className="realm-library__tabs">{tabs}</div>
       <div className="realm-library__rail">
-        {tabs}
         <div className="realm-library__groups" role="group" aria-label={t.groupsLabel}>
           {LIBRARY_GROUP_IDS.map((id) => {
             const total = LIBRARY_GROUPS[id].kinds.reduce((sum, value) => sum + (counts.get(value) ?? 0), 0);
@@ -222,7 +225,7 @@ export default function LibraryTab({ workspace, entries, tabs, onCreate }: Libra
           {entryParts}
         </DetailDrawer>
       )}
-      <div className="realm-module-new lg:hidden">{newContent('w-full max-w-80')}</div>
+      {newContent('realm-module-new lg:hidden')}
       {filtering && <FilterDialog {...filters} count={filtered.length} onReset={() => reset(undefined)} onClose={() => setFiltering(false)} />}
     </div>
   );

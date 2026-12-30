@@ -227,20 +227,26 @@
     grid-template-columns: 13rem minmax(0, 1fr);
   }
 
-  .realm-library > .realm-module-top {
+  .realm-library > .realm-module-top,
+  .realm-library__tabs {
     grid-column: 1 / -1;
+  }
+
+  .realm-library > .realm-module-top {
+    justify-self: end;
+    width: 36rem;
   }
 
   .realm-library__rail {
     gap: 1.5rem;
   }
 
-  .realm-library__groups {
+  .realm-library__rail > .realm-library__groups {
     display: grid;
     gap: 0;
   }
 
-  .realm-library__groups > button {
+  .realm-library__rail > .realm-library__groups > button {
     text-align: start;
   }
 
@@ -249,8 +255,8 @@
   }
 
   .realm-library-mine__search {
-    justify-self: end;
     width: 24rem;
+    margin-inline-start: auto;
   }
 
   .realm-library__panel {

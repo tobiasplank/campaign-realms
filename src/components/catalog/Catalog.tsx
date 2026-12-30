@@ -273,16 +273,20 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
 
   return (
     <div className="space-y-5">
-      <div className="realm-library-mine__search">
-        <SearchField label={t.search} hideLabel value={query} onChange={list(setQuery)} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />
-      </div>
-      <div className="realm-library__groups" role="group" aria-label={dictionary.contentManager.groupsLabel}>
-        {AREAS.map((id) => (
-          <button key={id} type="button" aria-pressed={area === id} onClick={() => list(setArea)(id)}>
-            <span className={area === id ? 'realm-chosen' : undefined}>{id === 'notes' ? t.note : dictionary.contentManager.groups[id]}</span>
-          </button>
-        ))}
-      </div>
+      {groups.length > 0 && (
+        <>
+          <div className="realm-library-mine__search">
+            <SearchField label={t.search} hideLabel value={query} onChange={list(setQuery)} placeholder={t.searchPlaceholder} clearLabel={dictionary.ui.clearSearch} />
+          </div>
+          <div className="realm-library__groups" role="group" aria-label={dictionary.contentManager.groupsLabel}>
+            {AREAS.map((id) => (
+              <button key={id} type="button" aria-pressed={area === id} onClick={() => list(setArea)(id)}>
+                <span className={area === id ? 'realm-chosen' : undefined}>{id === 'notes' ? t.note : dictionary.contentManager.groups[id]}</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {failedCampaigns.length > 0 && <Alert tone="warning">{formatMessage(t.campaignsFailed, { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(failedCampaigns) })}</Alert>}
       {saveFailed !== null && (
         <Alert
@@ -298,64 +302,71 @@ function CatalogView({ lang, campaigns, srd, identity }: Omit<CatalogProps, 'use
         </Alert>
       )}
 
-      <div className="realm-library-mine">
-        <div className="realm-library__list">
-          <div className="realm-library__bar">
-            <p className="text-2xs text-fg-secondary" role="status">
-              {status === 'syncing' ? t.syncing : formatMessage(t.count, { shown: shown.length, total: filtered.length })}
-            </p>
-            <Button size="sm" aria-haspopup="dialog" onClick={() => setWindow('filters')}>
-              {narrowed > 0 ? formatMessage(t.filtered, { count: narrowed }) : dictionary.contentManager.filterTitle}
-            </Button>
+      {groups.length === 0 ? (
+        status === 'syncing' ? (
+          <div role="status">
+            <span className="sr-only">{t.syncing}</span>
+            <PlaceholderRows count={8} className="h-14" />
           </div>
-          {filtered.length === 0 ? (
-            groups.length === 0 ? (
-              <EmptyArt size="stage" title={t.emptyTitle}>
-                {campaigns.length === 0 ? t.noCampaigns : t.empty}
-              </EmptyArt>
-            ) : (
+        ) : (
+          <EmptyArt size="stage" title={t.emptyTitle}>
+            {campaigns.length === 0 ? t.noCampaigns : t.empty}
+          </EmptyArt>
+        )
+      ) : (
+        <div className="realm-library-mine">
+          <div className="realm-library__list">
+            <div className="realm-library__bar">
+              <p className="text-2xs text-fg-secondary" role="status">
+                {status === 'syncing' ? t.syncing : formatMessage(t.count, { shown: shown.length, total: filtered.length })}
+              </p>
+              <Button size="sm" aria-haspopup="dialog" onClick={() => setWindow('filters')}>
+                {narrowed > 0 ? formatMessage(t.filtered, { count: narrowed }) : dictionary.contentManager.filterTitle}
+              </Button>
+            </div>
+            {filtered.length === 0 ? (
               <EmptyArt size="stage" title={dictionary.contentManager.emptyTitle} more={<Button onClick={() => reset(undefined)}>{dictionary.contentManager.resetFilters}</Button>}>
                 {t.noMatches}
               </EmptyArt>
-            )
-          ) : (
-            <ul className="realm-surface realm-list-rule realm-picture-rows">
-              {shown.map((group) => (
-                <PictureRow
-                  key={group.lineageId}
-                  picture={picture(group)}
-                  name={groupName(group, lang)}
-                  detail={detail(group)}
-                  current={wide && group === openGroup}
-                  onOpen={() => setOpen(group.lineageId)}
-                  end={<Icon name="chevron-right" className="text-fg-muted" />}
-                />
-              ))}
-            </ul>
+            ) : (
+              <ul className="realm-surface realm-list-rule realm-picture-rows">
+                {shown.map((group) => (
+                  <PictureRow
+                    key={group.lineageId}
+                    picture={picture(group)}
+                    name={groupName(group, lang)}
+                    detail={detail(group)}
+                    current={wide && group === openGroup}
+                    onOpen={() => setOpen(group.lineageId)}
+                    end={<Icon name="chevron-right" className="text-fg-muted" />}
+                  />
+                ))}
+              </ul>
+            )}
+            {filtered.length > shown.length && <Button onClick={() => setLimit(limit + LIBRARY_PAGE)}>{t.showMore}</Button>}
+            <button type="button" className="realm-library-more realm-surface" aria-haspopup="dialog" onClick={() => setWindow('collections')}>
+              <Icon name="folder" />
+              <span className="min-w-0 flex-1">
+                <strong className="block text-xs">{t.collections.heading}</strong>
+                <span className="block text-2xs text-fg-secondary">{index.collections.length === 0 ? t.collections.empty : index.collections.map((value) => value.name).join(', ')}</span>
+              </span>
+              <Icon name="chevron-right" />
+            </button>
+          </div>
+          {wide && openGroup && (
+            <section className="realm-library__open" aria-labelledby="catalog-open">
+              <header className="realm-library__head">
+                {picture(openGroup, 'realm-library__picture--open')}
+                <div className="min-w-0">
+                  <h2 id="catalog-open">{groupName(openGroup, lang)}</h2>
+                  <p className="text-xs text-fg-secondary">{detail(openGroup)}</p>
+                </div>
+              </header>
+              {openParts}
+            </section>
           )}
-          {filtered.length > shown.length && <Button onClick={() => setLimit(limit + LIBRARY_PAGE)}>{t.showMore}</Button>}
-          <button type="button" className="realm-library-more realm-surface" aria-haspopup="dialog" onClick={() => setWindow('collections')}>
-            <Icon name="folder" />
-            <span className="min-w-0 flex-1">
-              <strong className="block text-xs">{t.collections.heading}</strong>
-              <span className="block text-2xs text-fg-secondary">{index.collections.length === 0 ? t.collections.empty : index.collections.map((value) => value.name).join(', ')}</span>
-            </span>
-            <Icon name="chevron-right" />
-          </button>
         </div>
-        {wide && openGroup && (
-          <section className="realm-library__open" aria-labelledby="catalog-open">
-            <header className="realm-library__head">
-              {picture(openGroup, 'realm-library__picture--open')}
-              <div className="min-w-0">
-                <h2 id="catalog-open">{groupName(openGroup, lang)}</h2>
-                <p className="text-xs text-fg-secondary">{detail(openGroup)}</p>
-              </div>
-            </header>
-            {openParts}
-          </section>
-        )}
-      </div>
+      )}
 
       {/* Without room beside the list the open entry sits in the drawer, so the list keeps its place ([UI-2]) */}
       {!wide && (

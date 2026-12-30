@@ -14,6 +14,7 @@ import type { WizardKind } from '../../lib/campaignContent/drafts';
 import { srdKey } from '../../lib/campaignContent/resolve';
 import '../../i18n/parts/base';
 import '../../i18n/parts/library';
+import '../../styles/library.css';
 
 const FOR_CHARACTERS = ['class', 'subclass', 'species', 'background', 'feat', 'language'] as const satisfies readonly WizardKind[];
 /** The picture of a well-known SRD entry stands for its kind */

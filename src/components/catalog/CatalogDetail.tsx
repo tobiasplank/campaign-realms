@@ -25,6 +25,7 @@ import { referenceKind, referenceName, setInCollection, type CatalogGroup, type 
 import { openCatalogEntry, type CampaignSource, type CatalogCampaign } from '../../lib/catalog/sync';
 import type { ContentHandle } from '../../lib/campaignContent/client';
 import type { EntryPayload } from '../../lib/campaignContent/payload';
+import '../../styles/library.css';
 
 const HistoryPanel = later(() => import('../content/HistoryPanel'));
 const CopyDialog = later(() => import('./CopyDialog'));
