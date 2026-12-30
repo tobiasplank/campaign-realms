@@ -90,6 +90,8 @@ export interface LoadedEncounter {
   ended: EndedEncounter | null;
   /** DM roles: the latest distribution of its loot; null while nothing was handed out */
   loot: LootHandedOut | null;
+  /** DM roles: when one of them skipped handing it out; null otherwise */
+  lootSkipped: string | null;
   /** Every paused encounter of the campaign, the latest first */
   paused: PausedEncounter[];
   /** Ended encounters the reader's own characters haven't taken over, the one that ended first at the front */
@@ -167,7 +169,7 @@ export const parseLoaded = looseObject({
   events: arr(parseEnvelope),
   dmIds: arr(str),
   owners: record(str),
-}, { after: int, loot: nullable(obj({ distributionId: str, at: str })) });
+}, { after: int, loot: nullable(obj({ distributionId: str, at: str })), lootSkipped: nullable(str) });
 
 /** The running fight's id, readable without the vault */
 export async function fetchRunningId(campaignId: string): Promise<string | null> {
@@ -250,7 +252,7 @@ export async function loadRunningEncounter(campaignId: string, identity: Identit
   }
   const shown = encounterId ?? body.encounter?.id ?? body.ended?.id ?? null;
   const { authority, authorityText } = authorityOf(body, known);
-  const around = { encounter: body.encounter, ended: body.encounter ? null : body.ended, loot: body.loot ?? null, paused: body.paused, unbooked: body.unbooked, authority };
+  const around = { encounter: body.encounter, ended: body.encounter ? null : body.ended, loot: body.loot ?? null, lootSkipped: body.lootSkipped ?? null, paused: body.paused, unbooked: body.unbooked, authority };
   if (!shown) return { ...around, events: [], unreadable: 0, locked: 0, lockedPublic: 0 };
 
   const base = known ?? { events: [], lastSeq: 0, locked: [], damaged: 0 };

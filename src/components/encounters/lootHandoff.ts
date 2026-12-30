@@ -6,10 +6,12 @@
 import type { TranslationDictionary } from '../../i18n/en';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
+import { playerView } from '../../lib/encounters/conceal';
 import type { EncounterResult } from '../../lib/encounters/events';
 import { computeReward, plannedLoot } from '../../lib/encounters/fightReward';
 import { srdItemSlugs } from '../../lib/encounters/gear';
 import { loadOpponentFacts } from '../../lib/encounters/opponents';
+import { gaveReward } from '../../lib/encounters/pastReward';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
 import { storeLootPrefill, type LootFight } from '../../lib/items/lootPrefill';
 import type { ContentSource } from '../../lib/rules/srd521/content';
@@ -77,5 +79,7 @@ export async function handOverLoot({ campaignId, keys, identity, sources, dictio
     ...(npcIds.length > 0 ? { npcs: { ids: npcIds, planned: plannedLoot(state.reward, new Set(npcs.map((item) => item.pid))) } } : {}),
     ...(result ? { result } : {}),
     fight,
+    // The past fights go by the report, which knows what the players saw
+    ...(fight.known === null && gaveReward(result, playerView(state).combatants) ? { stillOffered: true as const } : {}),
   });
 }

@@ -54,7 +54,7 @@ export interface AskedLootContext {
   load: () => Promise<LootContext>;
 }
 
-function contextOf(loaded: LootItems, dictionary: TranslationDictionary): LootContext {
+export function lootContextOf(loaded: LootItems, dictionary: TranslationDictionary): LootContext {
   const byRef = new Map(loaded.items.map((item) => [item.ref, item]));
   const stageLabel = (id: string) => {
     const stage = loaded.stages.find((entry) => entry.id === id);
@@ -90,7 +90,7 @@ export function useLootContext(
       (request ??= (async () => {
         if (!keys) throw new Error('No campaign keys');
         const { loadLootItems } = await codeFile(() => import('./lootItems'));
-        return contextOf(await loadLootItems(campaignId, keys, identity, sources, dictionary, lang), dictionary);
+        return lootContextOf(await loadLootItems(campaignId, keys, identity, sources, dictionary, lang), dictionary);
       })().catch((err: unknown) => {
         request = null;
         throw err;

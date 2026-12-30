@@ -6,7 +6,7 @@
 -- with a trade; and the ids of fights; and requests decided within their campaign; and the number of a
 -- party's chest; and the keys of a full campaign; and the last copy of a
 -- campaign key; and the vaults of an account; and fog and figures on maps; and copies of fight events; and what
--- became of a play request; and edits of DM roles on characters of players; and answers to proposals. Works on accounts and campaigns of its own and rolls
+-- became of a play request; and edits of DM roles on characters of players; and answers to proposals; and the loot of fights. Works on accounts and campaigns of its own and rolls
 -- everything back. CI runs it after scripts/db-invariants.sql; locally:
 --
 --   podman exec -i supabase_db_supabase_campaign-realms psql -U postgres -d postgres -v ON_ERROR_STOP=1 -f - < scripts/db-roles.sql
@@ -3274,5 +3274,58 @@ begin
   raise notice 'Answers to proposals wait until a DM role has opened them.';
 end;
 $answers$;
+
+-- The loot of an ended fight is handed out or skipped (20261230090000), and handing out always wins. What two devices
+-- do at the same moment stands in scripts/db-once.sh
+do $loot$
+declare
+  v_camp uuid;
+  v_far uuid;
+  v_fight uuid;
+  v_running uuid;
+  v_first uuid := gen_random_uuid();
+  v_second uuid := gen_random_uuid();
+  v_skip text;
+  v_hand text := 'select 1 where public.distribute_encounter_loot(%L, %L, %L, %L, ''[]'')';
+  v_row text;
+  v_name text;
+begin
+  insert into t_users (name) values ('lootowner'), ('lootdm'), ('lootplayer'), ('lootguest'), ('lootfar');
+  insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, last_sign_in_at)
+  select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'roles-' || name || '@example.test',
+         jsonb_build_object('username', 'rolestest' || name), now() - interval '100 days', now()
+  from t_users where name like 'loot%';
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('lootowner'), 'Loot test') returning id into v_camp;
+  insert into public.campaigns (owner_id, title) values (pg_temp.uid('lootfar'), 'Far loot test') returning id into v_far;
+  insert into public.campaign_members (campaign_id, user_id, role) values
+    (v_camp, pg_temp.uid('lootowner'), 'owner'), (v_camp, pg_temp.uid('lootdm'), 'dm'), (v_camp, pg_temp.uid('lootplayer'), 'player'),
+    (v_camp, pg_temp.uid('lootguest'), 'guest'), (v_far, pg_temp.uid('lootfar'), 'owner');
+  insert into public.campaign_encounters (campaign_id, status, started_by, ended_at) values (v_camp, 'ended', pg_temp.uid('lootdm'), now()) returning id into v_fight;
+  insert into public.campaign_encounters (campaign_id, status, started_by) values (v_camp, 'running', pg_temp.uid('lootdm')) returning id into v_running;
+  v_skip := format('select 1 where public.skip_encounter_loot(%L, %L)', v_camp, v_fight);
+  v_row := format('select (skipped)::text || (distribution_id = %L)::text || (distribution_id = %L)::text from public.campaign_encounter_loot where encounter_id = %L', v_first, v_second, v_fight);
+
+  foreach v_name in array array['lootplayer', 'lootguest', 'lootfar', 'stranger'] loop
+    perform pg_temp.expect(v_name || ' skips nothing', pg_temp.try_as(v_name, v_skip), '42501');
+  end loop;
+  perform pg_temp.expect('a fight of another campaign', pg_temp.try_as('lootfar', format('select public.skip_encounter_loot(%L, %L)', v_far, v_fight)), 'P0002 encounter_not_found');
+  perform pg_temp.expect('a running fight', pg_temp.try_as('lootdm', format('select public.skip_encounter_loot(%L, %L)', v_camp, v_running)), 'P0002 encounter_not_found');
+  perform pg_temp.expect('a DM role skips', pg_temp.try_as('lootdm', v_skip), 'ok');
+  perform pg_temp.expect('a second time changes nothing', pg_temp.try_as('lootowner', v_skip), 'nothing');
+  execute v_row into v_name;
+  perform pg_temp.expect('it says skipped', v_name, 'truefalsefalse');
+  perform pg_temp.expect('nobody else reads it', pg_temp.try_as('lootplayer', 'select 1 from public.campaign_encounter_loot'), 'nothing');
+  perform pg_temp.expect('nobody writes it past the functions', pg_temp.try_as('lootdm', format('update public.campaign_encounter_loot set skipped = false where encounter_id = %L', v_fight)), '42501');
+  perform pg_temp.expect('handed out after all', pg_temp.try_as('lootowner', format(v_hand, v_camp, v_fight, v_first, null)), 'ok');
+  execute v_row into v_name;
+  perform pg_temp.expect('it is no longer skipped', v_name, 'falsetruefalse');
+  perform pg_temp.expect('handed out, so nobody skips it', pg_temp.try_as('lootdm', v_skip), '40001 loot_distributed');
+  perform pg_temp.expect('nor hands it out again unknowing', pg_temp.try_as('lootdm', format(v_hand, v_camp, v_fight, v_second, null)), '40001 loot_distributed');
+  execute v_row into v_name;
+  perform pg_temp.expect('the first one stays', v_name, 'falsetruefalse');
+  perform pg_temp.expect('more on purpose', pg_temp.try_as('lootdm', format(v_hand, v_camp, v_fight, v_second, v_first)), 'ok');
+  raise notice 'The loot of a fight is handed out once or skipped, and handing out wins.';
+end;
+$loot$;
 
 rollback;

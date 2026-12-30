@@ -220,6 +220,7 @@ export const texts = {
       encounterPausedLimit: "Ten fights are already paused in this campaign. End one of them first.",
       encounterNotEnded: "Only a fight that has ended can be deleted.",
       encounterConfirmed: "The result has already been taken over for this character.",
+      lootDistributed: "The reward of this fight has already been handed out in the meantime.",
       documentMoved: "Someone was faster: the paper is somewhere else by now. You see where it is now.",
       documentShared: "Several members have this paper together right now. A DM can give it to one of them.",
       signInRequired: "Please sign in to use campaign content.",

@@ -80,6 +80,7 @@ export function takeLootPrefill(campaignId: string): LootPrefill | null {
       ...(parseBooking(value.booking) ? { booking: parseBooking(value.booking) } : {}),
       ...(parseNpcs(value.npcs) ? { npcs: parseNpcs(value.npcs) } : {}),
       ...(parseFight(value.fight) ? { fight: parseFight(value.fight) } : {}),
+      ...(value.stillOffered === true ? { stillOffered: true as const } : {}),
     };
   } catch {
     return null;

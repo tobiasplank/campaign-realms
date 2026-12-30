@@ -61,6 +61,8 @@ export const ENCOUNTER_PARAM = 'encounter';
 
 export const fightHref = (base: string) => `${base}/fight`;
 export const historyHref = (base: string) => `${base}/encounters/history`;
+/** The distribution with the loot the page before left for it */
+export const lootHref = (base: string) => `${base}/players/distribute?loot=1`;
 
 /** The report of the fight that just ended, once stored: DM roles may have changed title and result since. Until then the note of the open fight counts */
 export function withReport(state: EncounterState | null, history: PastFights | null, notes: ReadonlyMap<string, OpenNote> | null, encounterId: string | undefined) {

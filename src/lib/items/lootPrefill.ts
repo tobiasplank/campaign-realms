@@ -33,6 +33,8 @@ export interface LootPrefill {
   npcs?: LootNpcs;
   /** The ended fight this is the loot of */
   fight?: LootFight;
+  /** Nobody settled it yet and the past fights go on offering it, so a cancelled distribution loses nothing */
+  stillOffered?: true;
 }
 
 /**
@@ -48,6 +50,12 @@ export interface LootNpcs {
 export interface LootFight {
   id: string;
   known: string | null;
+}
+
+/** The distribution of a fight whose reward can't be worked out any more: who took part, for the DM to fill in; it settles the fight all the same */
+export function lootByHand(fight: LootFight, report: { title: string; fighters: readonly { kind: string; characterId?: string }[] } | undefined): LootPrefill {
+  const characters = [...new Set((report?.fighters ?? []).flatMap((item) => (item.kind === 'pc' && item.characterId ? [item.characterId] : [])))];
+  return { v: 1, title: report?.title ?? '', characters, xp: 0, gear: [], fight, ...(fight.known === null ? { stillOffered: true as const } : {}) };
 }
 
 /** Booked only when the distribution is confirmed, so a cancelled wizard changes nothing */
