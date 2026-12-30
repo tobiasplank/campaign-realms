@@ -154,7 +154,7 @@
     --realm-text-gold: var(--realm-lamp);
 
     /* Neutral text scale (body copy, labels, hints) */
-    /* Neutral text scale, tinted per theme (sage for Deep Forest).
+    /* Neutral text scale, tinted per theme.
        muted >= 7:1 and faint >= 4.5:1 against the canvas. */
     --realm-text-primary: var(--realm-ink);
     --realm-text-secondary: color-mix(in srgb, var(--realm-ink) 55%, var(--realm-ink-soft));
@@ -325,12 +325,9 @@
     --realm-wiki-secret-bg: color-mix(in srgb, var(--realm-gold) 12%, transparent);
     --realm-wiki-secret-line: color-mix(in srgb, var(--realm-gold) 70%, transparent);
 
-    /* Step slider (StepSlider.tsx): free, chosen and locked steps */
-    --realm-slider-step: var(--realm-bg-sunken);
-    --realm-slider-step-border: var(--realm-border-default);
-    --realm-slider-chosen: var(--realm-text-accent);
-    --realm-slider-locked: color-mix(in srgb, var(--realm-text-faint) 45%, var(--realm-bg-canvas));
-    --realm-slider-thumb: var(--realm-text-primary);
+    /* Step slider (StepSlider.tsx): its track and what is spent */
+    --realm-slider-track: color-mix(in srgb, var(--realm-ink) 24%, var(--realm-ground));
+    --realm-slider-locked: var(--realm-ink-dim);
 
     /* Progress bar (ProgressBar.tsx, XP bar on the character page): track,
        fill, and the glow once the bar is full (a level up is waiting) */
@@ -1325,11 +1322,14 @@
   }
 }
 
-/* Step slider (StepSlider.tsx): one segment per step. Locked steps (already
-   spent) sit left of the chosen ones and can't be dragged back. */
+/* Step slider (StepSlider.tsx): a painted line in gold upon a darker one. The locked
+   part (already spent) is hatched and stands left of what is chosen. */
 .realm-step-slider {
   position: relative;
-  padding: 0.625rem 0;
+  display: flex;
+  align-items: center;
+  height: 2.75rem;
+  margin-block: -0.375rem;
   touch-action: none;
   cursor: pointer;
   user-select: none;
@@ -1344,48 +1344,69 @@
 }
 
 .realm-step-slider__track {
-  display: flex;
-  gap: 3px;
-  height: 0.875rem;
-}
-
-.realm-step-slider__step {
+  position: relative;
   flex: 1;
-  border: 1px solid var(--realm-slider-step-border);
-  border-radius: 3px;
-  background: var(--realm-slider-step);
-  transition: background 120ms, border-color 120ms;
+  height: 0.625rem;
+  background: var(--realm-slider-track);
+  mask: var(--realm-line-gold);
 }
 
-.realm-step-slider__step[data-state='chosen'] {
-  border-color: var(--realm-border-accent-strong);
-  background: var(--realm-slider-chosen);
+.realm-step-slider__chosen,
+.realm-step-slider__locked {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
 }
 
-.realm-step-slider__step[data-state='locked'] {
-  border-color: var(--realm-border-subtle);
-  background: repeating-linear-gradient(135deg, var(--realm-slider-locked) 0 4px, transparent 4px 7px);
+.realm-step-slider__chosen {
+  background: var(--realm-lamp);
+  transition: width 80ms;
 }
 
+.realm-step-slider__locked {
+  background: repeating-linear-gradient(115deg, var(--realm-slider-locked) 0 5px, var(--realm-ground) 5px 8px);
+}
+
+/* The end of the line is what is dragged; a handle shows under the pointer and for the keyboard */
 .realm-step-slider__thumb {
   position: absolute;
   top: 50%;
-  width: 0.5rem;
-  height: 1.75rem;
-  border-radius: 3px;
-  background: var(--realm-slider-thumb);
-  box-shadow: 0 0 0 2px var(--realm-bg-canvas);
+  width: 0.375rem;
+  height: 1.5rem;
+  border-radius: 45% 55% 50% 50%;
+  background: var(--realm-ink);
+  opacity: 0;
   transform: translate(-50%, -50%);
-  transition: left 80ms;
+  transition: left 80ms, opacity 120ms;
   pointer-events: none;
 }
 
-.realm-step-slider:focus-visible .realm-step-slider__thumb {
-  box-shadow: 0 0 0 2px var(--realm-bg-canvas), 0 0 0 4px var(--realm-border-accent-strong);
+.realm-step-slider:not([aria-disabled='true']):is(:hover, :active, :focus-visible, [data-start]) .realm-step-slider__thumb {
+  opacity: 1;
 }
 
-.realm-step-slider[aria-disabled='true'] .realm-step-slider__thumb {
-  display: none;
+.realm-step-slider:focus-visible .realm-step-slider__thumb {
+  box-shadow: var(--realm-focus-ring);
+}
+
+@media (forced-colors: active) {
+  .realm-step-slider__track {
+    background: GrayText;
+    forced-color-adjust: none;
+  }
+
+  .realm-step-slider__chosen {
+    background: Highlight;
+  }
+
+  .realm-step-slider__locked {
+    background: repeating-linear-gradient(115deg, CanvasText 0 5px, Canvas 5px 8px);
+  }
+
+  .realm-step-slider__thumb {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
 }
 
 /* ==========================================================================
