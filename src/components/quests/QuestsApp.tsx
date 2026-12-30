@@ -581,6 +581,7 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       book: context.book,
       characterNames: characterNameMap,
       isDm,
+      accepted: new Set(acceptances.map((row) => row.questId)),
       isNew: (id) => seen !== null && !seen.has(id),
       mine,
     };

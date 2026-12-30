@@ -41,6 +41,8 @@ export interface PaperScope {
   isDm: boolean;
   /** The reader's own characters: a quest only for one of them says "you" */
   mine: ReadonlySet<string>;
+  /** Quests someone has accepted */
+  accepted: ReadonlySet<string>;
   /** Offered quests the reader hasn't opened yet */
   isNew: (questId: string) => boolean;
 }

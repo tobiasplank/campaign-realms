@@ -38,6 +38,7 @@ import {
   hasReward,
   keepsVeil,
   questEnding,
+  shownStatus,
   type QuestEnding,
   type QuestImage,
   type QuestObjective,
@@ -118,8 +119,8 @@ export default function QuestDetails(props: DetailsProps) {
           </header>
         <div className={`space-y-1 ${paper !== 'letter' && paper !== 'note' ? 'text-center [&>p]:justify-center' : ''}`}>
           <p className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary">
-            <Icon name={STATUS_ICONS[payload.status]} />
-            {t.statuses[payload.status]}
+            <Icon name={STATUS_ICONS[shownStatus(payload.status, Boolean(props.acceptance))]} />
+            {t.statuses[shownStatus(payload.status, Boolean(props.acceptance))]}
             {left !== null && !ending && payload.status !== 'draft' && (
               <Tag variant={left < 0 ? 'danger' : left <= 3 ? 'warning' : 'neutral'}>{left < 0 ? t.overdue : formatMessage(t.daysLeft, { count: left })}</Tag>
             )}

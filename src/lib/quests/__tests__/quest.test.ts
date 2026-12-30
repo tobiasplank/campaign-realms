@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deadlinePassed, keepsVeil, parseQuestVeil, questEnding, reopenedStatus, daysLeft, hasReward, parseQuest, parseReward, sumRewards, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
+import { deadlinePassed, keepsVeil, parseQuestVeil, questEnding, reopenedStatus, shownStatus, daysLeft, hasReward, parseQuest, parseReward, sumRewards, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
 import { questBoard, rewardCharacters, type OpenQuest } from '..';
 
 const A = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -147,6 +147,10 @@ describe('how a quest ends', () => {
     expect(deadlinePassed(quest({ status: 'draft' }), null, calendar)).toBe(false);
     expect(deadlinePassed(quest({ deadline: null }), null, calendar)).toBe(false);
     expect(deadlinePassed(open, null, null)).toBe(false);
+  });
+
+  it('shows an accepted quest as running before a DM role has stored it', () => {
+    expect([shownStatus('offered', true), shownStatus('offered', false), shownStatus('completed', true)]).toEqual(['active', 'offered', 'completed']);
   });
 
   it('reopens accepted quests as running and takes veils of void and expired ones down', () => {

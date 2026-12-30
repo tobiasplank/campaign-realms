@@ -32,7 +32,7 @@ import '../../i18n/parts/world';
 import { AREA_PICTURES } from '../../lib/campaign/modules';
 import { formatGameDate } from '../../lib/calendar';
 import type { Identity } from '../../lib/crypto/identity';
-import { MAIN_CATEGORY, QUEST_ENDINGS, QUEST_LIMITS, deadlinePassed, hasReward, keepsVeil, questEnding, type QuestEnding, type QuestObjective } from '../../lib/quests/quest';
+import { MAIN_CATEGORY, QUEST_ENDINGS, QUEST_LIMITS, deadlinePassed, hasReward, keepsVeil, questEnding, shownStatus, type QuestEnding, type QuestObjective } from '../../lib/quests/quest';
 import { formatMessage } from '../../lib/ui/format';
 import { parseWorldRef, type WorldNode } from '../../lib/world';
 import '../../styles/campaign.css';
@@ -194,7 +194,7 @@ export default function QuestPage(props: QuestPageProps) {
             {isDm && <div className="realm-picture-actions md:hidden">{more}</div>}
           </div>
           <p>
-            {[category, p.statuses[payload.status], !ending && left !== null && (left < 0 ? t.overdue : formatMessage(left === 1 ? p.dayLeft : t.daysLeft, { count: left }))].filter(Boolean).join(', ')}
+            {[category, p.statuses[shownStatus(payload.status, Boolean(props.acceptance))], !ending && left !== null && (left < 0 ? t.overdue : formatMessage(left === 1 ? p.dayLeft : t.daysLeft, { count: left }))].filter(Boolean).join(', ')}
           </p>
           <AiTag lang={props.lang} marked={payload.ai} onRemove={isDm ? props.onRemoveAi : undefined} />
         </div>

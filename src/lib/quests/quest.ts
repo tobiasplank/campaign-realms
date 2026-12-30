@@ -470,6 +470,9 @@ export const questCategoryOf = (quest: Pick<QuestPayload, 'category'>, settings:
 export const isReleased = (quest: Pick<QuestPayload, 'status' | 'share' | 'place'>, visibility: string): boolean =>
   quest.status !== 'draft' && (visibility !== 'gm' || quest.share === 'selected' || quest.place !== undefined);
 
+/** How a quest stands for its readers: once accepted it is under way, also before a DM role's browser has written that down */
+export const shownStatus = (status: QuestStatus, accepted: boolean): QuestStatus => (status === 'offered' && accepted ? 'active' : status);
+
 /** Reward parts that are earned but not handed out yet */
 export function duePayments(quest: QuestPayload, secret: Pick<QuestSecretPayload, 'paid'> | null, accepted: boolean): { part: PaidPart; reward: QuestReward; objective?: QuestObjective }[] {
   const paid = new Set(secret?.paid ?? []);
