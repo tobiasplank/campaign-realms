@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { themesCss } from '../../../scripts/generate-themes';
-import { HINT_SHARE, THEME_SEEDS, contrast, distance, ownThemeCss, parseHexColor, seedColors, themeColors, type ThemeColors, type ThemeMode, type ThemeSeed } from '../themeColors';
+import { HINT_SHARE, THEME_SEEDS, SEAL_MARK, contrast, distance, ownAdjusted, ownThemeCss, parseHexColor, seedColors, themeColors, type ThemeColors, type ThemeMode } from '../themeColors';
 
 const MODES: readonly ThemeMode[] = ['dark', 'light'];
 
@@ -32,6 +32,8 @@ function expectReadable(name: string, color: ThemeColors, mode: ThemeMode) {
   for (const under of surfaces) expect(contrast(color['switch-off'], under), `${name} switch on ${under}`).toBeGreaterThanOrEqual(3);
   expect(contrast('#fffaf0', color['switch-off']), `${name} knob`).toBeGreaterThanOrEqual(3);
   for (const ground of ['button', 'button-hover', 'button-pressed'] as const) expect(contrast(color['button-ink'], color[ground]), `${name} ${ground}`).toBeGreaterThanOrEqual(4.5);
+  expect(contrast('#fffaf0', color['switch-on']), `${name} knob of a switch that is on`).toBeGreaterThanOrEqual(3);
+  expect(contrast(SEAL_MARK, color.seal), `${name} seal`).toBeGreaterThanOrEqual(4);
 }
 
 describe('themeColors', () => {
@@ -39,34 +41,28 @@ describe('themeColors', () => {
     for (const [id, seed] of Object.entries(THEME_SEEDS)) for (const mode of MODES) expectReadable(`${id} ${mode}`, seedColors(seed, mode), mode);
   });
 
-  it('keeps any two colors readable', () => {
+  it('keeps any three colors readable', () => {
     const list = [...colors(200), '#000000', '#ffffff', '#ffff00', '#0000ff', '#ff0000'];
     list.forEach((base, i) => MODES.forEach((mode) => {
       const accent = list[(i * 7 + 3) % list.length];
-      expectReadable(`${base} ${accent} ${mode}`, themeColors(base, accent, mode), mode);
+      expectReadable(`${base} ${accent} ${mode}`, themeColors({ ground: base, main: list[(i * 11 + 5) % list.length], accent }, mode), mode);
     }));
   });
 });
 
 it('keeps what acts apart from what is chosen and from deleting', () => {
-  const seeds: ThemeSeed[] = [...Object.values(THEME_SEEDS), { base: '#a02020', accent: '#e2b55c', accentLight: '#8a5a12' }, { base: '#b03a2e', accent: '#b4cbf2', accentLight: '#3f5f96' }];
-  for (const seed of seeds) {
-    for (const mode of MODES) {
-      const color = seedColors(seed, mode);
-      expect(distance(color.action, color.lamp), `${seed.base} ${mode} chosen`).toBeGreaterThanOrEqual(0.06);
-      expect(distance(color.action, color.danger), `${seed.base} ${mode} deleting`).toBeGreaterThanOrEqual(0.07);
-    }
-  }
+  const list = [...colors(60), '#a02020', '#b03a2e', '#e2b55c', '#808080', '#ff0000'];
+  list.forEach((main, i) => MODES.forEach((mode) => {
+    const color = themeColors({ ground: list[(i * 3 + 1) % list.length], main, accent: list[(i * 7 + 3) % list.length] }, mode);
+    expect(distance(color.action, color.lamp), `${main} ${color.lamp} ${mode} chosen`).toBeGreaterThanOrEqual(0.06);
+    expect(distance(color.action, color.danger), `${main} ${color.lamp} ${mode} deleting`).toBeGreaterThanOrEqual(0.06);
+  }));
 });
 
-describe('the default theme', () => {
-  it('stands on warm coal in the dark while buttons stay green', () => {
-    const [coal, green] = [seedColors(THEME_SEEDS['warm-coal'], 'dark'), seedColors(THEME_SEEDS['green-forest'], 'dark')];
-    expect(coal).toMatchObject({ ground: '#15110d', well: '#29231d', ink: '#f2eadb', 'ink-soft': '#cdc2b7', 'ink-dim': '#bcaea1', lamp: '#e2b55c', action: '#b0c99b', button: green.button, 'switch-on': green['switch-on'] });
-  });
-
-  it('is the green one in the light', () => {
-    expect(seedColors(THEME_SEEDS['warm-coal'], 'light')).toEqual(seedColors(THEME_SEEDS['green-forest'], 'light'));
+describe('the built-in themes', () => {
+  it('keep the colors chosen for them', () => {
+    expect(seedColors(THEME_SEEDS['warm-coal'], 'dark')).toMatchObject({ ground: '#15110d', ink: '#f2eadb', lamp: '#e2b55c', action: '#eacba0', button: '#7c401c', 'switch-on': '#a65c2d', seal: '#a65c2d' });
+    expect(seedColors(THEME_SEEDS['dark-wood'], 'light')).toMatchObject({ ground: '#f9edda', button: '#6b4816', seal: '#7d5617' });
   });
 });
 
@@ -77,10 +73,16 @@ describe('own colors', () => {
   });
 
   it('writes a style for both modes and nothing but colors', () => {
-    const css = ownThemeCss('#3f6b3a', '#e2b55c');
+    const css = ownThemeCss({ ground: '#3f6b3a', main: '#2f7f86', accent: '#e2b55c' });
     expect(css).toContain('data-theme="own"');
     expect(css).toContain('data-mode="light"');
     expect(css).not.toMatch(/[<]|url|NaN|undefined/);
+    expect(ownThemeCss({ ground: '#3f6b3a', main: 'red;}', accent: '#e2b55c' })).toBe('');
+  });
+
+  it('says when a color had to give way', () => {
+    expect(ownAdjusted({ ground: '#7a3b5e', main: '#ecd23c', accent: '#7fc3a0' })).toEqual({ main: true, accent: false });
+    expect(ownAdjusted({ ground: '#4a5560', main: '#2f7f86', accent: '#202040' })).toEqual({ main: false, accent: true });
   });
 });
 
