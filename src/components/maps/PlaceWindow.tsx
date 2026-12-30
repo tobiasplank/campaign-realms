@@ -1,102 +1,81 @@
 /**
- * The window at a place (plan 09, building plan 6): picture, name, one or two
- * sentences, small numbers and the map of the place: greyed out while the
- * reader can't see it, no button at all where there is none.
+ * The window at a place (plan 09, building plan 6; redesign, stage 8):
+ * picture, one or two sentences, and the ways on from here: its shops,
+ * offered quests, persons and the map of the place. Players read that a map
+ * is still locked, and nothing where there is none.
  */
-import { useEffect, useRef } from 'react';
-import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Button from '../base/Button';
-import Icon, { type IconName } from '../base/Icon';
-import Tag from '../base/Tag';
 import { useWikiImage } from '../codex/useWikiImage';
 import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/maps';
+import { areaPath } from '../../lib/campaign/navigation';
 import { personsAt, shortText } from '../../lib/maps/overview';
 import { formatMessage } from '../../lib/ui/format';
 import type { WorldGraph, WorldNode } from '../../lib/world';
-import type { PlaceFacts } from './placeSources';
+import { MapPanel, MapRow } from './MapPage';
+import type { Named, PlaceFacts } from './placeSources';
 
 interface PlaceWindowProps {
   lang: Locale;
+  publicId: string;
   node: WorldNode;
   graph: WorldGraph;
   /** Null while they load */
   facts: PlaceFacts | null;
-  isDm: boolean;
-  /** Opens the map of this place; null without one */
-  onMap: (() => void) | null;
+  /** The map of this place; null without one, or when the reader can't see it */
+  map: { title: string; /** Players don't see it (DM roles) */ hidden: boolean; open: () => void } | null;
   /** There is a map of this place, also when the reader can't see it */
   hasMap: boolean;
-  /** What DM roles can do with the place on this map */
-  actions: ActionMenuItem[];
+  /** What DM roles do with the place on this map; missing for players */
+  dm?: { busy: boolean; onMove: () => void; onRemove: () => void; onAddMap: () => void };
   onClose: () => void;
 }
 
-/** Places whose own map is a town map */
-const TOWNS = ['city', 'village', 'street'];
+/** Names told before the rest is only counted */
+const TOLD = 2;
 
-export default function PlaceWindow({ lang, node, graph, facts, isDm, onMap, hasMap, actions, onClose }: PlaceWindowProps) {
+export default function PlaceWindow({ lang, publicId, node, graph, facts, map, hasMap, dm, onClose }: PlaceWindowProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.maps.place;
-  const root = useRef<HTMLDivElement>(null);
   const picture = useWikiImage(facts?.picture ?? null);
-  useEffect(() => root.current?.focus({ preventScroll: true }), [node.id]);
-
   const { title, type, summary, parentId } = node.payload;
   const parent = parentId ? graph.byId.get(parentId) : undefined;
   const text = shortText(summary, lang);
-  const persons = personsAt(graph, node.id);
-  const numbers: { icon: IconName; count: number; one: string; many: string }[] = [
-    { icon: 'area-shops', count: facts?.shops ?? 0, one: t.oneShop, many: t.shops },
-    { icon: 'area-quests', count: facts?.quests ?? 0, one: t.oneQuest, many: t.quests },
-    { icon: 'users', count: persons, one: t.onePerson, many: t.persons },
-  ];
-  const shown = numbers.filter(({ count }) => count > 0);
-  const label = TOWNS.includes(type) ? t.townMap : t.placeMap;
+  const persons = personsAt(graph, node.id).map(({ id, payload }) => ({ id, name: payload.title }));
+  const { shops = [], quests = [] } = facts ?? {};
+  const names = (all: readonly Named[]) => {
+    const told = all.slice(0, all.length === TOLD + 1 ? TOLD + 1 : TOLD).map(({ name }) => name);
+    const rest = all.length - told.length;
+    // Only what stands at the end needs an "and"
+    return rest > 0 ? formatMessage(t.more, { names: told.join(', '), count: rest }) : told.join(', ');
+  };
+  /** A single one opens at once */
+  const linked = (area: 'shops' | 'quests', key: string, all: readonly Named[]) => `${areaPath(publicId, area)}${all.length === 1 ? `?${key}=${all[0].id}` : ''}`;
+  const rows = [
+    shops.length > 0 && <MapRow key="shops" icon="area-shops" title={t.shops} line={names(shops)} href={linked('shops', 'shop', shops)} />,
+    quests.length > 0 && <MapRow key="quests" icon="area-quests" title={t.quests} line={names(quests)} href={linked('quests', 'quest', quests)} />,
+    persons.length > 0 && <MapRow key="persons" icon="users" title={t.persons} line={names(persons)} href={areaPath(publicId, 'world')} />,
+    map ? <MapRow key="map" icon="map" title={t.ownMap} line={map.hidden ? formatMessage(t.mapHidden, { title: map.title }) : map.title} onClick={map.open} /> : hasMap && !dm ? <MapRow key="map" icon="lock" title={t.ownMap} line={t.mapLocked} /> : dm && <MapRow key="map" icon="plus" title={t.createMap} onClick={dm.onAddMap} />,
+  ].filter(Boolean);
   return (
-    <div ref={root} className="realm-map-window" role="group" aria-label={title} tabIndex={-1} data-map-panel="">
-      {picture && <img className="realm-map-window__picture" src={picture} alt="" />}
-      <div className="realm-map-window__corner">
-        {isDm && <ActionMenu label={formatMessage(t.menu, { name: title })} items={actions} />}
-        <Button variant="ghost" size="sm" aria-label={t.close} title={t.close} onClick={onClose}>
-          <Icon name="close" />
-        </Button>
+    <MapPanel title={title} closeLabel={t.close} onClose={onClose} id={node.id}>
+      {picture && <img className="realm-map-sheet__picture realm-painted-picture" src={picture} alt="" />}
+      <div className="space-y-1">
+        <p className="text-xs text-fg-secondary">{[dictionary.codex.types[type], parent?.payload.title, dm && node.visibility !== 'party' && dictionary.maps.open.hiddenPlace].filter(Boolean).join(' · ')}</p>
+        <p className={text ? 'text-fg' : 'text-fg-secondary'}>{text || t.noText}</p>
       </div>
-      <div className="space-y-3 p-4">
-        <div className={picture ? undefined : 'pr-20'}>
-          <h2 className="font-serif text-xl font-bold text-gold wrap-anywhere">{title}</h2>
-          <p className="flex flex-wrap items-center gap-2 text-xs text-fg-secondary">
-            {[dictionary.codex.types[type], parent?.payload.title].filter(Boolean).join(' · ')}
-            {isDm && node.visibility !== 'party' && <Tag variant="gold">{t.dmOnly}</Tag>}
-          </p>
-        </div>
-        <p className={text ? 'text-sm text-fg' : 'text-sm text-fg-muted'}>{text || t.noText}</p>
-        {shown.length > 0 && (
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-secondary">
-            {shown.map(({ icon, count, one, many }) => (
-              <li key={icon} className="flex items-center gap-1.5">
-                <Icon name={icon} className="text-gold" />
-                {count === 1 ? one : formatMessage(many, { count })}
-              </li>
-            ))}
-          </ul>
-        )}
-        {onMap ? (
-          <Button variant="primary" icon="map" fullWidth onClick={onMap}>
-            {label}
+      {rows.length > 0 && <div className="realm-surface realm-list-rule px-4">{rows}</div>}
+      {dm && (
+        <div className="flex flex-wrap gap-x-5">
+          <Button variant="ghost" icon="map-pin" disabled={dm.busy} onClick={dm.onMove}>
+            {t.move}
           </Button>
-        ) : hasMap && !isDm ? (
-          <div className="space-y-1">
-            <Button variant="secondary" icon="lock" fullWidth disabled aria-describedby="realm-map-none">
-              {label}
-            </Button>
-            <p id="realm-map-none" className="text-2xs text-fg-muted">
-              {t.mapLocked}
-            </p>
-          </div>
-        ) : null}
-      </div>
-    </div>
+          <Button variant="danger" disabled={dm.busy} onClick={dm.onRemove}>
+            {t.remove}
+          </Button>
+        </div>
+      )}
+    </MapPanel>
   );
 }

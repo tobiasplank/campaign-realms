@@ -8,9 +8,9 @@ import ActionMenu from '../../base/ActionMenu';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import Icon, { type IconName } from '../../base/Icon';
+import OptionCard from '../../base/OptionCard';
 import SegmentedControl from '../../base/SegmentedControl';
 import SelectField from '../../base/SelectField';
-import Toggle from '../../base/Toggle';
 import { usePartyData } from '../../campaign/workspace/usePartyData';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFog';
@@ -36,6 +36,7 @@ import type { WorldGraph } from '../../../lib/world';
 import styles from '../../../styles/map-fog.late.css?url';
 import { later } from '../../base/Later';
 import Slider from '../draw/Slider';
+import MapPage from '../MapPage';
 import MapView, { type ShownPlace } from '../MapView';
 import type { MapItem } from '../MapsApp';
 import type { MapAccess } from '../OpenMapPage';
@@ -43,6 +44,7 @@ import type { MapControls, MapTool } from '../useCamera';
 import FigureLayer from '../figures/FigureLayer';
 import { useFigures, type FiguresInHand } from '../figures/useFigures';
 import { useRoomyItem } from '../figures/useRoomyItem';
+import { useWide } from '../useWide';
 import { useFog, type FogInHand } from './useFog';
 
 /** By address (src/lib/ui/lateStyles.ts) */
@@ -54,6 +56,8 @@ const LiftDialog = later(() => import('./LiftDialog'));
 const ICONS: Record<FogTool, IconName> = { brush: mapIcon('brush'), box: 'square', round: 'circle', area: mapIcon('lasso') };
 /** Choice for all of them at once */
 const ALL = 'all';
+/** More of them stand in a list that opens */
+const CARDS_MAX = 5;
 
 interface FogPageProps {
   userId: string;
@@ -130,26 +134,26 @@ export default function FogPage(props: FogPageProps) {
   const waiting = useDelayedFlag(hand === null || !groups);
   if (hand && hand !== 'failed' && groups) return <Fog {...props} hand={hand} groups={groups} />;
   return (
-    <div className="realm-map-page">
+    <MapPage
+      back={{ label: t.back, run: onClose }}
+      title={formatMessage(t.title, { title: props.item.title })}
+      line={
+        waiting && hand !== 'failed' ? (
+          <span className="flex items-center gap-2" role="status">
+            <Icon name="loader" className="animate-spin" />
+            {t.loading}
+          </span>
+        ) : undefined
+      }
+    >
       <div className="realm-map">
-        <div className="realm-map__head realm-map-panel">
-          <Button variant="ghost" size="sm" aria-label={t.back} title={t.back} onClick={onClose}>
-            <Icon name="arrow-left" />
-          </Button>
-          {waiting && hand !== 'failed' && (
-            <p className="flex items-center gap-2 px-1.5 text-sm text-fg-secondary" role="status">
-              <Icon name="loader" className="animate-spin text-accent" />
-              {t.loading}
-            </p>
-          )}
-        </div>
         {hand === 'failed' && (
           <div className="realm-map__notes">
             <Alert tone="danger">{t.loadFailed}</Alert>
           </div>
         )}
       </div>
-    </div>
+    </MapPage>
   );
 }
 
@@ -271,7 +275,7 @@ export function Fog({ userId, publicId, lang, access, item, open, graph, places,
     document.addEventListener('keydown', listen);
     return () => document.removeEventListener('keydown', listen);
   }, []);
-  useEffect(() => root.current?.querySelector<HTMLElement>('[data-fog-back]')?.focus({ preventScroll: true }), []);
+  useEffect(() => root.current?.querySelector<HTMLElement>('[data-map-back]')?.focus({ preventScroll: true }), []);
   const unsaved = state === 'saving' || keeper.pending();
   useEffect(() => {
     if (!unsaved) return;
@@ -319,116 +323,160 @@ export function Fog({ userId, publicId, lang, access, item, open, graph, places,
   const percent = new Intl.NumberFormat(lang, { style: 'percent' });
   const sizeText = (value: number) => (scale.by === 'cells' && cell ? formatLength(value, cell, lang) : formatMessage(t.tools.percent, { percent: percent.format(value) }));
 
-  return (
-    <div ref={root} className="realm-map-page">
-      {(() => {
-        const bars = (
-          <>
-            <div className="realm-map__head realm-map-panel">
-              <Button variant="ghost" size="sm" data-fog-back="" aria-label={t.page.back} title={t.page.back} onClick={onClose}>
-                <Icon name="arrow-left" />
-              </Button>
-              <h2 className="truncate px-1.5 font-serif text-base font-bold text-heading">{looking && seen !== null && seen !== 'nothing' ? seen.title : item.title}</h2>
-              <p className="flex items-center gap-1.5 px-1.5 text-sm whitespace-nowrap text-fg-muted" role="status">
-                {!unsaved && <Icon name="check" />}
-                {state === 'failed' && unsaved ? t.page.notSaved : saving ? t.page.saving : <span className="hidden sm:inline">{t.page.saved}</span>}
-              </p>
-              <Button variant="ghost" size="sm" aria-label={t.page.undo} title={t.page.undo} disabled={groups.missing || !keeper.canUndo()} onClick={() => undo.current()}>
-                <Icon name="undo" />
-              </Button>
-              <ActionMenu
-                label={t.page.menu}
-                items={[
-                  { id: 'settings', label: t.page.settings, icon: 'pencil', disabled: groups.missing, onSelect: () => setDialog('settings') },
-                  { id: 'lift', label: t.page.lift, icon: 'eye', disabled: groups.missing || state === 'saving', onSelect: () => setDialog('lift') },
-                ]}
-              />
+  const wide = useWide();
+  const everyoneText = everyone.every((key) => key.startsWith('p:')) ? t.tools.everyone : t.tools.everybody;
+  const targets = [...choice.map(({ key, name }) => ({ value: key, label: name })), ...(everyone.length > 1 || choice.length === 0 ? [{ value: ALL, label: everyoneText }] : [])];
+  const undoing = { disabled: groups.missing || !keeper.canUndo(), onClick: () => undo.current() };
+  const settings = { id: 'settings', label: t.page.settings, icon: 'type' as const, disabled: groups.missing, onSelect: () => setDialog('settings') };
+  const lift = { id: 'lift', label: t.page.lift, icon: 'eye' as const, tone: 'danger' as const, disabled: groups.missing || state === 'saving', onSelect: () => setDialog('lift') };
+  const ready = !looking && usable;
+  const players = target !== ALL && (
+    <Button variant={wide ? 'primary' : 'ghost'} icon={looking ? 'arrow-left' : 'eye'} fullWidth={wide} onClick={() => setAsPlayers(!asPlayers)}>
+      {looking ? t.tools.asDm : t.tools.asPlayers}
+    </Button>
+  );
+  const side = (
+    <section className="realm-map-sheet realm-fog" aria-label={t.page.panel}>
+      {everyone.length > 0 &&
+        (wide && targets.length <= CARDS_MAX ? (
+          <div className="space-y-2">
+            <h3 className="font-serif text-xl font-medium text-heading">{t.tools.for}</h3>
+            <div role="radiogroup" aria-label={t.tools.for} className="grid gap-2">
+              {targets.map(({ value, label }) => (
+                <OptionCard key={value} title={label} description={value === ALL ? t.tools.several : undefined} checked={target === value} onSelect={() => setPicked(value)} />
+              ))}
             </div>
-            <section className="realm-fog__panel realm-map-panel" aria-label={t.page.panel} data-map-panel="">
-              {everyone.length > 0 && (
-                <div className="flex items-end gap-2">
-                  <SelectField
-                    className="min-w-0 flex-1"
-                    label={t.tools.for}
-                    value={target}
-                    onChange={setPicked}
-                    options={[...(everyone.length > 1 || choice.length === 0 ? [{ value: ALL, label: everyone.every((key) => key.startsWith('p:')) ? t.tools.everyone : t.tools.everybody }] : []), ...choice.map(({ key, name }) => ({ value: key, label: name }))]}
-                  />
-                  <Button variant="ghost" size="sm" aria-expanded={tools} aria-label={tools ? t.page.closePanel : t.page.openPanel} title={tools ? t.page.closePanel : t.page.openPanel} onClick={() => setTools(!tools)}>
-                    <Icon name={tools ? 'chevron-up' : 'chevron-down'} />
-                  </Button>
-                </div>
-              )}
-              {groups.missing && <Alert tone="warning">{t.page.playersMissing}</Alert>}
-              {everyone.length === 0 && !groups.missing && <Alert tone="info">{t.page.nobody}</Alert>}
-              {tools && everyone.length > 0 && (
-                <>
-                  {!looking && usable && (
-                    <>
-                      <SegmentedControl
-                        label={t.tools.what}
-                        value={uncover ? 'uncover' : 'cover'}
-                        onChange={(next) => setUncover(next === 'uncover')}
-                        options={[
-                          { value: 'uncover', label: t.tools.uncover },
-                          { value: 'cover', label: t.tools.cover },
-                        ]}
-                      />
-                      <div className="realm-fog__tools" role="group" aria-label={t.tools.how}>
-                        {FOG_TOOLS.map((name) => (
-                          <button key={name} type="button" className="realm-fog-tool" aria-pressed={tool === name} onClick={() => setTool(name)}>
-                            <Icon name={ICONS[name]} />
-                            {t.tools[name]}
-                          </button>
-                        ))}
-                      </div>
-                      {tool === 'brush' && <Slider label={t.tools.size} steps={scale.steps} value={width} text={sizeText} onChange={setWidth} />}
-                      <Button variant="secondary" size="sm" className="w-full" onClick={() => change({ kind: 'all' })}>
-                        {uncover ? t.tools.uncoverAll : t.tools.coverAll}
-                      </Button>
-                      {!uncover && <p className="text-xs text-fg-secondary">{t.tools.coverHint}</p>}
-                      {target === ALL && <p className="text-xs text-fg-secondary">{t.tools.several}</p>}
-                      {target === ALL && leftOut > 0 && <p className="text-xs text-warning">{leftOut === 1 ? t.page.leftOutOne : formatMessage(t.page.leftOut, { count: leftOut })}</p>}
-                    </>
-                  )}
-                  {target === ALL ? <p className="text-xs text-fg-secondary">{t.tools.everyoneChoose}</p> : <Toggle label={t.tools.asPlayers} checked={asPlayers} onChange={setAsPlayers} />}
-                </>
-              )}
-            </section>
+          </div>
+        ) : (
+          <div className="flex items-end gap-2">
+            <SelectField className="min-w-0 flex-1" label={t.tools.for} value={target} onChange={setPicked} options={targets} />
+            {!wide && (
+              <Button variant="ghost" aria-expanded={tools} aria-label={tools ? t.page.closePanel : t.page.openPanel} title={tools ? t.page.closePanel : t.page.openPanel} onClick={() => setTools(!tools)}>
+                <Icon name={tools ? 'chevron-down' : 'chevron-up'} />
+              </Button>
+            )}
+          </div>
+        ))}
+      {groups.missing && <Alert tone="warning">{t.page.playersMissing}</Alert>}
+      {everyone.length === 0 && !groups.missing && <Alert tone="info">{t.page.nobody}</Alert>}
+      {(tools || wide) && ready && (
+        <>
+          <SegmentedControl
+            label={t.tools.what}
+            value={uncover ? 'uncover' : 'cover'}
+            onChange={(next) => setUncover(next === 'uncover')}
+            options={[
+              { value: 'uncover', label: t.tools.uncover },
+              { value: 'cover', label: t.tools.cover },
+            ]}
+          />
+          <div className="realm-fog__tools" role="group" aria-label={t.tools.how}>
+            {FOG_TOOLS.map((name) => (
+              <button key={name} type="button" className={tool === name ? 'realm-fog-tool realm-chosen' : 'realm-fog-tool'} aria-pressed={tool === name} onClick={() => setTool(name)}>
+                <Icon name={ICONS[name]} />
+                {t.tools[name]}
+              </button>
+            ))}
+          </div>
+          {tool === 'brush' && <Slider label={t.tools.size} steps={scale.steps} value={width} text={sizeText} onChange={setWidth} />}
+          {wide && (
+            <>
+              <div className="flex flex-wrap justify-between gap-x-4">
+                <Button variant="ghost" icon="eye" onClick={() => change({ kind: 'all' }, true)}>
+                  {t.tools.uncoverAll}
+                </Button>
+                <Button variant="ghost" icon="eye-off" onClick={() => change({ kind: 'all' }, false)}>
+                  {t.tools.coverAll}
+                </Button>
+              </div>
+              <p className="text-sm text-fg-secondary">{t.tools.coverHint}</p>
+            </>
+          )}
+          {target === ALL && leftOut > 0 && <p className="text-sm text-warning">{leftOut === 1 ? t.page.leftOutOne : formatMessage(t.page.leftOut, { count: leftOut })}</p>}
+        </>
+      )}
+      {wide ? (
+        everyone.length > 0 && (players || <p className="text-sm text-fg-secondary">{t.tools.everyoneChoose}</p>)
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <Button variant="ghost" aria-label={t.page.undo} title={t.page.undo} {...undoing}>
+            <Icon name="undo" />
+          </Button>
+          {players}
+          <ActionMenu
+            label={t.page.menu}
+            items={[
+              ...(ready
+                ? [
+                    { id: 'uncover', label: t.tools.uncoverAll, icon: 'eye' as const, onSelect: () => change({ kind: 'all' }, true) },
+                    { id: 'cover', label: t.tools.coverAll, icon: 'eye-off' as const, onSelect: () => change({ kind: 'all' }, false) },
+                  ]
+                : []),
+              settings,
+              lift,
+            ]}
+          />
+        </div>
+      )}
+    </section>
+  );
+
+  const notes = (state === 'failed' || locked.length > 0 || (looking && seen === 'nothing')) && (
+    <div className="realm-map__notes">
+      {looking && seen === 'nothing' && <Alert tone="info">{formatMessage(t.tools.nothingYet, { name: nameOf(target) })}</Alert>}
+      {locked.length > 0 && <Alert tone="warning">{formatMessage(t.page.locked, { name: new Intl.ListFormat(lang, { type: 'conjunction' }).format(locked.map(nameOf)) })}</Alert>}
+      {state === 'failed' && (
+        <Alert tone={unsaved ? 'danger' : 'warning'}>
+          <p>{problemText(keeper.problem(), keeper.pending(), t.page)}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button variant="ghost" onClick={keeper.retry}>
+              {t.page.retry}
+            </Button>
+            <Button variant="ghost" onClick={keeper.discard}>
+              {unsaved ? t.page.discard : t.page.hide}
+            </Button>
+          </div>
+        </Alert>
+      )}
+    </div>
+  );
+  return (
+    <MapPage
+      ref={root}
+      back={{ label: t.page.back, run: onClose }}
+      title={looking && seen !== null && seen !== 'nothing' ? seen.title : formatMessage(t.page.title, { title: item.title })}
+      line={<span role="status">{state === 'failed' && unsaved ? t.page.notSaved : saving ? t.page.saving : unsaved ? '' : t.page.saved}</span>}
+      tools={
+        wide && (
+          <>
+            <Button variant="ghost" icon="undo" {...undoing}>
+              {t.page.undo}
+            </Button>
+            <Button variant="ghost" icon={settings.icon} disabled={settings.disabled} onClick={settings.onSelect}>
+              {settings.label}
+            </Button>
+            <Button variant="danger" disabled={lift.disabled} onClick={lift.onSelect}>
+              {lift.label}
+            </Button>
           </>
-        );
+        )
+      }
+      side={side}
+    >
+      {(() => {
         if (looking && seen !== null && seen !== 'nothing') {
           return (
             <MapView key="seen" lang={lang} title={seen.title} scene={seenItem.scene} north={seen.north} grid={seenItem.grid?.shown ? seenItem.grid : null} places={seenPlaces} openPlace={null} onPlace={() => undefined} onMap={still(theirs, seenItem)}>
-              {bars}
+              {notes}
             </MapView>
           );
         }
         return (
           <MapView key="fog" lang={lang} title={item.title} scene={item.scene} fog={{ fog, tool: mapTool, stroke, redraw, middle }} north={payload.north} grid={grid} places={places} openPlace={null} onPlace={() => undefined} onMap={still(figures, item)} keysText={t.page.keys}>
-            {bars}
+            {notes}
           </MapView>
         );
       })()}
-      {(state === 'failed' || locked.length > 0 || (looking && seen === 'nothing')) && (
-        <div className="realm-map__notes realm-fog__notes">
-          {looking && seen === 'nothing' && <Alert tone="info">{formatMessage(t.tools.nothingYet, { name: nameOf(target) })}</Alert>}
-          {locked.length > 0 && <Alert tone="warning">{formatMessage(t.page.locked, { name: new Intl.ListFormat(lang, { type: 'conjunction' }).format(locked.map(nameOf)) })}</Alert>}
-          {state === 'failed' && (
-            <Alert tone={unsaved ? 'danger' : 'warning'}>
-              <p>{problemText(keeper.problem(), keeper.pending(), t.page)}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={keeper.retry}>
-                  {t.page.retry}
-                </Button>
-                <Button variant="ghost" size="sm" onClick={keeper.discard}>
-                  {unsaved ? t.page.discard : t.page.hide}
-                </Button>
-              </div>
-            </Alert>
-          )}
-        </div>
-      )}
       {dialog === 'settings' && (
         <FogDialog
           lang={lang}
@@ -454,6 +502,6 @@ export function Fog({ userId, publicId, lang, access, item, open, graph, places,
           }}
         />
       )}
-    </div>
+    </MapPage>
   );
 }

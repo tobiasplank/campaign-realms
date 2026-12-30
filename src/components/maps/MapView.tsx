@@ -3,8 +3,8 @@
  * canvas, names as buttons above it, so that keyboard and screen readers reach
  * every place. Names lie on the map like ink: always at the same spot and as large
  * as the picture under them. They turn gold while someone points at the place or
- * its name, on focus, and while the place is open. The
- * window of the open place moves with the map; on phones it stands at the bottom.
+ * its name, on focus, and while the place is open. Its window
+ * stands in the column of the page (MapPage.tsx), on phones a sheet over the map.
  */
 import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import Alert from '../base/Alert';
@@ -49,8 +49,10 @@ interface MapViewProps {
   onPlace: (id: string) => void;
   /** A click beside the places */
   onEmpty?: () => void;
-  /** Window of the open place */
-  window?: ReactNode;
+  /** The names of the places stay away */
+  bareNames?: boolean;
+  /** One short line on the map, such as its scale */
+  line?: string;
   /** While a place is put on the map: gets the point someone chose */
   onPoint?: (point: Point) => void;
   /** What the keys do, when it isn't moving and opening */
@@ -62,14 +64,12 @@ interface MapViewProps {
   onMap?: (controls: MapControls) => ReactNode;
   /** Tells the zoom in percent, at the start and after every change */
   onZoom?: (percent: number) => void;
-  /** Starts measuring; missing where nothing can be measured */
-  onMeasure?: () => void;
   /** Bars over the map */
   children?: ReactNode;
 }
 
-/** Room for the window of a place, which opens beside it, with its gaps */
-const WINDOW_WIDTH = 390;
+/** Kept free beside the name of an open place */
+const SIDE_ROOM = 24;
 /** Kept free above a place whose window stands at the bottom */
 const TOP_ROOM = 80;
 /** Between a name and the window below */
@@ -82,7 +82,7 @@ const NAME_TOP = 14;
 /** Position on the map; the layer's scale turns it into pixels of the screen */
 const placed = ({ x, y }: Point): CSSProperties => ({ transform: `translate(calc(${x}px * var(--scale)), calc(${y}px * var(--scale)))` });
 
-export default function MapView({ lang, title, scene, fog, north, places, openPlace, openPoint = null, onPlace, onEmpty, window: placeWindow, onPoint, keysText, grid = null, over = null, onMap, onZoom, onMeasure, children }: MapViewProps) {
+export default function MapView({ lang, title, scene, fog, north, places, openPlace, openPoint = null, onPlace, onEmpty, bareNames = false, line, onPoint, keysText, grid = null, over = null, onMap, onZoom, children }: MapViewProps) {
   const t = getTranslations(lang).maps.view;
   const wide = useWide();
   const root = useRef<HTMLDivElement>(null);
@@ -99,20 +99,15 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
     const name = layer.current?.querySelector<HTMLElement>('.realm-map-place[aria-expanded="true"] .realm-map-name');
     const size = scale.current * ink;
     // A figure's name stands below it in its own size
-    const reach = figure ? { half: Math.min(width / 4, Math.max(figure.offsetWidth, figure.querySelector<HTMLElement>('.realm-figure__name')?.offsetWidth ?? 0) / 2), height: Math.min(height / 4, figure.offsetHeight / 2 + FIGURE_NAME) } : { half: Math.min(width / 4, ((name?.offsetWidth ?? 0) / 2) * size), height: Math.min(height / 4, ((name?.offsetHeight ?? 0) + NAME_TOP) * size) };
-    // The window beside an open place starts behind its name
-    const beside = layer.current?.querySelector<HTMLElement>('.realm-map__beside');
-    if (beside) beside.dataset.half = String(reach.half);
-    return reach;
+    return figure ? { half: Math.min(width / 4, Math.max(figure.offsetWidth, figure.querySelector<HTMLElement>('.realm-figure__name')?.offsetWidth ?? 0) / 2), height: Math.min(height / 4, figure.offsetHeight / 2 + FIGURE_NAME) } : { half: Math.min(width / 4, ((name?.offsetWidth ?? 0) / 2) * size), height: Math.min(height / 4, ((name?.offsetHeight ?? 0) + NAME_TOP) * size) };
   }, [ink]);
   const layers = useMemo(() => ({ grid, over }), [grid, over]);
   const { controls, percent, loading, problem } = useMapView(
     scene,
     { root, canvas, veil, layer },
     layers,
-    (camera, zoomed) => {
+    (camera) => {
       scale.current = camera.scale;
-      if (zoomed) openName();
     },
     fog,
   );
@@ -130,10 +125,15 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
     if (!box || openX === undefined || openY === undefined) return;
     const point = { x: openX, y: openY };
     if (wide) {
-      view.current.show(point, { right: WINDOW_WIDTH + openName().half });
-      return;
+      // The column takes its room from the map first; the camera's own observer of the box runs before this one
+      const watch = new ResizeObserver(() => {
+        const { half } = openName();
+        view.current.show(point, { left: SIDE_ROOM + half, right: SIDE_ROOM + half });
+      });
+      watch.observe(box);
+      return () => watch.disconnect();
     }
-    const below = box.parentElement?.querySelector<HTMLElement>('.realm-map__below');
+    const below = box.closest('.realm-map-page')?.querySelector<HTMLElement>('[data-map-side]');
     if (!below) return;
     // It grows when its picture and numbers arrive; place and name stay above it
     const watch = new ResizeObserver(() => {
@@ -156,7 +156,7 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
   };
 
   return (
-    <div className="realm-map" data-placing={onPoint ? '' : undefined} data-tool={fog ? '' : undefined}>
+    <div className="realm-map" data-placing={onPoint ? '' : undefined} data-tool={fog ? '' : undefined} data-names={bareNames ? 'off' : undefined}>
       {/* First, so that the keyboard goes on from the way back to the places */}
       {children}
       {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- the map itself is an application: Enter puts a place in its middle */}
@@ -207,11 +207,6 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
             </button>
           ))}
           {onMap?.(controls)}
-          {wide && open && placeWindow && (
-            <div className="realm-map__beside" style={placed(open)} data-x={open.x} data-y={open.y}>
-              {placeWindow}
-            </div>
-          )}
         </div>
         {(onPoint || fog) && <Icon name="crosshair" className="realm-map__middle" />}
       </div>
@@ -229,9 +224,10 @@ export default function MapView({ lang, title, scene, fog, north, places, openPl
           )}
         </div>
       </div>
-      {!wide && open && placeWindow && <div className="realm-map__below">{placeWindow}</div>}
-      <img src="/maps/compass.webp" width="88" height="88" className="realm-map__compass" style={north === 0 ? undefined : { rotate: `${north}deg` }} alt={north === 0 ? t.compass : formatMessage(t.compassTurned, { degrees: Math.round(north) })} />
-      <MapZoom lang={lang} controls={controls} percent={percent} onMeasure={onMeasure} />
+      {line && <p className="realm-map__scale realm-map-panel">{line}</p>}
+      <MapZoom lang={lang} controls={controls}>
+        <img src="/maps/compass.webp" width="88" height="88" className="realm-map__compass" style={north === 0 ? undefined : { rotate: `${north}deg` }} alt={north === 0 ? t.compass : formatMessage(t.compassTurned, { degrees: Math.round(north) })} />
+      </MapZoom>
     </div>
   );
 }

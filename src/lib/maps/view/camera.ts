@@ -111,15 +111,6 @@ export function reveal(size: CameraSize, from: MapView, point: Point, margin: Ma
   return panBy(size, view, shift(at.x, margin.left, view.width - margin.right), shift(at.y, margin.top, view.height - margin.bottom));
 }
 
-/** Where a window beside a point stands: right of it, or left when only that side has room, and moved up or down to stay on the screen */
-export function besidePoint(screen: Screen, at: Point, box: Screen, gap: number, rim: number): { left: boolean; shift: number } {
-  const left = at.x + gap + box.width + rim > screen.width && at.x - gap - box.width - rim >= 0;
-  const top = at.y - box.height / 2;
-  const kept = Math.max(rim, Math.min(top, screen.height - rim - box.height));
-  // Still beside its point when that leaves the screen
-  return { left, shift: Math.max(-box.height / 2, Math.min(box.height / 2, kept - top)) };
-}
-
 /** A step of a glide from one view to another, `part` from 0 to 1; zooming feels even because the scale grows by factors */
 export function between(from: MapView, to: MapView, part: number): MapView {
   if (part >= 1) return to;

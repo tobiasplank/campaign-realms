@@ -4,6 +4,7 @@ import type { texts as english } from '../en/mapFog';
 export const texts: typeof english = {
   mapFog: {
     page: {
+      title: "Nebel auf „{title}“",
       back: "Zurück zur Karte",
       loading: "Nebel wird geöffnet...",
       loadFailed: "Der Nebel konnte nicht geladen werden. Lade die Seite neu, um es noch einmal zu versuchen.",
@@ -53,6 +54,7 @@ export const texts: typeof english = {
       coverHint: "Was jemand schon gesehen hat, lässt sich nicht zurücknehmen: Der Browser kann das Bild behalten haben.",
       several: "Frei ist, was jede Gruppe sieht.",
       asPlayers: "So sehen es die Spieler",
+      asDm: "Weiter aufdecken und zudecken",
       nothingYet: "{name} sieht von dieser Karte noch nichts, auch nicht ihren Titel.",
       everyoneChoose: "Wähle eine Gruppe, um die Karte wie ihre Spieler zu sehen.",
     },

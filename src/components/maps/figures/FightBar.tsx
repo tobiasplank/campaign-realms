@@ -53,13 +53,6 @@ export default function FightBar({ lang, access, isDm, fight, loaded, stale, onC
   const nameOf = ({ characterId, name }: Fighter) => (characterId ? (faces.characters?.get(characterId)?.name ?? name) : name);
   return (
     <section className="realm-fight-bar realm-map-panel" aria-label={t.bar}>
-      <Icon name="swords" className="shrink-0 text-accent" />
-      <div className="realm-fight-bar__now" aria-live="polite">
-        {round > 0 && <p className="text-xs text-fg-secondary">{formatMessage(encounters.run.round, { round })}</p>}
-        <p className="text-sm font-semibold text-fg">{course === 'partly' ? encounters.run.partly.head : course === 'pursuit' ? encounters.pursuit.title : course === 'closing' ? encounters.pill.closing : !current ? encounters.run.notStarted : current.own && !isDm ? encounters.pill.ownTurn : formatMessage(t.turnOf, { name: nameOf(current) })}</p>
-        {stale && fight.mayEnd && <p className="text-xs text-warning">{encounters.staleLocked}</p>}
-        {movement !== null && <p className="text-xs text-fg-secondary">{formatMessage(t.movement, { distance: formatMeasure(movement, 'foot') })}</p>}
-      </div>
       <ol ref={track} className="realm-fight-bar__order" aria-label={encounters.run.track.label}>
         {order.map((fighter) => {
           const token = tokens.find((one) => one.fighter === fighter);
@@ -81,12 +74,20 @@ export default function FightBar({ lang, access, isDm, fight, loaded, stale, onC
           );
         })}
       </ol>
-      <div className="realm-fight-bar__buttons">
-        {fight.mayEnd && loaded.encounter && <EndTurn lang={lang} access={access} loaded={{ ...loaded, encounter: loaded.encounter }} stale={stale} onChanged={onChanged} />}
-        <a className="realm-btn realm-btn--secondary realm-btn--sm" href={href}>
-          <Icon name="arrow-right" />
-          {t.toFight}
-        </a>
+      <div className="realm-fight-bar__foot">
+        <div className="realm-fight-bar__now" aria-live="polite">
+          {round > 0 && <p className="text-xs text-fg-secondary">{formatMessage(encounters.run.round, { round })}</p>}
+          <p className="text-sm font-semibold text-fg">{course === 'partly' ? encounters.run.partly.head : course === 'pursuit' ? encounters.pursuit.title : course === 'closing' ? encounters.pill.closing : !current ? encounters.run.notStarted : current.own && !isDm ? encounters.pill.ownTurn : formatMessage(t.turnOf, { name: nameOf(current) })}</p>
+          {stale && fight.mayEnd && <p className="text-xs text-warning">{encounters.staleLocked}</p>}
+          {movement !== null && <p className="text-xs text-fg-secondary">{formatMessage(t.movement, { distance: formatMeasure(movement, 'foot') })}</p>}
+        </div>
+        <div className="realm-fight-bar__buttons">
+          {fight.mayEnd && loaded.encounter && <EndTurn lang={lang} access={access} loaded={{ ...loaded, encounter: loaded.encounter }} stale={stale} onChanged={onChanged} />}
+          <a className="realm-btn realm-btn--ghost realm-btn--sm" href={href}>
+            <Icon name="swords" />
+            {t.toFight}
+          </a>
+        </div>
       </div>
     </section>
   );

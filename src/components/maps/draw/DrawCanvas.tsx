@@ -375,7 +375,7 @@ export default function DrawCanvas(props: DrawCanvasProps) {
           <Alert tone="warning">{t.materialMissing}</Alert>
         </div>
       )}
-      <MapZoom lang={lang} controls={camera.controls} percent={camera.percent} />
+      <MapZoom lang={lang} controls={camera.controls} />
     </>
   );
 }

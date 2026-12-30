@@ -29,7 +29,12 @@ const BROUGHT_BY: Readonly<Record<string, { area: (typeof AREAS)[number] | reado
     by: [],
     inside: ['EncounterAttacks', 'FightReading', 'GrabPart', 'PursuitAttack', 'PursuitHurdle', 'PursuitTurn'].map((name) => `components/encounters/${name}.tsx`),
   },
-  'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'] },
+  'components/maps/MapPage.tsx': {
+    area: 'maps.late',
+    by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'],
+    inside: ['GridPanel', 'PlaceWindow', 'PlacesPanel', 'ThisMapPanel', 'figures/FigurePanel', 'figures/FigureWindow'].map((name) => `components/maps/${name}.tsx`),
+  },
+  'components/maps/MapView.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx', 'components/maps/fog/FogPage.tsx'], inside: ['components/maps/PlacesPanel.tsx'] },
   'components/maps/PlaceWindow.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/GridFrame.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },
   'components/maps/GridPanel.tsx': { area: 'maps.late', by: ['components/maps/OpenMapPage.tsx'] },

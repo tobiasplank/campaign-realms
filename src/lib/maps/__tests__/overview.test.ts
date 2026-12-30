@@ -61,9 +61,9 @@ describe('what the window says', () => {
     expect(long.length).toBeLessThanOrEqual(261);
     expect(long).toMatch(/word…$/);
   });
-  it('counts only persons, at any depth', () => {
-    expect(personsAt(graph, 'Vale')).toBe(1);
-    expect(personsAt(graph, 'Mira')).toBe(0);
+  it('names only persons, at any depth', () => {
+    expect(personsAt(graph, 'Vale').map(({ id }) => id)).toEqual(['Mira']);
+    expect(personsAt(graph, 'Mira')).toEqual([]);
   });
 });
 

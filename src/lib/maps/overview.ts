@@ -4,7 +4,7 @@
  * place and the facts in the window at a place. Everything is counted from
  * what the reader could open, so numbers never tell of hidden content.
  */
-import { descendantIds, matchesKind, type WorldGraph } from '../world';
+import { descendantIds, matchesKind, type WorldGraph, type WorldNode } from '../world';
 import { compareLabels } from '../ui/collate';
 import type { MapPlace } from './map';
 import type { MapMarks } from './marks';
@@ -81,8 +81,11 @@ export function shortText(text: string, lang: string): string {
 }
 
 /** Persons the register knows at a place or inside it */
-export function personsAt(graph: WorldGraph, nodeId: string): number {
-  return [...descendantIds(graph, nodeId)].filter((id) => matchesKind(graph.byId.get(id)?.payload.type ?? '', 'person')).length;
+export function personsAt(graph: WorldGraph, nodeId: string): WorldNode[] {
+  return [...descendantIds(graph, nodeId)].flatMap((id) => {
+    const node = graph.byId.get(id);
+    return node && matchesKind(node.payload.type, 'person') ? [node] : [];
+  });
 }
 
 /** The marks with a place at a point; a place stands on a map once, so it moves there */

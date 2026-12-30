@@ -14,7 +14,7 @@ import { calledIn, type Token } from '../../../lib/maps/figures/token';
 import { cellHeight, type Point } from '../../../lib/maps/grid';
 import type { MapGridSettings } from '../../../lib/maps/map';
 import { mapIcon } from '../../../lib/icons/maps';
-import type { FighterRing } from '../../../lib/maps/figures/fight';
+import type { Fighter, FighterRing } from '../../../lib/maps/figures/fight';
 import { cellsAlong, type CellScale } from '../../../lib/maps/measure';
 import type { MapSize } from '../../../lib/maps/tiles';
 import { formatMessage } from '../../../lib/ui/format';
@@ -216,14 +216,22 @@ const ROUND = 100;
 const GAP = 3;
 
 /** Hit points around the picture: what is left, from the top to the right */
-function Ring({ ring }: { ring: FighterRing }) {
+/** The line around a figure from the top on, in the shape of its camp (`--shape` in maps.late.css) */
+const RING_WAY: Record<Fighter['camp'], string> = {
+  friend: 'M50 3A47 47 0 0 1 50 97A47 47 0 0 1 50 3',
+  foe: 'M50 3H83Q97 3 97 17V83Q97 97 83 97H17Q3 97 3 83V17Q3 3 17 3H50',
+  neutral: 'M50 3A47 47 0 0 1 97 50V83Q97 97 83 97H17Q3 97 3 83V50A47 47 0 0 1 50 3',
+};
+
+function Ring({ ring, camp }: { ring: FighterRing; camp: Fighter['camp'] }) {
   const left = 'parts' in ring ? 0 : (Math.max(0, Math.min(ring.hp, ring.hpMax)) / Math.max(1, ring.hpMax)) * ROUND;
+  const way = { d: RING_WAY[camp], pathLength: ROUND };
   return (
     <svg className="realm-figure-ring" viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="47" pathLength={ROUND} className="realm-figure-ring__lost" />
+      <path {...way} className="realm-figure-ring__lost" />
       {'parts' in ring
-        ? Array.from({ length: ring.parts }, (_, part) => <circle key={part} cx="50" cy="50" r="47" pathLength={ROUND} strokeDasharray={`${ROUND / 4 - GAP} ${ROUND}`} strokeDashoffset={-(part * ROUND) / 4 - GAP / 2} />)
-        : left > 0 && <circle cx="50" cy="50" r="47" pathLength={ROUND} strokeDasharray={`${left} ${ROUND}`} />}
+        ? Array.from({ length: ring.parts }, (_, part) => <path key={part} {...way} strokeDasharray={`${ROUND / 4 - GAP} ${ROUND}`} strokeDashoffset={-(part * ROUND) / 4 - GAP / 2} />)
+        : left > 0 && <path {...way} strokeDasharray={`${left} ${ROUND}`} />}
     </svg>
   );
 }
@@ -257,7 +265,7 @@ const FigureButton = memo(function FigureButton({ lang, token, x, y, width, goin
       aria-describedby={token.movable ? 'realm-figure-keys' : undefined}
     >
       <FigureFace kind={token.kind} face={token.card} fighter={fighter} />
-      {fighter?.ring && <Ring ring={fighter.ring} />}
+      {fighter?.ring && <Ring ring={fighter.ring} camp={fighter.camp} />}
       <span className="realm-figure__name">
         {name}
         {says.length > 0 && <span className="sr-only">. {says.join('. ')}</span>}

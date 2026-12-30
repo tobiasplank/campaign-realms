@@ -10,21 +10,21 @@ export default function FigureChosen({ lang, figures, onDone }: { lang: Locale; 
   const keys = [...figures.chosen];
   const kept = figures.tokens.filter(({ key }) => figures.chosen.has(key)).every((token) => token.kept);
   return (
-    <div className="realm-figures__bar realm-map-panel">
+    <div className="realm-map-bar realm-map-panel" data-map-panel="">
       <p className="text-sm text-fg" role="status">
         {keys.length === 0 ? t.none : keys.length === 1 ? t.one : formatMessage(t.count, { count: keys.length })}
       </p>
       {keys.length > 0 && (
         <>
-          <Button size="sm" icon={kept ? 'eye' : 'eye-off'} onClick={() => figures.keep(keys, !kept)}>
+          <Button variant="ghost" icon={kept ? 'eye' : 'eye-off'} onClick={() => figures.keep(keys, !kept)}>
             {kept ? t.show : t.keep}
           </Button>
-          <Button size="sm" icon="trash" tone="danger-hover" onClick={() => figures.drop(keys)}>
+          <Button variant="danger" onClick={() => figures.drop(keys)}>
             {t.drop}
           </Button>
         </>
       )}
-      <Button size="sm" variant="ghost" onClick={onDone}>
+      <Button variant="ghost" icon="check" onClick={onDone}>
         {t.done}
       </Button>
     </div>
