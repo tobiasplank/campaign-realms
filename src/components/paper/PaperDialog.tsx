@@ -15,6 +15,7 @@ import { OPENED_KEY, PAPER_CLOSE_MS, PAPER_MARK_MS, choosePlay, openingMs, parse
 import type { QuestEnding } from '../../lib/quests/quest';
 import { reducedMotion, scrollBehavior } from '../../lib/ui/motion';
 import styles from '../../styles/paper.late.css?url';
+import { openModal, ownCancel } from '../../lib/ui/modal';
 
 /** By address, so that pages start without them; `later` loads them before the dialog shows */
 export { styles };
@@ -45,7 +46,7 @@ export default function PaperDialog({ open, id, ...props }: PaperDialogProps) {
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open) openModal(dialog);
     if (!open && dialog.open) dialog.close();
     if (!open) setClosing(false);
   }, [open]);
@@ -84,12 +85,7 @@ export default function PaperDialog({ open, id, ...props }: PaperDialogProps) {
       className="realm-paper-dialog"
       data-closing={closing || undefined}
       aria-label={props.title}
-      onCancel={(event) => {
-        // Only the dialog's own Escape: a file input inside also sends `cancel`
-        if (event.target !== ref.current) return;
-        event.preventDefault();
-        close();
-      }}
+      onCancel={ownCancel(close)}
       onClick={(event) => {
         if (event.target === ref.current) close();
       }}

@@ -5,6 +5,7 @@
  * 5 and phase 4, release 2; house rule). Holds for this round only.
  */
 import { useState } from 'react';
+import '../../i18n/parts/base';
 import type { TranslationDictionary } from '../../i18n/en';
 import type { Locale } from '../../i18n';
 import '../../i18n/parts/chase';

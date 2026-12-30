@@ -4,6 +4,7 @@
  * nothing may still have to load then. A native dialog: focus moves in, the
  * page behind is inert, Escape closes it and focus returns.
  */
+import { openModal as showOnTop } from '../../lib/ui/modal';
 import { recoveryCodesText, saveRecoveryCodes } from '../../lib/auth/recoveryCodeText';
 import { showToast } from '../../lib/ui/toast';
 
@@ -38,7 +39,7 @@ export function setupRecoveryCodes(modal: HTMLDialogElement): (codes: string[]) 
         })
       );
     }
-    if (!modal.open) modal.showModal();
+    showOnTop(modal);
   }
 
   // Copy action

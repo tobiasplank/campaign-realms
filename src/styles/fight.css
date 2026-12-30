@@ -190,6 +190,10 @@
   flex: 1 1 9rem;
 }
 
+.realm-count-rows .realm-picture-rows__name {
+  hyphens: auto;
+}
+
 /* --- The running fight (redesign, stage 7) ---------------------------------
    EncounterStage measures the stage and stands it in columns where three fit:
    DM roles order, turn, chosen combatant; players the turn, which takes two

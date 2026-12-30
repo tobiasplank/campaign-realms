@@ -21,6 +21,10 @@ import { signed } from './actionTexts';
 import type { Fight } from './fightActions';
 import { combatantOf } from './useFight';
 import '../../styles/fight.css';
+import styles from '../../styles/chase.late.css?url';
+
+/** By address: it opens in fights without a pursuit too */
+export { styles };
 
 const MODES: readonly AttackMode[] = ['normal', 'advantage', 'disadvantage'];
 

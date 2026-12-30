@@ -25,6 +25,7 @@ import SelectField from '../base/SelectField';
 import CombatantAvatar from './CombatantAvatar';
 import type { Fight } from './fightActions';
 import PursuitComplication from './PursuitComplication';
+import '../../styles/fight.css';
 
 const MODES: readonly AttackMode[] = ['normal', 'advantage', 'disadvantage'];
 /** Distances named, the closest first */

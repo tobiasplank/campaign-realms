@@ -7,6 +7,7 @@
  * a narrow page in a window before the roll (redesign, stage 7).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import '../../i18n/parts/encounters';

@@ -16,6 +16,7 @@ import type { Fight } from './fightActions';
 import CombatantAvatar from './CombatantAvatar';
 import SceneHead from './SceneHead';
 import WayFields from './WayFields';
+import '../../styles/fight.css';
 
 export default function PursuitIdea({ fight, idea }: { fight: Fight; idea: TrackIdea }) {
   const { dictionary, state, busy, send, nameOf, portraits } = fight;

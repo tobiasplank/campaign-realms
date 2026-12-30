@@ -63,7 +63,7 @@
   color: var(--realm-ink-soft);
 }
 
-:is(.realm-encounter-plan, .realm-count-rows) .realm-picture-rows__name {
+.realm-encounter-plan .realm-picture-rows__name {
   hyphens: auto;
 }
 

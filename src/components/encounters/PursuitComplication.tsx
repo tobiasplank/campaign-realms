@@ -7,6 +7,7 @@
  * with the answer.
  */
 import { useState } from 'react';
+import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
 import '../../i18n/parts/chase';
 import '../../i18n/parts/complications';

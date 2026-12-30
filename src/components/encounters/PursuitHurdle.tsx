@@ -21,6 +21,7 @@ import TextField from '../base/TextField';
 import { ActionCard } from './ActionCards';
 import { ACTION_LIST } from './actionPanel';
 import { signed } from './actionTexts';
+import '../../styles/fight.css';
 
 const NAMED = ['acrobatics', 'athletics', 'perception', 'survival'] as const;
 const WAY_ICONS: Record<(typeof NAMED)[number], IconName> = { acrobatics: 'sparkles', athletics: 'chevron-up', perception: 'eye', survival: 'map' };

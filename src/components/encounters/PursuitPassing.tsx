@@ -18,6 +18,7 @@ import ActionResult from './ActionResult';
 import type { Fight } from './fightActions';
 import CombatantAvatar from './CombatantAvatar';
 import SceneHead from './SceneHead';
+import '../../styles/fight.css';
 
 const keyOf = ({ by, runner, seq }: Passing) => `${by}:${runner}:${seq}`;
 

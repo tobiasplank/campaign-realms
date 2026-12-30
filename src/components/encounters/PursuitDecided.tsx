@@ -12,6 +12,7 @@ import Button from '../base/Button';
 import ChaseGroups from './ChaseGroups';
 import type { Fight } from './fightActions';
 import { combatantOf } from './useFight';
+import '../../styles/fight.css';
 
 export default function PursuitDecided({ fight, decided, aside, onFight }: { fight: Fight; decided: 'quarry' | 'pursuers'; aside: ReactNode; onFight: () => void }) {
   const { dictionary, state, isDm, busy, portraits, onLoot, endPursuit } = fight;

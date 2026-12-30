@@ -22,6 +22,7 @@ import { closePursuitRound, pursuitSpeedBonus } from '../../lib/encounters/pursu
 import { pursuitSide, type Combatant, type EncounterState, type PursuitMoveRecord } from '../../lib/encounters/state';
 import { rollD20 } from '../../lib/play/dice';
 import { formatMessage } from '../../lib/ui/format';
+import '../../styles/fight.css';
 
 interface PursuitPanelProps {
   dictionary: TranslationDictionary;

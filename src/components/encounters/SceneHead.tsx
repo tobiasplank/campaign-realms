@@ -3,6 +3,7 @@
  * 20261221/05, phase 4, release 2): picture, question and what it is about.
  */
 import type { ReactNode } from 'react';
+import '../../styles/fight.css';
 
 export default function SceneHead({ id, picture, title, note }: { id: string; picture?: ReactNode; title: string; note: string }) {
   return (
