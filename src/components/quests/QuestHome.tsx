@@ -69,6 +69,7 @@ export default function QuestHome(props: HomeProps) {
   const confirmation = useConfirmation(b.cancel);
   const boardPart = (board: HomeBoard) => (
     <section key={board.id} aria-label={board.name}>
+      <div>
       <h2 className="realm-section-title !items-center">
         <span className="min-w-0 flex-1 !font-serif !text-[length:inherit] !text-fg [overflow-wrap:anywhere]">{board.name}</span>
         {board.here ? (
@@ -96,6 +97,7 @@ export default function QuestHome(props: HomeProps) {
         )}
       </h2>
       {confirmation.bar(board.id)}
+      </div>
       <QuestBoard papers={board.papers.slice(0, SHOWN)} labels={labels} empty={b.boardEmpty} />
       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
         <span className="text-2xs text-fg-secondary">{board.papers.length > SHOWN ? noticesOf(board, b) : (board.place ?? '')}</span>
@@ -110,7 +112,7 @@ export default function QuestHome(props: HomeProps) {
     <div className="space-y-8">
       <div className={first ? 'realm-quest-home space-y-8 lg:space-y-0' : undefined}>
         <section>
-          <h2 className="realm-section-title">
+          <h2 className="realm-section-title !items-center">
             {b.bag}
             <span>{isDm ? b.bagHintDm : b.bagHint}</span>
           </h2>

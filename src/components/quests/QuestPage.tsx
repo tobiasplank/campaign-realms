@@ -34,7 +34,7 @@ import { formatGameDate } from '../../lib/calendar';
 import type { Identity } from '../../lib/crypto/identity';
 import { MAIN_CATEGORY, QUEST_ENDINGS, QUEST_LIMITS, deadlinePassed, hasReward, keepsVeil, questEnding, type QuestEnding, type QuestObjective } from '../../lib/quests/quest';
 import { formatMessage } from '../../lib/ui/format';
-import type { WorldNode } from '../../lib/world';
+import { parseWorldRef, type WorldNode } from '../../lib/world';
 import '../../styles/campaign.css';
 
 interface QuestPageProps extends DetailsProps {
@@ -50,7 +50,7 @@ const GOAL_ICONS: Record<QuestObjective['state'], IconName | null> = { open: nul
 
 function PlacePainting({ node, articles }: { node: WorldNode; articles: Articles }) {
   const url = useWorldPicture(node, articles);
-  return url ? <HeadPicture id={AREA_PICTURES.quests ?? 'place-notice-board'} own={{ src: url }} /> : null;
+  return url ? <HeadPicture id={AREA_PICTURES.quests ?? 'place-notice-board'} own={{ src: url }} at={{ x: 66, y: 18 }} /> : null;
 }
 
 const Sign = ({ icon }: { icon: IconName }) => <Icon name={icon} className="shrink-0 text-xl text-fg-secondary" />;
@@ -58,7 +58,7 @@ const Sign = ({ icon }: { icon: IconName }) => <Icon name={icon} className="shri
 export default function QuestPage(props: QuestPageProps) {
   const { quest, t, dictionary, isDm, context, busy } = props;
   const { payload } = quest;
-  const { nameOfParty, nameOfCharacter, hidden, left, stageLabel, involvedName, audience, unnamed, released, kind, due, paid, veilScope, rewardLines } = useQuestFacts(props);
+  const { nameOfParty, nameOfCharacter, hidden, left, stageLabel, involvedName, audience, unnamed, released, due, paid, veilScope, rewardLines } = useQuestFacts(props);
   const p = t.page;
   const e = t.ending;
   const ending = questEnding(payload.status);
@@ -126,55 +126,83 @@ export default function QuestPage(props: QuestPageProps) {
     { id: 'delete', label: t.delete, icon: 'trash', tone: 'danger', onSelect: () => confirmation.ask({ key: quest.id, text: t.deleteQuestion, label: t.delete, run: async () => props.onDelete() }) },
   ];
   const { reward } = payload;
-  const share = reward.share === 'each' ? t.form.shareEach : t.form.shareTotal;
+  const share = reward.share === 'each' ? p.each : p.together;
+  const { advance } = payload;
+  // An advance of nothing but coins is told beside the coins it is part of, so nobody adds it to them
+  const ownAdvance = advance && (advance.xp > 0 || advance.items.length > 0 || advance.text || Object.keys(reward.coins).length === 0) ? advance : null;
+  const coinsDetail = advance && !ownAdvance ? `${share}, ${formatMessage(isDm && paid.has('advance') ? p.advancePaid : p.advanceDue, { coins: rewardLines(advance) })}` : share;
   const pays: { key: string; icon: IconName; name: string; detail?: string }[] = [
-    ...(Object.keys(reward.coins).length > 0 ? [{ key: 'coins', icon: 'coins' as const, name: formatPurse(reward.coins, context.book, dictionary.currencies, props.lang), detail: share }] : []),
+    ...(Object.keys(reward.coins).length > 0 ? [{ key: 'coins', icon: 'coins' as const, name: formatPurse(reward.coins, context.book, dictionary.currencies, props.lang), detail: coinsDetail }] : []),
     ...(reward.xp > 0 ? [{ key: 'xp', icon: 'sparkles' as const, name: formatMessage(t.rewardXp, { xp: reward.xp.toLocaleString(props.lang) }), detail: share }] : []),
     ...reward.items.map((item, index) => ({ key: `${item.ref}-${index}`, icon: 'package' as const, name: `${item.quantity > 1 ? `${item.quantity} x ` : ''}${context.itemLabel(item.ref)}`, detail: stageLabel(item.condition) ?? undefined })),
     ...(reward.text ? [{ key: 'text', icon: 'handshake' as const, name: reward.text }] : []),
   ];
   const seen = !released ? t.notReleasedHint : quest.visibility === 'party' ? t.visibleAll : quest.visibility === 'selected' && audience ? formatMessage(t.visibleTo, { names: audience }) : t.visibleDm;
+  const more = <ActionMenu label={t.moreActions} items={menu} disabled={busy} />;
+  const others = (
+    <>
+      <Button variant="ghost" icon="pencil" onClick={props.onEdit} disabled={busy}>
+        {t.edit}
+      </Button>
+      {released && !ending && (
+        <Button variant="ghost" icon="flag" onClick={() => setEndingAs(payload.status === 'active' ? 'failed' : 'completed')} disabled={busy}>
+          {payload.status === 'active' ? p.endOtherwise : p.end}
+        </Button>
+      )}
+    </>
+  );
+  const mainAction = !released ? (
+    <Button variant="primary" className="max-md:w-full" onClick={props.onRelease} disabled={busy || unnamed !== null}>
+      {t.release}
+    </Button>
+  ) : payload.status === 'active' ? (
+    <Button variant="primary" className="max-md:w-full" onClick={() => setEndingAs('completed')} disabled={busy}>
+      {hasReward(reward) && !paid.has('final') ? p.completeAndReward : t.complete}
+    </Button>
+  ) : (
+    ending && (
+      <Button variant="primary" className="max-md:w-full" onClick={props.onReopen} disabled={busy}>
+        {e.reopen}
+      </Button>
+    )
+  );
+  const actions = (
+    <>
+      {others}
+      {mainAction}
+    </>
+  );
+  // "Main quest", not "Main quests": the names of categories are those of lists, unless the campaign chose its own
+  const categoryName = props.categoryName(payload.category ?? MAIN_CATEGORY);
+  const category = categoryName === t.categories.main ? p.categories.main : categoryName === t.categories.side ? p.categories.side : categoryName;
   const { contractors, origin } = payload;
   const anyone = origin.worldId || origin.text || contractors.parties.length + contractors.characters.length + payload.involved.length > 0;
-  const placeLink = origin.worldId && <WorldLink graph={props.graph} id={origin.worldId} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={quest.visibility !== 'gm'} unknown={t.unknown} />;
+  const worldLink = (id: string) => <WorldLink graph={props.graph} id={id} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={quest.visibility !== 'gm'} unknown={t.unknown} />;
+  const placeLink = origin.worldId && worldLink(origin.worldId);
+  const involvedLink = (entry: (typeof payload.involved)[number]) => {
+    const id = parseWorldRef(entry.ref);
+    return id && props.graph?.byId.has(id) ? worldLink(id) : involvedName(entry);
+  };
   return (
     <article className="space-y-6" data-own-head>
       {painting}
-      <header className="realm-on-picture flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0 max-w-3xl space-y-1">
+      <header className="realm-on-picture flex flex-wrap items-end justify-between gap-x-8 gap-y-4 lg:flex-nowrap">
+        <div className="min-w-0 max-w-3xl space-y-1 max-md:w-full">
           {back(t.boards.views.list, props.onBack)}
-          <h1 className="realm-module-header__title">{payload.title}</h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="realm-module-header__title min-w-0">{payload.title}</h1>
+            {isDm && <div className="realm-picture-actions md:hidden">{more}</div>}
+          </div>
           <p>
-            {[props.categoryName(payload.category ?? MAIN_CATEGORY), t.kinds[kind], t.statuses[payload.status], !ending && left !== null && (left < 0 ? t.overdue : formatMessage(left === 1 ? p.dayLeft : t.daysLeft, { count: left }))].filter(Boolean).join(', ')}
+            {[category, p.statuses[payload.status], !ending && left !== null && (left < 0 ? t.overdue : formatMessage(left === 1 ? p.dayLeft : t.daysLeft, { count: left }))].filter(Boolean).join(', ')}
           </p>
           <AiTag lang={props.lang} marked={payload.ai} onRemove={isDm ? props.onRemoveAi : undefined} />
         </div>
         {isDm && (
-          <div className="realm-picture-actions flex flex-wrap items-center gap-x-5 gap-y-2">
-            <Button variant="ghost" icon="pencil" onClick={props.onEdit} disabled={busy}>
-              {t.edit}
-            </Button>
-            {released && !ending && (
-              <Button variant="ghost" icon="flag" onClick={() => setEndingAs(payload.status === 'active' ? 'failed' : 'completed')} disabled={busy}>
-                {payload.status === 'active' ? p.endOtherwise : p.end}
-              </Button>
-            )}
-            <ActionMenu label={t.moreActions} items={menu} disabled={busy} />
-            {!released ? (
-              <Button variant="primary" onClick={props.onRelease} disabled={busy || unnamed !== null}>
-                {t.release}
-              </Button>
-            ) : payload.status === 'active' ? (
-              <Button variant="primary" onClick={() => setEndingAs('completed')} disabled={busy}>
-                {hasReward(reward) && !paid.has('final') ? p.completeAndReward : t.complete}
-              </Button>
-            ) : (
-              ending && (
-                <Button variant="primary" onClick={props.onReopen} disabled={busy}>
-                  {e.reopen}
-                </Button>
-              )
-            )}
+          <div className="realm-picture-actions hidden items-center gap-x-5 gap-y-2 md:flex md:flex-wrap lg:shrink-0 lg:flex-nowrap">
+            {others}
+            {more}
+            {mainAction}
           </div>
         )}
       </header>
@@ -204,7 +232,7 @@ export default function QuestPage(props: QuestPageProps) {
       )}
       <div className="realm-quest-page">
         <div className="space-y-6">
-          {payload.summary && <p className="font-serif text-xl text-fg">{payload.summary}</p>}
+          {!payload.text && payload.summary && <p className="font-serif text-xl text-fg">{payload.summary}</p>}
           {payload.text && (
             <VeilProvider value={veilScope}>
               <MentionText text={payload.text} className="font-serif text-xl text-fg" />
@@ -286,15 +314,15 @@ export default function QuestPage(props: QuestPageProps) {
         </div>
 
         <div className="space-y-6">
-          {(pays.length > 0 || payload.advance) && (
+          {(pays.length > 0 || ownAdvance) && (
             <section>
               <h2 className="realm-section-title">{t.reward}</h2>
               <ul className="realm-surface realm-list-rule realm-picture-rows">
                 {pays.map((row) => (
-                  <PictureRow key={row.key} picture={<Sign icon={row.icon} />} name={row.name} detail={row.detail} />
+                  <PictureRow key={row.key} picture={<Sign icon={row.icon} />} name={row.name} detail={row.detail} end={row.key === 'coins' && !ownAdvance ? payOut('advance') : undefined} />
                 ))}
-                {payload.advance && (
-                  <PictureRow picture={<Sign icon="coins" />} name={rewardLines(payload.advance)} detail={`${t.advance}, ${isDm && paid.has('advance') ? t.handedOut : p.advanceWhen}`} end={payOut('advance')} />
+                {ownAdvance && (
+                  <PictureRow picture={<Sign icon="coins" />} name={rewardLines(ownAdvance)} detail={`${t.advance}, ${isDm && paid.has('advance') ? t.handedOut : p.advanceWhen}`} end={payOut('advance')} />
                 )}
               </ul>
             </section>
@@ -345,7 +373,7 @@ export default function QuestPage(props: QuestPageProps) {
                   />
                 ))}
                 {payload.involved.map((entry, index) => (
-                  <PictureRow key={`${entry.ref ?? entry.name}-${index}`} picture={<Sign icon={entry.role === 'rival' ? 'swords' : 'heart-handshake'} />} name={involvedName(entry)} detail={t.roles[entry.role]} />
+                  <PictureRow key={`${entry.ref ?? entry.name}-${index}`} picture={<Sign icon={entry.role === 'rival' ? 'swords' : 'heart-handshake'} />} name={involvedLink(entry)} detail={t.roles[entry.role]} />
                 ))}
               </ul>
             </section>
@@ -360,6 +388,12 @@ export default function QuestPage(props: QuestPageProps) {
         <div className="space-y-6">
           <div className="realm-quest-page__paper">
             <QuestPaperView id={quest.id} content={props.paper} labels={props.paperLabels} label={formatMessage(p.openPaper, { title: payload.title })} onOpen={props.onOpenPaper} lying />
+            {isDm && (
+              <p className="mt-4 text-center text-2xs text-fg-secondary">
+                {seen}
+                {released && payload.veil && keepsVeil(payload.status) ? ` ${t.veiledForOthers}` : ''}
+              </p>
+            )}
           </div>
           {isDm && quest.secret && (quest.secret.payload.notes || quest.secret.kept) && (
             <section>
@@ -373,14 +407,9 @@ export default function QuestPage(props: QuestPageProps) {
               )}
             </section>
           )}
-          {isDm && (
-            <p className="text-2xs text-fg-secondary">
-              {seen}
-              {released && payload.veil && keepsVeil(payload.status) ? ` ${t.veiledForOthers}` : ''}
-            </p>
-          )}
         </div>
       </div>
+      {isDm && <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 md:hidden">{actions}</div>}
     </article>
   );
 }

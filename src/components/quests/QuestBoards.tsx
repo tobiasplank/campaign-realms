@@ -7,7 +7,7 @@ import PictureRow from '../base/PictureRow';
 import { STATUS_ICONS } from './statusIcons';
 import QuestPaperView, { paperTag, type PaperContent, type PaperLabels } from './QuestPaper';
 import { formatPurse } from '../campaign/currency/labels';
-import { formatGameDate, type CalendarPayload } from '../../lib/calendar';
+import { formatGameDay, type CalendarPayload } from '../../lib/calendar';
 import type { CurrencyBook } from '../../lib/campaign/currency';
 import { MAIN_CATEGORY, questEnding, questKindOf, questPaperOf } from '../../lib/quests/quest';
 import type { OpenQuest, VeiledQuest } from '../../lib/quests';
@@ -76,7 +76,7 @@ export function questPaperContent(quest: OpenQuest, scope: PaperScope): PaperCon
   const status = payload.status;
   const origin = originName(quest, scope.graph);
   const category = scope.categoryName(payload.category ?? MAIN_CATEGORY);
-  const deadline = payload.deadline && scope.calendar ? formatMessage(b.until, { date: formatGameDate(scope.calendar, payload.deadline, scope.dictionary.calendar.formats) }) : null;
+  const deadline = payload.deadline && scope.calendar ? formatMessage(b.until, { date: formatGameDay(scope.calendar, payload.deadline, scope.dictionary.calendar.formats) }) : null;
   const single = questKindOf(payload) === 'single';
   const paper = questPaperOf(payload);
   return {
@@ -97,7 +97,7 @@ export function questPaperContent(quest: OpenQuest, scope: PaperScope): PaperCon
 
 /** Someone else's quest: a sealed roll for charters, a sealed letter for everything else */
 export function veiledPaperContent(entry: VeiledQuest, { boards: b }: Dictionary['quests']): PaperContent {
-  return { paper: entry.payload.paper ?? 'letter', state: 'sealed', kicker: '', title: b.states.sealed, body: entry.payload.hint || b.sealedText };
+  return { paper: entry.payload.paper ?? 'letter', state: 'sealed', kicker: '', title: b.states.sealed, badge: { label: b.states.sealed }, body: entry.payload.hint || b.sealedText };
 }
 
 function Papers({ papers, labels, lying }: { papers: PaperEntry[]; labels: PaperLabels; lying?: boolean }) {

@@ -9,6 +9,7 @@ import { useRef, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import ChoiceRows from '../base/ChoiceRows';
+import SegmentedControl from '../base/SegmentedControl';
 import SelectField from '../base/SelectField';
 import Toggle from '../base/Toggle';
 import QuestPaperView, { type PaperContent, type PaperState } from './QuestPaper';
@@ -17,11 +18,12 @@ import { copyPortrait, uploadPortrait } from '../../lib/characters/client';
 import type { PortraitFile } from '../../lib/characters/portrait';
 import { compressImageToWebP } from '../../lib/images/compressor';
 import { fetchNpcs, openNpcSection } from '../../lib/npcs/client';
-import { QUEST_ENDINGS, QUEST_PAPERS, type QuestImage, type QuestPaper } from '../../lib/quests/quest';
+import { QUEST_PAPERS, type QuestImage, type QuestPaper } from '../../lib/quests/quest';
 import type { CampaignKeys } from '../../lib/campaign/keys';
 import type { Identity } from '../../lib/crypto/identity';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/quests';
+import '../../styles/campaign.css';
 
 /** Board choice: '-' handed over directly, else a board id (there is no general board) */
 export const DIRECT = '-';
@@ -33,7 +35,7 @@ export interface PaperValue {
 }
 
 const PICTURE_PRESET = { maxWidth: 1024, maxHeight: 768, quality: 0.8 };
-const PREVIEW_STATES: PaperState[] = ['open', ...QUEST_ENDINGS, 'sealed'];
+const PREVIEW_STATES = ['open', 'sealed', 'completed'] as const satisfies readonly PaperState[];
 
 interface PaperFieldsProps {
   dictionary: TranslationDictionary;
@@ -54,7 +56,7 @@ export default function PaperFields(props: PaperFieldsProps) {
   const b = dictionary.quests.boards;
   const e = b.editor;
   const labels = paperLabels(dictionary.quests);
-  const [state, setState] = useState<PaperState>('open');
+  const [state, setState] = useState<(typeof PREVIEW_STATES)[number]>('open');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [npcs, setNpcs] = useState<{ id: string; name: string; portrait: PortraitFile }[] | null>(null);
@@ -121,15 +123,16 @@ export default function PaperFields(props: PaperFieldsProps) {
   return (
     <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
       <div className="min-w-0 space-y-3">
+        <h2 className="realm-section-title">{e.preview}</h2>
+        <SegmentedControl label={e.previewState} value={state} onChange={setState} options={PREVIEW_STATES.map((entry) => ({ value: entry, label: e.previewStates[entry] }))} />
         <div className="realm-board realm-board--single">
           <QuestPaperView id="preview" content={{ ...props.preview, paper: value.paper, state, image: value.image }} labels={labels} />
         </div>
-        <SelectField label={e.previewState} value={state} onChange={setState} options={PREVIEW_STATES.map((entry) => ({ value: entry, label: entry === 'open' || entry === 'sealed' ? b.states[entry] : labels.endings[entry] }))} hint={e.previewHint} />
       </div>
 
       <div className="min-w-0 space-y-6">
         <div className="space-y-2">
-          <SelectField label={e.paper} value={value.paper} onChange={(paper) => set({ paper })} options={QUEST_PAPERS.map((paper) => ({ value: paper, label: b.papers[paper] }))} hint={b.paperHints[value.paper]} />
+          <SelectField label={e.paper} value={value.paper} onChange={(paper) => set({ paper })} options={QUEST_PAPERS.map((paper) => ({ value: paper, label: b.papers[paper] }))} />
         </div>
 
         <div className="space-y-1">

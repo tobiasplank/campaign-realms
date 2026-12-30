@@ -278,6 +278,8 @@ export default function QuestEditor(props: QuestEditorProps) {
   /** Chosen, but not among the boxes: they stay chosen, so the form says so */
   const others = parties.filter((id) => !context.parties.some((party) => party.id === id)).length + characters.filter((id) => !context.characters.some((character) => character.id === id)).length;
   const rewardProps = { dictionary, book: context.book, itemOptions, stageOptions: context.stages.length > 0 ? stageOptions : null };
+  // The preview shows the paper as players get it
+  const shownGoals = objectives.filter((objective) => !objective.hidden);
   return (
     <>
     <form ref={form} className="max-w-5xl space-y-6" onSubmit={submit} noValidate data-own-head>
@@ -459,7 +461,7 @@ export default function QuestEditor(props: QuestEditorProps) {
             title: title.trim() || f.title,
             body: summary.trim(),
             footLeft: kind === 'single' ? t.boards.forSingle : t.boards.forParty,
-            progress: objectives.length > 0 ? { done: objectives.filter((objective) => objective.state === 'done').length, total: objectives.length } : null,
+            progress: shownGoals.length > 0 ? { done: shownGoals.filter((objective) => objective.state === 'done').length, total: shownGoals.length } : null,
             sign: originLabel || null,
           }}
         />
@@ -468,20 +470,20 @@ export default function QuestEditor(props: QuestEditorProps) {
         </Section>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-        <Button type="submit" variant="primary" busy={props.busy}>
-          {!drafted ? f.save : following === 'goals' || following === 'paper' ? f.next[following] : f.release}
-        </Button>
-        {drafted && (
-          <Button type="button" variant="ghost" onClick={() => save('draft')} disabled={props.busy}>
-            {f.saveDraft}
-          </Button>
-        )}
+      <div className="flex flex-wrap items-center justify-end gap-x-8 gap-y-3">
         {before && (
-          <Button type="button" variant="ghost" onClick={() => go(before)} disabled={props.busy}>
+          <Button type="button" variant="ghost" icon="arrow-left" className="mr-auto" onClick={() => go(before)} disabled={props.busy}>
             {f.back}
           </Button>
         )}
+        {drafted && (
+          <Button type="button" variant="ghost" className="max-sm:order-last max-sm:w-full" onClick={() => save('draft')} disabled={props.busy}>
+            {f.saveDraft}
+          </Button>
+        )}
+        <Button type="submit" variant="primary" className={before ? 'max-sm:flex-1' : 'max-sm:w-full'} busy={props.busy}>
+          {!drafted ? f.save : following === 'goals' || following === 'paper' ? f.next[following] : f.release}
+        </Button>
       </div>
     </form>
     {props.newBoard && boardDialog && (

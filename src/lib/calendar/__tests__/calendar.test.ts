@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absoluteDay, addDays, addMonths, clampDate, daysInYear, defaultCalendar, formatGameDate, fromAbsoluteDay, monthGrid, parseCalendar, weekdayOf, type CalendarPayload } from '..';
+import { absoluteDay, addDays, addMonths, clampDate, daysInYear, defaultCalendar, formatGameDate, formatGameDay, fromAbsoluteDay, monthGrid, parseCalendar, weekdayOf, type CalendarPayload } from '..';
 
 const calendar: CalendarPayload = {
   v: 1,
@@ -50,6 +50,11 @@ describe('calendar arithmetic', () => {
     expect(weekdayOf(calendar, { year: 0, month: 2, day: 20 })).toBe(1);
     expect(formatGameDate(calendar, { year: 1, month: 0, day: 2 }, formats)).toBe('Four, 2 Frost 1 AR');
     expect(formatGameDate({ ...calendar, weekdays: [], firstWeekday: 0, yearLabel: '' }, { year: 7, month: 2, day: 3 }, formats)).toBe('3 Bloom 7');
+  });
+  it('names the day alone while the year is the current one', () => {
+    const short = { ...formats, dayMonth: '{day} {month}' };
+    expect(formatGameDay({ ...calendar, current: { year: 1, month: 1, day: 1 } }, { year: 1, month: 0, day: 2 }, short)).toBe('2 Frost');
+    expect(formatGameDay({ ...calendar, current: { year: 2, month: 1, day: 1 } }, { year: 1, month: 0, day: 2 }, short)).toBe('2 Frost 1 AR');
   });
   it('lays a month out in weeks', () => {
     const grid = monthGrid(calendar, 1, 1);
