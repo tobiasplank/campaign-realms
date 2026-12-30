@@ -42,6 +42,7 @@ import {
   type QuestEnding,
   type QuestImage,
   type QuestObjective,
+  categoryOfOne,
 } from '../../lib/quests/quest';
 
 const OBJECTIVE_ICONS: Record<QuestObjective['state'], IconName> = { open: 'circle', done: 'check', failed: 'ban' };
@@ -112,7 +113,7 @@ export default function QuestDetails(props: DetailsProps) {
                 {picture}
               </>
             )}
-            {(paper === 'charter' || paper === 'notice') && <p className="realm-paper__kicker">{[props.categoryName(payload.category ?? MAIN_CATEGORY), origin].filter(Boolean).join(' · ')}</p>}
+            {(paper === 'charter' || paper === 'notice') && <p className="realm-paper__kicker">{[categoryOfOne(props.categoryName(payload.category ?? MAIN_CATEGORY), t), origin].filter(Boolean).join(' · ')}</p>}
             <h2>{payload.title}</h2>
             {paper !== 'wanted' && picture}
             <AiTag lang={props.lang} marked={payload.ai} onRemove={isDm ? props.onRemoveAi : undefined} />
@@ -130,7 +131,7 @@ export default function QuestDetails(props: DetailsProps) {
             {paper !== 'charter' && paper !== 'notice' && (
               <>
                 <span>·</span>
-                <span>{props.categoryName(payload.category ?? MAIN_CATEGORY)}</span>
+                <span>{categoryOfOne(props.categoryName(payload.category ?? MAIN_CATEGORY), t)}</span>
               </>
             )}
             {isDm && !released && <Tag variant="warning">{t.notReleased}</Tag>}
@@ -165,24 +166,6 @@ export default function QuestDetails(props: DetailsProps) {
             onExpire={(sentence) => props.onEnd('expired', sentence)}
             onExtend={props.onExtend}
             onIgnore={props.onIgnoreDeadline}
-          />
-        )}
-
-        {released && !ending && (payload.status === 'offered' || props.acceptance) && (
-          <QuestAcceptance
-            quest={quest}
-            t={t}
-            isDm={isDm}
-            busy={props.busy}
-            acceptance={props.acceptance}
-            roster={props.roster}
-            memberships={props.memberships}
-            ownCharacters={props.ownCharacters}
-            parties={context.parties}
-            nameOfParty={nameOfParty}
-            nameOfCharacter={nameOfCharacter}
-            onAccept={props.onAccept}
-            onWithdraw={props.onWithdraw}
           />
         )}
 
@@ -242,6 +225,59 @@ export default function QuestDetails(props: DetailsProps) {
           )}
         </div>
 
+        {(hasReward(payload.reward) || payload.reward.text) && (
+          <Section title={t.reward}>
+            <ul className="space-y-1 text-sm text-fg">
+              {payload.reward.share === 'each' && hasReward(payload.reward) && <li className="text-xs font-medium text-fg-secondary">{dictionary.quests.form.shareEachHint}</li>}
+              {payload.reward.xp > 0 && <li>{formatMessage(t.rewardXp, { xp: payload.reward.xp.toLocaleString(props.lang) })}</li>}
+              {Object.keys(payload.reward.coins).length > 0 && (
+                <li>
+                  <CoinPurse purse={payload.reward.coins} book={context.book} labels={dictionary.currencies} lang={props.lang} />
+                </li>
+              )}
+              {payload.reward.items.map((item, index) => {
+                const stage = stageLabel(item.condition);
+                return (
+                  <li key={`${item.ref}-${index}`}>
+                    {item.quantity > 1 ? `${item.quantity} x ` : ''}
+                    {context.itemLabel(item.ref)}
+                    {stage ? ` (${stage})` : ''}
+                  </li>
+                );
+              })}
+              {payload.reward.text && <li className="whitespace-pre-line text-fg-secondary">{payload.reward.text}</li>}
+            </ul>
+          </Section>
+        )}
+
+        {payload.advance && (
+          <Section title={t.advance}>
+            <p className="text-sm text-fg">
+              {rewardLines(payload.advance)}
+              {isDm && paid.has('advance') ? <span className="text-2xs text-fg-muted"> · {t.handedOut}</span> : null}
+            </p>
+            <p className="text-2xs text-fg-muted">{t.advanceHint}</p>
+          </Section>
+        )}
+
+        {released && !ending && (payload.status === 'offered' || props.acceptance) && (
+          <QuestAcceptance
+            quest={quest}
+            t={t}
+            isDm={isDm}
+            busy={props.busy}
+            acceptance={props.acceptance}
+            roster={props.roster}
+            memberships={props.memberships}
+            ownCharacters={props.ownCharacters}
+            parties={context.parties}
+            nameOfParty={nameOfParty}
+            nameOfCharacter={nameOfCharacter}
+            onAccept={props.onAccept}
+            onWithdraw={props.onWithdraw}
+          />
+        )}
+
         {(payload.objectives.length > 0 || (isDm && hidden.length > 0)) && (
           <Section title={t.objectives}>
             <ul className="space-y-1">
@@ -290,16 +326,6 @@ export default function QuestDetails(props: DetailsProps) {
           </Section>
         )}
 
-        {payload.advance && (
-          <Section title={t.advance}>
-            <p className="text-sm text-fg">
-              {rewardLines(payload.advance)}
-              {isDm && paid.has('advance') ? <span className="text-2xs text-fg-muted"> · {t.handedOut}</span> : null}
-            </p>
-            <p className="text-2xs text-fg-muted">{t.advanceHint}</p>
-          </Section>
-        )}
-
         {isDm && due.length > 0 && props.canDistribute && (
           <div className="space-y-2 rounded-md border border-line-gold bg-surface-sunken p-3">
             <p className="text-sm font-medium text-fg">{t.dueTitle}</p>
@@ -314,31 +340,6 @@ export default function QuestDetails(props: DetailsProps) {
               {t.handOut}
             </PaperButton>
           </div>
-        )}
-
-        {(hasReward(payload.reward) || payload.reward.text) && (
-          <Section title={t.reward}>
-            <ul className="space-y-1 text-sm text-fg">
-              {payload.reward.share === 'each' && hasReward(payload.reward) && <li className="text-xs font-medium text-fg-secondary">{dictionary.quests.form.shareEachHint}</li>}
-              {payload.reward.xp > 0 && <li>{formatMessage(t.rewardXp, { xp: payload.reward.xp.toLocaleString(props.lang) })}</li>}
-              {Object.keys(payload.reward.coins).length > 0 && (
-                <li>
-                  <CoinPurse purse={payload.reward.coins} book={context.book} labels={dictionary.currencies} lang={props.lang} />
-                </li>
-              )}
-              {payload.reward.items.map((item, index) => {
-                const stage = stageLabel(item.condition);
-                return (
-                  <li key={`${item.ref}-${index}`}>
-                    {item.quantity > 1 ? `${item.quantity} x ` : ''}
-                    {context.itemLabel(item.ref)}
-                    {stage ? ` (${stage})` : ''}
-                  </li>
-                );
-              })}
-              {payload.reward.text && <li className="whitespace-pre-line text-fg-secondary">{payload.reward.text}</li>}
-            </ul>
-          </Section>
         )}
 
         {isDm && quest.secret && (quest.secret.payload.notes || quest.secret.kept) && (

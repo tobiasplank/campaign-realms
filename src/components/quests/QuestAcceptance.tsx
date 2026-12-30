@@ -4,6 +4,7 @@
  * on the paper of a quest and on its page.
  */
 import { useMemo, useState } from 'react';
+import Button from '../base/Button';
 import Icon from '../base/Icon';
 import SelectField from '../base/SelectField';
 import { usePaper } from '../paper/context';
@@ -35,7 +36,7 @@ export default function QuestAcceptance(props: {
   const { t, acceptance, isDm } = props;
   const a = t.acceptance;
   const [asking, setAsking] = useState(false);
-  const box = usePaper() ? 'rounded-md border border-line-subtle bg-surface-sunken p-3' : 'realm-surface p-3';
+  const box = usePaper() ? '' : 'realm-surface p-4';
   const kind = questKindOf(props.quest.payload);
   // Parties the reader may accept for: their character leads it or is its deputy
   const leading = useMemo(() => {
@@ -85,23 +86,23 @@ export default function QuestAcceptance(props: {
     );
   }
 
+  const hint = kind === 'single' ? choices.length > 0 && a.singleHint : partyChoices.length === 1 ? formatMessage(a.partyHint, { party: props.nameOfParty(partyChoices[0].partyId) }) : partyChoices.length > 1 && a.partiesHint;
   return (
-    <div className={`space-y-2 ${box}`}>
-      {choices.length + partyChoices.length > 0 && <p className="text-xs text-fg-secondary">{kind === 'single' ? a.singleHint : a.partyHint}</p>}
+    <div className={`space-y-3 ${box}`}>
+      {hint && <p className="text-fg-secondary">{hint}</p>}
       {kind === 'single' && choices.length > 0 && (
         <div className="flex flex-wrap items-end gap-2">
           {choices.length > 1 && <SelectField label={a.character} value={character} onChange={setCharacter} options={choices.map((entry) => ({ value: entry.id, label: entry.name }))} />}
-          <PaperButton look="main" icon="handshake" onClick={() => props.onAccept(character || choices[0].id, null)} disabled={props.busy}>
+          <Button variant="primary" onClick={() => props.onAccept(character || choices[0].id, null)} disabled={props.busy}>
             {choices.length === 1 ? formatMessage(a.acceptAs, { character: choices[0].name }) : a.accept}
-          </PaperButton>
+          </Button>
         </div>
       )}
       {kind === 'party' && partyChoices.length > 0 && (
         <div className="flex flex-wrap items-end gap-2">
           {partyChoices.length > 1 && <SelectField label={a.party} value={party} onChange={setParty} options={partyChoices.map((entry) => ({ value: entry.partyId, label: props.nameOfParty(entry.partyId) }))} />}
-          <PaperButton
-            look="main"
-            icon="handshake"
+          <Button
+            variant="primary"
             onClick={() => {
               const chosen = partyChoices.find((entry) => entry.partyId === party) ?? partyChoices[0];
               props.onAccept(chosen.characterId, chosen.partyId);
@@ -109,10 +110,10 @@ export default function QuestAcceptance(props: {
             disabled={props.busy}
           >
             {partyChoices.length === 1 ? formatMessage(a.acceptFor, { party: props.nameOfParty(partyChoices[0].partyId) }) : a.accept}
-          </PaperButton>
+          </Button>
         </div>
       )}
-      {((kind === 'single' && choices.length === 0) || (kind === 'party' && partyChoices.length === 0)) && <p className="text-xs text-fg-secondary">{(isDm ? null : playersUnread()) ?? (kind === 'single' ? a.noCharacter : a.noLead)}</p>}
+      {((kind === 'single' && choices.length === 0) || (kind === 'party' && partyChoices.length === 0)) && <p className="text-fg-secondary">{(isDm ? null : playersUnread()) ?? (kind === 'single' ? a.noCharacter : a.noLead)}</p>}
     </div>
   );
 }

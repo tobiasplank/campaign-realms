@@ -58,7 +58,7 @@ export const texts: typeof english = {
       monster: "Monster",
       commoner: "Gemeiner",
     },
-    visibility: { party: "Gruppe", gm: "Nur DM", selected: "Ausgewählte Spieler" },
+    visibility: { party: "Gruppe", gm: "Nur DMs", selected: "Ausgewählte Spieler" },
     challengeRating: "HG {cr}",
     count: "{shown} von {total} Einträgen",
     showMore: "Mehr anzeigen",

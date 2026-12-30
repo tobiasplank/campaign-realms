@@ -538,3 +538,9 @@ export const reopenedStatus = (accepted: boolean): QuestStatus => (accepted ? 'a
 
 /** Whether the veil of a quest stays up: notices of void and expired quests leave the board, sealed ones too */
 export const keepsVeil = (status: QuestStatus): boolean => status !== 'void' && status !== 'expired';
+
+/** "Main quest", not "Main quests": categories are named as lists are, one quest by itself says it in the singular; names a campaign chose stay */
+export function categoryOfOne(name: string, texts: { categories: { main: string; side: string }; page: { categories: { main: string; side: string } } }): string {
+  if (name === texts.categories.main) return texts.page.categories.main;
+  return name === texts.categories.side ? texts.page.categories.side : name;
+}

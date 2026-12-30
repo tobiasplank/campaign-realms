@@ -58,7 +58,7 @@ export const texts: typeof english = {
       tooLong: "Der Eintrag ist zu lang.",
     },
     secrets: {
-      intro: "Verbirg eine Stelle dieses Eintrags: Nur die gewählten Gruppen und Charaktere, die DM-Rollen und der Autor des Eintrags lesen sie. Nichts wird gelöscht; frühere Fassungen bleiben in der Historie.",
+      intro: "Verbirg eine Stelle dieses Eintrags: Nur die gewählten Gruppen und Charaktere, die DMs und der Autor des Eintrags lesen sie. Nichts wird gelöscht; frühere Fassungen bleiben in der Historie.",
       audienceHint: "Der Autor des Eintrags liest die Stelle immer mit.",
       dmAndAuthor: "den DM und den Autor",
       withAuthor: "{audience} und den Autor",
@@ -67,7 +67,7 @@ export const texts: typeof english = {
     entry: {
       inGameShort: "im Spiel {date}",
       assignedShort: "für {name} bestimmt",
-      markedFor: "Markierte Stellen lesen nur: {audiences}.",
+      markedFor: "Markierte Stellen sind nur für {audiences}.",
       markedSome: "Markierte Stellen lesen nicht alle.",
       comments: "{count} Kommentare",
       commentsOne: "1 Kommentar",
@@ -119,7 +119,7 @@ export const texts: typeof english = {
       keepsEntries: "Löschst du eine Session, bleiben ihre Einträge stehen.",
       emptyPage: {
         title: "Noch keine Sessions",
-        text: "Sie erscheinen hier, sobald eine DM-Rolle eine startet.",
+        text: "Sie erscheinen hier, sobald ein DM eine startet.",
       },
       running: "Läuft",
       deleteReport: "Session-Bericht löschen",

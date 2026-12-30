@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deadlinePassed, keepsVeil, parseQuestVeil, questEnding, reopenedStatus, shownStatus, daysLeft, hasReward, parseQuest, parseReward, sumRewards, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
+import { categoryOfOne, deadlinePassed, keepsVeil, parseQuestVeil, questEnding, reopenedStatus, shownStatus, daysLeft, hasReward, parseQuest, parseReward, sumRewards, parseQuestSecret, questLogStatus, type QuestPayload } from '../quest';
 import { questBoard, rewardCharacters, type OpenQuest } from '..';
 
 const A = '01a240e4-26d7-79b3-b850-bfdd13a7bc1d';
@@ -165,5 +165,14 @@ describe('how a quest ends', () => {
     const veil = { v: 1, questId: A, category: 'main', kind: 'party', hint: '' };
     expect(parseQuestVeil({ ...veil, paper: 'charter' })).toEqual({ ...veil, paper: 'charter' });
     expect(parseQuestVeil({ ...veil, paper: 'letter' })).toBeNull();
+  });
+});
+
+describe('categoryOfOne', () => {
+  const texts = { categories: { main: 'Main quests', side: 'Side quests' }, page: { categories: { main: 'Main quest', side: 'Side quest' } } };
+  it('names one quest in the singular and leaves own names alone', () => {
+    expect(categoryOfOne('Main quests', texts)).toBe('Main quest');
+    expect(categoryOfOne('Side quests', texts)).toBe('Side quest');
+    expect(categoryOfOne('Harbour business', texts)).toBe('Harbour business');
   });
 });

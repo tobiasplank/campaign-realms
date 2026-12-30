@@ -32,7 +32,7 @@ import '../../i18n/parts/world';
 import { AREA_PICTURES } from '../../lib/campaign/modules';
 import { formatGameDate } from '../../lib/calendar';
 import type { Identity } from '../../lib/crypto/identity';
-import { MAIN_CATEGORY, QUEST_ENDINGS, QUEST_LIMITS, deadlinePassed, hasReward, keepsVeil, questEnding, shownStatus, type QuestEnding, type QuestObjective } from '../../lib/quests/quest';
+import { MAIN_CATEGORY, categoryOfOne, QUEST_ENDINGS, QUEST_LIMITS, deadlinePassed, hasReward, keepsVeil, questEnding, shownStatus, type QuestEnding, type QuestObjective } from '../../lib/quests/quest';
 import { formatMessage } from '../../lib/ui/format';
 import { parseWorldRef, type WorldNode } from '../../lib/world';
 import '../../styles/campaign.css';
@@ -172,9 +172,7 @@ export default function QuestPage(props: QuestPageProps) {
       {mainAction}
     </>
   );
-  // "Main quest", not "Main quests": the names of categories are those of lists, unless the campaign chose its own
-  const categoryName = props.categoryName(payload.category ?? MAIN_CATEGORY);
-  const category = categoryName === t.categories.main ? p.categories.main : categoryName === t.categories.side ? p.categories.side : categoryName;
+  const category = categoryOfOne(props.categoryName(payload.category ?? MAIN_CATEGORY), t);
   const { contractors, origin } = payload;
   const anyone = origin.worldId || origin.text || contractors.parties.length + contractors.characters.length + payload.involved.length > 0;
   const worldLink = (id: string) => <WorldLink graph={props.graph} id={id} labels={dictionary.world} types={dictionary.codex.types} codexHref={props.codexHref} shared={quest.visibility !== 'gm'} unknown={t.unknown} short />;

@@ -207,6 +207,7 @@ export const texts: typeof english = {
     },
     deadlinePassed: {
       passed: "Die Frist ist abgelaufen.",
+      short: "Frist abgelaufen",
       passedOf: "Die Frist von „{title}“ ist abgelaufen.",
       hint: "Es passiert nichts, bis du entscheidest. Nur DMs sehen diese Frage.",
       extend: "Verlängern",
@@ -214,6 +215,8 @@ export const texts: typeof english = {
       save: "Frist speichern",
       extended: "Frist verlängert.",
       ignore: "Ignorieren",
+      more: "Mehr dazu: {question}",
+      all: "Alle {count} zeigen",
       ignored: "Frist ignoriert; die Quest bleibt offen.",
     },
     sealed: {
@@ -247,7 +250,8 @@ export const texts: typeof english = {
     automat: { applied: "Quest-Annahmen übernommen: {count}." },
     acceptance: {
       singleHint: "Eine Einzelquest: Ein Charakter nimmt sie an.",
-      partyHint: "Eine Gruppenquest: Die Anführung der Gruppe, ihre Stellvertretung oder ein DM nimmt sie für die Gruppe an.",
+      partyHint: "Eine Gruppenquest. Du kannst sie für {party} annehmen.",
+      partiesHint: "Eine Gruppenquest. Wähle, für welche Gruppe du sie annimmst.",
       character: "Charakter",
       party: "Gruppe",
       accept: "Annehmen",

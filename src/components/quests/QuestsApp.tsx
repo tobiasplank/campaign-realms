@@ -12,6 +12,7 @@ import { later } from '../base/Later';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import ActionMenu, { type ActionMenuItem } from '../base/ActionMenu';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import { LoadingNote } from '../base/Placeholder';
@@ -154,6 +155,9 @@ export interface QuestContext {
   book: CurrencyBook;
 }
 
+/** Passed deadlines asked about at once; the others wait behind a button */
+const PASSED_SHOWN = 2;
+
 const VIEWS = ['home', 'list', 'chronicle', 'manage', 'board'] as const;
 type View = (typeof VIEWS)[number];
 
@@ -210,6 +214,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
   const [selected, setSelected] = useState<string | null>(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('quest')));
   const [editing, setEditing] = useState<{ quest: OpenQuest | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const [allPassed, setAllPassed] = useState(false);
   const [places, setPlaces] = useState<Places | null>(null);
   /** The board dialog: a new board or a stored one to edit */
   const [boardDialog, setBoardDialog] = useState<BoardDraft | null>(null);
@@ -758,6 +764,23 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
         </Button>
       </div>
     );
+  // What is seldom needed: beside the tabs, on phones behind three dots, so the first quest stands high on the page
+  const seldom: ActionMenuItem[] =
+    isDm && !onStage && keys
+      ? [
+          ...(places ? [{ id: 'boards', label: b.views.manage, icon: 'scroll-text' as const, onSelect: () => go('manage') }] : []),
+          {
+            id: 'categories',
+            label: t.categoryManager.open,
+            icon: 'pencil',
+            onSelect: () => {
+              setQuery('');
+              go('list');
+              setManaging(true);
+            },
+          },
+        ]
+      : [];
   const summary = document.getElementById('quests-summary');
   const toolbar = (
     <>
@@ -770,28 +793,37 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
           {newQuest('max-lg:hidden')}
         </div>
       )}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+      <div className="mb-6 flex items-center justify-between gap-x-6 gap-y-1 sm:flex-wrap">
         <SegmentedControl
           label={b.viewLabel}
           value={shownView}
           onChange={(view) => {
             setQuery('');
+            setManaging(false);
             go(view);
           }}
           options={views.map((value) => ({ value, label: b.views[value] }))}
           className="realm-segmented--filter"
         />
         {isDm && !onStage && places && keys && (
-          <Button variant="ghost" size="sm" onClick={() => go('manage')}>
-            {b.views.manage}
-          </Button>
+          <div className="max-sm:hidden">
+            <Button variant="ghost" size="sm" onClick={() => go('manage')}>
+              {b.views.manage}
+            </Button>
+          </div>
+        )}
+        {seldom.length > 0 && (
+          <div className="sm:hidden">
+            <ActionMenu label={t.moreActions} items={seldom} />
+          </div>
         )}
       </div>
       {passed.length > 0 && calendar && (
-        <div className="mb-6 space-y-3">
-          {passed.map((quest) => (
+        <div className="mb-6 max-w-3xl space-y-2">
+          {passed.slice(0, allPassed ? undefined : PASSED_SHOWN).map((quest) => (
             <DeadlineOffer
               key={quest.id}
+              title={quest.payload.title}
               text={formatMessage(t.deadlinePassed.passedOf, { title: quest.payload.title })}
               calendar={calendar.payload}
               dictionary={dictionary}
@@ -801,6 +833,14 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
               onIgnore={() => void ignoreDeadline(quest)}
             />
           ))}
+          <p className="flex flex-wrap items-center gap-x-4 text-fg-secondary">
+            <span>{t.deadlinePassed.hint}</span>
+            {passed.length > PASSED_SHOWN && !allPassed && (
+              <Button variant="ghost" size="sm" onClick={() => setAllPassed(true)}>
+                {formatMessage(t.deadlinePassed.all, { count: passed.length })}
+              </Button>
+            )}
+          </p>
         </div>
       )}
     </>
@@ -880,6 +920,8 @@ function Quests(props: QuestsAppProps & { identity: Identity; dictionary: Dictio
       }}
       onRelease={isDm ? (quest) => void release(quest) : undefined}
       onSaveCategories={isDm ? saveCategories : undefined}
+      managing={managing}
+      onManage={setManaging}
     />
   );
   const board = openBoard && !searching ? openBoard : null;

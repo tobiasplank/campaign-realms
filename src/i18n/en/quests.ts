@@ -205,6 +205,7 @@ export const texts = {
     },
     deadlinePassed: {
       passed: "The deadline has passed.",
+      short: "Deadline passed",
       passedOf: "The deadline of \"{title}\" has passed.",
       hint: "Nothing happens until you decide. Only DMs see this question.",
       extend: "Extend",
@@ -212,6 +213,8 @@ export const texts = {
       save: "Save deadline",
       extended: "Deadline extended.",
       ignore: "Ignore",
+      more: "More on this: {question}",
+      all: "Show all {count}",
       ignored: "Deadline ignored; the quest stays open.",
     },
     sealed: {
@@ -245,7 +248,8 @@ export const texts = {
     automat: { applied: "Quest acceptances applied: {count}." },
     acceptance: {
       singleHint: "A single quest: one character takes it on.",
-      partyHint: "A party quest: the party's leader, their deputy or a DM accepts it for the party.",
+      partyHint: "A party quest. You can accept it for {party}.",
+      partiesHint: "A party quest. Choose which party you accept it for.",
       character: "Character",
       party: "Party",
       accept: "Accept",

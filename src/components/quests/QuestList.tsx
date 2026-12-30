@@ -45,6 +45,9 @@ interface QuestListProps {
   /** DM roles */
   onRelease?: (quest: OpenQuest) => void;
   onSaveCategories?: (next: QuestSettingsPayload) => Promise<boolean>;
+  /** Their names and order stand open; the button to it lies in the page's menu on phones */
+  managing: boolean;
+  onManage: (open: boolean) => void;
 }
 
 function matchesFilter({ payload: { status } }: OpenQuest, filter: Filter): boolean {
@@ -72,7 +75,7 @@ export default function QuestList(props: QuestListProps) {
   const l = t.list;
   const [filter, setFilter] = useState<Filter>('open');
   const [ending, setEnding] = useState<QuestEnding | 'all'>('all');
-  const [managing, setManaging] = useState(false);
+  const { managing, onManage } = props;
   const articles = useArticles(props.campaignId, props.keys, props.identity, props.codexOn);
   const query = props.query.trim();
   const sorted = useMemo(
@@ -159,9 +162,11 @@ export default function QuestList(props: QuestListProps) {
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
         <SegmentedControl label={t.filterLabel} value={filter} onChange={setFilter} options={FILTERS.filter((value) => scope.isDm || value !== 'drafts').map((value) => ({ value, label: t.filters[value] }))} className="realm-segmented--filter" />
         {props.onSaveCategories && !managing && (
-          <Button variant="ghost" size="sm" icon="pencil" onClick={() => setManaging(true)}>
-            {t.categoryManager.open}
-          </Button>
+          <div className="max-sm:hidden">
+            <Button variant="ghost" size="sm" icon="pencil" onClick={() => onManage(true)}>
+              {t.categoryManager.open}
+            </Button>
+          </div>
         )}
       </div>
       {managing && props.onSaveCategories && (
@@ -170,8 +175,8 @@ export default function QuestList(props: QuestListProps) {
           t={t}
           categoryName={scope.categoryName}
           busy={props.busy}
-          onSave={(next) => void props.onSaveCategories?.(next).then((saved) => saved && setManaging(false))}
-          onCancel={() => setManaging(false)}
+          onSave={(next) => void props.onSaveCategories?.(next).then((saved) => saved && onManage(false))}
+          onCancel={() => onManage(false)}
         />
       )}
       {groups.length === 0 && <p className="text-fg-secondary">{t.noMatches}</p>}

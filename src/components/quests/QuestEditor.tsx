@@ -63,6 +63,7 @@ import {
   type QuestObjective,
   type QuestSettingsPayload,
   type QuestStatus,
+  categoryOfOne,
 } from '../../lib/quests/quest';
 import { questShare, releaseShare, type OpenQuest, type QuestRecipients, type QuestVisibility } from '../../lib/quests';
 
@@ -457,7 +458,7 @@ export default function QuestEditor(props: QuestEditorProps) {
           boards={props.boards}
           onNewBoard={props.newBoard ? () => setBoardDialog(true) : undefined}
           preview={{
-            kicker: [props.categoryName(category), originLabel].filter(Boolean).join(' · '),
+            kicker: [categoryOfOne(props.categoryName(category), t), originLabel].filter(Boolean).join(' · '),
             title: title.trim() || f.title,
             body: summary.trim(),
             footLeft: kind === 'single' ? t.boards.forSingle : t.boards.forParty,

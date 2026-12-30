@@ -49,7 +49,7 @@ export const texts: typeof english = {
     },
     place: {
       close: "Schließen",
-      dmOnly: "Nur DM",
+      dmOnly: "Nur DMs",
       menu: "Aktionen für {name}",
       move: "Verschieben",
       remove: "Von der Karte nehmen",

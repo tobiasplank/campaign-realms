@@ -9,7 +9,7 @@ import QuestPaperView, { paperTag, type PaperContent, type PaperLabels } from '.
 import { formatPurse } from '../campaign/currency/labels';
 import { formatGameDay, type CalendarPayload } from '../../lib/calendar';
 import type { CurrencyBook } from '../../lib/campaign/currency';
-import { MAIN_CATEGORY, questEnding, questKindOf, questPaperOf } from '../../lib/quests/quest';
+import { MAIN_CATEGORY, categoryOfOne, questEnding, questKindOf, questPaperOf } from '../../lib/quests/quest';
 import type { OpenQuest, VeiledQuest } from '../../lib/quests';
 import type { WorldGraph } from '../../lib/world';
 import { formatMessage } from '../../lib/ui/format';
@@ -77,7 +77,7 @@ export function questPaperContent(quest: OpenQuest, scope: PaperScope): PaperCon
   const payload = quest.payload;
   const status = payload.status;
   const origin = originName(quest, scope.graph);
-  const category = scope.categoryName(payload.category ?? MAIN_CATEGORY);
+  const category = categoryOfOne(scope.categoryName(payload.category ?? MAIN_CATEGORY), scope.dictionary.quests);
   const deadline = payload.deadline && scope.calendar ? formatMessage(b.until, { date: formatGameDay(scope.calendar, payload.deadline, scope.dictionary.calendar.formats) }) : null;
   const single = questKindOf(payload) === 'single';
   const paper = questPaperOf(payload);

@@ -5,6 +5,7 @@
  * more time, or ignore this deadline.
  */
 import { useState } from 'react';
+import ActionMenu from '../base/ActionMenu';
 import Button from '../base/Button';
 import NumberField from '../base/NumberField';
 import SelectField from '../base/SelectField';
@@ -14,6 +15,7 @@ import { usePaper } from '../paper/context';
 import PaperButton, { PaperAsk } from '../paper/PaperButton';
 import { absoluteDay, addDays, clampDate, type CalendarPayload, type GameDate } from '../../lib/calendar';
 import { QUEST_LIMITS } from '../../lib/quests/quest';
+import { formatMessage } from '../../lib/ui/format';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/quests';
 import '../../i18n/parts/world';
@@ -44,9 +46,11 @@ interface DeadlineOfferProps {
   onExpire: (note: string) => void;
   onExtend: (deadline: GameDate) => void;
   onIgnore: () => void;
+  /** The quest's title, where several stand in a row: what the question means then stands once below them */
+  title?: string;
 }
 
-export default function DeadlineOffer({ text, calendar, dictionary, busy, onExpire, onExtend, onIgnore }: DeadlineOfferProps) {
+export default function DeadlineOffer({ text, calendar, dictionary, busy, onExpire, onExtend, onIgnore, title }: DeadlineOfferProps) {
   const t = dictionary.quests;
   const d = t.deadlinePassed;
   // On the opened quest it takes the paper's own buttons
@@ -58,37 +62,46 @@ export default function DeadlineOffer({ text, calendar, dictionary, busy, onExpi
   const expireFields = <TextField label={t.ending.note} value={note} onChange={setNote} maxLength={QUEST_LIMITS.endNote} hint={t.ending.noteHint} />;
   const extendFields = <GameDateFields calendar={calendar} value={date} onChange={setDate} dictionary={dictionary} />;
   const tooEarly = absoluteDay(calendar, chosen) < absoluteDay(calendar, calendar.current);
+  if (!onPaper && !ask) {
+    return (
+      <div className="realm-surface max-w-3xl px-4 py-2" role="group" aria-label={text}>
+        <div className="flex items-center gap-x-3">
+          <Icon name="hourglass" className="shrink-0" />
+          <p className="min-w-0 flex-1 text-fg">
+            {title && <b className="block">{title}</b>}
+            {title ? d.short : text}
+          </p>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setAsk('extend')} disabled={busy}>
+            {d.extend}
+          </Button>
+          <ActionMenu
+            label={formatMessage(d.more, { question: text })}
+            disabled={busy}
+            items={[
+              { id: 'expire', label: t.ending.actions.expired, icon: 'hourglass', onSelect: () => setAsk('expire') },
+              { id: 'ignore', label: d.ignore, icon: 'close', onSelect: onIgnore },
+            ]}
+          />
+        </div>
+        {!title && <p className="pb-1 text-fg-secondary">{d.hint}</p>}
+      </div>
+    );
+  }
   if (!onPaper) {
     return (
       <div className="realm-surface max-w-3xl space-y-3 p-4" role="group" aria-label={text}>
         <p className="flex items-start gap-2 font-semibold text-fg">
           <Icon name="hourglass" className="mt-0.5" />
-          <span>{ask === 'expire' ? t.ending.questions.expired : ask === 'extend' ? d.newDeadline : text}</span>
+          <span>{ask === 'expire' ? t.ending.questions.expired : d.newDeadline}</span>
         </p>
-        {ask === 'expire' ? expireFields : ask === 'extend' ? extendFields : <p className="text-fg-secondary">{d.hint}</p>}
+        {ask === 'expire' ? expireFields : extendFields}
         <div className="flex flex-wrap gap-x-6 gap-y-1">
-          {ask ? (
-            <>
-              <Button type="button" variant="ghost" busy={busy} disabled={ask === 'extend' && tooEarly} onClick={() => (ask === 'expire' ? onExpire(note) : onExtend(chosen))}>
-                {ask === 'expire' ? t.ending.actions.expired : d.save}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setAsk(null)} disabled={busy}>
-                {t.form.cancel}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button type="button" variant="ghost" onClick={() => setAsk('extend')} disabled={busy}>
-                {d.extend}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setAsk('expire')} disabled={busy}>
-                {t.ending.actions.expired}
-              </Button>
-              <Button type="button" variant="ghost" onClick={onIgnore} disabled={busy}>
-                {d.ignore}
-              </Button>
-            </>
-          )}
+          <Button type="button" variant="ghost" busy={busy} disabled={ask === 'extend' && tooEarly} onClick={() => (ask === 'expire' ? onExpire(note) : onExtend(chosen))}>
+            {ask === 'expire' ? t.ending.actions.expired : d.save}
+          </Button>
+          <Button type="button" variant="ghost" onClick={() => setAsk(null)} disabled={busy}>
+            {t.form.cancel}
+          </Button>
         </div>
       </div>
     );
