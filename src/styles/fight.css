@@ -4,47 +4,6 @@
    20261223_audit_2a_fixplan.md, S6). Loaded after global.css, so a rule here
    wins over an equally strong one there. */
 
-/* Encounter pictures (plan 20261215_plan_encounter_gui.md, G1; redesign, stage
-   7): portraits with a brushed edge, defeated combatants are greyed out. The
-   side is named in text beside the picture ([A11Y-3]). */
-.realm-combatant-avatar {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-}
-
-.realm-combatant-avatar > :first-child {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  mask: var(--realm-picture-edge);
-}
-
-.realm-combatant-avatar[data-defeated='true'] {
-  filter: grayscale(1) brightness(0.6);
-}
-
-/* Hidden opponents (G7, plan 20261220 phase 8): when a DM role reveals one,
-   the fog lifts from its picture and a gold glow passes once. Turned off with
-   the other animations for reduced motion. */
-.realm-combatant-avatar[data-unveiling='true'] {
-  animation: realm-unveil-glow 1.6s ease-out;
-}
-
-.realm-combatant-avatar[data-unveiling='true'] > * {
-  animation: realm-unveil-clear 1.6s ease-out;
-}
-
-.realm-combatant-avatar[data-unveiling='true']::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--realm-text-muted) 70%, transparent) 0%, transparent 75%);
-  animation: realm-unveil-fog 1.6s ease-out forwards;
-}
-
 /* Fights as rows (FightRow.tsx): the opponent on a brushed picture */
 .realm-fights > .realm-fights__entry {
   flex-wrap: wrap;
@@ -1332,38 +1291,4 @@
   height: auto;
   max-height: 70vh;
   object-fit: contain;
-}
-
-@keyframes realm-unveil-clear {
-  from {
-    filter: blur(6px) grayscale(1);
-    opacity: 0.35;
-    transform: scale(1.08);
-  }
-  to {
-    filter: none;
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes realm-unveil-fog {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.6);
-  }
-}
-
-@keyframes realm-unveil-glow {
-  0%,
-  100% {
-    filter: none;
-  }
-  40% {
-    filter: drop-shadow(0 0 10px var(--realm-lamp));
-  }
 }

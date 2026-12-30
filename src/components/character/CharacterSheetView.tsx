@@ -26,7 +26,6 @@ import { searchId, useSearchFilter } from './sheet/searchContext';
 import { trainingRows } from './sheet/trainingRows';
 import { formatMeasure } from '../../lib/ui/units';
 import '../../styles/play.css';
-import '../../styles/sheet.css';
 
 interface SheetProps {
   sheet: CharacterSheet;

@@ -315,7 +315,7 @@ export const PARTS = {
       'src/styles/play.css',
       'src/styles/rest.late.css',
       'src/styles/increase.late.css',
-      'src/styles/sheet.css',
+      'src/styles/sheet.css', 'src/styles/sheet.late.css',
       'src/styles/sheet-phone.css',
       'src/styles/spellbook.late.css', 'src/styles/inventory.late.css',
       'src/styles/terms.late.css',

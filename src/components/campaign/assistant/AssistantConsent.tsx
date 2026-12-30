@@ -16,7 +16,6 @@ import Dialog from '../../base/Dialog';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/assistant';
 import '../../../i18n/parts/base';
-import '../../../styles/campaign-setup.css';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { isMadeUpFor } from '../../../lib/api/loadAgain';
 import { changeAssistant, fetchAssistantStatus, type AssistantAction, type AssistantStatus } from '../../../lib/campaign/assistant';
@@ -119,7 +118,7 @@ export default function AssistantConsent({ lang, userId, campaignId, members }: 
   return (
     <section className="realm-surface mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 p-5" aria-labelledby="assistant-consent">
       <div className="min-w-0 grow basis-60 space-y-1">
-        <h2 id="assistant-consent" className="realm-setup-heading">
+        <h2 id="assistant-consent" className="font-serif text-2xl font-medium text-fg">
           {labels.title}
         </h2>
         <p className="text-sm text-fg-secondary">{agreed ? labels.agreed : labels.requested}</p>

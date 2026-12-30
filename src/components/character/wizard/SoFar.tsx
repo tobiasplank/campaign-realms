@@ -18,6 +18,7 @@ import type { RulesLabels } from '../labels';
 import PortraitImage from '../PortraitImage';
 import { ChoiceFacts } from './choice';
 import type { CharacterDraft } from './types';
+import '../../../styles/sheet.css';
 
 type Person = Pick<CharacterDraft, 'name' | 'portrait' | 'art'>;
 

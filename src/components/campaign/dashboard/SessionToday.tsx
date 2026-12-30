@@ -10,7 +10,8 @@ import '../../../i18n/parts/dashboards';
 import type { RunningSession } from '../../../lib/campaign/sessionTimer';
 import { CockpitPlan, CockpitWhereabouts } from '../cockpit/CockpitParts';
 import { useRunningSession } from '../workspace/useRunningSession';
-import OverviewZone, { PLACE } from './OverviewZone';
+import OverviewZone from './OverviewZone';
+import { PLACE } from './overviewPlaces';
 import { useWorldNow } from './WorldLine';
 
 interface Props {
