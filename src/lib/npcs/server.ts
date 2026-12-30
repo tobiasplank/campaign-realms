@@ -7,7 +7,8 @@ import { createSupabaseServerClient } from '../supabase';
 import { byteaToBase64, sectionRowToEnvelope, toCharacterStatus } from '../characters/wire';
 import { toCharacterSection } from '../characters/wire';
 import { loadPeople } from '../characters/server';
-import { toNpcCombat, toNpcRecipientKind, type NpcGrantKey, type NpcListResponse, type NpcRecord } from './wire';
+import { toNpcCombat, toNpcRecipientKind, type NpcCombat, type NpcGrantKey, type NpcListResponse, type NpcRecord } from './wire';
+import { logApiError } from '../api/errors';
 import { isObject } from '../validate';
 import { isCampaignDm } from '../rbac';
 import { toCampaignRole } from '../campaign/roles';
@@ -31,11 +32,21 @@ function parseNpcSettingsRow(value: unknown): NpcSettingsRow | null {
 
 type ServerClient = ReturnType<typeof createSupabaseServerClient>;
 
+/** Which values an NPC the caller may see has; null when there is none */
+export async function npcCombatOf(supabase: ServerClient, campaignId: string, publicId: string): Promise<NpcCombat | null> {
+  const { data, error } = await supabase.from('characters').select('npc:campaign_npcs!inner(combat)').eq('campaign_id', campaignId).eq('kind', 'npc').eq('public_id', publicId).maybeSingle();
+  if (error) logApiError('npcs', 'Reading the kind of values failed', error);
+  // One-to-one: PostgREST returns an object, the generated types an array
+  const embedded: unknown = data?.npc;
+  const row: unknown = Array.isArray(embedded) ? embedded[0] : embedded;
+  return isObject(row) ? toNpcCombat(row.combat) : null;
+}
+
 export async function loadCampaignNpcs(
   supabase: ServerClient,
   campaignId: string,
   userId: string,
-  options: { publicId?: string } = {},
+  options: { publicId?: string; uncheckedOnly?: boolean } = {},
 ): Promise<NpcListResponse> {
   let query = supabase
     .from('characters')
@@ -44,6 +55,7 @@ export async function loadCampaignNpcs(
     .eq('kind', 'npc')
     .order('created_at', { ascending: true });
   if (options.publicId) query = query.eq('public_id', options.publicId);
+  if (options.uncheckedOnly) query = query.eq('npc.story_checked', false);
 
   const [{ data: characters, error }, { data: members }, { data: campaign }] = await Promise.all([
     query,
@@ -101,8 +113,9 @@ export async function loadCampaignNpcs(
       if (!envelope) continue;
       const keys = (grants ?? []).flatMap((grant): NpcGrantKey[] => {
         const recipientKind = toNpcRecipientKind(grant.recipient_kind);
-        const wrappedKey = byteaToBase64(grant.wrapped_key);
         if (grant.character_id !== character.id || grant.section !== section || grant.key_version !== row.key_version) return [];
+        // Only for the grants of this section: converting every key for every section holds up the server
+        const wrappedKey = byteaToBase64(grant.wrapped_key);
         if (!recipientKind || !wrappedKey) return [];
         // Only grants addressed to this campaign or to the caller
         if (recipientKind === 'controller' ? grant.recipient_id !== userId : grant.recipient_id !== campaignId) return [];

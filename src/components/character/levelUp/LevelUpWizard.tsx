@@ -30,6 +30,7 @@ import type { WizardStep } from '../../base/wizard/types';
 import IdentityGate from '../../identity/IdentityGate';
 import CampaignRulesGate from '../CampaignRulesGate';
 import EditGate from '../EditGate';
+import EditHold from '../EditHold';
 import { LoadFailed } from '../SheetClosed';
 import { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { sheetDifferences } from '../proposalText';
@@ -767,7 +768,7 @@ function LevelUpWizard({ lang, userId, sources, record, campaign }: LevelUpWizar
   return (
     <IdentityGate userId={userId} labels={dictionary.identity}>
       {(identity) => (
-        <EditGate record={record} identity={identity} lang={lang} edits>
+        <EditGate record={record} identity={identity} lang={lang} hold={EditHold}>
           <CampaignRulesGate sources={sources} campaignId={record.campaignId} characterId={record.id} identity={identity} dictionary={dictionary}>
             {(content) => <Loader record={record} identity={identity} content={content} dictionary={dictionary} lang={lang} campaign={campaign} />}
           </CampaignRulesGate>

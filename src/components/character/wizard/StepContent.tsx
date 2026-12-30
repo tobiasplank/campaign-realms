@@ -41,7 +41,7 @@ import { usePortraitUpload } from './usePortraitUpload';
 import PortraitGallery from './PortraitGallery';
 import type { StepProps } from './types';
 import { useRollStream } from '../../play/RollStream';
-import { diceFormula } from '../../../lib/campaign/rollStream';
+import { diceFormula } from '../../../lib/campaign/rollAnnounce';
 import { formatMeasure } from '../../../lib/ui/units';
 import '../../../styles/sheet.css';
 import '../../../i18n/parts/base';

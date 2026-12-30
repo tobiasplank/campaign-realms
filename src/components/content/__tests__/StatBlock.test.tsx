@@ -8,7 +8,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { getTranslations } from '../../../i18n';
 import type { LocalizedText } from '../../../lib/srd/content';
 import type { MonsterData } from '../../../lib/srd/schema';
-import StatBlock, { formatChallengeRating } from '../StatBlock';
+import StatBlock from '../StatBlock';
+import { formatChallengeRating } from '../statBlockLines';
 
 const monsters: { slug: string; name: LocalizedText; data: MonsterData }[] = JSON.parse(
   readFileSync(new URL('../../../data/srd/5.2.1/monsters.json', import.meta.url), 'utf8'),

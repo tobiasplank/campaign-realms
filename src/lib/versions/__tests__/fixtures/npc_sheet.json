@@ -34,5 +34,278 @@
       },
       "source": "new"
     }
+  },
+  {
+    "name": "copied from a creature, attacks with their items",
+    "value": {
+      "version": 1,
+      "kind": "statblock",
+      "name": {
+        "en": "Crypt Warden"
+      },
+      "statBlock": {
+        "sizes": [
+          "medium"
+        ],
+        "creatureType": "undead",
+        "alignment": "neutral-evil",
+        "typeLine": {
+          "en": "Medium Undead, Neutral Evil"
+        },
+        "armorClass": 14,
+        "initiative": 1,
+        "hitPoints": {
+          "average": 27,
+          "formula": "5d8+5"
+        },
+        "speed": {
+          "walk": 30
+        },
+        "speedText": {
+          "en": "30 ft."
+        },
+        "abilities": {
+          "str": {
+            "score": 12,
+            "save": 1
+          },
+          "dex": {
+            "score": 12,
+            "save": 1
+          },
+          "con": {
+            "score": 12,
+            "save": 1
+          },
+          "int": {
+            "score": 12,
+            "save": 1
+          },
+          "wis": {
+            "score": 12,
+            "save": 1
+          },
+          "cha": {
+            "score": 12,
+            "save": 1
+          }
+        },
+        "details": {
+          "senses": {
+            "en": "Passive Perception 11"
+          }
+        },
+        "passivePerception": 11,
+        "challengeRating": 1,
+        "xp": 200,
+        "proficiencyBonus": 2,
+        "sections": {
+          "actions": {
+            "entries": [
+              {
+                "name": {
+                  "en": "Dagger"
+                },
+                "text": {
+                  "en": "Melee Attack Roll: +3, reach 5 ft. Hit: 3 (1d4 + 1) Piercing damage."
+                },
+                "item": "dagger"
+              },
+              {
+                "name": {
+                  "en": "Lantern Staff"
+                },
+                "text": {
+                  "en": "Melee Attack Roll: +3, reach 5 ft. Hit: 5 (1d8 + 1) Bludgeoning damage."
+                },
+                "crumbles": true
+              }
+            ]
+          }
+        },
+        "gear": [
+          "dagger"
+        ]
+      },
+      "source": "srd",
+      "assigned": "00000000-0000-7000-8000-0000000000d1"
+    }
+  },
+  {
+    "name": "copied from a commoner",
+    "value": {
+      "version": 1,
+      "kind": "statblock",
+      "name": {
+        "en": "Crypt Warden"
+      },
+      "statBlock": {
+        "sizes": [
+          "medium"
+        ],
+        "creatureType": "undead",
+        "alignment": "neutral-evil",
+        "typeLine": {
+          "en": "Medium Undead, Neutral Evil"
+        },
+        "armorClass": 14,
+        "initiative": 1,
+        "hitPoints": {
+          "average": 27,
+          "formula": "5d8+5"
+        },
+        "speed": {
+          "walk": 30
+        },
+        "speedText": {
+          "en": "30 ft."
+        },
+        "abilities": {
+          "str": {
+            "score": 12,
+            "save": 1
+          },
+          "dex": {
+            "score": 12,
+            "save": 1
+          },
+          "con": {
+            "score": 12,
+            "save": 1
+          },
+          "int": {
+            "score": 12,
+            "save": 1
+          },
+          "wis": {
+            "score": 12,
+            "save": 1
+          },
+          "cha": {
+            "score": 12,
+            "save": 1
+          }
+        },
+        "details": {
+          "senses": {
+            "en": "Passive Perception 11"
+          }
+        },
+        "passivePerception": 11,
+        "challengeRating": 1,
+        "xp": 200,
+        "proficiencyBonus": 2,
+        "sections": {
+          "actions": {
+            "entries": [
+              {
+                "name": {
+                  "en": "Lantern Staff"
+                },
+                "text": {
+                  "en": "Melee Attack Roll: +3, reach 5 ft. Hit: 5 (1d8 + 1) Bludgeoning damage."
+                }
+              }
+            ]
+          }
+        }
+      },
+      "source": "commoner",
+      "assigned": "00000000-0000-7000-8000-0000000000d2"
+    }
+  },
+  {
+    "name": "an attack with the values of its weapon, and one that rests",
+    "value": {
+      "version": 1,
+      "kind": "statblock",
+      "name": {
+        "en": "Crypt Warden"
+      },
+      "statBlock": {
+        "sizes": [
+          "medium"
+        ],
+        "creatureType": "undead",
+        "alignment": "neutral-evil",
+        "typeLine": {
+          "en": "Medium Undead, Neutral Evil"
+        },
+        "armorClass": 14,
+        "initiative": 1,
+        "hitPoints": {
+          "average": 27,
+          "formula": "5d8+5"
+        },
+        "speed": {
+          "walk": 30
+        },
+        "speedText": {
+          "en": "30 ft."
+        },
+        "abilities": {
+          "str": {
+            "score": 12,
+            "save": 1
+          },
+          "dex": {
+            "score": 12,
+            "save": 1
+          },
+          "con": {
+            "score": 12,
+            "save": 1
+          },
+          "int": {
+            "score": 12,
+            "save": 1
+          },
+          "wis": {
+            "score": 12,
+            "save": 1
+          },
+          "cha": {
+            "score": 12,
+            "save": 1
+          }
+        },
+        "details": {
+          "senses": {
+            "en": "Passive Perception 11"
+          }
+        },
+        "passivePerception": 11,
+        "challengeRating": 1,
+        "xp": 200,
+        "proficiencyBonus": 2,
+        "sections": {
+          "actions": {
+            "entries": [
+              {
+                "name": {
+                  "en": "Lantern Staff"
+                },
+                "text": {
+                  "en": "Melee Attack Roll: +3, reach 5 ft. Hit: 5 (1d8 + 1) Bludgeoning damage."
+                },
+                "item": "quarterstaff",
+                "use": "weapon"
+              },
+              {
+                "name": {
+                  "en": "Lantern Flash"
+                },
+                "text": {
+                  "en": "The warden raises its lantern."
+                },
+                "use": "rest"
+              }
+            ]
+          }
+        }
+      },
+      "source": "creature",
+      "assigned": "00000000-0000-7000-8000-0000000000d3"
+    }
   }
 ]

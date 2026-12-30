@@ -843,6 +843,10 @@ export interface MonsterEntry {
   name: LocalizedText;
   /** Rules text as printed (Markdown) */
   text: LocalizedText;
+  /** The item an attack is made with, written like `gear`; absent for bites, spells and where nobody linked one */
+  item?: string;
+  /** An attack with a weapon that falls apart with its bearer (Frost Axe): never missing, never loot */
+  crumbles?: true;
 }
 
 export interface MonsterSectionData {
@@ -910,6 +914,18 @@ export interface MonsterData {
   xpLair?: number;
   proficiencyBonus: number;
   sections: Partial<Record<MonsterSection, MonsterSectionData>>;
+}
+
+/** What an NPC does with an entry of its stat block (npcs/blockUses.ts): it rests, or its attack has the values of the weapon itself */
+export type EntryUse = 'rest' | 'weapon';
+
+export interface NpcBlockEntry extends MonsterEntry {
+  use?: EntryUse;
+}
+
+/** An NPC's own copy of a stat block; creatures never have `use` */
+export interface NpcBlock extends Omit<MonsterData, 'sections'> {
+  sections: Partial<Record<MonsterSection, Omit<MonsterSectionData, 'entries'> & { entries: readonly NpcBlockEntry[] }>>;
 }
 
 /**
@@ -2074,6 +2090,8 @@ function checkMonster(c: Checker, d: Unknown) {
             c.object(p, e, (entry) => {
               c.text(`${p}.name`, entry.name);
               c.text(`${p}.text`, entry.text);
+              if (entry.item !== undefined) c.ref(`${p}.item`, entry.item);
+              if (entry.crumbles !== undefined && (entry.crumbles !== true || entry.item !== undefined)) c.fail(`${p}.crumbles`, 'only true, and not beside an item');
             }),
           { min: 1 },
         );

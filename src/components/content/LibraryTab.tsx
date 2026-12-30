@@ -17,7 +17,7 @@ import UnlockEditor, { useUnlockTargets } from './UnlockEditor';
 import EntryDetail from './EntryDetail';
 import AiTag from '../campaign/assistant/AiTag';
 import { setEditTarget } from './wizard/handoff';
-import { formatChallengeRating } from './StatBlock';
+import { formatChallengeRating } from './statBlockLines';
 import { searchable, type ContentWorkspace } from './workspace';
 import { formatMessage } from '../../lib/ui/format';
 import { localize } from '../../lib/srd/content';

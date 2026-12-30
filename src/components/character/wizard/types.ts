@@ -7,7 +7,7 @@ import type { PortraitRef } from '../../../lib/rules/srd521/parse';
 import type { CharacterBuild } from '../../../lib/rules/srd521/types';
 import type { ResolvedBuild } from '../../../lib/rules/srd521/choices';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
-import type { CharacterProfile, StoryField } from '../../../lib/rules/srd521/parse';
+import type { CharacterCardSection, CharacterProfile, StoryField } from '../../../lib/rules/srd521/parse';
 import type { RulesLabels } from '../labels';
 import type { CharacterReferences } from '../../../lib/rules/srd521/references';
 import type { Companion } from '../../../lib/rules/srd521/companions';
@@ -20,6 +20,8 @@ export interface CharacterDraft {
   portrait: PortraitRef | null;
   /** Painted species portrait shown while no own portrait is uploaded (card `art`) */
   art?: string;
+  /** The assistant's mark of the card, kept unchanged */
+  ai?: CharacterCardSection['ai'];
   story: Record<StoryField, string>;
   /** Physical characteristics, lifestyle and faith (saved in the story section) */
   profile?: CharacterProfile;

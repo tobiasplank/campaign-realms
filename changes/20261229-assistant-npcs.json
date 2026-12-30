@@ -1,0 +1,4 @@
+{
+  "parts": { "assistant": "minor", "players": "patch" },
+  "summary": "Let the assistant list, read and create NPCs with a copy of an existing stat block"
+}

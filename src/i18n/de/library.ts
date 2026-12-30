@@ -222,6 +222,7 @@ export const texts: typeof english = {
       encounterPausedLimit: "In dieser Kampagne sind schon zehn Kämpfe pausiert. Beende zuerst einen davon.",
       encounterNotEnded: "Nur ein beendeter Kampf lässt sich löschen.",
       encounterConfirmed: "Das Ergebnis wurde für diesen Charakter schon übernommen.",
+      lootDistributed: "Die Belohnung dieses Kampfes wurde inzwischen schon verteilt.",
       documentMoved: "Jemand war schneller: Das Papier ist inzwischen woanders. Du siehst jetzt den neuen Stand.",
       documentShared: "Dieses Papier haben gerade mehrere zusammen. Ein DM kann es jemandem allein geben.",
       signInRequired: "Bitte melde dich an, um Kampagneninhalte zu nutzen.",

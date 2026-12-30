@@ -46,12 +46,15 @@ function ownStorage(): Storage {
   return storage;
 }
 
+/** Names are kept by the language they were read in: after a switch the old one would stand in the new text */
+const nameKey = (path: string): string => `${NAME_PREFIX}${document.documentElement.lang}:${path}`;
+
 /** Stores the name of the current page for back links on later pages */
 export function rememberPageName(): void {
   const name = pageNameFromTitle(document.title);
   if (!name) return;
   try {
-    ownStorage().setItem(`${NAME_PREFIX}${window.location.pathname}`, name);
+    ownStorage().setItem(nameKey(window.location.pathname), name);
   } catch {
     // sessionStorage can be blocked (privacy settings)
   }
@@ -59,7 +62,7 @@ export function rememberPageName(): void {
 
 function storedPageName(path: string): string | null {
   try {
-    return ownStorage().getItem(`${NAME_PREFIX}${pathOf(path)}`);
+    return ownStorage().getItem(nameKey(pathOf(path)));
   } catch {
     return null;
   }

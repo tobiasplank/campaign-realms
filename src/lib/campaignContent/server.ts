@@ -54,6 +54,7 @@ const DETAILS: Record<string, [key: string, status: number]> = {
   // Past fights (phase 3)
   encounter_not_ended: ['encounterNotEnded', 409],
   encounter_confirmed: ['encounterConfirmed', 409],
+  loot_distributed: ['lootDistributed', 409],
   // Passing documents on (plan 07, phase 3)
   handover_conflict: ['documentMoved', 409],
   document_shared: ['documentShared', 403],
@@ -111,7 +112,7 @@ async function loadGrants(supabase: ServerClient, campaignId: string, ids: reado
  * that names it, and with it everything they do by the outline; nothing follows these kinds there.
  * Every new kind goes in here (outline.test.ts).
  */
-export const KINDS_ON_REQUEST: readonly CampaignContentKind[] = ['picture_albums'];
+export const KINDS_ON_REQUEST: readonly CampaignContentKind[] = ['npc_secret', 'picture_albums'];
 
 /** Kind, visibility and pending key change of every row the caller may read (RLS). With `kinds` the database checks the rights of those rows only. */
 export async function loadContentOutline(supabase: ServerClient, campaignId: string, kinds: readonly CampaignContentKind[] = []): Promise<Pick<ContentRecord, 'id' | 'kind' | 'visibility' | 'rekeyRequired'>[] | null> {

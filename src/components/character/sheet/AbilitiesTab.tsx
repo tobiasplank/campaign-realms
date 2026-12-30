@@ -14,7 +14,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/vocabulary';
-import { ABILITIES, SKILLS, type Ability, type Skill } from '../../../lib/srd/schema';
+import { ABILITIES, SKILLS, type Ability, type MonsterDetail, type Skill } from '../../../lib/srd/schema';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { formatMessage } from '../../../lib/ui/format';
 import type { Roller } from '../../play/useRoller';
@@ -261,6 +261,14 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
   const advantages = traits ? rollModePhrases(traits.rollModes, 'advantage', labels, dictionary, props.lang) : [];
   const disadvantages = traits ? rollModePhrases(traits.rollModes, 'disadvantage', labels, dictionary, props.lang) : [];
   const drawbacks = (traits?.drawbacks ?? []).map((text) => labels.text(text));
+  const senses = sheet.creature?.senses ?? traits?.senses;
+  // A stat block's lines are shown as printed: they may name more than their values ("from nonmagical attacks")
+  const lines = (keys: readonly MonsterDetail[]) =>
+    keys.flatMap((key) => {
+      const line = sheet.creature?.details[key];
+      return line ? [[dictionary.statBlock.details[key], labels.text(line)] as const] : [];
+    });
+  const [defenses, weaknesses] = [lines(['resistances', 'immunities']), lines(['vulnerabilities'])];
   const [detail, setDetail] = useState<Detail | null>(null);
   const close = useCallback(() => setDetail(null), []);
   return (
@@ -299,18 +307,19 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
           <Fact id={searchId.sense('investigation')} term={t.passiveInvestigation} value={String(sheet.passiveInvestigation)} />
           {sheet.darkvision > 0 && <Fact id={searchId.sense('darkvision')} term={t.darkvision} value={feet(sheet.darkvision)} />}
           {OTHER_SENSES.map((sense) => {
-            const range = traits?.senses[sense];
+            const range = senses?.[sense];
             return range ? <Fact key={sense} id={searchId.sense(sense)} term={t[sense]} value={feet(range)} /> : null;
           })}
         </Facts>}
         {shows('defenses') && <Facts title={t.defenses} icon="shield" onOpen={() => setDetail({ kind: 'defenses' })}>
           <TraitLines term={t.traitAdvantage} lines={advantages} />
+          {defenses.map(([term, line]) => <TraitLines key={term} term={term} lines={[line]} />)}
           {sheet.resistances.length > 0 ? (
             <div>
               <dt className="text-fg-muted">{t.resistances}</dt>
               <dd className="text-fg">{sheet.resistances.map((type) => damageTypes[type as keyof typeof damageTypes] ?? type).join(', ')}</dd>
             </div>
-          ) : advantages.length > 0 ? null : (
+          ) : advantages.length + defenses.length > 0 ? null : (
             <div>
               <dt className="sr-only">{t.resistances}</dt>
               <dd className="text-fg-faint">{t.noDefenses}</dd>
@@ -321,7 +330,8 @@ export default function AbilitiesTab(props: AbilitiesTabProps) {
         {shows('weaknesses') && <Facts title={t.weaknesses} icon="warning" onOpen={() => setDetail({ kind: 'weaknesses' })}>
           <TraitLines term={t.traitDisadvantage} lines={disadvantages} />
           <TraitLines term={t.drawbacks} lines={drawbacks} />
-          {disadvantages.length + drawbacks.length === 0 && (
+          {weaknesses.map(([term, line]) => <TraitLines key={term} term={term} lines={[line]} />)}
+          {disadvantages.length + drawbacks.length + weaknesses.length === 0 && (
             <div>
               <dt className="sr-only">{t.vulnerabilities}</dt>
               <dd className="text-fg-faint">{t.noWeaknesses}</dd>

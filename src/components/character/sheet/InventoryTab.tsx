@@ -510,6 +510,19 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
   const detailImage = entryImage(item);
 
+  // Below the worn equipment; where nothing is worn (NPCs without values, someone looking only) above the items
+  const ledgerNotes = ledger && (
+    <>
+      {ledger.changes.length > 0 && (
+        <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
+          <Icon name="package" />
+          {formatMessage(t.campaignInventoryChanges, { count: ledger.changes.length })}
+        </p>
+      )}
+      {ledger.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
+    </>
+  );
+
   return (
     <section className="realm-inventory space-y-6">
       {ledger && (ledger.replacedAt.size > 0 || ledger.requestEntries.length > requests.length) && (
@@ -554,8 +567,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
         )}
         {equipment && (
           <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-supplies space-y-4 lg:only:col-span-2" data-drawing="2">
-            <h3 className="font-serif text-lg font-bold text-heading">{dictionary.needs.heading}</h3>
+            <h3 className="font-serif text-lg font-bold text-heading">{sheet.creature ? dictionary.needs.load : dictionary.needs.heading}</h3>
             <NeedsBars
+              loadOnly={sheet.creature !== undefined}
               food={equipment.sustenance?.food ?? 0}
               foodNeed={needs.food}
               water={equipment.sustenance?.water ?? 0}
@@ -574,9 +588,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
 
       {/* Equipment and items: beside each other where the tab is wide enough, so items can be dragged onto the slots without scrolling the page; the item list then scrolls inside its card, which is as high as the equipment */}
       <div className="realm-inventory-main">
-      <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-equipment space-y-4" data-drawing="3">
-        <h3 className="font-serif text-lg font-bold text-heading">{t.equipment}</h3>
-        {equipment && (
+      {equipment && (
+        <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-equipment space-y-4" data-drawing="3">
+          <h3 className="font-serif text-lg font-bold text-heading">{t.equipment}</h3>
           <PaperDoll
             blocked={(line) => stages.find((stage) => stage.id === line.condition)?.unusable ?? false}
             equipped={worn}
@@ -631,15 +645,9 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
               </>
             }
           />
-        )}
-        {ledger && ledger.changes.length > 0 && (
-          <p className="flex items-center gap-1.5 text-2xs text-fg-muted">
-            <Icon name="package" />
-            {formatMessage(t.campaignInventoryChanges, { count: ledger.changes.length })}
-          </p>
-        )}
-        {ledger && ledger.unreadable > 0 && <p className="text-2xs text-warning">{formatMessage(t.campaignInventoryUnreadable, { count: ledger.unreadable })}</p>}
-      </div>
+          {ledgerNotes}
+        </div>
+      )}
 
       <div className="realm-frame realm-frame--standard realm-surface realm-inventory-card realm-inventory-items space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -682,6 +690,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             onSave={ledger.dmChange}
           />
         )}
+        {!equipment && ledgerNotes}
         {items.length === 0 && requests.length === 0 ? (
           <p className="text-xs text-fg-muted">{t.noEquipment}</p>
         ) : (
@@ -721,7 +730,7 @@ export default function InventoryTab({ sheet, content, labels, dictionary, lang,
             onDetails={(card) => (card.line ? setDetailRef(card.line.ref, card.line.condition) : setTextView({ kind: 'details', line: card.key }))}
             onRepair={(card) => card.line?.condition && setRepairing({ ref: card.line.ref, condition: card.line.condition })}
             stateFilter={!equipment}
-            onRemove={ledger ? (card, count) => void removeItems(card, count) : undefined}
+            onRemove={ledger && !ledger.readOnly ? (card, count) => void removeItems(card, count) : undefined}
             extra={ledger && requests.length > 0 ? <WaitingRequests requests={requests} labelOf={itemLabel} onWithdraw={ledger.withdrawItem} dictionary={dictionary} /> : undefined}
           />
           </div>

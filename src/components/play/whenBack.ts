@@ -13,7 +13,8 @@ const RETRIES = 2;
 /** What a field stores when it is left comes first */
 const LEFT_MS = 300;
 
-const FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea, select, [contenteditable="true"]';
+/** A search holds nothing that could be lost; the search of a choice (combobox) belongs to its form */
+const FIELDS = 'input:not([type="checkbox"], [type="radio"], [type="button"], [type="search"]:not([role="combobox"])), textarea, select, [contenteditable="true"]';
 
 export interface Watch {
   end: () => void;

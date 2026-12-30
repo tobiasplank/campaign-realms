@@ -52,13 +52,13 @@ describe('resolveBackTarget from an own character', () => {
     const kept = new Map(Object.entries({ 'realm-back-owner': 'anna', ...stored }));
     const sessionStorage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value) };
     vi.stubGlobal('window', { location: { origin, pathname: current }, sessionStorage });
-    vi.stubGlobal('document', { referrer, documentElement: { dataset: { account: 'anna' } } });
+    vi.stubGlobal('document', { referrer, documentElement: { lang: 'de', dataset: { account: 'anna' } } });
     return { target: resolveBackTarget('/dashboard'), kept };
   };
   const view = '/campaigns/y73hj5bsbn/characters/tq4n1g4fnj';
 
   it('never leads back to the view that sent the owner here', () => {
-    const { target, kept } = open(`${origin}${view}`, { 'realm-page-name:/campaigns/y73hj5bsbn': 'Moonfall' });
+    const { target, kept } = open(`${origin}${view}`, { 'realm-page-name:de:/campaigns/y73hj5bsbn': 'Moonfall' });
     expect(target).toEqual({ href: '/campaigns/y73hj5bsbn', name: 'Moonfall' });
     expect(kept.get(`realm-back:${current}`)).toBe('/campaigns/y73hj5bsbn');
   });
@@ -67,6 +67,10 @@ describe('resolveBackTarget from an own character', () => {
     const { target, kept } = open(`${origin}${from}`);
     expect(target.href).toBe(from);
     for (const next of [`${origin}${current}/edit`, '']) expect(open(next, Object.fromEntries(kept)).target.href).toBe(from);
+  });
+
+  it('does not name the page in the language it was read in before a switch', () => {
+    expect(open(`${origin}/campaigns/y73hj5bsbn`, { 'realm-page-name:en:/campaigns/y73hj5bsbn': 'Players' }).target).toEqual({ href: '/campaigns/y73hj5bsbn', name: null });
   });
 
   it('mends a target stored before', () => {
@@ -98,7 +102,7 @@ describe('resolveBackTarget', () => {
   /** Opens `path` in the tab, coming from `from`, and says where its back link leads */
   const visit = (path: string, from: string | null) => {
     vi.stubGlobal('window', { location: { pathname: path, origin }, sessionStorage });
-    vi.stubGlobal('document', { title: `Page ${path} | CampaignRealms`, referrer: from ? `${origin}${from}` : '', documentElement: { dataset: { account } } });
+    vi.stubGlobal('document', { title: `Page ${path} | CampaignRealms`, referrer: from ? `${origin}${from}` : '', documentElement: { lang: 'de', dataset: { account } } });
     const { href } = resolveBackTarget(fallback);
     rememberPageName();
     return href;

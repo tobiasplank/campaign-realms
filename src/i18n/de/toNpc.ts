@@ -11,7 +11,7 @@ export const texts: typeof english = {
     staysSheet: "Bogen, Inventar und Porträt",
     staysParties: { one: "die Gruppe {parties}", other: "die Gruppen {parties}" },
     changes: "Das ändert sich",
-    changesHidden: "Nur DMs lesen den Bogen. Spieler sehen den Charakter erst, wenn du ihn enthüllst.",
+    changesHidden: "Nur DMs lesen den Bogen. Spieler sehen den Charakter erst, wenn du ihn aufdeckst.",
     changesParty: "In der Gruppe steht er für Spieler bis dahin als „Unbekanntes Mitglied“.",
     changesLimit: "Er zählt nicht mehr zu deinem Charakterlimit.",
     changesEncounters: "In vorbereiteten Encountern trägst du ihn neu ein.",

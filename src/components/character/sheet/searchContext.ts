@@ -24,6 +24,8 @@ export const searchId = {
   resistances: 'defense:resistances',
   vulnerabilities: 'weakness:vulnerabilities',
   attack: (ref: string) => `attack:${ref}`,
+  /** An entry of a stat block, by section and place */
+  entry: (key: string) => `entry:${key}`,
   use: (key: string) => `use:${key}`,
   action: (key: string) => `action:${key}`,
   slot: (level: number) => `slot:${level}`,

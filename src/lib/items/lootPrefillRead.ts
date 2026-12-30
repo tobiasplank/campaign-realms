@@ -3,7 +3,7 @@ import { QUEST_ENDINGS, QUEST_LIMITS } from '../quests/quest';
 import { SHOP_LIMITS } from '../shops/limits';
 import { clip, isObject, isUuid, objectWith } from '../validate';
 import type { LootItem } from './loot';
-import { lootPrefillKey, type LootBooking, type LootFight, type LootPrefill } from './lootPrefill';
+import { lootPrefillKey, type LootBooking, type LootFight, type LootNpcs, type LootPrefill } from './lootPrefill';
 
 const BOOKING_STATUSES = [...QUEST_ENDINGS, 'active'] as const;
 
@@ -48,6 +48,14 @@ function parseLootCoins(value: unknown): Record<string, number> | undefined {
   return Object.keys(coins).length > 0 ? coins : undefined;
 }
 
+function parseNpcs(value: unknown): LootNpcs | undefined {
+  const npcs = objectWith(value, ['ids', 'planned']);
+  const planned = objectWith(npcs?.planned, ['items', 'coins']);
+  if (!npcs || !planned || !Array.isArray(npcs.ids)) return undefined;
+  const ids = [...new Set(npcs.ids.filter(isUuid))].slice(0, 100);
+  return ids.length > 0 ? { ids, planned: { items: parseLootItems(planned.items) ?? [], coins: parseLootCoins(planned.coins) ?? {} } } : undefined;
+}
+
 /** Takes the prefill once (null when none or malformed) */
 export function takeLootPrefill(campaignId: string): LootPrefill | null {
   try {
@@ -70,7 +78,9 @@ export function takeLootPrefill(campaignId: string): LootPrefill | null {
       ...(value.result === 'victory' || value.result === 'defeat' ? { result: value.result } : {}),
       ...(value.share === 'each' ? { share: 'each' as const } : {}),
       ...(parseBooking(value.booking) ? { booking: parseBooking(value.booking) } : {}),
+      ...(parseNpcs(value.npcs) ? { npcs: parseNpcs(value.npcs) } : {}),
       ...(parseFight(value.fight) ? { fight: parseFight(value.fight) } : {}),
+      ...(value.stillOffered === true ? { stillOffered: true as const } : {}),
     };
   } catch {
     return null;

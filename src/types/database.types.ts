@@ -132,6 +132,8 @@ export const CAMPAIGN_CONTENT_KINDS = [
   'stage_queue',
   /** Which picture stands in which album (plan 20261229_plan_picture_albums.md, one row, DM roles only) */
   'picture_albums',
+  /** What only DM roles note about an NPC (plan NPCs like characters, phase 1) */
+  'npc_secret',
 ] as const;
 export type CampaignContentKind = (typeof CAMPAIGN_CONTENT_KINDS)[number];
 

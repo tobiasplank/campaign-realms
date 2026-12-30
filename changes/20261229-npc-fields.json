@@ -1,0 +1,5 @@
+{
+  "parts": { "players": "patch", "content": "patch", "rules-engine": "patch", "character-sheet": "patch", "srd-content": "none", "character-wizard": "none", "quests": "none", "encounters": "none" },
+  "summary": "Read what NPCs will carry, wear and be based on, and pictures several places share",
+  "reason": "Nothing writes the new fields yet; wizards keep them, and pictures of NPCs in quests and fights go through the shared reading of portraits"
+}

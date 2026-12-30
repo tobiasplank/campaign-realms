@@ -319,6 +319,10 @@ button.realm-save-pill:hover {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
+  .realm-inventory-main > :only-child {
+    grid-column: 1 / -1;
+  }
+
   .realm-inventory-main:has(.realm-doll) > .realm-inventory-items {
     contain: size;
   }

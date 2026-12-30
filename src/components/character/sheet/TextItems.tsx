@@ -88,7 +88,7 @@ export default function TextItems({ view, onView, items, available, ledger, onRe
       onClose={() => onView(null)}
       closeLabel={dictionary.ui.close}
       footer={
-        ledger && (
+        ledger && !ledger.readOnly && (
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="ghost"

@@ -8,6 +8,7 @@ import { texts as settings } from './en/settings';
 import { texts as identity } from './en/identity';
 import { texts as campaign } from './en/campaign';
 import { texts as ammunition } from './en/ammunition';
+import { texts as askRolls } from './en/askRolls';
 import { texts as asks } from './en/asks';
 import { texts as assistant } from './en/assistant';
 import { texts as crowns } from './en/crowns';
@@ -15,6 +16,8 @@ import { texts as dashboards } from './en/dashboards';
 import { texts as campaignWizard } from './en/campaignWizard';
 import { texts as characters } from './en/characters';
 import { texts as vocabulary } from './en/vocabulary';
+import { texts as fightField } from './en/fightField';
+import { texts as terms } from './en/terms';
 import { texts as characterEdits } from './en/characterEdits';
 import { texts as characterWizard } from './en/characterWizard';
 import { texts as checkpoints } from './en/checkpoints';
@@ -34,6 +37,7 @@ import { texts as onlyKey } from './en/onlyKey';
 import { texts as library } from './en/library';
 import { texts as players } from './en/players';
 import { texts as npcs } from './en/npcs';
+import { texts as npcPage } from './en/npcPage';
 import { texts as encounters } from './en/encounters';
 import { texts as fightStart } from './en/fightStart';
 import { texts as chase } from './en/chase';
@@ -63,6 +67,7 @@ export const en = {
   ...identity,
   ...campaign,
   ...ammunition,
+  ...askRolls,
   ...asks,
   ...assistant,
   ...crowns,
@@ -70,6 +75,8 @@ export const en = {
   ...campaignWizard,
   ...characters,
   ...vocabulary,
+  ...fightField,
+  ...terms,
   ...characterEdits,
   ...characterWizard,
   ...checkpoints,
@@ -89,6 +96,7 @@ export const en = {
   ...library,
   ...players,
   ...npcs,
+  ...npcPage,
   ...encounters,
   ...fightStart,
   ...chase,

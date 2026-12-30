@@ -83,13 +83,14 @@ export interface NpcGrantWrite {
 
 /** POST /api/campaigns/<id>/npcs/<npcId> */
 export type NpcAction =
-  | { action: 'section'; section: CharacterSectionName; envelope: SectionEnvelope; dmWrappedKey?: string; dmKeyVersion?: number }
+  | { action: 'section'; section: CharacterSectionName; envelope: SectionEnvelope; dmWrappedKey?: string; dmKeyVersion?: number; leaving?: true }
   | { action: 'grants'; grants: NpcGrantWrite[] }
   | { action: 'reseal'; section: CharacterSectionName; envelope: SectionEnvelope; grants: NpcGrantWrite[] }
   | { action: 'reveal'; revealed: boolean }
   | { action: 'controller'; userId: string | null; canPlay: boolean }
   | { action: 'combat'; combat: NpcCombat }
-  | { action: 'status'; status: CharacterStatus };
+  | { action: 'status'; status: CharacterStatus }
+  | { action: 'storyChecked'; revision: number };
 
 // Response parsers (audit fix plan WP-21, F-A5-11)
 const npcRecordWire: Parser<NpcRecord> = obj({
