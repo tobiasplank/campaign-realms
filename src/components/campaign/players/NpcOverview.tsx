@@ -30,7 +30,7 @@ import { localize } from '../../../lib/srd/content';
 import { validateContentData, type CommonerGmData, type CommonerProfileData } from '../../../lib/srd/schema';
 import { parseCharacterBuild } from '../../../lib/rules/srd521/parse';
 import { SECTION_VERSION, STORY_FIELDS, type CharacterCardSection, type CharacterStorySection } from '../../../lib/rules/srd521/parse';
-import { assignNpc, copyNpcCombat, createNpc, deleteNpc, fetchNpcs, npcCard, openNpcSection, setNpcRevealed } from '../../../lib/npcs/client';
+import { assignNpc, NpcNotesKept, copyNpcCombat, createNpc, fetchNpcs, npcCard, openNpcSection, setNpcRevealed } from '../../../lib/npcs/client';
 import type { NpcListResponse, NpcRecord } from '../../../lib/npcs/wire';
 import type { NpcCombatCopy } from '../../../lib/npcs/client';
 import type { CampaignPlayer } from '../../../lib/characters/server';
@@ -177,7 +177,7 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
       await load();
     } catch (err) {
       console.error('[npcs] Action failed:', err);
-      showToast(t.failedAction, 'danger');
+      showToast(err instanceof NpcNotesKept ? t.notesKept : t.failedAction, 'danger');
     }
   };
 
@@ -189,6 +189,11 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
   const visibility = (row: NpcRow) =>
     // A tag only marks what differs from the normal case
     row.record.settings.revealed ? null : <Tag variant="neutral">{t.hidden}</Tag>;
+
+  // Opened by few, so it loads with the click
+  const remove = async (record: NpcRecord) => {
+    if (keys) await (await import('../../../lib/npcs/secretStore')).deleteNpcWithSecret(record, keys, identity);
+  };
 
   const actions = (row: NpcRow) =>
     isDm ? (
@@ -211,7 +216,7 @@ export default function NpcOverview({ campaignId, campaignPublicId, lang, isDm, 
             {row.record.settings.revealed ? t.hide : t.reveal}
           </Button>
         )}
-        <ConfirmButton size="sm" variant="danger" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={() => act(() => deleteNpc(row.record), t.deleted)}>
+        <ConfirmButton size="sm" variant="danger" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={() => act(() => remove(row.record), t.deleted)}>
           {t.delete}
         </ConfirmButton>
       </div>

@@ -33,6 +33,9 @@ export const texts = {
     cancel: "Cancel",
     created: "The NPC was created.",
     failedAction: "That didn't work. Please try again.",
+    notesKept:
+      "Nothing was changed. This NPC still carries notes only DM roles may read, and they couldn't be moved to the DM notes just now. Please try again in a moment, or assign the NPC without permission to play it for now.",
+    changedMeanwhile: "Someone else with a DM role has changed this NPC in the meantime. What you typed is still here, but not all of it is saved. Copy your text, reload the page and add it there.",
     unnamed: "Unnamed NPC",
     unknown: "Unknown member",
     hidden: "Hidden",

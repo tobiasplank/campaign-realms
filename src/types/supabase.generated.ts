@@ -1743,6 +1743,7 @@ export type Database = {
           controller_id: string | null
           created_at: string
           revealed: boolean
+          story_checked: boolean
           updated_at: string
         }
         ComputedFields: never
@@ -1754,6 +1755,7 @@ export type Database = {
           controller_id?: string | null
           created_at?: string
           revealed?: boolean
+          story_checked?: boolean
           updated_at?: string
         }
         Update: {
@@ -1764,6 +1766,7 @@ export type Database = {
           controller_id?: string | null
           created_at?: string
           revealed?: boolean
+          story_checked?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -4038,6 +4041,10 @@ export type Database = {
       }
       confirm_media: {
         Args: { p_bucket_id: string; p_object_path: string }
+        Returns: undefined
+      }
+      confirm_npc_story: {
+        Args: { p_character_id: string; p_revision: number }
         Returns: undefined
       }
       convert_character_to_npc: {
