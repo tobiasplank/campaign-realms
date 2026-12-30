@@ -372,7 +372,7 @@ export const texts: typeof english = {
       user_rows: "Du hast die maximale Anzahl an Einträgen erreicht.",
       campaign_text: "Der Textspeicher dieser Kampagne ist voll. Lösche Inhalte, die ihr nicht mehr braucht, oder sieh in den Speicher-Einstellungen der Kampagne nach.",
       campaign_media: "Der Bildspeicher dieser Kampagne ist voll. Lösche Bilder, die ihr nicht mehr braucht, oder sieh in den Speicher-Einstellungen der Kampagne nach.",
-      campaign_maps: "Der Kartenspeicher dieser Kampagne ist voll. Lösche Karten, die ihr nicht mehr braucht.",
+      campaign_maps: "Der Kartenspeicher dieser Kampagne ist voll, deshalb passt nichts Neues mehr hinein. Alle vorhandenen Karten bleiben erhalten. Lösche Karten, die ihr nicht mehr braucht, dann ist wieder Platz.",
       campaign_rows: "Diese Kampagne hat die maximale Anzahl an Einträgen erreicht.",
       owned_campaigns: "Du besitzt bereits die maximale Anzahl an Kampagnen. Lösche eine Kampagne oder gib sie ab, um eine neue zu erstellen.",
       owned_campaigns_transfer: "Der neue Owner besitzt bereits die maximale Anzahl an Kampagnen und kann diese nicht übernehmen.",
@@ -389,6 +389,8 @@ export const texts: typeof english = {
     storage: {
       near: "Der Platz für Texte in dieser Kampagne ist zu {percent} belegt.",
       full: "Der Platz für Texte in dieser Kampagne ist zu {percent} belegt. Ist er voll, lassen sich keine neuen Inhalte mehr speichern, und Chat und Protokoll löschen ihre ältesten Einträge. Lesen und Löschen geht immer.",
+      nearMaps: "Der Platz für Karten in dieser Kampagne ist zu {percent} belegt.",
+      fullMaps: "Der Platz für Karten in dieser Kampagne ist zu {percent} belegt. Ist er voll, lassen sich keine neuen Karten mehr hochladen. Ansehen und Löschen geht immer.",
       open: "Speicher ansehen",
       hide: "Hinweis ausblenden",
     },

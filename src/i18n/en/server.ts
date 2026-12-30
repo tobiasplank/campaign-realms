@@ -370,7 +370,7 @@ export const texts = {
       user_rows: "You have reached the maximum number of entries.",
       campaign_text: "This campaign's text storage is full. Delete content you no longer need, or check the campaign's storage settings.",
       campaign_media: "This campaign's image storage is full. Delete images you no longer need, or check the campaign's storage settings.",
-      campaign_maps: "This campaign's map storage is full. Delete maps you no longer need.",
+      campaign_maps: "This campaign's map storage is full, so nothing new fits. All existing maps stay. Delete maps you no longer need to make room.",
       campaign_rows: "This campaign has reached the maximum number of entries.",
       owned_campaigns: "You already own the maximum number of campaigns. Delete or hand over a campaign to create a new one.",
       owned_campaigns_transfer: "The new owner already owns the maximum number of campaigns and can't take over this one.",
@@ -387,6 +387,8 @@ export const texts = {
     storage: {
       near: "The room for texts in this campaign is {percent} full.",
       full: "The room for texts in this campaign is {percent} full. Once it is full, no new content can be saved, and chat and log delete their oldest entries. Reading and deleting always work.",
+      nearMaps: "The room for maps in this campaign is {percent} full.",
+      fullMaps: "The room for maps in this campaign is {percent} full. Once it is full, no new maps can be uploaded. Viewing and deleting always work.",
       open: "View storage",
       hide: "Hide this hint",
     },
