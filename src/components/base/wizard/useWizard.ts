@@ -63,14 +63,14 @@ function writeStepToUrl(key: string, mode: 'push' | 'replace') {
   else window.history.replaceState({ ...window.history.state, wizardStep: key }, '', url);
 }
 
-/** Whether a step shows as done: passed (all are on a footer step, `flowIndex` -1) and not marked open */
-export function stepDone(flow: readonly { key: string; open?: boolean }[], flowIndex: number, key: string): boolean {
+/** Whether a step shows as done: passed (all are on a footer step, `flowIndex` -1, or in something that exists already) and not marked open */
+export function stepDone(flow: readonly { key: string; open?: boolean }[], flowIndex: number, key: string, exists = false): boolean {
   const index = flow.findIndex((step) => step.key === key);
   if (index === -1 || flow[index].open) return false;
-  return flowIndex === -1 || index < flowIndex;
+  return exists || flowIndex === -1 || index < flowIndex;
 }
 
-export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): WizardState<TData> {
+export function useWizard<TData>(steps: WizardStep<TData>[], data: TData, exists = false): WizardState<TData> {
   const topLevel = useMemo(() => steps.filter((step) => step.placement !== 'footer'), [steps]);
   const footer = useMemo(() => steps.filter((step) => step.placement === 'footer'), [steps]);
   const flow = useMemo(() => topLevel.flatMap((step) => [step, ...(step.children ?? [])]), [topLevel]);
@@ -212,8 +212,8 @@ export function useWizard<TData>(steps: WizardStep<TData>[], data: TData): Wizar
   const validateAll = useCallback(() => validateBefore(flow.length), [validateBefore, flow.length]);
 
   const isComplete = useCallback(
-    (key: string) => stepDone(flow, flowIndex, key),
-    [flow, flowIndex]
+    (key: string) => stepDone(flow, flowIndex, key, exists) && !(exists && flow.find((step) => step.key === key)?.validate?.(data)),
+    [flow, flowIndex, exists, data]
   );
 
   const topKey = parentOf.get(currentKey) ?? currentKey;

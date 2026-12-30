@@ -154,7 +154,7 @@ export default function Wizard<TData>({
   stopped = false,
   onIncomplete,
 }: WizardProps<TData>) {
-  const wizard = useWizard(steps, data);
+  const wizard = useWizard(steps, data, saveAnytime);
   const step = wizard.currentStep;
   // The search belongs to the step it was typed in
   const [query, setQuery] = useState('');
