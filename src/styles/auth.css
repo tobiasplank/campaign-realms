@@ -31,16 +31,20 @@
   inset: 0 0 2px;
 }
 
-/* The veil of the ground: a pixel past the edges, or a hair of the painting shows there */
+/* The veil of the ground: a pixel past the edges, or a hair of the painting shows there. It closes
+   ever more slowly, or the eye sees a line where the painting is gone */
 .realm-auth__scene::after {
   content: "";
   position: absolute;
   inset: -1px;
   background:
     linear-gradient(180deg,
-      transparent 56%,
-      color-mix(in srgb, var(--realm-ground) 58%, transparent) 80%,
-      var(--realm-ground) 98%);
+      transparent 50%,
+      color-mix(in srgb, var(--realm-ground) 22%, transparent) 64%,
+      color-mix(in srgb, var(--realm-ground) 62%, transparent) 78%,
+      color-mix(in srgb, var(--realm-ground) 88%, transparent) 87%,
+      color-mix(in srgb, var(--realm-ground) 97%, transparent) 93%,
+      var(--realm-ground) 97%);
 }
 
 .realm-auth__head {
@@ -265,6 +269,10 @@
     inset: 0;
     right: calc(var(--auth-edge) + var(--auth-form) - 10rem);
     height: auto;
+  }
+
+  .realm-auth__scene .realm-art {
+    inset: 0;
   }
 
   .realm-auth__scene::after {

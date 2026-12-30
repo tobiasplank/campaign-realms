@@ -35,7 +35,7 @@ export const texts = {
     recoverTitle: "Restore your vault",
     recoverText: "Enter your 12 words and choose a new vault password. The words never leave your device.",
     newPasswordLabel: "New vault password",
-    recoverButton: "Restore and unlock",
+    recoverButton: "Restore",
     recovering: "Restoring...",
     wrongSeed: "The words don't match. Check their order and spelling.",
     seedOutdated: "The words are outdated. You got new ones later. Use those or your vault password.",

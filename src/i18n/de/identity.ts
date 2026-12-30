@@ -37,7 +37,7 @@ export const texts: typeof english = {
     recoverTitle: "Tresor wiederherstellen",
     recoverText: "Gib deine 12 Wörter ein und wähle ein neues Tresor-Passwort. Die Wörter verlassen dein Gerät nie.",
     newPasswordLabel: "Neues Tresor-Passwort",
-    recoverButton: "Wiederherstellen und entsperren",
+    recoverButton: "Wiederherstellen",
     recovering: "Wird wiederhergestellt...",
     wrongSeed: "Die Wörter passen nicht. Prüfe Reihenfolge und Schreibweise.",
     seedOutdated: "Die Wörter sind veraltet. Du hast später neue bekommen. Nimm die neuen oder dein Tresor-Passwort.",
