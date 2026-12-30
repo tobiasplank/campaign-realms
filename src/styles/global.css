@@ -452,7 +452,7 @@
     --color-realm-amber: var(--realm-gold-light);
     --color-realm-bronze: var(--realm-gold-dark);
 
-    /* Session timer bar under the navbar: theme color while plenty of time is left,
+    /* Session timer bar at the top of the page: green while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
     --realm-session-bar-start: #52b788;
     --realm-session-bar-mid: #e9c46a;
@@ -546,7 +546,7 @@
     --brand-badge-shadow: 0 4px 12px rgba(33, 21, 4, 0.5);
     --brand-badge-text: #1a1205;
 
-    /* Session timer bar under the navbar: theme color while plenty of time is left,
+    /* Session timer bar at the top of the page: green while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
     --realm-session-bar-start: #6fae7f;
     --realm-session-bar-mid: #e0a43a;
@@ -640,7 +640,7 @@
     --brand-badge-shadow: 0 4px 12px rgba(6, 10, 24, 0.5);
     --brand-badge-text: #060911;
 
-    /* Session timer bar under the navbar: theme color while plenty of time is left,
+    /* Session timer bar at the top of the page: green while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
     --realm-session-bar-start: #5fbf95;
     --realm-session-bar-mid: #fcd34d;
@@ -735,7 +735,7 @@
     --brand-badge-shadow: 0 4px 12px rgba(16, 10, 24, 0.5);
     --brand-badge-text: #0b0910;
 
-    /* Session timer bar under the navbar: theme color while plenty of time is left,
+    /* Session timer bar at the top of the page: green while plenty of time is left,
        then amber from half the time, red for the last 15 percent */
     --realm-session-bar-start: #6fb58c;
     --realm-session-bar-mid: #e6c27a;

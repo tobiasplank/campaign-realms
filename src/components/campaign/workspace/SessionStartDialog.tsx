@@ -262,7 +262,7 @@ export default function SessionStartDialog({ campaignId, lang, userId, fightHref
   }, [open, userId, fightHref, campaignId, untitled]);
 
   const plannedEnd: Date | null | undefined =
-    mode === 'open' ? undefined : mode === 'timer' ? endFromTimer(hours ?? 0, minutes ?? 0, now) : endFromClock(date, clockHour, clockMinute, now);
+    mode === 'open' ? undefined : mode === 'timer' ? endFromTimer(hours ?? 0, minutes ?? 0, now) : endFromClock(date, clockHour, clockMinute, now, running?.plannedEndAt);
   const endText = plannedEnd
     ? new Intl.DateTimeFormat(lang, plannedEnd.toDateString() === new Date(now).toDateString() ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' }).format(plannedEnd)
     : '';

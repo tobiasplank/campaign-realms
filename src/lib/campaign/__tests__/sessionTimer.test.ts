@@ -40,6 +40,16 @@ describe('session timer', () => {
     expect(endFromClock('', 24, 0, now)).toBeNull();
   });
 
+  it('keeps the planned end when its minute has begun', () => {
+    const planned = new Date(2026, 11, 12, 22, 30, 40);
+    const now = new Date(2026, 11, 12, 22, 30, 10).getTime();
+    expect(endFromClock('', 22, 30, now, planned.toISOString())).toEqual(planned);
+    expect(endFromClock('2026-12-12', 22, 30, now, planned.toISOString())).toEqual(planned);
+    expect(endFromClock('2026-12-13', 22, 30, now, planned.toISOString())).toEqual(new Date(2026, 11, 13, 22, 30));
+    expect(endFromClock('', 22, 31, now, planned.toISOString())).toEqual(new Date(2026, 11, 12, 22, 31));
+    expect(endFromClock('', 22, 30, planned.getTime(), planned.toISOString())).toEqual(new Date(2026, 11, 13, 22, 30));
+  });
+
   it('extends from the planned end, or from now once it passed', () => {
     const now = at('2026-12-12T20:00:00.000Z');
     expect(extendedEnd('2026-12-12T21:00:00.000Z', 30, now).toISOString()).toBe('2026-12-12T21:30:00.000Z');

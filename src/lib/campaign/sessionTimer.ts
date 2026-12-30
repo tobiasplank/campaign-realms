@@ -104,15 +104,20 @@ export function endFromTimer(hours: number, minutes: number, now: number): Date 
 /**
  * Planned end at a clock time in the browser's time zone. With a date
  * (YYYY-MM-DD) that day; without one the next time the clock shows it,
- * so 01:00 chosen in the evening means tonight after midnight.
+ * so 01:00 chosen in the evening means tonight after midnight. The minute of
+ * the end `planned` so far keeps it to the second: it may end in this minute.
  */
-export function endFromClock(date: string, hour: number, minute: number, now: number): Date | null {
+export function endFromClock(date: string, hour: number, minute: number, now: number, planned: string | null = null): Date | null {
   if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  const kept = planned ? new Date(planned) : null;
+  const keeps = kept !== null && kept.getTime() > now && kept.getHours() === hour && kept.getMinutes() === minute;
+  if (keeps && !date) return kept;
   if (date) {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
     if (!match) return null;
     const end = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), hour, minute);
-    return Number.isFinite(end.getTime()) ? end : null;
+    if (!Number.isFinite(end.getTime())) return null;
+    return keeps && kept.toDateString() === end.toDateString() ? kept : end;
   }
   const today = new Date(now);
   const end = new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour, minute);

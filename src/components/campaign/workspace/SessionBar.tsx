@@ -1,13 +1,12 @@
 /**
  * What a running session shows on every campaign page (phase S): clock and
- * bar (SessionClock.tsx), and for DM roles the dialog "Change play time" and,
- * once the planned end is reached, a notice with it and "End session".
+ * bar (SessionClock.tsx), and for DM roles, once the planned end is reached,
+ * a notice with "Change play time" (SessionTimer.tsx) and "End session".
  * Nothing ends the session on its own.
  */
 import { useEffect, useRef } from 'react';
 import Button from '../../base/Button';
 import Icon from '../../base/Icon';
-import { later } from '../../base/Later';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
 import SessionClock from './SessionClock';
@@ -19,20 +18,16 @@ import { OPEN_SESSION_END_EVENT, OPEN_SESSION_PLAN_EVENT } from '../../../lib/ui
 
 export { styles } from './SessionClock';
 
-const SessionPlan = later(() => import('./SessionStartDialog'), { start: 'event', event: OPEN_SESSION_PLAN_EVENT });
-
 interface SessionBarProps {
   lang: Locale;
-  campaignId: string;
   isDm: boolean;
   session: RunningSession;
-  reload: () => Promise<void>;
 }
 
 /** Only when the end passes while the page is open, not on every later visit */
 const JUST_OVER_MS = 60000;
 
-export default function SessionBar({ lang, campaignId, isDm, session, reload }: SessionBarProps) {
+export default function SessionBar({ lang, isDm, session }: SessionBarProps) {
   const t = getTranslations(lang).campaignSessions;
   const now = useSessionNow(session.startedAt, session.plannedEndAt);
   const toasted = useRef<string | null>(null);
@@ -62,7 +57,6 @@ export default function SessionBar({ lang, campaignId, isDm, session, reload }: 
           </div>
         </div>
       )}
-      {isDm && <SessionPlan campaignId={campaignId} lang={lang} running={session} onChanged={reload} />}
     </div>
   );
 }
