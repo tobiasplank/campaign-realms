@@ -30,6 +30,7 @@ import { scrollBehavior } from '../../../lib/ui/motion';
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignModules } from '../../../types/database.types';
 import { dissolveParty, PartyForm } from '../workspace/CampaignParties';
+import type { ShareFace } from '../distribution/ShareCard';
 import type { PartyData } from '../workspace/usePartyData';
 import '../../../styles/party.css';
 
@@ -65,6 +66,7 @@ export interface PartyContext {
   /** Everyone who can be added to a party */
   everyone: readonly string[];
   nameOf: (id: string) => string;
+  faceOf: (id: string) => ShareFace | undefined;
   /** Rules content, for the names of items in the storage */
   sources: ContentSource[];
   /** Which papers may lie in the storage, and where mentions on them lead */
@@ -169,7 +171,7 @@ export default function PartyBlock({ party, context, children }: { party: OpenPa
         </Dialog>
       )}
       {open === 'storage' && (
-        <Dialog open size="lg" title={t.storage} description={name} onClose={close} closeLabel={t.close}>
+        <Dialog open size="lg" title={formatMessage(dictionary.partyStorage.title, { party: name })} onClose={close} closeLabel={t.close}>
           <PartyStorage
             campaignId={campaignId}
             campaignPublicId={context.campaignPublicId}
@@ -179,6 +181,7 @@ export default function PartyBlock({ party, context, children }: { party: OpenPa
             isLeader={leader !== null && own.has(leader)}
             ownCharacters={ownActive.map((id) => ({ id, name: nameOf(id) }))}
             nameOf={nameOf}
+            faceOf={context.faceOf}
             sources={context.sources}
             modules={context.modules}
             dictionary={dictionary}

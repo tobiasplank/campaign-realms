@@ -1,28 +1,30 @@
 /**
- * Party storage on a party card (phase P2c). DM roles and the party's
- * members see what the party holds. Members ask to take things out (a DM
+ * The party's chest in its window (phase P2c, redesign step 19). DM roles and
+ * the party's members see what the party holds. Members ask to take things out (a DM
  * role or the leader decides) and put things in from their character's
  * inventory on the sheet. The leader hands out through the distribution
  * wizard. Who joined later gets the keys of older entries from another
  * browser (`ChestKeys`); until then the storage says that it is incomplete.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
 import ConfirmButton from '../../base/ConfirmButton';
-import Icon from '../../base/Icon';
+import { LoadingNote } from '../../base/Placeholder';
 import { later } from '../../base/Later';
-import Tag from '../../base/Tag';
 import type { PaperModules } from '../../documents/SheetPapers';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/items';
 import '../../../i18n/parts/players';
+import '../../../styles/play.css';
+import '../../../styles/sheet.css';
 import type { Locale } from '../../../i18n';
 import type { Identity } from '../../../lib/crypto/identity';
 import { ensureCampaignKeys } from '../../../lib/campaign/keys';
 import { loadCurrencyBook } from '../../../lib/campaign/currencyStore';
 import type { CurrencyBook, Purse } from '../../../lib/campaign/currency';
-import { holdingsCover, negateLine, withKnownDetails, type Holdings, type ItemChange } from '../../../lib/campaign/inventory';
+import { holdingsCover, negateLine, itemKey, type Holdings, type ItemChange, type TransferLine } from '../../../lib/campaign/inventory';
 import {
   approvePartyRequest,
   decidePartyRequest,
@@ -44,17 +46,21 @@ import type { ContentSource } from '../../../lib/rules/srd521/content';
 import { useRealtime } from '../../../lib/realtime/useRealtime';
 import type { CampaignModules } from '../../../types/database.types';
 import { formatMessage } from '../../../lib/ui/format';
+import { fly, FLIGHT_GAP_MS } from '../../../lib/ui/fly';
 import { showToast } from '../../../lib/ui/toast';
-import { CoinStacks } from '../currency/CoinPurse';
-import PurseView from '../currency/PurseView';
+import { CoinStacks, purseTotals } from '../currency/CoinPurse';
+import { formatPurse, purseLines } from '../currency/labels';
+import PortraitImage from '../../character/PortraitImage';
 import { loadItemTexts, type ItemTexts } from './itemTexts';
-import TransferForm from './TransferForm';
+import { itemsText } from './shared';
+import type { ShareFace } from './ShareCard';
 import { useChestGap } from './useChestGap';
 import { activeStages, defaultStage } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
 
 const PartyDocuments = later(() => import('../../documents/PartyDocuments'), { start: 'seen' });
 const HeldItems = later(() => import('./HeldItems'));
+const TransferForm = later(() => import('./TransferForm'), { spinner: true });
 
 interface PartyStorageProps {
   campaignId: string;
@@ -66,6 +72,7 @@ interface PartyStorageProps {
   /** The caller's active characters in this party */
   ownCharacters: { id: string; name: string }[];
   nameOf: (characterId: string) => string;
+  faceOf: (characterId: string) => ShareFace | undefined;
   sources: ContentSource[];
   /** Papers lie in the chest too while the documents are switched on */
   modules: PaperModules & Pick<CampaignModules, 'handouts'>;
@@ -98,6 +105,7 @@ export default function PartyStorage(props: PartyStorageProps) {
   const [failed, setFailed] = useState(false);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const view = useRef<HTMLDivElement>(null);
   const [run, setRun] = useState(0);
   const reload = useCallback(() => setRun((value) => value + 1), []);
   useRealtime(campaignId, LIVE, reload, { throttleMs: 1500 });
@@ -197,7 +205,9 @@ export default function PartyStorage(props: PartyStorageProps) {
       // The storage changed in the same moment: look once more, and never go on by itself while entries don't open
       if (!(await sendOnTop(changes, (number) => approvePartyRequest(campaignId, distributionId, number), () => check(null)))) return;
       showToast(t.approved);
-      setLoaded(await load());
+      const next = await load();
+      await handOver(distributionId);
+      setLoaded(next);
     } catch (err) {
       if (isAlreadyDecided(err)) {
         showToast(t.alreadyDecided, 'info');
@@ -210,6 +220,15 @@ export default function PartyStorage(props: PartyStorageProps) {
     }
   };
 
+  /** What was approved flies from the chest to whoever asked, once it is really theirs */
+  const handOver = async (distributionId: string) => {
+    const line = Object.values(loaded?.entries.find(({ entry }) => entry.distributionId === distributionId)?.change.transfer ?? {})[0];
+    const row = view.current?.querySelector(`[data-request="${CSS.escape(distributionId)}"]`);
+    if (!line || !row) return;
+    const taken = [...(Object.keys(line.coins).length > 0 ? ['.realm-coin-stack__discs'] : []), ...line.items.map((item) => `[data-row="${CSS.escape(itemKey(item))}"] .realm-item-symbol`)];
+    await Promise.all(taken.slice(0, 4).map((place, index) => fly(view.current?.querySelector(place) ?? null, row.querySelector('[data-face]'), { delay: index * FLIGHT_GAP_MS })));
+  };
+
   const requestWithdrawal = async (characterId: string, coins: Purse, items: ItemChange[], reason: string) => {
     const keys = await ensureCampaignKeys(campaignId, identity);
     const response = await fetchInventory(campaignId, [characterId], [partyId]);
@@ -219,15 +238,14 @@ export default function PartyStorage(props: PartyStorageProps) {
     reload();
   };
 
-  if (failed && !loaded) return <p className="text-2xs text-warning">{t.failed}</p>;
-  if (!loaded) {
+  if (failed && !loaded) {
     return (
-      <p className="flex items-center gap-2 text-2xs text-fg-muted">
-        <Icon name="loader" className="animate-spin text-accent" />
-        {t.loading}
-      </p>
+      <Alert tone="warning" action={<Button size="sm" onClick={reload}>{dictionary.srdEntry.retry}</Button>}>
+        <p>{t.failed}</p>
+      </Alert>
     );
   }
+  if (!loaded) return <LoadingNote>{t.loading}</LoadingNote>;
 
   const { holdings, book, texts, entries, gap } = loaded;
   const { labelOf } = texts;
@@ -235,130 +253,139 @@ export default function PartyStorage(props: PartyStorageProps) {
   const requests = entries.filter((opened) => opened.entry.status === 'pending' && opened.entry.partyId && opened.change.kind === 'withdrawal' && entryValid(opened, entries, book));
   // Deposits count once a DM browser checked them (audit WP-05c)
   const checks = entries.filter((opened) => opened.entry.status === 'applied' && opened.entry.checkState === 'waiting' && opened.entry.partyId && opened.change.kind === 'deposit');
-  // Lines of a transfer carry no descriptions; what the chest holds or ever got does
-  const known = [...holdings.items, ...entries.flatMap(({ change }) => change.items)];
-  const shownWith = { texts, book, dictionary, lang };
   const decides = isDm || isLeader;
   // With entries missing only DMs go on: for everyone else the shown amount decides nothing, not even that it is too little
   const goesOn = gap === null || (isDm && gap === 'unreadable');
+  const handsOut = decides && !empty && goesOn;
+  const asks = ownCharacters.length > 0 && !empty;
   const handOutHref = `${campaignPlayersPath(props.campaignPublicId)}/distribute${isDm ? '' : `?party=${partyId}`}`;
+  const coins = purseLines(holdings.coins, book);
+  const total = coins.length > 1 ? purseTotals(coins, dictionary.currencies, lang) : [];
+  /** "50 GP, 1 Healing Potion" */
+  const thingsText = (line: TransferLine) => [formatPurse(line.coins, book, dictionary.currencies, lang), itemsText(line.items, labelOf, lang)].filter(Boolean).join(', ');
 
+  if (asking) {
+    return <TransferForm source={holdings} book={book} texts={texts} targets={ownCharacters} dictionary={dictionary} lang={lang} onCancel={() => setAsking(false)} onSubmit={requestWithdrawal} />;
+  }
   return (
-    <div className="space-y-3 rounded-lg border border-line-subtle bg-surface-sunken p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-xs font-semibold text-fg-secondary">
-          <Icon name="emblem-chest" size={32} className="text-gold" />
-          {t.heading}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {ownCharacters.length > 0 && !empty && !asking && (
-            <Button size="sm" variant="ghost" icon="minus" onClick={() => setAsking(true)}>
-              {t.withdraw}
-            </Button>
-          )}
-          {decides && !empty && goesOn && (
-            <a className="realm-btn realm-btn--secondary realm-btn--sm" href={handOutHref}>
-              <Icon name="users" />
-              {t.handOut}
-            </a>
-          )}
-        </div>
-      </div>
-
+    <div ref={view} className="space-y-6">
       {gap && (
-        <Alert tone="warning">
+        <Alert tone="warning" title={t.gap.title}>
           <p>{gapText(gap)}</p>
         </Alert>
       )}
-      {empty && !gap && <p className="text-2xs text-fg-muted">{props.modules.handouts ? t.noItems : t.empty}</p>}
-      {Object.keys(holdings.coins).length > 0 && <PurseView coins={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} />}
-      <HeldItems items={holdings.items} countText={t.inStorage} withdraw={{ characters: ownCharacters, onWithdraw: requestWithdrawal }} {...shownWith} />
-
-      {ownCharacters.length > 0 && <p className="text-2xs text-fg-muted">{t.depositHint}</p>}
-
-      {asking && (
-        <TransferForm
-          title={t.withdrawTitle}
-          hint={t.withdrawHint}
-          source={holdings}
-          book={book}
-          labelOf={labelOf}
-          targets={ownCharacters}
-          targetLabel={t.character}
-          submitLabel={t.submitWithdraw}
-          heldLabel={t.inStorage}
-          dictionary={dictionary}
-          onCancel={() => setAsking(false)}
-          onSubmit={requestWithdrawal}
-        />
-      )}
-
-      {checks.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.waitingChecks}</p>
-          <ul className="space-y-2">
-            {checks.map((opened) => {
-              const [characterId, line] = Object.entries(opened.change.transfer ?? {})[0] ?? ['', { coins: {}, items: [] }];
-              const given = negateLine(line);
-              return (
-                <li key={opened.entry.id} className="space-y-2 rounded-md border border-line-subtle bg-surface p-2 text-xs text-fg">
-                  <p>{formatMessage(t.depositFrom, { character: props.nameOf(characterId) })}</p>
-                  {Object.keys(given.coins).length > 0 && <CoinStacks noTotal purse={given.coins} book={book} labels={dictionary.currencies} lang={lang} />}
-                  <HeldItems items={withKnownDetails(given.items, known)} {...shownWith} />
-                </li>
-              );
-            })}
-          </ul>
+      {empty && !gap && (
+        <div className="space-y-1">
+          <h3 className="font-serif text-xl font-semibold text-heading">{props.modules.handouts ? t.noItems : t.empty}</h3>
+          {ownCharacters.length > 0 && <p className="text-xs text-fg-secondary">{t.depositHint}</p>}
         </div>
       )}
+      {coins.length > 0 && (
+        <div className="flex flex-col items-center gap-2">
+          <CoinStacks purse={holdings.coins} book={book} labels={dictionary.currencies} lang={lang} noTotal />
+          {total.map((value) => value && <p key={value.key} className="text-center text-2xs text-fg-muted">{`${value.name ? `${dictionary.currencies.totalValue} · ${value.name}` : dictionary.currencies.totalValue}: ${value.text}`}</p>)}
+        </div>
+      )}
+      <HeldItems items={holdings.items} countText={t.inStorage} withdraw={{ characters: ownCharacters, onWithdraw: requestWithdrawal }} texts={texts} book={book} dictionary={dictionary} lang={lang} />
+
+      {props.modules.handouts && <PartyDocuments campaignId={campaignId} campaignPublicId={props.campaignPublicId} identity={identity} isDm={isDm} modules={props.modules} partyId={partyId} lang={lang} dictionary={dictionary} />}
 
       {requests.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-2xs font-semibold uppercase tracking-wider text-fg-muted">{t.requests}</p>
-          <ul className="space-y-2">
+        <section className="space-y-2">
+          <h3 className="font-serif text-xl font-semibold text-heading">{t.requests}</h3>
+          <ul className="realm-surface realm-list-rule px-4">
             {requests.map((opened) => {
               const distributionId = opened.entry.distributionId ?? '';
               const [characterId, line] = Object.entries(opened.change.transfer ?? {})[0] ?? ['', { coins: {}, items: [] }];
               const mine = opened.entry.authorId === identity.userId;
+              const things = thingsText(line);
+              const deciding = busy !== null;
               return (
-                <li key={opened.entry.id} className="space-y-2 rounded-md border border-line-subtle bg-surface p-2 text-xs text-fg">
-                  <p>{formatMessage(t.requestFrom, { character: props.nameOf(characterId) })}</p>
-                  {Object.keys(line.coins).length > 0 && <CoinStacks noTotal purse={line.coins} book={book} labels={dictionary.currencies} lang={lang} />}
-                  <HeldItems items={withKnownDetails(line.items, known)} {...shownWith} />
-                  {opened.change.reason && <p className="text-2xs text-fg-muted">{opened.change.reason}</p>}
-                  {goesOn && !covers(loaded, opened) && <p className="text-2xs text-warning">{t.notEnough}</p>}
-                  <div className="flex flex-wrap justify-end gap-2">
+                <li key={opened.entry.id} data-request={distributionId} className="py-3">
+                  <div className="flex items-start gap-3">
+                    <Face face={props.faceOf(characterId)} />
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words text-sm font-semibold text-fg">{formatMessage(t.requestFrom, { character: props.nameOf(characterId) })}</p>
+                      <p className="break-words text-xs text-fg-secondary">{opened.change.reason ? formatMessage(t.withReason, { things, reason: opened.change.reason }) : things}</p>
+                      {mine && !decides && <p className="mt-0.5 text-2xs text-fg-muted">{t.pendingOwn}</p>}
+                      {goesOn && !covers(loaded, opened) && <p className="mt-0.5 text-2xs text-warning">{t.notEnough}</p>}
+                    </div>
+                  </div>
+                  <div className="-mr-2 flex flex-wrap justify-end gap-x-1">
+                    {mine && (
+                      <Button size="sm" variant="ghost" disabled={deciding} onClick={() => void act(`back:${distributionId}`, () => decidePartyRequest(campaignId, distributionId, 'withdrawn'), t.withdrawn)}>
+                        {t.withdrawRequest}
+                      </Button>
+                    )}
                     {decides && (
                       <>
+                        <Button size="sm" variant="danger" disabled={deciding} onClick={() => void act(`no:${distributionId}`, () => decidePartyRequest(campaignId, distributionId, 'declined'), t.declined)}>
+                          {t.decline}
+                        </Button>
                         {gap === 'unreadable' && isDm ? (
-                          <ConfirmButton variant="primary" icon="check" confirmLabel={t.approveAnyway} busy={busy === `ok:${distributionId}`} disabled={busy !== null || !covers(loaded, opened)} onConfirm={() => approve(distributionId, gap)}>
+                          <ConfirmButton variant="ghost" confirmLabel={t.approveAnyway} busy={busy === `ok:${distributionId}`} disabled={deciding || !covers(loaded, opened)} onConfirm={() => approve(distributionId, gap)}>
                             {t.approve}
                           </ConfirmButton>
                         ) : (
-                          <Button size="sm" variant="primary" icon="check" busy={busy === `ok:${distributionId}`} disabled={busy !== null || gap !== null || !covers(loaded, opened)} onClick={() => void approve(distributionId, gap)}>
+                          <Button size="sm" variant="ghost" busy={busy === `ok:${distributionId}`} disabled={deciding || gap !== null || !covers(loaded, opened)} onClick={() => void approve(distributionId, gap)}>
                             {t.approve}
                           </Button>
                         )}
-                        <Button size="sm" variant="ghost" icon="close" disabled={busy !== null} onClick={() => void act(`no:${distributionId}`, () => decidePartyRequest(campaignId, distributionId, 'declined'), t.declined)}>
-                          {t.decline}
-                        </Button>
                       </>
-                    )}
-                    {mine && !decides && <Tag variant="warning">{t.pendingOwn}</Tag>}
-                    {mine && (
-                      <Button size="sm" variant="ghost" disabled={busy !== null} onClick={() => void act(`back:${distributionId}`, () => decidePartyRequest(campaignId, distributionId, 'withdrawn'), t.withdrawn)}>
-                        {t.withdrawRequest}
-                      </Button>
                     )}
                   </div>
                 </li>
               );
             })}
           </ul>
-        </div>
+        </section>
       )}
 
-      {props.modules.handouts && <PartyDocuments campaignId={campaignId} campaignPublicId={props.campaignPublicId} identity={identity} isDm={isDm} modules={props.modules} partyId={partyId} lang={lang} dictionary={dictionary} />}
+      {checks.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="font-serif text-xl font-semibold text-heading">{t.waitingChecks}</h3>
+          <ul className="realm-surface realm-list-rule px-4">
+            {checks.map((opened) => {
+              const [characterId, line] = Object.entries(opened.change.transfer ?? {})[0] ?? ['', { coins: {}, items: [] }];
+              return (
+                <li key={opened.entry.id} className="flex items-start gap-3 py-3">
+                  <Face face={props.faceOf(characterId)} />
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm font-semibold text-fg">{formatMessage(t.depositFrom, { character: props.nameOf(characterId) })}</p>
+                    <p className="break-words text-xs text-fg-secondary">{thingsText(negateLine(line))}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {(handsOut || asks) && (
+        <div className="space-y-2 text-center">
+          {ownCharacters.length > 0 && <p className="text-2xs text-fg-muted">{t.depositHint}</p>}
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            {asks && (
+              <Button variant={handsOut ? 'ghost' : 'primary'} className={handsOut ? undefined : 'min-w-60'} onClick={() => setAsking(true)}>
+                {t.withdraw}
+              </Button>
+            )}
+            {handsOut && (
+              <a className="realm-btn realm-btn--primary min-w-60" href={handOutHref}>
+                {t.handOut}
+              </a>
+            )}
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+function Face({ face }: { face: ShareFace | undefined }) {
+  return (
+    <span data-face className="shrink-0">
+      <PortraitImage portrait={face?.portrait ?? null} art={face?.art} alt="" className="realm-picture-rows__picture" />
+    </span>
   );
 }

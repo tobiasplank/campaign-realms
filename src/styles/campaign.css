@@ -980,13 +980,12 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--realm-border-subtle);
-  border-radius: 0.5rem;
-  background: var(--realm-bg-sunken);
-  color: var(--realm-text-secondary);
-  font-size: 1.125rem;
+  width: 3rem;
+  height: 3rem;
+  background: color-mix(in srgb, var(--realm-ink) 9%, transparent);
+  color: var(--realm-ink-soft);
+  font-size: 1.375rem;
+  mask: var(--realm-picture-edge);
 }
 
 .realm-option-card.realm-text-item-option {

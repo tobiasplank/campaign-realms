@@ -21,9 +21,9 @@ export default function PartyDocuments({ partyId, ...place }: PaperPlace & { par
       frame={({ id, title, link }, tray) => (
         <section aria-labelledby={id}>
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h4 id={id} className="text-xs font-semibold text-fg-secondary">
+            <h3 id={id} className="font-serif text-xl font-semibold text-heading">
               {title}
-            </h4>
+            </h3>
             {link}
           </div>
           <p className="mt-1 text-2xs text-fg-muted">{place.dictionary.documents.chest.hint}</p>
