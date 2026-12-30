@@ -325,7 +325,6 @@ export const texts: typeof english = {
     errors: {
       invalidCredentials: "Ungültige Anmeldedaten. Bitte überprüfe E-Mail/Benutzername und Passwort.",
       userAlreadyExists: "Ein Konto mit diesen Zugangsdaten existiert bereits.",
-      emailAlreadyInUse: "Diese E-Mail-Adresse ist bereits registriert.",
       usernameAlreadyTaken: "Dieser Abenteurer-Name ist bereits vergeben.",
       usernameInvalid: "Benutzernamen haben 3 bis 24 Zeichen: Buchstaben, Ziffern, Bindestriche und Unterstriche.",
       unknownError: "Eine magische Störung ist aufgetreten. Bitte versuche es erneut.",
@@ -366,7 +365,8 @@ export const texts: typeof english = {
       resend: "E-Mail erneut senden",
       resending: "Wird gesendet...",
       resent: "Falls es für diese Adresse ein unbestätigtes Konto gibt, ist eine neue E-Mail unterwegs.",
-      hint: "Keine E-Mail? Sieh im Spam-Ordner nach. Links verfallen nach 24 Stunden.",
+      hint: "Keine E-Mail? Sieh im Spam-Ordner nach oder versuche es später noch einmal. Links verfallen nach 24 Stunden.",
+      haveAccount: "Hast du schon ein Konto? Dann melde dich an.",
       backToLogin: "Zurück zur Anmeldung",
       emailChanged: "Deine neue E-Mail-Adresse ist bestätigt.",
       emailChangePartial: "Bestätigt. Öffne jetzt auch den Link, der an deine andere Adresse ging.",

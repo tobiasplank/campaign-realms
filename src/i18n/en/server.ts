@@ -323,7 +323,6 @@ export const texts = {
     errors: {
       invalidCredentials: "Invalid credentials. Please verify your email/username and password.",
       userAlreadyExists: "An account with these credentials already exists.",
-      emailAlreadyInUse: "This email address is already registered.",
       usernameAlreadyTaken: "This adventurer username is already claimed.",
       usernameInvalid: "Usernames have 3 to 24 characters: letters, numbers, hyphens and underscores.",
       unknownError: "A mystical disturbance occurred. Please try again.",
@@ -364,7 +363,8 @@ export const texts = {
       resend: "Send the email again",
       resending: "Sending...",
       resent: "If an unconfirmed account exists for this address, a new email is on its way.",
-      hint: "No email? Check your spam folder. Links expire after 24 hours.",
+      hint: "No email? Check your spam folder or try again later. Links expire after 24 hours.",
+      haveAccount: "Already have an account? Then sign in.",
       backToLogin: "Back to sign in",
       emailChanged: "Your new email address is confirmed.",
       emailChangePartial: "Confirmed. Now open the link sent to your other address as well.",
