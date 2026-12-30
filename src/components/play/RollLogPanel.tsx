@@ -91,7 +91,7 @@ export default function RollLogPanel({ id, userId, lang, dictionary, formula, on
           <li key={entry.id} className="py-2 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs text-fg truncate">
-                {entry.label}
+                {entry.part ? `${entry.label} · ${entry.part}` : entry.label}
                 {entry.source && <span className="text-fg-faint"> · {entry.source}</span>}
               </p>
               <p className="text-2xs text-fg-muted">

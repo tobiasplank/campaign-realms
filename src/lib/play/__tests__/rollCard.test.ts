@@ -50,6 +50,20 @@ describe('where a roll shows', () => {
     expect(ids(joinRolls(both, one('plain')))).toEqual(['plain']);
   });
 
+  it('counts a use spent on one roll of a group for the others too', () => {
+    const of = {};
+    const offer = (left: number): ShownRoll['action'] => (left < 1 ? undefined : { label: String(left), run: () => {}, spent: () => offer(left - 1) });
+    const one = (id: string, left: number, replaces?: string): ShownRoll => {
+      const action = offer(left);
+      return { ...roll, entry: { ...roll.entry, id }, group: { of, part: id, ...(replaces ? { replaces } : {}) }, ...(action ? { action } : {}) };
+    };
+    const left = (rolls: readonly ShownRoll[]) => rolls.map(({ action }) => action?.label);
+    const three = [one('fire', 2), one('cold', 2), one('acid', 2)];
+    const once = joinRolls(three, one('fire2', 0, 'fire'));
+    expect(left(once)).toEqual([undefined, '1', '1']);
+    expect(left(joinRolls(once, one('cold2', 0, 'cold')))).toEqual([undefined, undefined, undefined]);
+  });
+
   it('opens the list of rolls where the page has one', () => {
     expect(openRollList()).toBe(false);
     let opened = 0;

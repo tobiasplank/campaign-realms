@@ -22,7 +22,7 @@ import type { Ability, Condition, Skill } from '../../lib/srd/schema';
 import type { TraitRollMode } from '../../lib/rules/srd521/grantEffects';
 import { pushRoll, type RollEntry, type RollKind } from '../../lib/play/rollLog';
 import type { RollFollowUp } from '../../lib/play/requests';
-import { showRoll, type RollGroup } from '../../lib/play/rollCard';
+import { showRoll, type RollAction, type RollGroup } from '../../lib/play/rollCard';
 import { formatMessage } from '../../lib/ui/format';
 import { showActionToast, showRollToast } from '../../lib/ui/toast';
 import { keptDie, rerollRollOf, type RerollChoice } from '../../lib/play/rerolls';
@@ -44,11 +44,11 @@ export function rollDetail(entry: RollEntry, labels: RollLabels): string {
   return `${formatMessage(labels.detail, { dice, modifier }).trim()}${mode}`;
 }
 
-function announce(entry: RollEntry, labels: RollLabels, shared: boolean, note?: string, action?: { label: string; run: () => void }, again?: () => void, group?: RollGroup): void {
+function announce(entry: RollEntry, labels: RollLabels, shared: boolean, note?: string, action?: RollAction, again?: () => void, group?: RollGroup): void {
   showRoll({ entry, shared, ...(note ? { note } : {}), ...(action ? { action } : {}), ...(again ? { again } : {}), ...(group ? { group } : {}) }, () => toastRoll(entry, labels, [group?.part, note].filter(Boolean).join(' · '), action));
 }
 
-function toastRoll(entry: RollEntry, labels: RollLabels, note: string, action?: { label: string; run: () => void }): void {
+function toastRoll(entry: RollEntry, labels: RollLabels, note: string, action?: RollAction): void {
   const natural = entry.natural === 'critical' ? ` · ${labels.critical}` : entry.natural === 'fumble' ? ` · ${labels.fumble}` : '';
   const message = `${formatMessage(labels.result, { label: entry.label, total: entry.total })} (${rollDetail(entry, labels)})${natural}${note ? ` · ${note}` : ''}`;
   const tone = entry.natural === 'fumble' ? 'warning' : 'success';
@@ -171,7 +171,10 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
           ? {
               label: formatMessage(labels.reroll, { trait: rerolls.name(choice), left: choice.left }),
               run: () => {
-                if (!rerolls.spend(choice)) return;
+                if (!rerolls.spend(choice)) {
+                  showRollToast(formatMessage(labels.rerollSpent, { trait: rerolls.name(choice) }), 'warning');
+                  return;
+                }
                 const die = cryptoRng(20);
                 const old = result.natural;
                 const kept = keptDie(choice.trait.keep === 'choose' ? 'better' : choice.trait.keep, 'own', old, die) === 'new' ? die : old;
@@ -207,6 +210,7 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
       const percent = options.percent !== undefined && options.percent < 100 ? Math.max(0, options.percent) : null;
       const scaled = (total: number) => (percent === null ? total : Math.max(1, Math.floor((total * percent) / 100)));
       const suffix = percent === null ? '' : ` ×${percent}%`;
+      const part = options.group?.part ? { part: options.group.part } : {};
       let entry: RollEntry;
       if (parsed) {
         const result = rollFormula(parsed, cryptoRng, options.critical ?? false);
@@ -214,6 +218,7 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
           kind,
           source,
           label,
+          ...part,
           formula: `${result.formula}${suffix}`,
           mode: 'normal',
           dice: result.dice.map((die) => die.value),
@@ -222,37 +227,44 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
         });
       } else if (/^\d{1,3}$/.test(text)) {
         const value = Number(text);
-        entry = pushRoll(userId, { kind, source, label, formula: `${text}${suffix}`, mode: 'normal', dice: [], modifier: value, total: scaled(value) });
+        entry = pushRoll(userId, { kind, source, label, ...part, formula: `${text}${suffix}`, mode: 'normal', dice: [], modifier: value, total: scaled(value) });
       } else {
         return null;
       }
       // A damage roll may be re-rolled whole by a homebrew trait (M9); the higher total counts unless the trait keeps the new one
       const choice = kind === 'damage' && parsed && rerolls ? rerolls.choices('damage')[0] : undefined;
-      const reroll =
-        choice && parsed && rerolls
-          ? {
-              label: formatMessage(labels.reroll, { trait: rerolls.name(choice), left: choice.left }),
-              run: () => {
-                if (!rerolls.spend(choice)) return;
-                const fresh = rollFormula(parsed, cryptoRng, options.critical ?? false);
-                const total = scaled(fresh.total);
-                const kept = keptDie(choice.trait.keep === 'choose' ? 'better' : choice.trait.keep, 'own', entry.total, total) === 'new' ? total : entry.total;
-                const again = pushRoll(userId, {
-                  kind,
-                  source,
-                  label: formatMessage(labels.rerolled, { label }),
-                  formula: entry.formula,
-                  mode: 'normal',
-                  dice: kept === total ? fresh.dice.map((die) => die.value) : entry.dice,
-                  modifier: entry.modifier,
-                  total: kept,
-                });
-                announce(again, labels, stream !== null, formatMessage(labels.rerollDamageNote, { old: entry.total, total, kept }), undefined, undefined, options.group && { ...options.group, replaces: entry.id });
-                stream?.(sheetRollAnnouncement(again));
-              },
+      /** With `left` uses; rolls that show together share them */
+      const offer = (left: number): RollAction | undefined => {
+        if (!choice || !parsed || !rerolls || left < 1) return undefined;
+        const trait = rerolls.name(choice);
+        return {
+          label: formatMessage(labels.reroll, { trait, left }),
+          spent: () => offer(left - 1),
+          run: () => {
+            if (!rerolls.spend(choice)) {
+              showRollToast(formatMessage(labels.rerollSpent, { trait }), 'warning');
+              return;
             }
-          : undefined;
-      announce(entry, labels, stream !== null, undefined, reroll, undefined, options.group);
+            const fresh = rollFormula(parsed, cryptoRng, options.critical ?? false);
+            const total = scaled(fresh.total);
+            const kept = keptDie(choice.trait.keep === 'choose' ? 'better' : choice.trait.keep, 'own', entry.total, total) === 'new' ? total : entry.total;
+            const again = pushRoll(userId, {
+              kind,
+              source,
+              label: formatMessage(labels.rerolled, { label }),
+              ...part,
+              formula: entry.formula,
+              mode: 'normal',
+              dice: kept === total ? fresh.dice.map((die) => die.value) : entry.dice,
+              modifier: entry.modifier,
+              total: kept,
+            });
+            announce(again, labels, stream !== null, formatMessage(labels.rerollDamageNote, { old: entry.total, total, kept }), undefined, undefined, options.group && { ...options.group, replaces: entry.id });
+            stream?.(sheetRollAnnouncement(again));
+          },
+        };
+      };
+      announce(entry, labels, stream !== null, undefined, choice && offer(choice.left), undefined, options.group);
       stream?.(sheetRollAnnouncement(entry));
       return entry;
     },

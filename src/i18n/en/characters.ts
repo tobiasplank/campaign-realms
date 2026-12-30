@@ -931,6 +931,7 @@ export const texts = {
       /** Letter of a die in formulas (d20, W20) */
       reroll: "Re-roll: {trait} ({left} left)",
       rerollDamageNote: "damage {old} re-rolled to {total}, {kept} counts",
+      rerollSpent: "{trait}: no uses left.",
       rerolled: "{label}, re-rolled",
       rerollNote: "d20 {old} re-rolled to {die}, {kept} counts",
       dieSymbol: "d",

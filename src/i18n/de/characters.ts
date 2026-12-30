@@ -933,6 +933,7 @@ export const texts: typeof english = {
       /** Letter of a die in formulas (d20, W20) */
       reroll: "Wiederholen: {trait} (noch {left})",
       rerollDamageNote: "Schaden {old} wiederholt als {total}, {kept} zählt",
+      rerollSpent: "{trait}: Es ist keine Nutzung mehr übrig.",
       rerolled: "{label}, wiederholt",
       rerollNote: "W20 {old} wiederholt als {die}, {kept} zählt",
       dieSymbol: "W",

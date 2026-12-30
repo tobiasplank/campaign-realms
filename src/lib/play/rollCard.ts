@@ -16,12 +16,20 @@ export interface RollGroup {
   replaces?: string;
 }
 
+/** What a trait may do with a shown roll */
+export interface RollAction {
+  label: string;
+  run: () => void;
+  /** The same once a use is spent elsewhere: fewer left, or nothing */
+  spent?: () => RollAction | undefined;
+}
+
 export interface ShownRoll {
   entry: RollEntry;
   /** Why it counts as it does (conditions, traits, a re-roll) */
   note?: string;
   /** A trait may roll it again */
-  action?: { label: string; run: () => void };
+  action?: RollAction;
   /** The same roll once more; absent where the first result was already booked */
   again?: () => void;
   /** One of several rolls of the same thing (a spell with two damage types): they share the card */
@@ -74,7 +82,14 @@ export function joinRolls(shown: readonly ShownRoll[], next: ShownRoll): ShownRo
   const { group } = next;
   if (!group || shown[0]?.group?.of !== group.of) return [next];
   const at = group.replaces === undefined ? -1 : shown.findIndex(({ entry }) => entry.id === group.replaces);
-  return at < 0 ? [...shown, next] : shown.with(at, next);
+  if (at < 0) return [...shown, next];
+  // Its use is gone for the others as well
+  return shown.with(at, next).map((roll) => {
+    if (roll === next || !roll.action?.spent) return roll;
+    const { action, ...rest } = roll;
+    const left = action.spent?.();
+    return left ? { ...rest, action: left } : rest;
+  });
 }
 
 /** The list of the latest rolls (RollLogButton) */
