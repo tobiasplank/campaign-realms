@@ -7,6 +7,10 @@ import SheetUnread from '../../../components/character/SheetUnread.astro';
 import CharacterPage from '../../../components/character/CharacterPage';
 import { characterPage } from '../../../lib/characters/server';
 import { pageRead, readOwnSheet } from '../../../lib/characters/pages';
+import { loadRunningSession } from '../../../lib/campaign/runningSession';
+import SessionFold from '../../../components/campaign/workspace/SessionFold.astro';
+import SessionRoom from '../../../components/campaign/workspace/SessionRoom';
+import SheetClock from '../../../components/campaign/workspace/SheetClock';
 import { isCharacterPublicId } from '../../../lib/characters/paths';
 import { SOURCE_PARTS } from '../../../lib/srd/rulesFiles';
 import { pageRulesFiles } from '../../../lib/srd/rulesFilesServer';
@@ -31,7 +35,11 @@ const own = loaded?.value;
 const campaignRow = own?.campaign;
 
 const locale = Astro.locals.locale || resolveLocale(Astro);
-const rulesFiles = await pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS);
+const campaignId = own?.record.campaignId ?? null;
+const [rulesFiles, runningSession] = await Promise.all([
+  pageRulesFiles({ supabase: page.supabase, locals: Astro.locals }, locale, SOURCE_PARTS),
+  campaignId ? loadRunningSession(page.supabase, campaignId) : Promise.resolve(null),
+]);
 const campaignRules = campaignRow ? parseCharacterRules(campaignRow.character_rules) : null;
 const campaign =
   campaignRow && campaignRules
@@ -53,6 +61,14 @@ const campaign =
 {
   own ? (
     <WizardLayout title={`${t('dashboard.charactersHeading')} | ${t('nav.brand')}`} units={campaignUnitSystem(campaignRow?.module_settings)}>
+      {campaignId && (
+        <Fragment slot="clock">
+          <SessionFold />
+          <SheetClock client:only="react" lang={locale} campaignId={campaignId} initial={runningSession}>
+            {runningSession && <SessionRoom slot="fallback" />}
+          </SheetClock>
+        </Fragment>
+      )}
       <CharacterPage client:only="react" lang={locale} userId={page.userId} rulesFiles={rulesFiles} record={own.record} campaign={campaign} approvals={own.approvals} />
     </WizardLayout>
   ) : (

@@ -14,6 +14,8 @@ import { toAssetProxyUrl } from '../lib/assets';
 import { CAMPAIGN_IMAGE_USES, parseImageCrops } from '../lib/images/crop';
 import CrownAnswer from '../components/campaign/crowns/CrownAnswer';
 import { loadOwnerCrownRequests } from '../lib/campaign/crownRequests';
+import SessionFold from '../components/campaign/workspace/SessionFold.astro';
+import SessionRoom from '../components/campaign/workspace/SessionRoom';
 import SessionTimer from '../components/campaign/workspace/SessionTimer';
 import AccessLost from '../components/campaign/workspace/AccessLost.astro';
 import StaleBar from '../components/campaign/workspace/StaleBar.astro';
@@ -188,6 +190,9 @@ if (campaign.id) {
         </div>
       </div>
 
+      <!-- Middle, while a session runs: time played and time of day (SessionClock.tsx) -->
+      <div class="hidden" data-session-clock></div>
+
       <!-- Right: invite button (DMs), the assistant once everyone agreed, and profile dropdown with campaign role -->
       <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {canInvite && (
@@ -232,7 +237,10 @@ if (campaign.id) {
     )}
 
     {campaign.id && (
-      <SessionTimer client:only="react" lang={locale} campaignId={campaign.id} isDm={isCampaignDm(userRole)} initial={runningSession} />
+      <SessionFold />
+      <SessionTimer client:only="react" lang={locale} campaignId={campaign.id} isDm={isCampaignDm(userRole)} initial={runningSession}>
+        {runningSession && <SessionRoom slot="fallback" session={runningSession} />}
+      </SessionTimer>
     )}
 
     {/* A DM asks for the owner's crown (plan 20261221_plan_next_stage/03_roles.md, section 4) */}
