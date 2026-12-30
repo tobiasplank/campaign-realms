@@ -20,6 +20,7 @@ import { spellsOnlyAfterRest } from '../../../lib/campaign/spellRule';
 import { parseEncounterSettings } from '../../../lib/encounters/settings';
 import { campaignPursuitRules } from '../../../lib/encounters/pursuitRules';
 import { parseJournalSettings } from '../../../lib/journal/entry';
+import { campaignBanner } from '../../../lib/art';
 import { campaignRoleOf } from '../../../lib/campaign/roles';
 import type { CrownsData } from '../../../components/campaign/settings/CrownsSection';
 import type { CampaignRole } from '../../../types/database.types';
@@ -123,6 +124,7 @@ const crowns: CrownsData = {
     crowns={crowns}
     members={players.map(({ id, name, avatarUrl }) => ({ id, name, avatarUrl }))}
     newParts={newParts}
+    banner={campaignBanner(row.fallback_banner)}
     initialData={{
       title: campaign.title,
       description: campaign.description ?? '',

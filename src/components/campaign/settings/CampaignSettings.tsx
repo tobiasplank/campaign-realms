@@ -19,7 +19,7 @@ import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaignWizard';
 import '../../../i18n/parts/crowns';
 import '../../../i18n/parts/imageUpload';
-import type { ArtId } from '../../../lib/art';
+import type { ArtId, BannerPreset } from '../../../lib/art';
 import { campaignPath } from '../../../lib/campaign/invites';
 import { countsAtOnce } from '../../../lib/campaign/rules';
 import { saveCampaign, validateCampaignBasics } from '../../../lib/campaign/wizard';
@@ -63,6 +63,8 @@ export interface CampaignSettingsProps {
   members: readonly { id: string; name: string; avatarUrl: string | null }[];
   /** Parts with a release note this account hasn't seen yet */
   newParts: readonly string[];
+  /** What the campaign shows without a picture of its own */
+  banner: BannerPreset | null;
   initialData: Partial<CampaignFormData>;
 }
 
@@ -80,7 +82,7 @@ function Beside({ picture, children }: { picture: ArtId; children: ReactNode }) 
 
 const firstOf = (section: SettingsSection): SettingsPlace => (section === 'modules' ? { section, part: null } : section === 'rules' ? { section, part: 'characters' } : { section });
 
-export default function CampaignSettings({ lang, campaignId, userId, publicId, canDelete, storage, crowns, members, newParts, initialData }: CampaignSettingsProps) {
+export default function CampaignSettings({ lang, campaignId, userId, publicId, canDelete, storage, crowns, members, newParts, banner, initialData }: CampaignSettingsProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.campaignWizard;
   const wide = useWide('56rem');
@@ -212,6 +214,18 @@ export default function CampaignSettings({ lang, campaignId, userId, publicId, c
     top.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
   }, [query]);
 
+  // So does a view within it; closed, the reader is back at the row it opened from
+  const inView = view !== null;
+  useEffect(() => {
+    const scroller = top.current?.closest('[data-area-scroll]');
+    if (!inView || !scroller) return;
+    const before = scroller.scrollTop;
+    scroller.scrollTop = 0;
+    return () => {
+      scroller.scrollTop = before;
+    };
+  }, [inView]);
+
   const current: SettingsPlace = place.section === null && wide ? { section: 'general' } : place;
   const labelOf = (at: SettingsPlace): string =>
     at.section === null ? t.settingsTitle : at.section === 'modules' && at.part ? t.modules[at.part].name : at.section === 'rules' && at.part !== 'characters' ? t.rules.tabs[at.part] : t.steps[at.section];
@@ -239,7 +253,7 @@ export default function CampaignSettings({ lang, campaignId, userId, publicId, c
       </nav>
     );
   } else if (current.section === 'general') {
-    content = <BasicFields data={data} update={update} t={t} labels={dictionary.imageUpload} closeLabel={dictionary.ui.close} campaignId={campaignId} />;
+    content = <BasicFields data={data} update={update} t={t} labels={dictionary.imageUpload} closeLabel={dictionary.ui.close} campaignId={campaignId} given={banner} />;
   } else if (current.section === 'modules') {
     content =
       current.part === null ? (
@@ -376,7 +390,7 @@ export default function CampaignSettings({ lang, campaignId, userId, publicId, c
           </div>
         }
       >
-        <p className="text-sm">{formatMessage(t.settings.leaveText, { area: labelOf(place) })}</p>
+        <p className="text-sm">{t.settings.leaveText}</p>
       </Dialog>
     </SettingsFrameProvider>
   );

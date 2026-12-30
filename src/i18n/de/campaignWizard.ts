@@ -223,7 +223,7 @@ export const texts: typeof english = {
       assistant: "Eigene KI-Agenten",
       crownsOwner: "Owner: {name}",
       leaveTitle: "Nicht gespeichert",
-      leaveText: "Deine Änderungen an „{area}“ gelten erst, wenn du speicherst.",
+      leaveText: "Deine Änderungen gelten erst, wenn du speicherst.",
       leaveSave: "Speichern",
       close: "Schließen",
     },

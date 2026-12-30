@@ -221,7 +221,7 @@ export const texts = {
       assistant: "Your own AI agents",
       crownsOwner: "Owner: {name}",
       leaveTitle: "Not saved",
-      leaveText: "Your changes to \"{area}\" only count once you save.",
+      leaveText: "Your changes only count once you save.",
       leaveSave: "Save",
       close: "Close",
     },

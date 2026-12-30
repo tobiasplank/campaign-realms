@@ -5,6 +5,7 @@
 import Checkbox from '../../base/Checkbox';
 import TextField from '../../base/TextField';
 import type { TranslationDictionary } from '../../../i18n/en';
+import type { BannerPreset } from '../../../lib/art';
 import { CAMPAIGN_DESCRIPTION_MAX, CAMPAIGN_LANGUAGES, CAMPAIGN_TITLE_MAX, CAMPAIGN_TITLE_MIN } from '../../../lib/campaign/wizard';
 import CampaignPicture from './CampaignPicture';
 import type { CampaignFormProps, CampaignWizardText } from './types';
@@ -15,6 +16,8 @@ interface BasicFieldsProps extends CampaignFormProps {
   closeLabel: string;
   /** Settings: the picture stands large beside the fields and is charged to this campaign */
   campaignId?: string;
+  /** The painted banner the campaign shows without a chosen picture (settings) */
+  given?: BannerPreset | null;
 }
 
 const LANGUAGE_LABEL_KEYS = {
@@ -29,7 +32,7 @@ const LANGUAGE_LABEL_KEYS = {
 export const languageNames = (languages: readonly string[], t: CampaignWizardText): string =>
   CAMPAIGN_LANGUAGES.filter((code) => languages.includes(code)).map((code) => t.fields[LANGUAGE_LABEL_KEYS[code]]).join(', ');
 
-export default function BasicFields({ data, update, t, labels, closeLabel, campaignId }: BasicFieldsProps) {
+export default function BasicFields({ data, update, t, labels, closeLabel, campaignId, given }: BasicFieldsProps) {
   const titleLength = data.title.trim().length;
   const titleError =
     data.title.length > 0 && titleLength < CAMPAIGN_TITLE_MIN
@@ -45,7 +48,7 @@ export default function BasicFields({ data, update, t, labels, closeLabel, campa
   };
 
   const picture = (
-    <CampaignPicture value={data.thumbnail} onChange={(thumbnail) => update({ thumbnail })} t={t} labels={labels} closeLabel={closeLabel} campaignId={campaignId} large={campaignId !== undefined} />
+    <CampaignPicture value={data.thumbnail} onChange={(thumbnail) => update({ thumbnail })} t={t} labels={labels} closeLabel={closeLabel} campaignId={campaignId} given={given} large={campaignId !== undefined} />
   );
 
   return (

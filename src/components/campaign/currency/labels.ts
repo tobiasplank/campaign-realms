@@ -34,7 +34,7 @@ export function coinAbbr(currency: Currency, coin: Coin, t: Labels): string {
 }
 
 export const currencyName = (currency: Currency, t: Labels): string =>
-  currency.name ?? (currency.id === STANDARD_CURRENCY ? t.standardName : t.unnamedCurrency);
+  currency.name || (currency.id === STANDARD_CURRENCY ? t.standardName : t.unnamedCurrency);
 
 export const smallestCoin = (currency: Currency): Coin | undefined => activeCoins(currency).find((coin) => coin.value === 1) ?? currency.coins.find((coin) => coin.value === 1);
 

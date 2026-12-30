@@ -14,7 +14,7 @@ import Icon from '../../base/Icon';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { readAnswer } from '../../../lib/api/client';
 import { apiFetch } from '../../../lib/api/request';
-import { BANNER_PRESETS, artUrl, bannerPresetOf } from '../../../lib/art';
+import { BANNER_PRESETS, artUrl, bannerPresetOf, type BannerPreset } from '../../../lib/art';
 import { CAMPAIGN_THUMBNAIL_PRESET, PREVIEW_THUMBNAIL_PRESET, compressWithDualVariants, isImageFile } from '../../../lib/images/compressor';
 import { CAMPAIGN_IMAGE_USES, cropFrameStyle, parseImageCrops } from '../../../lib/images/crop';
 import type { CampaignPictureValue, CampaignWizardText } from './types';
@@ -33,9 +33,11 @@ interface CampaignPictureProps {
   campaignId?: string;
   /** Shows the picture large, the choice opens in a dialog (settings) */
   large?: boolean;
+  /** The painted banner the campaign shows without a chosen picture (settings) */
+  given?: BannerPreset | null;
 }
 
-export default function CampaignPicture({ value, onChange, t, labels, closeLabel, campaignId, large = false }: CampaignPictureProps) {
+export default function CampaignPicture({ value, onChange, t, labels, closeLabel, campaignId, large = false, given = null }: CampaignPictureProps) {
   const f = t.fields;
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +48,7 @@ export default function CampaignPicture({ value, onChange, t, labels, closeLabel
   const [crops, setCrops] = useState<CampaignPictureValue['crops'] | null>(null);
   const preset = bannerPresetOf(value.url);
   const own = Boolean(value.url) && !preset;
+  const painted = value.url ? preset : given;
 
   const upload = async (file: File) => {
     if (busy) return;
@@ -160,12 +163,12 @@ export default function CampaignPicture({ value, onChange, t, labels, closeLabel
       />
       {large ? (
         <>
-          {value.url && (
+          {(own || painted) && (
             <div className="realm-setup-cover" {...drop}>
-              {preset ? <Artwork id={preset} sizes="(min-width: 64rem) 26rem, 100vw" /> : <img src={value.url} alt="" style={cropFrameStyle(value.crops?.card)} />}
+              {painted ? <Artwork id={painted} sizes="(min-width: 64rem) 26rem, 100vw" /> : <img src={value.url} alt="" style={cropFrameStyle(value.crops?.card)} />}
             </div>
           )}
-          {!value.url && <p className="realm-setup-note">{f.noImage}</p>}
+          {!own && !painted && <p className="realm-setup-note">{f.noImage}</p>}
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-1">
             <Button variant="ghost" size="sm" icon="image" busy={busy} onClick={() => setChoosing(true)}>
               {f.otherImage}
