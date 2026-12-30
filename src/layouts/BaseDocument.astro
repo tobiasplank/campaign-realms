@@ -29,7 +29,7 @@ import '../styles/global.css';
 import textFont from '@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2?url';
 import garamondFont from '@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2?url';
 import interFont from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
-import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, THEMES, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
+import { APPEARANCE_COOKIE_MAX_AGE, APPEARANCE_FIELDS, LEGACY_THEMES, THEMES, appearanceToAttributes, resolveAppearance, type AppearanceKey } from '../lib/appearance';
 import { ownThemeCss } from '../lib/themeColors';
 import { CLIENT_HEADER } from '../lib/versions/client';
 import { TAB_ICON_PREFIX, tabIconPath } from '../lib/brand/seal';
@@ -67,6 +67,7 @@ const ownColors = appearance.theme === 'own' ? ownThemeCss(appearance.ownBase, a
 const early = Astro.locals.early ?? [];
 const tabIconPrefix = TAB_ICON_PREFIX;
 const tabIconThemes = THEMES.filter((theme) => theme !== 'own');
+const legacyThemes = LEGACY_THEMES;
 const pageVersion = ownVersion();
 const clientHeader = CLIENT_HEADER;
 ---
@@ -104,7 +105,7 @@ const clientHeader = CLIENT_HEADER;
         }
       </script>
     )}
-    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, tabIconPrefix, tabIconThemes }}>
+    <script is:inline define:vars={{ appearanceFields, cookieMaxAge, legacyThemes, tabIconPrefix, tabIconThemes }}>
       try {
         for (const field of appearanceFields) {
           if (field.stored !== null) {
@@ -114,9 +115,9 @@ const clientHeader = CLIENT_HEADER;
             continue;
           }
           let value = localStorage.getItem(field.storageKey);
-          // The red theme was replaced by the violet one
-          if (field.attribute === 'data-theme' && value === 'crimson-dungeon') {
-            value = 'amethyst-sanctum';
+          // Themes of earlier versions (LEGACY_THEMES)
+          if (field.attribute === 'data-theme' && value && Object.hasOwn(legacyThemes, value)) {
+            value = legacyThemes[value];
             localStorage.setItem(field.storageKey, value);
           }
           if (value) document.documentElement.setAttribute(field.attribute, value);
