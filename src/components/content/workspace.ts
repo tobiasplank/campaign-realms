@@ -21,10 +21,3 @@ export interface ContentWorkspace {
   /** Applies a change to the ruleset manifest and stores it (retries on conflicts) */
   changeManifest: (change: (manifest: RulesetManifest) => RulesetManifest) => Promise<void>;
 }
-
-/** Lower case without diacritics, for searching names in every language */
-export const searchable = (value: string): string =>
-  value
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();

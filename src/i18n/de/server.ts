@@ -666,7 +666,7 @@ export const texts: typeof english = {
       campaigns: "Alle Kampagnen",
       campaignsHint: "Und deine Charaktere",
       catalog: "Eigene Inhalte",
-      catalogHint: "Dein Katalog für alle Kampagnen",
+      catalogHint: "Aus allen deinen Kampagnen",
       news: "Neues",
       newsHint: "Was sich geändert hat, Versionen",
       newsMark: "neu",

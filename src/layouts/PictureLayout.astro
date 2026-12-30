@@ -51,8 +51,8 @@ const { closeHref = user ? '/dashboard' : '/' } = Astro.props;
     <main class="realm-page__main">
       <header class="realm-page__title realm-on-picture">
         <div class="min-w-0 flex-1">
-          <h1>{title}</h1>
-          {intro && <p>{intro}</p>}
+          <h1 data-page-title>{title}</h1>
+          {intro && <p data-page-intro>{intro}</p>}
         </div>
         {!stage && (
           <a href={closeHref} class="realm-btn realm-btn--icon realm-page__close" data-page-close aria-label={t('ui.close')}>

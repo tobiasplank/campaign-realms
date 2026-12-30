@@ -21,7 +21,7 @@ import PortraitImage from '../../character/PortraitImage';
 import IdentityGate from '../../identity/IdentityGate';
 import StatBlock from '../../content/StatBlock';
 import { formatChallengeRating } from '../../content/statBlockLines';
-import { searchable } from '../../content/workspace';
+import { searchable } from '../../../lib/ui/searchable';
 import { CreatureAbilityFields, creatureProblem, CreatureSectionFields, CreatureTypeFields, CreatureVitalsFields } from '../../content/wizard/CreatureFields';
 import { statBlockChoices } from '../../content/wizard/statBlockRefs';
 import { getTranslations } from '../../../i18n';

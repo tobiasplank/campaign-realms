@@ -12,6 +12,7 @@ import { loadCatalogCampaigns } from '../lib/catalog/server';
 import { resolveLocale, type Locale } from '../i18n';
 import Unread from '../components/base/Unread.astro';
 import { pageRead } from '../lib/characters/pages';
+import '../styles/catalog.css';
 const { t } = Astro.locals;
 
 const user = Astro.locals.user;
@@ -25,5 +26,6 @@ const rulesFiles = await pageRulesFiles({ supabase, locals: Astro.locals }, loca
 ---
 
 <PictureLayout title={t('catalog.pageTitle')} intro={t('catalog.intro')} picture="banner-indoors" current="catalog">
+  <div slot="tools" id="catalog-search" class="realm-catalog-search"></div>
   {campaigns ? <Catalog client:only="react" lang={locale} userId={user.id} campaigns={campaigns.value} rulesFiles={rulesFiles} /> : <Unread title={t('unread.campaigns')} />}
 </PictureLayout>
