@@ -629,11 +629,11 @@ button.realm-pip:hover::before {
   --hp-red: #a8322a;
   --hp-gain: #ee5b45;
   --hp-loss: #cf968c;
-  --hp-gold: #ad7a22;
+  --hp-gold: #b5812a;
   --hp-ink: #fff3e6;
   /* The gold keeps room for its number, wherever it stands */
-  --hp-gold-width: max(var(--hp-temp), 3.5rem);
-  --hp-gold-end: min(100%, max(calc(var(--hp-mark) + var(--hp-gold-width)), 11.5rem));
+  --hp-gold-width: max(var(--hp-temp), 5.25rem);
+  --hp-gold-end: min(100%, max(calc(var(--hp-mark) + var(--hp-gold-width)), 13.5rem));
   position: relative;
   height: 3.125rem;
   color: var(--hp-ink);
@@ -681,8 +681,9 @@ button.realm-pip:hover::before {
 }
 
 .realm-hp-bar__layer--temp {
-  --hp-layer: var(--hp-gold);
   --hp-end: var(--hp-gold-end);
+  /* Darker as far as the light value may reach over it, bright under its own dark number */
+  background: var(--realm-oil), linear-gradient(90deg, #74500f 8rem, var(--hp-gold) 11rem);
 }
 
 .realm-hp-bar__text,
@@ -706,8 +707,8 @@ button.realm-pip:hover::before {
 .realm-hp-bar__temp {
   justify-content: flex-end;
   width: var(--hp-gold-end);
-  padding-right: max(1.375rem, 8%);
-  font-size: 1.125rem;
+  padding-right: max(2.75rem, 12%);
+  font-size: 1.3125rem;
   color: #140e03;
   text-shadow: none;
   pointer-events: none;

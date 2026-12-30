@@ -60,6 +60,7 @@ export interface CardManage {
   rename: (name: string) => Promise<void>;
   remove: () => Promise<void>;
   removeLabel: string;
+  /** The question before, with `{name}` */
   removeConfirm: string;
 }
 
@@ -91,7 +92,7 @@ export default function CompanionCard({ companion, image, dictionary, lang, user
   const [busy, setBusy] = useState(false);
   const closeStat = useCallback(() => setStatOpen(false), []);
   const closeRename = useCallback(() => setRenaming(false), []);
-  const removal = useConfirmation(dictionary.ui.cancel);
+  const removal = useConfirmation(t.keep);
   const wide = useSrdPicture('wide', image?.path);
 
   const { block, failed, retry } = useStatBlock(creatureSlug(companion.creature));
@@ -140,7 +141,7 @@ export default function CompanionCard({ companion, image, dictionary, lang, user
             setRenaming(true);
           },
         },
-        { id: 'remove', label: manage.removeLabel, icon: 'trash', tone: 'danger', onSelect: () => removal.ask({ key: companion.id, text: manage.removeConfirm, label: manage.removeLabel, run: () => run(manage.remove, () => undefined) }) },
+        { id: 'remove', label: manage.removeLabel, icon: 'trash', tone: 'danger', onSelect: () => removal.ask({ key: companion.id, text: formatMessage(manage.removeConfirm, { name: companion.name }), label: manage.removeLabel, run: () => run(manage.remove, () => undefined) }) },
       ]
     : [];
 
@@ -174,7 +175,8 @@ export default function CompanionCard({ companion, image, dictionary, lang, user
         {block && (
           <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <div className="min-w-0 flex-[1_1_8rem]">
+              {/* Two numbers need the whole line */}
+              <div className={`min-w-0 ${state && state.tempHp > 0 ? 'basis-full' : 'flex-[1_1_8rem]'}`}>
                 <HitPointBar hp={hp} max={maxHp} temp={state?.tempHp} tempValue={state && state.tempHp > 0 ? `+${state.tempHp}` : undefined}>
                   <span className="sr-only">{p.hitPoints}: </span>
                   {formatMessage(p.hpOf, { value: hp, max: maxHp })}

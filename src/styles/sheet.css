@@ -1006,8 +1006,21 @@
 
     body:has([data-head-picture]) & .realm-sheet-head__picture,
     .realm-sheet-head__picture {
-      height: 16rem;
+      height: min(50vw + 5.5rem, 19rem);
       margin-bottom: -5rem;
+      padding-top: 0;
+    }
+
+    /* From side to side: the hair may run under the bar, wide pictures move up until the face stands free */
+    .realm-sheet-head__image {
+      width: 100%;
+      height: auto;
+      margin-top: min(0px, (27rem - 100vw) * 0.4);
+      mask: none;
+    }
+
+    .realm-sheet-head__backdrop {
+      display: none;
     }
 
     .realm-sheet-head__menu {
