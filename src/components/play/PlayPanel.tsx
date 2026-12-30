@@ -19,7 +19,6 @@ import type { RestKind } from '../../lib/srd/schema';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
-import '../../i18n/parts/supplies';
 import {
   applyDeathSave,
   currentHp,

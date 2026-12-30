@@ -13,7 +13,6 @@ import SegmentedControl from '../base/SegmentedControl';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
-import '../../i18n/parts/supplies';
 import {
   PLAY_LIMITS,
   setSpentUses,
