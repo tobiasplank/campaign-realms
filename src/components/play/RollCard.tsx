@@ -15,8 +15,11 @@ import '../../i18n/parts/rollCard';
 import { localDice } from '../../lib/play/dice';
 import { openRollList, registerRollCard, type ShownRoll } from '../../lib/play/rollCard';
 import { formatMessage } from '../../lib/ui/format';
+import { PLACE_TOASTS } from '../../lib/ui/toast';
 import { rollDetail } from './useRoller';
 import '../../styles/play.css';
+
+const placeToasts = () => window.dispatchEvent(new Event(PLACE_TOASTS));
 
 /** How long a result stays untouched */
 const STAY_MS = 7000;
@@ -37,6 +40,9 @@ export default function RollCard({ dictionary }: { dictionary: TranslationDictio
     const timer = window.setTimeout(close, STAY_MS);
     return () => window.clearTimeout(timer);
   }, [shown, held, close]);
+  useEffect(() => {
+    if (shown) placeToasts();
+  }, [shown]);
   useEffect(() => {
     if (!shown) return;
     const onKey = (event: KeyboardEvent) => {
@@ -62,6 +68,8 @@ export default function RollCard({ dictionary }: { dictionary: TranslationDictio
         <section
           ref={card}
           className="realm-roll-card"
+          data-keep-clear
+          onAnimationEnd={placeToasts}
           aria-label={entry.label}
           onPointerEnter={() => setHeld(true)}
           onPointerDown={() => setHeld(true)}

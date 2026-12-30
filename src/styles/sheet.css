@@ -1265,7 +1265,8 @@
 
 /* The order below the list: words with a stroke, no surface */
 .realm-segmented.realm-sheet-sort {
-  border-image: none;
+  /* Not `border-image: none`: the build writes it as an empty value */
+  border-image-source: none;
 }
 
 /* Senses, defenses, weaknesses: text without a surface */

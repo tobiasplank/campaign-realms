@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import Icon, { type IconName } from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/rollStream';
 import { formatMessage } from '../../../lib/ui/format';
 import { streamView, type StreamState } from '../../../lib/campaign/streamState';
 import { useCampaignStreams } from '../cockpit/useCampaignStreams';

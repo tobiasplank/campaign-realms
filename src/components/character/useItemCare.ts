@@ -227,7 +227,7 @@ export function useItemCare({ sheet, content, ledger, state, update, taken, roll
       }
       const pieces: ItemChange[] = option.material ? [{ ref: option.material.ref, quantity: -option.material.count, ...(option.material.condition ? { condition: option.material.condition } : {}) }] : [];
       const label = formatMessage(t.repairCheck, { item: name });
-      const entry = roller?.d20('check', label, option.bonus ?? 0, option.ability);
+      const entry = roller?.d20('check', label, option.bonus ?? 0, option.ability, undefined, { booked: true });
       if (!entry || option.dc === undefined) return;
       mark();
       const outcome = toolOutcome(entry.total, option.dc);

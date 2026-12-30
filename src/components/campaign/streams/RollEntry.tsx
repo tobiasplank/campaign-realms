@@ -11,7 +11,7 @@ import { useState } from 'react';
 import Icon, { type IconName } from '../../base/Icon';
 import UserAvatar from '../../base/UserAvatar';
 import type { TranslationDictionary } from '../../../i18n/en';
-import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/rollStream';
 import type { StreamRoll } from '../../../lib/campaign/rollStream';
 import { formatMessage } from '../../../lib/ui/format';
 import { rollView, type RollView, type ShownDie } from './rollLine';

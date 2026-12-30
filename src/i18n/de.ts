@@ -69,6 +69,8 @@ import { texts as logs } from './de/logs';
 import { texts as versions } from './de/versions';
 import { texts as admin } from './de/admin';
 import { texts as rollCard } from './de/rollCard';
+import { texts as valueInfo } from './de/valueInfo';
+import { texts as rollStream } from './de/rollStream';
 import { texts as server } from './de/server';
 import { texts as imageUpload } from './de/imageUpload';
 import { texts as wizardDialogs } from './de/wizardDialogs';
@@ -140,6 +142,8 @@ export const de: TranslationDictionary = {
   ...versions,
   ...admin,
   ...rollCard,
+  ...valueInfo,
+  ...rollStream,
   ...server,
   ...imageUpload,
   ...wizardDialogs,

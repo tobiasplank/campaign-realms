@@ -12,6 +12,9 @@ import { isPageOutdated } from '../versions/outdated';
 import type { AlertTone } from './alert';
 import { failureOf } from './serverMessage';
 
+/** Window event: something the messages must not cover (`data-keep-clear`) came onto the page, so they look for their place again */
+export const PLACE_TOASTS = 'realm:place-toasts';
+
 export interface ToastDetail {
   message: string;
   tone: AlertTone;

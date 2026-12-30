@@ -6,10 +6,13 @@
  * the page before the dialog's content is gone. It finds the place where they
  * cover no button (`toastPlace`), and it reads them out.
  */
+import { PLACE_TOASTS } from './toast';
 import { covered, toastPlace, type Box, type Taken } from './toastPlace';
 
 const FIELDS = 'input, select, textarea, [contenteditable="true"]';
-const CONTROLS = `button, a[href], [role="button"], ${FIELDS}`;
+/** Something a message must not lie over at all, also while it still fades in (the card with a roll) */
+const KEEP_CLEAR = '[data-keep-clear]';
+const CONTROLS = `button, a[href], [role="button"], ${KEEP_CLEAR}, ${FIELDS}`;
 /** A covered button, or the field one types in, costs more than another field, which can be scrolled away from under the message */
 const BUTTON_WEIGHT = 10;
 /** Less than this left to scroll frees no button */
@@ -34,7 +37,7 @@ function takenBy(host: HTMLElement, root: HTMLElement, area: Box, page: boolean)
   for (const control of host.querySelectorAll<HTMLElement>(CONTROLS)) {
     let { left, top, right, bottom } = control.getBoundingClientRect();
     if (right <= area.left || left >= area.right || bottom <= area.top || top >= area.bottom) continue;
-    if (root.contains(control) || control.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) continue;
+    if (root.contains(control) || (!control.matches(KEEP_CLEAR) && control.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false)) continue;
     // Stays where it is when the page scrolls, or nothing more scrolls
     let stays = !page;
     let moves = false;
@@ -176,6 +179,7 @@ export function followDialogs(root: HTMLElement, list: HTMLElement, onMove: () =
   window.visualViewport?.addEventListener('resize', place);
   window.visualViewport?.addEventListener('scroll', place);
   window.addEventListener('resize', place);
+  window.addEventListener(PLACE_TOASTS, place);
   // Scrolled onto a button, a message goes elsewhere; otherwise it stays
   const onScrolled = () => {
     const host = root.parentElement;

@@ -160,7 +160,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
       // The rest ends the day: a Constitution save when the day had some food but less than half (asked rolls count as passed)
       const n = dictionary.needs;
       let foodSave: number | undefined;
-      if (dayNeeds && state.sustenance && !roller.asks && endDay(state.sustenance, dayNeeds).foodSave) foodSave = roller.d20('save', n.foodSave, dayNeeds.conSave)?.total;
+      if (dayNeeds && state.sustenance && !roller.asks && endDay(state.sustenance, dayNeeds).foodSave) foodSave = roller.d20('save', n.foodSave, dayNeeds.conSave, undefined, undefined, { booked: true })?.total;
       const { state: rested, day } = longRestEndingDay(state, limits, dayNeeds ?? null, regained, foodSave);
       onChange(afterRest('long', rested));
       setRest({ before: state, ...(day ? { day: { gained: day.gained, notes: [day.thirsty ? n.thirsty : null, day.hungry ? n.hungry : null, day.starving ? n.starving : null].filter(Boolean).join(' ') } } : {}) });

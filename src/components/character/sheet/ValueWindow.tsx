@@ -11,6 +11,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/sheetInfo';
+import '../../../i18n/parts/valueInfo';
 import type { CharacterSheet } from '../../../lib/rules/srd521/types';
 import { ABILITIES, SKILLS, type Ability, type Skill } from '../../../lib/srd/schema';
 import { compareLabels } from '../../../lib/ui/collate';
@@ -38,6 +39,7 @@ const passiveOf = (sheet: CharacterSheet, skill: Skill): number | null =>
 
 export default function ValueWindow({ detail, sheet, labels, dictionary, roller, onClose }: ValueWindowProps) {
   const info = dictionary.sheetInfo;
+  const long = dictionary.valueInfo;
   const t = dictionary.characters.sheet;
   const play = dictionary.characters.play;
   const text = (value: string) => <p className="text-sm text-fg-secondary">{value}</p>;
@@ -85,9 +87,9 @@ export default function ValueWindow({ detail, sheet, labels, dictionary, roller,
     roll = { run: (by) => by.d20('check', formatMessage(play.checkLabel, { ability: labels.ability(ability) }), modifier, ability), change: roller?.changes?.('check', ability) };
     body = (
       <>
-        {text(info.checks[ability])}
+        {text(long.checks[ability])}
         {facts(madeUp(ability, modifier, false))}
-        {howTo(info.checks.intro)}
+        {howTo(long.checks.intro)}
       </>
     );
   } else if (detail.kind === 'save') {
@@ -98,9 +100,9 @@ export default function ValueWindow({ detail, sheet, labels, dictionary, roller,
     roll = { run: (by) => by.d20('save', formatMessage(play.saveLabel, { ability: labels.ability(ability) }), save, ability), change: roller?.changes?.('save', ability) };
     body = (
       <>
-        {text(info.saves[ability])}
+        {text(long.saves[ability])}
         {facts(madeUp(ability, save, saveProficient))}
-        {howTo(info.saves.intro)}
+        {howTo(long.saves.intro)}
       </>
     );
   } else if (detail.kind === 'skill') {
@@ -112,38 +114,38 @@ export default function ValueWindow({ detail, sheet, labels, dictionary, roller,
     roll = { run: (by) => by.d20('skill', labels.skill(skill), bonus, ability, skill), change: roller?.changes?.('skill', ability, skill) };
     body = (
       <>
-        {text(info.skills[skill])}
+        {text(long.skills[skill])}
         {facts([...madeUp(ability, bonus, proficient, expertise), ...(passive !== null ? [[info.passive, String(passive)] as const] : [])])}
-        {howTo(info.checks.intro)}
+        {howTo(long.checks.intro)}
       </>
     );
   } else if (detail.kind === 'checks') {
     title = t.abilityChecks;
-    body = each(ABILITIES.map((ability) => ({ name: labels.ability(ability), value: labels.modifier(sheet.abilities[ability].modifier), about: info.checks[ability] })), info.checks.intro);
+    body = each(ABILITIES.map((ability) => ({ name: labels.ability(ability), value: labels.modifier(sheet.abilities[ability].modifier), about: long.checks[ability] })), long.checks.intro);
   } else if (detail.kind === 'saves') {
     title = t.savingThrows;
-    body = each(ABILITIES.map((ability) => ({ name: labels.ability(ability), value: labels.modifier(sheet.abilities[ability].save), about: info.saves[ability] })), info.saves.intro);
+    body = each(ABILITIES.map((ability) => ({ name: labels.ability(ability), value: labels.modifier(sheet.abilities[ability].save), about: long.saves[ability] })), long.saves.intro);
   } else if (detail.kind === 'skills') {
     title = t.skills;
-    body = each([...SKILLS].map((skill) => ({ name: labels.skill(skill), value: labels.modifier(sheet.skills[skill].bonus), about: info.skills[skill] })).sort((a, b) => compareLabels(a.name, b.name)), info.checks.intro);
+    body = each([...SKILLS].map((skill) => ({ name: labels.skill(skill), value: labels.modifier(sheet.skills[skill].bonus), about: long.skills[skill] })).sort((a, b) => compareLabels(a.name, b.name)), long.checks.intro);
   } else if (detail.kind === 'senses') {
     title = t.senses;
     body = (
       <>
         <StatFacts
           rows={[
-            [t.passivePerception, String(sheet.passivePerception), info.senses.perception],
-            [t.passiveInsight, String(sheet.passiveInsight), info.senses.insight],
-            [t.passiveInvestigation, String(sheet.passiveInvestigation), info.senses.investigation],
-            ...(sheet.darkvision > 0 ? [[t.darkvision, formatMeasure(sheet.darkvision, 'foot'), info.senses.darkvision] as const] : []),
+            [t.passivePerception, String(sheet.passivePerception), long.senses.perception],
+            [t.passiveInsight, String(sheet.passiveInsight), long.senses.insight],
+            [t.passiveInvestigation, String(sheet.passiveInvestigation), long.senses.investigation],
+            ...(sheet.darkvision > 0 ? [[t.darkvision, formatMeasure(sheet.darkvision, 'foot'), long.senses.darkvision] as const] : []),
           ]}
         />
-        {howTo(info.senses.intro)}
+        {howTo(long.senses.intro)}
       </>
     );
   } else {
     title = t[detail.kind];
-    body = text(detail.kind === 'defenses' ? info.defenses : info.weaknesses);
+    body = text(detail.kind === 'defenses' ? long.defenses : long.weaknesses);
   }
 
   return (

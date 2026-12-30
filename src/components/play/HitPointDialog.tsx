@@ -14,7 +14,7 @@ import Toggle from '../base/Toggle';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
-import '../../i18n/parts/sheetInfo';
+import '../../i18n/parts/valueInfo';
 import type { HitPointChange, HitPointPool } from '../../lib/play/hitPointPool';
 import { localDice } from '../../lib/play/dice';
 import { PLAY_LIMITS } from '../../lib/play/state';
@@ -42,7 +42,7 @@ export default function HitPointDialog({
 }) {
   const t = dictionary.characters.play;
   const w = t.hitPointWindow;
-  const info = dictionary.sheetInfo.stats;
+  const info = dictionary.valueInfo.stats;
   const [about, setAbout] = useState(false);
   const closeAbout = useCallback(() => setAbout(false), []);
   const [kind, setKind] = useState(first);

@@ -66,13 +66,20 @@ export interface SheetRerolls {
   name: (choice: RerollChoice) => string;
 }
 
+/** What a d20 roll is for; both kinds count as they fell and are never offered once more */
+export interface RollUse {
+  /** The play request it answers */
+  ask?: string;
+  /** Its result is booked at once (a repair, haggling, a save at the end of the day) */
+  booked?: true;
+}
+
 export interface Roller {
   mode: RollMode;
   setMode: (mode: RollMode) => void;
   /** Null when the roll fails automatically (a condition) and nothing is rolled */
   /** `skill`: the skill of a skill check (homebrew traits may give Advantage on it) */
-  /** `ask`: the play request this roll answers */
-  d20: (kind: RollKind, label: string, modifier: number, ability?: Ability, skill?: Skill, ask?: string) => RollEntry | null;
+  d20: (kind: RollKind, label: string, modifier: number, ability?: Ability, skill?: Skill, use?: RollUse) => RollEntry | null;
   /** Rolls dice or a fixed amount (`3` for an unarmed strike); null for an invalid formula */
   /** `percent`: share of the total that counts (worn weapons, phase L); rounded down, at least 1 */
   /** `then`: what the owner's browser does with the result when the roll is asked of them (`heal`: heals by the total) */
@@ -125,7 +132,8 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
   );
 
   const d20 = useCallback(
-    function roll(kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill, ask?: string): RollEntry | null {
+    function roll(kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill, use: RollUse = {}): RollEntry | null {
+      const { ask, booked } = use;
       const adjustment: RollAdjustment = conditions
         ? rollAdjustment(conditions.active, conditions.exhaustion, kind, ability, conditions.rollModes, skill)
         : { modifier: 0, advantage: [], disadvantage: [], autoFail: [] };
@@ -177,7 +185,7 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
               },
             }
           : undefined;
-      announce(entry, labels, stream !== null, note || undefined, reroll, !ask && REPEATABLE.includes(kind) ? () => void roll(kind, label, base, ability, skill) : undefined);
+      announce(entry, labels, stream !== null, note || undefined, reroll, !ask && !booked && REPEATABLE.includes(kind) ? () => void roll(kind, label, base, ability, skill) : undefined);
       stream?.(sheetRollAnnouncement(entry, ask));
       setMode('normal');
       return entry;

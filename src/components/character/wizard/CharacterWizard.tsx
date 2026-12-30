@@ -31,6 +31,7 @@ import { type Locale } from '../../../i18n';
 import '../../../i18n/parts/advancing';
 import '../../../i18n/parts/base';
 import '../../../i18n/parts/campaign';
+import '../../../i18n/parts/rollStream';
 import '../../../i18n/parts/characterWizard';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/identity';
