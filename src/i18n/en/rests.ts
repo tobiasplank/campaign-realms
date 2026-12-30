@@ -78,6 +78,11 @@ export const texts = {
     },
     start: "Begin rest, {ready} of {count} ready",
     startNobody: "Begin rest",
+    startSilent: "The connection is gone right now. Whether the rest has begun settles itself as soon as it is back. Keep this page open until then.",
+    fight: {
+      title: "A fight is running",
+      text: "Damage from this fight reaches the sheets only once it has ended, so the rest does not heal it. It is best to end the fight first.",
+    },
     cancel: "Call off the rest",
     cancelled: "The rest was called off.",
     ready: "I'm ready",

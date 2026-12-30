@@ -9,7 +9,8 @@ import { restOfLength } from '../../lib/calendar/time';
 import type { OpenRest } from '../../lib/rests/openRest';
 import type { RestPlan } from '../../lib/rests/plan';
 import { sealRestPlan } from '../../lib/rests/seal';
-import { RestChanged, sendRestAction } from '../../lib/rests/wire';
+import { startForCertain } from '../../lib/rests/start';
+import { RestChanged, fetchRests, sendRestAction } from '../../lib/rests/wire';
 
 const SEND_MS = 400;
 
@@ -24,7 +25,7 @@ interface Lead {
   start: () => Promise<void>;
 }
 
-export function useRestLead({ campaignId, keys, rest, onFailed }: { campaignId: string; keys: CampaignKeys; rest: OpenRest; onFailed: (changed: boolean) => void }): Lead {
+export function useRestLead({ campaignId, keys, rest, onFailed, onSilence }: { campaignId: string; keys: CampaignKeys; rest: OpenRest; onFailed: (changed: boolean) => void; /** Whether the rest began is open until the connection is back */ onSilence: () => void }): Lead {
   const [draft, setDraft] = useState<RestPlan | null>(null);
   /** What the server holds, also right after an own change */
   const stored = useRef({ revision: rest.revision, plan: rest.plan });
@@ -35,6 +36,8 @@ export function useRestLead({ campaignId, keys, rest, onFailed }: { campaignId: 
   const sending = useRef<Promise<void>>(Promise.resolve());
   const failed = useRef(onFailed);
   failed.current = onFailed;
+  const silence = useRef(onSilence);
+  silence.current = onSilence;
   const restId = rest.id;
 
   const send = useCallback(async () => {
@@ -83,7 +86,14 @@ export function useRestLead({ campaignId, keys, rest, onFailed }: { campaignId: 
   const start = useCallback(async () => {
     try {
       await flush();
-      await sendRestAction(campaignId, { action: 'start', id: restId, revision: stored.current.revision });
+      const { revision } = stored.current;
+      await startForCertain({
+        id: restId,
+        revision,
+        send: () => sendRestAction(campaignId, { action: 'start', id: restId, revision }),
+        ask: () => fetchRests(campaignId),
+        onSilence: () => silence.current(),
+      });
     } catch (err) {
       giveUp(err);
       throw err;

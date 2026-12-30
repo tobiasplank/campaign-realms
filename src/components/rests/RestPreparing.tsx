@@ -4,6 +4,7 @@
  * that they are ready.
  */
 import { useEffect, useMemo, useState } from 'react';
+import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import Dialog from '../base/Dialog';
@@ -16,6 +17,7 @@ import '../../i18n/parts/characters';
 import '../../i18n/parts/rests';
 import { DAY_MINUTES } from '../../lib/calendar';
 import { REST_MINUTES, addMinutes, dayPartOf, restOfLength, tooSoonAfter, type GameMoment } from '../../lib/calendar/time';
+import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { resting, type OpenRest } from '../../lib/rests/openRest';
 import { loadRestNpcs, restNpcs, travelsAlong, type RestNpc } from '../../lib/rests/npcs';
 import { placeByDm, placeOwn } from '../../lib/rests/publish';
@@ -32,7 +34,7 @@ import TimeQuestion from './TimeQuestion';
 import { useRestLead } from './useRestLead';
 import type { RestPerson } from './useRestPeople';
 
-interface RestPreparingProps extends Pick<RestWindowProps, 'lang' | 'campaignId' | 'keys' | 'identity' | 'isDm' | 'own' | 'onReload'> {
+interface RestPreparingProps extends Pick<RestWindowProps, 'lang' | 'campaignId' | 'keys' | 'identity' | 'isDm' | 'own' | 'fights' | 'onReload'> {
   rest: OpenRest;
   dates: RestDates;
   people: readonly RestPerson[] | null;
@@ -43,11 +45,12 @@ interface RestPreparingProps extends Pick<RestWindowProps, 'lang' | 'campaignId'
   onClose: () => void;
 }
 
-export default function RestPreparing({ lang, campaignId, keys, identity, isDm, own, onReload, rest, dates, people, open, onMoment, onFailed, onClose }: RestPreparingProps) {
+export default function RestPreparing({ lang, campaignId, keys, identity, isDm, own, fights, onReload, rest, dates, people, open, onMoment, onFailed, onClose }: RestPreparingProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.rests;
-  const lead = useRestLead({ campaignId, keys, rest, onFailed: (changed) => onFailed(changed ? new RestChanged() : new Error('revise')) });
+  const lead = useRestLead({ campaignId, keys, rest, onFailed: (changed) => onFailed(changed ? new RestChanged() : new Error('revise')), onSilence: () => showToast(t.startSilent, 'warning') });
   const { plan } = lead;
+  const fighting = useRunningFight(isDm && fights ? campaignId : null, identity).loaded?.encounter != null;
   const [asking, setAsking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -200,6 +203,11 @@ export default function RestPreparing({ lang, campaignId, keys, identity, isDm, 
                   <Button variant="ghost" icon={adding ? 'check' : 'user-plus'} aria-expanded={adding} onClick={() => setAdding(!adding)}>
                     {adding ? t.addDone : t.add}
                   </Button>
+                  {fighting && (
+                    <Alert tone="warning" title={t.fight.title}>
+                      {t.fight.text}
+                    </Alert>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-3 max-sm:flex-col-reverse">
                     <Button
                       variant="danger"

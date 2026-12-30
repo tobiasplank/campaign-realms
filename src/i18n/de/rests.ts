@@ -80,6 +80,11 @@ export const texts: typeof english = {
     },
     start: "Rast beginnen, {ready} von {count} bereit",
     startNobody: "Rast beginnen",
+    startSilent: "Die Verbindung ist gerade weg. Ob die Rast begonnen hat, klärt sich von selbst, sobald sie wieder da ist. Lass die Seite so lange offen.",
+    fight: {
+      title: "Gerade läuft ein Kampf",
+      text: "Schaden aus diesem Kampf kommt erst nach seinem Ende auf die Bögen, die Rast heilt ihn also nicht. Beende den Kampf am besten zuerst.",
+    },
     cancel: "Rast absagen",
     cancelled: "Die Rast wurde abgesagt.",
     ready: "Ich bin bereit",
