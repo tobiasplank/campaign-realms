@@ -25,6 +25,8 @@ interface LeftJournalsProps {
   userId: string;
   lang: Locale;
   journals: LeftJournalSummary[];
+  /** The characters above already say that the keys are locked */
+  told?: boolean;
 }
 
 /** What reads, exports and deletes comes with the first press */
@@ -36,6 +38,32 @@ interface OpenedJournal {
   plain: (text: string) => string;
 }
 
+function JournalName({ journal, t, dateFormat, now }: { journal: LeftJournalSummary; t: TranslationDictionary['journal']['left']; dateFormat: Intl.DateTimeFormat; now: Date }) {
+  return (
+    <div className="min-w-0">
+      <p className="realm-picture-rows__name">{journal.title}</p>
+      <p className="text-2xs text-fg-secondary">
+        {formatMessage(t.meta, { entries: journal.entries, date: dateFormat.format(readableUntil(journal.leftAt)), days: daysLeft(journal.leftAt, now) })}
+      </p>
+    </div>
+  );
+}
+
+/** While the keys are locked: what is there and until when, without its buttons */
+function JournalNames({ dictionary, lang, journals }: Pick<LeftJournalsProps, 'lang' | 'journals'> & { dictionary: TranslationDictionary }) {
+  const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: 'medium' });
+  const now = new Date();
+  return (
+    <ul className="realm-start-journals realm-surface realm-list-rule">
+      {journals.map((journal) => (
+        <li key={journal.campaignId}>
+          <JournalName journal={journal} t={dictionary.journal.left} dateFormat={dateFormat} now={now} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Journals({ identity, dictionary, lang, journals: initial }: LeftJournalsProps & { identity: Identity; dictionary: TranslationDictionary }) {
   const t = dictionary.journal.left;
   const [journals, setJournals] = useState(initial);
@@ -45,8 +73,15 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
 
   const load = async (campaignId: string): Promise<OpenedJournal | null> => {
     setBusy(campaignId);
+    // A part whose loading broke off stays away until the page loads again
+    const part = await reading().catch(() => null);
+    if (!part) {
+      setBusy(null);
+      showToast(t.partFailed, 'danger');
+      return null;
+    }
+    const { openLeftJournal, plainText } = part;
     try {
-      const { openLeftJournal, plainText } = await reading();
       return { ...(await openLeftJournal(campaignId, identity)), plain: (text) => plainText(text, t.reference) };
     } catch {
       showToast(t.loadFailed, 'danger');
@@ -66,7 +101,7 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
     const opened = open?.campaignId === journal.campaignId ? open : await load(journal.campaignId);
     if (!opened) return;
     const parts = await Promise.all([reading(), import('../../lib/journal/export')]).catch(() => null);
-    if (!parts) return showToast(t.loadFailed, 'danger');
+    if (!parts) return showToast(t.partFailed, 'danger');
     const [{ leftJournalDocument }, { downloadText, exportFileName, journalMarkdown }] = parts;
     const now = new Date();
     const markdown = journalMarkdown(
@@ -89,7 +124,9 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
   const remove = async (campaignId: string) => {
     setBusy(campaignId);
     try {
-      await (await reading()).deleteLeftJournal(campaignId);
+      const part = await reading().catch(() => null);
+      if (!part) return showToast(t.partFailed, 'danger');
+      await part.deleteLeftJournal(campaignId);
       setJournals((list) => list.filter((journal) => journal.campaignId !== campaignId));
       if (open?.campaignId === campaignId) setOpen(null);
       showToast(t.deleted);
@@ -111,12 +148,7 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
         return (
           <li key={journal.campaignId} className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-x-3">
-              <div className="min-w-0">
-                <p className="realm-picture-rows__name">{journal.title}</p>
-                <p className="text-2xs text-fg-secondary">
-                  {formatMessage(t.meta, { entries: journal.entries, date: dateFormat.format(readableUntil(journal.leftAt)), days: daysLeft(journal.leftAt, now) })}
-                </p>
-              </div>
+              <JournalName journal={journal} t={t} dateFormat={dateFormat} now={now} />
               <div className="flex flex-wrap gap-x-2">
                 <Button size="sm" icon={isOpen ? 'chevron-up' : 'book-open'} busy={busy === journal.campaignId && !isOpen} onClick={() => void toggle(journal.campaignId)}>
                   {isOpen ? t.close : t.read}
@@ -154,7 +186,7 @@ function Journals({ identity, dictionary, lang, journals: initial }: LeftJournal
 export default function LeftJournals(props: LeftJournalsProps) {
   const dictionary = getTranslations(props.lang);
   return (
-    <IdentityGate userId={props.userId} labels={dictionary.identity} compact quiet>
+    <IdentityGate userId={props.userId} labels={dictionary.identity} compact quiet locked={props.told ? <JournalNames dictionary={dictionary} lang={props.lang} journals={props.journals} /> : undefined}>
       {(identity) => <Journals {...props} identity={identity} dictionary={dictionary} />}
     </IdentityGate>
   );

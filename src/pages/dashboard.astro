@@ -134,7 +134,10 @@ const [crownRequests, openItems] = await Promise.all([
 const drafts = (characters ?? []).filter((character) => character.status === 'draft' && !character.reserveCampaignId).map(({ id, publicId, updatedAt }) => ({ id, publicId, updatedAt }));
 /** Something may wait that could not be read */
 const waitingUnread = crownRequests === null || (campaigns.length > 0 && !openItems);
-const waiting = waitingUnread || (crownRequests?.length ?? 0) + (openItems?.value.length ?? 0) + drafts.length > 0;
+const waiting = waitingUnread || (crownRequests?.length ?? 0) + (openItems?.value.items.length ?? 0) + drafts.length > 0;
+
+/** The browser finds out whether these wait */
+const unjudged = openItems?.value.unjudged ?? [];
 
 const last = lastVisited(campaigns, visits);
 const goOn = last ?? campaigns.at(0) ?? null;
@@ -212,10 +215,10 @@ const counted = (key: 'newReports' | 'proposals', count: number) => t(`dashboard
         </section>
       )}
 
-      {waiting && (
-        <div class="realm-start__needs space-y-4">
+      {(waiting || unjudged.length > 0) && (
+        <div class="realm-start__needs space-y-4" data-unsure={waiting ? undefined : ''}>
           {waitingUnread && <Unread title={t('unread.waiting')} />}
-          <NeedsYou client:load lang={locale} items={openItems?.value ?? []} crowns={crownRequests ?? []} drafts={drafts} campaigns={campaigns.map(({ id, publicId, name }) => ({ id, publicId, title: name }))} />
+          <NeedsYou client:load lang={locale} userId={user.id} items={openItems?.value.items ?? []} unjudged={unjudged} crowns={crownRequests ?? []} drafts={drafts} campaigns={campaigns.map(({ id, publicId, name }) => ({ id, publicId, title: name }))} />
         </div>
       )}
 
@@ -284,7 +287,7 @@ const counted = (key: 'newReports' | 'proposals', count: number) => t(`dashboard
       {leftJournals && leftJournals.length > 0 && (
         <section class="realm-start-beginnings" aria-labelledby="start-journals">
           <h2 id="start-journals" class="realm-start__heading mb-3">{t('journal.left.heading')}</h2>
-          <LeftJournals client:only="react" userId={user.id} lang={locale} journals={leftJournals} />
+          <LeftJournals client:only="react" userId={user.id} lang={locale} journals={leftJournals} told={(characters?.length ?? 0) > 0} />
         </section>
       )}
     </main>

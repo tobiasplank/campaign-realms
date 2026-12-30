@@ -363,7 +363,8 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
     gap: 1.5rem 1.75rem;
-    border-image: none;
+    /* Not `border-image: none`: the build writes it as an empty value */
+    border-image-source: none;
   }
 
   .realm-start-characters {
@@ -466,6 +467,11 @@
   }
 }
 
+/* A browser has still to find out whether something waits */
+.realm-start__needs[data-unsure]:not(:has(.realm-start-needs)) {
+  display: none;
+}
+
 /* What waits stands on the right, beside the campaigns */
 @media (min-width: 68.75rem) {
   .realm-start__main,
@@ -473,22 +479,22 @@
     padding-inline: 3rem;
   }
 
-  .realm-start__main[data-waiting] {
+  .realm-start__main:is([data-waiting], :has(.realm-start-needs)) {
     grid-template-columns: minmax(0, 1fr) 23rem;
     column-gap: 3rem;
   }
 
-  .realm-start__main[data-waiting] > * {
+  .realm-start__main:is([data-waiting], :has(.realm-start-needs)) > * {
     grid-column: 1 / -1;
   }
 
-  .realm-start__main[data-waiting] > .realm-start__needs {
+  .realm-start__main:is([data-waiting], :has(.realm-start-needs)) > .realm-start__needs {
     grid-row: 2;
     grid-column: 2;
     align-self: start;
   }
 
-  .realm-start__main[data-waiting] > .realm-start__campaigns {
+  .realm-start__main:is([data-waiting], :has(.realm-start-needs)) > .realm-start__campaigns {
     grid-row: 2;
     grid-column: 1;
     align-self: start;

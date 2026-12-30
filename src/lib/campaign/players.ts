@@ -9,7 +9,7 @@
  */
 import { campaignApprovalMode } from './approvalMode';
 import { noteUnread } from '../characters/server';
-import { counted, type OpenItem, type OpenItemsCampaign } from './openItems';
+import { counted, unjudgedOf, type OpenItem, type OpenItems, type OpenItemsCampaign } from './openItems';
 import type { createSupabaseServerClient } from '../supabase';
 import { isCampaignDm } from '../rbac';
 import { toCampaignRole } from './roles';
@@ -167,7 +167,7 @@ export async function loadCampaignAttention(supabase: ServerClient, campaignId: 
  * same items as above, counted per campaign, read for all of them at once.
  * Sheets without an approval count as in `countPlayerAttention`.
  */
-export async function loadOpenItems(supabase: ServerClient, userId: string, campaigns: readonly OpenItemsCampaign[]): Promise<OpenItem[]> {
+export async function loadOpenItems(supabase: ServerClient, userId: string, campaigns: readonly OpenItemsCampaign[]): Promise<OpenItems> {
   const led = campaigns.filter((campaign) => campaign.isDm).map((campaign) => campaign.id);
   const played = campaigns.filter((campaign) => !campaign.isDm).map((campaign) => campaign.id);
   const none = Promise.resolve({ data: [], error: null });
@@ -175,18 +175,20 @@ export async function loadOpenItems(supabase: ServerClient, userId: string, camp
     led.length > 0 ? supabase.from('campaign_party_members').select('campaign_id, created_at').in('campaign_id', led).eq('status', 'requested') : none,
     led.length > 0 ? supabase.from('campaign_inventory_entries').select('campaign_id, created_at').in('campaign_id', led).eq('is_request', true).eq('status', 'pending') : none,
     led.length > 0 ? listUnreadAnswers(supabase, led) : none,
-    listUnapprovedIn(supabase, campaigns.filter((campaign) => campaign.isDm && campaign.approvesAll).map((campaign) => campaign.id)),
+    listUnapprovedIn(supabase, led),
     // Players act only on proposals to their own characters
     played.length > 0
       ? supabase.from('character_proposals').select('campaign_id, character_id, updated_at, characters!inner(public_id, owner_id)').in('campaign_id', played).eq('status', 'sent').eq('characters.owner_id', userId)
       : none,
   ]);
   noteUnread(parties.error, items.error, answers.error, proposals.error);
-  return [
+  const every = new Set(campaigns.filter((campaign) => campaign.approvesAll).map((campaign) => campaign.id));
+  const open = [
     ...(proposals.data ?? []).map((row): OpenItem => ({ kind: 'proposal', campaignId: row.campaign_id, characterId: row.character_id, publicId: row.characters.public_id, at: row.updated_at })),
-    ...counted('approval', sheets),
+    ...counted('approval', sheets.filter((sheet) => every.has(sheet.campaignId))),
     ...counted('party', (parties.data ?? []).map((row) => ({ campaignId: row.campaign_id, at: row.created_at }))),
     ...counted('item', (items.data ?? []).map((row) => ({ campaignId: row.campaign_id, at: row.created_at }))),
     ...counted('answer', (answers.data ?? []).map((row) => ({ campaignId: row.campaign_id, at: row.updated_at }))),
   ];
+  return { items: open, unjudged: unjudgedOf(sheets.filter((sheet) => !every.has(sheet.campaignId))) };
 }

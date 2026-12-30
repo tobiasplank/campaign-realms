@@ -54,12 +54,17 @@ export function knownWaiting(campaignId: string, unapproved: readonly AttentionC
   }
 }
 
-/** The menu shows it, and the next pages of this tab know it */
-export function tellWaiting(campaignId: string, attention: CampaignAttention, sheets: number, store: Pick<Storage, 'setItem'> = window.sessionStorage): void {
+/** The next pages of this tab know how many of these sheets wait */
+export function rememberWaiting(campaignId: string, unapproved: readonly AttentionCharacter[], sheets: number, store: Pick<Storage, 'setItem'> = window.sessionStorage): void {
   try {
-    store.setItem(storeKey(campaignId), `${sheets}|${markOf(attention.unapproved)}`);
+    store.setItem(storeKey(campaignId), `${sheets}|${markOf(unapproved)}`);
   } catch {
     // Storage unavailable: the next page finds out again
   }
+}
+
+/** The menu shows it as well */
+export function tellWaiting(campaignId: string, attention: CampaignAttention, sheets: number, store?: Pick<Storage, 'setItem'>): void {
+  rememberWaiting(campaignId, attention.unapproved, sheets, store);
   tellCount('characters', attention.partyRequests.length + attention.itemRequests.length + sheets);
 }

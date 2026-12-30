@@ -13,8 +13,9 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/crowns';
 import '../../i18n/parts/dashboards';
 import { formatDeadline, rememberClosed, wasClosed, type OwnerCrownRequest } from '../../lib/campaign/crowns';
+import { knownWaiting } from '../../lib/campaign/attention';
 import { campaignPath } from '../../lib/campaign/invites';
-import type { OpenItem } from '../../lib/campaign/openItems';
+import type { OpenItem, UnjudgedSheets } from '../../lib/campaign/openItems';
 import { ownNames, watchOwnNames } from '../../lib/characters/ownNames';
 import { characterEditPath, characterPath } from '../../lib/characters/paths';
 import { dayTime } from '../../lib/ui/dayTime';
@@ -28,7 +29,10 @@ const SHOWN = 5;
 
 interface NeedsYouProps {
   lang: Locale;
+  userId: string;
   items: OpenItem[];
+  /** Sheets this browser judges, because the server can't */
+  unjudged: UnjudgedSheets[];
   crowns: OwnerCrownRequest[];
   drafts: { id: string; publicId: string; updatedAt: string }[];
   campaigns: { id: string; publicId: string; title: string }[];
@@ -47,12 +51,13 @@ interface Row {
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
 
-export default function NeedsYou({ lang, items, crowns, drafts, campaigns }: NeedsYouProps) {
+export default function NeedsYou({ lang, userId, items, unjudged, crowns, drafts, campaigns }: NeedsYouProps) {
   const dictionary = getTranslations(lang);
   const t = dictionary.dashboard.needs;
   const names = useSyncExternalStore(watchOwnNames, ownNames, () => NO_NAMES);
   const [waiting, setWaiting] = useState(crowns);
   const [answering, setAnswering] = useState<OwnerCrownRequest | null>(null);
+  const [judged, setJudged] = useState<OpenItem[]>([]);
   const [all, setAll] = useState(false);
   // Days depend on the reader's time zone, which the server doesn't know
   const [here, setHere] = useState(false);
@@ -60,6 +65,36 @@ export default function NeedsYou({ lang, items, crowns, drafts, campaigns }: Nee
     setHere(true);
     setAnswering(crowns.find((request) => !wasClosed(request)) ?? null);
   }, [crowns]);
+
+  // As the overview of the campaign counts them; what this tab found out before needs no rules
+  useEffect(() => {
+    let active = true;
+    const add = (found: readonly OpenItem[]) => active && found.length > 0 && setJudged((list) => [...list, ...found]);
+    setJudged([]);
+    const open = unjudged.filter(({ campaignId, sheets }) => {
+      const count = knownWaiting(campaignId, sheets);
+      if (count) add([{ kind: 'approval', campaignId, count }]);
+      return count === null;
+    });
+    void (async () => {
+      if (open.length === 0) return;
+      const { judgeSheets } = await import('../../lib/campaign/judgedSheets');
+      // One campaign after the other: each loads its keys and its content
+      for (const entry of open) {
+        if (!active) return;
+        const found = await judgeSheets(userId, entry).catch((err: unknown) => {
+          console.warn('[dashboard] Checking which sheets wait failed:', err instanceof Error ? err.name : 'unknown');
+          return [];
+        });
+        // Locked keys: none of the others opens either
+        if (!found) return;
+        add(found);
+      }
+    })().catch((err) => console.warn('[dashboard] Loading the check of sheets failed:', err instanceof Error ? err.name : 'unknown'));
+    return () => {
+      active = false;
+    };
+  }, [unjudged, userId]);
 
   /** The next request nobody has closed yet, once this one is dealt with */
   const goOn = (left: readonly OwnerCrownRequest[], after: OwnerCrownRequest) => setAnswering(left.find((request) => request.campaignId !== after.campaignId && !wasClosed(request)) ?? null);
@@ -72,7 +107,7 @@ export default function NeedsYou({ lang, items, crowns, drafts, campaigns }: Nee
       label: t.answer,
       onOpen: () => setAnswering(request),
     })),
-    ...items.flatMap((item): Row[] => {
+    ...[...items, ...judged].flatMap((item): Row[] => {
       const campaign = campaigns.find((entry) => entry.id === item.campaignId);
       if (!campaign) return [];
       if (item.kind === 'proposal') {

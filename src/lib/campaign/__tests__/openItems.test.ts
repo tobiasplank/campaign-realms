@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { counted, lastVisited } from '../openItems';
+import { counted, lastVisited, unjudgedOf } from '../openItems';
 
 describe('counted', () => {
   it('makes one item per campaign with its number and the newest time', () => {
@@ -14,6 +14,16 @@ describe('counted', () => {
       { kind: 'party', campaignId: 'b', count: 1, at: '2026-12-27T10:00:00Z' },
     ]);
     expect(counted('item', [])).toEqual([]);
+  });
+});
+
+describe('unjudgedOf', () => {
+  it('keeps the sheets of each campaign together', () => {
+    const sheet = (characterId: string) => ({ characterId, publicId: `p${characterId}`, at: '2026-12-28T10:00:00Z' });
+    expect(unjudgedOf([{ campaignId: 'a', ...sheet('1') }, { campaignId: 'b', ...sheet('2') }, { campaignId: 'a', ...sheet('3') }])).toEqual([
+      { campaignId: 'a', sheets: [sheet('1'), sheet('3')] },
+      { campaignId: 'b', sheets: [sheet('2')] },
+    ]);
   });
 });
 

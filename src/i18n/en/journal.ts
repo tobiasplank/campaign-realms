@@ -115,7 +115,7 @@ export const texts = {
     left: {
       heading: "Journals of campaigns you left",
       subtitle: "Your private journal stays here for 30 days after leaving a campaign.",
-      meta: "{entries} entries, readable until {date} ({days} days left)",
+      meta: "Readable until {date}, days left: {days}, entries: {entries}",
       read: "Read",
       close: "Close",
       export: "Export",
@@ -124,6 +124,7 @@ export const texts = {
       deleted: "Journal deleted.",
       deleteFailed: "The journal could not be deleted.",
       loadFailed: "The journal could not be opened.",
+      partFailed: "The connection broke while opening it. Reload the page and try again.",
       noEntries: "No entries.",
       empty: "No journals left.",
       reference: "(campaign reference)",
