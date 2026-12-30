@@ -508,6 +508,7 @@ export const PARTS = {
       'src/styles/paint.css',
       'src/styles/paint/',
       'src/styles/themes.generated.css',
+      'src/styles/wizard.css',
     ],
   },
   assistant: {

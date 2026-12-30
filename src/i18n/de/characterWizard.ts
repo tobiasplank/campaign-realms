@@ -41,8 +41,10 @@ export const texts: typeof english = {
       saving: "Wird gespeichert...",
       saved: "Alle Änderungen gespeichert",
       failed: "Speichern fehlgeschlagen: {error}",
+      signIn: "Anmelden",
+      retry: "Erneut versuchen",
       editing: "Deine Änderungen gelten erst, wenn du speicherst.",
-      editingChanged: "Noch nicht gespeichert. Mit „Abbrechen“ bleibt der Charakter, wie er war.",
+      editingChanged: "Noch nicht gespeichert. Mit „Schließen“ bleibt der Charakter, wie er war.",
     },
     classStep: {
       title: "Wähle eine Klasse",
@@ -216,7 +218,7 @@ export const texts: typeof english = {
     },
     search: {
       label: "In diesem Schritt suchen",
-      placeholder: "In diesem Schritt suchen, z. B. Wachsam, Heimlichkeit",
+      placeholder: "Hier suchen",
       clearLabel: "Suche leeren",
     },
     alignmentStep: {
