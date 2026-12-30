@@ -16,7 +16,7 @@ import WordsField, { NO_WORDS } from './WordsField';
 import type { TranslationDictionary } from '../../i18n/en';
 import { fieldText } from '../../lib/ui/fieldText';
 import { leadSentence } from '../../lib/ui/leadSentence';
-import { adoptRecoveredKeys } from '../../lib/crypto/identity';
+import { adoptRecoveredKeys } from '../../lib/crypto/vaultActions';
 import { afterLoginPath } from '../../lib/auth/vaultOnboarding';
 import { completeSeedReset, prepareSeedReset, SeedResetError, type PreparedSeedReset } from '../../lib/auth/seedResetClient';
 

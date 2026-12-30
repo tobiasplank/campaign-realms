@@ -21,14 +21,8 @@ import { fieldText } from '../../lib/ui/fieldText';
 import { leadSentence } from '../../lib/ui/leadSentence';
 import { ServerMessageError } from '../../lib/ui/serverMessage';
 import { showToast } from '../../lib/ui/toast';
-import {
-  createIdentity,
-  IdentityError,
-  recoverIdentityWithSeed,
-  unlockIdentity,
-  type Identity,
-  type IdentityState,
-} from '../../lib/crypto/identity';
+import { IdentityError, type Identity, type IdentityState } from '../../lib/crypto/identity';
+import { createIdentity, recoverIdentityWithSeed, unlockIdentity } from '../../lib/crypto/vaultActions';
 
 export type IdentityLabels = TranslationDictionary['identity'];
 /** For the fields of a new vault password */

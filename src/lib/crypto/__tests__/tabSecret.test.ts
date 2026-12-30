@@ -49,6 +49,8 @@ async function page(kept: Map<string, string> = new Map(), stays = false) {
   GLOBALS.set(tab, globals);
   enter(tab);
   const session = await import('../identitySession');
+  // As every page does (BaseDocument.astro)
+  (await import('../tabSecret')).answerNewTabs();
   return { tab, kept, session, close: () => void (tab.open = false), in: <T>(run: () => Promise<T>) => (enter(tab), run()) };
 }
 
