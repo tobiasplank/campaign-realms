@@ -1,4 +1,5 @@
 {
   "parts": { "character-sheet": "minor", "character-wizard": "patch", "design-system": "patch" },
-  "summary": "Celebrate a new level on the character sheet once, and at every press of its level up button, before the level-up wizard opens"
+  "summary": "Celebrate a new level on the character sheet once, and at every press of its level up button, before the level-up wizard opens",
+  "note": "20261230-level-up-celebration"
 }

@@ -1,0 +1,28 @@
+{
+  "audience": "all",
+  "highlight": false,
+  "area": "character-sheet",
+  "title": {
+    "en": "Character sheet on phones",
+    "de": "Charakterbogen am Handy"
+  },
+  "points": [
+    {
+      "en": "On phones the search and the tabs of the character sheet stay at the top while you scroll.",
+      "de": "Am Handy bleiben die Suche und die Reiter des Charakterbogens beim Scrollen oben stehen."
+    },
+    {
+      "en": "Swipe left or right to change the tab. If you swipe further, you skip several tabs at once.",
+      "de": "Wische nach links oder rechts, um den Reiter zu wechseln. Wischst du weiter, überspringst du gleich mehrere."
+    },
+    {
+      "en": "The buttons for the short and the long rest are larger and easier to press.",
+      "de": "Die Knöpfe für die kurze und die lange Rast sind größer und lassen sich leichter drücken."
+    },
+    {
+      "en": "A link at the top left of every page leads you back to where you came from.",
+      "de": "Oben links auf jeder Seite führt dich ein Link dorthin zurück, wo du hergekommen bist."
+    }
+  ],
+  "art": "empty-characters"
+}

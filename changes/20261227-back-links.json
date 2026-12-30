@@ -9,5 +9,6 @@
     "design-system": "patch",
     "assistant": "patch"
   },
-  "summary": "Put the back link of every page at its top left, leading to where the visitor came from"
+  "summary": "Put the back link of every page at its top left, leading to where the visitor came from",
+  "note": "20261230-sheet-on-phones"
 }

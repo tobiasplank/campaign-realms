@@ -17,10 +17,10 @@
 import { later } from '../../base/Later';
 import { SheetSrdNotice } from '../../content/SrdNotice';
 import { itemSpellGrants } from '../../../lib/play/spellbook';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
 import SearchField from '../../base/SearchField';
 import { scrollerOf } from '../../../lib/ui/scroller';
-import TabSwipe from '../../base/TabSwipe';
+import type TabSwipePart from '../../base/TabSwipe';
 import '../../../styles/sheet-phone.css';
 import Tabs, { panelId, tabPanelProps, type TabItem } from '../../base/Tabs';
 import { useAllTranslations } from '../../../i18n/useAllTranslations';
@@ -56,6 +56,8 @@ const InventoryTab = later(() => import('./InventoryTab'), { start: 'seen', spin
 const FeaturesTab = later(() => import('./FeaturesTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
 const PersonaTab = later(() => import('./PersonaTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
 const CompanionsTab = later(() => import('./CompanionsTab'), { start: 'seen', spinner: true, ahead: true, className: 'mt-5' });
+/** Only an addition for fingers: the tabs work before it is there */
+const TabSwipe = later<ComponentProps<typeof TabSwipePart<SheetTab>>>(() => import('../../base/TabSwipe'), { start: 'idle' });
 
 export const SHEET_TABS = ['abilities', 'actions', 'spells', 'inventory', 'features', 'persona', 'companions'] as const;
 export type SheetTab = (typeof SHEET_TABS)[number];
