@@ -378,7 +378,7 @@ export const texts: typeof english = {
       open: "Noch offen.",
       progress: "{met} von {all} Punkten erfüllt.",
       tooLong: "Das ist zu lang. Nimm höchstens 72 Zeichen, Umlaute zählen doppelt.",
-      untyped: "Das sehen wir, sobald du tippst.",
+      untyped: "Wird geprüft, sobald du tippst.",
       checking: "Wird noch geprüft.",
       tooShort: "Dafür ist es noch zu kurz.",
       notSame: "Noch nicht gleich",

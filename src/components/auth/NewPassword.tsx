@@ -21,7 +21,7 @@ import '../../i18n/parts/base';
 import { generatePassword } from '../../lib/auth/generatePassword';
 import { checkPassword, loadCommonWords, PASSWORD_LENGTH, type AboutMember, type PasswordCheck, type PasswordKind, type Pattern } from '../../lib/auth/passwordRules';
 import { formatMessage } from '../../lib/ui/format';
-import { REFUSED, typedPassword } from '../../lib/ui/newPasswordForm';
+import { REFUSED, typedPassword, type Refusal } from '../../lib/ui/newPasswordForm';
 import { showToast } from '../../lib/ui/toast';
 
 export type NewPasswordLabels = TranslationDictionary['auth']['newPassword'];
@@ -39,6 +39,8 @@ interface NewPasswordProps {
   replaces?: boolean;
   /** What the server or the vault said against it */
   error?: string | null;
+  /** That it is one of the last ones */
+  wasUsed?: boolean;
 }
 
 type State = 'open' | 'met' | 'later';
@@ -49,14 +51,14 @@ const REASONS_MAX = 3;
 /** What is said about the patterns; a few characters are no reason while it is still short */
 const reasonsOf = (check: PasswordCheck): Pattern[] => (check.patterns ?? []).filter((pattern) => pattern.kind !== 'few' || check.length).slice(0, REASONS_MAX);
 
-export default function NewPassword({ kind, labels, passwordLabel, confirmLabel, about, aboutFields, replaces = false, error = null }: NewPasswordProps) {
+export default function NewPassword({ kind, labels, passwordLabel, confirmLabel, about, aboutFields, replaces = false, error = null, wasUsed = false }: NewPasswordProps) {
   const root = useRef<HTMLDivElement>(null);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [common, setCommon] = useState<ReadonlySet<string> | null>(null);
   const [typedAbout, setTypedAbout] = useState<AboutMember>({});
   const [proposed, setProposed] = useState<string | null>(null);
-  const [problem, setProblem] = useState<{ field: 'password' | 'confirm'; text: string } | null>(null);
+  const [problem, setProblem] = useState<{ field: 'password' | 'confirm'; text: string; wasUsed?: boolean } | null>(null);
   const [said, setSaid] = useState('');
   const listId = useId();
   const member = useMemo<AboutMember>(() => ({ ...about, ...typedAbout }), [about, typedAbout]);
@@ -132,9 +134,8 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
     };
     // After React has read the field: rendering in between would put the old text back
     const input = () => void window.setTimeout(() => setTypedAbout(readAbout(form)));
-    const refused = (event: Event) => {
-      const text: unknown = event instanceof CustomEvent ? event.detail : null;
-      if (typeof text === 'string' && text) return setProblem({ field: 'password', text });
+    const refused = (event: CustomEventInit<Refusal>) => {
+      if (event.detail) return setProblem({ field: 'password', ...event.detail });
       setPassword('');
       setConfirm('');
       setProposed(null);
@@ -150,6 +151,7 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
     };
   }, [about, common, kind, labels, usernameField, emailField, readAbout, readWords]);
 
+  const shown = problem ?? (error ? { field: 'password' as const, text: error, wasUsed } : null);
   const reasons = reasonsOf(check);
   const reasonText = ({ kind: why, part }: Pattern) => formatMessage(labels.why[why], { part });
   /** A red point never stands without its reason */
@@ -164,7 +166,7 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
     { key: 'digit', text: labels.digit, state: check.digit ? 'met' : 'open' },
     { key: 'special', text: labels.special, state: check.special ? 'met' : 'open' },
     { key: 'patterns', text: labels.patterns, state: check.patterns?.length === 0 ? 'met' : 'open', why: whyGuessed() },
-    ...(replaces ? [{ key: 'used', text: labels.used, state: 'later' as const }] : []),
+    ...(replaces ? [{ key: 'used', text: labels.used, state: shown?.wasUsed ? ('open' as const) : ('later' as const) }] : []),
   ];
   const judged = needs.filter((need) => need.state !== 'later');
   const met = judged.filter((need) => need.state === 'met').length;
@@ -202,7 +204,6 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
       () => showToast(labels.copyFailed, 'danger'),
     );
 
-  const shown = problem ?? (error ? { field: 'password' as const, text: error } : null);
   const below = (field: 'password' | 'confirm') => (shown?.field === field ? shown.text : null);
   return (
     <div ref={root} className="space-y-4" onFocus={() => void (common ?? readWords())}>
@@ -263,13 +264,15 @@ export default function NewPassword({ kind, labels, passwordLabel, confirmLabel,
           error={below('confirm')}
           required
         />
-        {/* The field's own error says the same */}
-        {!below('confirm') && (
-          <p className="realm-pass-needs realm-pass-needs__item" data-state={isSame ? 'met' : 'open'} role="status">
-            <Mark state={isSame ? 'met' : 'open'} />
-            {isSame ? labels.same : labels.notSame}
-          </p>
-        )}
+        <div role="status">
+          {/* Nothing to compare yet, or the field's own error says the same */}
+          {confirm && !below('confirm') && (
+            <p className="realm-pass-needs realm-pass-needs__item" data-state={isSame ? 'met' : 'open'}>
+              <Mark state={isSame ? 'met' : 'open'} />
+              {isSame ? labels.same : labels.notSame}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

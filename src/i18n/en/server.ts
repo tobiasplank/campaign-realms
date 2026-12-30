@@ -376,7 +376,7 @@ export const texts = {
       open: "Still missing.",
       progress: "{met} of {all} points done.",
       tooLong: "This is too long. Use 72 characters at most, accented letters count twice.",
-      untyped: "We can tell as soon as you type.",
+      untyped: "Checked as soon as you type.",
       checking: "Still being checked.",
       tooShort: "It is still too short for that.",
       notSame: "Not the same yet",

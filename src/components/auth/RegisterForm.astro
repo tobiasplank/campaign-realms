@@ -94,7 +94,7 @@ const urlError = errorMessage && t(errorKey) !== errorKey ? t(errorKey) : '';
   };
   const showError = (key: string) => {
     const field = Object.hasOwn(FIELD_OF, key) ? FIELD_OF[key] : null;
-    if (key === 'passwordRules' && form) answerPassword(form, texts[key]);
+    if (key === 'passwordRules' && form) answerPassword(form, texts[key], false);
     else if (field) setFieldError(field, texts[key]);
     else showAlert('register-form-error-alert', texts[key] ?? texts.unknownError, 'warning');
   };

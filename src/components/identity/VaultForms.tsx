@@ -302,7 +302,7 @@ export function VaultUnlockForm({
           }}
           error={below(problem, 'words')}
         />
-        <NewPassword kind="vault" replaces labels={newPassword} passwordLabel={labels.newPasswordLabel} confirmLabel={labels.confirmLabel} about={about} error={below(problem, 'password')} />
+        <NewPassword kind="vault" replaces wasUsed={problem?.text === labels.passwordUsed} labels={newPassword} passwordLabel={labels.newPasswordLabel} confirmLabel={labels.confirmLabel} about={about} error={below(problem, 'password')} />
         <p className="text-2xs text-fg-muted">{labels.passwordHint}</p>
         <div className="realm-auth__ways">
           <Button type="submit" variant="primary" busy={busy}>

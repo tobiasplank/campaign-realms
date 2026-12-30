@@ -97,7 +97,7 @@ export default function SeedPasswordReset({ labels, errors, newPassword, words: 
           <p className="realm-auth__lead">{labels.passwordText}</p>
         </div>
         <input type="text" name="username" autoComplete="username" value={identifier} readOnly hidden />
-        <NewPassword kind="account" replaces labels={newPassword} passwordLabel={labels.passwordLabel} confirmLabel={labels.confirmLabel} about={identifier.includes('@') ? { email: identifier } : { username: identifier }} error={below('password')} />
+        <NewPassword kind="account" replaces labels={newPassword} passwordLabel={labels.passwordLabel} confirmLabel={labels.confirmLabel} about={identifier.includes('@') ? { email: identifier } : { username: identifier }} error={below('password')} wasUsed={error !== 'passwordRules'} />
         {needsMfa && (
           <>
             <Alert tone="info">{labels.mfaNotice}</Alert>

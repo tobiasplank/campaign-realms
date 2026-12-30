@@ -53,7 +53,7 @@ const allowed = hasRecentRecovery(data?.claims?.amr);
   /** What is wrong with the password stands below it */
   const OF_PASSWORD = ['passwordRules', 'passwordUsed', 'samePassword'];
   const showError = (key: string) => {
-    if (form && OF_PASSWORD.includes(key)) answerPassword(form, texts[key]);
+    if (form && OF_PASSWORD.includes(key)) answerPassword(form, texts[key], key !== 'passwordRules');
     else showAlert('reset-form-error-alert', texts[key] ?? texts.unknownError, 'warning');
   };
 

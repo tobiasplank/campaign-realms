@@ -7,7 +7,7 @@ import { readAnswer } from '../../lib/api/client';
 import { apiFetch } from '../../lib/api/request';
 import { hideAlert, showAlert } from '../../lib/ui/alert';
 import { readCodeField, refuseCode, setCodeShape } from '../../lib/ui/codeField';
-import { answerPassword, typedPassword } from '../../lib/ui/newPasswordForm';
+import { answerPassword, emptyPassword, typedPassword } from '../../lib/ui/newPasswordForm';
 import { showToast } from '../../lib/ui/toast';
 
 const CODE = 'settings-pass-mfa';
@@ -22,7 +22,7 @@ export async function changePassword(form: HTMLFormElement, texts: Record<string
   const currentPassword = form.querySelector<HTMLInputElement>('#settings-pass-current')?.value ?? '';
   // Both passed their rules before this runs
   const { password: newPassword, confirm: confirmNewPassword } = typedPassword(form);
-  if (newPassword === currentPassword) return void answerPassword(form, texts.passwordSameError);
+  if (newPassword === currentPassword) return void answerPassword(form, texts.passwordSameError, true);
 
   const needsCode = codeArea !== null && !codeArea.classList.contains('hidden');
   const totpCode = needsCode ? readCodeField(CODE).code : '';
@@ -41,7 +41,7 @@ export async function changePassword(form: HTMLFormElement, texts: Record<string
   if (response.ok && data.flag('success')) {
     showToast(data.text('message') ?? texts.passwordSuccessMessage);
     form.reset();
-    answerPassword(form, '');
+    emptyPassword(form);
     // A mailed code counts once; the next change asks for its own
     if (readCodeField(CODE).shape !== 'mail') return;
     codeArea?.classList.add('hidden');
@@ -49,7 +49,7 @@ export async function changePassword(form: HTMLFormElement, texts: Record<string
     return;
   }
 
-  if (data.flag('aboutPassword')) return void answerPassword(form, data.text('error') ?? texts.passwordErrorMessage);
+  if (data.flag('aboutPassword')) return void answerPassword(form, data.text('error') ?? texts.passwordErrorMessage, data.flag('wasUsed'));
   refuse(data.text('error') ?? texts.passwordErrorMessage);
   if (!data.flag('requiresMfa')) return;
   // The app may have been set up or taken off elsewhere since the page was opened
