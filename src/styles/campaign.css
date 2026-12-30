@@ -988,6 +988,55 @@ body:has([data-own-head] [data-head-picture]) [data-head-picture]:not([data-own-
   mask: var(--realm-picture-edge);
 }
 
+/* Whoever holds things (HolderFace.tsx): a portrait, or the crate of a party on a painted patch */
+.realm-holder-face {
+  display: block;
+  flex-shrink: 0;
+}
+
+.realm-holder-face__chest {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--realm-action);
+  color: var(--realm-ground);
+  font-size: 1.5rem;
+  mask: var(--realm-picture-edge);
+}
+
+.realm-holder-face--small > * {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.125rem;
+}
+
+/* An amount beside its coin: both fields alike */
+.realm-coin-amount .realm-input {
+  min-height: 3.25rem;
+}
+
+.realm-coin-amount label:not(.sr-only) {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--realm-ink-soft);
+}
+
+/* One of several in a row (HolderChecks.tsx): the box stands at the end */
+.realm-holder-check {
+  position: relative;
+  cursor: pointer;
+}
+
+.realm-holder-check > .realm-checkbox__box {
+  order: 1;
+  margin-right: 0.25rem;
+}
+
+.realm-holder-check:hover > .realm-checkbox__box {
+  border-color: var(--realm-ink);
+}
+
 .realm-option-card.realm-text-item-option {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

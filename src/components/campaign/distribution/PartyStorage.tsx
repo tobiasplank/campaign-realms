@@ -50,10 +50,9 @@ import { fly, FLIGHT_GAP_MS } from '../../../lib/ui/fly';
 import { showToast } from '../../../lib/ui/toast';
 import { CoinStacks, purseTotals } from '../currency/CoinPurse';
 import { formatPurse, purseLines } from '../currency/labels';
-import PortraitImage from '../../character/PortraitImage';
 import { loadItemTexts, type ItemTexts } from './itemTexts';
 import { itemsText } from './shared';
-import type { ShareFace } from './ShareCard';
+import HolderFace, { type HolderPicture } from '../shared/HolderFace';
 import { useChestGap } from './useChestGap';
 import { activeStages, defaultStage } from '../../../lib/items/conditions';
 import { loadConditionSettings } from '../../../lib/items/conditionStore';
@@ -72,7 +71,7 @@ interface PartyStorageProps {
   /** The caller's active characters in this party */
   ownCharacters: { id: string; name: string }[];
   nameOf: (characterId: string) => string;
-  faceOf: (characterId: string) => ShareFace | undefined;
+  faceOf: (characterId: string) => HolderPicture | undefined;
   sources: ContentSource[];
   /** Papers lie in the chest too while the documents are switched on */
   modules: PaperModules & Pick<CampaignModules, 'handouts'>;
@@ -303,7 +302,7 @@ export default function PartyStorage(props: PartyStorageProps) {
               return (
                 <li key={opened.entry.id} data-request={distributionId} className="py-3">
                   <div className="flex items-start gap-3">
-                    <Face face={props.faceOf(characterId)} />
+                    <HolderFace holder={characterId} picture={props.faceOf(characterId)} />
                     <div className="min-w-0 flex-1">
                       <p className="break-words text-sm font-semibold text-fg">{formatMessage(t.requestFrom, { character: props.nameOf(characterId) })}</p>
                       <p className="break-words text-xs text-fg-secondary">{opened.change.reason ? formatMessage(t.withReason, { things, reason: opened.change.reason }) : things}</p>
@@ -349,7 +348,7 @@ export default function PartyStorage(props: PartyStorageProps) {
               const [characterId, line] = Object.entries(opened.change.transfer ?? {})[0] ?? ['', { coins: {}, items: [] }];
               return (
                 <li key={opened.entry.id} className="flex items-start gap-3 py-3">
-                  <Face face={props.faceOf(characterId)} />
+                  <HolderFace holder={characterId} picture={props.faceOf(characterId)} />
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-sm font-semibold text-fg">{formatMessage(t.depositFrom, { character: props.nameOf(characterId) })}</p>
                     <p className="break-words text-xs text-fg-secondary">{thingsText(negateLine(line))}</p>
@@ -379,13 +378,5 @@ export default function PartyStorage(props: PartyStorageProps) {
         </div>
       )}
     </div>
-  );
-}
-
-function Face({ face }: { face: ShareFace | undefined }) {
-  return (
-    <span data-face className="shrink-0">
-      <PortraitImage portrait={face?.portrait ?? null} art={face?.art} alt="" className="realm-picture-rows__picture" />
-    </span>
   );
 }

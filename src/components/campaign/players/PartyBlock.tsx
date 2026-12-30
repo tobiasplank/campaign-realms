@@ -30,7 +30,7 @@ import { scrollBehavior } from '../../../lib/ui/motion';
 import { showToast } from '../../../lib/ui/toast';
 import type { CampaignModules } from '../../../types/database.types';
 import { dissolveParty, PartyForm } from '../workspace/CampaignParties';
-import type { ShareFace } from '../distribution/ShareCard';
+import type { HolderPicture } from '../shared/HolderFace';
 import type { PartyData } from '../workspace/usePartyData';
 import '../../../styles/party.css';
 
@@ -66,7 +66,7 @@ export interface PartyContext {
   /** Everyone who can be added to a party */
   everyone: readonly string[];
   nameOf: (id: string) => string;
-  faceOf: (id: string) => ShareFace | undefined;
+  faceOf: (id: string) => HolderPicture | undefined;
   /** Rules content, for the names of items in the storage */
   sources: ContentSource[];
   /** Which papers may lie in the storage, and where mentions on them lead */
