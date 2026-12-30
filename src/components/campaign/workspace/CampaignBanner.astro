@@ -1,21 +1,20 @@
 ---
 /**
- * CampaignBanner: head of the campaign dashboard. A narrow image strip in
- * the 8:1 banner crop (exactly the crop chosen in the settings at every
- * width), the title on it once the banner is wide enough (container query),
- * two lines of the description and what is going on right now.
- *
- * Title and description open a small overview (native <dialog>) with the
- * whole image and the full description.
+ * Head of the campaign's overview (redesign, stage 5): title, what is going
+ * on and the actions upon the campaign's own cover, or upon its painting
+ * while it has none. "What is it about?" opens the whole picture with the
+ * description (native <dialog>).
  */
 import Icon from '../../base/Icon.astro';
-import Artwork from '../../base/Artwork';
-import type { BannerPreset } from '../../../lib/art';
+import HeadPicture from '../../base/HeadPicture';
+import { bannerPresetOf, NIGHT_ART, type BannerPreset } from '../../../lib/art';
 import SessionControl from './SessionControl.astro';
-import { type Locale } from '../../../i18n';
-import { cropFrameStyleAttribute, type ImageCrop } from '../../../lib/images/crop';
-import '../../../styles/play.css';
-import '../../../styles/campaign.css';
+import WorldLine from '../dashboard/WorldLine';
+import { campaignWelcomePath } from '../../../lib/campaign/invites';
+import { characterEditPath, characterPath, NEW_CHARACTER_PATH, PREMADE_CHARACTERS_PATH } from '../../../lib/characters/paths';
+import type { Locale } from '../../../i18n';
+import type { ImageCrop } from '../../../lib/images/crop';
+import '../../../styles/dashboard.css';
 const { t } = Astro.locals;
 
 interface Props {
@@ -27,96 +26,110 @@ interface Props {
   /** Painted banner shown while the campaign has no image (`campaignBanner`) */
   fallback?: BannerPreset | null;
   isDm: boolean;
+  /** May invite members */
+  canInvite: boolean;
   campaignId: string;
+  /** Account whose keys open the date of the campaign's world; missing for platform admins, who hold none */
+  userId?: string;
   runningSession: { started_at: string; planned_end_at: string | null } | null;
   locale: Locale;
   /** The fight page, while the encounters module is on */
   fightHref?: string;
+  /** Where DM roles start a fight, while the encounters module is on */
+  encountersHref?: string;
+  /** A fight runs */
+  fights?: boolean;
+  /** A player's own character: its sheet, a draft to finish, or none yet; missing for DM roles and guests */
+  own?: { kind: 'sheet' | 'draft'; publicId: string } | { kind: 'none'; campaignPublicId: string };
+  /** Whose place the head names while they are together: a player's own character, for others all of them; empty without places */
+  characterIds?: string[];
+  /** The reader is a guest */
+  guest?: boolean;
 }
 
-const { title, description, imageUrl, crop, fallback = null, isDm, campaignId, runningSession, locale, fightHref } = Astro.props;
-const hasOverview = Boolean(description || imageUrl);
-const dialogId = `campaign-overview-${campaignId}`;
+const { title, description, imageUrl, crop, fallback, isDm, canInvite, campaignId, userId, runningSession, locale, fightHref, encountersHref, fights = false, own, characterIds = [], guest = false } = Astro.props;
+const b = (key: string) => t(`campaignDashboard.banner.${key}`);
+const idle = t('campaignSessions.noSession');
+const main =
+  own?.kind === 'sheet'
+    ? { href: characterPath(own.publicId), label: b('sheet') }
+    : own?.kind === 'draft'
+      ? { href: characterEditPath(own.publicId), label: b('finish') }
+      : own?.kind === 'none' && { href: `${NEW_CHARACTER_PATH}?campaign=${own.campaignPublicId}`, label: b('create') };
+const note = guest ? b('guest') : own?.kind === 'none' ? b('newcomer') : own?.kind === 'draft' ? b('draft') : null;
+/** One of our banners chosen as cover: shown as a painting, sharp on every screen */
+const preset = bannerPresetOf(imageUrl);
+const painting = preset ?? fallback ?? 'banner-forest';
+const dialogId = 'campaign-about';
+/** The part of the cover chosen in the settings stays in the middle */
+const at = crop && { x: Math.round((crop.x + crop.width / 2) * 100), y: Math.round((crop.y + crop.height / 2) * 100) };
 ---
 
-<div class="@container w-full shrink-0 mb-8">
-  <div class="realm-frame w-full shadow-xl">
-    <div class="realm-frame__media relative aspect-[8/1]">
-      {imageUrl ? (
-        <img src={imageUrl} alt="" style={cropFrameStyleAttribute(crop)} />
-      ) : fallback ? (
-        <Artwork id={fallback} sizes="100vw" eager className="realm-campaign-fallback" />
-      ) : (
-        <div class="absolute inset-0 realm-cover-placeholder" />
+<HeadPicture id={painting} night={imageUrl ? undefined : NIGHT_ART[painting]} own={imageUrl && !preset ? { src: imageUrl } : null} at={at} tall />
+<header class="realm-overview__head realm-on-picture">
+  <h1 class="realm-overview__title">{title}</h1>
+  <SessionControl
+    campaignId={campaignId}
+    runningSince={runningSession?.started_at ?? null}
+    plannedEndAt={runningSession?.planned_end_at ?? null}
+    locale={locale}
+    canControl={isDm}
+    fightHref={fightHref}
+    encountersHref={encountersHref}
+    fights={fights}
+    main={main || undefined}
+  >
+    {userId && (
+      <WorldLine slot="world" client:only="react" lang={locale} userId={userId} campaignId={campaignId} characterIds={characterIds} idle={idle}>
+        <p slot="fallback">&nbsp;</p>
+      </WorldLine>
+    )}
+    {!userId && <p slot="world">{idle}</p>}
+    {note && <p slot="note">{note}</p>}
+    <Fragment slot="actions">
+      {own?.kind === 'none' && (
+        <>
+          <span><a class="realm-btn realm-btn--ghost" href={`${PREMADE_CHARACTERS_PATH}?campaign=${own.campaignPublicId}`}>{b('premade')}</a></span>
+          <span><a class="realm-btn realm-btn--ghost" href={campaignWelcomePath(own.campaignPublicId)}>{b('bring')}</a></span>
+        </>
       )}
-      <div class="absolute inset-0 realm-cover-shade realm-banner-shade" />
-    </div>
-
-    <!-- Wide: the title sits on the strip (same 8:1 box, laid over it) -->
-    <div class="relative px-5 pt-4 @xl:absolute @xl:inset-x-0 @xl:top-0 @xl:aspect-[8/1] @xl:flex @xl:items-end @xl:px-6 @xl:pt-0 @xl:pb-3 pointer-events-none">
-      <h2 class="min-w-0 break-words @xl:truncate text-2xl @3xl:text-3xl font-serif font-bold tracking-wide text-heading realm-banner-title">{title}</h2>
-    </div>
-
-    <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5 pb-4 pt-2 @xl:px-6 @xl:pt-4">
-      {description ? (
-        <button
-          type="button"
-          class="group min-w-0 flex-1 basis-64 max-w-[50%] text-left"
-          data-overview-open={dialogId}
-          aria-haspopup="dialog"
-          aria-label={t('campaignDashboard.banner.open')}
-        >
-          <!-- Line breaks fold into spaces here, so the text runs on up to the ellipsis; the overview keeps them -->
-          <p class="text-sm text-fg-secondary leading-relaxed line-clamp-2 group-hover:text-fg">{description}</p>
-        </button>
-      ) : hasOverview ? (
-        <button type="button" class="realm-btn realm-btn--ghost realm-btn--sm" data-overview-open={dialogId} aria-haspopup="dialog">
-          <Icon name="image" />
-          {t('campaignDashboard.banner.open')}
-        </button>
-      ) : (
-        <span />
+      {canInvite && (
+        <span data-when="idle" hidden={runningSession !== null}>
+          <button type="button" class="realm-btn realm-btn--ghost" data-open-campaign-invites>{b('invite')}</button>
+        </span>
       )}
+      {/* While they lead a session, DM roles have more urgent actions */}
+      <span data-when={isDm ? 'idle' : undefined} hidden={isDm && runningSession !== null}>
+        <button type="button" class="realm-btn realm-btn--ghost" data-overview-open={dialogId} aria-haspopup="dialog">{b('about')}</button>
+      </span>
+    </Fragment>
+  </SessionControl>
+</header>
 
-      <!-- Right now: the running session; everyone sees the same line, DM roles get the buttons -->
-      <SessionControl
-        campaignId={campaignId}
-        runningSince={runningSession?.started_at ?? null}
-        plannedEndAt={runningSession?.planned_end_at ?? null}
-        locale={locale}
-        inline
-        canControl={isDm}
-        fightHref={fightHref}
-      />
+<dialog id={dialogId} class="realm-dialog" aria-labelledby={`${dialogId}-title`}>
+  <div class="realm-dialog__panel">
+    <div class="flex items-start justify-between gap-3 px-5 pt-4 pb-2">
+      <h2 id={`${dialogId}-title`} class="min-w-0 font-serif text-2xl font-medium leading-tight text-heading break-words">{b('about')}</h2>
+      <button type="button" class="realm-btn realm-btn--icon" data-overview-close aria-label={b('close')}>
+        <Icon name="close" size="1.5rem" />
+      </button>
+    </div>
+    <div class="space-y-4 overflow-y-auto px-5 pb-5">
+      {imageUrl && <img src={imageUrl} alt={b('imageAlt')} loading="lazy" class="realm-painted-picture mx-auto block max-h-[50vh] max-w-full object-contain" />}
+      <p class="font-serif text-xl font-semibold text-heading break-words">{title}</p>
+      <p class="text-fg leading-relaxed whitespace-pre-line break-words select-text">{description || b('noDescription')}</p>
     </div>
   </div>
-</div>
-
-{hasOverview && (
-  <dialog id={dialogId} class="realm-dialog" aria-labelledby={`${dialogId}-title`}>
-    <div class="realm-dialog__panel">
-      {imageUrl && (
-        <img src={imageUrl} alt={t('campaignDashboard.banner.imageAlt')} class="block w-full max-h-[50vh] object-contain bg-surface-sunken" />
-      )}
-      <div class="p-5 sm:p-6 space-y-3 overflow-y-auto">
-        <div class="flex items-start justify-between gap-3">
-          <h2 id={`${dialogId}-title`} class="font-serif text-xl font-bold text-heading break-words">{title}</h2>
-          <button type="button" class="realm-drawer__close" data-overview-close aria-label={t('campaignDashboard.banner.close')}>
-            <Icon name="close" />
-          </button>
-        </div>
-        {description && <p class="text-sm text-fg-secondary leading-relaxed whitespace-pre-line break-words">{description}</p>}
-      </div>
-    </div>
-  </dialog>
-)}
+</dialog>
 
 <script>
+  import { openModal } from '../../../lib/ui/modal';
+
   // Native dialog: Escape closes it on its own; the close button and a click on the backdrop do too
   document.querySelectorAll<HTMLButtonElement>('[data-overview-open]').forEach((button) => {
     const dialog = document.getElementById(button.dataset.overviewOpen ?? '');
     if (!(dialog instanceof HTMLDialogElement)) return;
-    button.addEventListener('click', () => dialog.showModal());
+    button.addEventListener('click', () => openModal(dialog));
     dialog.querySelector('[data-overview-close]')?.addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog) dialog.close();

@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 const COMPONENTS = join(import.meta.dirname, '../..');
 
 /** `useCampaignKeys` reports a failure only while there are no keys at all */
-const KEYS_ONLY = ['campaign/cockpit/CockpitWhereabouts.tsx', 'world/WorldApp.tsx'];
+const KEYS_ONLY = ['calendar/CalendarApp.tsx', 'campaign/cockpit/CockpitWhereabouts.tsx', 'world/WorldApp.tsx'];
 /** The message stands inside the case that nothing is loaded */
 const NOTHING_LOADED = ['maps/MapsApp.tsx', 'presentation/PicturesApp.tsx', 'presentation/TableApp.tsx'];
 /** Load once, or once more after their own save */

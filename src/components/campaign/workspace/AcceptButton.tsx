@@ -17,11 +17,13 @@ interface AcceptButtonProps {
   busy: boolean;
   disabled: boolean;
   onAccept: () => void;
+  /** `ghost`: bold words, where a painted button would be one too many */
+  variant?: 'primary' | 'ghost';
   dictionary: TranslationDictionary;
 }
 
-export function AcceptButton({ state, label, busy, disabled, onAccept, dictionary }: AcceptButtonProps) {
-  const shared = { size: 'sm', variant: 'primary', icon: 'check', busy, disabled: disabled || !mayAccept(state) } as const;
+export function AcceptButton({ state, label, busy, disabled, onAccept, variant = 'primary', dictionary }: AcceptButtonProps) {
+  const shared = { size: 'sm', variant, icon: variant === 'primary' ? 'check' : undefined, busy, disabled: disabled || !mayAccept(state) } as const;
   if (typeof state === 'object') {
     return (
       <ConfirmButton {...shared} confirmLabel={dictionary.unnamed.acceptAnyway} onConfirm={onAccept}>

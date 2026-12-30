@@ -1,16 +1,23 @@
 ---
 /**
- * SessionControl: DMs start and end play sessions
- * (plan section 8.8). In "keep last N sessions" mode, message retention
- * counts these sessions. Phase S: "Start session" opens SessionStartDialog
- * (until a time, for a while or open end), "Change play time" the same dialog
- * while it runs (SessionTimer.tsx). "End session" goes through SessionEndDialog, which knows about a
- * running fight. The bar at the top of the page shows it to every member.
+ * SessionControl: what is going on, and the actions beside it, in the head of
+ * the campaign's overview (plan section 8.8, phase S; redesign, stage 5).
+ * Everyone reads the same lines; DM roles start the session, change its play
+ * time and end it. "Start session" opens SessionStartDialog, "Change play
+ * time" the same dialog while it runs (SessionTimer.tsx), "End session" goes
+ * through SessionEndDialog, which knows about a running fight.
+ *
+ * One painted button: the session while none runs, then the fight; players
+ * open their sheet or get a character. Slot `world`: what the head says while
+ * no session runs, the day and place in the campaign's world; slot `actions`:
+ * more text actions.
  */
-import { type Locale } from '../../../i18n';
+import type { Locale } from '../../../i18n';
 import Button from '../../base/Button.astro';
-import Icon from '../../base/Icon.astro';
 import SessionStart from './SessionStart';
+import { messagesAttribute } from '../../../lib/ui/pageMessages';
+import { sessionLines } from '../../../lib/campaign/sessionLines';
+import '../../../styles/dashboard.css';
 const { t } = Astro.locals;
 
 interface Props {
@@ -20,20 +27,25 @@ interface Props {
   /** Planned end of the running session */
   plannedEndAt?: string | null;
   locale: Locale;
-  /** In a row (dashboard banner), aligned right, instead of stacked and centred */
-  inline?: boolean;
   /** The fight page, where a resumed fight goes on; missing while the module is off */
   fightHref?: string;
-  /** DM roles start, plan and end sessions; players see the same status line without buttons */
+  /** Where a fight starts; while one runs (`fights`, kept current by FightPill.tsx) the button leads to it */
+  encountersHref?: string;
+  fights?: boolean;
+  /** What a player does first here: opens the sheet, or gets a character */
+  main?: { href: string; label: string };
+  /** DM roles start, plan and end sessions */
   canControl?: boolean;
 }
 
-const { campaignId, runningSince, plannedEndAt = null, locale, inline = false, canControl = true, fightHref } = Astro.props;
+const { campaignId, runningSince, plannedEndAt = null, locale, canControl = true, fightHref, encountersHref, fights = false, main } = Astro.props;
 const running = runningSince !== null;
-// Time of day only: sessions are short, the date adds nothing
-const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: 'short' });
-const since = running ? timeFormat.format(new Date(runningSince)) : '';
-const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', { time: timeFormat.format(new Date(plannedEndAt)) }) : '';
+const texts = {
+  since: t('campaignSessions.runningSince', { time: '{time}' }),
+  left: t('campaignSessions.left', { left: '{left}', time: '{time}' }),
+  over: t('campaignSessions.leftOver', { time: '{time}' }),
+};
+const lines = sessionLines(runningSince === null ? null : { startedAt: runningSince, plannedEndAt }, texts, locale, Date.now());
 ---
 
 <!--
@@ -41,82 +53,93 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
   view of the session changes (start, end, new planned end), without a reload.
 -->
 <div
-  class:list={['flex flex-col gap-2', inline ? 'items-end ml-auto text-right' : 'items-center mt-5']}
+  id="campaign-session-control"
   data-session-control
+  data-fights={fights}
   data-campaign-id={campaignId}
   data-locale={locale}
   data-running-since={runningSince ?? ''}
   data-planned-end={plannedEndAt ?? ''}
-  data-text-running={t('campaignSessions.runningSince', { time: '{time}' })}
-  data-text-idle={t('campaignSessions.noSession')}
-  data-text-planned={t('campaignSessions.plannedEnd', { time: '{time}' })}
+  data-messages={messagesAttribute(texts)}
 >
-  <p class="text-xs text-fg-muted flex items-center gap-1.5">
-    <Icon name="clock" />
-    <span data-session-text>{running ? t('campaignSessions.runningSince', { time: since }) : t('campaignSessions.noSession')}</span>
-    <span class="text-fg-secondary" data-session-planned hidden={!plannedText}>· {plannedText}</span>
-  </p>
+  <div class="realm-overview__lines">
+    <div data-when="idle" hidden={running}><slot name="world" /></div>
+    <p data-session-text data-when="running" hidden={!running}>{lines.state}</p>
+    <p class="font-bold" data-session-left hidden={!lines.left}>{lines.left}</p>
+    <slot name="note" />
+  </div>
 
-  <!-- Second line: the actions (DM roles only) -->
-  {canControl && (
-    <div class:list={['flex flex-wrap items-center gap-2', inline ? 'justify-end' : 'justify-center']}>
-      <span data-when="running" hidden={!running}>
-        <Button variant="ghost" size="sm" data-session-action="plan">
-          {t('campaignSessions.changePlan')}
-        </Button>
+  <div class="realm-overview__actions">
+    {canControl && (
+      <>
+        <span class="realm-overview__main" data-when="idle" hidden={running}>
+          <Button variant="primary" data-session-action="start">{t('campaignSessions.start')}</Button>
+        </span>
+        {encountersHref && (
+          <span class="realm-overview__main" data-when="running" hidden={!running}>
+            <a href={encountersHref} class="realm-btn realm-btn--primary realm-btn--md" data-fight-start>{t('campaignDashboard.banner.fight')}</a>
+            {fightHref && <a href={fightHref} class="realm-btn realm-btn--primary realm-btn--md" data-fight-go>{t('campaignDashboard.banner.toFight')}</a>}
+          </span>
+        )}
+        <span data-when="running" hidden={!running}>
+          <Button variant="ghost" data-session-action="plan">{t('campaignSessions.changePlan')}</Button>
+        </span>
+        <span data-when="running" hidden={!running}>
+          <Button variant="ghost" data-session-action="end">{t('campaignSessions.end')}</Button>
+        </span>
+      </>
+    )}
+    {!canControl && main && (
+      <span class="realm-overview__main">
+        <a href={main.href} class="realm-btn realm-btn--primary realm-btn--md">{main.label}</a>
       </span>
-      <span data-when="running" hidden={!running}>
-        <Button variant="secondary" size="sm" data-session-action="end" loadingLabel={t('campaignSessions.working')}>
-          {t('campaignSessions.end')}
-        </Button>
-      </span>
-      <span data-when="idle" hidden={running}>
-        <Button variant="primary" size="sm" data-session-action="start">
-          {t('campaignSessions.start')}
-        </Button>
-      </span>
-    </div>
-  )}
+    )}
+    <slot name="actions" />
+  </div>
   {canControl && <SessionStart client:load campaignId={campaignId} lang={locale} userId={Astro.locals.user?.id} fightHref={fightHref} />}
 </div>
 
 <script>
   import { OPEN_SESSION_END_EVENT, OPEN_SESSION_PLAN_EVENT, OPEN_SESSION_START_EVENT, SESSION_CHANGED_EVENT } from '../../../lib/ui/campaignEvents';
-  import { formatMessage } from '../../../lib/ui/format';
+  import { pageMessages } from '../../../lib/ui/pageMessages';
   import { subscribeRealtime } from '../../../lib/realtime/client';
   import { fetchRunningSession } from '../../../lib/campaign/sessionsClient';
-  import type { RunningSession } from '../../../lib/campaign/sessionTimer';
-
-  type Session = Pick<RunningSession, 'startedAt' | 'plannedEndAt'>;
+  import { sessionLines, type SessionTimes } from '../../../lib/campaign/sessionLines';
 
   /** The dialogs behind the buttons: starting and planning ask for the end (SessionStartDialog), ending for a running fight (SessionEndDialog) */
   const DIALOGS: Record<string, string> = { start: OPEN_SESSION_START_EVENT, plan: OPEN_SESSION_PLAN_EVENT, end: OPEN_SESSION_END_EVENT };
 
-  document.querySelectorAll<HTMLElement>('[data-session-control]').forEach((root) => {
+  const root = document.getElementById('campaign-session-control');
+  if (root) {
     const campaignId = root.dataset.campaignId ?? '';
-    const timeFormat = new Intl.DateTimeFormat(root.dataset.locale, { timeStyle: 'short' });
-    const time = (iso: string) => timeFormat.format(new Date(iso));
+    const texts = pageMessages(root.id);
+    let session: SessionTimes | null = root.dataset.runningSince ? { startedAt: root.dataset.runningSince, plannedEndAt: root.dataset.plannedEnd || null } : null;
+    let timer = 0;
 
-    /** Shows the session as the server holds it now */
-    const apply = (session: Session | null) => {
+    /** Shows the session as the server holds it now, and the time left as it goes */
+    const show = () => {
+      window.clearTimeout(timer);
+      const { state, left } = sessionLines(session, { since: texts.since, left: texts.left, over: texts.over }, root.dataset.locale ?? 'en', Date.now());
       const text = root.querySelector<HTMLElement>('[data-session-text]');
-      const planned = root.querySelector<HTMLElement>('[data-session-planned]');
-      if (text) text.textContent = session ? formatMessage(root.dataset.textRunning ?? '', { time: time(session.startedAt) }) : (root.dataset.textIdle ?? '');
-      if (planned) {
-        planned.hidden = !session?.plannedEndAt;
-        planned.textContent = session?.plannedEndAt ? `· ${formatMessage(root.dataset.textPlanned ?? '', { time: time(session.plannedEndAt) })}` : '';
+      const rest = root.querySelector<HTMLElement>('[data-session-left]');
+      if (text && text.textContent !== state) text.textContent = state;
+      if (rest) {
+        rest.hidden = !left;
+        if (rest.textContent !== left) rest.textContent = left;
       }
       root.querySelectorAll<HTMLElement>('[data-when]').forEach((element) => {
-        const when = element.dataset.when;
-        element.hidden = when === 'idle' ? session !== null : session === null;
+        element.hidden = (element.dataset.when === 'idle') === (session !== null);
       });
-      root.dataset.runningSince = session?.startedAt ?? '';
-      root.dataset.plannedEnd = session?.plannedEndAt ?? '';
+      // Plan and place of the session stand on the page while it runs
+      document.querySelector('[data-overview]')?.toggleAttribute('data-runs', session !== null);
+      if (session?.plannedEndAt) timer = window.setTimeout(show, 15_000);
     };
+    show();
 
     const refresh = async () => {
       try {
-        apply(await fetchRunningSession(campaignId));
+        session = await fetchRunningSession(campaignId);
+        show();
       } catch (err) {
         console.error('[sessions] Reloading the session failed:', err);
       }
@@ -128,5 +151,5 @@ const plannedText = running && plannedEndAt ? t('campaignSessions.plannedEnd', {
     root.querySelectorAll<HTMLButtonElement>('[data-session-action]').forEach((button) =>
       button.addEventListener('click', () => window.dispatchEvent(new Event(DIALOGS[button.dataset.sessionAction ?? ''] ?? OPEN_SESSION_START_EVENT))),
     );
-  });
+  }
 </script>

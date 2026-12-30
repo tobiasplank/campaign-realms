@@ -4,10 +4,9 @@ import type { texts as english } from '../en/npcs';
 export const texts: typeof english = {
   npcs: {
     withoutParty: "NPCs ohne Gruppe",
-    dashboardHeading: "Nicht-Spieler-Charaktere",
-    dashboardText: "Zuletzt geändert oder hinzugefügt.",
-    dashboardCreate: "NPC erstellen",
-    showAll: "Alle anzeigen",
+    dashboardHeading: "NPCs",
+    dashboardCreate: "Erstellen",
+    showAll: "Alle ansehen",
     stranger: "Unbekannt",
     strangerPortrait: "Eine Gestalt im Schatten",
     intro: "Einmalige Nichtspielercharaktere dieser Kampagne: Händler, Herrscher, Gefährten und Rivalen. Wiederverwendbare Vorlagen wie eine Torwache sind Gemeine im Kampagneninhalt.",

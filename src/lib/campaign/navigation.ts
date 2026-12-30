@@ -124,9 +124,6 @@ export function playersArea(tab: string | null): CampaignArea {
   return tab === 'npcs' || tab === 'distribution' ? tab : 'characters';
 }
 
-/** Areas of the player management, which counts by itself what waits */
-export const PLAYER_AREAS: readonly CampaignArea[] = ['characters', 'npcs', 'members'];
-
 type Translate = (key: string) => string;
 
 /** Name of an entry; own characters are named in the browser, which alone can read their sheets (MenuNames.tsx) */

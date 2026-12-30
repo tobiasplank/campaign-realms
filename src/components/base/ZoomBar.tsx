@@ -21,16 +21,22 @@ interface ZoomBarProps {
   controls: { zoomIn: () => void; zoomOut: () => void; fit: () => void };
   percent: number;
   className: string;
-  /** Names the button that shows everything */
+  /** The button that shows everything stands first, with its name */
   named?: boolean;
   /** Further buttons in front */
   children?: ReactNode;
 }
 
 export default function ZoomBar({ labels: t, controls, percent, className, named = false, children }: ZoomBarProps) {
+  const fit = (
+    <Button variant="ghost" size="sm" aria-label={named ? undefined : t.fit} title={named ? undefined : t.fit} onClick={controls.fit}>
+      {named ? t.fit : <Icon name="maximize" />}
+    </Button>
+  );
   return (
     <div className={className} role="group" aria-label={t.zoom} data-map-panel="">
       {children}
+      {named && fit}
       <Button variant="ghost" size="sm" aria-label={t.zoomOut} title={t.zoomOut} onClick={controls.zoomOut}>
         <Icon name="minus" />
       </Button>
@@ -38,10 +44,7 @@ export default function ZoomBar({ labels: t, controls, percent, className, named
       <Button variant="ghost" size="sm" aria-label={t.zoomIn} title={t.zoomIn} onClick={controls.zoomIn}>
         <Icon name="plus" />
       </Button>
-      <Button variant="ghost" size="sm" aria-label={named ? undefined : t.fit} title={named ? undefined : t.fit} onClick={controls.fit}>
-        <Icon name="maximize" />
-        {named && t.fit}
-      </Button>
+      {!named && fit}
     </div>
   );
 }

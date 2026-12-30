@@ -7,18 +7,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { later } from '../base/Later';
 import Alert from '../base/Alert';
+import { LoadingNote } from '../base/Placeholder';
 import Button from '../base/Button';
 import SearchField from '../base/SearchField';
 import SegmentedControl from '../base/SegmentedControl';
-import Tabs, { tabPanelProps } from '../base/Tabs';
 import IdentityGate from '../identity/IdentityGate';
 import type { MentionSource } from './WorldEntry';
+import WorldAside from './WorldAside';
 import WorldFolders, { useFolders, WorldResults } from './WorldFolders';
+import { useWide } from '../maps/useWide';
 import { useWorldGraph } from './useWorldGraph';
 import type { Editing } from './NodeForm';
 import type { Articles } from './WorldPicture';
 import { usePersonLinks } from './PersonLinks';
 import { getTranslations, type Locale } from '../../i18n';
+import '../../styles/campaign.css';
 import '../../i18n/parts/campaign';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/identity';
@@ -42,9 +45,9 @@ import { useRealtime } from '../../lib/realtime/useRealtime';
 import type { WikiPayload } from '../../lib/wiki/entry';
 import { deleteWorldNode, descendantIds, importWorldNodes, planWikiImport, saveWorldNode, saveWorldSecret, searchWorld, worldTree, type WorldKind, type WikiSource } from '../../lib/world';
 import { NO_PERSON_LINKS } from '../../lib/world/secret';
+import { treeRoots } from '../../lib/world/treeLayout';
 import KeyEmpty from '../campaign/workspace/KeyEmpty';
 import '../../styles/world.css';
-import { tellArea } from '../../lib/ui/campaignEvents';
 
 // Loaded when they are shown (fix plan S8)
 const WhereaboutsEditor = later(() => import('./WhereaboutsEditor'), { spinner: true });
@@ -52,7 +55,6 @@ const WorldEntry = later(() => import('./WorldEntry'), { spinner: true });
 const NodeForm = later(() => import('./NodeForm'), { spinner: true, failed: (props) => props.onCancel() });
 const WorldTree = later(() => import('./WorldTree'), { spinner: true, className: 'min-h-64' });
 const WorldFound = later(() => import('./WorldFound'), { ahead: true });
-const CalendarPanel = later(() => import('../calendar/CalendarPanel'), { spinner: true });
 
 interface WorldAppProps {
   lang: Locale;
@@ -100,9 +102,10 @@ export default function WorldApp(props: WorldAppProps) {
 function World(props: WorldAppProps & { identity: Identity; dictionary: Dictionary }) {
   const { dictionary, identity } = props;
   const t = dictionary.world.page;
+  const wide = useWide();
   const { keys, failed } = useCampaignKeys(props.campaignId, identity);
   const [picked, setPicked] = useState<WorldView>(firstView);
-  const [filter, setKind] = useState<WorldKind>('any');
+  const [kind, setKind] = useState<WorldKind>('any');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -114,15 +117,12 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const [last, setLast] = useState<string | null>(null);
   // Entries and forms stand beside the folders
   const view: WorldView = selected || editing ? 'folders' : picked;
-  const kind: WorldKind = view === 'tree' ? 'any' : filter;
   const [wiki, setWiki] = useState<(WikiSource & { payload: WikiPayload })[] | null>(null);
   const [importing, setImporting] = useState(false);
-  const [tab, setTab] = useState<'register' | 'calendar' | 'whereabouts'>(() => {
-    const asked = new URLSearchParams(window.location.search).get('view');
-    return asked === 'calendar' || (props.isDm && asked === 'whereabouts') ? asked : 'register';
-  });
-  // The calendar is an entry of the menu of its own
-  useEffect(() => tellArea(tab === 'calendar' ? 'calendar' : 'world'), [tab]);
+  /** DM roles set where parties and characters are (plan 20261220_plan_session_and_sheet_polish.md, phase 6) */
+  const [placing, setPlacing] = useState(() => props.isDm && new URLSearchParams(window.location.search).get('view') === 'whereabouts');
+  /** Where the family tree puts its zoom: in the row of the filters */
+  const [tools, setTools] = useState<HTMLElement | null>(null);
   const world = useWorldGraph(props.campaignId, keys, identity, props.lang);
   const graph = world.graph;
   /** Someone else may delete or hide it meanwhile */
@@ -208,6 +208,7 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
   const results = useMemo(() => (graph && query.trim() ? searchWorld(graph, query, kind) : []), [graph, query, kind]);
   const importPlan = useMemo(() => (props.isDm && graph && wiki ? planWikiImport(props.campaignId, wiki, graph) : []), [props.isDm, graph, wiki, props.campaignId]);
   const node = selected && graph ? graph.byId.get(selected) ?? null : null;
+  const loose = useMemo(() => treeRoots(tree).loose.map((item) => item.node), [tree]);
   const folders = useFolders(tree, graph, kind, selected ?? found);
 
   const choose = (id: string | null) => {
@@ -316,116 +317,145 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
     { value: 'person', label: t.filterPersons },
   ];
 
-  return (
-    <div className="space-y-4">
-      <Tabs
-        tabs={[
-          { id: 'register', label: t.tabRegister, icon: 'globe' },
-          { id: 'calendar', label: dictionary.calendar.tab, icon: 'calendar' },
-          // DM roles set where parties and characters are (plan 20261220_plan_session_and_sheet_polish.md, phase 6)
-          ...(props.isDm ? [{ id: 'whereabouts' as const, label: dictionary.world.whereabouts.tab, icon: 'map-pin' as const }] : []),
-        ]}
-        value={tab}
-        onChange={setTab}
-        label={t.tabsLabel}
-        idPrefix="world"
-      />
-      <section {...tabPanelProps('world', 'calendar', tab === 'calendar')}>
-        {tab === 'calendar' && keys && <CalendarPanel campaignId={props.campaignId} keys={keys} identity={identity} isDm={props.isDm} lang={props.lang} labels={dictionary.calendar} />}
-      </section>
-      {props.isDm && (
-        <section {...tabPanelProps('world', 'whereabouts', tab === 'whereabouts')} className="realm-surface rounded-xl border border-line-subtle p-5">
-          {tab === 'whereabouts' && keys && (
-            <WhereaboutsEditor campaignId={props.campaignId} lang={props.lang} dictionary={dictionary} keys={keys} identity={identity} graph={graph} reloadGraph={world.reload} />
-          )}
-        </section>
-      )}
-      <section {...tabPanelProps('world', 'register', tab === 'register')} className="space-y-4">
-      {emptyWorld && (
-        <KeyEmpty
-          rows={['world']}
-          size="stage"
-          art="empty-world"
-          title={props.isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
-          action={(first) =>
-            props.isDm && (
-              <>
-                <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
-                  {first ? t.emptyPage.action : t.newEntry}
+  const newEntry = (className: string, label = t.newEntry) =>
+    props.isDm && (
+      <div className={className}>
+        <Button variant="primary" className="w-full" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
+          {label}
+        </Button>
+      </div>
+    );
+  const search = (
+    <SearchField
+      label={dictionary.world.search}
+      value={found ? (graph?.byId.get(found)?.payload.title ?? '') : query}
+      onChange={(value) => {
+        setFound(null);
+        setQuery(value);
+      }}
+      placeholder={dictionary.world.searchShort}
+      clearLabel={dictionary.world.clearSearch}
+      hideLabel
+    />
+  );
+  const views: { value: WorldView; label: string }[] = [
+    { value: 'tree', label: t.viewTree },
+    { value: 'folders', label: t.viewFolders },
+  ];
+  const viewSwitch = (
+    <SegmentedControl
+      options={wide ? views : views.toReversed()}
+      value={view}
+      onChange={pickView}
+      label={t.viewLabel}
+    />
+  );
+  const filterRow = <SegmentedControl options={filters} value={kind} onChange={setKind} label={t.filterLabel} className="realm-segmented--filter" />;
+  const whereabouts = props.isDm && (
+    <Button variant="ghost" size="sm" icon="map-pin" onClick={() => setPlacing(true)} disabled={!keys}>
+      {dictionary.world.whereabouts.tab}
+    </Button>
+  );
+  const takeOver = importPlan.length > 0 ? { count: importPlan.length, busy: importing, run: () => void runImport() } : null;
+  const aside = <WorldAside loose={loose} articles={articles} dictionary={dictionary} selected={view === 'tree' ? (found ?? last) : selected} isDm={props.isDm} takeOver={takeOver} onSelect={view === 'tree' ? openFromTree : choose} />;
+
+  if (placing && keys)
+    return (
+      <div className="realm-world space-y-6" data-own-head>
+        <header className="realm-on-picture space-y-2">
+          <Button variant="ghost" size="sm" icon="arrow-left" className="-ml-2" onClick={() => setPlacing(false)}>
+            {t.back}
+          </Button>
+          <h1 className="realm-module-header__title">{dictionary.world.whereabouts.tab}</h1>
+          <p>{dictionary.world.whereabouts.intro}</p>
+        </header>
+        <WhereaboutsEditor campaignId={props.campaignId} lang={props.lang} dictionary={dictionary} keys={keys} identity={identity} graph={graph} reloadGraph={world.reload} />
+      </div>
+    );
+  if (emptyWorld)
+    return (
+      <KeyEmpty
+        rows={['world']}
+        size="stage"
+        art="empty-world"
+        title={props.isDm ? t.emptyPage.title : t.emptyPage.playerTitle}
+        action={(first) =>
+          props.isDm && (
+            <>
+              {newEntry('', first ? t.emptyPage.action : t.newEntry)}
+              {takeOver && (
+                <Button variant="ghost" busy={importing} onClick={takeOver.run} title={t.importHint}>
+                  {formatMessage(t.importCodex, { count: takeOver.count })}
                 </Button>
-                {importPlan.length > 0 && (
-                  <Button variant="secondary" icon="link" busy={importing} onClick={() => void runImport()} title={t.importHint}>
-                    {formatMessage(t.importCodex, { count: importPlan.length })}
-                  </Button>
-                )}
-              </>
-            )
-          }
-        >
-          {props.isDm ? t.emptyPage.text : t.emptyPage.playerText}
-        </KeyEmpty>
-      )}
-      {!emptyWorld && (
-      <>
-      <div className="flex flex-wrap items-center gap-2">
-        <SegmentedControl
-          options={[
-            { value: 'tree', label: t.viewTree, icon: 'network' },
-            { value: 'folders', label: t.viewFolders, icon: 'list-tree' },
-          ]}
-          value={view}
-          onChange={pickView}
-          label={t.viewLabel}
-        />
-        {view === 'tree' && graph && (
-          <div className="relative min-w-0 max-sm:order-last basis-full sm:max-w-md sm:flex-1">
-            <SearchField
-              label={dictionary.world.search}
-              value={found ? (graph.byId.get(found)?.payload.title ?? '') : query}
-              onChange={(value) => {
-                setFound(null);
-                setQuery(value);
-              }}
-              placeholder={dictionary.world.search}
-              clearLabel={dictionary.world.clearSearch}
-              hideLabel
-            />
-            {query.trim() && !found && <WorldFound {...entries} results={results} graph={graph} onSelect={setFound} empty={dictionary.world.empty} />}
+              )}
+            </>
+          )
+        }
+      >
+        {props.isDm ? t.emptyPage.text : t.emptyPage.playerText}
+      </KeyEmpty>
+    );
+  if (view === 'tree')
+    return (
+      <div className="realm-world space-y-4" data-view="tree">
+        <div className="realm-module-top">
+          <div className="realm-module-search">
+            {search}
+            {query.trim() && !found && graph && <WorldFound {...entries} results={results} graph={graph} onSelect={setFound} empty={t.nothingFound} />}
             <p role="status" className="sr-only">
-              {found ? formatMessage(t.tree.found, { name: graph.byId.get(found)?.payload.title ?? '' }) : ''}
+              {found ? formatMessage(t.tree.found, { name: graph?.byId.get(found)?.payload.title ?? '' }) : ''}
             </p>
           </div>
-        )}
-        {props.isDm && (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {importPlan.length > 0 && (
-              <Button variant="secondary" icon="link" busy={importing} onClick={() => void runImport()} title={t.importHint}>
-                {formatMessage(t.importCodex, { count: importPlan.length })}
-              </Button>
-            )}
-            <Button variant="primary" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
-              <span className="max-sm:sr-only">{t.newEntry}</span>
-            </Button>
+          {newEntry('max-lg:hidden')}
+        </div>
+        <div className="realm-world-bar">
+          {viewSwitch}
+          {filterRow}
+          <div className="realm-world-tools" ref={setTools}>
+            {whereabouts}
           </div>
+        </div>
+        {!graph ? (
+          <LoadingNote>{dictionary.world.loading}</LoadingNote>
+        ) : (
+          <WorldTree tree={tree} graph={graph} folders={folders} articles={articles} dictionary={dictionary} found={found} last={last} onOpen={openFromTree} tools={tools} aside={aside} beside={loose.length > 0 || takeOver !== null} />
         )}
+        {graph && tree.length === 0 && <p className="text-fg-secondary">{t.nothingFound}</p>}
+        {newEntry('realm-module-new lg:hidden')}
       </div>
-      {view === 'tree' && !graph && <p className="text-xs text-fg-muted">{dictionary.world.loading}</p>}
-      {view === 'tree' && graph && <WorldTree tree={tree} graph={graph} folders={folders} articles={articles} dictionary={dictionary} found={found} last={last} onOpen={openFromTree} />}
-      {view === 'folders' && (
-      <div className="realm-world-split grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]" data-entry-open={node !== null || editing !== null}>
-        <section ref={list} className="realm-world-list scroll-mt-24 space-y-3 rounded-xl border border-line realm-surface p-4" aria-label={t.listLabel}>
-          <SegmentedControl options={filters} value={kind} onChange={setKind} label={t.filterLabel} />
-          <SearchField label={dictionary.world.search} value={query} onChange={setQuery} placeholder={dictionary.world.search} clearLabel={dictionary.world.clearSearch} hideLabel />
+    );
+  const entryOpen = node !== null || editing !== null;
+  return (
+      <div className="realm-world realm-world-split" data-view="folders" data-entry-open={entryOpen} data-own-head={entryOpen || undefined}>
+        <section ref={list} className="realm-world-list scroll-mt-24 space-y-4" aria-label={t.listLabel}>
+          {wide && viewSwitch}
+          {search}
+          {!wide && viewSwitch}
+          {(query.trim() || kind !== 'any') && filterRow}
           {!graph ? (
-            <p className="text-xs text-fg-muted">{dictionary.world.loading}</p>
+            <LoadingNote>{dictionary.world.loading}</LoadingNote>
           ) : (
-            <div className="realm-world-scroll">{query.trim() ? <WorldResults {...entries} results={results} graph={graph} /> : <WorldFolders {...entries} tree={tree} folders={folders} />}</div>
+            <div className="realm-world-scroll grid gap-8">
+              {query.trim() ? <WorldResults {...entries} results={results} graph={graph} /> : <WorldFolders {...entries} tree={tree} folders={folders} />}
+              {(query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-fg-secondary">{t.nothingFound}</p>}
+              {!query.trim() && aside}
+              {props.isDm && (
+                <div className="flex flex-wrap gap-x-4">
+                  {whereabouts}
+                  {entryOpen && (
+                    <Button variant="ghost" icon="plus" onClick={() => setEditing({ mode: 'new', parentId: null })} disabled={!keys}>
+                      {t.newEntry}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {newEntry('realm-module-new lg:hidden')}
+            </div>
           )}
-          {graph && graph.nodes.length > 0 && (query.trim() ? results.length === 0 : tree.length === 0) && <p className="text-xs text-fg-muted">{dictionary.world.empty}</p>}
         </section>
-        <section ref={entry} className="realm-world-entry scroll-mt-24 rounded-xl border border-line realm-surface p-5">
+        <section ref={entry} className="realm-world-entry scroll-mt-24">
           {!editing && node && (
-            <Button variant="ghost" size="sm" icon="arrow-left" className="realm-world-back" onClick={back}>
+            <Button variant="ghost" size="sm" icon="arrow-left" className="realm-world-back -ml-2 mb-2" onClick={back}>
               {t.back}
             </Button>
           )}
@@ -514,14 +544,13 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
               }}
             />
           ) : (
-            <p className="text-sm text-fg-muted">{t.nothingSelected}</p>
+            <div className="realm-on-picture space-y-4">
+              <h1 className="realm-module-header__title">{t.title}</h1>
+              <p>{t.nothingSelected}</p>
+              {newEntry('w-fit')}
+            </div>
           )}
         </section>
       </div>
-      )}
-      </>
-      )}
-      </section>
-    </div>
   );
 }

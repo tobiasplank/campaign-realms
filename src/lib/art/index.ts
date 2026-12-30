@@ -35,6 +35,9 @@ export type AuthScene = keyof typeof AUTH_SCENES;
 /** Banner presets of the campaign wizard: only painted ones */
 export const BANNER_PRESETS: readonly BannerPreset[] = BANNER_SLOTS.filter((id) => artFor(id) !== null);
 
+/** What a campaign's own painting becomes in the dark mode: the same place by night */
+export const NIGHT_ART: Partial<Record<BannerPreset, ArtId>> = { 'banner-forest': 'auth-camp' };
+
 /** The stable URL of an image (default width, WebP): the one a campaign stores for a preset banner */
 export const artUrl = (id: ArtId): string => `/art/${id}.webp`;
 

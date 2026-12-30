@@ -758,8 +758,7 @@ export const texts: typeof english = {
         rolls: "Nur Würfel",
       },
       send: "Senden",
-      quickNotes: "Notizen des DMs",
-      quickNotesPlayer: "Eigene Notizen",
+      quickNotes: "Deine Notizen",
     },
     moduleStatus: {
       active: "Aktiv",

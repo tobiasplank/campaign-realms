@@ -1,0 +1,8 @@
+{
+  "parts": {
+    "streams": "patch",
+    "world": "patch",
+    "dashboard": "patch"
+  },
+  "summary": "Keep the newest line at the table in view, name the bonus of every roll and the NPCs in the whereabouts"
+}

@@ -51,6 +51,6 @@ describe('the world register as folders', () => {
   });
 
   it('knows a symbol for every kind of entry', () => {
-    expect([worldIcon('city'), worldIcon('street'), worldIcon('organization'), worldIcon('creature')]).toEqual(['castle', 'map-pin', 'users', 'user']);
+    expect([worldIcon('city'), worldIcon('street'), worldIcon('organization'), worldIcon('creature')]).toEqual(['castle', 'map-pin', 'flag', 'user']);
   });
 });

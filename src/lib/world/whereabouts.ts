@@ -93,6 +93,14 @@ export function placeOfCharacter(characterId: string, whereabouts: WhereaboutsPa
   return null;
 }
 
+/** The one place these characters are at; null when they are apart. Who has no place set doesn't count. */
+export function sharedPlace(characterIds: readonly string[], whereabouts: WhereaboutsPayload, memberships: Memberships): string | null {
+  if (characterIds.some((id) => whereabouts.apart?.includes(id) && !whereabouts.characters[id])) return null;
+  const places = new Set(characterIds.flatMap((id) => placeOfCharacter(id, whereabouts, memberships) ?? []));
+  const [place] = places;
+  return places.size === 1 ? place : null;
+}
+
 /** A party's place set or cleared */
 export function withPartyPlace(whereabouts: WhereaboutsPayload, partyId: string, worldId: string | null): WhereaboutsPayload {
   const parties = { ...whereabouts.parties };

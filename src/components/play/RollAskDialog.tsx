@@ -10,6 +10,7 @@ import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/asks';
 import '../../i18n/parts/base';
 import '../../i18n/parts/characters';
+import { localDice } from '../../lib/play/dice';
 import type { RollAsk } from '../../lib/play/requests';
 import { formatMessage } from '../../lib/ui/format';
 import { RollModeSwitch } from './PlayPanel';
@@ -34,7 +35,7 @@ interface RollAskDialogProps {
 
 export default function RollAskDialog({ roll, more, character, roller, busy, onRoll, onDecline, onClose, dictionary }: RollAskDialogProps) {
   const t = dictionary.characters.play.requests;
-  const value = roll.type === 'd20' ? `d20 ${signed(roll.modifier)}` : roll.formula;
+  const value = localDice(roll.type === 'd20' ? `1d20${roll.modifier === 0 ? '' : signed(roll.modifier)}` : roll.formula, dictionary.characters.rolls);
   return (
     <Dialog
       open
@@ -55,9 +56,9 @@ export default function RollAskDialog({ roll, more, character, roller, busy, onR
     >
       <div className="space-y-4">
         <p className="text-sm text-fg-secondary">{t.rollHint}</p>
-        <div className="realm-tile flex items-center justify-between gap-4 p-4">
+        <div className="realm-surface flex items-center justify-between gap-4 px-5 py-4">
           <span className="font-semibold text-heading">{roll.label}</span>
-          <span className="font-mono text-lg font-bold text-fg">{value}</span>
+          <span className="font-serif text-2xl font-semibold text-heading">{value}</span>
         </div>
         {roll.type === 'd20' && <RollModeSwitch roller={roller} dictionary={dictionary} plain />}
       </div>

@@ -10,6 +10,7 @@ import TextField from '../base/TextField';
 import WorldPicker from './WorldPicker';
 import { PersonLinkFields, type PersonLinkData } from './PersonLinks';
 import type { Locale } from '../../i18n';
+import '../../styles/campaign.css';
 import '../../i18n/parts/codex';
 import '../../i18n/parts/world';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -78,13 +79,13 @@ export default function NodeForm(props: {
 
   return (
     <form
-      className="space-y-4"
+      className="max-w-3xl space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      <h2 className="font-serif text-xl font-bold text-heading">{previous ? t.editTitle : t.newTitle}</h2>
+      <h1 className="realm-module-header__title realm-on-picture mb-8">{previous ? t.editTitle : t.newEntry}</h1>
       {error && <Alert tone="danger">{error}</Alert>}
       <TextField label={labels.title} value={title} onChange={setTitle} maxLength={WORLD_LIMITS.title} required />
       <div className="grid gap-3 sm:grid-cols-2">

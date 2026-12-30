@@ -24,6 +24,12 @@
   opacity: var(--realm-head-strength, 1);
 }
 
+/* A place by day and by night: one painting for each mode */
+:root[data-mode="light"] .realm-head-picture [data-art-mode="dark"],
+:root:not([data-mode="light"]) .realm-head-picture [data-art-mode="light"] {
+  display: none;
+}
+
 /* By day dark script loses more to the painting than light script does at night */
 :root[data-mode="light"] .realm-head-picture img {
   opacity: var(--realm-head-strength, 0.85);

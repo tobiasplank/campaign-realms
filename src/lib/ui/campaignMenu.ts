@@ -79,15 +79,13 @@ function fitHeader(head: HTMLElement): void {
     const gap = parseFloat(getComputedStyle(now).columnGap) || 0;
     return [...now.children].reduce((sum, item) => sum + item.getBoundingClientRect().width + gap, -gap) - now.clientWidth;
   };
-  /** Grows evenly to both sides, or as far as there is room when that is not enough */
+  /** Grows to the right as far as there is room; the left edge stays that of the page */
   const grows = () => {
     head.style.setProperty('--realm-head-grow', '0px');
     const short = missing();
     if (short <= 0) return true;
-    return [short / 2 + 1, short + 1, window.innerWidth].some((grow) => {
-      head.style.setProperty('--realm-head-grow', `${Math.ceil(grow)}px`);
-      return missing() <= 0;
-    });
+    head.style.setProperty('--realm-head-grow', `${Math.ceil(short + 1)}px`);
+    return missing() <= 0;
   };
   const fit = () => {
     head.removeAttribute('data-tight');
