@@ -5,14 +5,15 @@
  * for a DM role sees it without the buttons.
  */
 import { useState, type ReactNode } from 'react';
-import ActionMenu from '../../base/ActionMenu';
+import ActionMenu, { type ActionMenuItem } from '../../base/ActionMenu';
 import Alert from '../../base/Alert';
 import Button from '../../base/Button';
-import ConfirmButton from '../../base/ConfirmButton';
+import { useConfirmation } from '../../base/ConfirmBar';
 import Icon from '../../base/Icon';
 import TextField from '../../base/TextField';
 import { CharacterHeader, type HeadParts } from '../../character/CharacterHeader';
 import type { TranslationDictionary } from '../../../i18n/en';
+import '../../../i18n/parts/base';
 import '../../../i18n/parts/npcs';
 import '../../../i18n/parts/npcPage';
 import { NpcProfileChanged } from '../../../lib/npcs/profileStore';
@@ -70,6 +71,11 @@ export default function NpcHead({
     await actions?.onReveal();
     setBusy(false);
   };
+  const confirmation = useConfirmation(dictionary.ui.cancel);
+  const menu = ({ editHref, unread, onCompare, onValues, onDelete }: NpcActions): ActionMenuItem[] => {
+    const values: ActionMenuItem[] = editHref || unread ? [...(onCompare ? [{ id: 'compare', label: p.templateMenu, icon: 'scroll-text' as const, onSelect: onCompare }] : []), { id: 'values', label: p.otherValues, icon: 'swap', onSelect: onValues }] : [];
+    return [...values, { id: 'delete', label: t.delete, icon: 'trash', tone: 'danger', separated: values.length > 0, onSelect: () => confirmation.ask({ key: 'delete', text: t.deleteConfirm, label: t.delete, run: onDelete }) }];
+  };
   return (
     <CharacterHeader
       portrait={portrait}
@@ -104,10 +110,10 @@ export default function NpcHead({
             <Button variant="secondary" size="sm" className="realm-sheet-head__whole" icon="user-plus" aria-haspopup="dialog" onClick={actions.onAssign}>
               {t.assign}
             </Button>
-            <ConfirmButton variant="secondary" tone="danger-hover" size="sm" className="realm-sheet-head__whole" icon="trash" confirmLabel={t.deleteConfirm} onConfirm={actions.onDelete}>
-              {t.delete}
-            </ConfirmButton>
-            {(actions.editHref || actions.unread) && <div className="realm-sheet-head__menu"><ActionMenu label={formatMessage(p.more, { name })} items={[...(actions.onCompare ? [{ id: 'compare', label: p.templateMenu, icon: 'scroll-text' as const, onSelect: actions.onCompare }] : []), { id: 'values', label: p.otherValues, icon: 'swap', onSelect: actions.onValues }]} /></div>}
+            <div className="realm-sheet-head__menu">
+              <ActionMenu label={formatMessage(p.more, { name })} items={menu(actions)} />
+            </div>
+            {confirmation.bar('delete')}
           </>
         )
       }

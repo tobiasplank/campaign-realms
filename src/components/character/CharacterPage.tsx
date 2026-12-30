@@ -18,7 +18,7 @@ import { RepairLinkContext } from './useRepairOffers';
 import { useInventoryLedger } from './useInventoryLedger';
 import CharacterSheetTabs from './sheet/CharacterSheetTabs';
 import Tag from '../base/Tag';
-import { CharacterHeader, OwnerActions, type HeadParts } from './CharacterHeader';
+import { CharacterHeader, LevelUpLink, OwnerActions, type HeadParts } from './CharacterHeader';
 import SheetLayout from './SheetLayout';
 import type { LevelUpNoticeProps } from './levelUp/LevelUpNotice';
 import { LEVEL_UP_EVENT } from '../../lib/characters/levelUpEvent';
@@ -439,11 +439,6 @@ function View({
             dictionary={dictionary}
             complete={record.status === 'complete'}
             name={name}
-            levelUpHref={canLevelUp ? characterLevelUpPath(record.publicId) : null}
-            onLevelUp={() => {
-              levelUpAsked.current = true;
-              window.dispatchEvent(new Event(LEVEL_UP_EVENT));
-            }}
             editHref={characterEditPath(record.publicId)}
             checkpointsHref={characterCheckpointsPath(record.publicId)}
             onDuplicate={() => void duplicate()}
@@ -452,7 +447,23 @@ function View({
             damaged={opened.damaged}
           />
         }
-        experience={playable && build ? xpBar(session, build.level) : undefined}
+        experience={
+          playable && build ? (
+            <div className="space-y-1">
+              {xpBar(session, build.level)}
+              {canLevelUp && (
+                <LevelUpLink
+                  href={characterLevelUpPath(record.publicId)}
+                  onLevelUp={() => {
+                    levelUpAsked.current = true;
+                    window.dispatchEvent(new Event(LEVEL_UP_EVENT));
+                  }}
+                  dictionary={dictionary}
+                />
+              )}
+            </div>
+          ) : undefined
+        }
       >
         {record.status !== 'complete' && <Tag variant="warning">{t.card.draft}</Tag>}
         {showApproval && campaign && <CampaignApproval need={approval} ownerIsDm={ownerIsDm} dictionary={dictionary} lang={lang} />}

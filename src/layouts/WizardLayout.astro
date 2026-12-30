@@ -18,7 +18,7 @@ interface Props {
   units?: UnitSystem;
   /** Wider page (character wizard: class cards with emblems) */
   wide?: boolean;
-  /** A painting behind the navbar and the top of the page (character sheets) */
+  /** A painting behind the navbar and the top of the page (character sheets); the dice stand in the navbar */
   picture?: ArtId;
 }
 
@@ -31,6 +31,7 @@ const user = Astro.locals.user;
     {picture && <div data-soft-picture><HeadPicture id={picture} /></div>}
     <AppNavbar sticky brandHref="/dashboard">
       {Astro.slots.has('clock') && <div slot="middle" class="hidden" data-session-clock></div>}
+      {picture && <div data-dice="always"></div>}
       {user && <ProfileDropdown user={user} />}
     </AppNavbar>
 

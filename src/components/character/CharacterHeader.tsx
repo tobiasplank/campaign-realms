@@ -92,7 +92,7 @@ export function CharacterHeader({
 
 /**
  * Edit and checkpoints as buttons, duplicate and delete in the menu with the
- * three dots; a level up is the painted button above them. Whoever may not
+ * three dots; Whoever may not
  * use them reads why (`lockedReason`, another member's character).
  */
 export function OwnerActions({
@@ -101,8 +101,6 @@ export function OwnerActions({
   name = '',
   editHref,
   checkpointsHref,
-  levelUpHref,
-  onLevelUp,
   onDuplicate,
   onDelete,
   busy = null,
@@ -115,10 +113,6 @@ export function OwnerActions({
   name?: string;
   editHref?: string;
   checkpointsHref?: string;
-  /** A level up is available */
-  levelUpHref?: string | null;
-  /** Celebrates the level before the wizard; a click for a new tab goes straight there */
-  onLevelUp?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => Promise<void> | void;
   busy?: 'duplicate' | 'delete' | null;
@@ -137,19 +131,6 @@ export function OwnerActions({
   ];
   return (
     <>
-      {levelUpHref && (
-        <a
-          className="realm-btn realm-btn--primary realm-sheet-head__whole w-full"
-          href={levelUpHref}
-          onClick={(event) => {
-            if (!onLevelUp || event.metaKey || event.ctrlKey || event.shiftKey) return;
-            event.preventDefault();
-            onLevelUp();
-          }}
-        >
-          {t.levelUp}
-        </a>
-      )}
       {editHref && (
         <a className={`realm-btn realm-btn--${complete ? 'secondary' : 'primary'} realm-btn--sm realm-sheet-head__whole`} href={editHref}>
           {complete && <Icon name="pencil" />}
@@ -169,5 +150,23 @@ export function OwnerActions({
       )}
       {confirmation.bar('delete')}
     </>
+  );
+}
+
+/** The way to the next level, beside the experience that brought it; `onLevelUp` celebrates it first, a click for a new tab goes straight there */
+export function LevelUpLink({ href, onLevelUp, dictionary }: { href: string; onLevelUp: () => void; dictionary: TranslationDictionary }) {
+  return (
+    <a
+      className="realm-btn realm-btn--secondary realm-btn--sm -ml-2.5"
+      href={href}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        onLevelUp();
+      }}
+    >
+      <Icon name="level-up" />
+      {dictionary.characters.card.levelUp}
+    </a>
   );
 }

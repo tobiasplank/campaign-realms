@@ -1,0 +1,4 @@
+{
+  "parts": { "character-sheet": "minor", "players": "patch" },
+  "summary": "Keep one main button per view of a sheet, put dice and the way back into its bar, delete an NPC from its menu, and count the darts and rays of a spell"
+}

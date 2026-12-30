@@ -12,7 +12,7 @@ import type { TranslationDictionary } from '../../../i18n/en';
 import '../../../i18n/parts/characters';
 import '../../../i18n/parts/spellbook';
 import type { RulesContent } from '../../../lib/rules/srd521/content';
-import { spellAt, withModifier } from '../../../lib/rules/srd521/spellFacts';
+import { spellAt, timesDice, withModifier, type SpellAtLevel } from '../../../lib/rules/srd521/spellFacts';
 import { castableNow, mainChoice, type CastChoice, type CastingStats, type SheetCast, type SpellbookEntry } from '../../../lib/play/spellbook';
 import { localDice } from '../../../lib/play/dice';
 import { castAnnouncement } from '../../../lib/campaign/rollAnnounce';
@@ -68,16 +68,18 @@ export default function SpellCasting({ entry, content, labels, dictionary, local
 
   const ways = entry.level > 0 ? (choices ?? []) : [];
   const chosen = (picked !== null && ways[picked]?.usable ? ways[picked] : null) ?? mainChoice(ways);
+  /** What one roll covers: every ray has an attack of its own, darts hit together */
+  const together = (at: SpellAtLevel) => at.damage.map((damage) => (facts.attack || !at.shots ? damage : { ...damage, dice: timesDice(damage.dice, at.shots) }));
   const diceAt = (level: number, critical = false): string | null => {
     const at = spellAt(facts, entry.level, level, characterLevel);
-    const text = at.damage.length > 0 ? at.damage.map((damage) => localDice(withModifier(damage, modifier), dictionary.characters.rolls)).join(' + ') : at.heal ? localDice(at.heal.dice, dictionary.characters.rolls) : null;
+    const text = at.damage.length > 0 ? together(at).map((damage) => localDice(withModifier(damage, modifier), dictionary.characters.rolls)).join(' + ') : at.heal ? localDice(at.heal.dice, dictionary.characters.rolls) : null;
     return text && formatMessage(at.damage.length > 0 ? (critical ? t.card.rollCritical : t.card.rollDamage) : t.card.rollHealing, { dice: text });
   };
   const rollEffect = (level: number, critical = false) => {
     if (!roller) return;
     const at = spellAt(facts, entry.level, level, characterLevel);
     if (at.damage.length > 0) {
-      for (const damage of at.damage) roller.formula('damage', formatMessage(critical ? t.card.criticalLabel : t.card.damageLabel, { spell: name }), withModifier(damage, modifier), { critical });
+      for (const damage of together(at)) roller.formula('damage', formatMessage(critical ? t.card.criticalLabel : t.card.damageLabel, { spell: name }), withModifier(damage, modifier), { critical });
     } else if (at.heal) {
       roller.formula('dice', formatMessage(t.card.healingLabel, { spell: name }), at.heal.modifier ? `${at.heal.dice} + ${modifier}` : at.heal.dice);
     }

@@ -839,7 +839,12 @@ export const texts = {
       spendUseForTempHp: "Use: +{amount} temporary HP",
       roll: "Roll {label}",
       rollHint: "Click a value to roll.",
-      rollsCounting: "{conditions}: counts in your rolls by itself.",
+      rollsCounting: {
+        advantage: "{conditions}: Advantage counts in your rolls.",
+        disadvantage: "{conditions}: Disadvantage counts in your rolls.",
+        autoFail: "{conditions}: Strength and Dexterity saving throws fail.",
+        penalty: "{conditions}: a penalty of {penalty} counts in your rolls.",
+      },
       rollHintTouch: "Tap a value to roll.",
       attacks: "Attacks",
       attack: "Attack",

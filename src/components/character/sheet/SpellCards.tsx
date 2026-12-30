@@ -52,11 +52,13 @@ export function SpellRow({ entry, content, labels, dictionary, locale, character
   const hit = facts.attack ? labels.modifier(stats.attackBonus) : facts.save ? formatMessage(t.card.save, { ability: labels.abilityShort(facts.save), dc: stats.saveDc }) : null;
   const does = [hit, effectText(base, facts, dictionary, stats.modifier ?? 0), areaText(base.area, t, locale), ...extrasOf(base, t, locale).filter((text) => text !== t.card.higherText)].filter(Boolean).join(' · ');
   const spent = entry.level > 0 && !entry.bookOnly && choices !== null && !castableNow(choices) && !choices.some(({ usable }) => usable);
+  const castingTime = labels.text(data.castingTime).split(',')[0];
   const how = [
-    labels.text(data.castingTime).split(',')[0],
+    castingTime,
     labels.text(data.range),
     data.concentration ? t.card.concentration : null,
-    data.ritual ? t.card.ritual : null,
+    // "Action or Ritual" says it already
+    data.ritual && !castingTime.toLowerCase().includes(t.card.ritual.toLowerCase()) ? t.card.ritual : null,
     entry.always ? t.card.alwaysPrepared : null,
     free ? formatMessage(t.card.free, { left: free.left, max: free.max, rest: t.card.rests[free.recharge] }) : null,
     ...entry.sources.flatMap((source) =>

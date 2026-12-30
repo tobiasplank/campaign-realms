@@ -39,7 +39,10 @@ export function effectText(at: SpellAtLevel, facts: SpellFacts, dictionary: Tran
   const t = dictionary.spellbook.card;
   const rolls = dictionary.characters.rolls;
   const types = dictionary.vocabulary.damageTypes;
-  if (at.damage.length > 0) return at.damage.map((entry) => [localDice(withModifier(entry, healMod), rolls), entry.type ? types[entry.type] : null].filter(Boolean).join(' ')).join(' + ');
+  if (at.damage.length > 0) {
+    const each = at.damage.map((entry) => [localDice(withModifier(entry, healMod), rolls), entry.type ? types[entry.type] : null].filter(Boolean).join(' ')).join(' + ');
+    return at.shots ? formatMessage(dictionary.vocabulary.values.times, { count: at.shots, damage: each }) : each;
+  }
   if (at.heal) return at.heal.modifier ? formatMessage(t.healMod, { dice: localDice(at.heal.dice, rolls), mod: healMod }) : formatMessage(t.heal, { dice: localDice(at.heal.dice, rolls) });
   if (facts.conditions.length > 0) return facts.conditions.map((condition) => dictionary.vocabulary.conditions[condition]).join(', ');
   return null;
@@ -48,7 +51,8 @@ export function effectText(at: SpellAtLevel, facts: SpellFacts, dictionary: Tran
 /** What a level adds besides damage and healing: more targets, a bigger area, Hit Points */
 export function extrasOf(at: SpellAtLevel, t: Labels, locale: string): string[] {
   const extras: string[] = [];
-  if (at.more && at.more.count > 0) extras.push(formatMessage(t.card.more[at.more.noun], { count: at.more.count }));
+  // Darts and rays are counted with their damage
+  if (at.more && at.more.count > 0 && !at.shots) extras.push(formatMessage(t.card.more[at.more.noun], { count: at.more.count }));
   if (at.bonus) extras.push(formatMessage(t.card.bonus[at.bonus.target], { amount: at.bonus.amount }));
   if (at.text) extras.push(t.card.higherText);
   void locale;

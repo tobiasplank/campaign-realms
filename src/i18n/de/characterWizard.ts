@@ -102,7 +102,7 @@ export const texts: typeof english = {
       saveDc: "Zauberrettungswurf-SG",
       attack: "Zauberangriff",
       slots: "Zauberplätze",
-      slotLevel: "{level}. Grad: {count}",
+      slotLevel: "Grad {level}: {count}",
       pactSlots: "Paktplätze: {count} des {level}. Grades",
       alwaysPreparedTitle: "Immer vorbereitet",
       alwaysPreparedText: "Diese Zauber stammen aus deinen Merkmalen und zählen nicht gegen deine vorbereiteten Zauber.",

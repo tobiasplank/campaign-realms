@@ -7,8 +7,12 @@ const names = (list: ReturnType<typeof activeConditions>) => list.map((entry) =>
 
 describe('active conditions', () => {
   it('names the conditions that change own rolls, once and by what brought them', () => {
-    expect(countingConditions(activeConditions(['poisoned', 'charmed'], 0, false), 0)).toEqual(['poisoned']);
-    expect(countingConditions(activeConditions([], 2, true), 2)).toEqual(['unconscious', 'exhaustion']);
+    expect(countingConditions(activeConditions(['poisoned', 'charmed'], 0, false), 0)).toEqual([{ effect: 'disadvantage', conditions: ['poisoned'] }]);
+    expect(countingConditions(activeConditions([], 2, true), 2)).toEqual([
+      { effect: 'disadvantage', conditions: ['unconscious'] },
+      { effect: 'autoFail', conditions: ['unconscious'] },
+      { effect: 'penalty', conditions: ['exhaustion'] },
+    ]);
     expect(countingConditions([], 0)).toEqual([]);
   });
 

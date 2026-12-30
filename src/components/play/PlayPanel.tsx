@@ -318,7 +318,7 @@ export default function PlayPanel({ state, limits, onChange, roller, dictionary,
           ))}
           </div>
           {!roller.asks && !dead && !stable && (
-            <Button variant="primary" className="mt-2 w-full" onClick={rollDeathSave}>
+            <Button variant="primary" className="mt-4 w-full" onClick={rollDeathSave}>
               {t.rollDeathSave}
             </Button>
           )}

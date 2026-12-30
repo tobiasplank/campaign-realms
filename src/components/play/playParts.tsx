@@ -29,7 +29,7 @@ import { localDice } from '../../lib/play/dice';
 import { formatMessage } from '../../lib/ui/format';
 import type { RulesLabels } from '../character/labels';
 import type { RollConditions, Roller } from './useRoller';
-import { countingConditions } from '../../lib/play/conditions';
+import { countingConditions, exhaustionPenalty } from '../../lib/play/conditions';
 import '../../styles/play.css';
 
 export type PlayLabels = TranslationDictionary['characters']['play'];
@@ -438,12 +438,15 @@ export function RollModeSwitch({ roller, dictionary, plain = false, conditions, 
           <span className="hidden pointer-coarse:inline">{t.rollHintTouch}</span>
         </>
       )}
-      {counting.length > 0 && (
-        <p className="flex basis-full items-center gap-1.5 text-warning">
+      {counting.map(({ effect, conditions: named }) => (
+        <p key={effect} className="flex basis-full items-center gap-1.5 text-warning">
           <Icon name="info" className="shrink-0" />
-          {formatMessage(t.rollsCounting, { conditions: new Intl.ListFormat(lang, { type: 'conjunction' }).format(counting.map((condition) => dictionary.vocabulary.conditions[condition])) })}
+          {formatMessage(t.rollsCounting[effect], {
+            conditions: new Intl.ListFormat(lang, { type: 'conjunction' }).format(named.map((condition) => dictionary.vocabulary.conditions[condition])),
+            penalty: exhaustionPenalty(conditions?.exhaustion ?? 0),
+          })}
         </p>
-      )}
+      ))}
     </div>
   );
 }
