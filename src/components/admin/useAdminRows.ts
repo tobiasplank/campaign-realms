@@ -81,7 +81,8 @@ export function useAdminRows<T extends { id: string }>({ rows, total, url, rowsP
       return false;
     } finally {
       setBusyId(null);
-      window.setTimeout(() => keepFocus(id));
+      // The list shows the change first
+      window.setTimeout(() => keepFocus(id), 100);
     }
   };
 
