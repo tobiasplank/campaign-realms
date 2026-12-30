@@ -474,45 +474,48 @@ function World(props: WorldAppProps & { identity: Identity; dictionary: Dictiona
             </Button>
           )}
           {editing && keys && graph ? (
-            <NodeForm
-              key={editing.mode === 'edit' ? editing.node.id : `new-${editing.parentId ?? ''}`}
-              editing={editing}
-              graph={graph}
-              lang={props.lang}
-              wiki={props.isDm ? wiki : null}
-              links={links}
-              dictionary={dictionary}
-              onCancel={unsaved.leave}
-              onSave={async (input, previous, personLinks) => {
-                // The DM automat may have moved hidden links since the form opened: the same entry, only stored anew
-                const now = previous ? graph.byId.get(previous.id) : undefined;
-                const base = now && previous && now.visibility === previous.visibility && JSON.stringify(now.payload) === JSON.stringify(previous.payload) ? now : previous;
-                const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, base, keys, identity);
-                if (links && personLinks) {
-                  try {
-                    await saveWorldSecret(props.campaignId, id, personLinks, links.secrets.get(id) ?? null, keys, identity);
-                    await links.reload();
-                  } catch (err) {
-                    console.error('[world] Saving person links failed:', err);
-                    showToast(dictionary.world.combat.saveFailed, 'danger');
+            <div {...unsaved.watch}>
+              <NodeForm
+                key={editing.mode === 'edit' ? editing.node.id : `new-${editing.parentId ?? ''}`}
+                editing={editing}
+                graph={graph}
+                lang={props.lang}
+                wiki={props.isDm ? wiki : null}
+                links={links}
+                dictionary={dictionary}
+                onCancel={unsaved.leave}
+                onSave={async (input, previous, personLinks) => {
+                  // The DM automat may have moved hidden links since the form opened: the same entry, only stored anew
+                  const now = previous ? graph.byId.get(previous.id) : undefined;
+                  const base = now && previous && now.visibility === previous.visibility && JSON.stringify(now.payload) === JSON.stringify(previous.payload) ? now : previous;
+                  const id = await saveWorldNode({ campaignId: props.campaignId, ...input }, base, keys, identity);
+                  if (links && personLinks) {
+                    try {
+                      await saveWorldSecret(props.campaignId, id, personLinks, links.secrets.get(id) ?? null, keys, identity);
+                      await links.reload();
+                    } catch (err) {
+                      console.error('[world] Saving person links failed:', err);
+                      showToast(dictionary.world.combat.saveFailed, 'danger');
+                    }
                   }
-                }
-                // Players must not find a hidden place on a map: only then it counts as hidden
-                const offMaps =
-                  previous?.visibility !== 'party' ||
-                  input.visibility === 'party' ||
-                  (await import('../../lib/maps/marksStore')
-                    .then(({ takeOffMaps }) => takeOffMaps(props.campaignId, id, keys, identity))
-                    .catch((err: unknown) => {
-                      console.error('[world] Taking a hidden place off the maps failed:', err instanceof Error ? err.name : 'unknown');
-                      return false;
-                    }));
-                await world.reload();
-                choose(id);
-                if (offMaps) showToast(t.saved, 'success');
-                else showToast(formatMessage(t.stillOnMaps, { name: input.title }), 'warning');
-              }}
-            />
+                  // Players must not find a hidden place on a map: only then it counts as hidden
+                  const offMaps =
+                    previous?.visibility !== 'party' ||
+                    input.visibility === 'party' ||
+                    (await import('../../lib/maps/marksStore')
+                      .then(({ takeOffMaps }) => takeOffMaps(props.campaignId, id, keys, identity))
+                      .catch((err: unknown) => {
+                        console.error('[world] Taking a hidden place off the maps failed:', err instanceof Error ? err.name : 'unknown');
+                        return false;
+                      }));
+                  await world.reload();
+                  choose(id);
+                  if (offMaps) showToast(t.saved, 'success');
+                  else showToast(formatMessage(t.stillOnMaps, { name: input.title }), 'warning');
+                }}
+              />
+              {unsaved.question}
+            </div>
           ) : node && graph ? (
             <WorldEntry
               key={node.id}

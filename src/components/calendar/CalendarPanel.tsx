@@ -184,7 +184,8 @@ export default function CalendarPanel(props: CalendarPanelProps) {
 function MonthView({ calendar, labels: t, picked, onPick }: { calendar: CalendarPayload; labels: Labels; picked: GameDate | null; onPick?: (date: GameDate) => void }) {
   const [shown, setShown] = useState({ year: calendar.current.year, month: calendar.current.month });
   // Follows the date when it moves to another month
-  useEffect(() => setShown({ year: calendar.current.year, month: calendar.current.month }), [calendar.current.year, calendar.current.month]);
+  const { year: nowYear, month: nowMonth } = calendar.current;
+  useEffect(() => setShown({ year: nowYear, month: nowMonth }), [nowYear, nowMonth]);
   const month = Math.min(shown.month, calendar.months.length - 1);
   const grid = useMemo(() => monthGrid(calendar, shown.year, month), [calendar, shown.year, month]);
   const heads = useMemo(() => shortWeekdays(calendar.weekdays), [calendar.weekdays]);
