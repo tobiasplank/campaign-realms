@@ -58,6 +58,7 @@ import type { RollAsk } from '../../lib/play/requests';
 
 // Loaded when they are shown (fix plan S8)
 const RestChoicesPanel = later(() => import('./RestChoicesPanel'), { spinner: true });
+const RollCard = later(() => import('./RollCard'));
 const EncounterLink = later(() => import('../encounters/EncounterLink'));
 const AskedRolls = later(() => import('./AskedRolls'));
 const RepairOfferDialog = later(() => import('../character/sheet/RepairOfferDialog'));
@@ -452,6 +453,7 @@ export function PlayableSheet({
     <RepairOffersContext.Provider value={repairOffers}>
     <PortraitDropProvider>
       {care && repairOffers && repairOffers.incoming.length > 0 && <RepairOfferDialog offers={repairOffers} care={care} labels={labels} dictionary={dictionary} />}
+      <RollCard dictionary={dictionary} />
       <SheetLayout head={head(parts)} down={currentHp(play.state, limits) <= 0}>
       {opened.stateDamaged && <Alert tone="warning">{t.stateDamaged}</Alert>}
       {play.failed && <Alert tone="danger">{t.saveFailed}</Alert>}

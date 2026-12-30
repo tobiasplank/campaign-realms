@@ -18,6 +18,7 @@ import { getTranslations, type Locale } from '../../i18n';
 import '../../i18n/parts/characters';
 import type { TranslationDictionary } from '../../i18n/en';
 import { useDicePlace } from './dicePlace';
+import { registerRollList } from '../../lib/play/rollCard';
 import type { RollEntry } from '../../lib/play/rollLog';
 import '../../styles/play.css';
 import '../../styles/campaign.css';
@@ -62,7 +63,11 @@ export default function RollLogButton({ userId, lang, dictionary: given, onRoll,
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (taken || (general && !place)) return null;
+  const hiddenHere = taken || (general && !place);
+  // The card of a roll leads here
+  useEffect(() => (hiddenHere ? undefined : registerRollList(() => setOpen(true))), [hiddenHere]);
+
+  if (hiddenHere) return null;
   const panel = open && (
     <RollLogPanel
       id={panelId}

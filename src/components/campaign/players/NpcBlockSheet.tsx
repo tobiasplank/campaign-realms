@@ -8,6 +8,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import Alert from '../../base/Alert';
 import DetailDrawer from '../../base/DetailDrawer';
 import Icon from '../../base/Icon';
+import { later } from '../../base/Later';
 import CharacterSheetTabs from '../../character/sheet/CharacterSheetTabs';
 import CoreStats, { ArmorValue } from '../../character/sheet/CoreStats';
 import SheetLayout from '../../character/SheetLayout';
@@ -40,6 +41,8 @@ import { useBlockUses, type BlockStore } from './useBlockUses';
 import { useNpcGear } from './useNpcGear';
 import NpcBlockActions, { blockEntries, ownEntries } from './NpcBlockActions';
 import type { NpcSheetProps } from './npcSheet';
+
+const RollCard = later(() => import('../../play/RollCard'));
 
 /** A stat block has no class features and no spells of its own list; its creatures are nobody's companions */
 const NOTHING_GONE: ReadonlySet<string> = new Set();
@@ -204,6 +207,7 @@ export default function NpcBlockSheet({
   return (
     <>
       {top(play.saving)}
+      <RollCard dictionary={dictionary} />
       <SheetLayout
         head={head({
           about: [blockTitle, formatMessage(t.statBlock.cr, { cr: formatChallengeRating(data.challengeRating) })].join(', '),

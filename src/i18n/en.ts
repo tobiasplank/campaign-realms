@@ -68,6 +68,7 @@ import { texts as planning } from './en/planning';
 import { texts as logs } from './en/logs';
 import { texts as versions } from './en/versions';
 import { texts as admin } from './en/admin';
+import { texts as rollCard } from './en/rollCard';
 import { texts as server } from './en/server';
 import { texts as imageUpload } from './en/imageUpload';
 import { texts as wizardDialogs } from './en/wizardDialogs';
@@ -138,6 +139,7 @@ export const en = {
   ...logs,
   ...versions,
   ...admin,
+  ...rollCard,
   ...server,
   ...imageUpload,
   ...wizardDialogs,

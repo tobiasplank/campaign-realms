@@ -1,6 +1,6 @@
 /**
  * Rolling from the interactive sheet: rolls the dice, writes the roll log and
- * shows the result as a toast. The advantage mode applies to the next d20
+ * shows the result in the card of the page (RollCard) or as a toast. The advantage mode applies to the next d20
  * roll only, then falls back to normal.
  *
  * With `conditions` the character's conditions change their own d20 rolls
@@ -22,6 +22,7 @@ import type { Ability, Condition, Skill } from '../../lib/srd/schema';
 import type { TraitRollMode } from '../../lib/rules/srd521/grantEffects';
 import { pushRoll, type RollEntry, type RollKind } from '../../lib/play/rollLog';
 import type { RollFollowUp } from '../../lib/play/requests';
+import { showRoll } from '../../lib/play/rollCard';
 import { formatMessage } from '../../lib/ui/format';
 import { showActionToast, showRollToast } from '../../lib/ui/toast';
 import { keptDie, rerollRollOf, type RerollChoice } from '../../lib/play/rerolls';
@@ -30,6 +31,9 @@ import { sheetRollAnnouncement, unrolledAnnouncement } from '../../lib/campaign/
 import { useRollStream } from './RollStream';
 
 type RollLabels = TranslationDictionary['characters']['rolls'];
+
+/** Rolls that nothing is booked by, so they can simply be made once more */
+const REPEATABLE: readonly RollKind[] = ['check', 'save', 'skill', 'initiative'];
 
 /** Dice as the player reads them: `12 | 7` for advantage, `3 + 5` for damage */
 export function rollDetail(entry: RollEntry, labels: RollLabels): string {
@@ -40,7 +44,8 @@ export function rollDetail(entry: RollEntry, labels: RollLabels): string {
   return `${formatMessage(labels.detail, { dice, modifier }).trim()}${mode}`;
 }
 
-export function announce(entry: RollEntry, labels: RollLabels, note?: string, action?: { label: string; run: () => void }): void {
+function announce(entry: RollEntry, labels: RollLabels, shared: boolean, note?: string, action?: { label: string; run: () => void }, again?: () => void): void {
+  if (showRoll({ entry, shared, ...(note ? { note } : {}), ...(action ? { action } : {}), ...(again ? { again } : {}) })) return;
   const natural = entry.natural === 'critical' ? ` · ${labels.critical}` : entry.natural === 'fumble' ? ` · ${labels.fumble}` : '';
   const message = `${formatMessage(labels.result, { label: entry.label, total: entry.total })} (${rollDetail(entry, labels)})${natural}${note ? ` · ${note}` : ''}`;
   const tone = entry.natural === 'fumble' ? 'warning' : 'success';
@@ -97,7 +102,7 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
   const stream = useRollStream();
 
   const d20 = useCallback(
-    (kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill, ask?: string) => {
+    function roll(kind: RollKind, label: string, base: number, ability?: Ability, skill?: Skill, ask?: string): RollEntry | null {
       const adjustment: RollAdjustment = conditions
         ? rollAdjustment(conditions.active, conditions.exhaustion, kind, ability, conditions.rollModes, skill)
         : { modifier: 0, advantage: [], disadvantage: [], autoFail: [] };
@@ -129,8 +134,8 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
         total: result.total,
         ...(result.natural === 20 ? { natural: 'critical' as const } : result.natural === 1 ? { natural: 'fumble' as const } : {}),
       });
-      const roll = rerollRollOf(kind);
-      const choice = roll && rerolls ? rerolls.choices(roll)[0] : undefined;
+      const rerollKind = rerollRollOf(kind);
+      const choice = rerollKind && rerolls ? rerolls.choices(rerollKind)[0] : undefined;
       const reroll =
         choice && rerolls
           ? {
@@ -151,12 +156,12 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
                   total: kept + modifier,
                   ...(kept === 20 ? { natural: 'critical' as const } : kept === 1 ? { natural: 'fumble' as const } : {}),
                 });
-                announce(again, labels, formatMessage(labels.rerollNote, { old, die, kept }));
+                announce(again, labels, stream !== null, formatMessage(labels.rerollNote, { old, die, kept }));
                 stream?.(sheetRollAnnouncement(again, ask));
               },
             }
           : undefined;
-      announce(entry, labels, note || undefined, reroll);
+      announce(entry, labels, stream !== null, note || undefined, reroll, !ask && REPEATABLE.includes(kind) ? () => void roll(kind, label, base, ability, skill) : undefined);
       stream?.(sheetRollAnnouncement(entry, ask));
       setMode('normal');
       return entry;
@@ -210,12 +215,12 @@ export function useRoller(userId: string, source: string, dictionary: Translatio
                   modifier: entry.modifier,
                   total: kept,
                 });
-                announce(again, labels, formatMessage(labels.rerollDamageNote, { old: entry.total, total, kept }));
+                announce(again, labels, stream !== null, formatMessage(labels.rerollDamageNote, { old: entry.total, total, kept }));
                 stream?.(sheetRollAnnouncement(again));
               },
             }
           : undefined;
-      announce(entry, labels, undefined, reroll);
+      announce(entry, labels, stream !== null, undefined, reroll);
       stream?.(sheetRollAnnouncement(entry));
       return entry;
     },
