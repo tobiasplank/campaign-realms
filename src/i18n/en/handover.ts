@@ -1,12 +1,13 @@
 /** English texts of the dialog that hands a character over (the typed source, see ../en.ts). */
 export const texts = {
   handover: {
-    title: "Hand over to a member",
+    title: "Hand over {name}",
     text: "The character belongs to the player you choose at once. Their browser re-encrypts it with their keys the next time they open it. Inventory entries stay in its history.",
-    recipient: "Who gets the character",
+    recipient: "Who plays {name} from now on?",
     playerOption: "{name} (player)",
     memberOption: "{name}",
     confirm: "Hand over",
+    confirmTo: "Hand over to {name}",
     cancel: "Cancel",
     working: "Handing over...",
     handedOver: "{name} now owns the character.",
@@ -14,5 +15,14 @@ export const texts = {
     keysChanged: "The keys of {name} changed since you last saw them. Compare their key fingerprint in the campaign before you hand them a character.",
     keysMissing: "{name} has no keys yet. They have to open the campaign once before you can hand them a character.",
     noMembers: "There is nobody else in this campaign yet.",
+    invite: "Invite someone first.",
+    ready: "Ready",
+    noKeys: "Has no keys yet",
+    changedKeys: "Keys have changed",
+    check: "Check",
+    checkOf: "Check the keys of {name}",
+    noKeysHint: "Members without keys have to open the campaign once.",
+    changedKeysHint: "If keys have changed, compare the key fingerprint before you hand over the character.",
+    afterwards: "Afterwards",
   },
 };

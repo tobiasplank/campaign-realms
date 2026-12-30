@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
-import Icon from '../base/Icon';
+import Icon, { type IconName } from '../base/Icon';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/toNpc';
 import type { Identity } from '../../lib/crypto/identity';
@@ -108,12 +108,15 @@ export default function ConvertToNpcDialog({ target, onClose, identity, campaign
   };
 
   const parties = target?.parties ?? [];
-  const list = (heading: string, points: string[]) => (
+  const list = (heading: string, icon: IconName, points: string[]) => (
     <section className="space-y-1">
-      <h3 className="text-sm font-semibold text-heading">{heading}</h3>
-      <ul className="list-disc space-y-1 pl-5 text-sm text-fg-secondary marker:text-fg-faint">
-        {points.map((point) => (
-          <li key={point}>{point}</li>
+      <h3 className="font-serif text-xl font-medium text-heading">{heading}</h3>
+      <ul className="realm-surface realm-list-rule px-3 text-sm text-fg">
+        {points.map((point, index) => (
+          <li key={`${index}:${point}`} className="flex items-center gap-3 py-2">
+            <Icon name={icon} className="shrink-0 text-fg-secondary" />
+            <span className="min-w-0 break-words hyphens-auto">{point}</span>
+          </li>
         ))}
       </ul>
     </section>
@@ -140,15 +143,10 @@ export default function ConvertToNpcDialog({ target, onClose, identity, campaign
       {check.state === 'loading' && <Icon name="loader" className="animate-spin text-fg-faint" />}
       {check.state === 'failed' && <Alert tone="danger">{check.text}</Alert>}
       {check.state === 'blocked' && target && (
-        <Alert tone="warning">
-          <span className="block font-semibold">{t.blocked}</span>
-          <ul className="my-1 list-disc space-y-1 pl-5">
-            {npcBlockerTexts(check.blockers, { character: target.name, fight: (fight) => check.titles.get(fight) ?? null, other: nameOf }, t.blockers).map((text, index) => (
-              <li key={`${index}:${text}`}>{text}</li>
-            ))}
-          </ul>
-          <span className="block">{resolveText(check.blockers, t)}</span>
-        </Alert>
+        <div className="space-y-3" role="status">
+          {list(t.blocked, 'hourglass', npcBlockerTexts(check.blockers, { character: target.name, fight: (fight) => check.titles.get(fight) ?? null, other: nameOf }, t.blockers))}
+          <p className="text-sm text-fg-secondary">{resolveText(check.blockers, t)}</p>
+        </div>
       )}
       {(check.state === 'blocked' || check.state === 'failed') && check.sheet && (
         <a className="realm-btn realm-btn--secondary realm-btn--sm mt-4" href={check.sheet}>
@@ -158,9 +156,9 @@ export default function ConvertToNpcDialog({ target, onClose, identity, campaign
       )}
       {check.state === 'free' && (
         <div className="space-y-4">
-          {list(t.stays, [t.staysSheet, ...(parties.length > 0 ? [formatMessage(parties.length === 1 ? t.staysParties.one : t.staysParties.other, { parties: new Intl.ListFormat(lang).format(parties) })] : [])])}
-          {list(t.changes, [t.changesHidden, ...(parties.length > 0 ? [t.changesParty] : []), t.changesLimit, t.changesEncounters])}
-          {list(t.goes, [t.goesShares, ...(parties.length > 0 ? [t.goesVotes] : [])])}
+          {list(t.stays, 'check', [t.staysSheet, ...(parties.length > 0 ? [formatMessage(parties.length === 1 ? t.staysParties.one : t.staysParties.other, { parties: new Intl.ListFormat(lang).format(parties) })] : [])])}
+          {list(t.changes, 'arrow-right', [t.changesHidden, ...(parties.length > 0 ? [t.changesParty] : []), t.changesLimit, t.changesEncounters])}
+          {list(t.goes, 'minus', [t.goesShares, ...(parties.length > 0 ? [t.goesVotes] : [])])}
           <p className="flex items-center gap-2 text-sm font-semibold text-warning">
             <Icon name="warning" className="shrink-0" />
             {t.final}

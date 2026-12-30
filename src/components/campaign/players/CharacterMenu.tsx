@@ -80,12 +80,12 @@ export interface CharacterMenu {
 const ROLE_ICONS: Record<PartyRole, IconName> = { leader: 'flag', deputy: 'shield', none: 'user' };
 
 export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
-  const { campaignId, identity, isDm, parties, roster, npcIds, own, nameOf, onRosterChanged, onChanged, lang, dictionary } = options;
+  const { campaignId, campaignPublicId, identity, isDm, parties, roster, npcIds, own, nameOf, onRosterChanged, onChanged, lang, dictionary } = options;
   const t = dictionary.roster;
   const h = dictionary.characters.handover;
   const n = dictionary.toNpc;
   const [open, setOpen] = useState<{ row: string; kind: PanelKind } | null>(null);
-  const [handingOver, setHandingOver] = useState<string | null>(null);
+  const [handingOver, setHandingOver] = useState<{ id: string; name: string } | null>(null);
   const [converting, setConverting] = useState<ConvertTarget | null>(null);
   /** The menu button behind the open panel; a dialog opened from the panel gives the focus back to it */
   const menuButton = useRef<HTMLElement | null>(null);
@@ -143,7 +143,7 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
     });
     return (
       <ul className="divide-y divide-line-subtle">
-        {action(h.menuHandOver, t.handOverHint, 'user-check', () => setHandingOver(character.id))}
+        {action(h.menuHandOver, t.handOverHint, 'user-check', () => setHandingOver({ id: character.id, name: character.name }))}
         {action(character.reserve ? h.menuUnreserve : h.menuReserve, character.reserve ? t.unreserveHint : t.reserveHint, 'reserve', () => void changeReserve(character.id, campaignId, !character.reserve, h, onChanged))}
         {action(n.menu, n.menuHint, 'user', () => setConverting({ id: character.id, name: character.name, parties: partyNames }))}
       </ul>
@@ -181,7 +181,7 @@ export function useCharacterMenu(options: CharacterMenuOptions): CharacterMenu {
 
   const dialogs = (
     <>
-      {handingOver && <HandoverDialog characterId={handingOver} onClose={() => setHandingOver(null)} identity={identity} campaignId={campaignId} onDone={onChanged} dictionary={dictionary} />}
+      {handingOver && <HandoverDialog characterId={handingOver.id} name={handingOver.name} onClose={() => setHandingOver(null)} identity={identity} campaignId={campaignId} campaignPublicId={campaignPublicId} onDone={onChanged} dictionary={dictionary} />}
       {converting && <ConvertToNpcDialog target={converting} onClose={() => setConverting(null)} identity={identity} campaignId={campaignId} nameOf={nameOf} onDone={onChanged} lang={lang} dictionary={dictionary} />}
     </>
   );

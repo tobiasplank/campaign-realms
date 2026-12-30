@@ -24,6 +24,9 @@ export interface Difference {
   label: string;
   before: string;
   after: string;
+  /** Of a list: what it no longer holds and what is new in it */
+  lost?: string[];
+  gained?: string[];
 }
 
 const NONE = '-';
@@ -35,7 +38,12 @@ export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, 
   const add = (label: string, a: string | number, b: string | number) => {
     if (String(a) !== String(b)) result.push({ label, before: String(a), after: String(b) });
   };
-  const list = (names: string[]) => [...new Set(names)].sort().join(', ') || NONE;
+  const list = (names: string[]) => [...new Set(names)].sort();
+  const addList = (label: string, a: string[], b: string[]) => {
+    const lost = a.filter((name) => !b.includes(name));
+    const gained = b.filter((name) => !a.includes(name));
+    if (lost.length + gained.length > 0) result.push({ label, before: a.join(', ') || NONE, after: b.join(', ') || NONE, lost, gained });
+  };
   const entries = (kind: ContentKind, refs: readonly string[]) => list(refs.map((ref) => labels.entry(kind, ref)));
 
   add(t.level, before.level, after.level);
@@ -48,24 +56,24 @@ export function sheetDifferences(before: CharacterSheet, after: CharacterSheet, 
   }
   const skills = (sheet: CharacterSheet, key: 'proficient' | 'expertise') =>
     list(Object.entries(sheet.skills).flatMap(([skill, value]) => (value[key] ? [labels.skill(skill)] : [])));
-  add(t.skills, skills(before, 'proficient'), skills(after, 'proficient'));
-  add(t.expertise, skills(before, 'expertise'), skills(after, 'expertise'));
+  addList(t.skills, skills(before, 'proficient'), skills(after, 'proficient'));
+  addList(t.expertise, skills(before, 'expertise'), skills(after, 'expertise'));
   // The whole categories from every source: an added one the class already gives changes nothing
   const words = (kind: TrainingListKind, values: readonly string[]) => values.map((value) => trainingLabel(kind, value, labels, dictionary));
   const weapons = (sheet: CharacterSheet) => list([...words('weaponCategories', sheet.proficiencies.weaponCategories), ...words('weapons', sheet.extraTraining?.weapons ?? [])]);
-  add(t.weapons, weapons(before), weapons(after));
-  add(dictionary.characters.view.armor, list(words('armor', before.proficiencies.armor)), list(words('armor', after.proficiencies.armor)));
-  add(t.languages, entries('language', before.proficiencies.languages), entries('language', after.proficiencies.languages));
-  add(t.tools, entries('item', before.proficiencies.tools), entries('item', after.proficiencies.tools));
+  addList(t.weapons, weapons(before), weapons(after));
+  addList(dictionary.characters.view.armor, list(words('armor', before.proficiencies.armor)), list(words('armor', after.proficiencies.armor)));
+  addList(t.languages, entries('language', before.proficiencies.languages), entries('language', after.proficiencies.languages));
+  addList(t.tools, entries('item', before.proficiencies.tools), entries('item', after.proficiencies.tools));
   add(t.spellSaveDc, before.spellcasting?.saveDc ?? NONE, after.spellcasting?.saveDc ?? NONE);
   const spells = (sheet: CharacterSheet) =>
     entries('spell', sheet.spellcastingClasses.flatMap((info) => [...info.knownCantrips, ...info.preparedList, ...(info.spellbook ?? [])]));
-  add(t.spells, spells(before), spells(after));
-  add(t.feats, entries('feat', before.feats), entries('feat', after.feats));
+  addList(t.spells, spells(before), spells(after));
+  addList(t.feats, entries('feat', before.feats), entries('feat', after.feats));
   // The inventory starts from it, so a new background changes what the character owns
   const equipment = (sheet: CharacterSheet) =>
     list([...sheet.equipment.items.map((line) => `${line.quantity} ${labels.entry('item', line.item)}`), ...(sheet.equipment.coins > 0 ? [labels.gp(sheet.equipment.coins)] : [])]);
-  add(t.equipment, equipment(before), equipment(after));
+  addList(t.equipment, equipment(before), equipment(after));
   return result;
 }
 

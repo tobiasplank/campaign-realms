@@ -79,7 +79,8 @@ export default function WizardBar<TData>({ wizard, title, subject, subtitle, sta
   const group = groupPosition(wizard.topLevel, wizard.currentKey);
   // Narrow screens keep them at the end of the sheet with the steps
   const danger = wizard.footer.filter(({ tone }) => tone === 'danger');
-  const step = position ? formatMessage(labels.stepCounter, { ...position }) : currentStep.label;
+  const single = wizard.topLevel.length + wizard.footer.length === 1;
+  const step = single ? null : position ? formatMessage(labels.stepCounter, { ...position }) : currentStep.label;
 
   const bar = narrow ? (
     <>
@@ -102,14 +103,18 @@ export default function WizardBar<TData>({ wizard, title, subject, subtitle, sta
           )}
         </div>
       </div>
-      <Button variant="ghost" icon="list-checks" onClick={onSteps} className="shrink-0">
-        {openSteps > 0 ? formatMessage(labels.openSteps, { count: openSteps }) : labels.tocTitle}
-      </Button>
-      <div className="realm-wizard-bar__way" aria-hidden="true">
-        {shares(wizard).map((share, index) => (
-          <span key={wizard.topLevel[index].key} style={{ '--realm-way-share': `${share * 100}%` } as CSSProperties} />
-        ))}
-      </div>
+      {!single && (
+        <>
+          <Button variant="ghost" icon="list-checks" onClick={onSteps} className="shrink-0">
+            {openSteps > 0 ? formatMessage(labels.openSteps, { count: openSteps }) : labels.tocTitle}
+          </Button>
+          <div className="realm-wizard-bar__way" aria-hidden="true">
+            {shares(wizard).map((share, index) => (
+              <span key={wizard.topLevel[index].key} style={{ '--realm-way-share': `${share * 100}%` } as CSSProperties} />
+            ))}
+          </div>
+        </>
+      )}
     </>
   ) : (
     <>

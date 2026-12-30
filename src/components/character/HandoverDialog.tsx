@@ -7,12 +7,12 @@
  * wrapped for the new owner, whose keys are checked against the keys this
  * browser pinned before (keyTrust.ts).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Alert from '../base/Alert';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
-import SelectField from '../base/SelectField';
 import Icon from '../base/Icon';
+import { ChoiceList, ChoiceRow } from './wizard/choice';
 import type { TranslationDictionary } from '../../i18n/en';
 import '../../i18n/parts/handover';
 import type { Identity } from '../../lib/crypto/identity';
@@ -20,6 +20,7 @@ import { handoverError } from './changeReserve';
 import { keyTrust } from '../../lib/crypto/keyTrust';
 import { ensureCampaignKeys } from '../../lib/campaign/keys';
 import { fetchMemberKeys, type MemberKeys } from '../../lib/campaign/memberKeys';
+import { campaignPlayersPath } from '../../lib/campaign/paths';
 import { fetchOwnCharacter } from '../../lib/characters/client';
 import { handOverCharacter } from '../../lib/characters/handover';
 import type { CharacterRecord } from '../../lib/characters/wire';
@@ -27,20 +28,27 @@ import { formatMessage } from '../../lib/ui/format';
 import { canBringCharacters } from '../../lib/rbac';
 import { showToast } from '../../lib/ui/toast';
 
+interface Recipient extends MemberKeys {
+  /** Only those whose keys this browser may trust can be chosen */
+  state: 'ready' | 'missing' | 'changed';
+}
+
 interface HandoverDialogProps {
   /** The character to hand over */
   characterId: string;
+  name: string;
   onClose: () => void;
   identity: Identity;
   campaignId: string;
+  campaignPublicId: string;
   /** After the handover: the character belongs to someone else now */
   onDone: () => void;
   dictionary: TranslationDictionary;
 }
 
-export default function HandoverDialog({ characterId, onClose, identity, campaignId, onDone, dictionary }: HandoverDialogProps) {
+export default function HandoverDialog({ characterId, name, onClose, identity, campaignId, campaignPublicId, onDone, dictionary }: HandoverDialogProps) {
   const t = dictionary.handover;
-  const [members, setMembers] = useState<MemberKeys[] | null>(null);
+  const [members, setMembers] = useState<Recipient[] | null>(null);
   const [record, setRecord] = useState<CharacterRecord | null>(null);
   const [choice, setChoice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,12 +60,15 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
     setError(null);
     setChoice('');
     // The own record with its owner grants; the roster only has the campaign's view
-    Promise.all([fetchOwnCharacter(characterId), members ? Promise.resolve(members) : fetchMemberKeys(campaignId)])
+    Promise.all([fetchOwnCharacter(characterId), members ? Promise.resolve<MemberKeys[]>(members) : fetchMemberKeys(campaignId)])
       .then(([own, list]) => {
         if (!active) return;
-        const others = list.filter((member) => member.userId !== identity.userId && canBringCharacters(member.role));
+        const trust = keyTrust(identity.userId);
+        const others = list
+          .filter((member) => member.userId !== identity.userId && canBringCharacters(member.role))
+          .map((member) => ({ ...member, state: !member.publicKeys ? ('missing' as const) : trust.observe(member.userId, member.publicKeys) === 'changed' ? ('changed' as const) : ('ready' as const) }));
         setMembers(others);
-        setChoice((current) => current || (others[0] ? others[0].userId : ''));
+        setChoice((current) => current || (others.find(({ state }) => state === 'ready')?.userId ?? ''));
         if (!own || own.campaignId !== campaignId || own.rekeyRequired || own.status !== 'complete') setError(t.failed);
         else setRecord(own);
       })
@@ -70,15 +81,6 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- members are loaded once and kept
   }, [characterId, campaignId, identity.userId, t.failed]);
-
-  const options = useMemo(
-    () =>
-      (members ?? []).map((member) => ({
-        value: member.userId,
-        label: formatMessage(member.role === 'player' ? t.playerOption : t.memberOption, { name: member.name }),
-      })),
-    [members, t],
-  );
 
   const confirm = async () => {
     setError(null);
@@ -107,12 +109,14 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
     }
   };
 
+  const chosen = members?.find((member) => member.userId === choice);
+  const some = (state: Recipient['state']) => Boolean(members?.some((member) => member.state === state));
   const loading = members === null || (record === null && !error);
+  const question = formatMessage(t.recipient, { name });
   return (
     <Dialog
       open
-      title={t.title}
-      description={t.text}
+      title={formatMessage(t.title, { name })}
       onClose={() => !busy && onClose()}
       closeLabel={t.cancel}
       footer={
@@ -121,7 +125,7 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
             {t.cancel}
           </Button>
           <Button variant="primary" size="sm" icon="user-check" busy={busy} disabled={busy || !record || !choice} onClick={() => void confirm()}>
-            {busy ? t.working : t.confirm}
+            {busy ? t.working : chosen ? formatMessage(t.confirmTo, { name: chosen.name }) : t.confirm}
           </Button>
         </>
       }
@@ -130,9 +134,43 @@ export default function HandoverDialog({ characterId, onClose, identity, campaig
         {loading && !error ? (
           <Icon name="loader" className="animate-spin text-fg-faint" />
         ) : (
-          options.length > 0 && <SelectField label={t.recipient} value={choice} options={options} onChange={setChoice} disabled={busy} />
+          members !== null &&
+          members.length > 0 && (
+            <>
+              <h3 className="font-serif text-xl font-medium text-heading">{question}</h3>
+              <ChoiceList label={question} role="radio">
+                {members.map((member) => (
+                  <ChoiceRow
+                    key={member.userId}
+                    role="radio"
+                    title={formatMessage(member.role === 'player' ? t.playerOption : t.memberOption, { name: member.name })}
+                    text={{ ready: t.ready, missing: t.noKeys, changed: t.changedKeys }[member.state]}
+                    checked={choice === member.userId}
+                    disabled={busy || member.state !== 'ready'}
+                    onSelect={() => setChoice(member.userId)}
+                    end={
+                      member.state === 'changed' && (
+                        <a className="realm-btn realm-btn--ghost realm-btn--sm" href={`${campaignPlayersPath(campaignPublicId)}?tab=fingerprints`} aria-label={formatMessage(t.checkOf, { name: member.name })}>
+                          {t.check}
+                        </a>
+                      )
+                    }
+                  />
+                ))}
+              </ChoiceList>
+              {some('missing') && <p className="text-xs text-fg-secondary">{t.noKeysHint}</p>}
+              {some('changed') && <p className="text-xs text-fg-secondary">{t.changedKeysHint}</p>}
+              <Alert icon="key" title={t.afterwards}>
+                {t.text}
+              </Alert>
+            </>
+          )
         )}
-        {members !== null && members.length === 0 && <p className="text-xs text-fg-muted">{t.noMembers}</p>}
+        {members !== null && members.length === 0 && (
+          <p className="text-sm text-fg-secondary">
+            {t.noMembers} {t.invite}
+          </p>
+        )}
         {error && <Alert tone="danger">{error}</Alert>}
       </div>
     </Dialog>
