@@ -204,9 +204,13 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
   const worldCreate = useMemo(() => (keys ? { campaignId: props.campaignId, keys, identity, onCreated: reloadGraph } : undefined), [keys, props.campaignId, identity, reloadGraph]);
   const preparedFacts = usePreparedFacts({ prepared: props.view === 'list' && sources && keys ? prepared : null, creatures, levelsOf, imagesFor });
 
+  /** The last save of the encounter being edited failed: its assistant says so and offers another try */
+  const [unsaved, setUnsaved] = useState(false);
+  useEffect(() => setUnsaved(false), [editing]);
   const save = async (payload: EncounterPayload) => {
     if (!keys || !editing || 'quick' in editing) return;
     setBusy(true);
+    setUnsaved(false);
     try {
       const stored = editing.id ? prepared?.find((item) => item.id === editing.id) : undefined;
       const saved = await savePreparedEncounter(props.campaignId, payload, stored ?? null, keys, identity);
@@ -220,7 +224,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
       reload();
     } catch (err) {
       console.error('[encounters] Saving failed:', err);
-      showToast(t.saveFailed, 'danger');
+      setUnsaved(true);
     } finally {
       setBusy(false);
     }
@@ -450,6 +454,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           portraits={portraits}
           faceOf={faceOf}
           busy={busy}
+          failed={unsaved}
           cancelHref={window.location.pathname}
           onSubmit={(payload, surprised) => void (quick ? startFight(payload, surprised) : save(payload))}
         />

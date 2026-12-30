@@ -19,7 +19,7 @@ import WizardBar from './WizardBar';
 import WizardNav from './WizardNav';
 import { WizardHeadContext } from './WizardStepHeader';
 import { useWizard } from './useWizard';
-import type { WizardStep } from './types';
+import type { WizardFailure, WizardStep } from './types';
 import type { wizardSearch } from './WizardSearch';
 import type { AlertTone } from '../../../lib/ui/alert';
 import type { TranslationDictionary } from '../../../i18n/en';
@@ -56,12 +56,14 @@ export interface WizardNotice {
 
 interface WizardProps<TData> {
   title: string;
-  /** What is being made or changed, set apart after the title */
+  /** What is being made or changed: on wide screens set apart after the title and a colon, so neither carries one */
   subject?: string;
   /** One line under the title on wide screens; gives way to `subject` */
   subtitle?: string;
   /** How far everything is saved ("Everything saved") */
   status?: ReactNode;
+  /** The last save failed: takes the place of `status` */
+  failure?: WizardFailure | null;
   /** What is still open, on narrow screens beside the list of steps; steps that refuse or are marked open by default */
   openCount?: number;
   steps: WizardStep<TData>[];
@@ -97,8 +99,9 @@ interface WizardProps<TData> {
    */
   requestedStep?: { key: string; nonce: number } | null;
   /**
-   * Editing something that already exists: Save is the primary action on
-   * every step and "Next step" becomes secondary.
+   * What is there may be finished on every step (editing, or everything is
+   * chosen): the button stands as text beside "Next". The painted stroke stays
+   * with the way ahead and goes to finishing on the last step.
    */
   saveAnytime?: boolean;
   /** Search field above every step that filters the step's options (WizardSearch.tsx) */
@@ -118,6 +121,7 @@ export default function Wizard<TData>({
   subject,
   subtitle,
   status,
+  failure,
   openCount,
   steps,
   data,
@@ -217,7 +221,11 @@ export default function Wizard<TData>({
 
   const [asking, setAsking] = useState(false);
   const [listing, setListing] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   const narrow = useNarrow(rootRef);
+  // What they belong to is gone: they don't open by themselves when it comes back
+  if (listing && !narrow) setListing(false);
+  if (explaining && !failure) setExplaining(false);
 
   // The header of the step shows the search and the messages, where it has one
   const [headers, setHeaders] = useState(0);
@@ -227,9 +235,16 @@ export default function Wizard<TData>({
   }, []);
 
   const handleSubmit = () => {
+    if (isSubmitting || stopped) return;
     if (submitOpen || wizard.validateAll()) onSubmit();
     else onIncomplete?.();
   };
+  // Trying again may come later (after signing in): it submits what is there by then
+  const latestSubmit = useRef(handleSubmit);
+  useEffect(() => {
+    latestSubmit.current = handleSubmit;
+  });
+  const submitLatest = useCallback(() => latestSubmit.current(), []);
 
   if (!step) return null;
 
@@ -273,16 +288,19 @@ export default function Wizard<TData>({
         subject={subject}
         subtitle={subtitle}
         status={status}
+        failure={failure}
+        onFailure={() => setExplaining(true)}
         openSteps={openSteps}
         narrow={narrow}
         labels={labels}
         disabled={isSubmitting}
         onClose={() => (isDirty ? setAsking(true) : leave())}
         onSteps={() => setListing(true)}
+        onSubmit={submitLatest}
       />
 
       <div className="realm-wizard__body" data-has-aside={showAside ? 'true' : 'false'}>
-        {!narrow && <WizardNav wizard={wizard} title={labels.tocTitle} footerNote={navFooterNote} />}
+        {!narrow && <WizardNav wizard={wizard} title={labels.tocTitle} footerNote={navFooterNote} dangerElsewhere />}
 
         <div className="realm-wizard__main">
           <div ref={contentRef} tabIndex={-1} className="realm-wizard__content">
@@ -305,14 +323,14 @@ export default function Wizard<TData>({
             )}
             {!step.hideFooterActions && !isFooterStep && (
               <div className="realm-wizard__go">
-                {!wizard.isLast && (
-                  <Button variant={saveAnytime ? 'ghost' : 'primary'} onClick={wizard.next} disabled={isSubmitting || stopped}>
-                    {labels.next}
+                {(wizard.isLast || saveAnytime) && (
+                  <Button variant={wizard.isLast ? 'primary' : 'ghost'} busy={isSubmitting} disabled={stopped} onClick={handleSubmit}>
+                    {isSubmitting ? submittingLabel : submitLabel}
                   </Button>
                 )}
-                {(wizard.isLast || saveAnytime) && (
-                  <Button variant="primary" busy={isSubmitting} disabled={stopped} onClick={handleSubmit}>
-                    {isSubmitting ? submittingLabel : submitLabel}
+                {!wizard.isLast && (
+                  <Button variant="primary" onClick={wizard.next} disabled={isSubmitting || stopped}>
+                    {labels.next}
                   </Button>
                 )}
               </div>
@@ -330,7 +348,7 @@ export default function Wizard<TData>({
         )}
       </div>
 
-      {narrow && listing && (
+      {listing && (
         <WizardDialogs
           closeLabel={labels.close}
           steps={<WizardNav wizard={wizard} title={labels.tocTitle} footerNote={navFooterNote} onPick={() => setListing(false)} />}
@@ -339,6 +357,7 @@ export default function Wizard<TData>({
           onClose={() => setListing(false)}
         />
       )}
+      {failure && explaining && <WizardDialogs closeLabel={labels.close} failure={failure} onSubmit={submitLatest} onDiscard={discard} onClose={() => setExplaining(false)} />}
       {asking && (askDiscard?.({ stay: () => setAsking(false), leave: discard }) ?? <WizardDialogs closeLabel={labels.close} onDiscard={discard} onClose={() => setAsking(false)} />)}
     </section>
   );

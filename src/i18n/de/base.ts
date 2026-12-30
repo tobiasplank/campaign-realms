@@ -54,7 +54,9 @@ export const texts: typeof english = {
     cancel: "Abbrechen",
     close: "Schließen",
     openSteps: "{count} offen",
+    notSaved: "Nicht gespeichert",
     groupCounter: "{group}, {current} von {total}",
+    more: "Weitere Aktionen",
   },
   srdEntry: {
     rulesLoading: "Regeldaten werden geladen...",

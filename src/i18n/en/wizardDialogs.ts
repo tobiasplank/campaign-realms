@@ -2,6 +2,7 @@
 export const texts = {
   wizardDialogs: {
     allSteps: "All steps",
+    notSaved: "Not saved",
     discardConfirm: "Discard changes?",
     discardText: "What you entered or changed here will be lost.",
     keepEditing: "Keep editing",

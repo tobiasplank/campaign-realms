@@ -54,3 +54,10 @@ export interface WizardStep<TData> {
   hideFooterActions?: boolean;
   render: (context: WizardStepContext<TData>) => ReactNode;
 }
+
+/** Why the last save failed, and what helps; shown in the bar, on narrow screens as a word that opens it */
+export interface WizardFailure {
+  message: string;
+  /** `submit` is the way of the wizard's own button, with all its checks */
+  action?: { label: string; onClick: (submit: () => void) => void };
+}

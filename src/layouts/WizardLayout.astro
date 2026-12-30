@@ -17,13 +17,11 @@ interface Props {
   title: string;
   /** The campaign's unit system on pages of a campaign character */
   units?: UnitSystem;
-  /** Wider page (character wizard: class cards with emblems) */
-  wide?: boolean;
-  /** Painting behind the top of the page */
+  /** Painting behind the top of the page; with it the page is as wide as an assistant in a campaign */
   picture?: ArtId;
 }
 
-const { title, units, wide = false, picture } = Astro.props;
+const { title, units, picture } = Astro.props;
 const user = Astro.locals.user;
 ---
 
@@ -37,7 +35,7 @@ const user = Astro.locals.user;
 
     <slot name="clock" />
 
-    <main class:list={['flex-1 mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8', wide ? 'realm-wizard-main--wide' : 'max-w-7xl']}>
+    <main class="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <slot />
     </main>
   </div>

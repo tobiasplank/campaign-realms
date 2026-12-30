@@ -17,12 +17,12 @@
  *   points; the DM approval follows in phase 8.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Icon from '../../base/Icon';
 import Toggle from '../../base/Toggle';
 import { wizardSearch } from '../../base/wizard/WizardSearch';
 import Wizard, { type WizardNotice } from '../../base/wizard/Wizard';
 import WizardStepHeader from '../../base/wizard/WizardStepHeader';
 import type { WizardStep } from '../../base/wizard/types';
+import { saveFailure } from './saveFailure';
 import CharacterSheetView, { AbilityGrid, CombatStats } from '../CharacterSheetView';
 import { createRulesLabels, type RulesLabels } from '../labels';
 import { StepDetails } from './StepDetails';
@@ -122,7 +122,7 @@ export function toSections(draft: CharacterDraft, labels: RulesLabels, resolved:
   return { card, sheet, story };
 }
 
-type SaveState = { kind: 'idle' | 'pending' | 'saving' | 'saved' } | { kind: 'failed'; message: string };
+type SaveState = { kind: 'idle' | 'pending' | 'saving' | 'saved' } | { kind: 'failed'; message: string; status: number };
 
 export interface Stored extends StoredDraft {
   publicId: string;
@@ -260,7 +260,13 @@ export function Editor({
   const persist = useCallback(async () => {
     const draft = latest.current;
     const snapshot = JSON.stringify(draft);
-    if (snapshot === savedSnapshot.current || blocked.current) return;
+    if (blocked.current) return;
+    if (snapshot === savedSnapshot.current) {
+      // What could not be saved was taken back
+      failure.current = null;
+      setSaveState((state) => (state.kind === 'failed' ? { kind: 'idle' } : state));
+      return;
+    }
     if (!draft.build.class && !stored.current) return; // nothing worth saving yet
     setSaveState({ kind: 'saving' });
     failure.current = null;
@@ -317,7 +323,7 @@ export function Editor({
       // A conflict means another tab wrote newer revisions; stop instead of overwriting.
       if (err instanceof CharacterApiError && err.status === 409) blocked.current = true;
       failure.current = new CharacterApiError(err instanceof CharacterApiError ? err.status : 500, message);
-      setSaveState({ kind: 'failed', message });
+      setSaveState({ kind: 'failed', message, status: failure.current.status });
     } finally {
       lastSaveAt.current = Date.now();
     }
@@ -501,10 +507,24 @@ export function Editor({
     if (path && path !== storedPortrait.current) void deletePortrait(path);
   };
 
-  const statusText =
+  const failed =
     saveState.kind === 'failed'
-      ? formatMessage(t.autosave.failed, { error: saveState.message })
-      : (editing || forPlayer) && shownKind !== 'saving'
+      ? saveFailure({
+          message: formatMessage(t.autosave.failed, { error: saveState.message }),
+          status: saveState.status,
+          conflict: blocked.current,
+          draft: !editing && !forPlayer,
+          save: () => void runSave(),
+          signIn: (onReturn) => {
+            window.open(`/login?redirect=${encodeURIComponent('/dashboard')}`, '_blank', 'noopener');
+            window.addEventListener('focus', onReturn, { once: true });
+          },
+          labels: t.autosave,
+        })
+      : null;
+
+  const statusText =
+    (editing || forPlayer) && shownKind !== 'saving'
         ? t.autosave[dirty ? 'editingChanged' : 'editing']
         : t.autosave[shownKind === 'idle' && dirty ? 'pending' : shownKind];
 
@@ -540,6 +560,8 @@ export function Editor({
     <Wizard
       title={forPlayer?.npc?.title ?? (initialStored ? t.editTitle : t.createTitle)}
       subtitle={forPlayer?.npc?.subtitle ?? (campaign ? formatMessage(t.campaignContext.subtitle, { campaign: campaign.title }) : t.subtitle)}
+      status={statusText}
+      failure={failed}
       steps={steps}
       data={data}
       onUpdate={update}
@@ -570,7 +592,7 @@ export function Editor({
         const first = firstOpen(build.checklist);
         if (first) openTask(first, jump);
       }}
-      navFooterNote={
+      navFooterNote={(campaign?.dm || forPlayer?.hint) && (
         <>
         {campaign?.dm && (
           <Toggle
@@ -583,12 +605,8 @@ export function Editor({
           />
         )}
         {forPlayer?.hint && <p className="mb-1 text-2xs text-fg-muted">{forPlayer.hint}</p>}
-        <p className={`flex items-center gap-1.5 text-2xs ${saveState.kind === 'failed' ? 'text-danger' : 'text-fg-muted'}`} aria-live="polite">
-          <Icon name={shownKind === 'saving' ? 'loader' : shownKind === 'failed' ? 'alert-circle' : 'save'} className={shownKind === 'saving' ? 'animate-spin' : undefined} />
-          {statusText}
-        </p>
         </>
-      }
+      )}
     />
     </RollStreamProvider>
   );

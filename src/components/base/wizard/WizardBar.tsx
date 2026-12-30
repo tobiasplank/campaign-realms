@@ -12,20 +12,26 @@ import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from 'r
 import { createPortal } from 'react-dom';
 import Button from '../Button';
 import Icon from '../Icon';
+import { later } from '../Later';
 import type { TranslationDictionary } from '../../../i18n/en';
 import { formatMessage } from '../../../lib/ui/format';
 import { groupPosition, wizardEntries } from './groups';
+import type { WizardFailure } from './types';
 import type { WizardState } from './useWizard';
 import '../../../styles/wizard.css';
+
+/** Only editing something that can be deleted needs it */
+const ActionMenu = later(() => import('../ActionMenu'));
 
 interface WizardBarProps<TData> {
   wizard: WizardState<TData>;
   title: string;
-  /** What the title is about, set apart from it: "New encounter: Ambush at the ford" */
+  /** What the title is about: "New encounter: Ambush at the ford". Narrow screens show the title alone */
   subject?: string;
   subtitle?: string;
   /** "Everything saved" */
   status?: ReactNode;
+  failure?: WizardFailure | null;
   /** Steps that still need something */
   openSteps: number;
   narrow: boolean;
@@ -33,6 +39,9 @@ interface WizardBarProps<TData> {
   disabled: boolean;
   onClose: () => void;
   onSteps: () => void;
+  /** Narrow screens: tell why saving failed */
+  onFailure: () => void;
+  onSubmit: () => void;
 }
 
 /** A box at the end of the page's header, for as long as the wizard stands on the page */
@@ -64,10 +73,12 @@ function shares<TData>(wizard: WizardState<TData>): number[] {
   });
 }
 
-export default function WizardBar<TData>({ wizard, title, subject, subtitle, status, openSteps, narrow, labels, disabled, onClose, onSteps }: WizardBarProps<TData>) {
+export default function WizardBar<TData>({ wizard, title, subject, subtitle, status, failure, openSteps, narrow, labels, disabled, onClose, onSteps, onFailure, onSubmit }: WizardBarProps<TData>) {
   const place = useHeaderPlace(narrow);
   const { position, currentStep } = wizard;
   const group = groupPosition(wizard.topLevel, wizard.currentKey);
+  // Narrow screens keep them at the end of the sheet with the steps
+  const danger = wizard.footer.filter(({ tone }) => tone === 'danger');
   const step = position ? formatMessage(labels.stepCounter, { ...position }) : currentStep.label;
 
   const bar = narrow ? (
@@ -81,7 +92,15 @@ export default function WizardBar<TData>({ wizard, title, subject, subtitle, sta
           {title}
         </h1>
         {group && <p className="realm-wizard-bar__title">{group.total > 1 ? formatMessage(labels.groupCounter, { group: group.label, current: group.current, total: group.total }) : group.label}</p>}
-        <p className="realm-wizard-bar__line">{status ?? (group ? title : step)}</p>
+        <div className="realm-wizard-bar__line" aria-live="polite">
+          {failure ? (
+            <button type="button" className="realm-wizard-bar__failure" aria-haspopup="dialog" onClick={onFailure}>
+              {labels.notSaved}
+            </button>
+          ) : (
+            (status ?? (group ? title : step))
+          )}
+        </div>
       </div>
       <Button variant="ghost" icon="list-checks" onClick={onSteps} className="shrink-0">
         {openSteps > 0 ? formatMessage(labels.openSteps, { count: openSteps }) : labels.tocTitle}
@@ -97,11 +116,29 @@ export default function WizardBar<TData>({ wizard, title, subject, subtitle, sta
       <div className="realm-wizard-bar__words realm-on-picture">
         <h1 id="wizard-title" className="realm-wizard-bar__title">
           {title}
+          {subject && ': '}
           {subject && <span className="realm-wizard-bar__subject">{subject}</span>}
         </h1>
         {subtitle && !subject && <p className="realm-wizard-bar__line">{subtitle}</p>}
       </div>
-      {status && <p className="shrink-0 text-xs text-fg-secondary realm-on-picture">{status}</p>}
+      {(status || failure) && (
+        <p className={`max-w-80 text-right text-xs realm-on-picture ${failure ? 'text-danger' : 'text-fg-secondary'}`} aria-live="polite">
+          {failure?.message ?? status}
+        </p>
+      )}
+      {failure?.action && (
+        <Button variant="ghost" onClick={() => failure.action?.onClick(onSubmit)} disabled={disabled} className="shrink-0">
+          {failure.action.label}
+        </Button>
+      )}
+      {danger.length > 0 && (
+        <ActionMenu
+          label={labels.more}
+          align="right"
+          disabled={disabled}
+          items={danger.map(({ key, label, icon }) => ({ id: key, label, icon, tone: 'danger', onSelect: () => wizard.goTo(key) }))}
+        />
+      )}
       <Button variant="ghost" icon="close" onClick={onClose} disabled={disabled} className="shrink-0">
         {labels.close}
       </Button>

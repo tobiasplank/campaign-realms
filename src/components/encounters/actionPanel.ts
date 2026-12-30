@@ -77,7 +77,7 @@ export interface ActionPanelProps {
   /** In two columns, while nothing is aimed at outside the own turn */
   idle?: ReactNode;
   /** Below what is aimed at */
-  foot?: ReactNode;
+  foot?: (primary: boolean) => ReactNode;
 }
 
 /** The panel's steps: choose, aim, read what happened */

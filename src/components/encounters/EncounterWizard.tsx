@@ -106,6 +106,8 @@ export interface EncounterWizardProps extends PictureSources {
   /** Levels of the characters on our side */
   levelsOf: (participants: readonly PreparedParticipant[]) => number[];
   busy: boolean;
+  /** The last save failed; nothing typed is lost */
+  failed?: boolean;
   cancelHref: string;
   /** Everyone who would stand in the fight, for the choice of who is surprised */
   seatsOf: (participants: readonly PreparedParticipant[]) => SurpriseSeat[];
@@ -401,6 +403,7 @@ export default function EncounterWizard(props: EncounterWizardProps) {
       submitLabel={mode === 'quick' ? w.createAndStart : props.editing ? t.save : w.create}
       submittingLabel={w.saving}
       isSubmitting={props.busy}
+      failure={props.failed ? { message: t.saveFailed, action: { label: dictionary.srdEntry.retry, onClick: (again) => again() } } : null}
       onSubmit={submit}
       cancelHref={props.cancelHref}
       isDirty={dirty && !props.busy}
