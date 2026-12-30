@@ -32,7 +32,7 @@ export const CONNECT_STYLE = `${face('Realm Heading', garamond, '400 800')}${fac
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;${colors('dark')};--surface:#fff8e81a}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--realm-ground);color:var(--realm-ink);font:500 1.125rem/1.45 'Realm Text',system-ui,sans-serif}
-.scene{position:absolute;z-index:-1;inset:0 0 auto;height:19rem;background:linear-gradient(180deg,${veil(76)} 0,${veil(52)} 22%,${veil(34)} 36%,${veil(72)} 52%,${veil(86)} 66%,var(--realm-ground) 97%),url("${scenePhone}") 66% 45%/cover}
+.scene{position:absolute;z-index:-1;inset:0 0 auto;height:19rem;background:linear-gradient(180deg,${veil(76)} 0,${veil(68)} 30%,${veil(50)} 42%,${veil(72)} 54%,${veil(86)} 66%,var(--realm-ground) 97%),url("${scenePhone}") 66% 45%/cover}
 .page{width:100%;max-width:80rem;margin:0 auto;padding:1.25rem 1rem 3rem}
 .brand{display:none;align-items:center;gap:.75rem;margin-bottom:2.25rem;font:700 1.5rem/1.2 'Realm Heading',serif}
 header{min-height:9.5rem}

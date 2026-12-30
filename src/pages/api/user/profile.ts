@@ -13,7 +13,7 @@ import { confirmRedirectUrl } from '../../../lib/auth/confirm';
 import type { TablesUpdate } from '../../../types/database.types';
 import { logApiError, errorCode } from '../../../lib/api/errors';
 
-/** Error codes map to settings.account.profileErrors in the i18n dictionaries */
+/** Error codes map to settings.profile.errors in the i18n dictionaries */
 const fail = (error: string, status: number) => json({ success: false, error }, status);
 
 export const POST: APIRoute = async (context) => {

@@ -1,0 +1,4 @@
+{
+  "parts": { "accounts": "minor", "encryption": "minor", "design-system": "patch", "assistant": "patch" },
+  "summary": "Give the account settings pages of their own with own theme colors, the devices of the account, its latest changes, a cropped profile picture, new recovery codes and a new vault password"
+}

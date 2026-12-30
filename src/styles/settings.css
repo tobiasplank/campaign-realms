@@ -249,12 +249,6 @@
   }
 }
 
-/* The picture stands in a square with a painted edge, not in a circle */
-.realm-settings-crop .realm-crop-frame,
-.realm-settings-crop .realm-crop-handle {
-  border-radius: 0;
-}
-
 /* --- How much is full ------------------------------------------------------- */
 /* A stroke of the brush; what is left of it stays pale */
 .realm-settings-meter {

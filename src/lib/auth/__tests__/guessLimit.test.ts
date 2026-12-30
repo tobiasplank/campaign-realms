@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST as confirm } from '../../../pages/api/auth/mfa/challenge';
 import { POST as signIn } from '../../../pages/api/auth/login';
 import { POST as turnOff } from '../../../pages/api/auth/mfa/unenroll';
+import { en } from '../../../i18n/en';
 import { connectionOf, GuessLimit, type GuessKind, type Visitor } from '../guessLimit';
 
 const MINUTE = 60 * 1000;
@@ -158,8 +159,8 @@ vi.mock('../../supabase', () => {
 });
 
 it('the settings have a text for every refusal of the profile', () => {
-  const [route, tab] = ['../../../pages/api/user/profile.ts', '../../../components/settings/AccountSettingsTab.astro'].map((file) => readFileSync(new URL(file, import.meta.url), 'utf8'));
-  const known: string[] = /PROFILE_ERRORS = \[(.*)\]/.exec(tab)?.[1].match(/\w+/g) ?? [];
+  const route = readFileSync(new URL('../../../pages/api/user/profile.ts', import.meta.url), 'utf8');
+  const known = Object.keys(en.settings.profile.errors);
   const answered = [...route.matchAll(/\bfail\((?:\w+ \? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap(([, one, other]) => [one, ...(other ? [other] : [])]);
   expect(answered).toContain('tooManyPasswords');
   // This one leads to the code page instead

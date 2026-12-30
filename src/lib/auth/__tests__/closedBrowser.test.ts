@@ -80,6 +80,12 @@ describe('a page that starts', () => {
     expect(stored.get(LAST_OPEN_KEY)).toBe(open(NOW - 60 * 60_000));
   });
 
+  it('shows the page again on a phone that called itself a computer before', async () => {
+    vi.stubGlobal('navigator', { ...DESKTOP, userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 10) Chrome/150 Mobile', locks: navigator.locks });
+    expect(await start(60)).toBe('stays');
+    expect(root.style.visibility).toBe('');
+  });
+
   it('shows the page again when signing out fails', async () => {
     const told = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     calls.fetch.mockResolvedValueOnce(new Response('{}', { status: 500 }));

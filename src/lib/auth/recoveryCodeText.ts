@@ -1,7 +1,7 @@
 /**
  * New recovery codes to take along: as text for the clipboard and as a file.
- * Used by the settings (recoveryCodesDialog.ts) and the registration
- * (CodeChoice.tsx); browser only.
+ * Used by KeptCodes.tsx at the registration and in the settings;
+ * browser only.
  */
 export interface RecoveryCodeTexts {
   fileHeader?: string;

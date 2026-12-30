@@ -1,7 +1,7 @@
 /**
  * Connects an authenticator app from the browser: asks for its key, then
- * sends its first code. For the registration (CodeChoice.tsx) and the
- * settings (verifyApp.ts).
+ * sends its first code (ConnectApp.tsx, at the registration and in the
+ * settings).
  */
 import { readAnswer } from '../api/client';
 import { apiFetch } from '../api/request';

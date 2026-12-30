@@ -26,6 +26,13 @@ export function announceSessionEnd(): void {
   window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT));
 }
 
+/** Window event of each write the server refused because the sign-in ran out; the page keeps what was typed */
+export const SIGN_IN_NEEDED_EVENT = 'realm:sign-in-needed';
+
+export function announceSignInNeeded(): void {
+  if (!ended && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(SIGN_IN_NEEDED_EVENT));
+}
+
 /** Longest wait for the browser's storage before the page leaves anyway */
 const FORGET_MS = 2_000;
 

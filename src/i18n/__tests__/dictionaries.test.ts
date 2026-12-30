@@ -47,7 +47,8 @@ const SHARED_WORDS = new Set(
    alpha beta build
    english deutsch
    roadmap one shots edda marn
-   admin limits`
+   admin limits
+   theme orange`
     .split(/\s+/)
     .filter(Boolean),
 );
