@@ -118,15 +118,6 @@ export default function FightHeader({ fight, wide, upNextText, decided, correcti
       </div>
       <div className="realm-fight-head__ways">
         {!chasing && isDm && fight.mapButton}
-        {!isDm &&
-          running &&
-          ownInFight
-            .filter((item) => item.gaveUp)
-            .map((item) => (
-              <Button key={item.pid} icon="swords" disabled={busy !== null} onClick={() => void send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: false } }])}>
-                {ownInFight.length > 1 ? formatMessage(t.rejoinNamed, { name: item.name }) : t.rejoin}
-              </Button>
-            ))}
         {wide && isDm ? (
           <>
             <Button icon="circle-pause" disabled={busy !== null} onClick={onPause}>
@@ -151,6 +142,18 @@ export default function FightHeader({ fight, wide, upNextText, decided, correcti
         )}
       </div>
       {strip}
+      {!isDm &&
+        running &&
+        ownInFight
+          .filter((item) => item.gaveUp)
+          .map((item) => (
+            <div key={item.pid} className="realm-fight-head__quit realm-on-picture">
+              <p className="realm-fight-heading">{ownInFight.length > 1 ? formatMessage(t.quitNamed, { name: item.name }) : t.quit}</p>
+              <Button icon="swords" disabled={busy !== null} onClick={() => void send(`giveup:${item.pid}`, [{ scope: 'all', event: { t: 'giveup', pid: item.pid, on: false } }])}>
+                {ownInFight.length > 1 ? formatMessage(t.rejoinNamed, { name: item.name }) : t.rejoin}
+              </Button>
+            </div>
+          ))}
       {onEveryone && (
         <div className="realm-fight-head__everyone realm-on-picture">
           <Button size="sm" aria-haspopup="dialog" onClick={onEveryone}>

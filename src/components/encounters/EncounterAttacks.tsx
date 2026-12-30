@@ -769,6 +769,9 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       {field.back}
     </Button>
   );
+  // A hit whose damage nobody rolled yet asks for it in every step, also after the page was opened anew
+  const openDamage = rolled.filter((record) => record.kind === 'attack' && !!record.later && (record.outcome === 'hit' || record.outcome === 'half'));
+  const damageDue = step !== 'rolls' && openDamage.length > 0 && <ActionRolls dictionary={dictionary} actor={actor} actsThisTurn={[]} rolled={openDamage} say={say} busy={busy} onDamage={rollDamage} noteOf={masteryNote} />;
   const happenedButton = step === 'field' && happened > 0 && (
     <Button fullWidth icon="scroll-text" onClick={() => setStep('rolls')}>
       {formatMessage(field.rolls, { count: happened })}
@@ -778,7 +781,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
   const beside = step === 'rolls' ? results : step === 'target' || (!offTurn && choice.from !== 'custom') ? aiming : idle;
 
   return (
-    <div className="realm-action-panel" data-fight-step={step} role="group" aria-label={t.title}>
+    <div className="realm-action-panel" data-fight-step={step} data-damage-due={openDamage.length > 0 || undefined} role="group" aria-label={t.title}>
       {actors.length > 1 && !(isDm && actor.pid === state.turn) && <SelectField label={t.attacker} value={actorPid} options={actors.map((item) => ({ value: item.pid, label: item.name }))} onChange={setActorPid} className="max-w-sm" />}
       {shownEconomy !== actor.pid && shownEconomy !== 'own' && <FightEconomy dictionary={dictionary} state={state} item={actor} speed={actor.characterId ? pcSpeed.get(actor.characterId) : undefined} exhaustion={ownState?.state.exhaustion ?? 0} />}
 
@@ -810,6 +813,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
           <div className="min-w-0">{choosing}</div>
           <div ref={place} tabIndex={-1} className="min-w-0 space-y-4 outline-none">
             {(step === 'rolls' || (step === 'target' && offTurn)) && back}
+            {damageDue}
             {beside}
             {happenedButton}
             {foot}
@@ -818,6 +822,7 @@ export function AttackPanel({ dictionary, state, isDm, canAttackWith, pcAttacks,
       ) : (
         <>
           <div ref={place} tabIndex={-1} className="space-y-4 outline-none">
+            {damageDue}
             {happenedButton}
             {step !== 'field' && back}
             {/* Stays there while a target is chosen, so the way back leads to the same place */}

@@ -7,7 +7,8 @@ import '../../styles/fight.css';
 
 interface ChoiceRowsProps<T extends string> {
   label: string;
-  value: T;
+  /** null: none yet */
+  value: T | null;
   options: readonly { value: T; label: string; hint?: string }[];
   disabled?: boolean;
   onChange: (value: T) => void;

@@ -18,12 +18,13 @@ import { findMonster, nameStatBlocks, preloadStatBlocks, StatBlocksError } from 
 import type { CombatantImage, EncounterResult } from '../../lib/encounters/events';
 import { loadNpcPortraits, srdCombatantImage } from '../../lib/encounters/images';
 import { withTitle } from '../../lib/encounters/note';
-import { readsWhole } from '../../lib/encounters/client';
+import { encounterErrorText, encounterErrorTone, readsWhole } from '../../lib/encounters/client';
 import { stateOf } from '../../lib/encounters/openedFights';
 import { ownImages, PARTICIPANT_LABEL_MAX, participantKey, type EncounterPayload, type PreparedParticipant } from '../../lib/encounters/prepared';
 import { DEFAULT_PURSUIT } from '../../lib/encounters/pursuit';
 import { deletePreparedEncounter, loadEncounterSources, loadPreparedEncounters, savePreparedEncounter, sourceKey, withStored, type EncounterSources, type OpenEncounter } from '../../lib/encounters/sources';
 import type { Combatant, EncounterState } from '../../lib/encounters/state';
+import { pauseEncounter } from '../../lib/encounters/sending';
 import { useRunningFight } from '../../lib/encounters/useRunningFight';
 import { useRealtime } from '../../lib/realtime/useRealtime';
 import { fightLabelTarget, takeHandoff } from '../../lib/ui/handoff';
@@ -267,6 +268,20 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
     }
     await start(...args);
   };
+  /** The running fight makes room for the one about to start */
+  const pauseRunning = async (encounterId: string) => {
+    setBusy(true);
+    try {
+      await pauseEncounter(props.campaignId, encounterId);
+      showToast(t.pause.done);
+    } catch (err) {
+      console.error('[encounters] Pausing failed:', err);
+      showToast(encounterErrorText(err, t.pause.failed), encounterErrorTone(err));
+    } finally {
+      setBusy(false);
+      running.reload();
+    }
+  };
   const [distributing, setDistributing] = useState(false);
   /** On the way to the distribution; the end screen offers it again when it could not be prepared */
   const openLoot = async (state: EncounterState, fight: LootFight, result?: EncounterResult): Promise<boolean> => {
@@ -341,7 +356,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
         <div className="space-y-6">
           {summary}
           {pausedFights}
-          {running.loaded.paused.length === 0 && <NoFight t={t} />}
+          {running.loaded.paused.length === 0 && <NoFight dictionary={dictionary} isDm campaignBase={props.campaignBase} />}
         </div>
       );
     const banner = live && props.view === 'list' ? <RunningFight dictionary={dictionary} campaignId={props.campaignId} userId={props.userId} encounterId={live.encounter.id} state={withTitle(stateOf(live), notes?.get(live.encounter.id)?.note)} authority={live.authority} href={fightHref(props.campaignBase)} onChanged={running.reload} /> : null;
@@ -498,7 +513,7 @@ export default function DmEncounters(allProps: OpenEncountersProps) {
           imagesFor={imagesFor}
           portraits={portraits}
           busy={busy}
-          fightRunning={live !== null}
+          running={live && { title: withTitle(stateOf(live), notes?.get(live.encounter.id)?.note).title || t.run.untitled, href: fightHref(props.campaignBase), onPause: () => void pauseRunning(live.encounter.id) }}
           onClose={() => setStarting(null)}
           onStart={(surprised) => void startFight(toStart.payload, surprised, toStart.id)}
         />

@@ -6,6 +6,7 @@
  * role made for the player shows as well.
  */
 import type { CharacterPicture } from './useCharacterPortraits';
+import Artwork from '../base/Artwork';
 import Button from '../base/Button';
 import Dialog from '../base/Dialog';
 import Icon from '../base/Icon';
@@ -67,18 +68,10 @@ export default function InitiativeDialog({ dictionary, lang, call, state, you, p
     sheetMod(item) === undefined && (
       <NumberStepper value={modOf(item)} min={-5} max={15} onChange={(value) => onMod(item.pid, value)} label={run.modifier} decreaseLabel={run.modLess} increaseLabel={run.modMore} format={signed} />
     );
-  const die = (value: string, rolled: boolean) => (
-    <div key={rolled ? 'rolled' : 'open'} className="realm-initiative-die mx-auto" data-rolled={rolled ? 'true' : undefined} aria-hidden="true">
-      <b>{value}</b>
-      <span>{`${dictionary.characters.rolls.dieSymbol}20`}</span>
-    </div>
-  );
-
   return (
     <Dialog
       open
       title={t.titles[call.mode]}
-      icon={call.mode === 'pursuit' ? 'footprints' : 'swords'}
       closeLabel={dictionary.ui.close}
       onClose={onClose}
       footer={
@@ -94,9 +87,15 @@ export default function InitiativeDialog({ dictionary, lang, call, state, you, p
       }
     >
       <div className="space-y-3 text-center" aria-live="polite">
-        {!done && die('?', false)}
-        {done && only && die(String(Math.min(...only.dice)), true)}
-        <p className="realm-fight-heading realm-fight-heading--action">{done ? (only ? formatMessage(t.result, { value: only.initiative ?? '' }) : t.results) : only ? t.ask : t.askMany}</p>
+        {call.mode === 'fight' && <Artwork id="event-combat" sizes="(min-width: 40rem) 32rem, 100vw" className="realm-initiative-art" eager brush />}
+        {done && only ? (
+          <p className="realm-initiative-value">
+            <span className="sr-only">{formatMessage(t.result, { value: only.initiative ?? '' })}</span>
+            <span aria-hidden="true">{only.initiative}</span>
+          </p>
+        ) : (
+          <p className="realm-fight-heading realm-fight-heading--action">{done ? t.results : only ? t.ask : t.askMany}</p>
+        )}
         {only ? (
           <>
             <p className="text-sm text-fg-secondary">{done ? rolledText(only) : t.hint}</p>
