@@ -9,7 +9,7 @@ import Button from '../base/Button';
 import Checkbox from '../base/Checkbox';
 import Icon from '../base/Icon';
 import { LoadingNote } from '../base/Placeholder';
-import { fieldLabel } from '../content/fieldLabels';
+import { fieldLabel, weightText } from '../content/fieldLabels';
 import { fetchSrdTemplate } from '../content/wizard/TemplatePicker';
 import CatalogPicture, { CampaignPicture } from './CatalogPicture';
 import type { TranslationDictionary } from '../../i18n/en';
@@ -77,8 +77,8 @@ export default function CatalogDetail({ group, name, facts, beside, dictionary, 
 
   // References read as names; unknown campaign content never shows its id
   const valueText = (value: FieldValue | undefined, path: FieldPath): string => {
-    const count = wearerCount(value, path);
-    if (count !== null) return count;
+    const words = wearerCount(value, path) ?? weightText(value, path, locale);
+    if (words !== null) return words;
     const kind = referenceKind(path);
     const nameOf = (item: unknown) => {
       if (typeof item !== 'string') return entryName(item, locale) ?? String(item ?? '');

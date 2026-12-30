@@ -51,19 +51,20 @@ const updatedLabel = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).form
 </PictureLayout>
 
 <script>
-  // The list marks the part one reads: the last heading that passed the upper third of the window
+  import { partInView } from '../lib/ui/partInView';
+
+  // The list marks the part one reads, or the one chosen from it until the reader moves
   const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-legal-link]')];
   const parts = [...new Set(links.map((link) => link.hash.slice(1)))].flatMap((id) => document.getElementById(decodeURIComponent(id)) ?? []);
   if (parts.length > 0) {
     let waits = false;
+    let chosen: string | null = null;
     const mark = () => {
       waits = false;
-      const passed = parts.filter((part) => part.getBoundingClientRect().top < window.innerHeight / 3);
-      // The last parts are short: at the end of the page nothing more passes
       const ended = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-      const here = (ended ? parts.at(-1) : passed.at(-1)) ?? parts[0];
+      const here = partInView(parts.map((part) => ({ id: part.id, top: part.getBoundingClientRect().top })), { height: window.innerHeight, ended, chosen });
       for (const link of links) {
-        const current = decodeURIComponent(link.hash.slice(1)) === here.id;
+        const current = decodeURIComponent(link.hash.slice(1)) === here;
         link.classList.toggle('realm-chosen', current);
         if (current) link.setAttribute('aria-current', 'location');
         else link.removeAttribute('aria-current');
@@ -74,6 +75,15 @@ const updatedLabel = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).form
       waits = true;
       requestAnimationFrame(mark);
     };
+    const choose = (hash: string) => {
+      chosen = decodeURIComponent(hash.slice(1)) || null;
+      later();
+    };
+    // Reading on by oneself: with the wheel, a finger, the keys or the scroll bar
+    for (const move of ['wheel', 'touchmove', 'pointerdown', 'keydown']) window.addEventListener(move, () => (chosen = null), { passive: true });
+    for (const link of links) link.addEventListener('click', () => choose(link.hash));
+    window.addEventListener('hashchange', () => choose(location.hash));
+    choose(location.hash);
     mark();
     window.addEventListener('scroll', later, { passive: true });
     window.addEventListener('resize', later);
