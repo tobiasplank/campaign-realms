@@ -30,7 +30,6 @@ import {
   logFilterParams,
   logReader,
   logText,
-  LOG_PAGE_SIZE,
   setLogNotifyLevel,
   type LogEntry,
   type LogFilter,
@@ -87,6 +86,8 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
   const [people, setPeople] = useState<Record<string, string>>({});
   const [hasMore, setHasMore] = useState(false);
+  /** Where the next page starts; entries this page doesn't know are left out but counted */
+  const [next, setNext] = useState(0);
   const [notifyLevel, setNotifyLevel] = useState<LogNotifyLevel>('error');
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -136,6 +137,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
         setEntries((current) => (offset === 0 ? page.entries : [...(current ?? []), ...page.entries]));
         setPeople((current) => ({ ...current, ...page.people }));
         setHasMore(page.hasMore);
+        setNext(page.next);
         setNotifyLevel(page.notifyLevel);
         setFailed(false);
       } catch (err) {
@@ -159,7 +161,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
 
   const loadMore = async () => {
     setLoadingMore(true);
-    await load(entries?.length ?? 0);
+    await load(next);
     setLoadingMore(false);
   };
 
@@ -321,7 +323,7 @@ function LogView({ identity, dictionary, ...props }: CampaignLogProps & { identi
         </ol>
       )}
 
-      {hasMore && entries !== null && entries.length >= LOG_PAGE_SIZE && (
+      {hasMore && entries !== null && (
         <div className="flex justify-center">
           <Button variant="secondary" icon="chevron-down" busy={loadingMore} onClick={() => void loadMore()}>
             {t.loadMore}
