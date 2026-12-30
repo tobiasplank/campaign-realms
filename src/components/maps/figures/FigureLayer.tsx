@@ -8,7 +8,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import Icon from '../../base/Icon';
 import { getTranslations, type Locale } from '../../../i18n';
 import '../../../i18n/parts/mapFigures';
-import { apart, nameSpots, type NameSpot } from '../../../lib/maps/figures/look';
+import { apart, nameSpots, type DrawnFigure, type NameSpot } from '../../../lib/maps/figures/look';
 import { figureWidth, landing } from '../../../lib/maps/figures/spots';
 import { calledIn, shortNames, type Token } from '../../../lib/maps/figures/token';
 import { cellHeight, type Point } from '../../../lib/maps/grid';
@@ -89,6 +89,11 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
   const movesTo = (from: FigureToken, to: Point, keys: ReadonlySet<string>): FigureMove[] =>
     tokens.flatMap((token) => (token.key === from.key ? [{ token, to }] : keys.has(token.key) && token.movable ? [{ token, to: lands(token, { x: token.x + to.x - from.x, y: token.y + to.y - from.y }) }] : []));
   const under = new Map(going && lead ? movesTo(lead, going.to, going.keys).map(({ token, to }) => [token.key, to]) : []);
+  /** On its way a figure has its whole size, on a shared spot it stands smaller beside the others */
+  const shownAt = (token: FigureToken): DrawnFigure => {
+    const to = under.get(token.key);
+    return (!to && drawn.get(token)) || { x: (to ?? token).x, y: (to ?? token).y, width: widthOf(token) };
+  };
   const length = going && lead && grid ? measured(lang, cellsAlong(grid, [lead, going.to], 'grid'), cell) : null;
 
   const tokenOf = (target: EventTarget): FigureToken | undefined => {
@@ -184,8 +189,8 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
       const text = label.textContent ?? '';
       const name = names.current.get(text) ?? { width: label.offsetWidth, height: label.offsetHeight };
       if (name.width > 0) names.current.set(text, name);
-      const { x, y } = under.get(token.key) ?? drawn.get(token) ?? token;
-      return [{ button, key: token.key, x, y, width: widthOf(token), name, asked: token.key === open || chosen.has(token.key) }];
+      const { x, y, width } = shownAt(token);
+      return [{ button, key: token.key, x, y, width, name, asked: token.key === open || chosen.has(token.key) }];
     });
     settle.current = ({ x, y, scale, width, height }) => {
       const found = nameSpots(figures.map((figure) => ({ ...figure, x: (figure.x - x) * scale, y: (figure.y - y) * scale, width: figure.width * scale })), { width, height });
@@ -213,8 +218,8 @@ export default memo(function FigureLayer({ lang, tokens, size, grid, cell, bare,
         </>
       )}
       {ordered.map((token) => {
-        const at = under.get(token.key) ?? drawn.get(token) ?? token;
-        return <FigureButton key={token.key} lang={lang} token={token} x={at.x} y={at.y} width={widthOf(token)} going={under.has(token.key)} open={open === token.key} chosen={chosen.has(token.key)} choosing={choosing} still={!onOpen} name={calledIn(t, token)} short={token.own && alone ? t.you : short.get(token.key)} note={token.kept ? t.kept : token.unseen ? t.inFog : ''} />;
+        const at = shownAt(token);
+        return <FigureButton key={token.key} lang={lang} token={token} x={at.x} y={at.y} width={at.width} going={under.has(token.key)} open={open === token.key} chosen={chosen.has(token.key)} choosing={choosing} still={!onOpen} name={calledIn(t, token)} short={token.own && alone ? t.you : short.get(token.key)} note={token.kept ? t.kept : token.unseen ? t.inFog : ''} />;
       })}
       {going && lead && length && (
         <span className="realm-figure-length" style={place(going.to, widthOf(lead))}>

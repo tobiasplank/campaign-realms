@@ -516,7 +516,7 @@ export default function OpenMapPage({ access, item: asStored, items, graph, relo
           }}
         />
       )}
-      {dialog === 'audience' && whole && (
+      {dialog === 'audience' && whole && shownTo && (
         <MapAudienceDialog
           lang={lang}
           access={access}

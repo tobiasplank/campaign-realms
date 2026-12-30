@@ -679,13 +679,17 @@
     font-size: 1.375rem;
   }
 
+  .realm-map-body {
+    overflow-x: clip;
+  }
+
   .realm-map-side {
     position: absolute;
-    /* Its torn end lies behind the bar of the phone, or the map would show through */
-    inset: auto 0 -0.75rem;
+    /* Its torn sides and end lie out of sight, or the map would show through */
+    inset: auto -0.625rem -0.75rem;
     z-index: 5;
     max-height: 62%;
-    padding: 1.25rem 1rem;
+    padding: 1.25rem 1.625rem;
     background: var(--realm-bg-panel);
     clip-path: var(--realm-cut-sheet);
   }
@@ -1349,6 +1353,13 @@ body:has(.realm-fight-bar) .realm-live[data-fight] {
   .realm-fight-bar__buttons {
     flex: 1;
     justify-content: space-between;
+  }
+
+  /* Both keep their words in one row also at 320px */
+  .realm-fight-bar__buttons > .realm-btn {
+    min-width: 0;
+    padding-inline: 0.5rem;
+    white-space: nowrap;
   }
 
   .realm-fight-bar__buttons > .realm-btn--primary {

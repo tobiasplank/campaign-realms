@@ -16,26 +16,42 @@ import type { CopySource } from './store';
 const BARE_CELL = 44;
 export const bareCell = (size: MapSize): number => BARE_CELL * inkScale(size);
 
-/** Neighbours of one spot stand this far from each other, in parts of the smallest of them, so that each can be seen and counted */
-const APART = 0.7;
+/** Several on one spot stand smaller around it, side by side within a little more than their cell: all can be seen and counted, and none seems to stand in another cell */
+const SHARED = 1.25;
+/** Smaller than this part of itself none is drawn; a larger crowd takes more room instead */
+const SMALLEST = 0.5;
+/** Between the middles of two neighbours, in parts of their drawn width */
+const BESIDE = 1.03;
 /** Nearer than this they count as on one spot; those in cells of their own never do */
 const NEAR = 0.5;
 
-/** Where each figure is drawn: several on one spot stand around it, in the order given */
-export function apart<T extends Point>(figures: readonly T[], widthOf: (figure: T) => number): Map<T, Point> {
+/** Where and how large a figure is drawn */
+export interface DrawnFigure extends Point {
+  width: number;
+}
+
+/** How each figure is drawn: several on one spot stand around it, in the order given */
+export function apart<T extends Point>(figures: readonly T[], widthOf: (figure: T) => number): Map<T, DrawnFigure> {
   const spots: T[][] = [];
   for (const figure of figures) {
     const spot = spots.find(([first]) => Math.hypot(first.x - figure.x, first.y - figure.y) < NEAR * Math.min(widthOf(first), widthOf(figure)));
     if (spot) spot.push(figure);
     else spots.push([figure]);
   }
-  const drawn = new Map<T, Point>();
+  const drawn = new Map<T, DrawnFigure>();
   for (const here of spots) {
-    const far = here.length > 1 ? (Math.min(...here.map(widthOf)) * APART) / (2 * Math.sin(Math.PI / here.length)) : 0;
     const [{ x, y }] = here;
+    if (here.length === 1) {
+      drawn.set(here[0], { x, y, width: widthOf(here[0]) });
+      continue;
+    }
+    const cell = Math.min(...here.map(widthOf));
+    /** From the spot to the middle of each, for figures of width 1 */
+    const ring = BESIDE / (2 * Math.sin(Math.PI / here.length));
+    const width = cell * Math.max(SMALLEST, SHARED / (2 * ring + 1));
     here.forEach((figure, index) => {
       const turn = (2 * Math.PI * index) / here.length - Math.PI / 2;
-      drawn.set(figure, { x: x + far * Math.cos(turn), y: y + far * Math.sin(turn) });
+      drawn.set(figure, { x: x + width * ring * Math.cos(turn), y: y + width * ring * Math.sin(turn), width });
     });
   }
   return drawn;
