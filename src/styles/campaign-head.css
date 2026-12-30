@@ -525,9 +525,10 @@
     cursor: pointer;
   }
 
-  /* A character's name gives way first, so the other words stay whole */
+  /* A character's name takes what the others leave, so their words stay whole */
   .realm-foot__item:has([data-own-name]) {
-    flex-shrink: 999;
+    flex: 1 1 0;
+    max-width: max-content;
   }
 
   .realm-foot__item > span:not(.realm-menu-count) {
@@ -567,6 +568,14 @@
 
 /* The narrowest phones: three, so that every word stands whole */
 @media (max-width: 21.99rem) {
+  .realm-live__long {
+    display: none;
+  }
+
+  .realm-live__short {
+    display: inline;
+  }
+
   .realm-menu .realm-menu__areas {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     column-gap: 0.75rem;

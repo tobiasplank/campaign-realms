@@ -75,7 +75,7 @@ export default function FightPill({ lang, userId, campaignId, fightHref }: Props
         <Icon name="swords" className="shrink-0" />
         <span className="min-w-0 truncate" aria-live="polite">
           <span className="realm-live__long">{own ?? (pill.round > 0 ? formatMessage(t.fight, { round }) : t.running)}</span>
-          <span className="realm-live__short">{own ? t.ownShort : round}</span>
+          <span className="realm-live__short">{pill.ownEscape ? t.escapeShort : pill.ownTurn ? t.ownShort : pill.ownNext ? t.nextShort : round}</span>
         </span>
         <span className="realm-live__go">{t.go}</span>
       </a>
